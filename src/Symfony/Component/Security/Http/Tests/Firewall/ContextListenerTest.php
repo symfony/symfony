@@ -122,7 +122,7 @@ class ContextListenerTest extends TestCase
     {
         $initialized = false;
         $user = (new \ReflectionClass(InMemoryUser::class))->newLazyGhost(
-            static function (InMemoryUser $u) use (&$initialized) {
+            static function (InMemoryUser $u) use (&$initialized): void {
                 $u->__construct('test', 'pass');
                 $initialized = true;
             },
@@ -240,7 +240,7 @@ class ContextListenerTest extends TestCase
 
         $logged = [];
         $logger = $this->createStub(LoggerInterface::class);
-        $logger->method('warning')->willReturnCallback(static function (string $message, array $context) use (&$logged) {
+        $logger->method('warning')->willReturnCallback(static function (string $message, array $context) use (&$logged): void {
             unset($context['exception']);
             $logged[] = $context;
         });
@@ -407,7 +407,7 @@ class ContextListenerTest extends TestCase
 
         $refreshedUsers = [];
         [$tokenStorage] = $this->refreshUserWithListener(
-            static function (CheckRefreshedUserEvent $event) use (&$refreshedUsers) {
+            static function (CheckRefreshedUserEvent $event) use (&$refreshedUsers): void {
                 $refreshedUsers[] = $event->getRefreshedUser()->getUserIdentifier();
             },
             null,
@@ -422,7 +422,7 @@ class ContextListenerTest extends TestCase
     public function testTheEventIsSeededWithTheVerdictOfTheBuiltInChecks()
     {
         $verdicts = [];
-        $collectVerdict = static function (CheckRefreshedUserEvent $event) use (&$verdicts) {
+        $collectVerdict = static function (CheckRefreshedUserEvent $event) use (&$verdicts): void {
             $verdicts[] = $event->isUserChanged();
         };
 
@@ -437,7 +437,7 @@ class ContextListenerTest extends TestCase
         $refreshedUser = new InMemoryUser('foo', 'bar');
         $checkEvent = null;
 
-        $this->refreshUserWithListener(static function (CheckRefreshedUserEvent $event) use (&$checkEvent) {
+        $this->refreshUserWithListener(static function (CheckRefreshedUserEvent $event) use (&$checkEvent): void {
             $checkEvent = $event;
         }, $refreshedUser);
 
@@ -775,21 +775,21 @@ class ContextListenerTest extends TestCase
 
     public static function provideTokenChanges(): iterable
     {
-        yield 'login that migrates the session' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+        yield 'login that migrates the session' => [static function (Session $session, TokenStorageInterface $tokenStorage): void {
             $session->migrate(true);
             $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('bar', 'bar'), 'context_key', ['ROLE_USER']));
         }, UsernamePasswordToken::class, 'bar'];
 
-        yield 'login that invalidates the session' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+        yield 'login that invalidates the session' => [static function (Session $session, TokenStorageInterface $tokenStorage): void {
             $session->invalidate();
             $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('bar', 'bar'), 'context_key', ['ROLE_USER']));
         }, UsernamePasswordToken::class, 'bar'];
 
-        yield 'impersonation' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+        yield 'impersonation' => [static function (Session $session, TokenStorageInterface $tokenStorage): void {
             $tokenStorage->setToken(new SwitchUserToken(new InMemoryUser('bar', 'bar'), 'context_key', ['ROLE_USER'], $tokenStorage->getToken()));
         }, SwitchUserToken::class, 'bar'];
 
-        yield 'exit of impersonation' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+        yield 'exit of impersonation' => [static function (Session $session, TokenStorageInterface $tokenStorage): void {
             $tokenStorage->setToken($tokenStorage->getToken()->getOriginalToken());
         }, UsernamePasswordToken::class, 'admin'];
     }
@@ -913,7 +913,7 @@ class ContextListenerTest extends TestCase
 
         $deauthenticatedEvent = null;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(TokenDeauthenticatedEvent::class, static function (TokenDeauthenticatedEvent $event) use (&$deauthenticatedEvent) {
+        $dispatcher->addListener(TokenDeauthenticatedEvent::class, static function (TokenDeauthenticatedEvent $event) use (&$deauthenticatedEvent): void {
             $deauthenticatedEvent = $event;
         });
 
@@ -952,7 +952,7 @@ class ContextListenerTest extends TestCase
             $dispatcher->addListener(CheckRefreshedUserEvent::class, $listener);
         }
 
-        $dispatcher->addListener(TokenDeauthenticatedEvent::class, static function (TokenDeauthenticatedEvent $event) use (&$deauthenticatedEvent) {
+        $dispatcher->addListener(TokenDeauthenticatedEvent::class, static function (TokenDeauthenticatedEvent $event) use (&$deauthenticatedEvent): void {
             $deauthenticatedEvent = $event;
         });
 
@@ -1009,7 +1009,7 @@ class ContextListenerTest extends TestCase
         $request->setSession($session);
 
         $tokenStorage = new TokenStorage();
-        $listener = new ContextListener($tokenStorage, [new InMemoryUserProvider($users)], 'context_key', null, null, null, static function () {});
+        $listener = new ContextListener($tokenStorage, [new InMemoryUserProvider($users)], 'context_key', null, null, null, static function (): void {});
         $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
 
         return [$listener, $request, $tokenStorage];

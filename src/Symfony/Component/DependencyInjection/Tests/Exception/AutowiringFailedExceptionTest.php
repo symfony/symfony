@@ -31,7 +31,7 @@ final class AutowiringFailedExceptionTest extends TestCase
         $counter = 0;
         $exception = new AutowiringFailedException(
             'App\DummyService',
-            static function () use (&$counter) {
+            static function () use (&$counter): void {
                 ++$counter;
 
                 throw new \Exception('boo');

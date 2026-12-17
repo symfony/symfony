@@ -966,7 +966,7 @@ class InvokableCommandTest extends TestCase
     public function testAskDefaultIsRejectedForArrayArgument()
     {
         $command = new Command('foo');
-        $command->setCode(static function (#[Argument] #[Ask('Add a value', default: 0)] array $values) {});
+        $command->setCode(static function (#[Argument] #[Ask('Add a value', default: 0)] array $values): void {});
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The "Symfony\Component\Console\Attribute\Ask::$default" value is not supported for the array "$values"');
@@ -1159,38 +1159,38 @@ class InvokableCommandTest extends TestCase
     public static function provideInvalidOptionDefinitions(): \Generator
     {
         yield 'no-default' => [
-            static function (#[Option] string $a) {},
+            static function (#[Option] string $a): void {},
         ];
         yield 'nullable-bool-default-true' => [
-            static function (#[Option] ?bool $a = true) {},
+            static function (#[Option] ?bool $a = true): void {},
         ];
         yield 'nullable-bool-default-false' => [
-            static function (#[Option] ?bool $a = false) {},
+            static function (#[Option] ?bool $a = false): void {},
         ];
         yield 'invalid-union-type' => [
-            static function (#[Option] array|bool $a = false) {},
+            static function (#[Option] array|bool $a = false): void {},
         ];
         yield 'union-type-cannot-allow-null' => [
-            static function (#[Option] string|bool|null $a = null) {},
+            static function (#[Option] string|bool|null $a = null): void {},
         ];
         yield 'union-type-default-true' => [
-            static function (#[Option] string|bool $a = true) {},
+            static function (#[Option] string|bool $a = true): void {},
         ];
         yield 'union-type-default-string' => [
-            static function (#[Option] string|bool $a = 'foo') {},
+            static function (#[Option] string|bool $a = 'foo'): void {},
         ];
         yield 'nullable-string-not-null-default' => [
-            static function (#[Option] ?string $a = 'foo') {},
+            static function (#[Option] ?string $a = 'foo'): void {},
         ];
         yield 'nullable-array-not-null-default' => [
-            static function (#[Option] ?array $a = []) {},
+            static function (#[Option] ?array $a = []): void {},
         ];
     }
 
     public function testInvalidRequiredValueOptionEvenWithDefault()
     {
         $command = new Command('foo');
-        $command->setCode(static function (#[Option] string $a = 'a') {});
+        $command->setCode(static function (#[Option] string $a = 'a'): void {});
 
         $this->expectException(InvalidOptionException::class);
         $this->expectExceptionMessage('The "--a" option requires a value.');

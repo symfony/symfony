@@ -401,7 +401,7 @@ class ProcessTest extends TestCase
     public function testCallbacksAreExecutedWithStart()
     {
         $process = $this->getProcess('echo foo');
-        $process->start(static function ($type, $buffer) use (&$data) {
+        $process->start(static function ($type, $buffer) use (&$data): void {
             $data .= $buffer;
         });
 
@@ -419,7 +419,7 @@ class ProcessTest extends TestCase
         // disabling output + not passing a callback to start() => read support disabled
         $process->disableOutput();
         $process->start();
-        $process->wait(static function ($type, $buffer) use (&$data) {
+        $process->wait(static function ($type, $buffer) use (&$data): void {
             $data .= $buffer;
         });
     }
@@ -481,7 +481,7 @@ class ProcessTest extends TestCase
 
         $p = $this->getProcessForCode('stream_copy_to_stream(STDIN, STDOUT);');
         $p->setInput($stream);
-        $p->start(static function ($type, $data) use ($stream) {
+        $p->start(static function ($type, $data) use ($stream): void {
             if ('hello' === $data) {
                 fclose($stream);
             }
@@ -571,7 +571,7 @@ class ProcessTest extends TestCase
         $p = $this->getProcessForCode('echo \'foo\';');
 
         $called = false;
-        $p->run(static function ($type, $buffer) use (&$called) {
+        $p->run(static function ($type, $buffer) use (&$called): void {
             $called = 'foo' === $buffer;
         });
 
@@ -584,7 +584,7 @@ class ProcessTest extends TestCase
         $p->disableOutput();
 
         $called = false;
-        $p->run(static function ($type, $buffer) use (&$called) {
+        $p->run(static function ($type, $buffer) use (&$called): void {
             $called = 'foo' === $buffer;
         });
 
@@ -1563,7 +1563,7 @@ class ProcessTest extends TestCase
     public function testStopTerminatesProcessCleanly()
     {
         $process = $this->getProcessForCode('echo 123; sleep(42);');
-        $process->run(static function () use ($process) {
+        $process->run(static function () use ($process): void {
             $process->stop();
         });
         $this->assertTrue(true, 'A call to stop() is not expected to cause wait() to throw a RuntimeException');
@@ -1572,7 +1572,7 @@ class ProcessTest extends TestCase
     public function testKillSignalTerminatesProcessCleanly()
     {
         $process = $this->getProcessForCode('echo 123; sleep(43);');
-        $process->run(static function () use ($process) {
+        $process->run(static function () use ($process): void {
             $process->signal(9); // SIGKILL
         });
         $this->assertTrue(true, 'A call to signal() is not expected to cause wait() to throw a RuntimeException');
@@ -1581,7 +1581,7 @@ class ProcessTest extends TestCase
     public function testTermSignalTerminatesProcessCleanly()
     {
         $process = $this->getProcessForCode('echo 123; sleep(44);');
-        $process->run(static function () use ($process) {
+        $process->run(static function () use ($process): void {
             $process->signal(15); // SIGTERM
         });
         $this->assertTrue(true, 'A call to signal() is not expected to cause wait() to throw a RuntimeException');
@@ -1689,7 +1689,7 @@ class ProcessTest extends TestCase
         $process = $this->getProcessForCode('echo \'ping\'; echo fread(STDIN, 4); echo fread(STDIN, 4);');
         $process->setInput($input);
 
-        $process->start(static function ($type, $data) use ($input) {
+        $process->start(static function ($type, $data) use ($input): void {
             if ('ping' === $data) {
                 $input->write('pang');
             } elseif (!$input->isClosed()) {
@@ -1708,7 +1708,7 @@ class ProcessTest extends TestCase
         $input->write('first');
         $input->write('second');
         $input->write('third');
-        $input->onEmpty(static function (InputStream $stream) {
+        $input->onEmpty(static function (InputStream $stream): void {
             $stream->close();
         });
 
@@ -1731,7 +1731,7 @@ class ProcessTest extends TestCase
         $input->write('first');
         $input->write('second');
         $input->write('third');
-        $input->onEmpty(static function (InputStream $stream) {
+        $input->onEmpty(static function (InputStream $stream): void {
             $stream->close();
         });
 
@@ -1770,7 +1770,7 @@ class ProcessTest extends TestCase
 
         $process = $this->getProcessForCode('echo fread(STDIN, 3);');
         $process->setInput($input);
-        $process->start(static function ($type, $data) use ($input) {
+        $process->start(static function ($type, $data) use ($input): void {
             $input->close();
         });
 
@@ -1798,11 +1798,11 @@ class ProcessTest extends TestCase
     {
         $i = 0;
         $input = new InputStream();
-        $input->onEmpty(static function () use (&$i) { ++$i; });
+        $input->onEmpty(static function () use (&$i): void { ++$i; });
 
         $process = $this->getProcessForCode('echo 123; echo fread(STDIN, 1); echo 456;');
         $process->setInput($input);
-        $process->start(static function ($type, $data) use ($input) {
+        $process->start(static function ($type, $data) use ($input): void {
             if ('123' === $data) {
                 $input->close();
             }
@@ -2337,7 +2337,7 @@ class ProcessTest extends TestCase
         set_error_handler($expectedHandler);
         $previousSignalHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () {
+        pcntl_signal(\SIGUSR1, static function (): void {
             throw new \RuntimeException('Signal interrupted wait.');
         });
 

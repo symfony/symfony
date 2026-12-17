@@ -33,16 +33,16 @@ class HandlerDescriptorTest extends TestCase
 
     public static function provideHandlers(): iterable
     {
-        yield [static function () {}, 'Closure'];
+        yield [static function (): void {}, 'Closure'];
         yield ['var_dump', 'var_dump'];
         yield [new DummyCommandHandler(), DummyCommandHandler::class.'::__invoke'];
         yield [
             [new DummyCommandHandlerWithSpecificMethod(), 'handle'],
             DummyCommandHandlerWithSpecificMethod::class.'::handle',
         ];
-        yield [\Closure::fromCallable(static function () {}), 'Closure'];
+        yield [\Closure::fromCallable(static function (): void {}), 'Closure'];
         yield [\Closure::fromCallable(new DummyCommandHandler()), DummyCommandHandler::class.'::__invoke'];
-        yield [\Closure::bind(\Closure::fromCallable(function () { \assert(null !== $this); }), new \stdClass()), 'Closure'];
+        yield [\Closure::bind(\Closure::fromCallable(function (): void { \assert(null !== $this); }), new \stdClass()), 'Closure'];
         yield [new class {
             public function __invoke()
             {
@@ -60,14 +60,14 @@ class HandlerDescriptorTest extends TestCase
     public function testGetOptions()
     {
         $options = ['option1' => 'value1', 'option2' => 'value2'];
-        $descriptor = new HandlerDescriptor(static function () {}, $options);
+        $descriptor = new HandlerDescriptor(static function (): void {}, $options);
 
         $this->assertSame($options, $descriptor->getOptions());
     }
 
     public function testStampParameters()
     {
-        $descriptor = new HandlerDescriptor(static function (DummyMessage $message, Envelope $envelope, AnEnvelopeStamp $stamp, ?AnEnvelopeStamp $nullable, ?AnEnvelopeStamp $optional = null, AnEnvelopeStamp $withDefault = new AnEnvelopeStamp(), ?Acknowledger $ack = null, string $other = '', AnEnvelopeStamp ...$variadic) {});
+        $descriptor = new HandlerDescriptor(static function (DummyMessage $message, Envelope $envelope, AnEnvelopeStamp $stamp, ?AnEnvelopeStamp $nullable, ?AnEnvelopeStamp $optional = null, AnEnvelopeStamp $withDefault = new AnEnvelopeStamp(), ?Acknowledger $ack = null, string $other = '', AnEnvelopeStamp ...$variadic): void {});
 
         $this->assertSame([
             'envelope' => [Envelope::class, false, false, 1],
@@ -87,7 +87,7 @@ class HandlerDescriptorTest extends TestCase
 
     public function testTheMessageParameterIsNotAStampParameter()
     {
-        $descriptor = new HandlerDescriptor(static function (AnEnvelopeStamp $message, AnEnvelopeStamp $stamp) {});
+        $descriptor = new HandlerDescriptor(static function (AnEnvelopeStamp $message, AnEnvelopeStamp $stamp): void {});
 
         $this->assertSame(['stamp' => [AnEnvelopeStamp::class, false, false, 1]], $descriptor->getStampParameters());
     }
@@ -96,7 +96,7 @@ class HandlerDescriptorTest extends TestCase
     {
         $this->assertSame([], (new HandlerDescriptor(new DummyCommandHandler()))->getStampParameters());
         $this->assertSame([], (new HandlerDescriptor('var_dump'))->getStampParameters());
-        $this->assertSame([], (new HandlerDescriptor(static function (DummyMessage $message, ?Acknowledger $ack = null) {}))->getStampParameters());
+        $this->assertSame([], (new HandlerDescriptor(static function (DummyMessage $message, ?Acknowledger $ack = null): void {}))->getStampParameters());
     }
 }
 

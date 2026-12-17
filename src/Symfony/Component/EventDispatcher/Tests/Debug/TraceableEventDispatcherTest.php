@@ -28,7 +28,7 @@ class TraceableEventDispatcherTest extends TestCase
         $dispatcher = new EventDispatcher();
         $tdispatcher = new TraceableEventDispatcher($dispatcher, new Stopwatch());
 
-        $tdispatcher->addListener('foo', $listener = static function () {});
+        $tdispatcher->addListener('foo', $listener = static function (): void {});
         $listeners = $dispatcher->getListeners('foo');
         $this->assertCount(1, $listeners);
         $this->assertSame($listener, $listeners[0]);
@@ -42,7 +42,7 @@ class TraceableEventDispatcherTest extends TestCase
         $dispatcher = new EventDispatcher();
         $tdispatcher = new TraceableEventDispatcher($dispatcher, new Stopwatch());
 
-        $tdispatcher->addListener('foo', $listener = static function () {});
+        $tdispatcher->addListener('foo', $listener = static function (): void {});
         $this->assertSame($dispatcher->getListeners('foo'), $tdispatcher->getListeners('foo'));
     }
 
@@ -54,7 +54,7 @@ class TraceableEventDispatcherTest extends TestCase
         $this->assertFalse($dispatcher->hasListeners('foo'));
         $this->assertFalse($tdispatcher->hasListeners('foo'));
 
-        $tdispatcher->addListener('foo', $listener = static function () {});
+        $tdispatcher->addListener('foo', $listener = static function (): void {});
         $this->assertTrue($dispatcher->hasListeners('foo'));
         $this->assertTrue($tdispatcher->hasListeners('foo'));
     }
@@ -64,7 +64,7 @@ class TraceableEventDispatcherTest extends TestCase
         $dispatcher = new EventDispatcher();
         $tdispatcher = new TraceableEventDispatcher($dispatcher, new Stopwatch());
 
-        $tdispatcher->addListener('foo', static function () {}, 123);
+        $tdispatcher->addListener('foo', static function (): void {}, 123);
 
         $listeners = $dispatcher->getListeners('foo');
         $this->assertSame(123, $tdispatcher->getListenerPriority('foo', $listeners[0]));
@@ -81,7 +81,7 @@ class TraceableEventDispatcherTest extends TestCase
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
         $priorityWhileDispatching = null;
 
-        $listener = static function () use ($tdispatcher, &$priorityWhileDispatching, &$listener) {
+        $listener = static function () use ($tdispatcher, &$priorityWhileDispatching, &$listener): void {
             $priorityWhileDispatching = $tdispatcher->getListenerPriority('bar', $listener);
         };
 
@@ -109,7 +109,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testGetCalledListeners()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
 
         $listeners = $tdispatcher->getNotCalledListeners();
         $this->assertArrayHasKey('stub', $listeners[0]);
@@ -131,7 +131,7 @@ class TraceableEventDispatcherTest extends TestCase
         $instantiationCount = 0;
 
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', [static function () use (&$instantiationCount) { ++$instantiationCount; }, 'onFoo']);
+        $tdispatcher->addListener('foo', [static function () use (&$instantiationCount): void { ++$instantiationCount; }, 'onFoo']);
 
         $tdispatcher->getNotCalledListeners();
 
@@ -141,10 +141,10 @@ class TraceableEventDispatcherTest extends TestCase
     public function testGetNotCalledListenersOfAScopedDispatcher()
     {
         $parent = new EventDispatcher();
-        $parent->addListener('foo', static function () {}, 5);
-        $parent->addListener('bar', static function () {}, 10);
+        $parent->addListener('foo', static function (): void {}, 5);
+        $parent->addListener('bar', static function (): void {}, 10);
         $tdispatcher = new TraceableEventDispatcher(new ScopedEventDispatcher($parent), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 3);
+        $tdispatcher->addListener('foo', static function (): void {}, 3);
 
         $listeners = array_map(static fn ($listener) => [$listener['event'], $listener['priority']], $tdispatcher->getNotCalledListeners());
 
@@ -154,7 +154,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testClearCalledListeners()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
 
         $tdispatcher->dispatch(new Event(), 'foo');
         $tdispatcher->reset();
@@ -169,7 +169,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testDispatchAfterReset()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
 
         $tdispatcher->reset();
         $tdispatcher->dispatch(new Event(), 'foo');
@@ -181,8 +181,8 @@ class TraceableEventDispatcherTest extends TestCase
     public function testAMidDispatchResetDoesNotLeakWrappedListeners()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {});
-        $tdispatcher->addListener('foo', $reset = static function () use ($tdispatcher) {
+        $tdispatcher->addListener('foo', static function (): void {});
+        $tdispatcher->addListener('foo', $reset = static function () use ($tdispatcher): void {
             $tdispatcher->reset();
         });
 
@@ -200,11 +200,11 @@ class TraceableEventDispatcherTest extends TestCase
     {
         $tdispatcher = null;
         $dispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $dispatcher->addListener('foo', static function (Event $event, $eventName, $dispatcher) use (&$tdispatcher) {
+        $dispatcher->addListener('foo', static function (Event $event, $eventName, $dispatcher) use (&$tdispatcher): void {
             $tdispatcher = $dispatcher;
             $dispatcher->dispatch(new Event(), 'bar');
         });
-        $dispatcher->addListener('bar', static function (Event $event) {});
+        $dispatcher->addListener('bar', static function (Event $event): void {});
         $dispatcher->dispatch(new Event(), 'foo');
         $this->assertSame($dispatcher, $tdispatcher);
         $this->assertCount(2, $dispatcher->getCalledListeners());
@@ -229,7 +229,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testItDoesNotReturnHandledEvents()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {});
+        $tdispatcher->addListener('foo', static function (): void {});
         $tdispatcher->dispatch(new Event(), 'foo');
         $events = $tdispatcher->getOrphanedEvents();
         $this->assertSame([], $events);
@@ -241,8 +241,8 @@ class TraceableEventDispatcherTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $tdispatcher = new TraceableEventDispatcher($dispatcher, new Stopwatch(), $logger);
-        $tdispatcher->addListener('foo', $listener1 = static function () {});
-        $tdispatcher->addListener('foo', $listener2 = static function () {});
+        $tdispatcher->addListener('foo', $listener1 = static function (): void {});
+        $tdispatcher->addListener('foo', $listener2 = static function (): void {});
 
         $tdispatcher->dispatch(new Event(), 'foo');
 
@@ -266,8 +266,8 @@ class TraceableEventDispatcherTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $tdispatcher = new TraceableEventDispatcher($dispatcher, new Stopwatch(), $logger);
-        $tdispatcher->addListener('foo', $listener1 = static function (Event $event) { $event->stopPropagation(); });
-        $tdispatcher->addListener('foo', $listener2 = static function () {});
+        $tdispatcher->addListener('foo', $listener1 = static function (Event $event): void { $event->stopPropagation(); });
+        $tdispatcher->addListener('foo', $listener2 = static function (): void {});
 
         $tdispatcher->dispatch(new Event(), 'foo');
 
@@ -296,8 +296,8 @@ class TraceableEventDispatcherTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $tdispatcher = new TraceableEventDispatcher($dispatcher, new Stopwatch());
-        $tdispatcher->addListener('foo', static function () use (&$called) { $called[] = 'foo1'; }, 10);
-        $tdispatcher->addListener('foo', static function () use (&$called) { $called[] = 'foo2'; }, 20);
+        $tdispatcher->addListener('foo', static function () use (&$called): void { $called[] = 'foo1'; }, 10);
+        $tdispatcher->addListener('foo', static function () use (&$called): void { $called[] = 'foo2'; }, 20);
 
         $tdispatcher->dispatch(new Event(), 'foo');
 
@@ -309,13 +309,13 @@ class TraceableEventDispatcherTest extends TestCase
         $dispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
         $loop = 1;
         $dispatchedEvents = 0;
-        $dispatcher->addListener('foo', $listener1 = static function () use ($dispatcher, &$loop) {
+        $dispatcher->addListener('foo', $listener1 = static function () use ($dispatcher, &$loop): void {
             ++$loop;
             if (2 == $loop) {
                 $dispatcher->dispatch(new Event(), 'foo');
             }
         });
-        $dispatcher->addListener('foo', static function () use (&$dispatchedEvents) {
+        $dispatcher->addListener('foo', static function () use (&$dispatchedEvents): void {
             ++$dispatchedEvents;
         });
 
@@ -328,10 +328,10 @@ class TraceableEventDispatcherTest extends TestCase
     {
         $nestedCall = false;
         $dispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $dispatcher->addListener('foo', static function (Event $e) use ($dispatcher) {
+        $dispatcher->addListener('foo', static function (Event $e) use ($dispatcher): void {
             $dispatcher->dispatch(new Event(), 'bar', $e);
         });
-        $dispatcher->addListener('bar', static function (Event $e) use (&$nestedCall) {
+        $dispatcher->addListener('bar', static function (Event $e) use (&$nestedCall): void {
             $nestedCall = true;
         });
 
@@ -343,11 +343,11 @@ class TraceableEventDispatcherTest extends TestCase
     public function testListenerCanRemoveItselfWhenExecuted()
     {
         $eventDispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $listener1 = static function ($event, $eventName, EventDispatcherInterface $dispatcher) use (&$listener1) {
+        $listener1 = static function ($event, $eventName, EventDispatcherInterface $dispatcher) use (&$listener1): void {
             $dispatcher->removeListener('foo', $listener1);
         };
         $eventDispatcher->addListener('foo', $listener1);
-        $eventDispatcher->addListener('foo', static function () {});
+        $eventDispatcher->addListener('foo', static function (): void {});
         $eventDispatcher->dispatch(new Event(), 'foo');
 
         $this->assertCount(1, $eventDispatcher->getListeners('foo'), 'expected listener1 to be removed');
@@ -367,7 +367,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCallStackIsNotLeakingOnRepeatedDispatch()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
 
         for ($i = 0; $i < 5; ++$i) {
             $tdispatcher->dispatch(new Event(), 'foo');
@@ -383,8 +383,8 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCallStackIsNotLeakingWithMultipleListeners()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 10);
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (): void {}, 10);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
 
         for ($i = 0; $i < 5; ++$i) {
             $tdispatcher->dispatch(new Event(), 'foo');
@@ -396,8 +396,8 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCallStackCleanupDoesNotAffectOtherEvents()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {});
-        $tdispatcher->addListener('bar', static function () {});
+        $tdispatcher->addListener('foo', static function (): void {});
+        $tdispatcher->addListener('bar', static function (): void {});
 
         $tdispatcher->dispatch(new Event(), 'foo');
         $tdispatcher->dispatch(new Event(), 'bar');
@@ -409,8 +409,8 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCallStackIsNotLeakingWithStoppedPropagation()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function (Event $event) { $event->stopPropagation(); }, 10);
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (Event $event): void { $event->stopPropagation(); }, 10);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
 
         for ($i = 0; $i < 5; ++$i) {
             $tdispatcher->dispatch(new Event(), 'foo');
@@ -423,12 +423,12 @@ class TraceableEventDispatcherTest extends TestCase
     public function testPreviouslyCalledListenerStaysCalledAfterLaterStopPropagation()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
 
         $tdispatcher->dispatch(new Event(), 'foo');
         $this->assertCount(1, $tdispatcher->getCalledListeners());
 
-        $tdispatcher->addListener('foo', static function (Event $event) { $event->stopPropagation(); }, 10);
+        $tdispatcher->addListener('foo', static function (Event $event): void { $event->stopPropagation(); }, 10);
         $tdispatcher->dispatch(new Event(), 'foo');
 
         $this->assertCount(2, $tdispatcher->getCalledListeners());
@@ -438,7 +438,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCallStackCleanupWhenEventBecomesOrphaned()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $listener = static function () {};
+        $listener = static function (): void {};
         $tdispatcher->addListener('foo', $listener);
 
         $tdispatcher->dispatch(new Event(), 'foo');
@@ -455,7 +455,7 @@ class TraceableEventDispatcherTest extends TestCase
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
         $iteration = 0;
-        $tdispatcher->addListener('foo', static function () use ($tdispatcher, &$iteration) {
+        $tdispatcher->addListener('foo', static function () use ($tdispatcher, &$iteration): void {
             if ($iteration++ < 1) {
                 $tdispatcher->dispatch(new Event(), 'foo');
             }
@@ -473,12 +473,12 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCallStackIsNotLeakingWhenListenerIsAddedBetweenDispatches()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {}, 10);
+        $tdispatcher->addListener('foo', static function (): void {}, 10);
 
         $tdispatcher->dispatch(new Event(), 'foo');
         $this->assertCount(1, $tdispatcher->getCalledListeners());
 
-        $tdispatcher->addListener('foo', static function () {}, 5);
+        $tdispatcher->addListener('foo', static function (): void {}, 5);
         $tdispatcher->dispatch(new Event(), 'foo');
 
         $this->assertCount(3, $tdispatcher->getCalledListeners());
@@ -487,7 +487,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testResetDuringDispatch()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () use ($tdispatcher) {
+        $tdispatcher->addListener('foo', static function () use ($tdispatcher): void {
             $tdispatcher->reset();
         });
 
@@ -499,8 +499,8 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCallStackIsNotLeakingWhenListenerIsRemovedBetweenDispatches()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $listenerA = static function () {};
-        $listenerB = static function () {};
+        $listenerA = static function (): void {};
+        $listenerB = static function (): void {};
         $tdispatcher->addListener('foo', $listenerA, 10);
         $tdispatcher->addListener('foo', $listenerB, 5);
 
@@ -516,7 +516,7 @@ class TraceableEventDispatcherTest extends TestCase
     public function testCountsMultipleInvocationsOfSameListener()
     {
         $tdispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $tdispatcher->addListener('foo', static function () {});
+        $tdispatcher->addListener('foo', static function (): void {});
 
         $tdispatcher->dispatch(new Event(), 'foo');
         $tdispatcher->dispatch(new Event(), 'foo');

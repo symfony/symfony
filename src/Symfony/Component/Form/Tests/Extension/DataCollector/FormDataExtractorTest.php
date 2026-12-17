@@ -397,8 +397,8 @@ class FormDataExtractorTest extends TestCase
     {
         $form = $this->createBuilder('name')
             ->addModelTransformer(new CallbackTransformer(
-                static function () {},
-                static function () {
+                static function (): void {},
+                static function (): void {
                     throw new TransformationFailedException('Fail!');
                 }
             ))

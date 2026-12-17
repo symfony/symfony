@@ -163,7 +163,7 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
                 }
 
                 try {
-                    $stmt = $this->prepareStatementWithFallback($sql, function () {
+                    $stmt = $this->prepareStatementWithFallback($sql, function (): void {
                         $this->createTagsTable();
                     });
 
@@ -177,7 +177,7 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
                         $stmt->bindParam(':tagId', $tagId);
                     }
 
-                    $this->executeStatementWithFallback($stmt, function () {
+                    $this->executeStatementWithFallback($stmt, function (): void {
                         $this->createTagsTable();
                     });
                 } catch (\PDOException $e) {
@@ -195,14 +195,14 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
                 $sql = "DELETE FROM $this->tagsTable WHERE $this->idCol=:id AND $this->tagCol=:tagId";
 
                 try {
-                    $stmt = $this->prepareStatementWithFallback($sql, function () {
+                    $stmt = $this->prepareStatementWithFallback($sql, function (): void {
                         $this->createTagsTable();
                     });
 
                     $stmt->bindParam(':id', $id);
                     $stmt->bindParam(':tagId', $tagId);
 
-                    $this->executeStatementWithFallback($stmt, function () {
+                    $this->executeStatementWithFallback($stmt, function (): void {
                         $this->createTagsTable();
                     });
                 } catch (\PDOException $e) {
@@ -222,7 +222,7 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
             }
 
             $placeholders = implode(',', array_fill(0, \count($idList), '?'));
-            $stmt = $this->prepareStatementWithFallback("DELETE FROM $this->tagsTable WHERE $this->tagCol = ? AND $this->idCol IN ($placeholders)", function () {
+            $stmt = $this->prepareStatementWithFallback("DELETE FROM $this->tagsTable WHERE $this->tagCol = ? AND $this->idCol IN ($placeholders)", function (): void {
                 $this->createTagsTable();
             });
 
@@ -263,10 +263,10 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
     private function pruneOrphanedTags(): bool
     {
         try {
-            $stmt = $this->prepareStatementWithFallback("DELETE FROM $this->tagsTable WHERE $this->idCol NOT IN (SELECT $this->idCol FROM $this->table)", function () {
+            $stmt = $this->prepareStatementWithFallback("DELETE FROM $this->tagsTable WHERE $this->idCol NOT IN (SELECT $this->idCol FROM $this->table)", function (): void {
                 $this->createTagsTable();
             });
-            $this->executeStatementWithFallback($stmt, function () {
+            $this->executeStatementWithFallback($stmt, function (): void {
                 $this->createTagsTable();
             });
         } catch (\PDOException) {

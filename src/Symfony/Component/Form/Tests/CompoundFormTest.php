@@ -479,7 +479,7 @@ class CompoundFormTest extends TestCase
         $child = $this->getBuilder('child')
             ->setCompound(true)
             ->setDataMapper(new DataMapper())
-            ->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) use ($form, $childToBeAdded) {
+            ->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) use ($form, $childToBeAdded): void {
                 $form->remove('removed');
                 $form->add($childToBeAdded);
             })
@@ -549,7 +549,7 @@ class CompoundFormTest extends TestCase
         $childToBeRemoved = $this->createForm('removed');
         $childToBeAdded = $this->createForm('added');
         $child = $this->getBuilder('child')
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function () use ($form, $childToBeAdded) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function () use ($form, $childToBeAdded): void {
                 $form->remove('removed');
                 $form->add($childToBeAdded);
             })
@@ -1036,7 +1036,7 @@ class CompoundFormTest extends TestCase
         $this->form->add($field1);
         $this->form->add($field2);
 
-        $assertChildViewsEqual = fn (array $childViews) => function (FormView $view) use ($childViews) {
+        $assertChildViewsEqual = fn (array $childViews) => function (FormView $view) use ($childViews): void {
             $this->assertSame($childViews, $view->children);
         };
 

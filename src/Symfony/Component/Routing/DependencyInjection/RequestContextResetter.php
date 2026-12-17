@@ -27,7 +27,7 @@ final class RequestContextResetter
         $initialContext = clone $context;
 
         // the properties are written directly, which is several times faster than going through the getters and setters
-        $this->reset = \Closure::bind(static function () use ($context, $initialContext) {
+        $this->reset = \Closure::bind(static function () use ($context, $initialContext): void {
             $context->baseUrl = $initialContext->baseUrl;
             $context->pathInfo = $initialContext->pathInfo;
             $context->method = $initialContext->method;

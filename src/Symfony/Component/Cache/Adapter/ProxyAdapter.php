@@ -77,7 +77,7 @@ class ProxyAdapter implements AdapterInterface, NamespacedPoolInterface, CacheIn
             CacheItem::class
         );
         self::$setInnerItem ??= \Closure::bind(
-            static function (CacheItemInterface $innerItem, CacheItem $item, $expiry = null) {
+            static function (CacheItemInterface $innerItem, CacheItem $item, $expiry = null): void {
                 $innerItem->set($item->pack());
                 $expiry ??= $item->expiry;
                 $innerItem->expiresAt($expiry ? (\PHP_INT_SIZE >= 8 ? \DateTimeImmutable::createFromTimestamp($expiry) : \DateTimeImmutable::createFromFormat('U.u', \sprintf('%.6F', $expiry))) : null);

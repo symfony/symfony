@@ -351,7 +351,7 @@ class ContainerTest extends TestCase
                 $this->calls[] = \func_num_args();
             }
         };
-        $lazy = (new \ReflectionClass(ShutdownAwareService::class))->newLazyGhost(static function () {
+        $lazy = (new \ReflectionClass(ShutdownAwareService::class))->newLazyGhost(static function (): void {
             self::fail('The lazy service should not be initialized.');
         });
         $container->set('service', $service);

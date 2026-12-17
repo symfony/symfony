@@ -88,7 +88,7 @@ class TemplateRouteKernel extends Kernel
 
     public function registerContainerConfiguration(LoaderInterface $loader): void
     {
-        $loader->load(function (ContainerBuilder $container) {
+        $loader->load(function (ContainerBuilder $container): void {
             $container
                 ->loadFromExtension('framework', [
                     'secret' => '$ecret',

@@ -367,7 +367,7 @@ class DataMapperTest extends TestCase
         $person = new DummyPerson('John Doe');
 
         $config = new FormConfigBuilder('name', null, $this->dispatcher, [
-            'setter' => static function (DummyPerson $person, $name) {
+            'setter' => static function (DummyPerson $person, $name): void {
                 $person->rename($name);
             },
         ]);

@@ -708,7 +708,7 @@ class EntityValueResolverTest extends TestCase
         $request = new Request();
         $argument = $this->createArgument(
             'stdClass',
-            new MapEntity(expr: static function (Request $request, ObjectRepository $repository) {
+            new MapEntity(expr: static function (Request $request, ObjectRepository $repository): void {
                 $repository->findOneBy(['id' => $request->attributes->get('id')]);
 
                 throw new ConversionException();

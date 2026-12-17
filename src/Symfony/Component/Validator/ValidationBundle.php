@@ -227,12 +227,12 @@ class ValidationBundle extends AbstractBundle
         // And when runtime-discovery of attributes is enabled, we can skip compile-time autoconfiguration in debug mode.
         if (!$config['enable_attributes'] || !$container->getParameter('kernel.debug')) {
             // The $reflector argument hints at where the attribute could be used
-            $container->registerAttributeForAutoconfiguration(Constraint::class, static function (ChildDefinition $definition, Constraint $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty $reflector) {
+            $container->registerAttributeForAutoconfiguration(Constraint::class, static function (ChildDefinition $definition, Constraint $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty $reflector): void {
                 $definition->addTag('validator.attribute_metadata');
             });
         }
 
-        $container->registerAttributeForAutoconfiguration(ExtendsValidationFor::class, static function (ChildDefinition $definition, ExtendsValidationFor $attribute) {
+        $container->registerAttributeForAutoconfiguration(ExtendsValidationFor::class, static function (ChildDefinition $definition, ExtendsValidationFor $attribute): void {
             $definition->addTag('validator.attribute_metadata', ['for' => $attribute->class])
                 ->addTag('container.excluded', ['source' => 'because it\'s a validator constraint extension']);
         });
@@ -283,7 +283,7 @@ class ValidationBundle extends AbstractBundle
         $parameterBag = $container->getParameterBag();
         // mapping files are collected from the filesystem as literals and handed back to the container,
         // together with the classes they map, so that the chain can skip them for the other classes
-        $fileRecorder = static function ($extension, $path) use (&$files, &$mappedClasses, $parameterBag) {
+        $fileRecorder = static function ($extension, $path) use (&$files, &$mappedClasses, $parameterBag): void {
             $isYaml = 'yaml' === $extension || 'yml' === $extension;
             $files[$isYaml ? 'yml' : $extension][] = $escapedPath = $parameterBag->escapeValue($path);
 

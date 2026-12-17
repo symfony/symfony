@@ -66,7 +66,7 @@ use Symfony\Component\Messenger\WorkerRestarter;
 use Symfony\Component\String\LazyString;
 use Symfony\Component\Uid\Uuid;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         // Asynchronous
         ->set('messenger.senders_locator', SendersLocator::class)

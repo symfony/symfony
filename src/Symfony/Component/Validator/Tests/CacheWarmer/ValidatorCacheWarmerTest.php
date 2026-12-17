@@ -174,7 +174,7 @@ class ValidatorCacheWarmerTest extends TestCase
         $validatorBuilder->addYamlMapping(__DIR__.'/../Fixtures/Validation/Resources/does_not_exist.yaml');
         $warmer = new ValidatorCacheWarmer($validatorBuilder, $file);
 
-        spl_autoload_register($classloader = static function ($class) use ($mappedClass) {
+        spl_autoload_register($classloader = static function ($class) use ($mappedClass): void {
             if ($class === $mappedClass) {
                 throw new \DomainException('This exception should be caught by the warmer.');
             }
@@ -202,7 +202,7 @@ class ValidatorCacheWarmerTest extends TestCase
         $validatorBuilder->addYamlMapping(__DIR__.'/../Fixtures/Validation/Resources/does_not_exist.yaml');
         $warmer = new ValidatorCacheWarmer($validatorBuilder, basename($file));
 
-        spl_autoload_register($classLoader = function ($class) use ($mappedClass) {
+        spl_autoload_register($classLoader = function ($class) use ($mappedClass): void {
             if ($class === $mappedClass) {
                 eval('class '.$mappedClass.'{}');
                 throw new \DomainException('This exception should not be caught by the warmer.');

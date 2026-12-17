@@ -174,7 +174,7 @@ abstract class HttpClientTestCase extends TestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $response = $client->request('GET', 'http://localhost:'.self::port(), ['buffer' => static function () {
+        $response = $client->request('GET', 'http://localhost:'.self::port(), ['buffer' => static function (): void {
             throw new \Exception('Boo.');
         }]);
 
@@ -547,7 +547,7 @@ abstract class HttpClientTestCase extends TestCase
         $response = $client->request('POST', 'http://localhost:'.self::port().'/post', [
             'headers' => ['Content-Length' => 14],
             'body' => 'foo=0123456789',
-            'on_progress' => static function (...$state) use (&$steps) { $steps[] = $state; },
+            'on_progress' => static function (...$state) use (&$steps): void { $steps[] = $state; },
         ]);
 
         $body = $response->toArray();
@@ -658,7 +658,7 @@ abstract class HttpClientTestCase extends TestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-body', [
-            'on_progress' => static function ($dlNow) {
+            'on_progress' => static function ($dlNow): void {
                 if (0 < $dlNow) {
                     throw new \Exception('Aborting the request.');
                 }
@@ -682,7 +682,7 @@ abstract class HttpClientTestCase extends TestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-body', [
-            'on_progress' => static function ($dlNow) {
+            'on_progress' => static function ($dlNow): void {
                 if (0 < $dlNow) {
                     throw new \Error('BUG.');
                 }

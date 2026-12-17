@@ -71,7 +71,7 @@ class KeyManagementBundleExtensionTest extends TestCase
     #[DataProvider('provideCommandIds')]
     public function testCommandIsWiredWithTaggedLocator(string $serviceId)
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', []);
         });
 
@@ -96,7 +96,7 @@ class KeyManagementBundleExtensionTest extends TestCase
     #[DataProvider('provideHttpFactoryIds')]
     public function testAnHttpFactoryGetsTheApplicationHttpClient(string $serviceId)
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', []);
         });
 
@@ -122,7 +122,7 @@ class KeyManagementBundleExtensionTest extends TestCase
     #[DataProvider('provideOptionalServices')]
     public function testAnOptionalServiceNamesThePackageItNeeds(string $serviceId, array $expectedTag)
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             // the blind index listener is dropped when the application registers no index at all
             $container->register('app.email_index', BlindIndex::class)->setAutoconfigured(true)->addTag('key_management.blind_index', ['index' => 'email']);
             $container->loadFromExtension('key_management', []);
@@ -153,7 +153,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testTheRewrapCommandGetsTheStoreAndTheClients()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', []);
         });
 
@@ -168,7 +168,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/flysystem-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']);
         });
 
@@ -183,7 +183,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testClientCanBeAServiceTheApplicationRegistered()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.my_kms', \stdClass::class);
             $container->loadFromExtension('key_management', ['clients' => ['legacy' => 'service://app.my_kms']]);
         });
@@ -203,14 +203,14 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The DSN of the KMS client "legacy" must name a service id after "service://".');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['legacy' => 'service://']]);
         });
     }
 
     public function testClientFromAnEnvVarIsAlwaysBuiltFromADsn()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => '%env(KMS_DSN)%']]);
         });
 
@@ -221,7 +221,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testFactoryTheApplicationRegistersIsAutoconfigured()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         });
 
@@ -236,7 +236,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
@@ -282,7 +282,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The "key_management.store" needs a secret to authenticate its data keys: set "key_management.store.secret", or define the "kernel.secret" parameter, for example with "framework.secret".');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->getParameterBag()->remove('kernel.secret');
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
@@ -298,7 +298,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->getParameterBag()->remove('kernel.secret');
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
@@ -316,7 +316,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -333,7 +333,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -353,7 +353,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The KMS client "missing" set in "key_management.store.allowed_clients" is not registered');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -371,7 +371,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The "key_management.store.read_self_contained" option needs a client to read those payloads with');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA', 'other' => 'sodium://?keys[other]=AAAA'],
@@ -386,7 +386,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
@@ -408,7 +408,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-orm-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -429,7 +429,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -446,7 +446,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -459,7 +459,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testWithoutAStoreRegistersNoSchemaListener()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         });
 
@@ -472,7 +472,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-orm-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.email_index', BlindIndex::class)->setAutoconfigured(true)->addTag('key_management.blind_index', ['index' => 'email']);
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         });
@@ -495,7 +495,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-orm-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         });
 
@@ -508,7 +508,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -531,7 +531,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('A KMS client cannot be named "stored" while a data key store is configured');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['stored' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U='],
@@ -544,7 +544,7 @@ class KeyManagementBundleExtensionTest extends TestCase
     #[TestWith([true])]
     public function testProfilerTracesTheClientsAndTheirEnvelopeEncrypters(bool $debug)
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('profiler', \stdClass::class);
             $container->register('app.kms', \stdClass::class)->addTag('key_management.client', ['key' => 'tagged']);
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
@@ -570,7 +570,7 @@ class KeyManagementBundleExtensionTest extends TestCase
     #[TestWith([true])]
     public function testProfilerLeavesTheServicesAloneWhenItIsNotThere(bool $debug)
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         }, $debug);
 
@@ -584,7 +584,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('profiler', \stdClass::class);
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
@@ -610,7 +610,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('profiler', \stdClass::class);
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
@@ -624,7 +624,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testWithoutAStoreKeepsTheSelfContainedEncrypter()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         });
 
@@ -638,7 +638,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
@@ -655,7 +655,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-dbal-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => [
@@ -681,7 +681,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The "key_management.store" needs a client to wrap its data keys with');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => [
@@ -698,7 +698,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The KMS client "gone" set on "key_management.store" is not registered');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
@@ -712,7 +712,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The KMS client "app" set on "key_management.store" is not registered');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('app.dbal', \stdClass::class);
             $container->loadFromExtension('key_management', [
                 'store' => ['connection' => 'app.dbal', 'client' => 'app', 'key_id' => 'k'],
@@ -725,14 +725,14 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Default KMS client "app" is not registered in "key_management.clients".');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['default_client' => 'app']);
         });
     }
 
     public function testWithoutAnyClientRegistersTheFactoriesAndNoDefault()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', []);
         });
 
@@ -742,7 +742,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testClientsConfigCreatesTaggedServicesAndAliases()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'app' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -764,7 +764,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testSingleClientBecomesDefaultAutomatically()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['only' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         });
 
@@ -773,7 +773,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testScalarShorthandIsExpandedToDefaultClient()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->setExtensionConfig('key_management', ['sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=']);
         });
 
@@ -783,7 +783,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testClientsAreReachableViaTargetAttribute()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'app' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -804,7 +804,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testAClientDeclaredByItsMembersIsACompositeOne()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'aws' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -842,7 +842,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The member "gcp" of the composite KMS client "main" is not registered in "key_management.clients".');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'aws' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -854,7 +854,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testARetiredMemberIsPassedToTheCompositeClient()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'old' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -872,7 +872,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The member "old" of the composite KMS client "main" is not registered');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'new' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -887,7 +887,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The member "inner" of the composite KMS client "outer" is a composite client itself');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'aws' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -903,7 +903,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The member "inner" of the composite KMS client "outer" is a composite client itself');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'aws' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -917,7 +917,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testTheDefaultClientIsTheDataKeyGeneratorToo()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=']]);
         });
 
@@ -930,7 +930,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/aws-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->setExtensionConfig('key_management', ['aws-kms://default?region=eu-west-1']);
         });
 
@@ -944,7 +944,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/kmip-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => [
                 'default' => 'kmip://default.example?cert=/missing/cert&key=/missing/key&version=2.0',
                 'long' => 'kmip://long.example?cert=/missing/cert&key=/missing/key&version=1.4&iv_length=16',
@@ -967,7 +967,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('doctrine/dbal, symfony/doctrine-dbal-key-management or doctrine/doctrine-bundle is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             self::registerDoctrineServices($container, ['default' => null]);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
@@ -988,7 +988,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('doctrine/orm, symfony/doctrine-orm-key-management or doctrine/doctrine-bundle is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             self::registerDoctrineServices($container, ['default' => 'App\\Entity', 'speaker' => 'Symfony\\Component\\KeyManagement\\Tests\\Fixtures\\Entity']);
             $container->register(Speaker::class, Speaker::class)->setAutoconfigured(true);
             $container->loadFromExtension('key_management', [
@@ -1019,7 +1019,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('doctrine/orm, symfony/doctrine-orm-key-management or doctrine/doctrine-bundle is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             self::registerDoctrineServices($container, ['default' => 'App\\Entity', 'other' => null]);
             $container->register(Speaker::class, Speaker::class)->setAutoconfigured(true);
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=AAAA']]);
@@ -1040,7 +1040,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The encrypted Doctrine DBAL types "encrypted_phone" can only be declared on the connections of DoctrineBundle. Try running "composer require doctrine/doctrine-bundle".');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
                 'doctrine_dbal' => ['types' => ['encrypted_phone' => ['type' => 'string', 'key' => 'app']]],
@@ -1057,7 +1057,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The encrypted type "first" has a circular parent type definition.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             self::registerDoctrineServices($container, ['default' => null]);
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
@@ -1071,7 +1071,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
     public function testWithoutDoctrineDbalTypesNothingIsRegisteredForThem()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=AAAA']]);
         });
 
@@ -1087,7 +1087,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The "key_management.doctrine_dbal.types" need an envelope encrypter: configure "key_management.store", or set "key_management.default_client".');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => [
                     'aws' => 'sodium://?keys[main]=Q0VkRUNVTk5VTkRJVUVDU1U=',
@@ -1118,7 +1118,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage(\sprintf('Configuring "key_management.doctrine_dbal.types" requires the "%1$s" package. Try running "composer require %1$s".', $package));
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', [
                 'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
                 'doctrine_dbal' => ['types' => ['encrypted_phone' => ['type' => 'string', 'key' => 'app']]],
@@ -1138,7 +1138,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('doctrine/orm, symfony/doctrine-orm-key-management or doctrine/doctrine-bundle is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             self::registerDoctrineServices($container, ['default' => 'Symfony\\Component\\KeyManagement\\Tests\\Fixtures\\Entity']);
             $container->register(Speaker::class, Speaker::class)->setAutoconfigured(true);
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=AAAA']]);
@@ -1160,7 +1160,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-orm-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=AAAA']]);
         });
 
@@ -1173,7 +1173,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-orm-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('cache.system', \stdClass::class)->setAbstract(true);
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=AAAA']]);
         });
@@ -1183,7 +1183,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->assertSame('cache.system', $pool->getParent());
         $this->assertTrue($pool->hasTag('cache.pool'));
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=AAAA']]);
         });
 
@@ -1196,7 +1196,7 @@ class KeyManagementBundleExtensionTest extends TestCase
             $this->markTestSkipped('symfony/doctrine-orm-key-management is not installed.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('cache.system', \stdClass::class)->setAbstract(true);
             $container->loadFromExtension('key_management', ['clients' => ['app' => 'sodium://?keys[app]=AAAA']]);
         }, true);
@@ -1213,7 +1213,7 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage(\sprintf('The encrypted columns of "%s" need an envelope encrypter: configure "key_management.store", or set "key_management.default_client".', Speaker::class));
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register(Speaker::class, Speaker::class)->setAutoconfigured(true);
             $container->loadFromExtension('key_management', [
                 'clients' => [
@@ -1242,7 +1242,7 @@ class KeyManagementBundleExtensionTest extends TestCase
 
         $this->assertFalse(class_exists(KmipKmsFactory::class));
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->setExtensionConfig('key_management', ['openssl://?keys[app]='.Base64UrlSafe::encode(random_bytes(32))]);
             $container->setAlias('test.kms', 'key_management.default')->setPublic(true);
         }, optimize: true);

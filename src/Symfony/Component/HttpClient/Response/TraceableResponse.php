@@ -38,7 +38,7 @@ class TraceableResponse implements ResponseInterface, StreamableInterface
         private mixed &$content = false,
         private ?StopwatchEvent $event = null,
     ) {
-        $this->canary = new Canary(static function () use ($event) {
+        $this->canary = new Canary(static function () use ($event): void {
             if ($event?->isStarted()) {
                 $event->stop();
             }

@@ -501,7 +501,7 @@ class CliDumperTest extends TestCase
         }
 
         $out = '';
-        $dumper = new CliDumper(static function ($line, $depth) use (&$out) {
+        $dumper = new CliDumper(static function ($line, $depth) use (&$out): void {
             if ($depth >= 0) {
                 $out .= str_repeat('  ', $depth).$line."\n";
             }

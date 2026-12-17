@@ -446,7 +446,7 @@ class LoginThrottlingListenerTest extends TestCase
         $dispatcher = new EventDispatcher();
 
         $dispatchedEvent = null;
-        $dispatcher->addListener(RateLimitExceededEvent::class, static function (RateLimitExceededEvent $event) use (&$dispatchedEvent) {
+        $dispatcher->addListener(RateLimitExceededEvent::class, static function (RateLimitExceededEvent $event) use (&$dispatchedEvent): void {
             $dispatchedEvent = $event;
         });
 
@@ -485,7 +485,7 @@ class LoginThrottlingListenerTest extends TestCase
 
         $dispatched = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(RateLimitExceededEvent::class, static function (RateLimitExceededEvent $event) use (&$dispatched) {
+        $dispatcher->addListener(RateLimitExceededEvent::class, static function (RateLimitExceededEvent $event) use (&$dispatched): void {
             $dispatched[] = $event;
         });
 
@@ -509,7 +509,7 @@ class LoginThrottlingListenerTest extends TestCase
 
         $dispatched = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(RateLimitExceededEvent::class, static function ($event) use (&$dispatched) {
+        $dispatcher->addListener(RateLimitExceededEvent::class, static function ($event) use (&$dispatched): void {
             $dispatched[] = $event;
         });
 

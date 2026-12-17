@@ -208,7 +208,7 @@ class AttributeMetadataPassTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('validator.builder');
-        $container->registerAttributeForAutoconfiguration(Constraint::class, static function (ChildDefinition $definition, Constraint $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty $reflector) {
+        $container->registerAttributeForAutoconfiguration(Constraint::class, static function (ChildDefinition $definition, Constraint $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty $reflector): void {
             $definition->addTag('validator.attribute_metadata');
         });
 

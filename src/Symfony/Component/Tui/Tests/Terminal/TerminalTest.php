@@ -410,7 +410,7 @@ class TerminalTest extends TestCase
     {
         $terminal = new Terminal();
         $received = new \ArrayObject();
-        (new \ReflectionProperty($terminal, 'onInput'))->setValue($terminal, static function (string $data) use ($received) { $received[] = $data; });
+        (new \ReflectionProperty($terminal, 'onInput'))->setValue($terminal, static function (string $data) use ($received): void { $received[] = $data; });
         (new \ReflectionProperty($terminal, 'started'))->setValue($terminal, true);
         (new \ReflectionMethod($terminal, 'setupStdinBuffer'))->invoke($terminal);
 

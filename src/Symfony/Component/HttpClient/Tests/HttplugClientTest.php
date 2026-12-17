@@ -68,7 +68,7 @@ class HttplugClientTest extends TestCase
             $successCallableCalled = true;
 
             return $response;
-        }, static function (\Exception $exception) use (&$failureCallableCalled) {
+        }, static function (\Exception $exception) use (&$failureCallableCalled): void {
             $failureCallableCalled = true;
 
             throw $exception;
@@ -100,7 +100,7 @@ class HttplugClientTest extends TestCase
                 $successCallableCalled = true;
 
                 return $response;
-            }, static function (\Exception $exception) use (&$failureCallableCalled) {
+            }, static function (\Exception $exception) use (&$failureCallableCalled): void {
                 $failureCallableCalled = true;
 
                 throw $exception;
@@ -199,7 +199,7 @@ class HttplugClientTest extends TestCase
             $successCallableCalled = true;
 
             return $response;
-        }, static function (\Exception $exception) use (&$failureCallableCalled) {
+        }, static function (\Exception $exception) use (&$failureCallableCalled): void {
             $failureCallableCalled = true;
 
             throw $exception;
@@ -238,7 +238,7 @@ class HttplugClientTest extends TestCase
 
                     return $client->sendAsyncRequest($client->createRequest('GET', 'http://localhost:'.self::port()));
                 },
-                static function (\Exception $exception) use (&$failureCallableCalled) {
+                static function (\Exception $exception) use (&$failureCallableCalled): void {
                     $failureCallableCalled = true;
 
                     throw $exception;

@@ -70,8 +70,8 @@ class EventDataCollectorTest extends TestCase
     public function testGettersOfTheDefaultDispatcherWorkAfterUnserialize()
     {
         $dispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
-        $dispatcher->addListener('called', static function () {});
-        $dispatcher->addListener('not_called', static function () {});
+        $dispatcher->addListener('called', static function (): void {});
+        $dispatcher->addListener('not_called', static function (): void {});
         $dispatcher->dispatch(new \stdClass(), 'called');
         $dispatcher->dispatch(new \stdClass(), 'orphaned');
 
@@ -116,7 +116,7 @@ class EventDataCollectorTest extends TestCase
         $dispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
         $dispatcher->addListener('foo', [new EventDataCollectorTestListener(), 'onFoo']);
         $dispatcher->addListener('bar', [new EventDataCollectorTestListener(), 'onBar']);
-        $dispatcher->addListener('baz', static function () {});
+        $dispatcher->addListener('baz', static function (): void {});
         $dispatcher->dispatch(new \stdClass(), 'foo');
         $dispatcher->dispatch(new \stdClass(), 'qux');
 

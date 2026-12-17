@@ -202,7 +202,7 @@ class InlineFragmentRendererTest extends TestCase
         $controllerResolver
             ->expects($this->once())
             ->method('getController')
-            ->willReturn(static function () {
+            ->willReturn(static function (): void {
                 ob_start();
                 echo 'bar';
                 throw new \RuntimeException();
@@ -386,7 +386,7 @@ class InlineFragmentRendererTest extends TestCase
         $requestStack = new RequestStack();
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new RouterListener($matcher, $requestStack, $context));
-        $dispatcher->addListener(KernelEvents::REQUEST, static function (RequestEvent $event) {
+        $dispatcher->addListener(KernelEvents::REQUEST, static function (RequestEvent $event): void {
             if (!$event->isMainRequest()) {
                 $event->setResponse(new Response('fragment'));
             }

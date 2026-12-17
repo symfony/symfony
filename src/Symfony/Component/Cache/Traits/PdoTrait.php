@@ -231,7 +231,7 @@ trait PdoTrait
         $now = time();
         $lifetime = $lifetime ?: null;
 
-        $stmt = $this->prepareStatementWithFallback($sql, function () {
+        $stmt = $this->prepareStatementWithFallback($sql, function (): void {
             $this->createItemsTable();
         });
 
@@ -271,7 +271,7 @@ trait PdoTrait
                 rewind($dataStream);
                 $data = $dataStream;
             }
-            $this->executeStatementWithFallback($stmt, function () {
+            $this->executeStatementWithFallback($stmt, function (): void {
                 $this->createItemsTable();
             });
 

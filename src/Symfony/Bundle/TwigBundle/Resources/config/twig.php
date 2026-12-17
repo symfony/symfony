@@ -62,7 +62,7 @@ use Twig\RuntimeLoader\ContainerRuntimeLoader;
 use Twig\Template;
 use Twig\TemplateWrapper;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('twig', Environment::class)
             ->args([service('twig.loader'), abstract_arg('Twig options')])

@@ -162,7 +162,7 @@ class SchedulerTransportTest extends TestCase
         $handled = [];
         $bus = new MessageBus([
             new DecodeFailedMessageMiddleware(new ServiceLocator(['failed' => static fn () => $failureSerializer])),
-            new HandleMessageMiddleware(new HandlersLocator([\stdClass::class => [static function (\stdClass $message) use (&$handled) {
+            new HandleMessageMiddleware(new HandlersLocator([\stdClass::class => [static function (\stdClass $message) use (&$handled): void {
                 $handled[] = $message;
 
                 if (1 === \count($handled)) {
@@ -311,7 +311,7 @@ class SchedulerTransportTest extends TestCase
 
         return new MessageBus([
             new SendMessageMiddleware(new SendersLocator([], $senders)),
-            new HandleMessageMiddleware(new HandlersLocator(['*' => [static function (object $message) use (&$handled) {
+            new HandleMessageMiddleware(new HandlersLocator(['*' => [static function (object $message) use (&$handled): void {
                 $handled[] = $message;
             }]])),
         ]);

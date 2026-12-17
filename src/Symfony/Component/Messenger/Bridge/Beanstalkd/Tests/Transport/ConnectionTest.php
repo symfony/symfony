@@ -774,7 +774,7 @@ final class ConnectionTest extends TestCase
         $usedTubes = [];
 
         $client = $this->createMock(PheanstalkInterface::class);
-        $client->expects($this->exactly(5))->method('useTube')->willReturnCallback(static function (TubeName $tube) use (&$usedTubes) {
+        $client->expects($this->exactly(5))->method('useTube')->willReturnCallback(static function (TubeName $tube) use (&$usedTubes): void {
             $usedTubes[] = (string) $tube;
         });
         $client->expects($this->exactly(6))->method('put')->willReturn(new Job(new JobId('110'), 'foobar'));
@@ -796,7 +796,7 @@ final class ConnectionTest extends TestCase
         $usedTubes = [];
 
         $client = $this->createMock(PheanstalkInterface::class);
-        $client->expects($this->exactly(3))->method('useTube')->willReturnCallback(static function (TubeName $tube) use (&$usedTubes) {
+        $client->expects($this->exactly(3))->method('useTube')->willReturnCallback(static function (TubeName $tube) use (&$usedTubes): void {
             $usedTubes[] = (string) $tube;
         });
         $client->expects($this->exactly(3))->method('put')->willReturnOnConsecutiveCalls(
@@ -995,7 +995,7 @@ final class ConnectionTest extends TestCase
 
         $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () use (&$connection, $id) { $connection->keepalive($id); });
+        pcntl_signal(\SIGUSR1, static function () use (&$connection, $id): void { $connection->keepalive($id); });
 
         try {
             $client = $this->createMock(PheanstalkInterface::class);
@@ -1004,7 +1004,7 @@ final class ConnectionTest extends TestCase
 
                 return null;
             });
-            $client->expects($this->once())->method('touch')->with($this->callback(static fn (JobId $jobId): bool => $jobId->getId() === $id))->willReturnCallback(static function () use (&$touched) { $touched = true; });
+            $client->expects($this->once())->method('touch')->with($this->callback(static fn (JobId $jobId): bool => $jobId->getId() === $id))->willReturnCallback(static function () use (&$touched): void { $touched = true; });
 
             $connection = new Connection(['tube_name' => $tube], $client);
 
@@ -1024,7 +1024,7 @@ final class ConnectionTest extends TestCase
         $received = false;
         $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () use (&$received) { $received = true; });
+        pcntl_signal(\SIGUSR1, static function () use (&$received): void { $received = true; });
 
         try {
             $client = $this->createMock(PheanstalkInterface::class);

@@ -222,7 +222,7 @@ class CallbackValidatorTest extends ConstraintValidatorTestCase
     {
         $object = new \stdClass();
         $payloadCopy = 'Replace me!';
-        $callback = static function ($object, ExecutionContextInterface $constraint, $payload) use (&$payloadCopy) {
+        $callback = static function ($object, ExecutionContextInterface $constraint, $payload) use (&$payloadCopy): void {
             $payloadCopy = $payload;
         };
 

@@ -61,7 +61,7 @@ class RemoteEventBundleTest extends TestCase
         $container = $kernel->getContainer();
 
         $consumed = [];
-        $container->get('event_dispatcher')->addListener(RemoteEventConsumedEvent::class, static function (RemoteEventConsumedEvent $event) use (&$consumed) {
+        $container->get('event_dispatcher')->addListener(RemoteEventConsumedEvent::class, static function (RemoteEventConsumedEvent $event) use (&$consumed): void {
             $consumed[] = $event->getEvent();
         });
 

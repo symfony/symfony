@@ -22,7 +22,7 @@ class ClosureLoaderTest extends TestCase
     {
         $loader = new ClosureLoader();
 
-        $closure = static function () {};
+        $closure = static function (): void {};
 
         $this->assertTrue($loader->supports($closure), '->supports() returns true if the resource is loadable');
         $this->assertFalse($loader->supports('foo.foo'), '->supports() returns true if the resource is loadable');

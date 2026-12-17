@@ -102,7 +102,7 @@ class CacheBundleExtensionTest extends TestCase
 
     public function testAPoolCanBeAChildOfAPoolDeclaredByAnotherExtension()
     {
-        $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container): void {
             $container->setDefinition('cache.acme', new ChildDefinition('cache.system'))->addTag('cache.pool');
         });
 
@@ -111,7 +111,7 @@ class CacheBundleExtensionTest extends TestCase
 
     public function testCompileTimeOptionsResolveEnvVarsWhileTheProviderStaysDynamic()
     {
-        $container = $this->createContainerFromFile('cache_default_provider', static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromFile('cache_default_provider', static function (ContainerBuilder $container): void {
             $container->setParameter('env(CACHE_PREFIX)', 'my-app');
             $container->setParameter('env(CACHE_ADAPTER)', 'cache.adapter.array');
             $container->setParameter('env(CACHE_TAGS)', '0');

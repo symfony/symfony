@@ -233,7 +233,7 @@ class UriSigner
         // and stops reading after max_input_vars pairs: none of those is hashed, while another reader of
         // the same query string can take them into account.
         $values = 0;
-        array_walk_recursive($params, static function () use (&$values) { ++$values; });
+        array_walk_recursive($params, static function () use (&$values): void { ++$values; });
         if ($values !== \count(preg_split('/['.preg_quote(\ini_get('arg_separator.input'), '/').']/', $url['query'], -1, \PREG_SPLIT_NO_EMPTY))) {
             return self::STATUS_INVALID;
         }

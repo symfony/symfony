@@ -163,7 +163,7 @@ class DnsResolvingHttpClientTest extends TestCase
         $client = (new DnsResolvingHttpClient($mockClient, $resolver))->withOptions([
             'max_redirects' => 0,
             'user_data' => 'foo',
-            'on_progress' => static function () use (&$progress) { $progress = true; },
+            'on_progress' => static function () use (&$progress): void { $progress = true; },
         ]);
         $response = $client->request('GET', 'https://104.26.14.6/');
         $this->assertSame(302, $response->getStatusCode());

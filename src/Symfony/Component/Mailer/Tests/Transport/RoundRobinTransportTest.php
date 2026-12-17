@@ -159,7 +159,7 @@ class RoundRobinTransportTest extends TestCase
     {
         $t1 = $this->createMock(TransportInterface::class);
         $t1->expects($this->once())->method('send')
-            ->willReturnCallback(static function (Message $message) {
+            ->willReturnCallback(static function (Message $message): void {
                 $message->getHeaders()->addTextHeader('X-Transport-1', 'value');
                 throw new TransportException();
             });

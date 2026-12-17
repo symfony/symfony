@@ -109,8 +109,8 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
         $tenant = new TenantStamp('acme');
         $grandchild = null;
 
-        $middleware->handle(new Envelope(new DummyMessage('Hey'), [$trace]), $this->getNestingStackMock(function () use ($middleware, $tenant, &$grandchild) {
-            $middleware->handle(new Envelope(new SecondMessage(), [$tenant]), $this->getNestingStackMock(function () use ($middleware, &$grandchild) {
+        $middleware->handle(new Envelope(new DummyMessage('Hey'), [$trace]), $this->getNestingStackMock(function () use ($middleware, $tenant, &$grandchild): void {
+            $middleware->handle(new Envelope(new SecondMessage(), [$tenant]), $this->getNestingStackMock(function () use ($middleware, &$grandchild): void {
                 $grandchild = $middleware->handle(new Envelope(new ThirdMessage()), $this->getStackMock());
             }));
         }));
@@ -127,8 +127,8 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
             new FlowContextMiddleware(),
             $recorder,
             new HandleMessageMiddleware(new HandlersLocator([
-                DummyMessage::class => [static function () use (&$bus) { $bus->dispatch(new SecondMessage()); }],
-                SecondMessage::class => [static function () {}],
+                DummyMessage::class => [static function () use (&$bus): void { $bus->dispatch(new SecondMessage()); }],
+                SecondMessage::class => [static function (): void {}],
             ])),
         ]);
 
@@ -147,7 +147,7 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
 
         $eventBus = new MessageBus([$middleware, $recorder]);
         $commandBus = new MessageBus([$middleware, new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function () use ($eventBus) { $eventBus->dispatch(new SecondMessage()); }],
+            DummyMessage::class => [static function () use ($eventBus): void { $eventBus->dispatch(new SecondMessage()); }],
         ]))]);
 
         $commandBus->dispatch(new DummyMessage('Hey'), [$trace]);
@@ -162,7 +162,7 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
 
         $eventBus = new MessageBus([new FlowContextMiddleware(), $recorder]);
         $commandBus = new MessageBus([new FlowContextMiddleware(), new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function () use ($eventBus) { $eventBus->dispatch(new SecondMessage()); }],
+            DummyMessage::class => [static function () use ($eventBus): void { $eventBus->dispatch(new SecondMessage()); }],
         ]))]);
 
         $commandBus->dispatch(new DummyMessage('Hey'), [new TraceStamp('abc')]);
@@ -220,8 +220,8 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
         $child = null;
         $grandchild = null;
 
-        $middleware->handle(new Envelope(new DummyMessage('Hey')), $this->getNestingStackMock(function () use ($middleware, &$child, &$grandchild) {
-            $child = $middleware->handle(new Envelope(new SecondMessage()), $this->getNestingStackMock(function () use ($middleware, &$grandchild) {
+        $middleware->handle(new Envelope(new DummyMessage('Hey')), $this->getNestingStackMock(function () use ($middleware, &$child, &$grandchild): void {
+            $child = $middleware->handle(new Envelope(new SecondMessage()), $this->getNestingStackMock(function () use ($middleware, &$grandchild): void {
                 $grandchild = $middleware->handle(new Envelope(new ThirdMessage()), $this->getStackMock());
             }));
         }));
@@ -304,8 +304,8 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
             $recorder,
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['sync']], new ServiceLocator(['sync' => static fn () => $syncTransport]))),
             new HandleMessageMiddleware(new HandlersLocator([
-                DummyMessage::class => [static function () use (&$bus) { $bus->dispatch(new SecondMessage()); }],
-                SecondMessage::class => [static function () {}],
+                DummyMessage::class => [static function () use (&$bus): void { $bus->dispatch(new SecondMessage()); }],
+                SecondMessage::class => [static function (): void {}],
             ])),
         ]);
 
@@ -363,9 +363,9 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
             new FlowContextMiddleware(true),
             $recorder,
             new HandleMessageMiddleware(new HandlersLocator([
-                DummyMessage::class => [static function () use (&$bus) { $bus->dispatch(new SecondMessage()); }],
-                SecondMessage::class => [static function () use (&$bus) { $bus->dispatch(new ThirdMessage()); }],
-                ThirdMessage::class => [static function () {}],
+                DummyMessage::class => [static function () use (&$bus): void { $bus->dispatch(new SecondMessage()); }],
+                SecondMessage::class => [static function () use (&$bus): void { $bus->dispatch(new ThirdMessage()); }],
+                ThirdMessage::class => [static function (): void {}],
             ])),
         ]);
 
@@ -408,7 +408,7 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
     public function testAMessageHandledAfterTheCurrentBusIsTheContextOfWhatItsHandlerDispatches()
     {
         $recorder = new EnvelopeRecordingMiddleware();
-        $bus = $this->createDelayingBus($recorder, static function (DummyMessage $message) use (&$bus) {
+        $bus = $this->createDelayingBus($recorder, static function (DummyMessage $message) use (&$bus): void {
             match ($message->getMessage()) {
                 'root' => $bus->dispatch(new DummyMessage('delayed'), [new DispatchAfterCurrentBusStamp(), new TraceStamp('delayed')]),
                 'delayed' => $bus->dispatch(new DummyMessage('child')),
@@ -436,7 +436,7 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
     public function testAMessageHandledAfterTheCurrentBusIsTheContextOfTheMessageItDelays()
     {
         $recorder = new EnvelopeRecordingMiddleware();
-        $bus = $this->createDelayingBus($recorder, static function (DummyMessage $message) use (&$bus) {
+        $bus = $this->createDelayingBus($recorder, static function (DummyMessage $message) use (&$bus): void {
             match ($message->getMessage()) {
                 'root' => $bus->dispatch(new DummyMessage('delayed'), [new DispatchAfterCurrentBusStamp(), new TraceStamp('delayed')]),
                 'delayed' => $bus->dispatch(new DummyMessage('delayed again'), [new DispatchAfterCurrentBusStamp()]),
@@ -462,7 +462,7 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
     public function testTheStackUnwindsWhenAMessageHandledAfterTheCurrentBusFails()
     {
         $recorder = new EnvelopeRecordingMiddleware();
-        $bus = $this->createDelayingBus($recorder, static function (DummyMessage $message) use (&$bus) {
+        $bus = $this->createDelayingBus($recorder, static function (DummyMessage $message) use (&$bus): void {
             match ($message->getMessage()) {
                 'root' => [
                     $bus->dispatch(new DummyMessage('failing'), [new DispatchAfterCurrentBusStamp(), new TraceStamp('failing')]),
@@ -522,7 +522,7 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
     private function handleNested(FlowContextMiddleware $middleware, Envelope $parent, Envelope $child, ?Envelope &$handledParent = null): Envelope
     {
         $nested = null;
-        $handledParent = $middleware->handle($parent, $this->getNestingStackMock(function () use ($middleware, $child, &$nested) {
+        $handledParent = $middleware->handle($parent, $this->getNestingStackMock(function () use ($middleware, $child, &$nested): void {
             $nested = $middleware->handle($child, $this->getStackMock());
         }));
 

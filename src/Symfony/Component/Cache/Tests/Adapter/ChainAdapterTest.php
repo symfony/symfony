@@ -257,7 +257,7 @@ class ChainAdapterTest extends AdapterTestCase
 
         // This should propagate the item from adapter2 to adapter1,
         // preserving the original 2-second TTL (not the 100-second defaultLifetime)
-        $cache->get('key', function () {
+        $cache->get('key', function (): void {
             $this->fail('Callback should not be called when item exists in adapter2');
         });
         $this->assertTrue($adapter1->hasItem('key'));
@@ -411,7 +411,7 @@ class ChainAdapterTest extends AdapterTestCase
         $cache = new ChainAdapter([$first, new ArrayAdapter()]);
         $expectedMetadata = $cache->getItem('foo')->getMetadata();
 
-        $this->assertSame('cached', $cache->get('foo', function () {
+        $this->assertSame('cached', $cache->get('foo', function (): void {
             $this->fail('Callback should not be called when the first adapter has the item');
         }, null, $metadata));
         $this->assertSame($expectedMetadata, $metadata);
@@ -431,7 +431,7 @@ class ChainAdapterTest extends AdapterTestCase
         $cache = new ChainAdapter([$first, new ArrayAdapter()]);
 
         $this->assertSame('fresh', $cache->get('foo', static fn () => 'fresh'));
-        $this->assertSame('fresh', $cache->get('foo', function () {
+        $this->assertSame('fresh', $cache->get('foo', function (): void {
             $this->fail('Callback should not be called once the item is recomputed');
         }));
     }

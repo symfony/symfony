@@ -192,7 +192,7 @@ class PdoSessionHandlerTest extends TestCase
             });
 
         $insertStmt->expects($this->once())->method('execute')
-            ->willReturnCallback(static function () use (&$exception) {
+            ->willReturnCallback(static function () use (&$exception): void {
                 throw $exception = new \PDOException('', '23');
             });
 

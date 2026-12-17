@@ -102,7 +102,7 @@ class PasswordTypePasswordHasherExtensionTest extends TypeTestCase
             ])
             ->add('nickname', TextType::class, ['mapped' => false])
         ;
-        $builder->get('nickname')->addEventListener(FormEvents::POST_SUBMIT, static function () {
+        $builder->get('nickname')->addEventListener(FormEvents::POST_SUBMIT, static function (): void {
             throw new \RuntimeException('Interrupted.');
         });
         $form = $builder->getForm();

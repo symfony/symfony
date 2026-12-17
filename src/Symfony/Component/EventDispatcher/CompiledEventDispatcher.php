@@ -148,7 +148,7 @@ final class CompiledEventDispatcher implements EventDispatcherInterface
 
         foreach ($this->listeners[$eventName] ?? [] as $listeners) {
             foreach ($listeners as [$id, $method]) {
-                $this->optimized[$eventName][$i] = function (...$args) use ($eventName, $i, $id, $method) {
+                $this->optimized[$eventName][$i] = function (...$args) use ($eventName, $i, $id, $method): void {
                     ($this->optimized[$eventName][$i] = ($this->services[$id] ??= $this->locator->get($id))->$method(...))(...$args);
                 };
                 ++$i;

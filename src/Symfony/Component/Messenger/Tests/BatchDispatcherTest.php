@@ -103,7 +103,7 @@ class BatchDispatcherTest extends TestCase
         $sender = new BatchDispatcherTestBatchSender();
         $handled = [];
         $bus = $this->createBus([DummyMessage::class => ['batch']], ['batch' => $sender], [
-            SecondMessage::class => [static function (SecondMessage $message) use (&$handled, $sender) {
+            SecondMessage::class => [static function (SecondMessage $message) use (&$handled, $sender): void {
                 $handled[] = \count($sender->batches);
             }],
         ]);
@@ -148,7 +148,7 @@ class BatchDispatcherTest extends TestCase
     {
         $events = [];
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(MessageSentToTransportsEvent::class, static function (MessageSentToTransportsEvent $event) use (&$events) {
+        $eventDispatcher->addListener(MessageSentToTransportsEvent::class, static function (MessageSentToTransportsEvent $event) use (&$events): void {
             $events[] = [$event->getEnvelope()->last(TransportMessageIdStamp::class)?->getId(), array_keys($event->getSenders())];
         });
 
@@ -163,7 +163,7 @@ class BatchDispatcherTest extends TestCase
     {
         $events = [];
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(MessageSentToTransportsEvent::class, static function (MessageSentToTransportsEvent $event) use (&$events) {
+        $eventDispatcher->addListener(MessageSentToTransportsEvent::class, static function (MessageSentToTransportsEvent $event) use (&$events): void {
             $events[] = $event->getEnvelope()->getMessage()->getMessage();
         });
 
@@ -229,7 +229,7 @@ class BatchDispatcherTest extends TestCase
         $attemptsWhileHandling = null;
         $bus = null;
         $bus = $this->createBus([DummyMessage::class => ['one']], ['one' => $sender], [
-            SecondMessage::class => [static function () use (&$bus, &$attemptsWhileHandling, $sender) {
+            SecondMessage::class => [static function () use (&$bus, &$attemptsWhileHandling, $sender): void {
                 (new BatchDispatcher($bus))->dispatch([new DummyMessage('a')], [new DispatchAfterCurrentBusStamp()]);
                 $attemptsWhileHandling = $sender->attempts;
             }],
@@ -246,7 +246,7 @@ class BatchDispatcherTest extends TestCase
         $sender = new BatchDispatcherTestSender();
         $bus = null;
         $bus = $this->createBus([DummyMessage::class => ['one']], ['one' => $sender], [
-            SecondMessage::class => [static function () use (&$bus) {
+            SecondMessage::class => [static function () use (&$bus): void {
                 try {
                     (new BatchDispatcher($bus))->dispatch([new Envelope(new DummyMessage('a'), [new DispatchAfterCurrentBusStamp()]), new ThirdMessage()]);
                 } catch (NoHandlerForMessageException) {
@@ -265,7 +265,7 @@ class BatchDispatcherTest extends TestCase
         $bus = $this->createBus([DummyMessage::class => ['batch']], ['batch' => $sender]);
         $dispatched = [];
 
-        $envelopes = (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus) use (&$dispatched) {
+        $envelopes = (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus) use (&$dispatched): void {
             $dispatched[] = $bus->dispatch(new DummyMessage('a'));
             $dispatched[] = $bus->dispatch(new DummyMessage('b'), [new DelayStamp(1000)]);
         });
@@ -285,7 +285,7 @@ class BatchDispatcherTest extends TestCase
         $exception = new \RuntimeException('Failed.');
 
         try {
-            (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus) use ($exception) {
+            (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus) use ($exception): void {
                 $bus->dispatch(new DummyMessage('a'));
 
                 throw $exception;
@@ -315,7 +315,7 @@ class BatchDispatcherTest extends TestCase
         };
         $bus = $this->createBus([DummyMessage::class => ['batch']], ['batch' => $sender], [], null, [$failOnTheWayBack]);
 
-        $envelopes = (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus) {
+        $envelopes = (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus): void {
             $bus->dispatch(new DummyMessage('a'));
 
             try {
@@ -337,7 +337,7 @@ class BatchDispatcherTest extends TestCase
         $bus = $this->createBus([DummyMessage::class => ['one']], ['one' => $sender]);
         $batchBus = null;
 
-        (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus) use (&$batchBus) {
+        (new BatchDispatcher($bus))->run(static function (MessageBusInterface $bus) use (&$batchBus): void {
             $batchBus = $bus;
         });
 

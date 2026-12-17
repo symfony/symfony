@@ -27,7 +27,7 @@ final class ArrayBodyCaster
      */
     public static function cast(array $body, \Closure $onStream): array
     {
-        array_walk_recursive($body, static function (&$v) use ($onStream) {
+        array_walk_recursive($body, static function (&$v) use ($onStream): void {
             if (\is_resource($v) || $v instanceof StreamableInterface) {
                 $v = $onStream($v instanceof StreamableInterface ? $v->toStream(false) : $v);
             } elseif (\is_object($v)) {

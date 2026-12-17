@@ -15,7 +15,7 @@ use Symfony\Bundle\SecurityBundle\DataCollector\EventListener\SecurityDataCollec
 use Symfony\Bundle\SecurityBundle\DataCollector\SecurityDataCollector;
 use Symfony\Component\Security\Core\Dumper\MermaidDumper;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('data_collector.security', SecurityDataCollector::class)
             ->args([

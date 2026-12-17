@@ -325,7 +325,7 @@ class DefaultAuthenticationFailureHandlerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->exactly(2))
             ->method('debug')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     ['Ignoring query parameter "_my_failure_path": not a valid URL.', []],
                     ['Authentication failure, redirect triggered.', ['failure_path' => '/login']],

@@ -27,13 +27,13 @@ class LogoutTest extends AbstractWebTestCase
             '_password' => 'test',
         ]);
 
-        $this->callInRequestContext($client, static function () {
+        $this->callInRequestContext($client, static function (): void {
             static::getContainer()->get('security.csrf.token_storage')->setToken('foo', 'bar');
         });
 
         $client->request('GET', '/logout');
 
-        $this->callInRequestContext($client, function () {
+        $this->callInRequestContext($client, function (): void {
             $this->assertFalse(static::getContainer()->get('security.csrf.token_storage')->hasToken('foo'));
         });
     }

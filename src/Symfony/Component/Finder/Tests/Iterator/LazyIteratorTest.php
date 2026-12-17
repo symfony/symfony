@@ -18,7 +18,7 @@ class LazyIteratorTest extends TestCase
 {
     public function testLazy()
     {
-        new LazyIterator(function () {
+        new LazyIterator(function (): void {
             $this->markTestFailed('lazyIterator should not be called');
         });
 

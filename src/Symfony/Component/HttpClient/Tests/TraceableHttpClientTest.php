@@ -94,7 +94,7 @@ class TraceableHttpClientTest extends TestCase
     {
         $sut = new TraceableHttpClient(new MockHttpClient());
         $foo = 0;
-        $sut->request('GET', 'http://localhost:'.self::port(), ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$foo) {
+        $sut->request('GET', 'http://localhost:'.self::port(), ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$foo): void {
             ++$foo;
         }]);
         $this->assertCount(1, $tracedRequests = $sut->getTracedRequests());
@@ -272,7 +272,7 @@ class TraceableHttpClientTest extends TestCase
                 ($this->onDestruct)();
             }
         };
-        $response->onDestruct = static function () use ($event, &$eventWasStarted) {
+        $response->onDestruct = static function () use ($event, &$eventWasStarted): void {
             $eventWasStarted = $event->isStarted();
         };
         $content = false;

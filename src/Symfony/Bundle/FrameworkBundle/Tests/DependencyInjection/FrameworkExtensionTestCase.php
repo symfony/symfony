@@ -299,7 +299,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testAllowedHttpMethodOverrideWithSpecificMethods()
     {
-        $container = $this->createContainerFromClosure(static function ($container) {
+        $container = $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'http_method_override' => true,
                 'allowed_http_method_override' => ['PUT', 'DELETE'],
@@ -358,7 +358,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testUriSignerSecretDefaultsToTheKernelSecret()
     {
-        $container = $this->createContainerFromClosure(static function ($container) {
+        $container = $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'secret' => 's3cr3t',
             ]);
@@ -369,7 +369,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testUriSignerSecrets()
     {
-        $container = $this->createContainerFromClosure(static function ($container) {
+        $container = $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'secret' => 's3cr3t',
                 'uri_signer' => ['secret' => ['n3w', 's3cr3t']],
@@ -386,7 +386,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $_ENV['FRAMEWORK_TEST'] = $env;
 
         try {
-            $container = $this->createContainerFromClosure(static function ($container) {
+            $container = $this->createContainerFromClosure(static function ($container): void {
                 $container->loadFromExtension('framework', [
                     'secret' => 's3cr3t',
                     'session' => true,
@@ -937,7 +937,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testSessionDefaultSavePathUsesShareDir()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'http_method_override' => false,
                 'handle_all_throwables' => true,
@@ -1014,7 +1014,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testEmptySerializerIdsAreNotIgnored()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'http_method_override' => false,
                 'handle_all_throwables' => true,
@@ -1045,7 +1045,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
     public function testSerializeControllerResultTypeCacheRequiresTheJsonStreamer()
     {
         foreach ([true, false] as $jsonStreamer) {
-            $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($jsonStreamer) {
+            $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($jsonStreamer): void {
                 $container->loadFromExtension('framework', [
                     'http_method_override' => false,
                     'handle_all_throwables' => true,
@@ -1279,7 +1279,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $this->expectUserDeprecationMessage('Since symfony/framework-bundle 8.2: Setting the "framework.ide" configuration option is deprecated, use the "SYMFONY_IDE" env var instead.');
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'http_method_override' => false,
                 'handle_all_throwables' => true,
@@ -1407,7 +1407,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testCsrfRuntimeGetsTheDefaultCsrfFieldAttrWithoutFormCsrfProtection()
     {
-        $container = $this->createContainerFromClosure(static function ($container) {
+        $container = $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'csrf_protection' => true,
                 'form' => ['csrf_protection' => false],
@@ -1789,7 +1789,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $_ENV['FRAMEWORK_DISALLOW_SEARCH_ENGINE_INDEX'] = $env;
 
         try {
-            $container = $this->createContainerFromClosure(static function ($container) {
+            $container = $this->createContainerFromClosure(static function ($container): void {
                 $container->loadFromExtension('framework', [
                     'disallow_search_engine_index' => '%env(bool:FRAMEWORK_DISALLOW_SEARCH_ENGINE_INDEX)%',
                 ]);
@@ -1811,7 +1811,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testSessionCookieSecureResolvesEnvVars()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'session' => ['cookie_secure' => '%env(SESSION_COOKIE_SECURE)%'],
             ]);
@@ -2194,7 +2194,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
     #[DataProvider('provideLoggerListenerRegistration')]
     public function testLoggerListenerRegistration(string $serviceId, array $extraConfig, bool $expectedRegistered, bool $expectedGated)
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($extraConfig) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($extraConfig): void {
             $container->loadFromExtension('framework', array_merge([
                 'http_method_override' => false,
                 'handle_all_throwables' => true,
@@ -2413,7 +2413,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
     #[TestWith([false, null])]
     public function testAssetMapperDevServerPrefix(bool $server, ?string $expectedPrefix)
     {
-        $container = $this->createContainerFromClosure(static function ($container) use ($server) {
+        $container = $this->createContainerFromClosure(static function ($container) use ($server): void {
             $container->registerExtension(new AssetBundle()->getContainerExtension());
             $container->loadFromExtension('framework', [
                 'http_method_override' => false,
@@ -2441,7 +2441,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testAssetMapperImportmapEntries()
     {
-        $container = $this->createContainerFromClosure(static function ($container) {
+        $container = $this->createContainerFromClosure(static function ($container): void {
             $container->registerExtension(new AssetBundle()->getContainerExtension());
             $container->loadFromExtension('framework', [
                 'http_method_override' => false,
@@ -2493,7 +2493,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testSecretsDecryptionEnvVarWithDot()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'secrets' => [
                     'enabled' => true,
@@ -2507,7 +2507,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     public function testSecretsAlgorithm()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'secrets' => [
                     'algorithm' => 'xwing',
@@ -2517,7 +2517,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $this->assertSame('xwing', $container->getDefinition('secrets.vault')->getArgument(3));
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'secrets' => true,
             ]);
@@ -2530,7 +2530,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid value "invalid@var" set as "decryption_env_var": only "word" and dot characters are allowed.');
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'secrets' => [
                     'enabled' => true,

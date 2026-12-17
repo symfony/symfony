@@ -35,7 +35,7 @@ class AttributeExtensionTest extends TestCase
         $kernel = new class extends AttributeExtensionKernel {
             public function registerContainerConfiguration(LoaderInterface $loader): void
             {
-                $loader->load(static function (ContainerBuilder $container) {
+                $loader->load(static function (ContainerBuilder $container): void {
                     $container->setParameter('kernel.secret', 'secret');
                     $container->register(StaticExtensionWithAttributes::class, StaticExtensionWithAttributes::class)
                         ->setAutoconfigured(true);
@@ -66,7 +66,7 @@ class AttributeExtensionTest extends TestCase
         $kernel = new class extends AttributeExtensionKernel {
             public function registerContainerConfiguration(LoaderInterface $loader): void
             {
-                $loader->load(static function (ContainerBuilder $container) {
+                $loader->load(static function (ContainerBuilder $container): void {
                     $container->setParameter('kernel.secret', 'secret');
                     $container->register(ExtensionClassWithAttributes::class, ExtensionClassWithAttributes::class)
                         ->setAutoconfigured(true);

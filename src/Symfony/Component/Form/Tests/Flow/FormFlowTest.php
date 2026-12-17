@@ -1241,7 +1241,7 @@ class FormFlowTest extends TestCase
     {
         $flow = $this->factory->create(UserSignUpType::class, new UserSignUp());
         $flow->get('navigator')->add('next', NextFlowType::class, [
-            'handler' => static function (mixed $data, ButtonFlowInterface $button, FormFlowInterface $flow) {
+            'handler' => static function (mixed $data, ButtonFlowInterface $button, FormFlowInterface $flow): void {
                 $flow->addError(new FormError('Action error'));
             },
         ]);

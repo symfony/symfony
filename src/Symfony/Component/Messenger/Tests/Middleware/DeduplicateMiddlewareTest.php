@@ -191,7 +191,7 @@ final class DeduplicateMiddlewareTest extends MiddlewareTestCase
         $bus = new MessageBus([
             new DeduplicateMiddleware($lockFactory),
             new SendMessageMiddleware(new SendersLocator([], new ServiceLocator([]))),
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () use ($lockFactory, &$lockedWhileHandled) {
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () use ($lockFactory, &$lockedWhileHandled): void {
                 $lockedWhileHandled = !$lockFactory->createLock('id')->acquire();
             }]])),
         ]);

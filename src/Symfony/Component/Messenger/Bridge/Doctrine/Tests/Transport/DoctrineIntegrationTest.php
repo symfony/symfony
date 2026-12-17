@@ -273,7 +273,7 @@ class DoctrineIntegrationTest extends TestCase
             $transport->send(new Envelope(new DummyMessage($message)));
         }
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) {
+        $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event): void {
             if ('second' === $event->getEnvelope()->getMessage()->getMessage()) {
                 throw new \LogicException('A listener failed.');
             }

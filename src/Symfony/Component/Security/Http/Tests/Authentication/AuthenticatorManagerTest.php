@@ -160,7 +160,7 @@ class AuthenticatorManagerTest extends TestCase
         $matchingAuthenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user)));
 
         $listenerCalled = false;
-        $this->eventDispatcher->addListener(CheckPassportEvent::class, function (CheckPassportEvent $event) use (&$listenerCalled, $matchingAuthenticator) {
+        $this->eventDispatcher->addListener(CheckPassportEvent::class, function (CheckPassportEvent $event) use (&$listenerCalled, $matchingAuthenticator): void {
             if ($event->getAuthenticator() === $matchingAuthenticator && $event->getPassport()->getUser() === $this->user) {
                 $listenerCalled = true;
             }
@@ -234,7 +234,7 @@ class AuthenticatorManagerTest extends TestCase
 
         $modifiedToken = new UsernamePasswordToken($this->user, 'main');
         $listenerCalled = false;
-        $this->eventDispatcher->addListener(AuthenticationTokenCreatedEvent::class, static function (AuthenticationTokenCreatedEvent $event) use (&$listenerCalled, $modifiedToken) {
+        $this->eventDispatcher->addListener(AuthenticationTokenCreatedEvent::class, static function (AuthenticationTokenCreatedEvent $event) use (&$listenerCalled, $modifiedToken): void {
             $event->setAuthenticatedToken($modifiedToken);
             $listenerCalled = true;
         });
@@ -275,7 +275,7 @@ class AuthenticatorManagerTest extends TestCase
 
         $modifiedToken = new UsernamePasswordToken($this->user, 'main');
         $listenerCalled = false;
-        $this->eventDispatcher->addListener(AuthenticationTokenCreatedEvent::class, static function (AuthenticationTokenCreatedEvent $event) use (&$listenerCalled, $modifiedToken) {
+        $this->eventDispatcher->addListener(AuthenticationTokenCreatedEvent::class, static function (AuthenticationTokenCreatedEvent $event) use (&$listenerCalled, $modifiedToken): void {
             $event->setAuthenticatedToken($modifiedToken);
             $listenerCalled = true;
         });

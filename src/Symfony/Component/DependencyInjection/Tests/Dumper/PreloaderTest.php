@@ -86,7 +86,7 @@ class PreloaderTest extends TestCase
         $ignoredClass = 'Vendor\\Package\\SomeClass';
         $prefixedClass = $ignoredClass.'WithSuffix';
         $autoloaded = [];
-        $loader = static function (string $class) use (&$autoloaded) {
+        $loader = static function (string $class) use (&$autoloaded): void {
             $autoloaded[] = $class;
         };
 
@@ -113,7 +113,7 @@ class PreloaderTest extends TestCase
         self::assertFalse(class_exists($ignoredClass, false));
 
         $autoloaded = false;
-        $loader = static function (string $class) use ($ignoredClass, &$autoloaded) {
+        $loader = static function (string $class) use ($ignoredClass, &$autoloaded): void {
             if ($ignoredClass === $class) {
                 $autoloaded = true;
             }

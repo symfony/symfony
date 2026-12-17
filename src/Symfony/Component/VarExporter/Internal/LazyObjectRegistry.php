@@ -136,7 +136,7 @@ class LazyObjectRegistry
 
         $resetters = [];
         foreach ($classProperties as $scope => $properties) {
-            $resetters[] = \Closure::bind(static function ($instance, $skippedProperties) use ($properties) {
+            $resetters[] = \Closure::bind(static function ($instance, $skippedProperties) use ($properties): void {
                 foreach ($properties as $name => $key) {
                     if (!\array_key_exists($key, $skippedProperties)) {
                         unset($instance->$name);

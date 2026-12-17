@@ -107,7 +107,7 @@ class EditorTest extends TestCase
         [$editor, $tui] = $this->createEditorWithTui();
 
         $changedText = null;
-        $tui->addListener(static function (ChangeEvent $e) use (&$changedText) {
+        $tui->addListener(static function (ChangeEvent $e) use (&$changedText): void {
             $changedText = $e->getValue();
         });
 
@@ -125,10 +125,10 @@ class EditorTest extends TestCase
 
         $tui->add($editor);
         $tui->setFocus($editor);
-        $tui->addListener(static function (PasteStartedEvent $event) use (&$events) {
+        $tui->addListener(static function (PasteStartedEvent $event) use (&$events): void {
             $events[] = 'started';
         });
-        $tui->addListener(static function (PasteCompletedEvent $event) use (&$events) {
+        $tui->addListener(static function (PasteCompletedEvent $event) use (&$events): void {
             $events[] = 'completed';
         });
         $tui->start();
@@ -264,7 +264,7 @@ class EditorTest extends TestCase
         $tui->setFocus($editor);
         $editor->getKeybindings()->setKittyProtocolActive($kitty);
         $submitted = null;
-        $editor->onSubmit(static function (SubmitEvent $event) use (&$submitted) { $submitted = $event->getValue(); });
+        $editor->onSubmit(static function (SubmitEvent $event) use (&$submitted): void { $submitted = $event->getValue(); });
 
         foreach (['a', $ctrlJ, 'b'] as $data) {
             $tui->handleInput($data);

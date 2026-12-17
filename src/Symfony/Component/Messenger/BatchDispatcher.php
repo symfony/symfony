@@ -42,7 +42,7 @@ final class BatchDispatcher
      */
     public function dispatch(iterable $messages, array $stamps = []): array
     {
-        return $this->run(static function (MessageBusInterface $bus) use ($messages, $stamps) {
+        return $this->run(static function (MessageBusInterface $bus) use ($messages, $stamps): void {
             foreach ($messages as $message) {
                 $bus->dispatch($message, $stamps);
             }

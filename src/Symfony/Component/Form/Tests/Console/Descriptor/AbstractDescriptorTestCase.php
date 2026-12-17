@@ -187,7 +187,7 @@ class FooType extends AbstractType
         $resolver->setAllowedTypes('foo', 'string');
         $resolver->setAllowedValues('foo', ['bar', 'baz']);
         $resolver->setNormalizer('foo', static fn (Options $options, $value) => (string) $value);
-        $resolver->setOptions('baz', static function (OptionsResolver $baz) {
+        $resolver->setOptions('baz', static function (OptionsResolver $baz): void {
             $baz->setRequired('foo');
             $baz->setDefaults(['foo' => true, 'bar' => true]);
         });

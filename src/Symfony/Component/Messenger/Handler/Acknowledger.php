@@ -37,7 +37,7 @@ class Acknowledger
         private ?\Closure $deferFlush = null,
     ) {
         $this->clock = $clock ?? Clock::get();
-        $this->ack = $ack ?? static function () {};
+        $this->ack = $ack ?? static function (): void {};
     }
 
     /**

@@ -239,7 +239,7 @@ class LazyLoadingMetadataFactoryTest extends TestCase
         $factory = new LazyLoadingMetadataFactory(new TestLoader(), $cache);
 
         $metadata = $factory->getMetadataFor(self::PARENT_CLASS);
-        $metadata->addConstraint(new Callback(static function () {}));
+        $metadata->addConstraint(new Callback(static function (): void {}));
 
         $this->assertCount(3, $metadata->getConstraints());
 

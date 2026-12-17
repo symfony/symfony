@@ -428,7 +428,7 @@ class TranslatorTest extends TestCase
 
         $this->assertSame('', $translator->trans(null));
 
-        (\Closure::bind(function () use ($translator) {
+        (\Closure::bind(function () use ($translator): void {
             $this->assertSame([], $translator->catalogues);
         }, $this, Translator::class))();
     }

@@ -94,7 +94,7 @@ class ConnectionTest extends TestCase
     {
         $dumped = '';
         $process = $this->getServerProcess();
-        $process->start(function ($type, $buffer) use ($process, &$dumped, $connection, $data) {
+        $process->start(function ($type, $buffer) use ($process, &$dumped, $connection, $data): void {
             if (Process::ERR === $type) {
                 $process->stop();
                 $this->fail();

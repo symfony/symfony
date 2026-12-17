@@ -87,7 +87,7 @@ abstract class ManagerRegistry extends AbstractManagerRegistry
             } elseif ($r->initializeLazyObject($manager) !== $manager) {
                 $r->resetAsLazyProxy($manager, static fn () => $factory(false));
             } else {
-                $r->resetAsLazyGhost($manager, static function ($manager) use ($factory) {
+                $r->resetAsLazyGhost($manager, static function ($manager) use ($factory): void {
                     $factory($manager);
                 });
             }

@@ -211,7 +211,7 @@ class DebugClassLoaderTest extends TestCase
     public function testExtendedFinalClass()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         require __DIR__.'/Fixtures/FinalClasses.php';
@@ -240,7 +240,7 @@ class DebugClassLoaderTest extends TestCase
     public function testExtendedFinalMethod()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\ExtendedFinalMethod::class, true);
@@ -276,7 +276,7 @@ class DebugClassLoaderTest extends TestCase
     public function testInternalsUse()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsInternals::class, true);
@@ -295,7 +295,7 @@ class DebugClassLoaderTest extends TestCase
     public function testExtendedMethodDefinesNewParameters()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\SubClassWithAnnotatedParameters::class, true);
@@ -317,7 +317,7 @@ class DebugClassLoaderTest extends TestCase
     public function testUseTraitWithInternalMethod()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.UseTraitWithInternalMethod::class, true);
@@ -331,7 +331,7 @@ class DebugClassLoaderTest extends TestCase
     public function testVirtualUse()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsVirtual::class, true);
@@ -365,7 +365,7 @@ class DebugClassLoaderTest extends TestCase
         // (ExtendsVirtualSubInterfaceDirect implements VirtualSubInterface, which extends VirtualInterface)
 
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsVirtualSubInterfaceDirect::class, true);
@@ -400,7 +400,7 @@ class DebugClassLoaderTest extends TestCase
         // will need to contain that method.
 
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsVirtualMagicCall::class, true);
@@ -434,7 +434,7 @@ class DebugClassLoaderTest extends TestCase
         // @method annotations.
 
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsVirtualAbstractClass::class, true);
@@ -453,7 +453,7 @@ class DebugClassLoaderTest extends TestCase
         // When the concrete subclass already declares the announced @method, no deprecation is raised.
 
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsVirtualAbstractClassImpl::class, true);
@@ -473,7 +473,7 @@ class DebugClassLoaderTest extends TestCase
         // methods in the future.
 
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsVirtualMagicCallInterface::class, true);
@@ -496,7 +496,7 @@ class DebugClassLoaderTest extends TestCase
         DebugClassLoader::enable($deprecationsNamespacesMapping);
 
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         new ExtendsDeprecatedClassInTheSameVendor();
@@ -530,7 +530,7 @@ class DebugClassLoaderTest extends TestCase
         DebugClassLoader::enable($deprecationsNamespacesMapping);
 
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.__NAMESPACE__.'\DeprecatedParentClass', true);
@@ -560,7 +560,7 @@ class DebugClassLoaderTest extends TestCase
     public function testRootNamespaceDontTriggerDeprecations()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         require __DIR__.'/Fixtures/RootNamespace.php';
@@ -576,7 +576,7 @@ class DebugClassLoaderTest extends TestCase
     public function testReturnType()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ReturnType::class, true);
@@ -621,7 +621,7 @@ class DebugClassLoaderTest extends TestCase
     public function testReturnTypeFromTemplate()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.TemplatedReturnType::class, true);
@@ -638,7 +638,7 @@ class DebugClassLoaderTest extends TestCase
     public function testReturnTypeFromTemplateOverridingAnInheritedOne()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ExtendsTemplatedReturnTypeParent::class, true);
@@ -655,7 +655,7 @@ class DebugClassLoaderTest extends TestCase
     public function testReturnTypePhp83()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists('Test\\'.ReturnTypePhp83::class, true);
@@ -677,7 +677,7 @@ class DebugClassLoaderTest extends TestCase
     public function testOverrideFinalProperty()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\OverrideFinalProperty::class, true);
@@ -698,7 +698,7 @@ class DebugClassLoaderTest extends TestCase
     public function testOverrideFinalConstant()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\FinalConstant\OverrideFinalConstant::class, true);
@@ -715,7 +715,7 @@ class DebugClassLoaderTest extends TestCase
     public function testOverrideFinalConstant81()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\FinalConstant\OverrideFinalConstant81::class, true);
@@ -732,10 +732,10 @@ class DebugClassLoaderTest extends TestCase
     public function testAttributeWithMissingUse()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
         $autoloaded = [];
-        $spy = static function ($class) use (&$autoloaded) { $autoloaded[] = $class; };
+        $spy = static function ($class) use (&$autoloaded): void { $autoloaded[] = $class; };
         spl_autoload_register($spy, true, true);
 
         try {
@@ -758,7 +758,7 @@ class DebugClassLoaderTest extends TestCase
     public function testAttributeWithMissingAliasUse()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\AttributeWithMissingAliasUse::class, true);
@@ -782,7 +782,7 @@ class DebugClassLoaderTest extends TestCase
     public function testAttributeWhoseClassCannotBeDeclaredIsReported()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\AttributeWithUnloadableClass::class, true);
@@ -798,7 +798,7 @@ class DebugClassLoaderTest extends TestCase
     public function testAttributeWithMissingUseInTraitIsReportedOnTheTraitOnly()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\UsesAttributeWithMissingUseTrait::class, true);
@@ -819,7 +819,7 @@ class DebugClassLoaderTest extends TestCase
     public function testAttributeWithMissingUseOnPromotedPropertyIsReportedOnce()
     {
         $deprecations = [];
-        set_error_handler(static function ($type, $msg) use (&$deprecations) { $deprecations[] = $msg; });
+        set_error_handler(static function ($type, $msg) use (&$deprecations): void { $deprecations[] = $msg; });
         $e = error_reporting(\E_USER_DEPRECATED);
 
         class_exists(Fixtures\AttributeWithMissingUseOnPromotedProperty::class, true);

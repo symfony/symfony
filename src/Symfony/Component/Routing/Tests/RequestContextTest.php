@@ -273,7 +273,7 @@ class RequestContextTest extends TestCase
     {
         $context = self::createFullContext();
 
-        $context->runWith(function () use ($context) {
+        $context->runWith(function () use ($context): void {
             $this->assertSame('acme.example.com', $context->getHost());
             $this->assertSame('http', $context->getScheme());
             $this->assertSame('POST', $context->getMethod());
@@ -288,7 +288,7 @@ class RequestContextTest extends TestCase
     {
         $context = self::createFullContext();
 
-        $context->runWith(function () use ($context) {
+        $context->runWith(function () use ($context): void {
             $this->assertSame('', $context->getQueryString());
             $this->assertSame([], $context->getParameters());
         }, queryString: '', parameters: []);
@@ -314,10 +314,10 @@ class RequestContextTest extends TestCase
     {
         $context = self::createFullContext();
 
-        $context->runWith(function () use ($context) {
+        $context->runWith(function () use ($context): void {
             $this->assertSame('a.example.com', $context->getHost());
 
-            $context->runWith(function () use ($context) {
+            $context->runWith(function () use ($context): void {
                 $this->assertSame('b.example.com', $context->getHost());
             }, host: 'b.example.com');
 
@@ -331,7 +331,7 @@ class RequestContextTest extends TestCase
     {
         $context = self::createFullContext();
 
-        $context->runWith(static function () use ($context) {
+        $context->runWith(static function () use ($context): void {
             $context->setParameter('_locale', 'fr');
         }, host: 'acme.example.com');
 

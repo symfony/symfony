@@ -102,7 +102,7 @@ class ErrorDumpCommandTest extends TestCase
         $servicesResetter = $this->createMock(interface_exists(ServicesResetterInterface::class) ? ServicesResetterInterface::class : LegacyServicesResetterInterface::class);
         $servicesResetter->expects($this->exactly(2))
             ->method('reset')
-            ->willReturnCallback(static function () use (&$resets) {
+            ->willReturnCallback(static function () use (&$resets): void {
                 ++$resets;
             });
 

@@ -482,7 +482,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerFailureTransportGivenAsServiceId()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory://', 'failure_transport' => 'messenger.transport.failed'],
@@ -621,7 +621,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testEachTransportGetsItsConfiguredCooldownStrategy()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'api' => [
@@ -648,7 +648,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testCooldownStrategyCanBeTurnedOffByALaterConfiguration()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'api' => [
@@ -673,7 +673,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('The "service" cannot be used along with the other "cooldown_strategy" options.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'api' => [
@@ -687,7 +687,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerTransportConsumableOptionResolvesEnvVars()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->setParameter('env(MESSENGER_CONSUMABLE)', '0');
             $container->loadFromExtension('messenger', [
                 'transports' => [
@@ -704,7 +704,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerTransportsThatCanBeInMemoryKeepTheirStateUntilTheEndOfATest()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'memory' => 'in-memory://',
@@ -768,7 +768,7 @@ class MessengerBundleExtensionTest extends TestCase
     #[DataProvider('provideFailureTransportsThatSignEveryMessage')]
     public function testMessengerFailureTransportThatSignsEveryMessageAcceptsTheUnverifiedMessagesOfTheTransportsItServes(array $config)
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($config) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($config): void {
             $container->loadFromExtension('messenger', $config);
         });
 
@@ -798,7 +798,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerTransportsThatSignEveryMessageAcceptUnverifiedMessagesWhenUsedAsFailureTransports()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'failure_transport' => 'failed',
                 'transports' => [
@@ -821,7 +821,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Invalid Messenger configuration: the "async" transport signs every message, so its failure transport "failed" must sign every message too.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($config) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($config): void {
             $container->loadFromExtension('messenger', $config);
         });
     }
@@ -846,7 +846,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerTransportThatSignsEveryMessageCanHaveAFailureTransportOfItsOwn()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'failure_transport' => 'failed',
                 'transports' => [
@@ -868,7 +868,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Invalid Messenger configuration: the "orders" transport signs every message, so its outbox "outbox" must sign every message too.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory:///', 'sign' => true, 'outbox' => 'outbox'],
@@ -880,7 +880,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerOutboxThatSignsEveryMessageCanServeATransportThatDoesNot()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory:///', 'outbox' => 'outbox'],
@@ -958,7 +958,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Invalid Messenger configuration: the inbox of the "orders" transport records messages by id, enable the "identity_stamps" option.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory:///', 'inbox' => true],
@@ -979,7 +979,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerOutboxDsn()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'failure_transport' => 'failed',
                 'transports' => [
@@ -1011,7 +1011,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerOutboxDsnSignsRetriesAndFailsLikeTheTransportItServes()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => [
@@ -1037,7 +1037,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerOutboxDsnFromAnEnvVar()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory://', 'outbox' => '%env(OUTBOX_DSN)%'],
@@ -1056,7 +1056,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Invalid Messenger configuration: the outbox DSN of the "orders" transport cannot create the "orders.outbox" transport, which is configured already.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory:///', 'outbox' => 'in-memory:///'],
@@ -1071,7 +1071,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Invalid Messenger configuration: the outbox "missing" of the "orders" transport is neither a configured transport nor a DSN.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory:///', 'outbox' => 'missing'],
@@ -1085,7 +1085,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Invalid Messenger configuration: the "orders" transport cannot be its own outbox.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'transports' => [
                     'orders' => ['dsn' => 'in-memory:///', 'outbox' => 'orders'],
@@ -1245,7 +1245,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerBusMessages()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'default_bus' => 'command.bus',
                 'buses' => [
@@ -1264,7 +1264,7 @@ class MessengerBundleExtensionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Invalid Messenger configuration: the class or interface "App\\Missing" listed in the "messages" of the "command.bus" bus does not exist.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', ['buses' => ['command.bus' => ['messages' => 'App\\Missing']]]);
         });
     }
@@ -1344,7 +1344,7 @@ class MessengerBundleExtensionTest extends TestCase
     {
         $this->expectUserDeprecationMessage('Since symfony/framework-bundle 8.1: Using the "senders" nesting level for messenger routing configuration is deprecated and will be removed in version 9.0. Use a flat list of senders instead.');
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('signed_handler', 'stdClass')
                 ->addTag('messenger.message_handler', ['handles' => DummyMessage::class, 'sign' => true]);
 
@@ -1370,7 +1370,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerSigningSerializerWiring()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('signed_handler', 'stdClass')
                 ->addTag('messenger.message_handler', ['handles' => DummyMessage::class, 'sign' => true]);
 
@@ -1396,7 +1396,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerSigningSerializerWiringForUnroutedMessages()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->register('signed_handler', 'stdClass')
                 ->addTag('messenger.message_handler', ['handles' => DummyMessage::class, 'sign' => true]);
 
@@ -1417,7 +1417,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerRedispatchMessageRequiresSignature()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', ['transports' => ['async' => ['dsn' => 'in-memory://']]]);
             $container->addCompilerPass(new MessengerPass());
         });
@@ -1428,7 +1428,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerSigningSecretDefaultsToTheKernelSecret()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', []);
         });
 
@@ -1439,7 +1439,7 @@ class MessengerBundleExtensionTest extends TestCase
 
     public function testMessengerSigningSecrets()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('messenger', [
                 'serializer' => ['signing_secret' => ['new', 'old']],
                 'transports' => ['async' => ['dsn' => 'in-memory://', 'sign' => true], 'plain' => 'in-memory://'],

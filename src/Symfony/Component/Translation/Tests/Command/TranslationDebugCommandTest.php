@@ -67,7 +67,7 @@ class TranslationDebugCommandTest extends TestCase
         $loader
             ->method('read')
             ->willReturnCallback(
-                static function ($path, $catalogue) {
+                static function ($path, $catalogue): void {
                     if ('en' === $catalogue->getLocale()) {
                         $catalogue->add(['foo' => 'foo']);
                     }
@@ -241,7 +241,7 @@ class TranslationDebugCommandTest extends TestCase
             $extractor
                 ->method('extract')
                 ->willReturnCallback(
-                    static function ($path, $catalogue) use ($extractedMessages) {
+                    static function ($path, $catalogue) use ($extractedMessages): void {
                         $catalogue->add($extractedMessages);
                     }
                 );
@@ -252,7 +252,7 @@ class TranslationDebugCommandTest extends TestCase
             $loader
                 ->method('read')
                 ->willReturnCallback(
-                    static function ($path, $catalogue) use ($loadedMessages) {
+                    static function ($path, $catalogue) use ($loadedMessages): void {
                         $catalogue->add($loadedMessages);
                     }
                 );
@@ -331,7 +331,7 @@ class TranslationDebugCommandTest extends TestCase
         $extractor
             ->method('extract')
             ->willReturnCallback(
-                static function ($path, $catalogue) use ($extractedMessagesWithDomains) {
+                static function ($path, $catalogue) use ($extractedMessagesWithDomains): void {
                     foreach ($extractedMessagesWithDomains as $domain => $message) {
                         $catalogue->add($message, $domain);
                     }

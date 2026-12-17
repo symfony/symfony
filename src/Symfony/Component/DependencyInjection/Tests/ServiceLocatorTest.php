@@ -52,7 +52,7 @@ class ServiceLocatorTest extends ServiceLocatorTestCase
         $container = new Container();
         $container->set('foo', new \stdClass());
         $subscriber = new SomeServiceSubscriber();
-        $subscriber->container = $this->getServiceLocator(['bar' => static function () {}]);
+        $subscriber->container = $this->getServiceLocator(['bar' => static function (): void {}]);
         $subscriber->container = $subscriber->container->withContext('caller', $container);
 
         $this->expectException(NotFoundExceptionInterface::class);

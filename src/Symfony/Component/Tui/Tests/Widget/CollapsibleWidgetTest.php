@@ -161,7 +161,7 @@ final class CollapsibleWidgetTest extends TestCase
         $widget = new CollapsibleWidget('Title', new TextWidget('Content'));
         $called = false;
 
-        $widget->on(ExpandEvent::class, function (ExpandEvent $event) use (&$called, $widget) {
+        $widget->on(ExpandEvent::class, function (ExpandEvent $event) use (&$called, $widget): void {
             $called = true;
             $this->assertSame($widget, $event->getTarget());
         });
@@ -176,7 +176,7 @@ final class CollapsibleWidgetTest extends TestCase
         $widget = new CollapsibleWidget('Title', new TextWidget('Content'), expanded: true);
         $called = false;
 
-        $widget->on(CollapseEvent::class, static function () use (&$called) {
+        $widget->on(CollapseEvent::class, static function () use (&$called): void {
             $called = true;
         });
 
@@ -190,7 +190,7 @@ final class CollapsibleWidgetTest extends TestCase
         $widget = new CollapsibleWidget('Title', new TextWidget('Content'), expanded: true);
         $called = false;
 
-        $widget->on(ExpandEvent::class, static function () use (&$called) {
+        $widget->on(ExpandEvent::class, static function () use (&$called): void {
             $called = true;
         });
 
@@ -204,7 +204,7 @@ final class CollapsibleWidgetTest extends TestCase
         $widget = new CollapsibleWidget('Title', new TextWidget('Content'));
         $called = false;
 
-        $widget->on(CollapseEvent::class, static function () use (&$called) {
+        $widget->on(CollapseEvent::class, static function () use (&$called): void {
             $called = true;
         });
 

@@ -47,7 +47,7 @@ class ChainAdapterLazyGhostTest extends TestCase
 
     private function createLazyGhost(): ChainAdapter
     {
-        return (new \ReflectionClass(ChainAdapter::class))->newLazyGhost(static function (ChainAdapter $ghost) {
+        return (new \ReflectionClass(ChainAdapter::class))->newLazyGhost(static function (ChainAdapter $ghost): void {
             $ghost->__construct([new ArrayAdapter(), new ArrayAdapter()]);
         });
     }

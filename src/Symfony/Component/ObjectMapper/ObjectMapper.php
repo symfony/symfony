@@ -534,7 +534,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     return $mapper->map($value, $mapTo->target);
                 }
 
-                $ghost = $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
+                $ghost = $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap): void {
                     $previousMap = $this->objectMap;
                     $this->objectMap = $objectMap;
                     try {

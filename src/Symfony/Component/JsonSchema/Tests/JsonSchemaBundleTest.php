@@ -88,7 +88,7 @@ class JsonSchemaBundleTest extends TestCase
     #[RequiresMethod(Type::class, 'map')]
     public function testGenericPropertiesAreExtracted()
     {
-        $generator = $this->bootKernel('generics', build: static function (ContainerBuilder $container) {
+        $generator = $this->bootKernel('generics', build: static function (ContainerBuilder $container): void {
             // PropertyInfoBundle does not register this extractor when phpstan/phpdoc-parser is only a dev dependency of the root package
             $container->register('property_info.phpstan_extractor', PhpStanExtractor::class)
                 ->addTag('property_info.type_extractor', ['priority' => -1000]);
@@ -101,7 +101,7 @@ class JsonSchemaBundleTest extends TestCase
 
     public function testExtensionsAreAutoconfigured()
     {
-        $generator = $this->bootKernel('autoconfigure', build: static function (ContainerBuilder $container) {
+        $generator = $this->bootKernel('autoconfigure', build: static function (ContainerBuilder $container): void {
             $container->register('app.iri_resolver', IriReferenceClassSchemaResolver::class)->setArguments([Author::class])->setAutoconfigured(true);
             $container->register('app.isbn_provider', FixedPropertySchemaProvider::class)->setArguments([BookWithAuthors::class, 'title', ['type' => 'string', 'format' => 'isbn']])->setAutoconfigured(true);
             $container->register('app.marking_enricher', MarkingPropertySchemaEnricher::class)->setAutoconfigured(true);
@@ -117,7 +117,7 @@ class JsonSchemaBundleTest extends TestCase
 
     public function testBuiltInExtensionsRunAroundTheOnesOfOtherBundles()
     {
-        $generator = $this->bootKernel('order', [new JsonSchemaBundleTestAppBundle(static function (ContainerBuilder $container) {
+        $generator = $this->bootKernel('order', [new JsonSchemaBundleTestAppBundle(static function (ContainerBuilder $container): void {
             $container->register('app.date_resolver', IriReferenceClassSchemaResolver::class)->setArguments([\DateTimeImmutable::class])->setAutoconfigured(true);
             $container->register('app.describing_enricher', JsonSchemaBundleTestDescribingEnricher::class)->setAutoconfigured(true);
         })])->getContainer()->get('test.json_schema.generator');
@@ -141,7 +141,7 @@ class JsonSchemaBundleTest extends TestCase
             $this->markTestSkipped('The validator bundle needs symfony/validator 8.2 or higher.');
         }
 
-        $generator = $this->bootKernel('validator', [new ValidationBundle()], build: static function (ContainerBuilder $container) {
+        $generator = $this->bootKernel('validator', [new ValidationBundle()], build: static function (ContainerBuilder $container): void {
             // the validator bundle expects parameters that FrameworkBundle defines
             $container->setParameter('kernel.charset', 'UTF-8');
             $container->setParameter('kernel.enabled_locales', []);

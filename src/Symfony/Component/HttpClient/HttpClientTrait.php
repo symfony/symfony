@@ -392,7 +392,7 @@ trait HttpClientTrait
 
                 return $k;
             };
-            $castStream = static function (&$v) use ($onStream) {
+            $castStream = static function (&$v) use ($onStream): void {
                 [$v] = ArrayBodyCaster::cast([$v], $onStream);
             };
 

@@ -143,7 +143,7 @@ class AssetMapperCompileCommandTest extends TestCase
         $container = $this->kernel->getContainer();
 
         $listenerCalled = false;
-        $container->get('pre_assets_compile_listener')->listener = function (PreAssetsCompileEvent $event) use (&$listenerCalled) {
+        $container->get('pre_assets_compile_listener')->listener = function (PreAssetsCompileEvent $event) use (&$listenerCalled): void {
             $listenerCalled = true;
             $this->assertInstanceOf(OutputInterface::class, $event->getOutput());
         };

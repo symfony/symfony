@@ -77,7 +77,7 @@ abstract class BaseValidatorExtensionTestCase extends TypeTestCase
     public function testValidationGroupsCanBeSetToClosure()
     {
         $form = $this->createForm([
-            'validation_groups' => static function (FormInterface $form) { },
+            'validation_groups' => static function (FormInterface $form): void { },
         ]);
 
         $this->assertIsCallable($form->getConfig()->getOption('validation_groups'));

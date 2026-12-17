@@ -68,7 +68,7 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
         }
         $this->tracedRequests[] = $tracedRequest;
 
-        $options['on_progress'] = static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo, $onProgress) {
+        $options['on_progress'] = static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo, $onProgress): void {
             $traceInfo = $info;
 
             if (null !== $onProgress) {

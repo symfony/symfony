@@ -44,7 +44,7 @@ class SubRequestHandlerTest extends TestCase
         $request->headers->set('X-Forwarded-Proto', 'https');
         $request->headers->set('X-Forwarded-Prefix', '/admin');
 
-        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch) {
+        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch): void {
             $this->assertSame('127.0.0.1', $request->server->get('REMOTE_ADDR'));
             $this->assertSame('10.0.0.2', $request->getClientIp());
             $this->assertSame('Good', $request->headers->get('X-Forwarded-Host'));
@@ -69,7 +69,7 @@ class SubRequestHandlerTest extends TestCase
         $request->headers->set('X-Forwarded-Prefix', '/admin');
         $request->headers->set('Forwarded', 'Evil2');
 
-        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch) {
+        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch): void {
             $this->assertSame('127.0.0.1', $request->server->get('REMOTE_ADDR'));
             $this->assertSame('10.0.0.1', $request->getClientIp());
             $this->assertFalse($request->headers->has('X-Forwarded-Host'));
@@ -93,7 +93,7 @@ class SubRequestHandlerTest extends TestCase
         $request->server->set('REMOTE_ADDR', '10.0.0.1');
         $request->headers->set('Forwarded', 'for="10.0.0.2";host="foo.bar:1234";proto=https');
 
-        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch) {
+        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch): void {
             $this->assertSame('127.0.0.1', $request->server->get('REMOTE_ADDR'));
             $this->assertSame('10.0.0.2', $request->getClientIp());
             $this->assertSame('foo.bar:1234', $request->getHttpHost());
@@ -118,7 +118,7 @@ class SubRequestHandlerTest extends TestCase
         $request->headers->set('X-Forwarded-Proto', 'https');
         $request->headers->set('X-Forwarded-Prefix', '/admin');
 
-        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch) {
+        $kernel = new TestSubRequestHandlerKernel(function ($request, $type, $catch): void {
             $this->assertSame('127.0.0.1', $request->server->get('REMOTE_ADDR'));
             $this->assertSame('10.0.0.2', $request->getClientIp());
             $this->assertSame('foo.bar', $request->getHttpHost());
@@ -142,7 +142,7 @@ class SubRequestHandlerTest extends TestCase
                 $request->server->set('REMOTE_ADDR', $remoteAddr);
             }
 
-            $kernel = new TestSubRequestHandlerKernel(function ($request) use ($remoteAddr) {
+            $kernel = new TestSubRequestHandlerKernel(function ($request) use ($remoteAddr): void {
                 $this->assertSame($remoteAddr, $request->server->get('REMOTE_ADDR'));
                 $this->assertFalse($request->headers->has('X-Forwarded-For'));
                 $this->assertSame($remoteAddr, $request->getClientIp());
@@ -163,7 +163,7 @@ class SubRequestHandlerTest extends TestCase
         $mainRequest->headers->set('X-Forwarded-Proto', 'http');
         $mainRequest->headers->set('X-Forwarded-Prefix', '//evil.example');
 
-        $kernel = new TestSubRequestHandlerKernel(function ($request) use ($mainRequest) {
+        $kernel = new TestSubRequestHandlerKernel(function ($request) use ($mainRequest): void {
             $this->assertSame('example.com', $request->getHost());
             $this->assertSame('127.0.0.1', $mainRequest->getClientIp());
             $this->assertSame('example.com', $mainRequest->getHost());
@@ -186,7 +186,7 @@ class SubRequestHandlerTest extends TestCase
         $request->headers->set('X-Forwarded-For', '10.0.0.2');
         $request->headers->set('X-Forwarded-Host', 'foo.bar');
 
-        $kernel = new TestSubRequestHandlerKernel(function ($request) {
+        $kernel = new TestSubRequestHandlerKernel(function ($request): void {
             $copy = Request::create('/login', 'GET', [], [], [], $request->server->all());
             $this->assertSame('10.0.0.2', $copy->getClientIp());
             $this->assertSame('foo.bar', $copy->getHost());
@@ -201,8 +201,8 @@ class SubRequestHandlerTest extends TestCase
         $request = Request::create('/');
         $request->server->set('REMOTE_ADDR', '10.0.0.1');
 
-        $kernel = new TestSubRequestHandlerKernel(function ($request) {
-            $fragmentKernel = new TestSubRequestHandlerKernel(function ($fragment) {
+        $kernel = new TestSubRequestHandlerKernel(function ($request): void {
+            $fragmentKernel = new TestSubRequestHandlerKernel(function ($fragment): void {
                 $this->assertSame('127.0.0.1', $fragment->server->get('REMOTE_ADDR'));
                 $this->assertSame('10.0.0.1', $fragment->getClientIp());
             });

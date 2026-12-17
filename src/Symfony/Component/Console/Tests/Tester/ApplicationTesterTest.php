@@ -121,16 +121,16 @@ class ApplicationTesterTest extends TestCase
     public static function provideShellVerbositySources(): iterable
     {
         yield 'putenv' => [
-            static function () { putenv('SHELL_VERBOSITY=-1'); },
-            static function () { putenv('SHELL_VERBOSITY'); },
+            static function (): void { putenv('SHELL_VERBOSITY=-1'); },
+            static function (): void { putenv('SHELL_VERBOSITY'); },
         ];
         yield '$_ENV' => [
-            static function () { $_ENV['SHELL_VERBOSITY'] = '-1'; },
-            static function () { unset($_ENV['SHELL_VERBOSITY']); },
+            static function (): void { $_ENV['SHELL_VERBOSITY'] = '-1'; },
+            static function (): void { unset($_ENV['SHELL_VERBOSITY']); },
         ];
         yield '$_SERVER' => [
-            static function () { $_SERVER['SHELL_VERBOSITY'] = '-1'; },
-            static function () { unset($_SERVER['SHELL_VERBOSITY']); },
+            static function (): void { $_SERVER['SHELL_VERBOSITY'] = '-1'; },
+            static function (): void { unset($_SERVER['SHELL_VERBOSITY']); },
         ];
     }
 

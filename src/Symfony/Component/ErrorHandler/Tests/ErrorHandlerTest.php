@@ -102,7 +102,7 @@ class ErrorHandlerTest extends TestCase
     public function testRegisterWithoutReplaceStillDecoratesTheExceptionHandler()
     {
         $foreignErrorHandler = static fn () => false;
-        $foreignExceptionHandler = static function (\Throwable $e) {};
+        $foreignExceptionHandler = static function (\Throwable $e): void {};
         set_error_handler($foreignErrorHandler);
         set_exception_handler($foreignExceptionHandler);
 
@@ -335,7 +335,7 @@ class ErrorHandlerTest extends TestCase
 
             $logger = $this->createMock(LoggerInterface::class);
 
-            $warnArgCheck = function ($logLevel, $message, $context) {
+            $warnArgCheck = function ($logLevel, $message, $context): void {
                 $this->assertEquals('info', $logLevel);
                 $this->assertEquals('User Deprecated: foo', $message);
                 $this->assertArrayHasKey('exception', $context);
@@ -361,7 +361,7 @@ class ErrorHandlerTest extends TestCase
             $logger = $this->createMock(LoggerInterface::class);
 
             $line = null;
-            $logArgCheck = function ($level, $message, $context) use (&$line) {
+            $logArgCheck = function ($level, $message, $context) use (&$line): void {
                 $this->assertArrayHasKey('exception', $context);
                 $exception = $context['exception'];
 
@@ -415,7 +415,7 @@ class ErrorHandlerTest extends TestCase
     #[WithoutErrorHandler]
     public function testHandleDeprecation()
     {
-        $logArgCheck = function ($level, $message, $context) {
+        $logArgCheck = function ($level, $message, $context): void {
             $this->assertEquals(LogLevel::INFO, $level);
             $this->assertArrayHasKey('exception', $context);
             $exception = $context['exception'];
@@ -438,7 +438,7 @@ class ErrorHandlerTest extends TestCase
     #[WithoutErrorHandler]
     public function testHandleErrorDoesNotLogAPlaceholderForTheException()
     {
-        $logArgCheck = function ($level, $message, $context) {
+        $logArgCheck = function ($level, $message, $context): void {
             $this->assertSame('Warning: Undefined array key "{ exception }"', $message);
             $this->assertInstanceOf(\ErrorException::class, $context['exception']);
             $this->assertSame('Warning: Undefined array key "{exception}"', $context['exception']->getMessage());
@@ -463,7 +463,7 @@ class ErrorHandlerTest extends TestCase
 
         $handler = new ErrorHandler();
         $handler->configure($logger, null, false, null, \E_ERROR);
-        $handler->setExceptionHandler(function () {});
+        $handler->setExceptionHandler(function (): void {});
         $handler->handleException($exception);
 
         $logs = $logger->cleanLogs();
@@ -481,7 +481,7 @@ class ErrorHandlerTest extends TestCase
             $logger = $this->createMock(LoggerInterface::class);
             $handler = ErrorHandler::register();
 
-            $logArgCheck = function ($level, $message, $context) use ($expectedMessage, $exception) {
+            $logArgCheck = function ($level, $message, $context) use ($expectedMessage, $exception): void {
                 $this->assertSame('critical', $level);
                 $this->assertSame($expectedMessage, $message);
                 $this->assertArrayHasKey('exception', $context);
@@ -505,7 +505,7 @@ class ErrorHandlerTest extends TestCase
                 $this->assertSame($enhancedMessage ?? $exception->getMessage(), $e->getMessage());
             }
 
-            $handler->setExceptionHandler(function ($e) use ($exception, $enhancedMessage) {
+            $handler->setExceptionHandler(function ($e) use ($exception, $enhancedMessage): void {
                 $this->assertInstanceOf($exception::class, $e);
                 $this->assertSame($enhancedMessage ?? $exception->getMessage(), $e->getMessage());
             });
@@ -601,7 +601,7 @@ class ErrorHandlerTest extends TestCase
             ->method('log')
             ->with(LogLevel::CRITICAL, 'Uncaught Exception: Foo message', ['exception' => $exception]);
 
-        $handler->setExceptionHandler(static function () use ($handler, $mockLogger) {
+        $handler->setExceptionHandler(static function () use ($handler, $mockLogger): void {
             $handler->configure($mockLogger);
         });
 
@@ -622,7 +622,7 @@ class ErrorHandlerTest extends TestCase
                 'line' => 123,
             ];
 
-            $logArgCheck = function ($level, $message, $context) {
+            $logArgCheck = function ($level, $message, $context): void {
                 $this->assertEquals('Fatal Parse Error: foo', $message);
                 $this->assertArrayHasKey('exception', $context);
                 $this->assertInstanceOf(FatalError::class, $context['exception']);
@@ -651,7 +651,7 @@ class ErrorHandlerTest extends TestCase
             $logger = $this->createStub(LoggerInterface::class);
             $logger
                 ->method('log')
-                ->willReturnCallback(static function () use (&$calls) {
+                ->willReturnCallback(static function () use (&$calls): void {
                     throw new \RuntimeException('logger is down '.++$calls);
                 })
             ;
@@ -697,7 +697,7 @@ class ErrorHandlerTest extends TestCase
             $logger
                 ->expects($this->once())
                 ->method('log')
-                ->willReturnCallback(function ($level, $message, $context) use ($trace) {
+                ->willReturnCallback(function ($level, $message, $context) use ($trace): void {
                     $this->assertInstanceOf(FatalError::class, $context['exception']);
                     $this->assertSame($trace, $context['exception']->getTrace());
                 })
@@ -726,7 +726,7 @@ class ErrorHandlerTest extends TestCase
                 'line' => 123,
             ];
 
-            $handler->setExceptionHandler(static function () use (&$args) {
+            $handler->setExceptionHandler(static function () use (&$args): void {
                 $args = \func_get_args();
             });
 
@@ -752,7 +752,7 @@ class ErrorHandlerTest extends TestCase
                 'line' => 123,
             ];
 
-            $handler->setExceptionHandler(static function () use (&$args) {
+            $handler->setExceptionHandler(static function () use (&$args): void {
                 $args = \func_get_args();
             });
 
@@ -778,7 +778,7 @@ class ErrorHandlerTest extends TestCase
                 'line' => 123,
             ];
 
-            $handler->setExceptionHandler(static function () use (&$args) {
+            $handler->setExceptionHandler(static function () use (&$args): void {
                 $args = \func_get_args();
             });
 
@@ -797,7 +797,7 @@ class ErrorHandlerTest extends TestCase
         $exception = new \Error("Class 'IReallyReallyDoNotExistAnywhereInTheRepositoryISwear' not found");
 
         $handler = new ErrorHandler();
-        $handler->setExceptionHandler(static function () use (&$args) {
+        $handler->setExceptionHandler(static function () use (&$args): void {
             $args = \func_get_args();
         });
 
@@ -812,7 +812,7 @@ class ErrorHandlerTest extends TestCase
     {
         $this->expectException(\Exception::class);
         $handler = new ErrorHandler();
-        $handler->setExceptionHandler(static function ($e) use ($handler) {
+        $handler->setExceptionHandler(static function ($e) use ($handler): void {
             $handler->setExceptionHandler(null);
             $handler->handleException($e);
         });
@@ -934,7 +934,7 @@ class ErrorHandlerTest extends TestCase
             $this->markTestSkipped('zend.assertions is forcibly disabled');
         }
 
-        set_error_handler(static function () {});
+        set_error_handler(static function (): void {});
         $ini = [
             ini_set('zend.assertions', 1),
             ini_set('assert.active', 1),
@@ -1009,7 +1009,7 @@ class ErrorHandlerTest extends TestCase
     public function testHandleExceptionDoesNotLogWhenACustomHandlerIsSet()
     {
         $handler = new ErrorHandler();
-        $handler->setExceptionHandler(static function () {});
+        $handler->setExceptionHandler(static function (): void {});
 
         [, $errorLog] = $this->handleExceptionWithErrorLog($handler, new \RuntimeException('foo'));
 
@@ -1019,7 +1019,7 @@ class ErrorHandlerTest extends TestCase
     public function testRenderExceptionDoesNotLogWhenACustomHandlerThrew()
     {
         $handler = new ErrorHandler();
-        $handler->setExceptionHandler(static function () {
+        $handler->setExceptionHandler(static function (): void {
             throw new \RuntimeException('bar');
         });
 
@@ -1032,7 +1032,7 @@ class ErrorHandlerTest extends TestCase
     public function testRenderExceptionDoesNotLogOnceACustomHandlerRan()
     {
         $handler = new ErrorHandler();
-        $handler->setExceptionHandler(static function () {});
+        $handler->setExceptionHandler(static function (): void {});
         $handler->handleException(new \RuntimeException('foo'));
 
         [$response, $errorLog] = $this->handleExceptionWithErrorLog($handler, new \RuntimeException('bar'));
@@ -1054,7 +1054,7 @@ class ErrorHandlerTest extends TestCase
 
         self::assertSame('', $errorLog);
 
-        $handler->setExceptionHandler(static function (\Throwable $e) {
+        $handler->setExceptionHandler(static function (\Throwable $e): void {
             throw $e;
         });
         [, $errorLog] = $this->handleExceptionWithErrorLog($handler, new \RuntimeException('foo'));

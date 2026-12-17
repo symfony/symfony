@@ -374,7 +374,7 @@ class ProfilerListenerTest extends TestCase
         $response = new Response();
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::TERMINATE, static function () {
+        $dispatcher->addListener(KernelEvents::TERMINATE, static function (): void {
             $GLOBALS['terminate_calls'][] = 'terminate listener';
         });
         $dispatcher->addSubscriber(new ProfilerListener($profiler, new RequestStack([$request])));

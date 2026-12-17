@@ -155,7 +155,7 @@ class VarExporterTest extends TestCase
         yield [new \ReflectionClass(\stdClass::class)];
         yield [(new \ReflectionFunction(static function (): int {}))->getReturnType()];
         yield [new \ReflectionGenerator((static function () { yield 123; })())];
-        yield [static function () {}];
+        yield [static function (): void {}];
         yield [static function () { yield 123; }];
         yield [new \SplFileInfo(__FILE__)];
         yield [$h = fopen(__FILE__, 'r')];

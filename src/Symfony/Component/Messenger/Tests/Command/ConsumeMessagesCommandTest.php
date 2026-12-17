@@ -337,7 +337,7 @@ class ConsumeMessagesCommandTest extends TestCase
     public function testRunWithoutReceiverInNonInteractiveMode()
     {
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $eventDispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -846,7 +846,7 @@ class ConsumeMessagesCommandTest extends TestCase
     public function testFirstSignalStopsTheWorkerGracefully()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command) use (&$exitCodes): void {
             $exitCodes[] = $command->handleSignal(\SIGTERM);
         });
 
@@ -860,7 +860,7 @@ class ConsumeMessagesCommandTest extends TestCase
     public function testSecondSignalForcesTheWorkerToQuit()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command) use (&$exitCodes): void {
             $exitCodes[] = $command->handleSignal(\SIGTERM);
             $exitCodes[] = $command->handleSignal(\SIGINT);
             $exitCodes[] = $command->handleSignal(\SIGINT, 3);
@@ -876,7 +876,7 @@ class ConsumeMessagesCommandTest extends TestCase
     public function testOnlySigintReceivedWhileStoppingForcesTheWorkerToQuit()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command) use (&$exitCodes): void {
             $exitCodes[] = $command->handleSignal(\SIGALRM);
             $exitCodes[] = $command->handleSignal(\SIGINT);
             $exitCodes[] = $command->handleSignal(\SIGTERM);
@@ -894,7 +894,7 @@ class ConsumeMessagesCommandTest extends TestCase
     public function testSignalStaysGracefulWhenTheWorkerWasStoppedWithoutASignal()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command, Worker $worker) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (ConsumeMessagesCommand $command, Worker $worker) use (&$exitCodes): void {
             $worker->stop();
             $exitCodes[] = $command->handleSignal(\SIGINT);
         });
@@ -913,7 +913,7 @@ class ConsumeMessagesCommandTest extends TestCase
         $receiverLocator->set('two', $this->createStub(ReceiverInterface::class));
 
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $eventDispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -985,7 +985,7 @@ class ConsumeMessagesCommandTest extends TestCase
         $busLocator->set('dummy-bus', $bus);
 
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(WorkerStartedEvent::class, static function (WorkerStartedEvent $event) use (&$worker) {
+        $eventDispatcher->addListener(WorkerStartedEvent::class, static function (WorkerStartedEvent $event) use (&$worker): void {
             $worker = $event->getWorker();
         });
 

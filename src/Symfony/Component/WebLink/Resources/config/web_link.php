@@ -19,7 +19,7 @@ use Symfony\Component\WebLink\JsonLinksetSerializer;
 use Symfony\Component\WebLink\LinkTemplateHeaderParser;
 use Symfony\Component\WebLink\LinkTemplateHeaderSerializer;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
 
         ->set('web_link.http_header_serializer', HttpHeaderSerializer::class)

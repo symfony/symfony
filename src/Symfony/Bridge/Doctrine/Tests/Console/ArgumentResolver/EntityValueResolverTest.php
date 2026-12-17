@@ -458,7 +458,7 @@ class EntityValueResolverTest extends TestCase
     {
         $manager = $this->createMock(ObjectManager::class);
         $registry = $this->createRegistry($manager);
-        $resolver = new EntityValueResolver($registry, null, new MapEntity(expr: static function (InputInterface $input, ObjectRepository $repository) {
+        $resolver = new EntityValueResolver($registry, null, new MapEntity(expr: static function (InputInterface $input, ObjectRepository $repository): void {
             $repository->findOneBy(['id' => $input->getArgument('entity')]);
 
             throw new ConversionException();

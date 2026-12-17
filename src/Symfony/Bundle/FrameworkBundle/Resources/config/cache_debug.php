@@ -13,7 +13,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Symfony\Component\Cache\CacheWarmer\CachePoolClearerCacheWarmer;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         // CacheWarmer used in dev to clear cache pool
         ->set('cache_pool_clearer.cache_warmer', CachePoolClearerCacheWarmer::class)

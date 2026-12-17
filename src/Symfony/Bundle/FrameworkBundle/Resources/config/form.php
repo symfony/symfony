@@ -46,7 +46,7 @@ use Symfony\Component\Form\ResolvedFormTypeFactoryInterface;
 use Symfony\Component\Form\TypeInfoFormTypeGuesser;
 use Symfony\Component\Form\Util\ServerParams;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('form.resolved_type_factory', ResolvedFormTypeFactory::class)
 

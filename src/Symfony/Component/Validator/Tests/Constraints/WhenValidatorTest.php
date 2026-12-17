@@ -61,7 +61,7 @@ final class WhenValidatorTest extends ConstraintValidatorTestCase
         $this->setObject($subject);
 
         $this->validate($subject, new When(
-            expression: static function ($closureSubject) use ($subject) {
+            expression: static function ($closureSubject) use ($subject): void {
                 self::assertSame($subject, $closureSubject);
             },
             constraints: new NotNull(),

@@ -741,7 +741,7 @@ class SigningSerializerTest extends TestCase
         $serializer = $this->createSerializer([DummyMessage::class]);
         $body = str_replace($search, $replace, serialize(new Envelope(new DummyMessage('hello'))));
         $requested = [];
-        $autoloader = static function (string $class) use (&$requested) {
+        $autoloader = static function (string $class) use (&$requested): void {
             $requested[] = $class;
         };
         spl_autoload_register($autoloader, true, true);
@@ -1086,7 +1086,7 @@ class SigningSerializerTest extends TestCase
         };
         $serializer = $this->createSignAllSerializer($inner);
         $requested = [];
-        $autoloader = static function (string $class) use (&$requested) {
+        $autoloader = static function (string $class) use (&$requested): void {
             $requested[] = $class;
         };
         spl_autoload_register($autoloader, true, true);

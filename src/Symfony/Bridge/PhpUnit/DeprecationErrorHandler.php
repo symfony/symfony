@@ -119,7 +119,7 @@ class DeprecationErrorHandler
             return null;
         });
 
-        register_shutdown_function(static function () use ($outputFile, &$deprecations) {
+        register_shutdown_function(static function () use ($outputFile, &$deprecations): void {
             file_put_contents($outputFile, serialize($deprecations));
         });
     }
@@ -214,7 +214,7 @@ class DeprecationErrorHandler
 
         $this->resetDeprecationGroups();
 
-        register_shutdown_function(function () use ($isFailing, $groups, $configuration) {
+        register_shutdown_function(function () use ($isFailing, $groups, $configuration): void {
             foreach ($this->deprecationGroups as $group) {
                 if ($group->count() > 0) {
                     echo "Shutdown-time deprecations:\n";

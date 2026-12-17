@@ -136,7 +136,7 @@ class CheckLdapCredentialsListenerTest extends TestCase
         $ldap = $this->createMock(LdapInterface::class);
         $ldap
             ->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     ['elsa', 'test1234A$'],
                     ['', 's3cr3t'],
@@ -167,7 +167,7 @@ class CheckLdapCredentialsListenerTest extends TestCase
         $ldap = $this->createMock(LdapInterface::class);
         $ldap
             ->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     ['elsa', 'test1234A$'],
                     ['', 's3cr3t'],
@@ -267,7 +267,7 @@ class CheckLdapCredentialsListenerTest extends TestCase
         $ldap = $this->createStub(LdapInterface::class);
         $ldap->method('escape')->willReturnArgument(0);
         $ldap->method('query')->willReturn($query);
-        $ldap->method('bind')->willReturnCallback(static function (string $dn, string $password) {
+        $ldap->method('bind')->willReturnCallback(static function (string $dn, string $password): void {
             if ('s3cr3t' === $password) {
                 throw new InvalidCredentialsException();
             }

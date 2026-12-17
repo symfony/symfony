@@ -170,7 +170,7 @@ class ConfigureContainerTest extends AbstractWebTestCase
 
     private static function greeterConfigurator(string $greeting, int &$calls): \Closure
     {
-        return static function (ContainerInterface $container) use ($greeting, &$calls) {
+        return static function (ContainerInterface $container) use ($greeting, &$calls): void {
             ++$calls;
             $container->set(Greeter::class, new Greeter($greeting));
         };

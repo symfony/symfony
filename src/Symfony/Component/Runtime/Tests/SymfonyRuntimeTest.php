@@ -193,7 +193,7 @@ class SymfonyRuntimeTest extends TestCase
         $captured = null;
 
         try {
-            $resolver = $runtime->getResolver(static function ($untyped = 'default') use (&$captured) {
+            $resolver = $runtime->getResolver(static function ($untyped = 'default') use (&$captured): void {
                 $captured = $untyped;
             });
             [$callable, $args] = $resolver->resolve();

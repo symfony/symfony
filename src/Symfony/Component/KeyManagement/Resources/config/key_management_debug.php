@@ -13,7 +13,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Symfony\Component\KeyManagement\DataCollector\KeyManagementDataCollector;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('key_management.data_collector', KeyManagementDataCollector::class)
             ->args([abstract_arg('names of the configured clients')])

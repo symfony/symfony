@@ -286,7 +286,7 @@ class CombinedStoreTest extends AbstractStoreTestCase
         $store1
             ->expects($this->once())
             ->method('putOffExpiration')
-            ->willReturnCallback(static function (Key $key, float $ttl) use (&$ttls) {
+            ->willReturnCallback(static function (Key $key, float $ttl) use (&$ttls): void {
                 $ttls[] = $ttl;
                 usleep(1000);
             });
@@ -294,7 +294,7 @@ class CombinedStoreTest extends AbstractStoreTestCase
         $store2
             ->expects($this->once())
             ->method('putOffExpiration')
-            ->willReturnCallback(static function (Key $key, float $ttl) use (&$ttls) {
+            ->willReturnCallback(static function (Key $key, float $ttl) use (&$ttls): void {
                 $ttls[] = $ttl;
             });
 

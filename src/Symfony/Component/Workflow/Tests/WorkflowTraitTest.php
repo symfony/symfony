@@ -69,7 +69,7 @@ class WorkflowTraitTest extends TestCase
     {
         $dispatcher = new EventDispatcher();
         $context = null;
-        $dispatcher->addListener('workflow.entered', static function (EnteredEvent $event) use (&$context) {
+        $dispatcher->addListener('workflow.entered', static function (EnteredEvent $event) use (&$context): void {
             $context = $event->getContext();
         });
         $facade = new class {

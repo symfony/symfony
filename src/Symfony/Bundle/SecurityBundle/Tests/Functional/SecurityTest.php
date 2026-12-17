@@ -192,7 +192,7 @@ class SecurityTest extends AbstractWebTestCase
         $client->loginUser(new InMemoryUser('chalasr', 'the-password', ['ROLE_FOO']), 'main');
 
         // put a csrf token in the storage
-        $this->callInRequestContext($client, static function () {
+        $this->callInRequestContext($client, static function (): void {
             static::getContainer()->get('security.csrf.token_storage')->setToken('logout', 'bar');
         });
 
@@ -266,7 +266,7 @@ class SecurityTest extends AbstractWebTestCase
         $runner = static::getContainer()->get('request_context_runner');
 
         // the error page fails too, so the exception leaves the kernel before kernel.finish_request
-        $runner->callable = static function () use ($runner) {
+        $runner->callable = static function () use ($runner): void {
             $runner->callable = static fn () => throw new \RuntimeException('Failing request.');
 
             throw new \RuntimeException('Failing request.');

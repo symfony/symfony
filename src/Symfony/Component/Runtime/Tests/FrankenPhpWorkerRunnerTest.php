@@ -155,14 +155,14 @@ class FrankenPhpWorkerRunnerTest extends TestCase
     {
         $calls = [];
         $kernel = $this->createMock(TestKernelInterface::class);
-        $kernel->expects($this->once())->method('boot')->willReturnCallback(static function () use (&$calls) {
+        $kernel->expects($this->once())->method('boot')->willReturnCallback(static function () use (&$calls): void {
             $calls[] = 'boot';
         });
         $kernel->expects($this->once())->method('handle')->willReturn(new Response());
-        $kernel->expects($this->once())->method('terminate')->willReturnCallback(static function () use (&$calls) {
+        $kernel->expects($this->once())->method('terminate')->willReturnCallback(static function () use (&$calls): void {
             $calls[] = 'terminate';
         });
-        $kernel->expects($this->once())->method('shutdown')->willReturnCallback(static function () use (&$calls) {
+        $kernel->expects($this->once())->method('shutdown')->willReturnCallback(static function () use (&$calls): void {
             $calls[] = 'shutdown';
         });
 
@@ -180,7 +180,7 @@ class FrankenPhpWorkerRunnerTest extends TestCase
     {
         $calls = [];
         $kernel = $this->createStub(TestKernelInterface::class);
-        $kernel->method('boot')->willReturnCallback(static function () use (&$calls) {
+        $kernel->method('boot')->willReturnCallback(static function () use (&$calls): void {
             $calls[] = self::$handlingRequest ? 'boot during request' : 'boot';
         });
         $kernel->method('handle')->willReturnCallback(static function () use (&$calls): Response {
@@ -211,7 +211,7 @@ class FrankenPhpWorkerRunnerTest extends TestCase
     {
         $modes = [];
         $kernel = $this->createStub(TestKernelInterface::class);
-        $kernel->method('boot')->willReturnCallback(static function () use (&$modes) {
+        $kernel->method('boot')->willReturnCallback(static function () use (&$modes): void {
             $modes[] = $_SERVER['APP_RUNTIME_MODE'] ?? null;
             // FrankenPHP replaces $_SERVER with the variables of each request
             unset($_SERVER['APP_RUNTIME_MODE']);
@@ -314,7 +314,7 @@ class FrankenPhpWorkerRunnerTest extends TestCase
             return $response;
         });
         $termination = null;
-        $application->expects($this->once())->method('terminate')->willReturnCallback(static function (Request $request, Response $terminatedResponse) use (&$termination, &$flushed) {
+        $application->expects($this->once())->method('terminate')->willReturnCallback(static function (Request $request, Response $terminatedResponse) use (&$termination, &$flushed): void {
             $termination = [self::$handlingRequest, $flushed, $request, $terminatedResponse];
         });
 
@@ -391,7 +391,7 @@ class FrankenPhpWorkerRunnerTest extends TestCase
         $application = $this->createMock(TestAppInterface::class);
         $application->expects($this->once())->method('handle')->willReturn($response);
         $termination = null;
-        $application->expects($this->once())->method('terminate')->willReturnCallback(static function (Request $request, Response $terminatedResponse) use (&$termination) {
+        $application->expects($this->once())->method('terminate')->willReturnCallback(static function (Request $request, Response $terminatedResponse) use (&$termination): void {
             $termination = [self::$handlingRequest, $terminatedResponse];
         });
         self::$reportedExceptions = [];

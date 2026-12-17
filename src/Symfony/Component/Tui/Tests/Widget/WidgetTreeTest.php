@@ -123,7 +123,7 @@ class WidgetTreeTest extends TestCase
         $input = new InputWidget();
 
         $submits = 0;
-        $input->onSubmit(static function () use (&$submits) {
+        $input->onSubmit(static function () use (&$submits): void {
             ++$submits;
         });
 
@@ -144,7 +144,7 @@ class WidgetTreeTest extends TestCase
         $input = new InputWidget();
 
         $submits = 0;
-        $input->onSubmit(static function () use (&$submits) {
+        $input->onSubmit(static function () use (&$submits): void {
             ++$submits;
         });
 
@@ -164,8 +164,8 @@ class WidgetTreeTest extends TestCase
 
         $first = 0;
         $second = 0;
-        $one = static function () use (&$first) { ++$first; };
-        $two = static function () use (&$second) { ++$second; };
+        $one = static function () use (&$first): void { ++$first; };
+        $two = static function () use (&$second): void { ++$second; };
         $input->on(SubmitEvent::class, $one);
         $input->on(SubmitEvent::class, $two);
 
@@ -211,8 +211,8 @@ class WidgetTreeTest extends TestCase
         $input = new InputWidget();
 
         $submits = 0;
-        $input->onSubmit(static function () use (&$submits) { ++$submits; });
-        $input->onSubmit(static function () use (&$submits) { ++$submits; });
+        $input->onSubmit(static function () use (&$submits): void { ++$submits; });
+        $input->onSubmit(static function () use (&$submits): void { ++$submits; });
 
         $tui->add($input);
         $input->handleInput("\r");
@@ -229,6 +229,6 @@ class WidgetTreeTest extends TestCase
         $input = new InputWidget();
 
         $this->assertSame($input, $input->off(SubmitEvent::class));
-        $this->assertSame($input, $input->off(SubmitEvent::class, static function () {}));
+        $this->assertSame($input, $input->off(SubmitEvent::class, static function (): void {}));
     }
 }

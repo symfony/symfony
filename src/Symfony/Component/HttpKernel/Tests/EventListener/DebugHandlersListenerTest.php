@@ -255,7 +255,7 @@ class DebugHandlersListenerTest extends TestCase
 
     public function testReplaceExistingExceptionHandler()
     {
-        $userHandler = static function () {};
+        $userHandler = static function (): void {};
         $listener = new DebugHandlersListener($userHandler);
         $eHandler = new ErrorHandler();
         $eHandler->setExceptionHandler('var_dump');

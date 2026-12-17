@@ -35,7 +35,7 @@ use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\Http\Oidc\OidcEndedSessions;
 use Symfony\Component\Security\Http\Oidc\OidcLogoutToken;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('security.authenticator.oidc_login', OidcLoginAuthenticator::class)
             ->abstract()

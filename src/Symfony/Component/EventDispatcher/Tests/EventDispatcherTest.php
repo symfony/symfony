@@ -117,7 +117,7 @@ class EventDispatcherTest extends TestCase
         $this->assertSame(-10, $this->dispatcher->getListenerPriority('pre.foo', $listener1));
         $this->assertSame(0, $this->dispatcher->getListenerPriority('pre.foo', $listener2));
         $this->assertNull($this->dispatcher->getListenerPriority('pre.bar', $listener2));
-        $this->assertNull($this->dispatcher->getListenerPriority('pre.foo', static function () {}));
+        $this->assertNull($this->dispatcher->getListenerPriority('pre.foo', static function (): void {}));
     }
 
     public function testDispatch()
@@ -161,7 +161,7 @@ class EventDispatcherTest extends TestCase
     public function testDispatchForClosure()
     {
         $invoked = 0;
-        $listener = static function () use (&$invoked) {
+        $listener = static function () use (&$invoked): void {
             ++$invoked;
         };
         $this->dispatcher->addListener('pre.foo', $listener);
@@ -199,13 +199,13 @@ class EventDispatcherTest extends TestCase
     public function testDispatchByPriority()
     {
         $invoked = [];
-        $listener1 = static function () use (&$invoked) {
+        $listener1 = static function () use (&$invoked): void {
             $invoked[] = '1';
         };
-        $listener2 = static function () use (&$invoked) {
+        $listener2 = static function () use (&$invoked): void {
             $invoked[] = '2';
         };
-        $listener3 = static function () use (&$invoked) {
+        $listener3 = static function () use (&$invoked): void {
             $invoked[] = '3';
         };
         $this->dispatcher->addListener('pre.foo', $listener1, -10);
@@ -383,13 +383,13 @@ class EventDispatcherTest extends TestCase
     {
         $dispatcher = $this->createEventDispatcher();
         $dispatcher->addListener('bug.62976', new CallableClass());
-        $dispatcher->removeListener('bug.62976', static function () {});
+        $dispatcher->removeListener('bug.62976', static function (): void {});
         $this->assertTrue($dispatcher->hasListeners('bug.62976'));
     }
 
     public function testHasListenersWhenAddedCallbackListenerIsRemoved()
     {
-        $listener = static function () {};
+        $listener = static function (): void {};
         $this->dispatcher->addListener('foo', $listener);
         $this->dispatcher->removeListener('foo', $listener);
         $this->assertFalse($this->dispatcher->hasListeners());
@@ -397,7 +397,7 @@ class EventDispatcherTest extends TestCase
 
     public function testGetListenersWhenAddedCallbackListenerIsRemoved()
     {
-        $listener = static function () {};
+        $listener = static function (): void {};
         $this->dispatcher->addListener('foo', $listener);
         $this->dispatcher->removeListener('foo', $listener);
         $this->assertSame([], $this->dispatcher->getListeners());
@@ -412,7 +412,7 @@ class EventDispatcherTest extends TestCase
     public function testHasListenersIsLazy()
     {
         $called = 0;
-        $listener = [static function () use (&$called) { ++$called; }, 'onFoo'];
+        $listener = [static function () use (&$called): void { ++$called; }, 'onFoo'];
         $this->dispatcher->addListener('foo', $listener);
         $this->assertTrue($this->dispatcher->hasListeners());
         $this->assertTrue($this->dispatcher->hasListeners('foo'));
@@ -469,7 +469,7 @@ class EventDispatcherTest extends TestCase
         };
 
         $this->dispatcher->addListener('foo', [$factory, 'foo']);
-        $this->dispatcher->addListener('foo', $listener = static function () {});
+        $this->dispatcher->addListener('foo', $listener = static function (): void {});
 
         $this->dispatcher->removeListener('foo', $listener);
 
@@ -517,7 +517,7 @@ class EventDispatcherTest extends TestCase
     {
         $test = new TestWithDispatcher();
         $factory = static fn () => $test;
-        $other = static function () {};
+        $other = static function (): void {};
 
         $this->dispatcher->addListener('foo', [$factory, 'foo'], 3);
         $this->dispatcher->addListener('foo', $other, 5);
@@ -554,7 +554,7 @@ class EventDispatcherTest extends TestCase
         };
 
         $this->dispatcher->addListener('foo', [$factory, 'foo'], 3);
-        $this->dispatcher->addListener('foo', $listener = static function () {}, 5);
+        $this->dispatcher->addListener('foo', $listener = static function (): void {}, 5);
 
         $this->assertSame(5, $this->dispatcher->getListenerPriority('foo', $listener));
         $this->assertSame(0, $called);

@@ -20,7 +20,7 @@ class StreamedResponseTest extends TestCase
 {
     public function testConstructor()
     {
-        $response = new StreamedResponse(static function () { echo 'foo'; }, 404, ['Content-Type' => 'text/plain']);
+        $response = new StreamedResponse(static function (): void { echo 'foo'; }, 404, ['Content-Type' => 'text/plain']);
 
         $this->assertEquals(404, $response->getStatusCode());
         $this->assertEquals('text/plain', $response->headers->get('Content-Type'));
@@ -30,7 +30,7 @@ class StreamedResponseTest extends TestCase
     {
         $headers = new ResponseHeaderBag(['Content-Type' => 'text/plain']);
 
-        $response = new StreamedResponse(static function () {}, 200, $headers);
+        $response = new StreamedResponse(static function (): void {}, 200, $headers);
 
         $this->assertSame($headers, $response->headers);
     }
@@ -52,7 +52,7 @@ class StreamedResponseTest extends TestCase
 
     public function testPrepareWith11Protocol()
     {
-        $response = new StreamedResponse(static function () { echo 'foo'; });
+        $response = new StreamedResponse(static function (): void { echo 'foo'; });
         $request = Request::create('/');
         $request->server->set('SERVER_PROTOCOL', 'HTTP/1.1');
 
@@ -64,7 +64,7 @@ class StreamedResponseTest extends TestCase
 
     public function testPrepareWith10Protocol()
     {
-        $response = new StreamedResponse(static function () { echo 'foo'; });
+        $response = new StreamedResponse(static function (): void { echo 'foo'; });
         $request = Request::create('/');
         $request->server->set('SERVER_PROTOCOL', 'HTTP/1.0');
 
@@ -76,7 +76,7 @@ class StreamedResponseTest extends TestCase
 
     public function testPrepareWithHeadRequest()
     {
-        $response = new StreamedResponse(static function () { echo 'foo'; }, 200, ['Content-Length' => '123']);
+        $response = new StreamedResponse(static function (): void { echo 'foo'; }, 200, ['Content-Length' => '123']);
         $request = Request::create('/', 'HEAD');
 
         $response->prepare($request);
@@ -86,7 +86,7 @@ class StreamedResponseTest extends TestCase
 
     public function testPrepareWithCacheHeaders()
     {
-        $response = new StreamedResponse(static function () { echo 'foo'; }, 200, ['Cache-Control' => 'max-age=600, public']);
+        $response = new StreamedResponse(static function (): void { echo 'foo'; }, 200, ['Cache-Control' => 'max-age=600, public']);
         $request = Request::create('/', 'GET');
 
         $response->prepare($request);
@@ -97,7 +97,7 @@ class StreamedResponseTest extends TestCase
     {
         $called = 0;
 
-        $response = new StreamedResponse(static function () use (&$called) { ++$called; });
+        $response = new StreamedResponse(static function () use (&$called): void { ++$called; });
 
         $response->sendContent();
         $this->assertEquals(1, $called);
@@ -116,30 +116,30 @@ class StreamedResponseTest extends TestCase
     public function testSetContent()
     {
         $this->expectException(\LogicException::class);
-        $response = new StreamedResponse(static function () { echo 'foo'; });
+        $response = new StreamedResponse(static function (): void { echo 'foo'; });
         $response->setContent('foo');
     }
 
     public function testGetContent()
     {
-        $response = new StreamedResponse(static function () { echo 'foo'; });
+        $response = new StreamedResponse(static function (): void { echo 'foo'; });
         $this->assertFalse($response->getContent());
     }
 
     public function testReturnThis()
     {
-        $response = new StreamedResponse(static function () {});
+        $response = new StreamedResponse(static function (): void {});
         $this->assertInstanceOf(StreamedResponse::class, $response->sendContent());
         $this->assertInstanceOf(StreamedResponse::class, $response->sendContent());
 
-        $response = new StreamedResponse(static function () {});
+        $response = new StreamedResponse(static function (): void {});
         $this->assertInstanceOf(StreamedResponse::class, $response->sendHeaders());
         $this->assertInstanceOf(StreamedResponse::class, $response->sendHeaders());
     }
 
     public function testSetNotModified()
     {
-        $response = new StreamedResponse(static function () { echo 'foo'; });
+        $response = new StreamedResponse(static function (): void { echo 'foo'; });
         $modified = $response->setNotModified();
         $this->assertSame($response, $modified);
         $this->assertEquals(304, $modified->getStatusCode());

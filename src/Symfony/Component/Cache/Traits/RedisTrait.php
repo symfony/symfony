@@ -69,7 +69,7 @@ trait RedisTrait
 
         if ($redis instanceof \Predis\ClientInterface && $redis->getOptions()->exceptions) {
             $options = clone $redis->getOptions();
-            \Closure::bind(function () { $this->options['exceptions'] = false; }, $options, $options)();
+            \Closure::bind(function (): void { $this->options['exceptions'] = false; }, $options, $options)();
             $redis = new $redis($redis->getConnection(), $options);
         }
 
@@ -350,7 +350,7 @@ trait RedisTrait
                     }
                     @$redis->{$connect}($host, $port, (float) $params['timeout'], (string) $params['persistent_id'], $params['retry_interval'], $params['read_timeout'], ...\defined('Redis::SCAN_PREFIX') || !$isRedisExt ? [$extra] : []);
 
-                    set_error_handler(static function ($type, $msg) use (&$error) { $error = $msg; });
+                    set_error_handler(static function ($type, $msg) use (&$error): void { $error = $msg; });
                     try {
                         $isConnected = $redis->isConnected();
                     } finally {
@@ -810,7 +810,7 @@ trait RedisTrait
                 $ids[] = 'eval' === $command ? ($redis instanceof \Predis\ClientInterface ? $args[2] : $args[1][0]) : $args[0];
             }
         } elseif ($redis instanceof \Predis\ClientInterface) {
-            $results = $redis->pipeline(static function ($redis) use ($generator, &$ids) {
+            $results = $redis->pipeline(static function ($redis) use ($generator, &$ids): void {
                 foreach ($generator() as $command => $args) {
                     $redis->{$command}(...$args);
                     $ids[] = 'eval' === $command ? $args[2] : $args[0];

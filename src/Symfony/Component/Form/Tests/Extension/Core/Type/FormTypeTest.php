@@ -440,7 +440,7 @@ class FormTypeTest extends BaseTypeTestCase
         $builder = $this->factory->createBuilder(static::TESTED_TYPE, $author);
         $builder->add('referenceCopy', static::TESTED_TYPE);
         $builder->get('referenceCopy')->addViewTransformer(new CallbackTransformer(
-            static function () {},
+            static function (): void {},
             static fn ($value) => // reverseTransform
 'foobar'
         ));
@@ -464,7 +464,7 @@ class FormTypeTest extends BaseTypeTestCase
         $builder->setData($author);
         $builder->add('referenceCopy', static::TESTED_TYPE);
         $builder->get('referenceCopy')->addViewTransformer(new CallbackTransformer(
-            static function () {},
+            static function (): void {},
             static fn ($value) => // reverseTransform
 $ref2
         ));

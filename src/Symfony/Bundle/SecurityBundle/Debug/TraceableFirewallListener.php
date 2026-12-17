@@ -59,7 +59,7 @@ final class TraceableFirewallListener extends FirewallListener implements ResetI
                 $contextWrappedListeners = [];
                 $contextAuthenticatorManagerListener = null;
 
-                \Closure::bind(function () use (&$contextListeners, &$contextWrappedListeners, &$contextAuthenticatorManagerListener) {
+                \Closure::bind(function () use (&$contextListeners, &$contextWrappedListeners, &$contextAuthenticatorManagerListener): void {
                     foreach ($this->listeners as $listener) {
                         $contextListeners[] = $listener;
                         if ($listener instanceof TraceableAuthenticatorManagerListener) {
@@ -102,7 +102,7 @@ final class TraceableFirewallListener extends FirewallListener implements ResetI
             // The contexts outlive the request: put their listeners back so that the next request does not wrap the wrapped ones.
             // Listeners that run lazily keep their wrapper, the contexts captured them when they were called.
             foreach ($contexts as [$context, $contextListeners]) {
-                \Closure::bind(function () use ($contextListeners) {
+                \Closure::bind(function () use ($contextListeners): void {
                     $this->listeners = $contextListeners;
                 }, $context, FirewallContext::class)();
             }

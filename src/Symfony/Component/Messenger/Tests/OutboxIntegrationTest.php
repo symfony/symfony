@@ -265,7 +265,7 @@ class OutboxIntegrationTest extends TestCase
     private function runWorker(string $transportName, ReceiverInterface $receiver): ?\Throwable
     {
         $throwable = null;
-        $listener = static function (WorkerMessageFailedEvent $event) use (&$throwable) {
+        $listener = static function (WorkerMessageFailedEvent $event) use (&$throwable): void {
             $throwable = $event->getThrowable();
         };
         $this->dispatcher->addListener(WorkerMessageFailedEvent::class, $listener);

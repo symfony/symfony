@@ -944,7 +944,7 @@ class CacheAttributeListenerTest extends TestCase
     {
         $handled = false;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static function () use (&$handled) { $handled = true; });
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static function () use (&$handled): void { $handled = true; });
 
         $request = new Request();
         $request->headers->set('If-None-Match', '*');

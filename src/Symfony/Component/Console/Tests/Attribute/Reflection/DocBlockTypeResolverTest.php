@@ -25,17 +25,17 @@ class DocBlockTypeResolverTest extends TestCase
 
     public static function provideArrayItemClass(): iterable
     {
-        yield 'list' => ['Foo', /** @param list<\Foo> $x */ static function (array $x) {}];
-        yield 'array with key' => ['Foo', /** @param array<int, \Foo> $x */ static function (array $x) {}];
-        yield 'array with union key' => ['Foo', /** @param array<int|string, \Foo> $x */ static function (array $x) {}];
-        yield 'non-empty list' => ['Foo', /** @param non-empty-list<\Foo> $x */ static function (array $x) {}];
-        yield 'array with key and no space' => ['Foo', /** @param array<int,\Foo> $x */ static function (array $x) {}];
-        yield 'list with leading space' => ['Foo', /** @param list< \Foo> $x */ static function (array $x) {}];
-        yield 'list of nullable' => ['Foo', /** @param list<?\Foo> $x */ static function (array $x) {}];
-        yield 'list of item or null' => ['Foo', /** @param list<\Foo|null> $x */ static function (array $x) {}];
-        yield 'array with key of nullable' => ['Foo', /** @param array<int, ?\Foo> $x */ static function (array $x) {}];
-        yield 'list of union' => [null, /** @param list<\Foo|\Bar> $x */ static function (array $x) {}];
-        yield 'array with key of union' => [null, /** @param array<int, \Foo|\Bar> $x */ static function (array $x) {}];
+        yield 'list' => ['Foo', /** @param list<\Foo> $x */ static function (array $x): void {}];
+        yield 'array with key' => ['Foo', /** @param array<int, \Foo> $x */ static function (array $x): void {}];
+        yield 'array with union key' => ['Foo', /** @param array<int|string, \Foo> $x */ static function (array $x): void {}];
+        yield 'non-empty list' => ['Foo', /** @param non-empty-list<\Foo> $x */ static function (array $x): void {}];
+        yield 'array with key and no space' => ['Foo', /** @param array<int,\Foo> $x */ static function (array $x): void {}];
+        yield 'list with leading space' => ['Foo', /** @param list< \Foo> $x */ static function (array $x): void {}];
+        yield 'list of nullable' => ['Foo', /** @param list<?\Foo> $x */ static function (array $x): void {}];
+        yield 'list of item or null' => ['Foo', /** @param list<\Foo|null> $x */ static function (array $x): void {}];
+        yield 'array with key of nullable' => ['Foo', /** @param array<int, ?\Foo> $x */ static function (array $x): void {}];
+        yield 'list of union' => [null, /** @param list<\Foo|\Bar> $x */ static function (array $x): void {}];
+        yield 'array with key of union' => [null, /** @param array<int, \Foo|\Bar> $x */ static function (array $x): void {}];
     }
 
     #[DataProvider('providePropertyArrayItemClass')]

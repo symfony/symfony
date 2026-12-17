@@ -754,7 +754,7 @@ class PersistentRememberMeHandlerTest extends TestCase
     private function createHandlerWithATokenProviderThatStoresHashes(string $realm, int $hashedLength = \PHP_INT_MAX): PersistentRememberMeHandler
     {
         $tokenProvider = $this->createStub(TokenProviderInterface::class);
-        $tokenProvider->method('createNewToken')->willReturnCallback(function (PersistentTokenInterface $token) use ($hashedLength) {
+        $tokenProvider->method('createNewToken')->willReturnCallback(function (PersistentTokenInterface $token) use ($hashedLength): void {
             $this->storedToken = self::createPersistentToken($token->getUserIdentifier(), $token->getSeries(), hash('sha256', substr($token->getTokenValue(), 0, $hashedLength)), \DateTimeImmutable::createFromInterface($token->getLastUsed()));
         });
         $tokenProvider->method('loadTokenBySeries')->willReturnCallback(function () {

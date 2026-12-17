@@ -159,7 +159,7 @@ class YamlReferenceDumper
 
             $this->writeLine('# '.$message.':', $depth * 4 + 4);
 
-            array_walk_recursive($defaultArray, static function (&$value) {
+            array_walk_recursive($defaultArray, static function (&$value): void {
                 $value = Inline::dump($value);
             });
             $this->writeArray($defaultArray, $depth + 1);

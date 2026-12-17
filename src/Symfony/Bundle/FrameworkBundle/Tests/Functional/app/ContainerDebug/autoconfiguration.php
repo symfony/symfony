@@ -17,7 +17,7 @@ use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
-return static function (ContainerConfigurator $container, ContainerBuilder $builder) {
+return static function (ContainerConfigurator $container, ContainerBuilder $builder): void {
     $container->import('config.yml');
 
     $container->services()
@@ -32,7 +32,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $builder->registerForAutoconfiguration(DeprecatedAutoconfiguredInterface::class)
         ->addTag('app.deprecated');
 
-    $builder->registerAttributeForAutoconfiguration(AutoconfiguredAttribute::class, static function (ChildDefinition $definition) {
+    $builder->registerAttributeForAutoconfiguration(AutoconfiguredAttribute::class, static function (ChildDefinition $definition): void {
         $definition->addTag('app.autoconfigured_attribute');
     });
 };

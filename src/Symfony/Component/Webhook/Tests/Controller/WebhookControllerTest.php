@@ -165,7 +165,7 @@ class WebhookControllerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $received = [];
-        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$received) {
+        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$received): void {
             $received[] = $event;
         });
         $dispatcher->addListener(WebhookRejectedEvent::class, fn () => $this->fail('No rejected event expected.'));
@@ -189,7 +189,7 @@ class WebhookControllerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $rejected = [];
-        $dispatcher->addListener(WebhookRejectedEvent::class, static function (WebhookRejectedEvent $event) use (&$rejected) {
+        $dispatcher->addListener(WebhookRejectedEvent::class, static function (WebhookRejectedEvent $event) use (&$rejected): void {
             $rejected[] = $event;
         });
 
@@ -228,7 +228,7 @@ class WebhookControllerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $received = [];
-        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$received) {
+        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$received): void {
             $received[] = $event;
         });
         $dispatcher->addListener(WebhookRejectedEvent::class, fn () => $this->fail('No rejected event expected.'));
@@ -264,7 +264,7 @@ class WebhookControllerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $received = [];
-        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$received) {
+        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$received): void {
             $received[] = $event;
         });
 
@@ -288,7 +288,7 @@ class WebhookControllerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $ids = [];
-        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$ids) {
+        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$ids): void {
             $ids[] = $event->getDeliveryId();
         });
 

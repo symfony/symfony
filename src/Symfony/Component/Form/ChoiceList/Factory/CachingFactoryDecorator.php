@@ -240,7 +240,7 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
     {
         if (16 === $depth) {
             // Let array_walk_recursive() throw on recursive arrays instead of recursing forever
-            array_walk_recursive($values, static function () {});
+            array_walk_recursive($values, static function (): void {});
         }
 
         $ids = [];

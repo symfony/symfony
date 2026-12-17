@@ -113,7 +113,7 @@ class RecursiveValidatorTest extends TestCase
 
     public function testValidate()
     {
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $this->assertNull($context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('', $context->getPropertyPath());
@@ -148,7 +148,7 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('', $context->getPropertyPath());
@@ -185,7 +185,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->firstName = 'Bernhard';
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $propertyMetadatas = $this->metadata->getPropertyMetadata('firstName');
 
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
@@ -224,7 +224,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->setLastName('Schussek');
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $propertyMetadatas = $this->metadata->getPropertyMetadata('lastName');
 
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
@@ -263,7 +263,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $array = ['key' => $entity];
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $array) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $array): void {
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('[key]', $context->getPropertyPath());
@@ -300,7 +300,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $array = [2 => ['key' => $entity]];
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $array) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $array): void {
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('[2][key]', $context->getPropertyPath());
@@ -337,7 +337,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $traversable = new \ArrayIterator(['key' => $entity]);
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $traversable) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $traversable): void {
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('[key]', $context->getPropertyPath());
@@ -376,7 +376,7 @@ class RecursiveValidatorTest extends TestCase
             2 => new \ArrayIterator(['key' => $entity]),
         ]);
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $traversable) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $traversable): void {
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('[2][key]', $context->getPropertyPath());
@@ -413,7 +413,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('reference', $context->getPropertyPath());
@@ -452,7 +452,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference->value = 'Foobar';
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $propertyMetadatas = $this->referenceMetadata->getPropertyMetadata('value');
 
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
@@ -493,7 +493,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference->setPrivateValue('Bamboo');
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $propertyMetadatas = $this->referenceMetadata->getPropertyMetadata('privateValue');
 
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
@@ -572,7 +572,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = ['key' => new Reference()];
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('reference[key]', $context->getPropertyPath());
@@ -611,7 +611,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = [2 => ['key' => new Reference()]];
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('reference[2][key]', $context->getPropertyPath());
@@ -649,12 +649,12 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = ['key' => new Reference()];
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message %param%', ['%param%' => 'value']);
         };
 
         $this->metadata->addPropertyConstraint('reference', new Callback(
-            callback: static function () {},
+            callback: static function (): void {},
             groups: ['Group'],
         ));
         $this->referenceMetadata->addConstraint(new Callback(
@@ -674,7 +674,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = ['key' => new Reference()];
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message %param%', ['%param%' => 'value']);
         };
 
@@ -695,7 +695,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = [2 => ['key' => new Reference()]];
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message %param%', ['%param%' => 'value']);
         };
 
@@ -744,7 +744,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new \ArrayIterator(['key' => new Reference()]);
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('reference[key]', $context->getPropertyPath());
@@ -782,7 +782,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new \ArrayIterator(['key' => new Reference()]);
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message %param%', ['%param%' => 'value']);
         };
 
@@ -819,7 +819,7 @@ class RecursiveValidatorTest extends TestCase
             2 => new \ArrayIterator(['key' => new Reference()]),
         ]);
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('reference[2][key]', $context->getPropertyPath());
@@ -860,7 +860,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->firstName = 'Bernhard';
         $entity->setLastName('Schussek');
 
-        $callback1 = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback1 = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $propertyMetadatas = $this->metadata->getPropertyMetadata('firstName');
 
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
@@ -875,7 +875,7 @@ class RecursiveValidatorTest extends TestCase
             $context->addViolation('Message %param%', ['%param%' => 'value']);
         };
 
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Other violation');
         };
 
@@ -918,7 +918,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->setLastName('Schussek');
 
-        $callback1 = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback1 = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $propertyMetadatas = $this->metadata->getPropertyMetadata('firstName');
 
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
@@ -933,7 +933,7 @@ class RecursiveValidatorTest extends TestCase
             $context->addViolation('Message %param%', ['%param%' => 'value']);
         };
 
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Other violation');
         };
 
@@ -967,7 +967,7 @@ class RecursiveValidatorTest extends TestCase
 
     public function testValidatePropertyValueWithClassName()
     {
-        $callback1 = function ($value, ExecutionContextInterface $context) {
+        $callback1 = function ($value, ExecutionContextInterface $context): void {
             $propertyMetadatas = $this->metadata->getPropertyMetadata('firstName');
 
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
@@ -982,7 +982,7 @@ class RecursiveValidatorTest extends TestCase
             $context->addViolation('Message %param%', ['%param%' => 'value']);
         };
 
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Other violation');
         };
 
@@ -1050,7 +1050,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->firstName = '';
 
         $this->metadata->addPropertyConstraint('firstName', new NotBlank());
-        $this->metadata->addConstraint(new Callback(function ($object, ExecutionContextInterface $context) {
+        $this->metadata->addConstraint(new Callback(function ($object, ExecutionContextInterface $context): void {
             $context->getValidator()->inContext($context)->validatePropertyValue($object, 'firstName', 'Bernhard');
         }));
 
@@ -1077,7 +1077,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference2 = $entity->reference;
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message');
         };
 
@@ -1097,7 +1097,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference2 = new Reference();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message');
         };
 
@@ -1115,7 +1115,7 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message');
         };
 
@@ -1138,7 +1138,7 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message');
         };
 
@@ -1196,7 +1196,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
 
         $this->metadata->addConstraint(new Callback(
-            callback: static function ($value, ExecutionContextInterface $context) {
+            callback: static function ($value, ExecutionContextInterface $context): void {
                 $context->addViolation('Message');
             },
             groups: ['Group 1'],
@@ -1218,15 +1218,15 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 2');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 3');
         };
 
         $this->metadata->addConstraint(new Callback(
-            callback: static function () {},
+            callback: static function (): void {},
             groups: ['Group 1'],
         ));
         $this->metadata->addConstraint(new Callback(
@@ -1252,15 +1252,15 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 2');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 3');
         };
 
         $this->metadata->addConstraint(new Callback(
-            callback: static function () {},
+            callback: static function (): void {},
             groups: ['Group 1'],
         ));
         $this->metadata->addConstraint(new Callback(
@@ -1386,10 +1386,10 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Default group');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in group sequence');
         };
 
@@ -1418,10 +1418,10 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Default group');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in group sequence');
         };
 
@@ -1453,10 +1453,10 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Default group');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in group sequence');
         };
 
@@ -1488,10 +1488,10 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
 
         $entityCallbackCalls = 0;
-        $entityCallback = function () use (&$entityCallbackCalls) {
+        $entityCallback = function () use (&$entityCallbackCalls): void {
             ++$entityCallbackCalls;
         };
-        $referenceCallback = function ($value, ExecutionContextInterface $context) {
+        $referenceCallback = function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 1');
         };
 
@@ -1524,7 +1524,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference->value = new CascadedChild();
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 1');
         };
 
@@ -1561,10 +1561,10 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in other group');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in group sequence');
         };
 
@@ -1592,7 +1592,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($entity, $value);
             $this->assertSame($entity, $context->getObject());
             $this->assertSame($this->metadata, $context->getMetadata());
@@ -1625,7 +1625,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($entity, $value);
             $this->assertSame($entity, $context->getValue());
             $this->assertNull($context->getObject());
@@ -1654,16 +1654,16 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new GroupSequenceProviderEntity($sequence);
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 2');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 3');
         };
 
         $metadata = new ClassMetadata($entity::class);
         $metadata->addConstraint(new Callback(
-            callback: static function () {},
+            callback: static function (): void {},
             groups: ['Group 1'],
         ));
         $metadata->addConstraint(new Callback(
@@ -1779,15 +1779,15 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message 1');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message 2');
         };
 
         $this->metadata->addConstraint(new Callback(
-            callback: static function () {},
+            callback: static function (): void {},
             groups: ['Group 1'],
         ));
         $this->metadata->addConstraint(new Callback(
@@ -1813,10 +1813,10 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback1 = static function ($value, ExecutionContextInterface $context) {
+        $callback1 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Reference violation 1');
         };
-        $callback2 = static function ($value, ExecutionContextInterface $context) {
+        $callback2 = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Reference violation 2');
         };
 
@@ -1844,7 +1844,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback1 = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback1 = function ($value, ExecutionContextInterface $context) use ($entity): void {
             /** @var ConstraintViolationInterface[] $violations */
             $violations = $context
                 ->getValidator()
@@ -1869,7 +1869,7 @@ class RecursiveValidatorTest extends TestCase
             $context->addViolation('Separate violation');
         };
 
-        $callback2 = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback2 = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('', $context->getPropertyPath());
@@ -1903,7 +1903,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback1 = function ($value, ExecutionContextInterface $context) {
+        $callback1 = function ($value, ExecutionContextInterface $context): void {
             $previousValue = $context->getValue();
             $previousObject = $context->getObject();
             $previousMetadata = $context->getMetadata();
@@ -1925,7 +1925,7 @@ class RecursiveValidatorTest extends TestCase
             $this->assertSame($previousGroup, $context->getGroup());
         };
 
-        $callback2 = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback2 = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('subpath', $context->getPropertyPath());
@@ -1966,7 +1966,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback1 = function ($value, ExecutionContextInterface $context) {
+        $callback1 = function ($value, ExecutionContextInterface $context): void {
             $previousValue = $context->getValue();
             $previousObject = $context->getObject();
             $previousMetadata = $context->getMetadata();
@@ -1988,7 +1988,7 @@ class RecursiveValidatorTest extends TestCase
             $this->assertSame($previousGroup, $context->getGroup());
         };
 
-        $callback2 = function ($value, ExecutionContextInterface $context) use ($entity) {
+        $callback2 = function ($value, ExecutionContextInterface $context) use ($entity): void {
             $this->assertSame($this::REFERENCE_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('subpath[key]', $context->getPropertyPath());
@@ -2029,7 +2029,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $traversable = new \ArrayIterator(['key' => $entity]);
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $traversable) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity, $traversable): void {
             $this->assertSame($this::ENTITY_CLASS, $context->getClassName());
             $this->assertNull($context->getPropertyName());
             $this->assertSame('[key]', $context->getPropertyPath());
@@ -2067,7 +2067,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $traversable = new \ArrayIterator(['key' => $entity]);
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message');
         };
 
@@ -2091,7 +2091,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $traversable = new \ArrayIterator(['key' => $entity]);
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $this->fail('Should not be called');
         };
 
@@ -2124,7 +2124,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new \ArrayIterator(['key' => new Reference()]);
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $this->fail('Should not be called');
         };
 
@@ -2149,7 +2149,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new \ArrayIterator(['key' => new Reference()]);
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $this->fail('Should not be called');
         };
 
@@ -2176,7 +2176,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new \ArrayIterator(['key' => new Reference()]);
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $this->fail('Should not be called');
         };
 
@@ -2203,7 +2203,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new Entity();
         $entity->reference = new Reference();
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $this->fail('Should not be called');
         };
 
@@ -2225,7 +2225,7 @@ class RecursiveValidatorTest extends TestCase
 
         $this->metadata->addConstraint(new Cascade());
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context): void {
             $this->fail('Should not be called');
         };
 
@@ -2245,7 +2245,7 @@ class RecursiveValidatorTest extends TestCase
         $entity = new CascadingEntity();
         $entity->requiredChild = new CascadedChild();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->buildViolation('Invalid child')
                 ->atPath('name')
                 ->addViolation()
@@ -2275,7 +2275,7 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->buildViolation('Message %param%')
                 ->setParameter('%param%', 'value')
                 ->setInvalidValue('Invalid value')
@@ -2304,7 +2304,7 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message');
         };
 
@@ -2323,7 +2323,7 @@ class RecursiveValidatorTest extends TestCase
     {
         $entity = new Entity();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Message');
         };
 
@@ -2351,7 +2351,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->firstName = 'Bernhard';
         $entity->data = ['firstName' => 'Bernhard'];
 
-        $callback = function ($value, ExecutionContextInterface $context) use ($entity, &$called) {
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity, &$called): void {
             $called = true;
             $this->assertSame($entity, $context->getObject());
         };
@@ -2377,7 +2377,7 @@ class RecursiveValidatorTest extends TestCase
         $initializer1->expects($this->once())
             ->method('initialize')
             ->with($entity)
-            ->willReturnCallback(static function ($object) {
+            ->willReturnCallback(static function ($object): void {
                 $object->initialized = true;
             });
 
@@ -2393,7 +2393,7 @@ class RecursiveValidatorTest extends TestCase
         // prepare constraint which
         // * checks that "initialized" is set to true
         // * validates the object again
-        $callback = function ($object, ExecutionContextInterface $context) {
+        $callback = function ($object, ExecutionContextInterface $context): void {
             $this->assertTrue($object->initialized);
 
             // validate again in same group

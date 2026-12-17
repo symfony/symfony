@@ -135,11 +135,11 @@ class ConsoleCommandProcessorTest extends TestCase
         $application->setDispatcher($dispatcher);
 
         $records = [];
-        $capture = static function (string $key) use ($processor, &$records) {
+        $capture = static function (string $key) use ($processor, &$records): void {
             $records[$key] = $processor(RecordFactory::create());
         };
 
-        $dispatcher->addListener(ConsoleEvents::TERMINATE, static function (ConsoleTerminateEvent $event) use ($capture) {
+        $dispatcher->addListener(ConsoleEvents::TERMINATE, static function (ConsoleTerminateEvent $event) use ($capture): void {
             $capture('terminate of '.$event->getCommand()->getName());
         }, -255);
 

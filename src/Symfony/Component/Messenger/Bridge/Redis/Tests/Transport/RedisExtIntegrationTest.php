@@ -219,7 +219,7 @@ class RedisExtIntegrationTest extends TestCase
 
         $redis = $this->getMockBuilder($this->redis::class)->onlyMethods(['xadd', 'rawCommand'])->getMock();
         $connectionLost = false;
-        $redis->expects($this->once())->method('xadd')->willReturnCallback(static function () use (&$connectionLost) {
+        $redis->expects($this->once())->method('xadd')->willReturnCallback(static function () use (&$connectionLost): void {
             $connectionLost = true;
 
             throw new \RedisException('Connection lost');

@@ -147,7 +147,7 @@ class EventStreamResponseTest extends TestCase
 
     public function testStreamEventWithSendMethod()
     {
-        $response = new EventStreamResponse(static function (EventStreamResponse $response) {
+        $response = new EventStreamResponse(static function (EventStreamResponse $response): void {
             $response->sendEvent(new ServerEvent('foo'));
         });
 

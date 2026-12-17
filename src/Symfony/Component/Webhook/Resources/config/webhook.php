@@ -24,7 +24,7 @@ use Symfony\Component\Webhook\Server\TraceableTransport;
 use Symfony\Component\Webhook\Server\Transport;
 use Symfony\Component\Webhook\Test\RequestFactory;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('webhook.transport', Transport::class)
             ->args([

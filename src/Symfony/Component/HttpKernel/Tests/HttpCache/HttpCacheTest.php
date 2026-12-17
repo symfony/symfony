@@ -91,7 +91,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $cleanup = tmpfile();
         $store = $this->createStub(StoreInterface::class);
-        $store->method('cleanup')->willReturnCallback(static function () use ($cleanup) {
+        $store->method('cleanup')->willReturnCallback(static function () use ($cleanup): void {
             if (\is_resource($cleanup)) {
                 fwrite($cleanup, 'cleanup');
             }
@@ -342,7 +342,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $time = \DateTimeImmutable::createFromTimestamp(time());
 
-        $this->setNextResponse(200, [], '', static function ($request, $response) use ($time) {
+        $this->setNextResponse(200, [], '', static function ($request, $response) use ($time): void {
             $response->setStatusCode(200);
             $response->headers->set('ETag', '12345');
             $response->headers->set('Last-Modified', $time->format(\DATE_RFC2822));
@@ -394,7 +394,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testValidatesPrivateResponsesCachedOnTheClient()
     {
-        $this->setNextResponse(200, [], '', static function (Request $request, $response) {
+        $this->setNextResponse(200, [], '', static function (Request $request, $response): void {
             $etags = preg_split('/\s*,\s*/', $request->headers->get('IF_NONE_MATCH', ''));
             if ($request->cookies->has('authenticated')) {
                 $response->headers->set('Cache-Control', 'private, no-store');
@@ -453,7 +453,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $count = 0;
 
-        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], '', static function ($request, $response) use (&$count) {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], '', static function ($request, $response) use (&$count): void {
             ++$count;
             $response->setContent(1 == $count ? 'Hello World' : 'Goodbye World');
         });
@@ -480,7 +480,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $count = 0;
 
-        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], '', static function ($request, $response) use (&$count) {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], '', static function ($request, $response) use (&$count): void {
             ++$count;
             $response->setContent(1 == $count ? 'Hello World' : 'Goodbye World');
         });
@@ -511,7 +511,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $count = 0;
 
-        $this->setNextResponse(200, [], '', static function ($request, $response) use (&$count) {
+        $this->setNextResponse(200, [], '', static function ($request, $response) use (&$count): void {
             ++$count;
             $response->headers->set('Cache-Control', 'public, max-age=10000');
             $response->setETag($count);
@@ -541,7 +541,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $count = 0;
 
-        $this->setNextResponse(200, [], '', static function ($request, $response) use (&$count) {
+        $this->setNextResponse(200, [], '', static function ($request, $response) use (&$count): void {
             ++$count;
             $response->headers->set('Cache-Control', 'public, max-age=10000');
             $response->setETag($count);
@@ -657,7 +657,7 @@ class HttpCacheTest extends HttpCacheTestCase
         $kernel = $this->createMock(HttpKernelInterface::class);
         $kernel->expects($this->exactly(2))
             ->method('handle')
-            ->willReturnCallback(static fn () => new StreamedResponse(static function () { echo 'Hello World'; }, 200, ['Cache-Control' => 'public, max-age=300']));
+            ->willReturnCallback(static fn () => new StreamedResponse(static function (): void { echo 'Hello World'; }, 200, ['Cache-Control' => 'public, max-age=300']));
 
         $cache = new HttpCache($kernel, $this->createStore());
 
@@ -672,7 +672,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testTracesStoreWhenTheStoreDigestsAResponseWithoutContent()
     {
         $kernel = $this->createStub(HttpKernelInterface::class);
-        $kernel->method('handle')->willReturn(new StreamedResponse(static function () { echo 'Hello World'; }, 200, ['Cache-Control' => 'public, max-age=300']));
+        $kernel->method('handle')->willReturn(new StreamedResponse(static function (): void { echo 'Hello World'; }, 200, ['Cache-Control' => 'public, max-age=300']));
 
         $store = $this->createMock(StoreInterface::class);
         $store->expects($this->once())
@@ -867,7 +867,7 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->request('GET', '/');
         $this->assertTraceContains('store');
 
-        $this->setNextResponse(200, [], 'New response', static function () {
+        $this->setNextResponse(200, [], 'New response', static function (): void {
             throw new \RuntimeException('Backend failure.');
         });
 
@@ -1325,7 +1325,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidatesCachedResponsesWithLastModifiedAndNoFreshnessInformation()
     {
         $time = \DateTimeImmutable::createFromTimestamp(time());
-        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($time) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($time): void {
             $response->headers->set('Cache-Control', 'public');
             $response->headers->set('Last-Modified', $time->format(\DATE_RFC2822));
             if ($time->format(\DATE_RFC2822) == $request->headers->get('IF_MODIFIED_SINCE')) {
@@ -1361,7 +1361,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testValidatesCachedResponsesUseSameHttpMethod()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response): void {
             $this->assertSame('OPTIONS', $request->getMethod());
         });
 
@@ -1374,7 +1374,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testValidatesCachedResponsesWithETagAndNoFreshnessInformation()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response): void {
             $this->assertFalse($request->headers->has('If-Modified-Since'));
             $response->headers->set('Cache-Control', 'public');
             $response->headers->set('ETag', '"12345"');
@@ -1411,7 +1411,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationDoesNotRefreshTheCachedEntryWithTheEtagsOfTheClient()
     {
         $version = 1;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version) {
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version): void {
             $response->headers->set('Cache-Control', 'public');
             $response->setEtag('v'.$version);
             if (!$response->isNotModified($request)) {
@@ -1438,7 +1438,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationDoesNotRefreshTheCachedEntryWithTheLastModifiedDateOfTheClient()
     {
         $lastModified = null;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$lastModified) {
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$lastModified): void {
             if (!$lastModified) {
                 $response->headers->set('Cache-Control', 'public, s-maxage=60, no-cache');
                 $response->setStatusCode(404);
@@ -1472,7 +1472,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $time = \DateTimeImmutable::createFromTimestamp(time());
 
-        $this->setNextResponse(200, [], 'Hello World', static function (Request $request, Response $response) use ($time) {
+        $this->setNextResponse(200, [], 'Hello World', static function (Request $request, Response $response) use ($time): void {
             $response->setSharedMaxAge(10);
             $response->headers->set('Last-Modified', $time->format(\DATE_RFC2822));
         });
@@ -1490,7 +1490,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
         sleep(15); // expire the cache
 
-        $this->setNextResponse(304, [], '', function (Request $request, Response $response) use ($time) {
+        $this->setNextResponse(304, [], '', function (Request $request, Response $response) use ($time): void {
             $this->assertEquals($time->format(\DATE_RFC2822), $request->headers->get('IF_MODIFIED_SINCE'));
         });
 
@@ -1506,7 +1506,7 @@ class HttpCacheTest extends HttpCacheTestCase
     {
         $time = \DateTimeImmutable::createFromTimestamp(time());
         $count = 0;
-        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($time, &$count) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($time, &$count): void {
             $response->headers->set('Last-Modified', $time->format(\DATE_RFC2822));
             $response->headers->set('Cache-Control', 'public');
             switch (++$count) {
@@ -1543,7 +1543,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testPassesHeadRequestsThroughDirectlyOnPass()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response): void {
             $response->setContent('');
             $response->setStatusCode(200);
             $this->assertEquals('HEAD', $request->getMethod());
@@ -1556,7 +1556,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testUsesCacheToRespondToHeadRequestsWhenFresh()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response): void {
             $response->headers->set('Cache-Control', 'public, max-age=10');
             $response->setContent('Hello World');
             $response->setStatusCode(200);
@@ -1577,7 +1577,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testSendsNoContentWhenFresh()
     {
         $time = \DateTimeImmutable::createFromTimestamp(time());
-        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($time) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($time): void {
             $response->headers->set('Cache-Control', 'public, max-age=10');
             $response->headers->set('Last-Modified', $time->format(\DATE_RFC2822));
         });
@@ -1594,7 +1594,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testInvalidatesCachedResponsesOnPost()
     {
-        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response): void {
             if ('GET' == $request->getMethod()) {
                 $response->setStatusCode(200);
                 $response->headers->set('Cache-Control', 'public, max-age=500');
@@ -1642,7 +1642,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testInvalidatesLocationOfRequestWithHeadersOnlyInTheHeaderBag()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response): void {
             if ('POST' === $request->getMethod()) {
                 $response->setStatusCode(303);
                 $response->headers->set('Location', '/');
@@ -1672,7 +1672,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testServesFromCacheWhenHeadersMatch()
     {
         $count = 0;
-        $this->setNextResponse(200, ['Cache-Control' => 'max-age=10000'], '', static function ($request, $response) use (&$count) {
+        $this->setNextResponse(200, ['Cache-Control' => 'max-age=10000'], '', static function ($request, $response) use (&$count): void {
             $response->headers->set('Vary', 'Accept User-Agent Foo');
             $response->headers->set('Cache-Control', 'public, max-age=10');
             $response->headers->set('X-Response-Count', ++$count);
@@ -1695,7 +1695,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testQueryWithMorePairsThanMaxInputVarsIsNotStoredForAnotherQuery()
     {
-        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=300'], '', function (Request $request, Response $response) {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=300'], '', function (Request $request, Response $response): void {
             $response->setContent('lang='.$request->query->get('lang'));
         });
 
@@ -1715,7 +1715,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testStoresMultipleResponsesWhenHeadersDiffer()
     {
         $count = 0;
-        $this->setNextResponse(200, ['Cache-Control' => 'max-age=10000'], '', static function ($request, $response) use (&$count) {
+        $this->setNextResponse(200, ['Cache-Control' => 'max-age=10000'], '', static function ($request, $response) use (&$count): void {
             $response->headers->set('Vary', 'Accept User-Agent Foo');
             $response->headers->set('Cache-Control', 'public, max-age=10');
             $response->headers->set('X-Response-Count', ++$count);
@@ -1752,7 +1752,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testDoesNotServeResponsesThatVaryOnEverythingFromTheCache()
     {
-        $this->setNextResponse(200, [], '', function ($request, $response) {
+        $this->setNextResponse(200, [], '', function ($request, $response): void {
             $response->setSharedMaxAge(10);
             $response->setVary('*');
             $response->setContent($request->getClientIp());
@@ -2380,7 +2380,7 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->setNextResponse();
         $this->request('GET', '/', ['REMOTE_ADDR' => '10.0.0.1']);
 
-        $this->kernel->assert(function ($backendRequest) {
+        $this->kernel->assert(function ($backendRequest): void {
             $this->assertSame('127.0.0.1', $backendRequest->server->get('REMOTE_ADDR'));
         });
     }
@@ -2394,7 +2394,7 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->request('GET', '/', ['REMOTE_ADDR' => '10.0.0.1']);
         $this->assertSame($existing, Request::getTrustedProxies());
 
-        $this->kernel->assert(function ($backendRequest) use ($existing) {
+        $this->kernel->assert(function ($backendRequest) use ($existing): void {
             $this->assertSame($existing, Request::getTrustedProxies());
             $this->assertTrue($backendRequest->isFromTrustedProxy());
             $this->assertSame('10.0.0.1', $backendRequest->getClientIp());
@@ -2423,7 +2423,7 @@ class HttpCacheTest extends HttpCacheTestCase
         }
         $this->request('GET', '/', $server);
 
-        $this->kernel->assert(function ($backendRequest) use ($expected) {
+        $this->kernel->assert(function ($backendRequest) use ($expected): void {
             $this->assertSame($expected, $backendRequest->headers->get('Forwarded'));
         });
 
@@ -2441,7 +2441,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testEsiFragmentVaryingOnCookieIsNotSharedWhenHeadersAreOnlyInTheHeaderBag()
     {
-        $this->setNextResponse(200, [], '', function ($request, $response) {
+        $this->setNextResponse(200, [], '', function ($request, $response): void {
             if ('/greeting' !== $request->getPathInfo()) {
                 $response->setContent('<esi:include src="/greeting" />');
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
@@ -2465,7 +2465,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationOfEsiFragmentsDoesNotRefreshThemWithTheEtagsOfTheClient()
     {
         $version = 1;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version) {
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version): void {
             if ('/' === $request->getPathInfo()) {
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
                 $response->setContent('main <esi:include src="/foo" />');
@@ -2493,7 +2493,7 @@ class HttpCacheTest extends HttpCacheTestCase
     #[DataProvider('provideConditionalHeaders')]
     public function testEsiFragmentsAreNotCheckedAgainstTheConditionalHeadersOfTheClient(array $server)
     {
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) {
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response): void {
             if ('/' === $request->getPathInfo()) {
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
                 $response->setContent('main <esi:include src="/foo" />');
@@ -2868,7 +2868,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testCacheStatusHeaderOnRevalidation()
     {
         $this->cacheConfig['cache_status'] = 'Symfony';
-        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response): void {
             $response->headers->set('Cache-Control', 'public');
             $response->headers->set('ETag', '"12345"');
             if ($response->getETag() == $request->headers->get('IF_NONE_MATCH')) {
@@ -2888,7 +2888,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testCacheStatusHeaderOnHeadRevalidation()
     {
         $this->cacheConfig['cache_status'] = 'Symfony';
-        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response): void {
             $response->headers->set('Cache-Control', 'public');
             $response->headers->set('ETag', '"12345"');
             if ($response->getETag() == $request->headers->get('IF_NONE_MATCH')) {
@@ -3114,7 +3114,7 @@ class HttpCacheTest extends HttpCacheTestCase
     #[DataProvider('provideQueryRequestsWithAParsedBody')]
     public function testQueryMethodWithAParsedBodyIsNotCached(string $method, array $parameters, array $files, array $server)
     {
-        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], '', static function (Request $request, Response $response) {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], '', static function (Request $request, Response $response): void {
             $response->setContent(json_encode($request->getPayload()->all()));
         });
         $this->store = $this->createStore();

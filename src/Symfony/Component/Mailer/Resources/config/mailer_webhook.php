@@ -44,7 +44,7 @@ use Symfony\Component\Mailer\Bridge\Teneo\Webhook\TeneoRequestParser;
 use Symfony\Component\Mailer\Bridge\TurboSmtp\RemoteEvent\TurboSmtpPayloadConverter;
 use Symfony\Component\Mailer\Bridge\TurboSmtp\Webhook\TurboSmtpRequestParser;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('mailer.payload_converter.azure', AzurePayloadConverter::class)
         ->set('mailer.webhook.request_parser.azure', AzureRequestParser::class)

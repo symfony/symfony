@@ -202,7 +202,7 @@ class PhpArrayAdapterWrapper extends PhpArrayAdapter
 
     public function save(CacheItemInterface $item): bool
     {
-        (\Closure::bind(function () use ($item) {
+        (\Closure::bind(function () use ($item): void {
             $key = $item->getKey();
             $this->keys[$key] = $id = \count($this->values);
             $this->data[$key] = $this->values[$id] = $item->get();

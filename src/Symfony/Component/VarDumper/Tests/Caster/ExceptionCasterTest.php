@@ -714,7 +714,7 @@ class ExceptionCasterTest extends TestCase
             %A
             EODUMP;
 
-        set_error_handler(static function (int $type, string $message, string $file, int $line) {
+        set_error_handler(static function (int $type, string $message, string $file, int $line): void {
             throw new \ErrorException($message, 0, $type, $file, $line);
         });
         try {

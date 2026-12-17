@@ -331,13 +331,13 @@ class FrameworkExtension extends Extension
             $definition->addTag('console.targeted_value_resolver', $attribute->name ? ['name' => $attribute->name] : []);
         });
 
-        $container->registerAttributeForAutoconfiguration(Entity::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(Entity::class, static function (ChildDefinition $definition): void {
             $definition->addTag('container.excluded', ['source' => 'because it\'s a Doctrine entity'])->addTag('doctrine.orm.entity');
         });
-        $container->registerAttributeForAutoconfiguration(Embeddable::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(Embeddable::class, static function (ChildDefinition $definition): void {
             $definition->addTag('container.excluded', ['source' => 'because it\'s a Doctrine embeddable']);
         });
-        $container->registerAttributeForAutoconfiguration(MappedSuperclass::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(MappedSuperclass::class, static function (ChildDefinition $definition): void {
             $definition->addTag('container.excluded', ['source' => 'because it\'s a Doctrine mapped superclass'])->addTag('doctrine.orm.entity');
         });
 
@@ -394,7 +394,7 @@ class FrameworkExtension extends Extension
             $container->setParameter('form.type_extension.csrf.enabled', false);
         }
 
-        $container->registerAttributeForAutoconfiguration(AsFormType::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(AsFormType::class, static function (ChildDefinition $definition): void {
             $definition->addResourceTag('form.data_class');
         });
 

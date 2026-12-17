@@ -115,10 +115,10 @@ class ServicesBundle extends AbstractBundle
             ->addTag('container.excluded', ['source' => 'because it\'s a test case']);
         $container->registerForAutoconfiguration(\UnitEnum::class)
             ->addTag('container.excluded', ['source' => 'because it\'s an enum']);
-        $container->registerAttributeForAutoconfiguration(\Attribute::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(\Attribute::class, static function (ChildDefinition $definition): void {
             $definition->addTag('container.excluded', ['source' => 'because it\'s a PHP attribute']);
         });
-        $container->registerAttributeForAutoconfiguration(AsEventListener::class, static function (ChildDefinition $definition, AsEventListener $attribute, \ReflectionClass|\ReflectionMethod $reflector) {
+        $container->registerAttributeForAutoconfiguration(AsEventListener::class, static function (ChildDefinition $definition, AsEventListener $attribute, \ReflectionClass|\ReflectionMethod $reflector): void {
             $tagAttributes = get_object_vars($attribute);
             if ($reflector instanceof \ReflectionMethod) {
                 if (isset($tagAttributes['method'])) {

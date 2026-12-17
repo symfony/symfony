@@ -714,7 +714,7 @@ class AmqpExtIntegrationTest extends TestCase
         $main->send(new Envelope(new DummyMessage('Failing'), $stamps));
 
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function () { throw new \RuntimeException('Boom.'); }],
+            DummyMessage::class => [static function (): void { throw new \RuntimeException('Boom.'); }],
         ]))]);
         $locator = static fn (object $service) => new class($service) implements ContainerInterface {
             public function __construct(private object $service)

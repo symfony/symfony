@@ -2880,7 +2880,7 @@ final class ObjectMapperTest extends TestCase
         $source = new NestedMergeMultiTargetOrderSource();
         $source->details = new NestedMergeMultiTargetAddressSource();
         $source->details->order = $source;
-        $target = (new \ReflectionClass(NestedMergeMultiTargetOrder::class))->newLazyGhost(static function () {});
+        $target = (new \ReflectionClass(NestedMergeMultiTargetOrder::class))->newLazyGhost(static function (): void {});
 
         $order = (new ObjectMapper())->map($source, $target);
 

@@ -23,7 +23,7 @@ class AttributeAutoconfigurationPassTest extends TestCase
     public function testProcessAddsNoEmptyInstanceofConditionals()
     {
         $container = new ContainerBuilder();
-        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function () {});
+        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (): void {});
         $container->register('foo', \stdClass::class)
             ->setAutoconfigured(true)
         ;
@@ -36,7 +36,7 @@ class AttributeAutoconfigurationPassTest extends TestCase
     public function testAttributeConfiguratorCallableMissingType()
     {
         $container = new ContainerBuilder();
-        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (ChildDefinition $definition, AsTaggedItem $attribute, $reflector) {});
+        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (ChildDefinition $definition, AsTaggedItem $attribute, $reflector): void {});
         $container->register('foo', \stdClass::class)
             ->setAutoconfigured(true)
         ;
@@ -49,7 +49,7 @@ class AttributeAutoconfigurationPassTest extends TestCase
     public function testProcessesAbstractServicesWithContainerExcludedTag()
     {
         $container = new ContainerBuilder();
-        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (ChildDefinition $definition, AsTaggedItem $attribute, \ReflectionClass $reflector) {
+        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (ChildDefinition $definition, AsTaggedItem $attribute, \ReflectionClass $reflector): void {
             $definition->addTag('processed.tag');
         });
 
@@ -71,7 +71,7 @@ class AttributeAutoconfigurationPassTest extends TestCase
     public function testConfiguratorRunsForAttributeWrittenWithAnAliasedName()
     {
         $container = new ContainerBuilder();
-        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (ChildDefinition $definition): void {
             $definition->addTag('processed.tag');
         });
         $definition = $container->register('foo', TestServiceWithAliasedAttribute::class)
@@ -89,7 +89,7 @@ class AttributeAutoconfigurationPassTest extends TestCase
     public function testConfiguratorRunsForAttributeWrittenInAnotherLetterCase()
     {
         $container = new ContainerBuilder();
-        $container->registerAttributeForAutoconfiguration(TestAttribute::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(TestAttribute::class, static function (ChildDefinition $definition): void {
             $definition->addTag('processed.tag');
         });
         $definition = $container->register('foo', TestServiceWithLowercaseAttribute::class)
@@ -107,7 +107,7 @@ class AttributeAutoconfigurationPassTest extends TestCase
     public function testProcessDoesNotKeepTheContainer()
     {
         $container = new ContainerBuilder();
-        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function () {});
+        $container->registerAttributeForAutoconfiguration(AsTaggedItem::class, static function (): void {});
         $container->register('foo', TestServiceWithAttributes::class)
             ->setAutoconfigured(true)
         ;

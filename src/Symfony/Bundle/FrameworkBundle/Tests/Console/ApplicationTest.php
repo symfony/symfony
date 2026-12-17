@@ -392,7 +392,7 @@ class ApplicationTest extends TestCase
         $bundle
             ->expects($this->once())
             ->method('registerCommands')
-            ->willReturnCallback(static function (Application $application) use ($commands) {
+            ->willReturnCallback(static function (Application $application) use ($commands): void {
                 $application->addCommands($commands);
             })
         ;

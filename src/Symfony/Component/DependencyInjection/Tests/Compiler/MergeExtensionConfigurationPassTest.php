@@ -47,7 +47,7 @@ class MergeExtensionConfigurationPassTest extends TestCase
             ->willReturn('foo');
         $extension->expects($this->once())
             ->method('load')
-            ->willReturnCallback(static function (array $config, ContainerBuilder $container) use (&$tmpProviders) {
+            ->willReturnCallback(static function (array $config, ContainerBuilder $container) use (&$tmpProviders): void {
                 $tmpProviders = $container->getExpressionLanguageProviders();
             });
 
@@ -141,7 +141,7 @@ class MergeExtensionConfigurationPassTest extends TestCase
     {
         $extension = $this->createStub(ExtensionInterface::class);
         $extension->method('getAlias')->willReturn('closure_argument');
-        $extension->method('load')->willReturnCallback(static function (array $configs, ContainerBuilder $container) {
+        $extension->method('load')->willReturnCallback(static function (array $configs, ContainerBuilder $container): void {
             $container->register('closure_argument', \stdClass::class)->setArguments([static fn () => null]);
         });
 

@@ -99,7 +99,7 @@ class AutowirePassTest extends TestCase
     {
         $unrelatedClass = __NAMESPACE__.'\\UnrelatedAutowiringCandidate';
         $loaded = false;
-        $autoload = static function (string $class) use ($unrelatedClass, &$loaded) {
+        $autoload = static function (string $class) use ($unrelatedClass, &$loaded): void {
             if ($unrelatedClass === $class) {
                 $loaded = true;
             }

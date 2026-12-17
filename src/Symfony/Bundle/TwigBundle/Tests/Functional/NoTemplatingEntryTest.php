@@ -61,7 +61,7 @@ class NoTemplatingEntryKernel extends Kernel
 
     public function registerContainerConfiguration(LoaderInterface $loader): void
     {
-        $loader->load(static function (ContainerBuilder $container) {
+        $loader->load(static function (ContainerBuilder $container): void {
             $config = [
                 'secret' => '$ecret',
                 'form' => ['enabled' => false],

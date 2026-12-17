@@ -55,7 +55,7 @@ class LazyGhostAdaptersTest extends TestCase
 
     private static function createLazyGhost(string $class): object
     {
-        return (new \ReflectionClass($class))->newLazyGhost(static function (object $ghost) {
+        return (new \ReflectionClass($class))->newLazyGhost(static function (object $ghost): void {
             $ghost->__construct();
         });
     }

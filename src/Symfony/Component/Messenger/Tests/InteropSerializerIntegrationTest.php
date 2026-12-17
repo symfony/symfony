@@ -95,7 +95,7 @@ class InteropSerializerIntegrationTest extends TestCase
         $failing = true;
         $bus = new MessageBus([
             new FailedMessageProcessingMiddleware(),
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor(function (DummyMessage $message) use (&$failing) {
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor(function (DummyMessage $message) use (&$failing): void {
                 $this->attempts[] = $message;
 
                 if ($failing) {
@@ -148,8 +148,8 @@ class InteropSerializerIntegrationTest extends TestCase
             new DecodeFailedMessageMiddleware(new ServiceLocator(['orders' => static fn () => $serializer, 'internal' => static fn () => $internalSerializer]), ['failed']),
             new FailedMessageProcessingMiddleware(['failed']),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [
-                new HandlerDescriptor(function () { $this->attempts[] = 'orders'; }, ['from_transport' => 'orders']),
-                new HandlerDescriptor(function () { $this->attempts[] = 'internal'; }, ['from_transport' => 'internal']),
+                new HandlerDescriptor(function (): void { $this->attempts[] = 'orders'; }, ['from_transport' => 'orders']),
+                new HandlerDescriptor(function (): void { $this->attempts[] = 'internal'; }, ['from_transport' => 'internal']),
             ]])),
         ]);
 
@@ -196,7 +196,7 @@ class InteropSerializerIntegrationTest extends TestCase
         $handled = [];
         $bus = new MessageBus([
             new FlowContextMiddleware(true),
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function (DummyMessage $message, Envelope $envelope) use (&$handled) {
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function (DummyMessage $message, Envelope $envelope) use (&$handled): void {
                 $handled[] = $envelope;
             }]])),
         ]);
@@ -225,7 +225,7 @@ class InteropSerializerIntegrationTest extends TestCase
     private function consumeInAppB(InMemoryTransport $transport, bool $failing = false): void
     {
         $bus = new MessageBus([
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [function (DummyMessage $message) use ($failing) {
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [function (DummyMessage $message) use ($failing): void {
                 $this->attempts[] = $message;
 
                 if ($failing) {

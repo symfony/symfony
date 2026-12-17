@@ -142,7 +142,7 @@ class SettingsListTest extends TestCase
 
         $changedId = null;
         $changedValue = null;
-        $tui->addListener(static function (SettingChangeEvent $e) use (&$changedId, &$changedValue) {
+        $tui->addListener(static function (SettingChangeEvent $e) use (&$changedId, &$changedValue): void {
             $changedId = $e->getId();
             $changedValue = $e->getValue();
         });
@@ -159,7 +159,7 @@ class SettingsListTest extends TestCase
         [$widget, $tui] = $this->createWithTui();
 
         $cancelled = false;
-        $tui->addListener(static function (CancelEvent $e) use (&$cancelled) {
+        $tui->addListener(static function (CancelEvent $e) use (&$cancelled): void {
             $cancelled = true;
         });
 

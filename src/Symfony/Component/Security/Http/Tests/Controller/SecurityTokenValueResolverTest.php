@@ -80,7 +80,7 @@ class SecurityTokenValueResolverTest extends TestCase
         $tokenStorage->setToken($token);
 
         $argumentResolver = new ArgumentResolver(null, [new SecurityTokenValueResolver($tokenStorage)]);
-        $this->assertSame([$token], $argumentResolver->getArguments(Request::create('/'), static function (TokenInterface $token) {}));
+        $this->assertSame([$token], $argumentResolver->getArguments(Request::create('/'), static function (TokenInterface $token): void {}));
     }
 
     public function testIntegrationNoToken()
@@ -88,7 +88,7 @@ class SecurityTokenValueResolverTest extends TestCase
         $tokenStorage = new TokenStorage();
 
         $argumentResolver = new ArgumentResolver(null, [new SecurityTokenValueResolver($tokenStorage), new DefaultValueResolver()]);
-        $this->assertSame([null], $argumentResolver->getArguments(Request::create('/'), static function (?TokenInterface $token) {}));
+        $this->assertSame([null], $argumentResolver->getArguments(Request::create('/'), static function (?TokenInterface $token): void {}));
     }
 
     public function testIntegrationNonNullablwWithNoToken()
@@ -100,6 +100,6 @@ class SecurityTokenValueResolverTest extends TestCase
         $this->expectException(HttpException::class);
         $this->expectExceptionMessage('A security token is required but the token storage is empty.');
 
-        $argumentResolver->getArguments(Request::create('/'), static function (TokenInterface $token) {});
+        $argumentResolver->getArguments(Request::create('/'), static function (TokenInterface $token): void {});
     }
 }

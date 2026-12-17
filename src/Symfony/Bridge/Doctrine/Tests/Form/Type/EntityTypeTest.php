@@ -252,7 +252,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $field = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => self::SINGLE_IDENT_CLASS,
-            'query_builder' => static function () {
+            'query_builder' => static function (): void {
             },
         ]);
 

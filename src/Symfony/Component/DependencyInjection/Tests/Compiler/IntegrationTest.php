@@ -1362,7 +1362,7 @@ class IntegrationTest extends TestCase
         $container = new ContainerBuilder();
         $container->registerAttributeForAutoconfiguration(
             CustomAutoconfiguration::class,
-            static function (ChildDefinition $definition, CustomAutoconfiguration $attribute, \ReflectionClass $reflector) {
+            static function (ChildDefinition $definition, CustomAutoconfiguration $attribute, \ReflectionClass $reflector): void {
                 $definition->addTag('app.custom_tag', get_object_vars($attribute) + ['class' => $reflector->getName()]);
             }
         );
@@ -1397,7 +1397,7 @@ class IntegrationTest extends TestCase
         $container = new ContainerBuilder();
         $container->registerAttributeForAutoconfiguration(
             CustomAutoconfiguration::class,
-            static function (Definition $definition, CustomAutoconfiguration $attribute) {
+            static function (Definition $definition, CustomAutoconfiguration $attribute): void {
                 $definition->addTag('app.custom_tag', get_object_vars($attribute));
             }
         );
@@ -1427,7 +1427,7 @@ class IntegrationTest extends TestCase
         $container = new ContainerBuilder();
         $container->registerAttributeForAutoconfiguration(
             CustomMethodAttribute::class,
-            static function (ChildDefinition $definition, CustomMethodAttribute $attribute, \ReflectionMethod $reflector) {
+            static function (ChildDefinition $definition, CustomMethodAttribute $attribute, \ReflectionMethod $reflector): void {
                 $tagAttributes = get_object_vars($attribute);
                 $tagAttributes['method'] = $reflector->getName();
 
@@ -1436,7 +1436,7 @@ class IntegrationTest extends TestCase
         );
         $container->registerAttributeForAutoconfiguration(
             CustomPropertyAttribute::class,
-            static function (ChildDefinition $definition, CustomPropertyAttribute $attribute, \ReflectionProperty $reflector) {
+            static function (ChildDefinition $definition, CustomPropertyAttribute $attribute, \ReflectionProperty $reflector): void {
                 $tagAttributes = get_object_vars($attribute);
                 $tagAttributes['property'] = $reflector->getName();
 
@@ -1445,7 +1445,7 @@ class IntegrationTest extends TestCase
         );
         $container->registerAttributeForAutoconfiguration(
             CustomParameterAttribute::class,
-            static function (ChildDefinition $definition, CustomParameterAttribute $attribute, \ReflectionParameter $reflector) {
+            static function (ChildDefinition $definition, CustomParameterAttribute $attribute, \ReflectionParameter $reflector): void {
                 $tagAttributes = get_object_vars($attribute);
                 $tagAttributes['parameter'] = $reflector->getName();
 
@@ -1454,7 +1454,7 @@ class IntegrationTest extends TestCase
         );
         $container->registerAttributeForAutoconfiguration(
             CustomAnyAttribute::class,
-            static function (ChildDefinition $definition, CustomAnyAttribute $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter $reflector) {
+            static function (ChildDefinition $definition, CustomAnyAttribute $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter $reflector): void {
                 $tagAttributes = get_object_vars($attribute);
                 if ($reflector instanceof \ReflectionClass) {
                     $tagAttributes['class'] = $reflector->getName();
@@ -1528,7 +1528,7 @@ class IntegrationTest extends TestCase
         $container = new ContainerBuilder();
         $container->registerAttributeForAutoconfiguration(
             CustomAutoconfiguration::class,
-            static function (ChildDefinition $definition) {
+            static function (ChildDefinition $definition): void {
                 $definition
                     ->addMethodCall('doSomething', [1, 2, 3])
                     ->setBindings(['string $foo' => 'bar'])
@@ -1557,7 +1557,7 @@ class IntegrationTest extends TestCase
         $container = new ContainerBuilder();
         $container->registerAttributeForAutoconfiguration(
             CustomMethodAttribute::class,
-            static function (ChildDefinition $d, CustomMethodAttribute $a, \ReflectionMethod $_r) {
+            static function (ChildDefinition $d, CustomMethodAttribute $a, \ReflectionMethod $_r): void {
                 $d->addTag('custom_tag', ['attribute' => $a->someAttribute]);
             }
         );
@@ -1684,7 +1684,7 @@ class IntegrationTest extends TestCase
         $container = new ContainerBuilder();
         $container->registerAttributeForAutoconfiguration(
             CustomMethodAttribute::class,
-            static function (ChildDefinition $d, CustomMethodAttribute $a, \ReflectionMethod $_r) {
+            static function (ChildDefinition $d, CustomMethodAttribute $a, \ReflectionMethod $_r): void {
                 $d->addTag('app.custom_tag', ['attribute' => $a->someAttribute]);
             }
         );

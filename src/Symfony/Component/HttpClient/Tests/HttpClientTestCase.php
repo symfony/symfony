@@ -795,7 +795,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $cancel = false;
-        $response = $client->request('GET', 'http://localhost:'.self::port().'/max-duration', ['max_duration' => 10, 'on_progress' => static function (int $dlNow) use (&$response, &$cancel) {
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/max-duration', ['max_duration' => 10, 'on_progress' => static function (int $dlNow) use (&$response, &$cancel): void {
             if ($cancel && $dlNow) {
                 $cancel = false;
                 $response->cancel();
@@ -905,7 +905,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         $traceInfo = [];
-        $client->request('GET', 'http://localhost:'.self::port(), ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo) {
+        $client->request('GET', 'http://localhost:'.self::port(), ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo): void {
             $traceInfo = $info;
         }]);
 
@@ -1125,7 +1125,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
 
         $progressInfo = [];
         $response = $client->request('GET', 'http://foo:bar@localhost:'.self::port().'/302/relative', [
-            'on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$progressInfo) {
+            'on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$progressInfo): void {
                 $progressInfo[] = [$info['url'] ?? null, $info['original_url'] ?? null, $info['redirect_url'] ?? null];
             },
         ]);
@@ -1248,7 +1248,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
 
         $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port().'/', [
             'resolve' => ['localhost' => '127.0.0.1'],
-            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
+            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls): void {
                 $calls[] = [$ip, $host, $port, $url];
             }],
         ]);
@@ -1269,7 +1269,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
 
         $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port(8067).'/', [
             'resolve' => ['localhost' => '127.0.0.1'],
-            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port) {
+            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port): void {
                 if (self::port(8067) === $port) {
                     throw new TransportException(\sprintf('Blocked %s:%d.', $ip, $port));
                 }
@@ -1285,7 +1285,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         try {
             $client->request('GET', 'http://example.com/', [
                 'proxy' => 'http://127.0.0.1:'.self::port(),
-                'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
+                'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls): void {
                     $calls[] = [$ip, $host, $port, $url];
 
                     throw new TransportException('Blocked.');
@@ -1314,7 +1314,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $response = $client->request('GET', 'http://localhost:'.self::port().'/301/proxy', [
             'max_redirects' => 0,
             'extra' => [
-                'pre_connect' => static function () {},
+                'pre_connect' => static function (): void {},
                 'pre_connect_max_redirects' => 1,
             ],
         ]);
@@ -1331,7 +1331,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://foo.example:'.self::port().'/', [
             'max_redirects' => 0,
             'resolve' => ['localhost' => '127.0.0.1'],
-            'extra' => ['pre_connect' => static function (string $ip, string $host) use (&$calls) {
+            'extra' => ['pre_connect' => static function (string $ip, string $host) use (&$calls): void {
                 $calls[] = [$ip, $host];
             }],
         ]);

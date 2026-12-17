@@ -36,7 +36,7 @@ class SignalRegistryTest extends TestCase
         $signalRegistry = new SignalRegistry();
 
         $isHandled = false;
-        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled) {
+        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled): void {
             $isHandled = true;
         });
 
@@ -50,12 +50,12 @@ class SignalRegistryTest extends TestCase
         $signalRegistry = new SignalRegistry();
 
         $isHandled1 = false;
-        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled1) {
+        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled1): void {
             $isHandled1 = true;
         });
 
         $isHandled2 = false;
-        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled2) {
+        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled2): void {
             $isHandled2 = true;
         });
 
@@ -72,7 +72,7 @@ class SignalRegistryTest extends TestCase
         $isHandled1 = false;
         $isHandled2 = false;
 
-        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled1) {
+        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled1): void {
             $isHandled1 = true;
         });
 
@@ -81,7 +81,7 @@ class SignalRegistryTest extends TestCase
         $this->assertTrue($isHandled1);
         $this->assertFalse($isHandled2);
 
-        $signalRegistry->register(\SIGUSR2, static function () use (&$isHandled2) {
+        $signalRegistry->register(\SIGUSR2, static function () use (&$isHandled2): void {
             $isHandled2 = true;
         });
 
@@ -95,12 +95,12 @@ class SignalRegistryTest extends TestCase
         $signalRegistry = new SignalRegistry();
 
         $isHandled1 = false;
-        pcntl_signal(\SIGUSR1, static function () use (&$isHandled1) {
+        pcntl_signal(\SIGUSR1, static function () use (&$isHandled1): void {
             $isHandled1 = true;
         });
 
         $isHandled2 = false;
-        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled2) {
+        $signalRegistry->register(\SIGUSR1, static function () use (&$isHandled2): void {
             $isHandled2 = true;
         });
 
@@ -115,14 +115,14 @@ class SignalRegistryTest extends TestCase
         $signalRegistry1 = new SignalRegistry();
 
         $isHandled1 = false;
-        $signalRegistry1->register(\SIGUSR1, static function () use (&$isHandled1) {
+        $signalRegistry1->register(\SIGUSR1, static function () use (&$isHandled1): void {
             $isHandled1 = true;
         });
 
         $signalRegistry2 = new SignalRegistry();
 
         $isHandled2 = false;
-        $signalRegistry2->register(\SIGUSR1, static function () use (&$isHandled2) {
+        $signalRegistry2->register(\SIGUSR1, static function () use (&$isHandled2): void {
             $isHandled2 = true;
         });
 
@@ -138,8 +138,8 @@ class SignalRegistryTest extends TestCase
 
         $signal = \SIGUSR1;
 
-        $handler1 = static function () {};
-        $handler2 = static function () {};
+        $handler1 = static function (): void {};
+        $handler2 = static function (): void {};
 
         $registry->pushCurrentHandlers();
         $registry->register($signal, $handler1);
@@ -167,12 +167,12 @@ class SignalRegistryTest extends TestCase
         $registry = new SignalRegistry();
 
         $previousHandlerCalled = false;
-        pcntl_signal(\SIGUSR1, static function () use (&$previousHandlerCalled) {
+        pcntl_signal(\SIGUSR1, static function () use (&$previousHandlerCalled): void {
             $previousHandlerCalled = true;
         });
 
         $registeredHandlerCalled = false;
-        $registry->register(\SIGUSR1, static function () use (&$registeredHandlerCalled) {
+        $registry->register(\SIGUSR1, static function () use (&$registeredHandlerCalled): void {
             $registeredHandlerCalled = true;
         });
 
@@ -189,14 +189,14 @@ class SignalRegistryTest extends TestCase
         $registry = new SignalRegistry();
 
         $outerHandlerCalled = false;
-        $registry->register(\SIGUSR1, static function () use (&$outerHandlerCalled) {
+        $registry->register(\SIGUSR1, static function () use (&$outerHandlerCalled): void {
             $outerHandlerCalled = true;
         });
 
         $registry->pushCurrentHandlers();
 
         $innerHandlerCalled = false;
-        $registry->register(\SIGUSR2, static function () use (&$innerHandlerCalled) {
+        $registry->register(\SIGUSR2, static function () use (&$innerHandlerCalled): void {
             $innerHandlerCalled = true;
         });
 
@@ -213,14 +213,14 @@ class SignalRegistryTest extends TestCase
         $registry = new SignalRegistry();
 
         $outerHandlerCalled = false;
-        $registry->register(\SIGUSR1, static function () use (&$outerHandlerCalled) {
+        $registry->register(\SIGUSR1, static function () use (&$outerHandlerCalled): void {
             $outerHandlerCalled = true;
         });
 
         $registry->pushCurrentHandlers();
 
         $innerHandlerCalled = false;
-        $registry->register(\SIGUSR1, static function () use (&$innerHandlerCalled) {
+        $registry->register(\SIGUSR1, static function () use (&$innerHandlerCalled): void {
             $innerHandlerCalled = true;
         });
 
@@ -244,7 +244,7 @@ class SignalRegistryTest extends TestCase
 
         $original = pcntl_signal_get_handler($signal);
 
-        $handler = static function () {};
+        $handler = static function (): void {};
 
         $registry->pushCurrentHandlers();
         $registry->register($signal, $handler);
@@ -260,7 +260,7 @@ class SignalRegistryTest extends TestCase
     {
         $registry = new SignalRegistry();
         $registry->pushCurrentHandlers();
-        $registry->register(\SIGALRM, static function () {});
+        $registry->register(\SIGALRM, static function (): void {});
         $registry->scheduleAlarm(600);
 
         $registry->popPreviousHandlers();
@@ -273,11 +273,11 @@ class SignalRegistryTest extends TestCase
     {
         $registry = new SignalRegistry();
         $registry->pushCurrentHandlers();
-        $registry->register(\SIGALRM, static function () {});
+        $registry->register(\SIGALRM, static function (): void {});
         $registry->scheduleAlarm(600);
 
         $registry->pushCurrentHandlers();
-        $registry->register(\SIGALRM, static function () {});
+        $registry->register(\SIGALRM, static function (): void {});
         $registry->popPreviousHandlers();
 
         $this->assertGreaterThan(0, pcntl_alarm(0));
@@ -287,14 +287,14 @@ class SignalRegistryTest extends TestCase
     {
         $registry = new SignalRegistry();
         $registry->pushCurrentHandlers();
-        $registry->register(\SIGALRM, static function () {});
+        $registry->register(\SIGALRM, static function (): void {});
         $registry->scheduleAlarm(600);
 
         $registry->pushCurrentHandlers();
-        $registry->register(\SIGUSR1, static function () {});
+        $registry->register(\SIGUSR1, static function (): void {});
 
         $registry->pushCurrentHandlers();
-        $registry->register(\SIGALRM, static function () {});
+        $registry->register(\SIGALRM, static function (): void {});
         $registry->popPreviousHandlers();
 
         $this->assertGreaterThan(0, pcntl_alarm(0));
@@ -304,12 +304,12 @@ class SignalRegistryTest extends TestCase
     {
         $outerRegistry = new SignalRegistry();
         $outerRegistry->pushCurrentHandlers();
-        $outerRegistry->register(\SIGALRM, static function () {});
+        $outerRegistry->register(\SIGALRM, static function (): void {});
         $outerRegistry->scheduleAlarm(600);
 
         $innerRegistry = new SignalRegistry();
         $innerRegistry->pushCurrentHandlers();
-        $innerRegistry->register(\SIGALRM, static function () {});
+        $innerRegistry->register(\SIGALRM, static function (): void {});
         $innerRegistry->scheduleAlarm(600);
         $innerRegistry->popPreviousHandlers();
 
@@ -323,7 +323,7 @@ class SignalRegistryTest extends TestCase
 
         $registry = new SignalRegistry();
         $registry->pushCurrentHandlers();
-        $registry->register(\SIGALRM, static function () {});
+        $registry->register(\SIGALRM, static function (): void {});
         $registry->popPreviousHandlers();
 
         $this->assertGreaterThan(0, pcntl_alarm(0));
@@ -335,7 +335,7 @@ class SignalRegistryTest extends TestCase
         $signalRegistry = new SignalRegistry();
 
         $isHandled = false;
-        $signalRegistry->register(\SIGALRM, static function () use (&$isHandled) {
+        $signalRegistry->register(\SIGALRM, static function () use (&$isHandled): void {
             $isHandled = true;
         });
 
@@ -385,7 +385,7 @@ class SignalRegistryTest extends TestCase
         $signalRegistry = new SignalRegistry();
 
         $isHandled = false;
-        $signalRegistry->register(\SIGALRM, static function () use (&$isHandled) {
+        $signalRegistry->register(\SIGALRM, static function () use (&$isHandled): void {
             $isHandled = true;
         });
 

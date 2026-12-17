@@ -302,7 +302,7 @@ class Connection
 
     public function setup(): void
     {
-        $this->holdSignals(function () {
+        $this->holdSignals(function (): void {
             // Set to false to disable setup more than once
             $this->configuration['auto_setup'] = false;
             if ($this->client->queueExists([
@@ -477,7 +477,7 @@ class Connection
 
     public function reset(): void
     {
-        $this->holdSignals(function () {
+        $this->holdSignals(function (): void {
             if (null !== $this->currentResponse) {
                 try {
                     // fetch current response in order to requeue in transit messages

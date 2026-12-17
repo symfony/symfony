@@ -440,7 +440,7 @@ class RetryableHttpClientTest extends TestCase
     {
         $mockClient = new MockHttpClient([
             new MockResponse('', ['http_code' => 503, 'response_headers' => ['Retry-After' => $retryAfter]]),
-            new MockResponse('', ['pause_handler' => static function () {}]),
+            new MockResponse('', ['pause_handler' => static function (): void {}]),
         ]);
         $client = new RetryableHttpClient($mockClient, new GenericRetryStrategy(GenericRetryStrategy::DEFAULT_RETRY_STATUS_CODES, 100, 1, 0, 0), 1, $logger = new TestLogger());
 

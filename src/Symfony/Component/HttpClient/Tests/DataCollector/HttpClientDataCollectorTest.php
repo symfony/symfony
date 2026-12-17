@@ -637,7 +637,7 @@ class HttpClientDataCollectorTest extends TestCase
     public static function provideClientIsResetWhenExpectedCases(): iterable
     {
         yield [
-            static function (TraceableHttpClient $traceableHttpClient) {
+            static function (TraceableHttpClient $traceableHttpClient): void {
                 $response = $traceableHttpClient->request('GET', 'http://localhost/');
                 $response->getContent();
             },

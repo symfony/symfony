@@ -147,7 +147,7 @@ class ServicesResetterTest extends TestCase
         $service = new ShutdownAwareService();
         $resetter = new ServicesResetter(new \ArrayIterator(['service' => $service]), ['service' => [['reset', false, 'flag']]]);
 
-        (static function (ShutdownInterface $resetter) {
+        (static function (ShutdownInterface $resetter): void {
             $resetter->reset(true);
         })($resetter);
 
@@ -215,7 +215,7 @@ class ServicesResetterTest extends TestCase
             }
         };
         $class = new \ReflectionClass($service);
-        $lazyService = $class->newLazyGhost(static function () {});
+        $lazyService = $class->newLazyGhost(static function (): void {});
 
         $resetter = new ServicesResetter(new \ArrayIterator([
             'service' => $service,

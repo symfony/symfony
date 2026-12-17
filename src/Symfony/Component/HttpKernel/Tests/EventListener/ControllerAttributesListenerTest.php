@@ -45,10 +45,10 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
@@ -69,10 +69,10 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::RESPONSE.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::RESPONSE.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
-        $dispatcher->addListener(KernelEvents::RESPONSE.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::RESPONSE.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
@@ -93,7 +93,7 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::RESPONSE.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::RESPONSE.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
@@ -116,7 +116,7 @@ class ControllerAttributesListenerTest extends TestCase
         $capturedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$capturedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$capturedEvents): void {
             $capturedEvents[] = $event;
         });
 
@@ -135,7 +135,7 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
@@ -152,7 +152,7 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
@@ -176,7 +176,7 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function () use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function () use (&$dispatchedEvents): void {
             $dispatchedEvents[] = true;
         });
 
@@ -193,15 +193,15 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
-        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
         $originalControllerSet = false;
-        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$originalControllerSet, &$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$originalControllerSet, &$dispatchedEvents): void {
             if (!$originalControllerSet) {
                 $event->kernelEvent->setController([new ControllerAttributesController(), 'buzQuxAction']);
                 $originalControllerSet = true;
@@ -227,10 +227,10 @@ class ControllerAttributesListenerTest extends TestCase
         $dispatchedEvents = [];
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
@@ -238,7 +238,7 @@ class ControllerAttributesListenerTest extends TestCase
         $event = $this->createControllerArgumentsEvent('buzAction');
 
         $originalControllerSet = false;
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$originalControllerSet, &$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$originalControllerSet, &$dispatchedEvents): void {
             if (!$originalControllerSet) {
                 $event->kernelEvent->setController([new ControllerAttributesController(), 'buzQuxAction']);
                 $originalControllerSet = true;
@@ -254,7 +254,7 @@ class ControllerAttributesListenerTest extends TestCase
     {
         $result = null;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$result) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function (ControllerAttributeEvent $event) use (&$result): void {
             $result = $event->evaluate(new Expression('constant("PHP_VERSION")'));
         });
 
@@ -305,7 +305,7 @@ class ControllerAttributesListenerTest extends TestCase
     {
         $values = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Counted::class, static function (ControllerAttributeEvent $event) use (&$values) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Counted::class, static function (ControllerAttributeEvent $event) use (&$values): void {
             $values[] = $event->attribute->value;
             $event->attribute->value = 'changed';
         });
@@ -344,10 +344,10 @@ class ControllerAttributesListenerTest extends TestCase
     {
         $dispatchedEvents = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Buz::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
-        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents) {
+        $dispatcher->addListener(KernelEvents::CONTROLLER.'.'.Qux::class, static function ($event, $name) use (&$dispatchedEvents): void {
             $dispatchedEvents[] = $name;
         });
 
@@ -500,7 +500,7 @@ class ControllerAttributesListenerTest extends TestCase
      */
     private function createFailingDispatcher(string $eventName, \Throwable ...$failures): EventDispatcher
     {
-        $fail = static function () use (&$failures) {
+        $fail = static function () use (&$failures): void {
             throw array_shift($failures);
         };
 

@@ -275,7 +275,7 @@ class UniqueEntityValidator extends ConstraintValidator
             return \sprintf('object("%s")', $idClass);
         }
 
-        array_walk($identifiers, function (&$id, $field) {
+        array_walk($identifiers, function (&$id, $field): void {
             if (!\is_object($id) || $id instanceof \DateTimeInterface) {
                 $idAsString = $this->formatValue($id, self::PRETTY_DATE);
             } else {

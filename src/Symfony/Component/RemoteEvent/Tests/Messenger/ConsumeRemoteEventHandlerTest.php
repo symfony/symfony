@@ -39,7 +39,7 @@ class ConsumeRemoteEventHandlerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $consumed = [];
-        $dispatcher->addListener(RemoteEventConsumedEvent::class, static function (RemoteEventConsumedEvent $event) use (&$consumed) {
+        $dispatcher->addListener(RemoteEventConsumedEvent::class, static function (RemoteEventConsumedEvent $event) use (&$consumed): void {
             $consumed[] = $event;
         });
         $dispatcher->addListener(RemoteEventUnhandledEvent::class, fn () => $this->fail('No unhandled event expected.'));
@@ -65,7 +65,7 @@ class ConsumeRemoteEventHandlerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $unhandled = [];
-        $dispatcher->addListener(RemoteEventUnhandledEvent::class, static function (RemoteEventUnhandledEvent $event) use (&$unhandled) {
+        $dispatcher->addListener(RemoteEventUnhandledEvent::class, static function (RemoteEventUnhandledEvent $event) use (&$unhandled): void {
             $unhandled[] = $event;
         });
         $dispatcher->addListener(RemoteEventConsumedEvent::class, fn () => $this->fail('No consumed event expected.'));

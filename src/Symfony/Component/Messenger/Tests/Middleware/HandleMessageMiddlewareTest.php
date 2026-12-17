@@ -247,7 +247,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         ]));
 
         $ackedMessages = [];
-        $ack = static function (Envelope $envelope, ?\Throwable $e = null) use (&$ackedMessages) {
+        $ack = static function (Envelope $envelope, ?\Throwable $e = null) use (&$ackedMessages): void {
             if (null !== $e) {
                 throw $e;
             }
@@ -284,7 +284,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         ]));
 
         $acks = [];
-        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function (Envelope $envelope, ?\Throwable $e = null) use (&$acks) {
+        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function (Envelope $envelope, ?\Throwable $e = null) use (&$acks): void {
             $acks[] = [$envelope, $e];
         })]), new StackMiddleware());
 
@@ -307,11 +307,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             new HandleMessageMiddleware(new HandlersLocator([
                 DummyMessage::class => [
                     new HandlerDescriptor($this->createBatchHandlerNackingTheFirstBatch(1), ['alias' => 'batch']),
-                    new HandlerDescriptor(static function () use (&$bus) {
+                    new HandlerDescriptor(static function () use (&$bus): void {
                         $bus->dispatch(new SecondMessage(), [new DispatchAfterCurrentBusStamp()]);
                     }, ['alias' => 'after']),
                 ],
-                SecondMessage::class => [static function (SecondMessage $message) use (&$dispatched) {
+                SecondMessage::class => [static function (SecondMessage $message) use (&$dispatched): void {
                     $dispatched[] = $message;
                 }],
             ])),
@@ -319,7 +319,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
 
         $acks = [];
         try {
-            $bus->dispatch(new DummyMessage('Hey'), [new AckStamp(static function (Envelope $envelope) use (&$acks) {
+            $bus->dispatch(new DummyMessage('Hey'), [new AckStamp(static function (Envelope $envelope) use (&$acks): void {
                 $acks[] = $envelope;
             })]);
             $this->fail('The batch handler should fail.');
@@ -359,7 +359,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         ]));
 
         $error = null;
-        $ack = static function (Envelope $envelope, ?\Throwable $e = null) use (&$error) {
+        $ack = static function (Envelope $envelope, ?\Throwable $e = null) use (&$error): void {
             $error = $e;
         };
 
@@ -400,7 +400,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             DummyMessage::class => [new HandlerDescriptor($handler)],
         ]));
 
-        $envelope = $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function () {})]), new StackMiddleware());
+        $envelope = $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function (): void {})]), new StackMiddleware());
 
         $this->assertNull($envelope->last(NoAutoAckStamp::class));
         $this->assertCount(1, $handler->processedMessages);
@@ -445,9 +445,9 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
 
         $ackedMessages = [];
         $deferredFlushes = [];
-        $ackStamp = new AckStamp(static function (Envelope $envelope) use (&$ackedMessages) {
+        $ackStamp = new AckStamp(static function (Envelope $envelope) use (&$ackedMessages): void {
             $ackedMessages[] = $envelope->last(HandledStamp::class)->getResult();
-        }, static function (HandlerDescriptor $handlerDescriptor) use (&$deferredFlushes) {
+        }, static function (HandlerDescriptor $handlerDescriptor) use (&$deferredFlushes): void {
             $deferredFlushes[] = $handlerDescriptor;
         });
 
@@ -536,7 +536,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             DummyMessage::class => [new HandlerDescriptor($handler)],
         ]));
 
-        $ack = static function () {};
+        $ack = static function (): void {};
 
         $message = new DummyMessage('Hey');
         $envelope = $middleware->handle(new Envelope($message, [new AckStamp($ack)]), new StackMiddleware());
@@ -593,7 +593,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $received = null;
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function (DummyMessage $message, Envelope $envelope) use (&$received) {
+            DummyMessage::class => [static function (DummyMessage $message, Envelope $envelope) use (&$received): void {
                 $received = $envelope;
             }],
         ]));
@@ -609,7 +609,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $received = null;
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function (DummyMessage $message, AnEnvelopeStamp $stamp) use (&$received) {
+            DummyMessage::class => [static function (DummyMessage $message, AnEnvelopeStamp $stamp) use (&$received): void {
                 $received = $stamp;
             }],
         ]));
@@ -624,7 +624,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $received = false;
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function (DummyMessage $message, ?AnEnvelopeStamp $stamp) use (&$received) {
+            DummyMessage::class => [static function (DummyMessage $message, ?AnEnvelopeStamp $stamp) use (&$received): void {
                 $received = $stamp;
             }],
         ]));
@@ -639,7 +639,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $received = null;
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function (DummyMessage $message, AnEnvelopeStamp $stamp = new AnEnvelopeStamp()) use (&$received) {
+            DummyMessage::class => [static function (DummyMessage $message, AnEnvelopeStamp $stamp = new AnEnvelopeStamp()) use (&$received): void {
                 $received = $stamp;
             }],
         ]));
@@ -652,7 +652,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
     public function testAMissingRequiredStampArgumentThrows()
     {
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function (DummyMessage $message, AnEnvelopeStamp $stamp) {}],
+            DummyMessage::class => [static function (DummyMessage $message, AnEnvelopeStamp $stamp): void {}],
         ]));
 
         try {
@@ -700,7 +700,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         ]));
 
         $stamp = new AnEnvelopeStamp();
-        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function () {}), $stamp]), new StackMiddleware());
+        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function (): void {}), $stamp]), new StackMiddleware());
         $middleware->handle(new Envelope(new DummyMessage('Bob')), new StackMiddleware());
 
         $this->assertSame([$stamp, null], $handler->stamps);
@@ -712,7 +712,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $received = null;
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [static function (DummyMessage $message, string $additional, AnEnvelopeStamp $stamp) use (&$received) {
+            DummyMessage::class => [static function (DummyMessage $message, string $additional, AnEnvelopeStamp $stamp) use (&$received): void {
                 $received = [$additional, $stamp];
             }],
         ]));
@@ -829,7 +829,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         ]));
 
         $stamp = new AnEnvelopeStamp();
-        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function () {}), new AnEnvelopeStamp(), new HandlerArgumentsStamp([$stamp])]), new StackMiddleware());
+        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function (): void {}), new AnEnvelopeStamp(), new HandlerArgumentsStamp([$stamp])]), new StackMiddleware());
 
         $this->assertSame([$stamp], $handler->stamps);
     }
@@ -915,7 +915,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
 
         $first = new DummyMessage('Hey');
         $second = new DummyMessage('Bob');
-        $ack = static function () {};
+        $ack = static function (): void {};
 
         $middleware->handle(new Envelope($first, [new AckStamp($ack)]), new StackMiddleware());
 
@@ -974,7 +974,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             ],
         ]), dispatcher: $dispatcher = new RecordingHandlerEventDispatcher());
 
-        $ack = static function () {};
+        $ack = static function (): void {};
         $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp($ack)]), new StackMiddleware());
 
         // the batch is still pending, but the second handler ran and must report its own outcome
@@ -1027,7 +1027,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         ]), dispatcher: $dispatcher = new RecordingHandlerEventDispatcher());
 
         try {
-            $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function () {})]), new StackMiddleware());
+            $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function (): void {})]), new StackMiddleware());
             $this->fail('The nacked batch should bubble up as a HandlerFailedException.');
         } catch (HandlerFailedException) {
         }
@@ -1067,7 +1067,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             }
         };
 
-        $flushingHandler = static function (DummyMessage $message) use ($batchHandler) {
+        $flushingHandler = static function (DummyMessage $message) use ($batchHandler): void {
             $batchHandler->flush(true);
         };
 
@@ -1078,7 +1078,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             ],
         ]), dispatcher: $dispatcher = new RecordingHandlerEventDispatcher());
 
-        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function () {})]), new StackMiddleware());
+        $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function (): void {})]), new StackMiddleware());
 
         $events = $dispatcher->events;
         $this->assertCount(4, $events);
@@ -1100,7 +1100,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
     {
         $called = false;
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () use (&$called) { $called = true; }, ['sign' => true])],
+            DummyMessage::class => [new HandlerDescriptor(static function () use (&$called): void { $called = true; }, ['sign' => true])],
         ]));
 
         foreach ([[TrustStamp::untrusted()], [new ReceivedStamp('async'), TrustStamp::untrusted()], [TrustStamp::trusted(), TrustStamp::untrusted()]] as $stamps) {
@@ -1141,7 +1141,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
     {
         $calls = 0;
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () use (&$calls) { ++$calls; }, ['sign' => true])],
+            DummyMessage::class => [new HandlerDescriptor(static function () use (&$calls): void { ++$calls; }, ['sign' => true])],
         ]));
 
         $middleware->handle(new Envelope(new DummyMessage('Hey')), new StackMiddleware());
@@ -1158,7 +1158,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
     {
         $calls = 0;
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () use (&$calls) { ++$calls; }, ['sign' => true])],
+            DummyMessage::class => [new HandlerDescriptor(static function () use (&$calls): void { ++$calls; }, ['sign' => true])],
         ]));
 
         $this->expectUserDeprecationMessage(\sprintf('Since symfony/messenger 8.2: Handler "Closure" requires a signature, but message "%s" comes from a transport that did not verify it. Handling such a message is deprecated, and the handler will refuse it in 9.0. Set the "sign" option of the transport to sign every message, or make the transport add "%s::trusted()" to the messages it creates in this process.', DummyMessage::class, TrustStamp::class));
@@ -1200,7 +1200,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $acked = false;
 
         try {
-            $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function () use (&$acked) { $acked = true; }), TrustStamp::untrusted()]), new StackMiddleware());
+            $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp(static function () use (&$acked): void { $acked = true; }), TrustStamp::untrusted()]), new StackMiddleware());
             $this->fail('Exception not thrown.');
         } catch (HandlerFailedException $e) {
             $this->assertInstanceOf(InvalidMessageSignatureException::class, $e->getWrappedExceptions()[$descriptor->getName()]);

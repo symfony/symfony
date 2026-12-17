@@ -449,7 +449,7 @@ class MainConfiguration implements ConfigurationInterface
                         ->end()
                     ->end()
                 ->end()
-                ->appendFromCallback(function (NodeBuilder $builder) {
+                ->appendFromCallback(function (NodeBuilder $builder): void {
                     foreach ($this->userProviderFactories as $factory) {
                         $name = str_replace('-', '_', $factory->getKey());
                         $factoryNode = $builder->arrayNode($name)->canBeUnset();

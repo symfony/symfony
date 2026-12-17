@@ -259,7 +259,7 @@ class DefaultChoiceListFactoryTest extends TestCase
     {
         $loader = new ArrayChoiceLoader();
 
-        $value = static function () {};
+        $value = static function (): void {};
         $list = $this->factory->createListFromLoader($loader, $value);
 
         $this->assertEqualsLazyChoiceList(new LazyChoiceList($loader, $value), $list);
@@ -267,7 +267,7 @@ class DefaultChoiceListFactoryTest extends TestCase
 
     public function testCreateFromLoaderWithFilter()
     {
-        $filter = static function () {};
+        $filter = static function (): void {};
 
         $list = $this->factory->createListFromLoader(new ArrayChoiceLoader(), null, $filter);
 

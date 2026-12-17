@@ -545,7 +545,7 @@ class SimpleFormTest extends TestCase
         $config
             ->setData('default')
             ->setDataLocked(true)
-            ->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event): void {
                 $event->setData('foobar');
             });
         $form = new Form($config);
@@ -909,7 +909,7 @@ class SimpleFormTest extends TestCase
         $this->expectExceptionMessage('A cycle was detected. Listeners to the PRE_SET_DATA event must not call setData(). You should call setData() on the FormEvent object instead.');
         // Cycle detection to prevent endless loops
         $config = new FormConfigBuilder('name', 'stdClass', new EventDispatcher());
-        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) {
+        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event): void {
             $event->getForm()->setData('bar');
         });
         $form = new Form($config);
@@ -922,7 +922,7 @@ class SimpleFormTest extends TestCase
         $called = 0;
 
         $child = $this->getBuilder('child');
-        $child->addEventListener(FormEvents::PRE_SUBMIT, static function () use (&$called) {
+        $child->addEventListener(FormEvents::PRE_SUBMIT, static function () use (&$called): void {
             ++$called;
         });
 
@@ -942,7 +942,7 @@ class SimpleFormTest extends TestCase
         $called = 0;
 
         $form = $this->getBuilder()
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function () use (&$called) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function () use (&$called): void {
                 ++$called;
             })
             ->getForm();
@@ -957,7 +957,7 @@ class SimpleFormTest extends TestCase
     public function testPreSubmitListenersCanTurnArrayDataIntoScalarData()
     {
         $form = $this->getBuilder('name', null, ['allow_array_submission' => true])
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->setData($event->getData()['bar']);
             })
             ->getForm();
@@ -973,7 +973,7 @@ class SimpleFormTest extends TestCase
         $called = 0;
 
         $form = $this->getBuilder('name', null, ['allow_array_submission' => true])
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function () use (&$called) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function () use (&$called): void {
                 ++$called;
             })
             ->getForm();
@@ -992,7 +992,7 @@ class SimpleFormTest extends TestCase
         $file = ['name' => 'foo.jpg', 'type' => 'image/jpeg', 'tmp_name' => '/tmp/foo', 'error' => \UPLOAD_ERR_OK, 'size' => 3];
 
         $form = $this->getBuilder('name', null, ['allow_array_submission' => true, 'allow_file_upload' => true])
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->setData($event->getData()['upload']);
             })
             ->getForm();
@@ -1006,7 +1006,7 @@ class SimpleFormTest extends TestCase
     public function testFileUploadSetByPreSubmitListenersIsRejectedWhenNotAllowed()
     {
         $form = $this->getBuilder('name', null, ['allow_array_submission' => true, 'allow_file_upload' => false])
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->setData(['name' => 'foo.jpg', 'type' => 'image/jpeg', 'tmp_name' => '/tmp/foo', 'error' => \UPLOAD_ERR_OK, 'size' => 3]);
             })
             ->getForm();
@@ -1101,7 +1101,7 @@ class SimpleFormTest extends TestCase
     public function testPostSubmitDataIsNullIfInheritData()
     {
         $form = $this->getBuilder()
-            ->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) {
+            ->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event): void {
                 $this->assertNull($event->getData());
             })
             ->setInheritData(true)
@@ -1114,7 +1114,7 @@ class SimpleFormTest extends TestCase
     {
         $called = 0;
         $form = $this->getBuilder()
-            ->addEventListener(FormEvents::SUBMIT, static function () use (&$called) {
+            ->addEventListener(FormEvents::SUBMIT, static function () use (&$called): void {
                 ++$called;
             })
             ->setInheritData(true)
@@ -1150,7 +1150,7 @@ class SimpleFormTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('A cycle was detected. Listeners to the PRE_SET_DATA event must not call getData() if the form data has not already been set. You should call getData() on the FormEvent object instead.');
         $config = new FormConfigBuilder('name', 'stdClass', new EventDispatcher());
-        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) {
+        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event): void {
             $event->getForm()->getData();
         });
         $form = new Form($config);
@@ -1163,7 +1163,7 @@ class SimpleFormTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('A cycle was detected. Listeners to the PRE_SET_DATA event must not call getNormData() if the form data has not already been set.');
         $config = new FormConfigBuilder('name', 'stdClass', new EventDispatcher());
-        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) {
+        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event): void {
             $event->getForm()->getNormData();
         });
         $form = new Form($config);
@@ -1176,7 +1176,7 @@ class SimpleFormTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('A cycle was detected. Listeners to the PRE_SET_DATA event must not call getViewData() if the form data has not already been set.');
         $config = new FormConfigBuilder('name', 'stdClass', new EventDispatcher());
-        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) {
+        $config->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event): void {
             $event->getForm()->getViewData();
         });
         $form = new Form($config);

@@ -59,7 +59,7 @@ class ServerDumperTest extends TestCase
 
         $dumped = null;
         $process = $this->getServerProcess();
-        $process->start(function ($type, $buffer) use ($process, &$dumped, $dumper, $data) {
+        $process->start(function ($type, $buffer) use ($process, &$dumped, $dumper, $data): void {
             if (Process::ERR === $type) {
                 $process->stop();
                 $this->fail();

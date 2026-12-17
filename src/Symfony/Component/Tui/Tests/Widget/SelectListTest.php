@@ -103,7 +103,7 @@ class SelectListTest extends TestCase
         [$list, $tui] = $this->createTestListWithTui();
 
         $selectedItem = null;
-        $tui->addListener(static function (SelectEvent $e) use (&$selectedItem) {
+        $tui->addListener(static function (SelectEvent $e) use (&$selectedItem): void {
             $selectedItem = $e->getItem();
         });
 
@@ -118,7 +118,7 @@ class SelectListTest extends TestCase
         [$list, $tui] = $this->createTestListWithTui();
 
         $cancelled = false;
-        $tui->addListener(static function (CancelEvent $e) use (&$cancelled) {
+        $tui->addListener(static function (CancelEvent $e) use (&$cancelled): void {
             $cancelled = true;
         });
 
@@ -203,7 +203,7 @@ class SelectListTest extends TestCase
         [$list, $tui] = $this->createTestListWithTui();
 
         $changedItem = null;
-        $tui->addListener(static function (SelectionChangeEvent $e) use (&$changedItem) {
+        $tui->addListener(static function (SelectionChangeEvent $e) use (&$changedItem): void {
             $changedItem = $e->getItem();
         });
 
@@ -220,7 +220,7 @@ class SelectListTest extends TestCase
         $list->setFilter('nonexistent');
 
         $selectionChanged = false;
-        $tui->addListener(static function (SelectionChangeEvent $e) use (&$selectionChanged) {
+        $tui->addListener(static function (SelectionChangeEvent $e) use (&$selectionChanged): void {
             $selectionChanged = true;
         });
 
@@ -248,7 +248,7 @@ class SelectListTest extends TestCase
         $list->setFilter('nonexistent');
 
         $cancelled = false;
-        $tui->addListener(static function (CancelEvent $e) use (&$cancelled) {
+        $tui->addListener(static function (CancelEvent $e) use (&$cancelled): void {
             $cancelled = true;
         });
 
@@ -324,7 +324,7 @@ class SelectListTest extends TestCase
         [$list, $tui] = $this->createTestListWithTui(multiselect: true);
 
         $toggle = null;
-        $tui->addListener(static function (SelectionToggleEvent $e) use (&$toggle) {
+        $tui->addListener(static function (SelectionToggleEvent $e) use (&$toggle): void {
             $toggle = [
                 'value' => $e->getValue(),
                 'checked' => $e->isChecked(),
@@ -350,7 +350,7 @@ class SelectListTest extends TestCase
         [$list, $tui] = $this->createTestListWithTui(multiselect: true);
 
         $event = null;
-        $tui->addListener(static function (MultiSelectEvent $e) use (&$event) {
+        $tui->addListener(static function (MultiSelectEvent $e) use (&$event): void {
             $event = $e;
         });
 
@@ -370,7 +370,7 @@ class SelectListTest extends TestCase
         [$list, $tui] = $this->createTestListWithTui(multiselect: true);
 
         $event = null;
-        $tui->addListener(static function (MultiSelectEvent $e) use (&$event) {
+        $tui->addListener(static function (MultiSelectEvent $e) use (&$event): void {
             $event = $e;
         });
 

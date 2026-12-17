@@ -20,7 +20,7 @@ class HttplugPromiseTest extends TestCase
     public function testComplexNesting()
     {
         $mkPromise = static function ($result): HttplugPromise {
-            $guzzlePromise = new Promise(static function () use (&$guzzlePromise, $result) {
+            $guzzlePromise = new Promise(static function () use (&$guzzlePromise, $result): void {
                 $guzzlePromise->resolve($result);
             });
 

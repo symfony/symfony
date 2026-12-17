@@ -138,7 +138,7 @@ class InputTest extends TestCase
         [$input, $tui] = $this->createInputWithTui();
 
         $submitted = null;
-        $tui->addListener(static function (SubmitEvent $e) use (&$submitted) {
+        $tui->addListener(static function (SubmitEvent $e) use (&$submitted): void {
             $submitted = $e->getValue();
         });
 
@@ -153,7 +153,7 @@ class InputTest extends TestCase
         [$input, $tui] = $this->createInputWithTui();
 
         $cancelled = false;
-        $tui->addListener(static function (CancelEvent $e) use (&$cancelled) {
+        $tui->addListener(static function (CancelEvent $e) use (&$cancelled): void {
             $cancelled = true;
         });
 
@@ -275,7 +275,7 @@ class InputTest extends TestCase
         [$input, $tui] = $this->createInputWithTui();
 
         $changedValue = null;
-        $tui->addListener(static function (ChangeEvent $e) use (&$changedValue) {
+        $tui->addListener(static function (ChangeEvent $e) use (&$changedValue): void {
             $changedValue = $e->getValue();
         });
 
@@ -397,7 +397,7 @@ class InputTest extends TestCase
     {
         $changes = 0;
         $input = new InputWidget();
-        $input->onChange(static function () use (&$changes) {
+        $input->onChange(static function () use (&$changes): void {
             ++$changes;
         });
         $input->handleInput('a');
@@ -609,7 +609,7 @@ class InputTest extends TestCase
     {
         $changes = 0;
         $input = new InputWidget();
-        $input->onChange(static function () use (&$changes) {
+        $input->onChange(static function () use (&$changes): void {
             ++$changes;
         });
         $input->handleInput("\x1b[200~\x1b[201~");
@@ -624,7 +624,7 @@ class InputTest extends TestCase
         $changes = 0;
         $input = new InputWidget();
         $input->setValue('hello');
-        $input->onChange(static function () use (&$changes) {
+        $input->onChange(static function () use (&$changes): void {
             ++$changes;
         });
 

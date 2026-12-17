@@ -48,7 +48,7 @@ use Symfony\Component\Security\Http\Authorization\InsufficientScopeAccessDeniedH
 use Symfony\Component\Security\Http\Authorization\OAuth2ScopeVoter;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->parameters()
         // the protected resource metadata route loader is wired on this parameter, which the
         // "access_token" firewall factory fills in; it stays empty when no firewall declares one

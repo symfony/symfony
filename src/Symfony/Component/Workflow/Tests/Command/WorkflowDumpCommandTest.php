@@ -48,7 +48,7 @@ class WorkflowDumpCommandTest extends TestCase
         $definition = new Definition(['a', 'b'], [$transition]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener('workflow.wf.transition.t1', static function () {}, 0);
+        $dispatcher->addListener('workflow.wf.transition.t1', static function (): void {}, 0);
 
         $workflow = new Workflow($definition, null, $dispatcher, 'wf');
         $locator = new ServiceLocator(['wf' => static fn () => $workflow]);

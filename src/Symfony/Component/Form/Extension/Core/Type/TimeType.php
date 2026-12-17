@@ -81,7 +81,7 @@ class TimeType extends AbstractType
         }
 
         if ('single_text' === $options['widget']) {
-            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $e) use ($options) {
+            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $e) use ($options): void {
                 $data = $e->getData();
                 if (\is_string($data) && preg_match('/^(?P<hours>\d{2}):(?P<minutes>\d{2})(?::(?P<seconds>\d{2})(?:\.\d+)?)?$/', $data, $matches)) {
                     if ($options['with_seconds']) {
@@ -99,7 +99,7 @@ class TimeType extends AbstractType
             if (null !== $options['reference_date']) {
                 $parseFormat = 'Y-m-d '.$format;
 
-                $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($options) {
+                $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($options): void {
                     $data = $event->getData();
 
                     if (\is_string($data) && preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $data)) {

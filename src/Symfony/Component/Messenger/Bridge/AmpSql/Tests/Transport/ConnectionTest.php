@@ -363,7 +363,7 @@ final class ConnectionTest extends TestCase
         $first = $this->createMock(SqlConnection::class);
         $first->method('query')->willReturn($result);
         $first->method('execute')->willReturn($result);
-        $first->method('onClose')->willReturnCallback(static function (\Closure $callback) use (&$onClose) {
+        $first->method('onClose')->willReturnCallback(static function (\Closure $callback) use (&$onClose): void {
             $onClose[] = $callback;
         });
         $first->expects(self::once())->method('close');

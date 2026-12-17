@@ -63,7 +63,7 @@ class WebDebugToolbarStreamedResponseListenerTest extends TestCase
         $listener = new WebDebugToolbarListener($twig);
         $m = new \ReflectionMethod($listener, 'injectToolbar');
 
-        $response = new StreamedResponse(static function () {
+        $response = new StreamedResponse(static function (): void {
             echo '<html><body><script>var config = ';
             echo '{"debug": true}';
             echo ";\nvar tpl = '<script>x()</' + 'script>';\n</script></body></html>";

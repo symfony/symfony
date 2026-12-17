@@ -22,7 +22,7 @@ class AutowiringFailedReferenceTest extends TestCase
     public function testSerializationPreservesReferenceWithoutEvaluatingAlternatives()
     {
         $reference = new TypedReference(\Countable::class, \Countable::class, ContainerInterface::EXCEPTION_ON_INVALID_REFERENCE, 'counter', [new Target('items')]);
-        $failedReference = new AutowiringFailedReference($reference, static function () {
+        $failedReference = new AutowiringFailedReference($reference, static function (): void {
             throw new \LogicException('Alternatives should not be evaluated during serialization.');
         });
 

@@ -26,7 +26,7 @@ class MailerTest extends AbstractWebTestCase
     {
         self::bootKernel(['test_case' => 'Mailer']);
 
-        $onDoSend = function (SentMessage $message) {
+        $onDoSend = function (SentMessage $message): void {
             $envelope = $message->getEnvelope();
 
             $this->assertEquals(

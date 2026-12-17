@@ -43,14 +43,14 @@ class RdKafkaCasterTest extends TestCase
     public function testDumpConf()
     {
         $conf = new Conf();
-        $conf->setErrorCb(static function ($kafka, $err, $reason) {});
-        $conf->setDrMsgCb(static function () {});
-        $conf->setRebalanceCb(static function () {});
+        $conf->setErrorCb(static function ($kafka, $err, $reason): void {});
+        $conf->setDrMsgCb(static function (): void {});
+        $conf->setRebalanceCb(static function (): void {});
 
         // BC with earlier version of extension rdkafka
         foreach (['setLogCb', 'setOffsetCommitCb', 'setStatsCb', 'setConsumeCb'] as $method) {
             if (method_exists($conf, $method)) {
-                $conf->{$method}(static function () {});
+                $conf->{$method}(static function (): void {});
             }
         }
 

@@ -867,7 +867,7 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         $dialog = new QuestionHelper();
 
         $question = new Question('What\'s your name?');
-        $question->setValidator(static function ($value) {
+        $question->setValidator(static function ($value): void {
             if (!$value) {
                 throw new \Exception('A value is required.');
             }

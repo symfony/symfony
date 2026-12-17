@@ -95,7 +95,7 @@ class ChainAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
             CacheItem::class
         );
         self::$setExpiryMetadata ??= \Closure::bind(
-            static function (CacheItemInterface $item) {
+            static function (CacheItemInterface $item): void {
                 if (!$item instanceof CacheItem) {
                     return;
                 }

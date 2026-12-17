@@ -108,7 +108,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
 
         $execCounter = $multi->execCounter;
         $pauseExpiry = &$this->pauseExpiry;
-        $this->info['pause_handler'] = static function (float $duration) use ($ch, $multi, $execCounter, &$pauseExpiry) {
+        $this->info['pause_handler'] = static function (float $duration) use ($ch, $multi, $execCounter, &$pauseExpiry): void {
             if (0 < $duration) {
                 if ($execCounter === $multi->execCounter) {
                     curl_multi_remove_handle($multi->handle, $ch);
@@ -194,7 +194,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
         curl_multi_add_handle($multi->handle, $ch);
 
         // Decorators call __destruct() on responses that can still be read (e.g. through toStream()), so the canary closes the debug buffer
-        $this->canary = new Canary(static function () use ($ch, $multi, $id, &$info, $debugBuffer) {
+        $this->canary = new Canary(static function () use ($ch, $multi, $id, &$info, $debugBuffer): void {
             unset($multi->pauseExpiries[$id], $multi->pausedHandles[$id], $multi->openHandles[$id], $multi->handlesActivity[$id], $multi->streamingResponses[$id]);
             curl_setopt($ch, \CURLOPT_PRIVATE, '_0');
             $multi->handlesToRemove[$id] = $ch;

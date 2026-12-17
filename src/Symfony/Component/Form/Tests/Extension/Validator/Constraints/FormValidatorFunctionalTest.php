@@ -498,16 +498,16 @@ class FormValidatorFunctionalTest extends TestCase
             ->add('field1')
             ->add('field2')
             ->addModelTransformer(new CallbackTransformer(
-                static function () {
+                static function (): void {
                 },
-                static function () {
+                static function (): void {
                     throw new TransformationFailedException('This value is invalid.');
                 }
             ));
         $formBuilder->get('field2')->addModelTransformer(new CallbackTransformer(
-            static function () {
+            static function (): void {
             },
-            static function () {
+            static function (): void {
                 throw new TransformationFailedException('This value is invalid.');
             }
         ));
@@ -532,17 +532,17 @@ class FormValidatorFunctionalTest extends TestCase
         $formBuilder = $this->formFactory->createBuilder()
             ->add('field1')
             ->addModelTransformer(new CallbackTransformer(
-                static function () {
+                static function (): void {
                 },
-                static function () {
+                static function (): void {
                     throw new TransformationFailedException('This value is invalid.');
                 }
             ));
         $formBuilder->add($formBuilder->create('group', FormType::class, ['inherit_data' => true])->add('field2'));
         $formBuilder->get('group')->get('field2')->addModelTransformer(new CallbackTransformer(
-            static function () {
+            static function (): void {
             },
-            static function () {
+            static function (): void {
                 throw new TransformationFailedException('This value is invalid.');
             }
         ));

@@ -305,7 +305,7 @@ class AbstractKernelTest extends TestCase
     public function testShutdownPassesFlagOnlyToSupportedContainers(string $containerClass, bool $shutdownAware)
     {
         $container = $this->createMock($containerClass);
-        $container->expects($this->once())->method('reset')->willReturnCallback(static function (...$arguments) use ($shutdownAware) {
+        $container->expects($this->once())->method('reset')->willReturnCallback(static function (...$arguments) use ($shutdownAware): void {
             self::assertSame($shutdownAware ? [true] : [], $arguments);
         });
         $kernel = $this->createKernel();
@@ -322,7 +322,7 @@ class AbstractKernelTest extends TestCase
         $bundle->expects($this->once())->method('shutdown');
         $bundle->expects($this->exactly(2))
             ->method('setContainer')
-            ->willReturnCallback(function ($container) {
+            ->willReturnCallback(function ($container): void {
                 if (null !== $container) {
                     $this->assertInstanceOf(ContainerInterface::class, $container);
                 }
@@ -509,7 +509,7 @@ class AbstractKernelTest extends TestCase
         $kernel->boot();
         $this->assertTrue(unlink($kernel->getBuildDir().'/'.$kernel->getTestContainerClass().'.php.meta'));
 
-        $kernel = new BuildCallbackKernel('test', true, $dir, static function () { throw new \RuntimeException('Container build failed'); });
+        $kernel = new BuildCallbackKernel('test', true, $dir, static function (): void { throw new \RuntimeException('Container build failed'); });
 
         try {
             $kernel->boot();

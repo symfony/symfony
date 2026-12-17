@@ -53,7 +53,7 @@ class HttpKernelBrowserTest extends TestCase
 
             public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response
             {
-                return new StreamedResponse(function () {
+                return new StreamedResponse(function (): void {
                     $this->calls[] = 'sendContent';
 
                     echo 'streamed content';
@@ -78,7 +78,7 @@ class HttpKernelBrowserTest extends TestCase
         $kernel = new class implements HttpKernelInterface {
             public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response
             {
-                return new StreamedResponse(static function () {
+                return new StreamedResponse(static function (): void {
                     foreach (['strea', 'med ', 'content'] as $chunk) {
                         echo $chunk;
                         @ob_flush();
@@ -133,7 +133,7 @@ class HttpKernelBrowserTest extends TestCase
         $r = new \ReflectionObject($client);
         $m = $r->getMethod('filterResponse');
 
-        $response = new StreamedResponse(static function () {
+        $response = new StreamedResponse(static function (): void {
             echo 'foo';
         });
 

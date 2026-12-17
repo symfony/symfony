@@ -53,7 +53,7 @@ class WorkflowBundle extends AbstractBundle
             $container->addCompilerPass(new AddEventAliasesPass(WorkflowEvents::ALIASES));
         }
 
-        $container->registerAttributeForAutoconfiguration(AsWorkflow::class, static function (ChildDefinition $definition) {
+        $container->registerAttributeForAutoconfiguration(AsWorkflow::class, static function (ChildDefinition $definition): void {
             $definition->addTag('.workflow.attribute');
         });
         $container->addCompilerPass(new WorkflowAttributePass(), priority: 2); // Must be before the validator

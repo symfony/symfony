@@ -466,7 +466,7 @@ class MessageGeneratorTest extends TestCase
         $message = (object) ['id' => 'message'];
         $createGenerator = static fn () => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $message))->stateful($cache), 'dummy', $clock);
         $dispatched = [];
-        $consumeUntilFailure = function (MessageGenerator $generator) use (&$dispatched) {
+        $consumeUntilFailure = function (MessageGenerator $generator) use (&$dispatched): void {
             try {
                 foreach ($generator->getMessages() as $dispatchedMessage) {
                     $dispatched[] = $dispatchedMessage;

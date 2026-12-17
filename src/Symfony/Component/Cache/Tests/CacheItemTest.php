@@ -104,7 +104,7 @@ class CacheItemTest extends TestCase
         $this->assertSame($item, $item->tag(new StringableTag('qux')));
         $this->assertSame($item, $item->tag([new StringableTag('quux'), new StringableTag('quuux')]));
 
-        (\Closure::bind(function () use ($item) {
+        (\Closure::bind(function () use ($item): void {
             $this->assertSame(['foo' => 'foo', 'bar' => 'bar', 'baz' => 'baz', 'qux' => 'qux', 'quux' => 'quux', 'quuux' => 'quuux'], $item->newMetadata[CacheItem::METADATA_TAGS]);
         }, $this, CacheItem::class))();
     }

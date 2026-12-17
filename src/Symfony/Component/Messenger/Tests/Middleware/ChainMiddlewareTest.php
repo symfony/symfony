@@ -293,7 +293,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('A message handled by the batch handler "Closure" cannot carry a "Symfony\\Component\\Messenger\\Stamp\\ChainStamp".');
 
-        $middleware->handle($envelope, $this->getStackAdding(new NoAutoAckStamp(new HandlerDescriptor(static function () {}))));
+        $middleware->handle($envelope, $this->getStackAdding(new NoAutoAckStamp(new HandlerDescriptor(static function (): void {}))));
     }
 
     public function testDispatchOnFailureStampIsCopiedToTheNextMessage()

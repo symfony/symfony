@@ -94,7 +94,7 @@ class SourceContextProviderTest extends TestCase
     private function dumpAsHtml(string $s): string
     {
         $html = '';
-        $dumper = new HtmlDumper(static function ($line) use (&$html) { $html .= $line; });
+        $dumper = new HtmlDumper(static function ($line) use (&$html): void { $html .= $line; });
         $dumper->setDumpHeader('');
         $dumper->setDumpBoundaries('', '');
         $dumper->dump((new VarCloner())->cloneVar($s));
@@ -107,7 +107,7 @@ class SourceContextProviderTest extends TestCase
         $twig = new Environment(new ArrayLoader(['example' => $source]), ['debug' => true]);
         $twig->addFunction(new TwigFunction('dump', [VarDumper::class, 'dump']));
         $contexts = [];
-        $previous = VarDumper::setHandler(static function () use ($provider, &$contexts) {
+        $previous = VarDumper::setHandler(static function () use ($provider, &$contexts): void {
             $contexts[] = $provider->getContext();
         });
 

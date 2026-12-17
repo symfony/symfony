@@ -70,7 +70,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
         $info['max_connect_duration'] = $options['max_connect_duration'];
         ++$multi->responseCount;
         // Decorators can call __destruct() before PHP does, so the count is decremented when the response is freed
-        $this->countCanary = new Canary(static function () use ($multi) {
+        $this->countCanary = new Canary(static function () use ($multi): void {
             // Clear the DNS cache when all requests completed
             if (0 >= --$multi->responseCount) {
                 $multi->responseCount = 0;
@@ -81,11 +81,11 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
         $this->initializer = static fn (self $response) => null === $response->remaining;
 
         $pauseExpiry = &$this->pauseExpiry;
-        $info['pause_handler'] = static function (float $duration) use (&$pauseExpiry) {
+        $info['pause_handler'] = static function (float $duration) use (&$pauseExpiry): void {
             $pauseExpiry = 0 < $duration ? hrtime(true) / 1E9 + $duration : min($pauseExpiry, hrtime(true) / 1E9);
         };
 
-        $this->canary = new Canary(static function () use ($multi, $id) {
+        $this->canary = new Canary(static function () use ($multi, $id): void {
             if (null !== ($host = $multi->openHandles[$id][6] ?? null) && isset($multi->hosts[$host]) && 0 >= --$multi->hosts[$host]) {
                 unset($multi->hosts[$host]);
             }
@@ -117,7 +117,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
     {
         $url = $this->url;
 
-        set_error_handler(function ($type, $msg) use (&$url) {
+        set_error_handler(function ($type, $msg) use (&$url): void {
             if (\E_NOTICE !== $type || 'fopen(): Content-type not specified assuming application/x-www-form-urlencoded' !== $msg) {
                 throw new TransportException($msg);
             }

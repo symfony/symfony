@@ -285,7 +285,7 @@ class ResolveBindingsPassTest extends TestCase
 
     public function testIterableBindingTypehint()
     {
-        $autoloader = static function ($class) {
+        $autoloader = static function ($class): void {
             if ('iterable' === $class) {
                 throw new \RuntimeException('We should not search pseudo-type iterable as class');
             }

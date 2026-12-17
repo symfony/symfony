@@ -97,7 +97,7 @@ class ArgumentResolverTest extends TestCase
     {
         $request = Request::create('/');
         $request->attributes->set('foo', 'foo');
-        $controller = static function ($foo) {};
+        $controller = static function ($foo): void {};
 
         $this->assertEquals(['foo'], self::getResolver()->getArguments($request, $controller));
     }
@@ -106,7 +106,7 @@ class ArgumentResolverTest extends TestCase
     {
         $request = Request::create('/');
         $request->attributes->set('foo', 'foo');
-        $controller = static function ($foo, $bar = 'bar') {};
+        $controller = static function ($foo, $bar = 'bar'): void {};
 
         $this->assertEquals(['foo', 'bar'], self::getResolver()->getArguments($request, $controller));
     }

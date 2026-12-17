@@ -240,11 +240,11 @@ class ErrorHandlerConfigurationTest extends TestCase
         $logger = new BufferingLogger();
         $handler = new ErrorHandler();
         $handler->configure($logger, null, false, false);
-        $previous = static function () {};
+        $previous = static function (): void {};
         $handler->setExceptionHandler($previous);
         $exception = new \RuntimeException('exception');
 
-        self::assertSame($previous, $handler->setExceptionHandler(static function (\Throwable $caught) use ($exception) {
+        self::assertSame($previous, $handler->setExceptionHandler(static function (\Throwable $caught) use ($exception): void {
             self::assertSame($exception, $caught);
         }, false));
 
@@ -261,7 +261,7 @@ class ErrorHandlerConfigurationTest extends TestCase
         $handler = new ErrorHandler();
         $handler->configure($logger, null, false, true);
         $exception = new \ErrorException('warning', 0, \E_WARNING);
-        $handler->setExceptionHandler(static function (\Throwable $caught) use ($exception) {
+        $handler->setExceptionHandler(static function (\Throwable $caught) use ($exception): void {
             self::assertSame($exception, $caught);
         }, false);
 

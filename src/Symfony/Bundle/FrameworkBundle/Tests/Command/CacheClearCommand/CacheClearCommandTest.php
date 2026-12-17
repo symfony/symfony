@@ -64,7 +64,7 @@ class CacheClearCommandTest extends TestCase
         foreach ($metaFiles as $file) {
             $configCacheFactory->cache(
                 substr($file, 0, -5),
-                function () use ($file) {
+                function () use ($file): void {
                     $this->fail(\sprintf('Meta file "%s" is not fresh', (string) $file));
                 }
             );
@@ -188,7 +188,7 @@ class CacheClearCommandTest extends TestCase
         // BUT without "kernel.build_dir" parameter (like an old dumped container)
         $kernel->boot();
         $container = $kernel->getContainer();
-        \Closure::bind(static function (Container $class) {
+        \Closure::bind(static function (Container $class): void {
             unset($class->loadedDynamicParameters['kernel.build_dir']);
             unset($class->parameters['kernel.build_dir']);
         }, null, $container::class)($container);

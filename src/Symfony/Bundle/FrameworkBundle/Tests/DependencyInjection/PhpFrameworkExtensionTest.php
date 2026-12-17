@@ -37,7 +37,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
     public function testAssetsCannotHavePathAndUrl()
     {
         $this->expectException(\LogicException::class);
-        $this->createContainerFromClosure(static function ($container) {
+        $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'assets' => [
                     'base_urls' => 'http://cdn.example.com',
@@ -50,7 +50,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
     public function testAssetPackageCannotHavePathAndUrl()
     {
         $this->expectException(\LogicException::class);
-        $this->createContainerFromClosure(static function ($container) {
+        $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'assets' => [
                     'packages' => [
@@ -67,7 +67,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
     public function testRateLimiterLockFactoryWithLockDisabled()
     {
         try {
-            $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
                 $container->loadFromExtension('framework', [
                     'lock' => false,
                     'rate_limiter' => [
@@ -84,7 +84,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
 
     public function testRateLimiterAutoLockFactoryWithLockEnabled()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => [
@@ -99,7 +99,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
 
     public function testRateLimiterAutoLockFactoryWithLockDisabled()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => false,
                 'rate_limiter' => [
@@ -116,7 +116,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
 
     public function testRateLimiterAutoLockFactoryWithoutDefaultLockResource()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'http_method_override' => false,
                 'handle_all_throwables' => true,
@@ -138,7 +138,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
 
     public function testRateLimiterCustomLockFactoryWithoutDefaultLockResource()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'http_method_override' => false,
                 'handle_all_throwables' => true,
@@ -155,7 +155,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
 
     public function testRateLimiterDisableLockFactory()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => [
@@ -172,7 +172,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
 
     public function testRateLimiterIsTagged()
     {
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => [
@@ -192,7 +192,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('CompoundRateLimiterFactory is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => [
@@ -234,7 +234,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('CompoundRateLimiterFactory is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => [
@@ -266,7 +266,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('CompoundRateLimiterFactory is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'rate_limiter' => [
                     'first' => ['policy' => 'fixed_window', 'limit' => 10, 'interval' => '1 hour'],
@@ -288,7 +288,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         }
 
         $this->expectException(\LogicException::class);
-        $this->createContainerFromClosure(static function ($container) {
+        $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'rate_limiter' => [
                     'compound' => ['policy' => 'compound'],
@@ -305,7 +305,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Compound rate limiter "compound" references unknown limiter(s) "invalid1", "invalid2".');
-        $this->createContainerFromClosure(static function ($container) {
+        $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'rate_limiter' => [
                     'compound' => ['policy' => 'compound', 'limiters' => ['invalid1', 'invalid2']],
@@ -319,7 +319,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('The "anchor_at" option requires an "interval" of at least one month.');
 
-        $this->createContainerFromClosure(static function ($container) {
+        $this->createContainerFromClosure(static function ($container): void {
             $container->loadFromExtension('framework', [
                 'rate_limiter' => [
                     'sub_month' => [
@@ -344,7 +344,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('PROVIDER_IPS not available on the installed bridges.');
         }
 
-        $container = $this->createContainerFromClosure(static function ($container) {
+        $container = $this->createContainerFromClosure(static function ($container): void {
             $container->registerExtension(new SerializerBundle()->getContainerExtension());
             $container->loadFromExtension('framework', [
                 'handle_all_throwables' => true,
@@ -372,7 +372,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('PROVIDER_IPS not available on the installed bridges.');
         }
 
-        $container = $this->createContainerFromClosure(static function ($container) {
+        $container = $this->createContainerFromClosure(static function ($container): void {
             $container->registerExtension(new SerializerBundle()->getContainerExtension());
             $container->loadFromExtension('framework', [
                 'handle_all_throwables' => true,
@@ -400,7 +400,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('RateLimiterBuilder is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => false,
                 'rate_limiter' => true,
@@ -422,7 +422,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('RateLimiterBuilder is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => true,
@@ -439,7 +439,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('RateLimiterBuilder is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'rate_limiter' => [
                     'builder' => ['cache_pool' => 'cache.app'],
@@ -457,7 +457,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('RateLimiterBuilder is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'rate_limiter' => [
                     'builder' => ['storage_service' => 'my.storage'],
@@ -475,7 +475,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('RateLimiterBuilder is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => [
@@ -493,7 +493,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
             $this->markTestSkipped('RateLimiterBuilder is not available.');
         }
 
-        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => true,
                 'rate_limiter' => [
@@ -514,7 +514,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Rate Limiter Builder requires the Lock component to be configured.');
 
-        $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+        $this->createContainerFromClosure(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'lock' => false,
                 'rate_limiter' => [

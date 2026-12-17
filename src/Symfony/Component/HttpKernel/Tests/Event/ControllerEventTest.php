@@ -144,7 +144,7 @@ class ControllerEventTest extends TestCase
         yield [[new AttributeController(), '__invoke']];
         yield [new AttributeController()];
         yield [(new AttributeController())->__invoke(...)];
-        yield [#[Bar('class'), Bar('method'), Baz] static function () {}];
+        yield [#[Bar('class'), Bar('method'), Baz] static function (): void {}];
     }
 
     public function testEvaluateWithClosureUsesArgsRequestAndController()
@@ -185,7 +185,7 @@ class ControllerEventTest extends TestCase
 
     public function testEvaluateWithExpressionRequiresExpressionLanguage()
     {
-        $event = new ControllerEvent(new TestHttpKernel(), static function () {}, new Request(), HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerEvent(new TestHttpKernel(), static function (): void {}, new Request(), HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Cannot evaluate Expression for controllers since no ExpressionLanguage service was configured.');

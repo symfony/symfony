@@ -113,7 +113,7 @@ class DoctrinePostgreSqlNotifyIntegrationTest extends TestCase
                 return (int) $result;
             }
         };
-        $driverConnection->afterListen = function () use ($driverConnection) {
+        $driverConnection->afterListen = function () use ($driverConnection): void {
             $nativeConnection = $driverConnection->getNativeConnection();
             $this->senderConnection->executeStatement(\sprintf('SELECT pg_terminate_backend(%d, 5000)', pg_get_pid($nativeConnection)));
             usleep(100000);

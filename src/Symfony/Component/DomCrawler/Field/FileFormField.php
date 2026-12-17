@@ -67,7 +67,7 @@ class FileFormField extends FormField
             copy($value, $tmp);
             if (!self::$temporaryFiles) {
                 // Browser history and copied field values can outlive this field.
-                register_shutdown_function(static function () {
+                register_shutdown_function(static function (): void {
                     $pid = getmypid();
 
                     foreach (self::$temporaryFiles as $file => $ownerPid) {

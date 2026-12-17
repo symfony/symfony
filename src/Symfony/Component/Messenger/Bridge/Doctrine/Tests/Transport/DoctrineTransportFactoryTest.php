@@ -83,7 +83,7 @@ class DoctrineTransportFactoryTest extends TestCase
         $registry = $this->createMock(ConnectionRegistry::class);
         $registry->expects($this->once())
             ->method('getConnection')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): void {
                 throw new \InvalidArgumentException();
             });
 

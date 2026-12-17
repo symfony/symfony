@@ -61,7 +61,7 @@ class LogoutListenerTest extends TestCase
             ->willReturn(true);
 
         $response = new Response();
-        $this->eventDispatcher->addListener(LogoutEvent::class, static function (LogoutEvent $event) use ($response) {
+        $this->eventDispatcher->addListener(LogoutEvent::class, static function (LogoutEvent $event) use ($response): void {
             $event->setResponse($response);
         });
 
@@ -86,7 +86,7 @@ class LogoutListenerTest extends TestCase
             ->willReturn(true);
 
         $response = new Response();
-        $this->eventDispatcher->addListener(LogoutEvent::class, static function (LogoutEvent $event) use ($response) {
+        $this->eventDispatcher->addListener(LogoutEvent::class, static function (LogoutEvent $event) use ($response): void {
             $event->setResponse($response);
         });
 
@@ -111,7 +111,7 @@ class LogoutListenerTest extends TestCase
         $request = Request::create('/logout');
 
         $response = new Response();
-        $this->eventDispatcher->addListener(LogoutEvent::class, static function (LogoutEvent $event) use ($response) {
+        $this->eventDispatcher->addListener(LogoutEvent::class, static function (LogoutEvent $event) use ($response): void {
             $event->setResponse($response);
         });
 

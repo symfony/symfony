@@ -36,7 +36,7 @@ class ControllerResolverTest extends TestCase
         $resolver = $this->createControllerResolver();
 
         $request = Request::create('/');
-        $request->attributes->set('_controller', $lambda = static function () {});
+        $request->attributes->set('_controller', $lambda = static function (): void {});
         $controller = $resolver->getController($request);
         $this->assertSame($lambda, $controller);
     }

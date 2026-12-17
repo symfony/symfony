@@ -39,7 +39,7 @@ class FormPanelTest extends TestCase
 
     public function testThemeTabShowsHowAFieldWasRendered()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['email'], ['blocks' => [
                 'widget' => [
                     'hierarchy' => ['form_widget', 'text_widget', 'email_widget', '_user_email_widget'],
@@ -63,7 +63,7 @@ class FormPanelTest extends TestCase
 
     public function testADelegationChainListsWhereEachMatchedBlockIsDefined()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['email'], ['blocks' => [
                 'widget' => [
                     'hierarchy' => ['form_widget', 'text_widget', 'email_widget', '_user_email_widget'],
@@ -83,7 +83,7 @@ class FormPanelTest extends TestCase
 
     public function testThePathOfATemplateOutsideTheProjectIsKeptAbsolute()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['email'], ['blocks' => [
                 'widget' => ['hierarchy' => ['form_widget'], 'matched' => [['block' => 'form_widget', 'template' => 'x.html.twig', 'path' => '/opt/themes/x.html.twig', 'line' => null]]],
             ]]);
@@ -97,7 +97,7 @@ class FormPanelTest extends TestCase
 
     public function testDefinedInDegradesWhenTheTemplateOrLineIsUnknown()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['email'], ['blocks' => [
                 'widget' => ['hierarchy' => ['form_widget'], 'matched' => [['block' => 'form_widget', 'template' => null, 'path' => null, 'line' => null]]],
                 'label' => ['hierarchy' => ['form_label'], 'matched' => [['block' => 'form_label', 'template' => '__string_template__abc', 'path' => null, 'line' => null]]],
@@ -113,7 +113,7 @@ class FormPanelTest extends TestCase
 
     public function testCustomPartsAreListedInTheirOwnGroup()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['email'], ['blocks' => [
                 'notice' => ['hierarchy' => ['form_notice', 'text_notice', 'email_notice', '_user_email_notice'], 'matched' => [['block' => 'form_notice', 'template' => 'form/fields.html.twig', 'path' => null, 'line' => 10]]],
                 'widget' => ['hierarchy' => ['form_widget'], 'matched' => [['block' => 'form_widget', 'template' => 'form_div_layout.html.twig', 'path' => null, 'line' => 3]]],
@@ -131,7 +131,7 @@ class FormPanelTest extends TestCase
 
     public function testABuiltInPartRenderedOutsideItsUsualPlaceIsListedWithTheBuiltInOnes()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['email'], ['blocks' => [
                 'rest' => ['hierarchy' => ['form_rest'], 'matched' => [['block' => 'form_rest', 'template' => 'form_div_layout.html.twig', 'path' => null, 'line' => 440]]],
             ]]);
@@ -145,7 +145,7 @@ class FormPanelTest extends TestCase
 
     public function testRootFormListsItsOwnParts()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['user'], ['blocks' => ['form_start' => ['hierarchy' => ['form_start'], 'matched' => [['block' => 'form_start', 'template' => 'form_div_layout.html.twig', 'path' => null, 'line' => 388]]]]]);
         });
 
@@ -159,7 +159,7 @@ class FormPanelTest extends TestCase
 
     public function testFieldsLeftOutOfARenderedFormAreMarked()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['user'], ['blocks' => ['form_start' => self::createBlock('form_start')]]);
             $collector->collectRenderingTrace($views['email'], ['blocks' => ['row' => self::createBlock('form_row')]]);
             $collector->collectRenderingTrace($views['name'], ['blocks' => ['label' => self::createBlock('form_label')]]);
@@ -172,7 +172,7 @@ class FormPanelTest extends TestCase
 
     public function testARootFormWithoutChildrenIsNeverMarked()
     {
-        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
+        $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views): void {
             $collector->collectRenderingTrace($views['user'], ['blocks' => ['form' => self::createBlock('form')]]);
         }, static fn (FormFactoryInterface $factory) => $factory->createNamed('user', TextType::class));
 
@@ -182,7 +182,7 @@ class FormPanelTest extends TestCase
 
     public function testCollectionPrototypeIsShownAsASeparateEntry()
     {
-        $panel = $this->renderPanel(static function () {});
+        $panel = $this->renderPanel(static function (): void {});
 
         $this->assertStringContainsString('<span class="badge form-prototype-badge">prototype</span>', $panel);
         $this->assertStringContainsString('data-tab-target-id="user_tags___name__-details"', $panel);
@@ -191,7 +191,7 @@ class FormPanelTest extends TestCase
 
     public function testThemeTabIsDisabledWithoutRenderingTrace()
     {
-        $panel = $this->renderPanel(static function () {});
+        $panel = $this->renderPanel(static function (): void {});
 
         $this->assertMatchesRegularExpression('{<div class="tab disabled">\s*<h3 class="tab-title">Theme</h3>}', $panel);
     }

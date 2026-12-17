@@ -16,7 +16,7 @@ use Symfony\Component\KeyManagement\Command\EncryptCommand;
 use Symfony\Component\KeyManagement\Command\GenerateDataKeyCommand;
 use Symfony\Component\KeyManagement\Command\RewrapDataKeysCommand;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('console.command.key_management_encrypt', EncryptCommand::class)
             ->args([

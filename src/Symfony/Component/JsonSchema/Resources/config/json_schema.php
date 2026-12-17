@@ -18,7 +18,7 @@ use Symfony\Component\JsonSchema\PropertySchemaEnricher\ValidatorPropertySchemaE
 use Symfony\Component\JsonSchema\SchemaGenerator;
 use Symfony\Component\JsonSchema\SchemaGeneratorInterface;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('json_schema.generator', SchemaGenerator::class)
             ->args([

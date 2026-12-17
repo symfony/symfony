@@ -177,7 +177,7 @@ class SyncTransportFactoryTest extends TestCase
     {
         $events = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(SyncMessageRetryingEvent::class, static function (SyncMessageRetryingEvent $event) use (&$events) { $events[] = $event; });
+        $dispatcher->addListener(SyncMessageRetryingEvent::class, static function (SyncMessageRetryingEvent $event) use (&$events): void { $events[] = $event; });
         $transport = $this->createFactory(eventDispatcher: $dispatcher)->createTransport('sync://?retry=true', ['transport_name' => 'foo'], $this->createStub(SerializerInterface::class));
 
         $transport->send(new Envelope(new DummyMessage('Hey')));
@@ -198,7 +198,7 @@ class SyncTransportFactoryTest extends TestCase
 
     private function createFactory(?InMemoryTransport $failureTransport = null, int $failures = 1, ?EventDispatcherInterface $eventDispatcher = null): SyncTransportFactory
     {
-        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [function () use ($failures) {
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [function () use ($failures): void {
             if ($failures >= ++$this->calls) {
                 throw new \RuntimeException('Attempt '.$this->calls);
             }

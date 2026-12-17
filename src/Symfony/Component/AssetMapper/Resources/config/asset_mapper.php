@@ -45,7 +45,7 @@ use Symfony\Component\Filesystem\Path;
 use Symfony\Component\WebLink\GenericLinkProvider;
 use Symfony\Component\WebLink\Link;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('asset_mapper', AssetMapper::class)
             ->args([

@@ -366,7 +366,7 @@ class SignatureHasherTest extends TestCase
         $hash = null;
 
         // the same hash is verified a second time while the first verification reads the usage counter
-        $cache = new ConcurrentUsageCache(new ArrayAdapter(), static function () use (&$hasher, &$hash, $user, $expires) {
+        $cache = new ConcurrentUsageCache(new ArrayAdapter(), static function () use (&$hasher, &$hash, $user, $expires): void {
             $hasher->verifySignatureHash($user, $expires, $hash);
         });
         $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', new ExpiredSignatureStorage($cache, 360), 1);

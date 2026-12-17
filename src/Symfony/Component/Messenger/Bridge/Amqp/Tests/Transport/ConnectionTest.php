@@ -348,7 +348,7 @@ class ConnectionTest extends TestCase
         $received = false;
         $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () use (&$received) { $received = true; });
+        pcntl_signal(\SIGUSR1, static function () use (&$received): void { $received = true; });
 
         try {
             $factory = new TestAmqpFactory(
@@ -396,7 +396,7 @@ class ConnectionTest extends TestCase
         $amqpEnvelope = $this->createStub(\AMQPEnvelope::class);
         $consumed = [];
         $amqpQueue->expects($this->exactly(2))->method('consume')
-            ->willReturnCallback(static function (?callable $callback, int $flags) use ($amqpEnvelope, $amqpQueue, &$consumed) {
+            ->willReturnCallback(static function (?callable $callback, int $flags) use ($amqpEnvelope, $amqpQueue, &$consumed): void {
                 $consumed[] = $flags;
 
                 if (null !== $callback) {
@@ -467,7 +467,7 @@ class ConnectionTest extends TestCase
     {
         $amqpConnection = $this->createStub(\AMQPConnection::class);
         foreach (['connect', 'pconnect', 'disconnect', 'pdisconnect'] as $method) {
-            $amqpConnection->method($method)->willReturnCallback(static function () use (&$calls, $method) {
+            $amqpConnection->method($method)->willReturnCallback(static function () use (&$calls, $method): void {
                 $calls[] = $method;
             });
         }
@@ -546,7 +546,7 @@ class ConnectionTest extends TestCase
         $amqpExchange->expects($this->once())->method('publish')->with('body', 'routing_key', \AMQP_NOPARAM, ['headers' => [], 'delivery_mode' => 2, 'timestamp' => time()]);
         $amqpQueue0->expects($this->once())->method('declareQueue');
         $amqpQueue0->expects($this->exactly(2))->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key0', []],
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key1', []],
@@ -558,7 +558,7 @@ class ConnectionTest extends TestCase
         ;
         $amqpQueue1->expects($this->once())->method('declareQueue');
         $amqpQueue1->expects($this->exactly(2))->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key2', []],
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key3', []],
@@ -600,7 +600,7 @@ class ConnectionTest extends TestCase
         $amqpExchange->expects($this->once())->method('publish')->with('body', 'routing_key', \AMQP_NOPARAM, ['headers' => [], 'delivery_mode' => 2, 'timestamp' => time()]);
         $amqpQueue0->expects($this->once())->method('declareQueue');
         $amqpQueue0->expects($this->exactly(2))->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key0', []],
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key1', []],
@@ -612,7 +612,7 @@ class ConnectionTest extends TestCase
         ;
         $amqpQueue1->expects($this->once())->method('declareQueue');
         $amqpQueue1->expects($this->exactly(2))->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key2', []],
                     [self::DEFAULT_EXCHANGE_NAME, 'binding_key3', []],
@@ -671,7 +671,7 @@ class ConnectionTest extends TestCase
 
         $amqpQueue->expects($this->once())->method('declareQueue');
         $amqpQueue->expects($this->exactly(5))->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     ['exchange0', null, []],
                     ['exchange1', null, []],
@@ -722,7 +722,7 @@ class ConnectionTest extends TestCase
 
         $amqpExchange->expects($this->once())->method('declareExchange');
         $amqpExchange->expects($this->exactly(4))->method('bind')
-            ->willReturnCallback(function (...$args) {
+            ->willReturnCallback(function (...$args): void {
                 static $series = [
                     ['exchange0', 'binding_key0', ['x-match' => 'all']],
                     ['exchange0', 'binding_key1', ['x-match' => 'all']],
@@ -1478,7 +1478,7 @@ class ConnectionTest extends TestCase
         );
 
         $published = [];
-        $amqpExchange->expects($this->exactly(5))->method('publish')->willReturnCallback(static function (string $body) use (&$published) {
+        $amqpExchange->expects($this->exactly(5))->method('publish')->willReturnCallback(static function (string $body) use (&$published): void {
             $published[] = $body;
         });
 
@@ -1514,7 +1514,7 @@ class ConnectionTest extends TestCase
             $amqpExchange = $this->createMock(\AMQPExchange::class)
         );
 
-        $amqpExchange->expects($this->exactly(2))->method('publish')->willReturnCallback(static function (string $body) {
+        $amqpExchange->expects($this->exactly(2))->method('publish')->willReturnCallback(static function (string $body): void {
             if ('b' === $body) {
                 throw new \AMQPChannelException('Could not publish.');
             }
@@ -1673,7 +1673,7 @@ class ConnectionTest extends TestCase
         $amqpConnection = $this->createMock(\AMQPConnection::class);
         $amqpConnection->expects($this->never())->method('disconnect');
         $amqpConnection->expects($this->never())->method('pdisconnect');
-        $amqpConnection->method('connect')->willReturnCallback(static function () use (&$connected) {
+        $amqpConnection->method('connect')->willReturnCallback(static function () use (&$connected): void {
             $connected = true;
         });
 
@@ -1723,10 +1723,10 @@ class ConnectionTest extends TestCase
 
         $connected = true;
 
-        $amqpConnection->expects($this->once())->method('disconnect')->willReturnCallback(static function () use (&$connected) {
+        $amqpConnection->expects($this->once())->method('disconnect')->willReturnCallback(static function () use (&$connected): void {
             $connected = false;
         });
-        $amqpConnection->method('connect')->willReturnCallback(static function () use (&$connected) {
+        $amqpConnection->method('connect')->willReturnCallback(static function () use (&$connected): void {
             $connected = true;
         });
 
@@ -1811,7 +1811,7 @@ class ConnectionTest extends TestCase
         $publishChannel->expects($this->once())->method('waitForConfirm')->with(0.5);
 
         $amqpQueue->method('getName')->willReturn('messages');
-        $amqpQueue->method('consume')->willReturnCallback(static function (?callable $callback) use ($amqpQueue) {
+        $amqpQueue->method('consume')->willReturnCallback(static function (?callable $callback) use ($amqpQueue): void {
             if ($callback) {
                 $callback(new \AMQPEnvelope(), $amqpQueue);
             }
@@ -1922,10 +1922,10 @@ class ConnectionTest extends TestCase
         $callbacks = [];
         $amqpChannel = $this->createMock(\AMQPChannel::class);
         $amqpChannel->method('isConnected')->willReturnOnConsecutiveCalls(...$connected);
-        $amqpChannel->method('setConfirmCallback')->willReturnCallback(static function (callable $ack, callable $nack) use (&$callbacks) {
+        $amqpChannel->method('setConfirmCallback')->willReturnCallback(static function (callable $ack, callable $nack) use (&$callbacks): void {
             $callbacks = ['ack' => $ack, 'nack' => $nack];
         });
-        $amqpChannel->expects($this->exactly(\count($confirms)))->method('waitForConfirm')->with(0.5)->willReturnCallback(static function () use (&$callbacks, &$confirms) {
+        $amqpChannel->expects($this->exactly(\count($confirms)))->method('waitForConfirm')->with(0.5)->willReturnCallback(static function () use (&$callbacks, &$confirms): void {
             foreach (array_shift($confirms) as [$method, $seqNo]) {
                 if (false === $callbacks[$method]($seqNo, false, false)) {
                     return;
@@ -1945,10 +1945,10 @@ class ConnectionTest extends TestCase
         $callbacks = [];
         $amqpChannel = $this->createMock(\AMQPChannel::class);
         $amqpChannel->method('isConnected')->willReturn(true);
-        $amqpChannel->method('setConfirmCallback')->willReturnCallback(static function (?callable $ack, ?callable $nack) use (&$callbacks) {
+        $amqpChannel->method('setConfirmCallback')->willReturnCallback(static function (?callable $ack, ?callable $nack) use (&$callbacks): void {
             $callbacks = ['ack' => $ack, 'nack' => $nack];
         });
-        $amqpChannel->expects($this->exactly(\count($waits)))->method('waitForConfirm')->with(0.5)->willReturnCallback(static function () use (&$waits, &$callbacks) {
+        $amqpChannel->expects($this->exactly(\count($waits)))->method('waitForConfirm')->with(0.5)->willReturnCallback(static function () use (&$waits, &$callbacks): void {
             foreach (array_shift($waits) as $confirm) {
                 if ($confirm instanceof \Throwable) {
                     throw $confirm;

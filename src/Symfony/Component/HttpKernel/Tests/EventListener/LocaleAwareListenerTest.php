@@ -253,7 +253,7 @@ class LocaleAwareListenerTest extends TestCase
 
         $service = $this->createLocaleAwareService();
         $kernel = $this->createHttpKernel($service, static function () use ($service, &$localeDuringCallback) {
-            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback): void {
                 $localeDuringCallback = $service->getLocale();
             });
         });
@@ -276,7 +276,7 @@ class LocaleAwareListenerTest extends TestCase
         $kernel = $this->createHttpKernel($service, static function () use ($service, &$localeDuringCallback) {
             $service->setLocale('de');
 
-            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback): void {
                 $localeDuringCallback = $service->getLocale();
             });
         });
@@ -297,7 +297,7 @@ class LocaleAwareListenerTest extends TestCase
 
         $service = $this->createLocaleAwareService();
         $kernel = $this->createHttpKernel($service, static function () use ($service, &$localeDuringCallback) {
-            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback): void {
                 $localeDuringCallback = $service->getLocale();
 
                 throw new \RuntimeException('Streaming failed.');
@@ -323,7 +323,7 @@ class LocaleAwareListenerTest extends TestCase
 
         $service = $this->createLocaleAwareService();
         $kernel = $this->createHttpKernel($service, static function (Request $request) use ($service, &$localeDuringCallback) {
-            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback): void {
                 $localeDuringCallback = $service->getLocale();
             });
         });
@@ -358,7 +358,7 @@ class LocaleAwareListenerTest extends TestCase
                 return new Response();
             }
 
-            return new StreamedResponse(function () use ($service, &$locales, &$kernel) {
+            return new StreamedResponse(function () use ($service, &$locales, &$kernel): void {
                 $locales[] = $service->getLocale();
                 $kernel->handle($this->createRequest('de'), HttpKernelInterface::SUB_REQUEST);
                 $locales[] = $service->getLocale();

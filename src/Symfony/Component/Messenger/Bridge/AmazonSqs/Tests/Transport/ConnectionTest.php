@@ -1010,7 +1010,7 @@ class ConnectionTest extends TestCase
         $received = false;
         $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () use (&$received) { $received = true; });
+        pcntl_signal(\SIGUSR1, static function () use (&$received): void { $received = true; });
 
         try {
             $responses = [$this->getMockedQueueUrlResponse(), $this->getMockedReceiveMessageResponse()];
@@ -1043,7 +1043,7 @@ class ConnectionTest extends TestCase
         $receivedWhileSending = null;
         $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () use (&$received) { $received = true; });
+        pcntl_signal(\SIGUSR1, static function () use (&$received): void { $received = true; });
 
         try {
             // async-aws sends the request when its result is resolved or freed, not when the client returns it

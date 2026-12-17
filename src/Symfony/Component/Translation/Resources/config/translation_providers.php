@@ -22,7 +22,7 @@ use Symfony\Component\Translation\Provider\TranslationProviderCollection;
 use Symfony\Component\Translation\Provider\TranslationProviderCollectionFactory;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('translation.provider_collection', TranslationProviderCollection::class)
             ->factory([service('translation.provider_collection_factory'), 'fromConfig'])

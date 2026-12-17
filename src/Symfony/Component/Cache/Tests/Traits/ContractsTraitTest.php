@@ -30,7 +30,7 @@ class ContractsTraitTest extends TestCase
         $this->saveWrapped($pool, 'cached', time() + 1000, ['bar' => 'bar']);
         $expectedMetadata = $pool->getItem('foo')->getMetadata();
 
-        $this->assertSame('cached', $pool->get('foo', function () {
+        $this->assertSame('cached', $pool->get('foo', function (): void {
             $this->fail('Callback should not be called on a hit');
         }, null, $metadata));
         $this->assertSame($expectedMetadata, $metadata);
@@ -52,7 +52,7 @@ class ContractsTraitTest extends TestCase
         $pool->setLogger($logger);
         $this->saveWrapped($pool, 'stale', time() + 1000);
 
-        $this->assertSame('stale', $pool->get('foo', function () {
+        $this->assertSame('stale', $pool->get('foo', function (): void {
             $this->fail('Callback should not be called when the item is far from its expiration');
         }));
         $this->assertSame([], $logger->messages);

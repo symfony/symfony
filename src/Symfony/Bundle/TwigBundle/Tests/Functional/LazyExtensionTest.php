@@ -87,7 +87,7 @@ class LazyExtensionKernel extends Kernel
 
     public function registerContainerConfiguration(LoaderInterface $loader): void
     {
-        $loader->load(static function (ContainerBuilder $container) {
+        $loader->load(static function (ContainerBuilder $container): void {
             $container->setParameter('kernel.secret', 'secret');
             $container->register(ExtensionDependency::class, ExtensionDependency::class);
             $container->register(ExtensionWithDependency::class, ExtensionWithDependency::class)

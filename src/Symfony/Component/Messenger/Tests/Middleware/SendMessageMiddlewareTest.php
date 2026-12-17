@@ -201,7 +201,7 @@ class SendMessageMiddlewareTest extends MiddlewareTestCase
         ];
         $dispatcher->expects($this->exactly(2))
             ->method('dispatch')
-            ->willReturnCallback(function (object $event) use (&$expectedEvents) {
+            ->willReturnCallback(function (object $event) use (&$expectedEvents): void {
                 $expectedEvent = array_shift($expectedEvents);
 
                 $this->assertEquals($expectedEvent, $event);
@@ -221,7 +221,7 @@ class SendMessageMiddlewareTest extends MiddlewareTestCase
         $outbox->expects($this->never())->method('send');
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(SendMessageToTransportsEvent::class, static function (SendMessageToTransportsEvent $event) {
+        $dispatcher->addListener(SendMessageToTransportsEvent::class, static function (SendMessageToTransportsEvent $event): void {
             $event->setEnvelope($event->getEnvelope()->withoutAll(OutboxStamp::class));
         });
 
@@ -366,7 +366,7 @@ class SendMessageMiddlewareTest extends MiddlewareTestCase
         ];
         $dispatcher->expects($this->exactly(2))
             ->method('dispatch')
-            ->willReturnCallback(function (object $event) use (&$expectedEvents) {
+            ->willReturnCallback(function (object $event) use (&$expectedEvents): void {
                 $expectedEvent = array_shift($expectedEvents);
 
                 $this->assertEquals($expectedEvent, $event);
@@ -419,7 +419,7 @@ class SendMessageMiddlewareTest extends MiddlewareTestCase
         ];
         $dispatcher->expects($this->exactly(2))
             ->method('dispatch')
-            ->willReturnCallback(function (object $event) use (&$expectedEvents) {
+            ->willReturnCallback(function (object $event) use (&$expectedEvents): void {
                 $expectedEvent = array_shift($expectedEvents);
 
                 $this->assertEquals($expectedEvent, $event);

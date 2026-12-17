@@ -125,7 +125,7 @@ class KernelTest extends TestCase
         $this->assertFileExists($containerDir);
         $this->assertFileDoesNotExist($containerDir.'.legacy');
 
-        $kernel = new CustomProjectDirKernel(static function ($container) { $container->register('foo', 'stdClass')->setPublic(true); });
+        $kernel = new CustomProjectDirKernel(static function ($container): void { $container->register('foo', 'stdClass')->setPublic(true); });
         $kernel->boot();
 
         $this->assertFileExists($containerDir);
@@ -207,7 +207,7 @@ class KernelTest extends TestCase
         $builds = [];
         $resourceId = uniqid();
         $createKernel = static function (string $name) use (&$builds, $resourceId, $rebuildsTheSameContainer) {
-            return new CustomProjectDirKernel(static function (ContainerBuilder $container) use (&$builds, $name, $resourceId, $rebuildsTheSameContainer) {
+            return new CustomProjectDirKernel(static function (ContainerBuilder $container) use (&$builds, $name, $resourceId, $rebuildsTheSameContainer): void {
                 $builds[] = $name;
                 if ($rebuildsTheSameContainer) {
                     ConcurrentlyRebuiltResource::$stale = false;
@@ -218,7 +218,7 @@ class KernelTest extends TestCase
             });
         };
         $cachePath = self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php';
-        $rebuildConcurrentlyOneSecondLater = static function () use ($createKernel, $cachePath) {
+        $rebuildConcurrentlyOneSecondLater = static function () use ($createKernel, $cachePath): void {
             // the meta file is backdated by the duration of the build, start from the stale timestamp to always end up with a different one
             $staleMetaMtime = filemtime($cachePath.'.meta');
             $createKernel('concurrent')->boot();
@@ -354,15 +354,15 @@ class KernelTest extends TestCase
     {
         $calls = [];
         $bundle = $this->createStub(Bundle::class);
-        $bundle->method('boot')->willReturnCallback(static function () use (&$calls) {
+        $bundle->method('boot')->willReturnCallback(static function () use (&$calls): void {
             $calls[] = 'bundle';
         });
         $kernel = new KernelForTest('test', false, true, [$bundle]);
 
-        $kernel->bootWithContainerConfigurator(static function (ContainerInterface $container) use ($kernel, &$calls) {
+        $kernel->bootWithContainerConfigurator(static function (ContainerInterface $container) use ($kernel, &$calls): void {
             $calls[] = $container === $kernel->getContainer() ? 'configurator' : 'another container';
         });
-        $kernel->bootWithContainerConfigurator(static function () use (&$calls) {
+        $kernel->bootWithContainerConfigurator(static function () use (&$calls): void {
             $calls[] = 'already booted';
         });
         $kernel->shutdown();
@@ -388,7 +388,7 @@ class KernelTest extends TestCase
         $bundle = $this->createMock(Bundle::class);
         $bundle->expects($this->exactly(2))
             ->method('setContainer')
-            ->willReturnCallback(function ($container) {
+            ->willReturnCallback(function ($container): void {
                 if (null !== $container) {
                     $this->assertInstanceOf(ContainerInterface::class, $container);
                 }
@@ -607,7 +607,7 @@ class KernelTest extends TestCase
         $this->assertFileExists($containerFile);
         unlink(self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php.meta');
 
-        $kernel = new CustomProjectDirKernel(static function ($container) { $container->register('foo', 'stdClass')->setPublic(true); });
+        $kernel = new CustomProjectDirKernel(static function ($container): void { $container->register('foo', 'stdClass')->setPublic(true); });
         $kernel->boot();
 
         $this->assertNotInstanceOf($containerClass, $kernel->getContainer());
@@ -690,7 +690,7 @@ class KernelTest extends TestCase
             ->expects($this->exactly(2))
             ->method('handle');
 
-        $kernel = new CustomProjectDirKernel(static function ($container) {
+        $kernel = new CustomProjectDirKernel(static function ($container): void {
             $container->addCompilerPass(new ResettableServicePass());
             $container->register('one', ResettableService::class)
                 ->setPublic(true)
@@ -718,7 +718,7 @@ class KernelTest extends TestCase
         ResettableService::$counter = 0;
         $fragmentKernel = new FragmentHandlingKernel();
 
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->addCompilerPass(new ResettableServicePass());
             $container->register('kernel', CustomProjectDirKernel::class)
                 ->setSynthetic(true)
@@ -748,7 +748,7 @@ class KernelTest extends TestCase
 
     public function testHttpCacheHandlesRequestsAfterKernelBoot()
     {
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->register('http_cache', RecordingHttpCache::class)
                 ->setPublic(true);
         }, new ThrowingHttpKernel(), 'http_cache_worker');
@@ -773,7 +773,7 @@ class KernelTest extends TestCase
     {
         $httpKernel = new RoutingTerminableHttpKernel();
 
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->register('kernel', CustomProjectDirKernel::class)
                 ->setSynthetic(true)
                 ->setPublic(true);
@@ -799,7 +799,7 @@ class KernelTest extends TestCase
     {
         $httpKernel = new RoutingTerminableHttpKernel();
 
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->register('http_cache', RecordingHttpCache::class)
                 ->setPublic(true);
         }, $httpKernel, 'http_cache_not_terminable');
@@ -849,7 +849,7 @@ class KernelTest extends TestCase
 
     public function testTrustedParameters()
     {
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->setParameter('kernel.trusted_hosts', '^a{2,3}.com$, ^b{2,}.com$');
             $container->setParameter('kernel.trusted_proxies', 'a,b');
             $container->setParameter('kernel.trusted_headers', 'x-forwarded-for');
@@ -911,7 +911,7 @@ class KernelTest extends TestCase
 
         $_SERVER['SOURCE_DATE_EPOCH'] = $sourceDateEpoch;
 
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) use ($kernelBuildTime) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) use ($kernelBuildTime): void {
             $container->setParameter('kernel.container_build_time', $kernelBuildTime);
         });
         $kernel->boot();
@@ -974,7 +974,7 @@ class KernelTest extends TestCase
 
             return new Response();
         });
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->setParameter('kernel.trusted_proxies', '192.0.2.1,REMOTE_ADDR');
             $container->setParameter('kernel.trusted_headers', 'x-forwarded-for,x-forwarded-proto');
         }, $httpKernel);
@@ -1012,7 +1012,7 @@ class KernelTest extends TestCase
 
             return new Response();
         });
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->setParameter('kernel.trusted_proxies', 'REMOTE_ADDR');
             $container->setParameter('kernel.trusted_headers', 'x-forwarded-for');
         }, $httpKernel);
@@ -1035,7 +1035,7 @@ class KernelTest extends TestCase
     {
         $httpKernel = $this->createStub(HttpKernelInterface::class);
         $httpKernel->method('handle')->willReturn(new Response());
-        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container): void {
             $container->setParameter('kernel.trusted_proxies', 'REMOTE_ADDR');
             $container->setParameter('kernel.trusted_headers', 'x-forwarded-for');
         }, $httpKernel);

@@ -125,7 +125,7 @@ class WorkflowTest extends TestCase
         $definition = $this->createComplexWorkflowDefinition();
         $subject = new Subject();
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener('workflow.workflow_name.guard.t1', static function (GuardEvent $event) {
+        $eventDispatcher->addListener('workflow.workflow_name.guard.t1', static function (GuardEvent $event): void {
             $event->setBlocked(true);
         });
         $workflow = new Workflow($definition, new MethodMarkingStore(), $eventDispatcher, 'workflow_name');
@@ -145,10 +145,10 @@ class WorkflowTest extends TestCase
         $workflow->apply($subject, 't1');
         $workflow->apply($subject, 't2');
 
-        $eventDispatcher->addListener('workflow.workflow_name.guard.t3', static function () use (&$dispatchedEvents) {
+        $eventDispatcher->addListener('workflow.workflow_name.guard.t3', static function () use (&$dispatchedEvents): void {
             $dispatchedEvents[] = 'workflow_name.guard.t3';
         });
-        $eventDispatcher->addListener('workflow.workflow_name.guard.t4', static function () use (&$dispatchedEvents) {
+        $eventDispatcher->addListener('workflow.workflow_name.guard.t4', static function () use (&$dispatchedEvents): void {
             $dispatchedEvents[] = 'workflow_name.guard.t4';
         });
 
@@ -229,17 +229,17 @@ class WorkflowTest extends TestCase
         $dispatcher = new EventDispatcher();
         $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher);
 
-        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event) {
+        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event): void {
             $event->addTransitionBlocker(new TransitionBlocker('Transition blocker 1', 'blocker_1'));
             $event->addTransitionBlocker(new TransitionBlocker('Transition blocker 2', 'blocker_2'));
         });
-        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event) {
+        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event): void {
             $event->addTransitionBlocker(new TransitionBlocker('Transition blocker 3', 'blocker_3'));
         });
-        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event) {
+        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event): void {
             $event->setBlocked(true);
         });
-        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event) {
+        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event): void {
             $event->setBlocked(true, 'You should not pass !!');
         });
 
@@ -619,7 +619,7 @@ class WorkflowTest extends TestCase
         $definition = $this->createComplexWorkflowDefinition();
         $subject = new Subject();
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener('workflow.transition', static function (TransitionEvent $event) {
+        $eventDispatcher->addListener('workflow.transition', static function (TransitionEvent $event): void {
             $event->setContext(array_merge($event->getContext(), ['user' => 'admin']));
         });
         $workflow = new Workflow($definition, new MethodMarkingStore(), $eventDispatcher);
@@ -637,7 +637,7 @@ class WorkflowTest extends TestCase
         $name = 'workflow_name';
         $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher, $name);
 
-        $assertWorkflowName = function (Event $event) use ($name) {
+        $assertWorkflowName = function (Event $event) use ($name): void {
             $this->assertEquals($name, $event->getWorkflowName());
         };
 
@@ -666,7 +666,7 @@ class WorkflowTest extends TestCase
         $context = ['context'];
         $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher, $name);
 
-        $assertWorkflowContext = function (Event $event) use ($context) {
+        $assertWorkflowContext = function (Event $event) use ($context): void {
             $this->assertEquals($context, $event->getContext());
         };
 
@@ -696,7 +696,7 @@ class WorkflowTest extends TestCase
 
         $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher);
 
-        $dispatcher->addListener('workflow.transition', static function (TransitionEvent $event) {
+        $dispatcher->addListener('workflow.transition', static function (TransitionEvent $event): void {
             $event->setContext(['foo' => 'bar']);
         });
 
@@ -715,7 +715,7 @@ class WorkflowTest extends TestCase
         $context = Workflow::DEFAULT_INITIAL_CONTEXT;
         $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher, $name);
 
-        $assertWorkflowContext = function (Event $event) use ($context) {
+        $assertWorkflowContext = function (Event $event) use ($context): void {
             $this->assertEquals($context, $event->getContext());
         };
 
@@ -755,7 +755,7 @@ class WorkflowTest extends TestCase
         $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher, $name);
 
         $calls = [];
-        $listener = static function (Event $event) use (&$calls) {
+        $listener = static function (Event $event) use (&$calls): void {
             $calls[] = $event;
         };
         $dispatcher->addListener("workflow.$name.entered.A", $listener);
@@ -779,10 +779,10 @@ class WorkflowTest extends TestCase
 
         $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher, 'test');
 
-        $assertInitialState = function (Event $event) {
+        $assertInitialState = function (Event $event): void {
             $this->assertEquals(new Marking(['a' => 1, 'b' => 1, 'c' => 1]), $event->getMarking());
         };
-        $assertTransitionState = function (Event $event) {
+        $assertTransitionState = function (Event $event): void {
             $this->assertEquals(new Marking([]), $event->getMarking());
         };
 
@@ -808,7 +808,7 @@ class WorkflowTest extends TestCase
         $definition = $this->createComplexWorkflowDefinition();
         $subject = new Subject();
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener('workflow.workflow_name.guard.t1', static function (GuardEvent $event) {
+        $eventDispatcher->addListener('workflow.workflow_name.guard.t1', static function (GuardEvent $event): void {
             $event->setBlocked(true);
         });
         $workflow = new Workflow($definition, new MethodMarkingStore(), $eventDispatcher, 'workflow_name');
@@ -851,7 +851,7 @@ class WorkflowTest extends TestCase
         $subject = new Subject(['draft' => 1, 'review' => 1, 'approved' => 1]);
         $guarded = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkflowEvents::GUARD, static function (GuardEvent $event) use (&$guarded, $blocked) {
+        $dispatcher->addListener(WorkflowEvents::GUARD, static function (GuardEvent $event) use (&$guarded, $blocked): void {
             $guarded[] = $event->getTransition();
             if ($blocked === $event->getTransition()) {
                 $event->setBlocked(true, 'Review required.');

@@ -35,7 +35,7 @@ class RemoveMissingDependenciesPassTest extends TestCase
 
     public function testTheDeduplicationServicesAreKeptWithALockFactory()
     {
-        $container = $this->process(static function (ContainerBuilder $container) {
+        $container = $this->process(static function (ContainerBuilder $container): void {
             $container->register('my_lock_factory');
             $container->setAlias('lock.factory', 'my_lock_factory');
         });
@@ -55,7 +55,7 @@ class RemoveMissingDependenciesPassTest extends TestCase
 
     public function testTheTraceableMiddlewareIsKeptWithAStopwatch()
     {
-        $container = $this->process(static function (ContainerBuilder $container) {
+        $container = $this->process(static function (ContainerBuilder $container): void {
             $container->register('debug.stopwatch', \stdClass::class);
         }, debug: true);
 
@@ -69,7 +69,7 @@ class RemoveMissingDependenciesPassTest extends TestCase
     {
         $this->assertFalse($this->process(debug: $debug)->hasDefinition('data_collector.messenger'));
 
-        $container = $this->process(static function (ContainerBuilder $container) {
+        $container = $this->process(static function (ContainerBuilder $container): void {
             $container->register('profiler', \stdClass::class);
         }, debug: $debug);
 
@@ -83,7 +83,7 @@ class RemoveMissingDependenciesPassTest extends TestCase
         $this->assertFalse($container->hasDefinition('messenger.listener.stop_worker_on_restart_signal_listener'));
         $this->assertFalse($container->hasDefinition('console.command.messenger_stop_workers'));
 
-        $container = $this->process(static function (ContainerBuilder $container) {
+        $container = $this->process(static function (ContainerBuilder $container): void {
             $container->register('cache.app', \stdClass::class);
             $container->register('cache.messenger.restart_workers_signal', \stdClass::class);
         });
@@ -97,7 +97,7 @@ class RemoveMissingDependenciesPassTest extends TestCase
         $container = $this->process();
         $this->assertTrue($container->hasDefinition('messenger.listener.reset_services'));
 
-        $container = $this->process(static function (ContainerBuilder $container) {
+        $container = $this->process(static function (ContainerBuilder $container): void {
             $container->removeDefinition('console.command.messenger_consume_messages');
         });
 

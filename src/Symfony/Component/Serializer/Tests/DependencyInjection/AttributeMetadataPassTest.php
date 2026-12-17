@@ -313,12 +313,12 @@ class AttributeMetadataPassTest extends TestCase
         $container->register('serializer.mapping.attribute_loader', AttributeLoader::class)
             ->setArguments([false, []]);
 
-        $configurator = static function (ChildDefinition $definition, object $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty $reflector) {
+        $configurator = static function (ChildDefinition $definition, object $attribute, \ReflectionClass|\ReflectionMethod|\ReflectionProperty $reflector): void {
             $definition->addTag('serializer.attribute_metadata');
         };
         $container->registerAttributeForAutoconfiguration(Groups::class, $configurator);
         $container->registerAttributeForAutoconfiguration(SerializedName::class, $configurator);
-        $container->registerAttributeForAutoconfiguration(DiscriminatorMapType::class, static function (ChildDefinition $definition, DiscriminatorMapType $attribute) {
+        $container->registerAttributeForAutoconfiguration(DiscriminatorMapType::class, static function (ChildDefinition $definition, DiscriminatorMapType $attribute): void {
             $definition->addTag('serializer.attribute_metadata', ['for' => $attribute->class, 'type' => $attribute->type, 'discriminator_map_type' => true]);
         });
 

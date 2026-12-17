@@ -47,7 +47,7 @@ use Symfony\Component\Yaml\Schema\FileHeaderSchemaResolver;
 use Symfony\Component\Yaml\Schema\SchemaValidator;
 use Symfony\WebpackEncoreBundle\Asset\EntrypointLookupInterface;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('console.suggest_missing_package_subscriber', SuggestMissingPackageSubscriber::class)
             ->tag('kernel.event_subscriber')

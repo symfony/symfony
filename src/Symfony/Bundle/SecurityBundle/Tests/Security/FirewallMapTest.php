@@ -63,7 +63,7 @@ class FirewallMapTest extends TestCase
         $request = new Request(attributes: ['_firewall' => 'main']);
 
         $firewallConfig = new FirewallConfig('main', 'user_checker');
-        $listener = static function () {};
+        $listener = static function (): void {};
         $exceptionListener = $this->createStub(ExceptionListener::class);
         $logoutListener = $this->createStub(LogoutListener::class);
         $firewallContext = new FirewallContext([$listener], $exceptionListener, $logoutListener, $firewallConfig);
@@ -108,7 +108,7 @@ class FirewallMapTest extends TestCase
     public function testGetListeners(Request $request, bool $expectedState)
     {
         $firewallConfig = new FirewallConfig('main', 'user_checker', null, true, true);
-        $listener = static function () {};
+        $listener = static function (): void {};
         $exceptionListener = $this->createStub(ExceptionListener::class);
         $logoutListener = $this->createStub(LogoutListener::class);
         $firewallContext = new FirewallContext([$listener], $exceptionListener, $logoutListener, $firewallConfig);

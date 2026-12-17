@@ -84,10 +84,10 @@ abstract class AdapterTestCase extends CachePoolTest
         $this->assertSame($value, $item->get());
 
         $isHit = true;
-        $this->assertSame($value, $cache->get('foo', static function (CacheItem $item) use (&$isHit) { $isHit = false; }, 0));
+        $this->assertSame($value, $cache->get('foo', static function (CacheItem $item) use (&$isHit): void { $isHit = false; }, 0));
         $this->assertTrue($isHit);
 
-        $this->assertNull($cache->get('foo', function (CacheItem $item) use (&$isHit, $value) {
+        $this->assertNull($cache->get('foo', function (CacheItem $item) use (&$isHit, $value): void {
             $isHit = false;
             $this->assertTrue($item->isHit());
             $this->assertSame($value, $item->get());
@@ -149,7 +149,7 @@ abstract class AdapterTestCase extends CachePoolTest
         $v2 = $cache->get('some-key', static fn () => 2);
         $this->assertSame($v2, 2, 'First value was cached and should not have been');
 
-        $v3 = $cache->get('some-key', function () {
+        $v3 = $cache->get('some-key', function (): void {
             $this->fail('Value should have come from cache');
         });
         $this->assertSame($v3, 2);
@@ -274,7 +274,7 @@ abstract class AdapterTestCase extends CachePoolTest
         /** @var PruneableInterface|CacheItemPoolInterface $cache */
         $cache = $this->createCachePool();
 
-        $doSet = static function ($name, $value, ?\DateInterval $expiresAfter = null) use ($cache) {
+        $doSet = static function ($name, $value, ?\DateInterval $expiresAfter = null) use ($cache): void {
             $item = $cache->getItem($name);
             $item->set($value);
 

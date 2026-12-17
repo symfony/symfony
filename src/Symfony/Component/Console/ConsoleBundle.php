@@ -57,7 +57,7 @@ class ConsoleBundle extends AbstractBundle
             ->addTag('console.command.service_arguments');
         $container->registerForAutoconfiguration(ValueResolverInterface::class)
             ->addTag('console.argument_value_resolver');
-        $container->registerAttributeForAutoconfiguration(AsCommand::class, static function (ChildDefinition $definition, AsCommand $attribute, \ReflectionClass|\ReflectionMethod $reflector) {
+        $container->registerAttributeForAutoconfiguration(AsCommand::class, static function (ChildDefinition $definition, AsCommand $attribute, \ReflectionClass|\ReflectionMethod $reflector): void {
             $tagAttributes = [
                 'command' => $attribute->name,
                 'description' => $attribute->description,

@@ -862,7 +862,7 @@ class OidcLoginAuthenticatorTest extends TestCase
     public function testAListenerCannotDefeatAReAuthentication()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) {
+        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event): void {
             $event->setParam('prompt', 'none');
             $event->removeParam('id_token_hint');
         });
@@ -876,7 +876,7 @@ class OidcLoginAuthenticatorTest extends TestCase
     public function testAListenerStillShapesAnOrdinaryAuthorizationRequest()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) {
+        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event): void {
             $event->setParam('prompt', 'consent');
         });
 
@@ -1145,11 +1145,11 @@ class OidcLoginAuthenticatorTest extends TestCase
     public function testStartDispatchesTheAuthorizationRequestEvent()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) {
+        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event): void {
             $event->removeParam('prompt');
             $event->setParam('ui_locales', 'es-ES');
         });
-        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) {
+        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event): void {
             $event->setParam('login_hint', 'user@example.com');
         });
 
@@ -1172,7 +1172,7 @@ class OidcLoginAuthenticatorTest extends TestCase
     public function testTheAuthorizationRequestEventParamsCanBeReplacedAtOnce()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) {
+        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event): void {
             $event->setParams(['login_hint' => 'user@example.com']);
         });
 
@@ -1193,7 +1193,7 @@ class OidcLoginAuthenticatorTest extends TestCase
     {
         $dispatched = null;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) use (&$dispatched) {
+        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) use (&$dispatched): void {
             $dispatched = $event;
         });
 
@@ -1212,7 +1212,7 @@ class OidcLoginAuthenticatorTest extends TestCase
     public function testTheAuthorizationRequestEventCannotSetTheManagedParams()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event) {
+        $dispatcher->addListener(OidcAuthorizationRequestEvent::class, static function (OidcAuthorizationRequestEvent $event): void {
             $event->setParam('state', 'fixed');
             $event->setParam('redirect_uri', 'https://attacker.example.com');
         });

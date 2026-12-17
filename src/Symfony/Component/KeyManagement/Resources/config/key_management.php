@@ -27,7 +27,7 @@ use Symfony\Component\KeyManagement\Local\SodiumKmsFactory;
 use Symfony\Component\KeyManagement\Serializer\EnvelopeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('key_management.factory', FactoryRegistry::class)
             ->args([tagged_iterator('key_management.factory')])

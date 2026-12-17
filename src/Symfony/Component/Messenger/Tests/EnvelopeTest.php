@@ -198,10 +198,10 @@ class EnvelopeTest extends TestCase
     public function testUnserializeRejectsReferences()
     {
         foreach ([
-            'stamps' => static function (Envelope $a, Envelope $b) { $b->stamps = &$a->stamps; },
-            'stamps of a class' => static function (Envelope $a, Envelope $b) { $b->stamps[DelayStamp::class] = &$a->stamps[DelayStamp::class]; },
-            'stamp' => static function (Envelope $a, Envelope $b) { $b->stamps[DelayStamp::class][0] = &$a->stamps[DelayStamp::class][0]; },
-            'message' => static function (Envelope $a, Envelope $b) { $b->message = &$a->message; },
+            'stamps' => static function (Envelope $a, Envelope $b): void { $b->stamps = &$a->stamps; },
+            'stamps of a class' => static function (Envelope $a, Envelope $b): void { $b->stamps[DelayStamp::class] = &$a->stamps[DelayStamp::class]; },
+            'stamp' => static function (Envelope $a, Envelope $b): void { $b->stamps[DelayStamp::class][0] = &$a->stamps[DelayStamp::class][0]; },
+            'message' => static function (Envelope $a, Envelope $b): void { $b->message = &$a->message; },
         ] as $shared => $bind) {
             $a = new Envelope(new DummyMessage('a'), [new DelayStamp(5)]);
             $b = new Envelope(new DummyMessage('b'), [new DelayStamp(5)]);

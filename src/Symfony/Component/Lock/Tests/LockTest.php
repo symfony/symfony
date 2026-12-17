@@ -88,7 +88,7 @@ class LockTest extends TestCase
 
         $store
             ->method('save')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): void {
                 if (1 === random_int(0, 1)) {
                     return;
                 }
@@ -632,7 +632,7 @@ class LockTest extends TestCase
 
         $store
             ->method('saveRead')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): void {
                 if (1 === random_int(0, 1)) {
                     return;
                 }
@@ -669,7 +669,7 @@ class LockTest extends TestCase
 
         $store
             ->method('save')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): void {
                 if (1 === random_int(0, 1)) {
                     return;
                 }

@@ -835,7 +835,7 @@ class FormDataCollectorTest extends TestCase
 
     private static function removeClosures(array $data): array
     {
-        array_walk_recursive($data, static function (&$value) {
+        array_walk_recursive($data, static function (&$value): void {
             if ($value instanceof \Closure) {
                 $value = '(closure)';
             }

@@ -39,9 +39,9 @@ class VirtualTerminalTest extends TestCase
         $received = [];
 
         $terminal->start(
-            static function (string $data) use (&$received) { $received[] = $data; },
-            static function () {},
-            static function () {},
+            static function (string $data) use (&$received): void { $received[] = $data; },
+            static function (): void {},
+            static function (): void {},
         );
 
         $terminal->simulateInput('abc');
@@ -57,9 +57,9 @@ class VirtualTerminalTest extends TestCase
         $received = [];
 
         $terminal->start(
-            static function (string $data) use (&$received) { $received[] = $data; },
-            static function () {},
-            static function () {},
+            static function (string $data) use (&$received): void { $received[] = $data; },
+            static function (): void {},
+            static function (): void {},
         );
 
         $terminal->simulateInput("\x1b[200~Hello World\x1b[201~");
@@ -75,17 +75,17 @@ class VirtualTerminalTest extends TestCase
         $terminal = new VirtualTerminal(eventDispatcher: $dispatcher);
         $events = [];
 
-        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events): void {
             $events[] = 'started';
         });
-        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events): void {
             $events[] = 'completed';
         });
 
         $terminal->start(
-            static function (string $data) {},
-            static function () {},
-            static function () {},
+            static function (string $data): void {},
+            static function (): void {},
+            static function (): void {},
         );
 
         $terminal->simulateInput("\x1b[200~partial");
@@ -100,9 +100,9 @@ class VirtualTerminalTest extends TestCase
         $received = [];
 
         $terminal->start(
-            static function (string $data) use (&$received) { $received[] = $data; },
-            static function () {},
-            static function () {},
+            static function (string $data) use (&$received): void { $received[] = $data; },
+            static function (): void {},
+            static function (): void {},
         );
 
         $terminal->simulateInput("a\x1b[200~pasted\x1b[201~b");
@@ -154,9 +154,9 @@ class VirtualTerminalTest extends TestCase
         $received = [];
 
         $terminal->start(
-            static function (string $data) use (&$received) { $received[] = $data; },
-            static function () {},
-            static function () {},
+            static function (string $data) use (&$received): void { $received[] = $data; },
+            static function (): void {},
+            static function (): void {},
         );
 
         $terminal->simulateInput("\x1b[200~line1\nline2\nline3\x1b[201~");

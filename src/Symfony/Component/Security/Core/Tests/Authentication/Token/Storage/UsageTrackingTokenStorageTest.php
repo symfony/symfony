@@ -78,7 +78,7 @@ class UsageTrackingTokenStorageTest extends TestCase
         $trackingStorage = new UsageTrackingTokenStorage($tokenStorage, $locator);
         $token = new NullToken();
 
-        $tokenStorage->setInitializer(static function () use ($tokenStorage, $trackingStorage, $token) {
+        $tokenStorage->setInitializer(static function () use ($tokenStorage, $trackingStorage, $token): void {
             $trackingStorage->enableUsageTracking();
             $tokenStorage->setToken($token);
         });

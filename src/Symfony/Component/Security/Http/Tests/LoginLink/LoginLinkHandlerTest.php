@@ -82,7 +82,7 @@ class LoginLinkHandlerTest extends TestCase
 
             $this->router->expects($this->exactly(2))
                 ->method('setContext')
-                ->willReturnCallback(function (RequestContext $context) use (&$series) {
+                ->willReturnCallback(function (RequestContext $context) use (&$series): void {
                     $expectedContext = array_shift($series);
 
                     if ($expectedContext instanceof Constraint) {

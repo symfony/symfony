@@ -29,7 +29,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = bin2hex($data);
         });
 
@@ -164,7 +164,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = bin2hex($data);
         });
 
@@ -204,11 +204,11 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastedContent = null;
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = $data;
         });
 
-        $buffer->onPaste(static function (string $content) use (&$pastedContent) {
+        $buffer->onPaste(static function (string $content) use (&$pastedContent): void {
             $pastedContent = $content;
         });
 
@@ -223,7 +223,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = bin2hex($data);
         });
 
@@ -241,7 +241,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = bin2hex($data);
         });
 
@@ -262,7 +262,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = bin2hex($data);
         });
 
@@ -279,7 +279,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = $data;
         });
 
@@ -295,7 +295,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         // Legacy Alt+], Alt+Shift+P and Alt+_ open an OSC, DCS or APC sequence that no terminator will ever close
         $buffer->process($altKey);
@@ -321,7 +321,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         $buffer->process("\x1b]a\x1b_b");
         $buffer->flushPending();
@@ -337,8 +337,8 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastes = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process($first);
         $buffer->flushPending();
@@ -368,7 +368,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         $buffer->process("\x1b[3$\x1b[3$");
         $buffer->process("\x1b[23$");
@@ -382,7 +382,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         $buffer->process("\x1b[1;5");
         $buffer->flushPending();
@@ -397,7 +397,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $pastes = [];
 
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~AA\x1b[20");
         $buffer->dropPending();
@@ -411,7 +411,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         $buffer->process("\x1b[");
         $buffer->flushPending();
@@ -425,7 +425,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         $buffer->process("a\xc3");
         $buffer->flushPending();
@@ -440,8 +440,8 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastes = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         // The held ESC is the start of the end marker, not an Alt key
         $buffer->process("\x1b[200~AA\x1b");
@@ -457,7 +457,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = $data;
         });
 
@@ -478,7 +478,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = bin2hex($data);
         });
 
@@ -507,7 +507,7 @@ class StdinBufferTest extends TestCase
         $pasteCount = 0;
         $pastedContent = null;
 
-        $buffer->onPaste(static function (string $content) use (&$pastedContent, &$pasteCount) {
+        $buffer->onPaste(static function (string $content) use (&$pastedContent, &$pasteCount): void {
             $pastedContent = $content;
             ++$pasteCount;
         });
@@ -533,13 +533,13 @@ class StdinBufferTest extends TestCase
         $events = [];
         $pastedContent = null;
 
-        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events): void {
             $events[] = 'started';
         });
-        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events): void {
             $events[] = 'completed';
         });
-        $buffer->onPaste(static function (string $content) use (&$pastedContent) {
+        $buffer->onPaste(static function (string $content) use (&$pastedContent): void {
             $pastedContent = $content;
         });
 
@@ -560,14 +560,14 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer($dispatcher);
         $events = [];
 
-        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events): void {
             $events[] = 'started';
         });
-        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events): void {
             $events[] = 'completed';
         });
-        $buffer->onData(static function (string $data) {});
-        $buffer->onPaste(static function (string $content) {});
+        $buffer->onData(static function (string $data): void {});
+        $buffer->onPaste(static function (string $content): void {});
 
         $buffer->process("\x1b[200~");
         $buffer->process(str_repeat('A', 17 * 1024 * 1024));
@@ -586,13 +586,13 @@ class StdinBufferTest extends TestCase
         $events = [];
         $pastes = [];
 
-        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteStartedEvent::class, static function () use (&$events): void {
             $events[] = 'started';
         });
-        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(PasteCompletedEvent::class, static function () use (&$events): void {
             $events[] = 'completed';
         });
-        $buffer->onPaste(static function (string $content) use (&$pastes) {
+        $buffer->onPaste(static function (string $content) use (&$pastes): void {
             $pastes[] = $content;
         });
 
@@ -613,10 +613,10 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastedContent = null;
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = $data;
         });
-        $buffer->onPaste(static function (string $content) use (&$pastedContent) {
+        $buffer->onPaste(static function (string $content) use (&$pastedContent): void {
             $pastedContent = $content;
         });
 
@@ -632,7 +632,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = $data;
         });
 
@@ -647,7 +647,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = $data;
         });
 
@@ -672,7 +672,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = bin2hex($data); });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = bin2hex($data); });
 
         foreach ($reads as $read) {
             $buffer->process($read);
@@ -695,8 +695,8 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastes = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~ab\xC3");
         $buffer->process("\xA9");
@@ -711,7 +711,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) {
+        $buffer->onData(static function (string $data) use (&$sequences): void {
             $sequences[] = bin2hex($data);
         });
 
@@ -730,8 +730,8 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastes = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~");
         $buffer->process(str_repeat('A', 17 * 1024 * 1024));
@@ -753,8 +753,8 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastes = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~");
         $buffer->process(str_repeat('A', 17 * 1024 * 1024));
@@ -777,8 +777,8 @@ class StdinBufferTest extends TestCase
         $sequences = [];
         $pastes = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         // A read can end on the ESC of the end marker. Emitting it as the
         // Escape key would leave the paste open with no way to close it.
@@ -796,8 +796,8 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $pastes = [];
 
-        $buffer->onData(static function (string $data) {});
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onData(static function (string $data): void {});
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~");
 
@@ -817,7 +817,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         $buffer->process("\x1b]0;");
         $buffer->process(str_repeat('A', 2 * 1024 * 1024));
@@ -833,7 +833,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $sequences = [];
 
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         // Four parameters instead of three: the terminator is already there, so
         // more data can never make this sequence valid.
@@ -849,7 +849,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $pastes = [];
 
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~AAA");
         $buffer->process("\x1b[200~BBB\x1b[201~");
@@ -862,7 +862,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $pastes = [];
 
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~AAA\x1b[200~BBB\x1b[201~");
 
@@ -876,8 +876,8 @@ class StdinBufferTest extends TestCase
         $pastes = [];
         $sequences = [];
 
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
-        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
+        $buffer->onData(static function (string $data) use (&$sequences): void { $sequences[] = $data; });
 
         $buffer->process($first);
         $buffer->process($second);
@@ -901,7 +901,7 @@ class StdinBufferTest extends TestCase
         $buffer = new StdinBuffer();
         $pastes = [];
 
-        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes): void { $pastes[] = $data; });
 
         $buffer->process("\x1b[200~AA\x1b[2");
         $buffer->process("XX\x1b[201~");

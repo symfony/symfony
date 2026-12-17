@@ -106,7 +106,7 @@ class OptionsResolverTest extends TestCase
     public function testResolveFailsFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->resolve([]);
         });
 
@@ -132,7 +132,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfSetDefaultFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('lazy', static function (Options $options) {
+        $this->resolver->setDefault('lazy', static function (Options $options): void {
             $options->setDefault('default', 42);
         });
 
@@ -155,7 +155,7 @@ class OptionsResolverTest extends TestCase
 
     public function testSetLazyReturnsThis()
     {
-        $this->assertSame($this->resolver, $this->resolver->setDefault('foo', static function (Options $options) {}));
+        $this->assertSame($this->resolver, $this->resolver->setDefault('foo', static function (Options $options): void {}));
     }
 
     public function testSetLazyClosure()
@@ -167,7 +167,7 @@ class OptionsResolverTest extends TestCase
 
     public function testClosureWithoutTypeHintNotInvoked()
     {
-        $closure = static function ($options) {
+        $closure = static function ($options): void {
             Assert::fail('Should not be called');
         };
 
@@ -178,7 +178,7 @@ class OptionsResolverTest extends TestCase
 
     public function testClosureWithoutParametersNotInvoked()
     {
-        $closure = static function () {
+        $closure = static function (): void {
             Assert::fail('Should not be called');
         };
 
@@ -189,7 +189,7 @@ class OptionsResolverTest extends TestCase
 
     public function testClosureWithUnionTypesNotInvoked()
     {
-        $closure = static function (int|string|null $value) {
+        $closure = static function (int|string|null $value): void {
             Assert::fail('Should not be called');
         };
 
@@ -200,7 +200,7 @@ class OptionsResolverTest extends TestCase
 
     public function testClosureWithIntersectionTypesNotInvoked()
     {
-        $closure = static function (\Stringable&\JsonSerializable $value) {
+        $closure = static function (\Stringable&\JsonSerializable $value): void {
             Assert::fail('Should not be called');
         };
 
@@ -242,7 +242,7 @@ class OptionsResolverTest extends TestCase
     public function testPreviousValueIsNotEvaluatedIfNoSecondArgument()
     {
         // defined by superclass
-        $this->resolver->setDefault('foo', static function () {
+        $this->resolver->setDefault('foo', static function (): void {
             Assert::fail('Should not be called');
         });
 
@@ -254,7 +254,7 @@ class OptionsResolverTest extends TestCase
 
     public function testOverwrittenLazyOptionNotEvaluated()
     {
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             Assert::fail('Should not be called');
         });
 
@@ -267,13 +267,13 @@ class OptionsResolverTest extends TestCase
     {
         $calls = 0;
 
-        $this->resolver->setDefault('lazy1', static function (Options $options) use (&$calls) {
+        $this->resolver->setDefault('lazy1', static function (Options $options) use (&$calls): void {
             Assert::assertSame(1, ++$calls);
 
             $options['lazy2'];
         });
 
-        $this->resolver->setDefault('lazy2', static function (Options $options) use (&$calls) {
+        $this->resolver->setDefault('lazy2', static function (Options $options) use (&$calls): void {
             Assert::assertSame(2, ++$calls);
         });
 
@@ -290,7 +290,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfSetRequiredFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->setRequired('bar');
         });
 
@@ -414,7 +414,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfSetDefinedFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->setDefined('bar');
         });
 
@@ -461,7 +461,7 @@ class OptionsResolverTest extends TestCase
     public function testLazyOptionsAreDefined()
     {
         $this->assertFalse($this->resolver->isDefined('foo'));
-        $this->resolver->setDefault('foo', static function (Options $options) {});
+        $this->resolver->setDefault('foo', static function (Options $options): void {});
         $this->assertTrue($this->resolver->isDefined('foo'));
     }
 
@@ -511,7 +511,7 @@ class OptionsResolverTest extends TestCase
         $this->expectException(AccessException::class);
         $this->resolver
             ->setDefault('bar', 'baz')
-            ->setDefault('foo', static function (Options $options) {
+            ->setDefault('foo', static function (Options $options): void {
                 $options->setDeprecated('bar', 'vendor/package', '1.1');
             })
             ->resolve()
@@ -541,10 +541,10 @@ class OptionsResolverTest extends TestCase
         $this->expectExceptionMessage('The options "foo", "bar" have a cyclic dependency.');
         $this->resolver
             ->setDefined(['foo', 'bar'])
-            ->setDeprecated('foo', 'vendor/package', '1.1', static function (Options $options, $value) {
+            ->setDeprecated('foo', 'vendor/package', '1.1', static function (Options $options, $value): void {
                 $options['bar'];
             })
-            ->setDeprecated('bar', 'vendor/package', '1.1', static function (Options $options, $value) {
+            ->setDeprecated('bar', 'vendor/package', '1.1', static function (Options $options, $value): void {
                 $options['foo'];
             })
         ;
@@ -601,7 +601,7 @@ class OptionsResolverTest extends TestCase
     public static function provideDeprecationData()
     {
         yield 'It deprecates an option with default message' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefined(['foo', 'bar'])
                     ->setDeprecated('foo', 'vendor/package', '1.1', 'The option "%name%" is deprecated.')
@@ -616,7 +616,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It deprecates an option with custom message' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefined('foo')
                     ->setDefault('bar', static fn (Options $options) => $options['foo'])
@@ -632,7 +632,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It deprecates an option evaluated in another definition' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 // defined by superclass
                 $resolver
                     ->setDefault('foo', null)
@@ -652,7 +652,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It deprecates allowed type and value' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefault('foo', null)
                     ->setAllowedTypes('foo', ['null', 'string', \stdClass::class])
@@ -674,7 +674,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It triggers a deprecation based on the value only if option is provided by the user' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefined('foo')
                     ->setAllowedTypes('foo', ['null', 'bool'])
@@ -710,7 +710,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It ignores a deprecation if closure returns an empty string' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefault('foo', null)
                     ->setDeprecated('foo', 'vendor/package', '1.1', static fn (Options $options, $value) => '')
@@ -722,7 +722,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It deprecates value depending on other option value' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefault('widget', null)
                     ->setDefault('date_format', null)
@@ -744,7 +744,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It triggers a deprecation for each evaluation' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     // defined by superclass
                     ->setDefined('foo')
@@ -770,7 +770,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It ignores a deprecation if no option is provided by the user' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefined('foo')
                     ->setDefault('bar', null)
@@ -784,7 +784,7 @@ class OptionsResolverTest extends TestCase
         ];
 
         yield 'It explicitly ignores a deprecation' => [
-            static function (OptionsResolver $resolver) {
+            static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefault('baz', static fn (Options $options) => $options->offsetGet('foo', false))
                     ->setDefault('foo', null)
@@ -898,7 +898,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfSetAllowedTypesFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->setAllowedTypes('bar', 'string');
         });
 
@@ -1055,7 +1055,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfAddAllowedTypesFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->addAllowedTypes('bar', 'string');
         });
 
@@ -1129,7 +1129,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfSetAllowedValuesFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->setAllowedValues('bar', 'baz');
         });
 
@@ -1266,7 +1266,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfAddAllowedValuesFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->addAllowedValues('bar', 'baz');
         });
 
@@ -1366,7 +1366,7 @@ class OptionsResolverTest extends TestCase
     public function testSetNormalizerReturnsThis()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->assertSame($this->resolver, $this->resolver->setNormalizer('foo', static function () {}));
+        $this->assertSame($this->resolver, $this->resolver->setNormalizer('foo', static function (): void {}));
     }
 
     public function testSetNormalizerClosure()
@@ -1380,14 +1380,14 @@ class OptionsResolverTest extends TestCase
     public function testSetNormalizerFailsIfUnknownOption()
     {
         $this->expectException(UndefinedOptionsException::class);
-        $this->resolver->setNormalizer('foo', static function () {});
+        $this->resolver->setNormalizer('foo', static function (): void {});
     }
 
     public function testFailIfSetNormalizerFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
-            $options->setNormalizer('foo', static function () {});
+        $this->resolver->setDefault('foo', static function (Options $options): void {
+            $options->setNormalizer('foo', static function (): void {});
         });
 
         $this->resolver->setDefault('bar', 'baz');
@@ -1422,7 +1422,7 @@ class OptionsResolverTest extends TestCase
 
         $this->resolver->setAllowedTypes('foo', 'int');
 
-        $this->resolver->setNormalizer('foo', static function () {
+        $this->resolver->setNormalizer('foo', static function (): void {
             Assert::fail('Should not be called.');
         });
 
@@ -1436,7 +1436,7 @@ class OptionsResolverTest extends TestCase
 
         $this->resolver->setAllowedValues('foo', 'baz');
 
-        $this->resolver->setNormalizer('foo', static function () {
+        $this->resolver->setNormalizer('foo', static function (): void {
             Assert::fail('Should not be called.');
         });
 
@@ -1483,11 +1483,11 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('norm1', 'bar');
         $this->resolver->setDefault('norm2', 'baz');
 
-        $this->resolver->setNormalizer('norm1', static function (Options $options) {
+        $this->resolver->setNormalizer('norm1', static function (Options $options): void {
             $options['norm2'];
         });
 
-        $this->resolver->setNormalizer('norm2', static function (Options $options) {
+        $this->resolver->setNormalizer('norm2', static function (Options $options): void {
             $options['norm1'];
         });
 
@@ -1497,13 +1497,13 @@ class OptionsResolverTest extends TestCase
     public function testFailIfCyclicDependencyBetweenNormalizerAndLazyOption()
     {
         $this->expectException(OptionDefinitionException::class);
-        $this->resolver->setDefault('lazy', static function (Options $options) {
+        $this->resolver->setDefault('lazy', static function (Options $options): void {
             $options['norm'];
         });
 
         $this->resolver->setDefault('norm', 'baz');
 
-        $this->resolver->setNormalizer('norm', static function (Options $options) {
+        $this->resolver->setNormalizer('norm', static function (Options $options): void {
             $options['lazy'];
         });
 
@@ -1567,12 +1567,12 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('norm1', 'bar');
         $this->resolver->setDefault('norm2', 'baz');
 
-        $this->resolver->setNormalizer('norm1', static function ($options) use (&$calls) {
+        $this->resolver->setNormalizer('norm1', static function ($options) use (&$calls): void {
             Assert::assertSame(1, ++$calls);
 
             $options['norm2'];
         });
-        $this->resolver->setNormalizer('norm2', static function () use (&$calls) {
+        $this->resolver->setNormalizer('norm2', static function () use (&$calls): void {
             Assert::assertSame(2, ++$calls);
         });
 
@@ -1585,7 +1585,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver->setDefined('norm');
 
-        $this->resolver->setNormalizer('norm', static function () {
+        $this->resolver->setNormalizer('norm', static function (): void {
             Assert::fail('Should not be called.');
         });
 
@@ -1596,7 +1596,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver->setDefault('foo', 'bar');
 
-        $this->assertSame($this->resolver, $this->resolver->addNormalizer('foo', static function () {}));
+        $this->assertSame($this->resolver, $this->resolver->addNormalizer('foo', static function (): void {}));
     }
 
     public function testAddNormalizerClosure()
@@ -1633,14 +1633,14 @@ class OptionsResolverTest extends TestCase
     public function testAddNormalizerFailsIfUnknownOption()
     {
         $this->expectException(UndefinedOptionsException::class);
-        $this->resolver->addNormalizer('foo', static function () {});
+        $this->resolver->addNormalizer('foo', static function (): void {});
     }
 
     public function testFailIfAddNormalizerFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
-            $options->addNormalizer('foo', static function () {});
+        $this->resolver->setDefault('foo', static function (Options $options): void {
+            $options->addNormalizer('foo', static function (): void {});
         });
 
         $this->resolver->resolve();
@@ -1671,7 +1671,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfSetDefaultsFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->setDefaults(['two' => '2']);
         });
 
@@ -1745,14 +1745,14 @@ class OptionsResolverTest extends TestCase
 
     public function testRemoveNestedOption()
     {
-        $this->resolver->setOptions('database', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('database', static function (OptionsResolver $resolver): void {
             $resolver->setDefault('host', 'localhost');
         });
         $this->resolver->remove('database');
 
         $this->assertFalse($this->resolver->isNested('database'));
 
-        $this->resolver->setOptions('database', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('database', static function (OptionsResolver $resolver): void {
             $resolver->setDefault('port', 3306);
         });
 
@@ -1762,7 +1762,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfRemoveFromLazyOption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->remove('bar');
         });
 
@@ -1832,7 +1832,7 @@ class OptionsResolverTest extends TestCase
     public function testFailIfClearFromLazyption()
     {
         $this->expectException(AccessException::class);
-        $this->resolver->setDefault('foo', static function (Options $options) {
+        $this->resolver->setDefault('foo', static function (Options $options): void {
             $options->clear();
         });
 
@@ -1860,7 +1860,7 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefined('defined');
         $this->resolver->setDefault('lazy1', static fn (Options $options) => 'lazy');
 
-        $this->resolver->setDefault('lazy2', static function (Options $options) {
+        $this->resolver->setDefault('lazy2', static function (Options $options): void {
             Assert::assertArrayHasKey('default1', $options);
             Assert::assertArrayHasKey('default2', $options);
             Assert::assertArrayHasKey('required', $options);
@@ -1916,7 +1916,7 @@ class OptionsResolverTest extends TestCase
         $this->expectExceptionMessage('The option "undefined" does not exist. Defined options are: "foo", "lazy".');
         $this->resolver->setDefault('foo', 'bar');
 
-        $this->resolver->setDefault('lazy', static function (Options $options) {
+        $this->resolver->setDefault('lazy', static function (Options $options): void {
             $options['undefined'];
         });
 
@@ -1929,7 +1929,7 @@ class OptionsResolverTest extends TestCase
         $this->expectExceptionMessage('The optional option "defined" has no value set. You should make sure it is set with "isset" before reading it.');
         $this->resolver->setDefined('defined');
 
-        $this->resolver->setDefault('lazy', static function (Options $options) {
+        $this->resolver->setDefault('lazy', static function (Options $options): void {
             $options['defined'];
         });
 
@@ -1939,11 +1939,11 @@ class OptionsResolverTest extends TestCase
     public function testFailIfCyclicDependency()
     {
         $this->expectException(OptionDefinitionException::class);
-        $this->resolver->setDefault('lazy1', static function (Options $options) {
+        $this->resolver->setDefault('lazy1', static function (Options $options): void {
             $options['lazy2'];
         });
 
-        $this->resolver->setDefault('lazy2', static function (Options $options) {
+        $this->resolver->setDefault('lazy2', static function (Options $options): void {
             $options['lazy1'];
         });
 
@@ -1955,9 +1955,9 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('default', 0);
         $this->resolver->setRequired('required');
         $this->resolver->setDefined('defined');
-        $this->resolver->setDefault('lazy1', static function () {});
+        $this->resolver->setDefault('lazy1', static function (): void {});
 
-        $this->resolver->setDefault('lazy2', static function (Options $options) {
+        $this->resolver->setDefault('lazy2', static function (Options $options): void {
             Assert::assertCount(4, $options);
         });
 
@@ -1975,7 +1975,7 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('foo', 0);
         $this->resolver->setRequired('bar');
         $this->resolver->setDefined('bar');
-        $this->resolver->setDefault('lazy1', static function () {});
+        $this->resolver->setDefault('lazy1', static function (): void {});
 
         \count($this->resolver);
     }
@@ -2268,7 +2268,7 @@ class OptionsResolverTest extends TestCase
 
     public function testNestedClosureWithoutTypeHintNotInvoked()
     {
-        $closure = static function ($resolver) {
+        $closure = static function ($resolver): void {
             Assert::fail('Should not be called');
         };
         $this->resolver->setDefault('foo', $closure);
@@ -2277,7 +2277,7 @@ class OptionsResolverTest extends TestCase
 
     public function testNestedClosureWithoutTypeHint2ndArgumentNotInvoked()
     {
-        $closure = static function (OptionsResolver $resolver, $parent) {
+        $closure = static function (OptionsResolver $resolver, $parent): void {
             Assert::fail('Should not be called');
         };
         $this->resolver->setDefault('foo', $closure);
@@ -2304,7 +2304,7 @@ class OptionsResolverTest extends TestCase
             ->info('info message')
         ;
         $this->resolver->define('table')
-            ->options(static function (OptionsResolver $resolver) {
+            ->options(static function (OptionsResolver $resolver): void {
                 $resolver->setDefault('ping', 'pong');
             })
         ;
@@ -2336,7 +2336,7 @@ class OptionsResolverTest extends TestCase
         $this->expectExceptionMessage('The Info message cannot be set from a lazy option or normalizer.');
 
         $this->resolver->setDefined('foo');
-        $this->resolver->setNormalizer('foo', static function (Options $options, $value) {
+        $this->resolver->setNormalizer('foo', static function (Options $options, $value): void {
             $options->setInfo('foo', 'Info');
         });
 
@@ -2348,8 +2348,8 @@ class OptionsResolverTest extends TestCase
         $this->expectException(AccessException::class);
         $this->expectExceptionMessage('Nested options cannot be defined from a lazy option or normalizer.');
 
-        $this->resolver->setDefault('foo', static function (Options $options) {
-            $options->setOptions('foo', static function () {});
+        $this->resolver->setDefault('foo', static function (Options $options): void {
+            $options->setOptions('foo', static function (): void {});
         });
 
         $this->resolver->resolve();
@@ -2399,7 +2399,7 @@ class OptionsResolverTest extends TestCase
     public function testPrototypeDefinition()
     {
         $this->resolver
-            ->setOptions('connections', static function (OptionsResolver $resolver) {
+            ->setOptions('connections', static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setPrototype(true)
                     ->setRequired('table')
@@ -2439,7 +2439,7 @@ class OptionsResolverTest extends TestCase
     public function testInvalidValueForPrototypeDefinition()
     {
         $this->resolver
-            ->setOptions('connections', static function (OptionsResolver $resolver) {
+            ->setOptions('connections', static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setPrototype(true)
                     ->setDefined(['table', 'user', 'password']);
@@ -2454,7 +2454,7 @@ class OptionsResolverTest extends TestCase
     public function testMissingOptionForPrototypeDefinition()
     {
         $this->resolver
-            ->setOptions('connections', static function (OptionsResolver $resolver) {
+            ->setOptions('connections', static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setPrototype(true)
                     ->setRequired('table');
@@ -2471,7 +2471,7 @@ class OptionsResolverTest extends TestCase
 
     public function testResolveFailsIfInvalidValueFromNestedOption()
     {
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver
                 ->setDefined('bar')
                 ->setAllowedValues('bar', 'valid value');
@@ -2485,7 +2485,7 @@ class OptionsResolverTest extends TestCase
 
     public function testResolveFailsIfInvalidTypeFromNestedOption()
     {
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver
                 ->setDefined('bar')
                 ->setAllowedTypes('bar', 'string');
@@ -2499,7 +2499,7 @@ class OptionsResolverTest extends TestCase
 
     public function testIsNestedOption()
     {
-        $this->resolver->setOptions('database', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('database', static function (OptionsResolver $resolver): void {
             $resolver->setDefined(['host', 'port']);
         });
 
@@ -2510,7 +2510,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('name', 'default')
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver->setDefined(['host', 'port']);
             });
 
@@ -2526,7 +2526,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('name', 'default')
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver->setRequired('host');
             });
 
@@ -2542,7 +2542,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('name', 'default')
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setDefined('logging')
                     ->setAllowedTypes('logging', 'bool');
@@ -2560,7 +2560,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('name', 'default')
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver->setDefined('host');
             });
 
@@ -2576,7 +2576,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('name', 'default')
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver->setDefined(['host', 'port']);
             });
 
@@ -2593,7 +2593,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('name', 'default')
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver->setDefaults([
                     'host' => 'localhost',
                     'port' => 3306,
@@ -2616,11 +2616,11 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefaults(['name' => 'default'])
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver
                     ->setRequired(['dbname', 'host'])
                     ->setDefaults(['port' => 3306])
-                    ->setOptions('replicas', static function (OptionsResolver $resolver) {
+                    ->setOptions('replicas', static function (OptionsResolver $resolver): void {
                         $resolver->setDefaults([
                             'host' => 'replica1',
                             'port' => 3306,
@@ -2653,7 +2653,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('version', static fn (Options $options) => $options['database']['server_version'])
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver->setDefault('server_version', '3.15');
             });
 
@@ -2669,7 +2669,7 @@ class OptionsResolverTest extends TestCase
     public function testNormalizeNestedOptionValue()
     {
         $this->resolver
-            ->setOptions('database', static function (OptionsResolver $resolver) {
+            ->setOptions('database', static function (OptionsResolver $resolver): void {
                 $resolver->setDefaults([
                     'port' => 3306,
                     'host' => 'localhost',
@@ -2695,7 +2695,7 @@ class OptionsResolverTest extends TestCase
     public function testNestedOptionEvaluatedWithLazyDefault()
     {
         // defined by superclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->define('bar')->allowedTypes('string');
         });
         // defined by subclass
@@ -2707,7 +2707,7 @@ class OptionsResolverTest extends TestCase
     public function testNestedOptionWithDefault()
     {
         // defined by superclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->define('bar')->allowedTypes('string');
         });
         // defined by subclass
@@ -2719,15 +2719,15 @@ class OptionsResolverTest extends TestCase
     public function testResolveAllNestedOptionDefinitions()
     {
         // defined by superclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->setRequired('bar');
         });
         // defined by subclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->setDefault('bar', 'baz');
         });
         // defined by subclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->setDefault('ping', 'pong');
         });
         $this->assertSame(['foo' => ['ping' => 'pong', 'bar' => 'baz']], $this->resolver->resolve());
@@ -2736,7 +2736,7 @@ class OptionsResolverTest extends TestCase
     public function testSetNestedOptionWithInvalidDefault()
     {
         // defined by superclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->define('bar')->allowedTypes('int');
         });
         // defined by subclass
@@ -2751,7 +2751,7 @@ class OptionsResolverTest extends TestCase
     public function testSetNestedOptionWithInvalidLazyDefault()
     {
         // defined by superclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->define('bar')->allowedTypes('int');
         });
         // defined by subclass
@@ -2766,7 +2766,7 @@ class OptionsResolverTest extends TestCase
     public function testNormalizeNestedValue()
     {
         // defined by superclass
-        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver) {
+        $this->resolver->setOptions('foo', static function (OptionsResolver $resolver): void {
             $resolver->setDefault('bar', null);
         });
         // defined by subclass
@@ -2781,7 +2781,7 @@ class OptionsResolverTest extends TestCase
 
     public function testFailsIfCyclicDependencyBetweenSameNestedOption()
     {
-        $this->resolver->setOptions('database', static function (OptionsResolver $resolver, Options $parent) {
+        $this->resolver->setOptions('database', static function (OptionsResolver $resolver, Options $parent): void {
             $resolver->setDefault('replicas', $parent['database']);
         });
 
@@ -2794,7 +2794,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('version', static fn (Options $options) => $options['database']['server_version'])
-            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent) {
+            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent): void {
                 $resolver->setDefault('server_version', $parent['version']);
             });
 
@@ -2807,10 +2807,10 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('name', 'default')
-            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent) {
+            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent): void {
                 $resolver->setDefault('host', $parent['name']);
             })
-            ->setNormalizer('name', static function (Options $options, $value) {
+            ->setNormalizer('name', static function (Options $options, $value): void {
                 $options['database'];
             });
 
@@ -2821,10 +2821,10 @@ class OptionsResolverTest extends TestCase
 
     public function testFailsIfCyclicDependencyBetweenNestedOptions()
     {
-        $this->resolver->setOptions('database', static function (OptionsResolver $resolver, Options $parent) {
+        $this->resolver->setOptions('database', static function (OptionsResolver $resolver, Options $parent): void {
             $resolver->setDefault('host', $parent['replica']['host']);
         });
-        $this->resolver->setOptions('replica', static function (OptionsResolver $resolver, Options $parent) {
+        $this->resolver->setOptions('replica', static function (OptionsResolver $resolver, Options $parent): void {
             $resolver->setDefault('host', $parent['database']['host']);
         });
 
@@ -2837,7 +2837,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('version', 3.15)
-            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent) {
+            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent): void {
                 $resolver->setDefault('server_version', $parent['version']);
             });
 
@@ -2851,10 +2851,10 @@ class OptionsResolverTest extends TestCase
                 'ip' => null,
                 'secondary_replica' => static fn (Options $options) => $options['database']['primary_replica']['host'],
             ])
-            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent) {
+            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent): void {
                 $resolver
                     ->setDefault('host', $parent['ip'])
-                    ->setOptions('primary_replica', static function (OptionsResolver $resolver, Options $parent) {
+                    ->setOptions('primary_replica', static function (OptionsResolver $resolver, Options $parent): void {
                         $resolver->setDefault('host', $parent['host']);
                     });
             });
@@ -2875,7 +2875,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver
             ->setDefault('debug', true)
-            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent) {
+            ->setOptions('database', static function (OptionsResolver $resolver, Options $parent): void {
                 $resolver
                     ->setDefined('logging')
                     ->setDefault('profiling', static fn (Options $options) => $parent['debug'])

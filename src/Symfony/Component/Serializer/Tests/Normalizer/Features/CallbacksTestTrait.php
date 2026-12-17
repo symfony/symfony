@@ -129,7 +129,7 @@ trait CallbacksTestTrait
             ],
             'Null an item' => [
                 [
-                    'bar' => static function ($value, $object, $attributeName, $format, $context) {
+                    'bar' => static function ($value, $object, $attributeName, $format, $context): void {
                         static::assertSame('baz', $value);
                         static::assertInstanceOf(CallbacksObject::class, $object);
                         static::assertSame('bar', $attributeName);
@@ -191,7 +191,7 @@ trait CallbacksTestTrait
             ],
             'Null an item' => [
                 [
-                    'bar' => static function ($value, $object, $attributeName, $format, $context) {
+                    'bar' => static function ($value, $object, $attributeName, $format, $context): void {
                         static::assertSame('baz', $value);
                         static::assertTrue(is_a($object, CallbacksObject::class, true));
                         static::assertSame('bar', $attributeName);
@@ -253,7 +253,7 @@ trait CallbacksTestTrait
             ],
             'Null an typed item' => [
                 [
-                    'foo' => static function ($value, $object, $attributeName, $format, $context) {
+                    'foo' => static function ($value, $object, $attributeName, $format, $context): void {
                         static::assertSame('fool', $value);
                         static::assertTrue(is_a($object, CallbacksObject::class, true));
                         static::assertSame('foo', $attributeName);

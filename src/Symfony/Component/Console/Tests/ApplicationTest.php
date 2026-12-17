@@ -383,7 +383,7 @@ class ApplicationTest extends TestCase
     public static function provideInvalidInvokableCommands(): iterable
     {
         yield 'a function' => ['strlen', InvalidArgumentException::class, \sprintf('The command must be an instance of "%s", an invokable object or a method of an object.', Command::class)];
-        yield 'a closure' => [static function () {
+        yield 'a closure' => [static function (): void {
         }, InvalidArgumentException::class, \sprintf('The command must be an instance of "%s", an invokable object or a method of an object.', Command::class)];
         yield 'without the #[AsCommand] attribute' => [new class {
             public function __invoke()
@@ -1135,7 +1135,7 @@ class ApplicationTest extends TestCase
         $application = new Application();
         $application->setAutoExit(false);
         putenv('COLUMNS=120');
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new \Exception('エラーメッセージ');
         });
         $tester = new ApplicationTester($application);
@@ -1149,7 +1149,7 @@ class ApplicationTest extends TestCase
         $application = new Application();
         $application->setAutoExit(false);
         putenv('COLUMNS=32');
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new \Exception('コマンドの実行中にエラーが発生しました。');
         });
         $tester = new ApplicationTester($application);
@@ -1163,7 +1163,7 @@ class ApplicationTest extends TestCase
         $application = new Application();
         $application->setAutoExit(false);
         putenv('COLUMNS=22');
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new \Exception('dont break here <info>!</info>');
         });
         $tester = new ApplicationTester($application);
@@ -1182,7 +1182,7 @@ class ApplicationTest extends TestCase
             }
         };
         $application->setAutoExit(false);
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new \InvalidArgumentException("\n\nline 1 with extra spaces        \nline 2\n\nline 4\n");
         });
         $tester = new ApplicationTester($application);
@@ -1197,7 +1197,7 @@ class ApplicationTest extends TestCase
         $application = new Application();
         $application->setAutoExit(false);
         putenv('COLUMNS=33');
-        $application->register('foo')->setCode(static function () use ($message) {
+        $application->register('foo')->setCode(static function () use ($message): void {
             throw new \Exception($message);
         });
         $tester = new ApplicationTester($application);
@@ -1245,7 +1245,7 @@ class ApplicationTest extends TestCase
     {
         $application = new Application();
         $application->setAutoExit(false);
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new class('') extends \InvalidArgumentException {};
         });
         $tester = new ApplicationTester($application);
@@ -1255,7 +1255,7 @@ class ApplicationTest extends TestCase
 
         $application = new Application();
         $application->setAutoExit(false);
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new \InvalidArgumentException(\sprintf('Dummy type "%s" is invalid.', (new class {})::class));
         });
         $tester = new ApplicationTester($application);
@@ -1269,7 +1269,7 @@ class ApplicationTest extends TestCase
     {
         $application = new Application();
         $application->setAutoExit(false);
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new class('') extends \InvalidArgumentException {};
         });
         $tester = new ApplicationTester($application);
@@ -1279,7 +1279,7 @@ class ApplicationTest extends TestCase
 
         $application = new Application();
         $application->setAutoExit(false);
-        $application->register('foo')->setCode(static function () {
+        $application->register('foo')->setCode(static function (): void {
             throw new \InvalidArgumentException(\sprintf('Dummy type "%s" is invalid.', (new class {})::class));
         });
         $tester = new ApplicationTester($application);
@@ -1294,7 +1294,7 @@ class ApplicationTest extends TestCase
         $application->setAutoExit(false);
         $application
             ->register('foo')
-            ->setCode(static function () {
+            ->setCode(static function (): void {
                 throw new \Exception('some exception');
             })
             ->addArgument('info')
@@ -1466,7 +1466,7 @@ class ApplicationTest extends TestCase
 
         // We can assume here that some other test asserts that the event is dispatched at all
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use (&$passedRightValue) {
+        $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use (&$passedRightValue): void {
             $passedRightValue = (4 === $event->getExitCode());
         });
 
@@ -1474,7 +1474,7 @@ class ApplicationTest extends TestCase
         $application->setDispatcher($dispatcher);
         $application->setAutoExit(false);
 
-        $application->register('test')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('test')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             throw new \Exception('', 4);
         });
 
@@ -1505,7 +1505,7 @@ class ApplicationTest extends TestCase
 
         // We can assume here that some other test asserts that the event is dispatched at all
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use (&$passedRightValue) {
+        $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use (&$passedRightValue): void {
             $passedRightValue = (1 === $event->getExitCode());
         });
 
@@ -1513,7 +1513,7 @@ class ApplicationTest extends TestCase
         $application->setDispatcher($dispatcher);
         $application->setAutoExit(false);
 
-        $application->register('test')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('test')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             throw new \Exception();
         });
 
@@ -1755,7 +1755,7 @@ class ApplicationTest extends TestCase
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
 
-        $application->register('foo')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('foo')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             throw new \RuntimeException('foo');
         });
 
@@ -1773,7 +1773,7 @@ class ApplicationTest extends TestCase
         $application->setDispatcher($this->getDispatcher());
         $application->setAutoExit(false);
 
-        $application->register('foo')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('foo')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             $output->write('foo.');
 
             throw new \RuntimeException('foo');
@@ -1787,7 +1787,7 @@ class ApplicationTest extends TestCase
     public function testRunDispatchesAllEventsWithExceptionInListener()
     {
         $dispatcher = $this->getDispatcher();
-        $dispatcher->addListener('console.command', static function () {
+        $dispatcher->addListener('console.command', static function (): void {
             throw new \RuntimeException('foo');
         });
 
@@ -1812,7 +1812,7 @@ class ApplicationTest extends TestCase
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
 
-        $application->register('dym')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('dym')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             $output->write('dym.');
 
             throw new \Error('dymerr');
@@ -1851,13 +1851,13 @@ class ApplicationTest extends TestCase
     public function testRunAllowsErrorListenersToSilenceTheException()
     {
         $dispatcher = $this->getDispatcher();
-        $dispatcher->addListener('console.error', static function (ConsoleErrorEvent $event) {
+        $dispatcher->addListener('console.error', static function (ConsoleErrorEvent $event): void {
             $event->getOutput()->write('silenced.');
 
             $event->setExitCode(0);
         });
 
-        $dispatcher->addListener('console.command', static function () {
+        $dispatcher->addListener('console.command', static function (): void {
             throw new \RuntimeException('foo');
         });
 
@@ -1880,7 +1880,7 @@ class ApplicationTest extends TestCase
     public function testConsoleErrorEventIsTriggeredOnCommandNotFound()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener('console.error', function (ConsoleErrorEvent $event) {
+        $dispatcher->addListener('console.error', function (ConsoleErrorEvent $event): void {
             $this->assertNull($event->getCommand());
             $this->assertInstanceOf(CommandNotFoundException::class, $event->getError());
             $event->getOutput()->write('silenced command not found');
@@ -1903,7 +1903,7 @@ class ApplicationTest extends TestCase
         $application->setCatchExceptions(false);
         $application->setDispatcher(new EventDispatcher());
 
-        $application->register('dym')->setCode(static function () {
+        $application->register('dym')->setCode(static function (): void {
             throw new \Error('Something went wrong.');
         });
 
@@ -1924,7 +1924,7 @@ class ApplicationTest extends TestCase
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
 
-        $application->register('dym')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('dym')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             $output->write('dym.');
 
             throw new \Error('dymerr');
@@ -1944,7 +1944,7 @@ class ApplicationTest extends TestCase
         $application->setDispatcher($this->getDispatcher());
         $application->setAutoExit(false);
 
-        $application->register('dym')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('dym')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             $output->write('dym.');
 
             throw new \Error('dymerr');
@@ -1961,7 +1961,7 @@ class ApplicationTest extends TestCase
         $application->setDispatcher($this->getDispatcher());
         $application->setAutoExit(false);
 
-        $application->register('dus')->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $application->register('dus')->setCode(static function (InputInterface $input, OutputInterface $output): void {
             $output->write('dus.');
 
             throw new \Error('duserr');
@@ -1996,7 +1996,7 @@ class ApplicationTest extends TestCase
         $quietValue = null;
 
         $dispatcher = $this->getDispatcher();
-        $dispatcher->addListener('console.command', static function (ConsoleCommandEvent $event) use (&$noInteractionValue, &$quietValue) {
+        $dispatcher->addListener('console.command', static function (ConsoleCommandEvent $event) use (&$noInteractionValue, &$quietValue): void {
             $input = $event->getInput();
 
             $noInteractionValue = $input->getOption('no-interaction');
@@ -2025,7 +2025,7 @@ class ApplicationTest extends TestCase
         $extraValue = null;
 
         $dispatcher = $this->getDispatcher();
-        $dispatcher->addListener('console.command', static function (ConsoleCommandEvent $event) use (&$extraValue) {
+        $dispatcher->addListener('console.command', static function (ConsoleCommandEvent $event) use (&$extraValue): void {
             $definition = $event->getCommand()->getDefinition();
             $input = $event->getInput();
 
@@ -2188,21 +2188,21 @@ class ApplicationTest extends TestCase
     protected function getDispatcher($skipCommand = false)
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener('console.command', static function (ConsoleCommandEvent $event) use ($skipCommand) {
+        $dispatcher->addListener('console.command', static function (ConsoleCommandEvent $event) use ($skipCommand): void {
             $event->getOutput()->write('before.');
 
             if ($skipCommand) {
                 $event->disableCommand();
             }
         });
-        $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use ($skipCommand) {
+        $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use ($skipCommand): void {
             $event->getOutput()->writeln('after.');
 
             if (!$skipCommand) {
                 $event->setExitCode(ConsoleCommandEvent::RETURN_CODE_DISABLED);
             }
         });
-        $dispatcher->addListener('console.error', static function (ConsoleErrorEvent $event) {
+        $dispatcher->addListener('console.error', static function (ConsoleErrorEvent $event): void {
             $event->getOutput()->write('error.');
 
             $event->setError(new \LogicException('error.', $event->getExitCode(), $event->getError()));
@@ -2217,7 +2217,7 @@ class ApplicationTest extends TestCase
         $application->setAutoExit(false);
         $application->setDispatcher(new EventDispatcher());
 
-        $application->register('dym')->setCode(static function () {
+        $application->register('dym')->setCode(static function (): void {
             throw new \Error('Something went wrong.');
         });
 
@@ -2234,11 +2234,11 @@ class ApplicationTest extends TestCase
     public function testThrowingErrorListener()
     {
         $dispatcher = $this->getDispatcher();
-        $dispatcher->addListener('console.error', static function (ConsoleErrorEvent $event) {
+        $dispatcher->addListener('console.error', static function (ConsoleErrorEvent $event): void {
             throw new \RuntimeException('foo');
         });
 
-        $dispatcher->addListener('console.command', static function () {
+        $dispatcher->addListener('console.command', static function (): void {
             throw new \RuntimeException('bar');
         });
 
@@ -2283,7 +2283,7 @@ class ApplicationTest extends TestCase
 
         $dispatcherCalled = false;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener('console.signal', static function () use (&$dispatcherCalled) {
+        $dispatcher->addListener('console.signal', static function () use (&$dispatcherCalled): void {
             $dispatcherCalled = true;
         });
 
@@ -2301,7 +2301,7 @@ class ApplicationTest extends TestCase
 
         $dispatcherCalled = false;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener('console.signal', static function (ConsoleSignalEvent $e) use (&$dispatcherCalled) {
+        $dispatcher->addListener('console.signal', static function (ConsoleSignalEvent $e) use (&$dispatcherCalled): void {
             $e->abortExit();
             $dispatcherCalled = true;
         });
@@ -2352,7 +2352,7 @@ class ApplicationTest extends TestCase
     {
         $class = 'Symfony\\Component\\Console\\Tests\\AutoloadedDuringSignal'.bin2hex(random_bytes(4));
         $commandRunning = false;
-        $autoloader = static function (string $name) use ($class, &$commandRunning) {
+        $autoloader = static function (string $name) use ($class, &$commandRunning): void {
             if ($class !== $name) {
                 return;
             }
@@ -2405,7 +2405,7 @@ class ApplicationTest extends TestCase
     {
         $class = 'Symfony\\Component\\Console\\Tests\\AutoloadedDuringAlarm'.bin2hex(random_bytes(4));
         $commandRunning = false;
-        $autoloader = static function (string $name) use ($class, &$commandRunning) {
+        $autoloader = static function (string $name) use ($class, &$commandRunning): void {
             if ($class !== $name) {
                 return;
             }
@@ -2663,7 +2663,7 @@ class ApplicationTest extends TestCase
         // on SIGUSR1, we need to register a blank handler to avoid the process
         // being stopped.
         $blankHandlerSignaled = false;
-        pcntl_signal(\SIGUSR1, static function () use (&$blankHandlerSignaled) {
+        pcntl_signal(\SIGUSR1, static function () use (&$blankHandlerSignaled): void {
             $blankHandlerSignaled = true;
         });
 
@@ -2757,7 +2757,7 @@ class ApplicationTest extends TestCase
         $terminateEventDispatched = false;
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber($command);
-        $dispatcher->addListener('console.terminate', static function () use (&$terminateEventDispatched) {
+        $dispatcher->addListener('console.terminate', static function () use (&$terminateEventDispatched): void {
             $terminateEventDispatched = true;
         });
         $application = new Application();

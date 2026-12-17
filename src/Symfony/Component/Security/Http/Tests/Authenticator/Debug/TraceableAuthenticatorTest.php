@@ -25,7 +25,7 @@ class TraceableAuthenticatorTest extends TestCase
     public function testGetInfo()
     {
         $request = new Request();
-        $passport = new SelfValidatingPassport(new UserBadge('robin', static function () {}));
+        $passport = new SelfValidatingPassport(new UserBadge('robin', static function (): void {}));
 
         $authenticator = $this->createMock(AuthenticatorInterface::class);
         $authenticator->expects($this->once())

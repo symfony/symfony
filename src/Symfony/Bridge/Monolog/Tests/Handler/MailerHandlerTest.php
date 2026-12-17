@@ -62,7 +62,7 @@ class MailerHandlerTest extends TestCase
             ->method('send')
         ;
 
-        $callback = static function () {
+        $callback = static function (): void {
             throw new \RuntimeException('Email creation callback should not have been called in this test');
         };
         $handler = new MailerHandler($this->mailer, $callback, Level::Alert);

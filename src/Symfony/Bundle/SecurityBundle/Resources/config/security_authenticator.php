@@ -32,7 +32,7 @@ use Symfony\Component\Security\Http\EventListener\UserNotFoundPasswordCheckListe
 use Symfony\Component\Security\Http\EventListener\UserProviderListener;
 use Symfony\Component\Security\Http\Firewall\AuthenticatorManagerListener;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
 
         // Manager

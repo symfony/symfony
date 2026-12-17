@@ -134,7 +134,7 @@ abstract class AbstractPart
                 throw new \BadMethodCallException('Cannot unserialize '.static::class);
             }
 
-            \Closure::bind(function () use ($name, $value) {
+            \Closure::bind(function () use ($name, $value): void {
                 $this->$name = $value;
             }, $this, $class)();
         }

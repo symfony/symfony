@@ -117,7 +117,7 @@ final class TerminalInputHelper
             return;
         }
 
-        $handler = function ($signal) {
+        $handler = function ($signal): void {
             // Save current state, then restore to initial state. The original signal
             // handler is about to run, so fall back to "stty sane" if the exact restore
             // is rejected by "stty" (see the same fallback in finish()), to make sure it

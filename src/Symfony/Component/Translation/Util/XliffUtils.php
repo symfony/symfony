@@ -151,7 +151,7 @@ class XliffUtils
             } elseif ($tmpfile = tempnam(sys_get_temp_dir(), 'symfony')) {
                 copy($path, $tmpfile);
                 $pid = getmypid();
-                register_shutdown_function(static function () use ($tmpfile, $pid) {
+                register_shutdown_function(static function () use ($tmpfile, $pid): void {
                     if (getmypid() === $pid) {
                         @unlink($tmpfile);
                     }

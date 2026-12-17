@@ -203,7 +203,7 @@ class LockAttributeListenerTest extends TestCase
         $listener = $this->makeListener();
         $request = Request::create('/');
         $lockedWhileStreaming = null;
-        $response = new StreamedResponse(function () use (&$lockedWhileStreaming) {
+        $response = new StreamedResponse(function () use (&$lockedWhileStreaming): void {
             $lockedWhileStreaming = $this->isLocked('foo');
         });
 
@@ -242,7 +242,7 @@ class LockAttributeListenerTest extends TestCase
         $lockedWhileStreaming = null;
         $request = Request::create('/');
         $request->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedWhileStreaming) {
-            return new StreamedResponse(function () use (&$lockedWhileStreaming) {
+            return new StreamedResponse(function () use (&$lockedWhileStreaming): void {
                 $lockedWhileStreaming = $this->isLocked('foo');
             });
         });
@@ -286,7 +286,7 @@ class LockAttributeListenerTest extends TestCase
         });
         $request = Request::create('/');
         $request->attributes->set('_controller', #[Lock('foo')] function () use ($kernel, $fragment, &$lockedAfterFragment) {
-            return new StreamedResponse(function () use ($kernel, $fragment, &$lockedAfterFragment) {
+            return new StreamedResponse(function () use ($kernel, $fragment, &$lockedAfterFragment): void {
                 $kernel->handle($fragment, HttpKernelInterface::SUB_REQUEST, false);
                 $lockedAfterFragment = $this->isLocked('bar');
             });
@@ -306,7 +306,7 @@ class LockAttributeListenerTest extends TestCase
         $request = Request::create('/');
 
         $listener->onKernelControllerAttribute($this->makeEvent(new Lock('foo'), $request));
-        $listener->releaseLocks($this->makeReleaseEvent($request, response: new StreamedResponse(static function () {})));
+        $listener->releaseLocks($this->makeReleaseEvent($request, response: new StreamedResponse(static function (): void {})));
         $this->assertTrue($this->isLocked('foo'));
 
         $listener->reset();
@@ -321,7 +321,7 @@ class LockAttributeListenerTest extends TestCase
     {
         $listener = $this->makeListener();
         $request = Request::create('/');
-        $response = new StreamedResponse($callback = static function () {});
+        $response = new StreamedResponse($callback = static function (): void {});
 
         $listener->onKernelControllerAttribute($this->makeEvent(new Lock('foo', methods: ['POST']), $request));
         $listener->releaseLocks($this->makeReleaseEvent($request, response: $response));
@@ -333,7 +333,7 @@ class LockAttributeListenerTest extends TestCase
     {
         $lockedInController = null;
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInController) {
+        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInController): void {
             $lockedInController = $this->isLocked('foo');
 
             throw new \RuntimeException('Controller failed.');

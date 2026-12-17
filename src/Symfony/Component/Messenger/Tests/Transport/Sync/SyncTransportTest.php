@@ -86,7 +86,7 @@ class SyncTransportTest extends TestCase
     public function testSendHandlesTheMessageOnce()
     {
         $calls = 0;
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) { ++$calls; }));
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void { ++$calls; }));
 
         $envelope = $transport->send(new Envelope(new DummyMessage('Hey')));
 
@@ -99,7 +99,7 @@ class SyncTransportTest extends TestCase
     public function testSendRethrowsWithoutRetryStrategyNorFailureSender()
     {
         $calls = 0;
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) { throw new \RuntimeException('Attempt '.++$calls); }));
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void { throw new \RuntimeException('Attempt '.++$calls); }));
 
         try {
             $transport->send(new Envelope(new DummyMessage('Hey')));
@@ -115,7 +115,7 @@ class SyncTransportTest extends TestCase
     {
         $calls = 0;
         $recorder = new RecordingMiddleware();
-        $bus = self::createBus(static function () use (&$calls) {
+        $bus = self::createBus(static function () use (&$calls): void {
             if (3 > ++$calls) {
                 throw new \RuntimeException('Attempt '.$calls);
             }
@@ -140,7 +140,7 @@ class SyncTransportTest extends TestCase
     public function testTheLastExceptionIsRethrownWhenTheStrategyGivesUp()
     {
         $calls = 0;
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(2));
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(2));
 
         try {
             $transport->send(new Envelope(new DummyMessage('Hey')));
@@ -156,7 +156,7 @@ class SyncTransportTest extends TestCase
     public function testTheRetryCountStartsFromTheEnvelope()
     {
         $calls = 0;
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(3));
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(3));
 
         try {
             $transport->send(new Envelope(new DummyMessage('Hey'), [new RedeliveryStamp(2)]));
@@ -173,7 +173,7 @@ class SyncTransportTest extends TestCase
         $calls = 0;
         $strategy = $this->createMock(RetryStrategyInterface::class);
         $strategy->expects($this->never())->method('isRetryable');
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) {
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void {
             ++$calls;
             throw new UnrecoverableMessageHandlingException('stop');
         }), $strategy);
@@ -191,7 +191,7 @@ class SyncTransportTest extends TestCase
     public function testForcedRetriesAreStillBoundedByTheStrategy()
     {
         $calls = 0;
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) {
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void {
             ++$calls;
             throw new RecoverableMessageHandlingException('retry');
         }), new MultiplierRetryStrategy(2));
@@ -209,7 +209,7 @@ class SyncTransportTest extends TestCase
     public function testRecoverableExceptionsWithoutForcedRetryFollowTheStrategy()
     {
         $calls = 0;
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) {
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void {
             ++$calls;
             throw new RecoverableMessageHandlingException('retry', forceRetry: false);
         }), new MultiplierRetryStrategy(0));
@@ -229,7 +229,7 @@ class SyncTransportTest extends TestCase
         $calls = 0;
         $handlers = [];
         foreach ($exceptions as $alias => $exception) {
-            $handlers[] = new HandlerDescriptor(static function () use (&$calls, $exception) {
+            $handlers[] = new HandlerDescriptor(static function () use (&$calls, $exception): void {
                 ++$calls;
                 throw $exception;
             }, ['alias' => $alias]);
@@ -256,8 +256,8 @@ class SyncTransportTest extends TestCase
     {
         $firstCalls = $secondCalls = 0;
         $bus = self::createBus(
-            new HandlerDescriptor(static function () use (&$firstCalls) { ++$firstCalls; }, ['alias' => 'first']),
-            new HandlerDescriptor(static function () use (&$secondCalls) {
+            new HandlerDescriptor(static function () use (&$firstCalls): void { ++$firstCalls; }, ['alias' => 'first']),
+            new HandlerDescriptor(static function () use (&$secondCalls): void {
                 if (2 > ++$secondCalls) {
                     throw new \RuntimeException('Attempt '.$secondCalls);
                 }
@@ -277,7 +277,7 @@ class SyncTransportTest extends TestCase
     {
         $calls = 0;
         $failureTransport = new InMemoryTransport();
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(2), $failureTransport);
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(2), $failureTransport);
 
         $envelope = $transport->send(new Envelope(new DummyMessage('Hey'), [new SentStamp(SyncTransport::class, 'my_sync')]));
 
@@ -298,7 +298,7 @@ class SyncTransportTest extends TestCase
     public function testFailuresKeepTheReceivedStampsTheyCameWith()
     {
         $failureTransport = new InMemoryTransport();
-        $transport = new SyncTransport(self::createBus(static function () { throw new \RuntimeException('no!'); }), new MultiplierRetryStrategy(1), $failureTransport);
+        $transport = new SyncTransport(self::createBus(static function (): void { throw new \RuntimeException('no!'); }), new MultiplierRetryStrategy(1), $failureTransport);
 
         $transport->send(new Envelope(new DummyMessage('Hey'), [new ReceivedStamp('outbox'), new SentStamp(SyncTransport::class, 'my_sync')]));
 
@@ -309,7 +309,7 @@ class SyncTransportTest extends TestCase
     public function testAFailureOfAMessageReceivedUnverifiedIsSignedAsUnverified()
     {
         $failureTransport = new InMemoryTransport();
-        $transport = new SyncTransport(self::createBus(static function () { throw new \RuntimeException('no!'); }), null, $failureTransport);
+        $transport = new SyncTransport(self::createBus(static function (): void { throw new \RuntimeException('no!'); }), null, $failureTransport);
 
         $transport->send(new Envelope(new DummyMessage('Hey'), [new ReceivedStamp('outbox')]));
         $transport->send(new Envelope(new DummyMessage('Hey'), [TrustStamp::untrusted()]));
@@ -327,7 +327,7 @@ class SyncTransportTest extends TestCase
     {
         $calls = 0;
         $recorder = new RecordingMiddleware();
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) {
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void {
             if (2 > ++$calls) {
                 throw new \RuntimeException('Attempt '.$calls);
             }
@@ -347,7 +347,7 @@ class SyncTransportTest extends TestCase
     public function testEnvelopesReceivedFromATransportAreHandledWithTheirOwnTrust()
     {
         $recorder = new RecordingMiddleware();
-        $transport = new SyncTransport(self::createBus(static function () {}, $recorder));
+        $transport = new SyncTransport(self::createBus(static function (): void {}, $recorder));
         $untrusted = TrustStamp::untrusted();
         $trusted = TrustStamp::trusted();
 
@@ -369,7 +369,7 @@ class SyncTransportTest extends TestCase
         $bus = new MessageBus([
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['sync']], $senders)),
             $recorder,
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () {}]])),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function (): void {}]])),
         ]);
         $senders->set('sync', new SyncTransport($bus));
         $senders->set('relayed', new OutboxSender(new SyncTransport($bus), new InMemoryTransport(), 'relayed', 'outbox'));
@@ -393,7 +393,7 @@ class SyncTransportTest extends TestCase
         $bus = new MessageBus([
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['sync']], $senders)),
             $recorder,
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor(static function () use (&$calls) { ++$calls; }, ['sign' => true])]])),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor(static function () use (&$calls): void { ++$calls; }, ['sign' => true])]])),
         ]);
         $senders->set('sync', new SyncTransport($bus, new MultiplierRetryStrategy(3)));
 
@@ -415,7 +415,7 @@ class SyncTransportTest extends TestCase
     {
         $calls = 0;
         $failureTransport = new InMemoryTransport();
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) {
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void {
             ++$calls;
             throw new \RuntimeException('no!');
         }), null, $failureTransport);
@@ -461,9 +461,9 @@ class SyncTransportTest extends TestCase
             $recorder,
             new DispatchAfterCurrentBusMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([
-                DummyMessage::class => [static function () use (&$bus, $delayed) { $bus->dispatch($delayed); }],
-                SecondMessage::class => [static function () { throw new \RuntimeException('no!'); }],
-                ThirdMessage::class => [static function () {}],
+                DummyMessage::class => [static function () use (&$bus, $delayed): void { $bus->dispatch($delayed); }],
+                SecondMessage::class => [static function (): void { throw new \RuntimeException('no!'); }],
+                ThirdMessage::class => [static function (): void {}],
             ])),
         ]);
         $transport = new SyncTransport($bus, null, $failureTransport);
@@ -505,7 +505,7 @@ class SyncTransportTest extends TestCase
             return true;
         }));
         $failureTransport = new InMemoryTransport();
-        $transport = new SyncTransport(self::createBus(static function () { throw new \RuntimeException('no!'); }), null, $failureTransport, null, $logger);
+        $transport = new SyncTransport(self::createBus(static function (): void { throw new \RuntimeException('no!'); }), null, $failureTransport, null, $logger);
 
         $envelope = $transport->send(new Envelope(new DummyMessage('Hey'), [new DispatchOnFailureStamp(new SecondMessage())]));
 
@@ -517,7 +517,7 @@ class SyncTransportTest extends TestCase
     public function testTheFailureMessageIsNotDispatchedWhenTheExceptionIsRethrown()
     {
         $recorder = new RecordingMiddleware();
-        $transport = new SyncTransport(self::createBus(static function () { throw new \RuntimeException('no!'); }, $recorder));
+        $transport = new SyncTransport(self::createBus(static function (): void { throw new \RuntimeException('no!'); }, $recorder));
 
         try {
             $transport->send(new Envelope(new DummyMessage('Hey'), [new DispatchOnFailureStamp(new SecondMessage())]));
@@ -532,12 +532,12 @@ class SyncTransportTest extends TestCase
     {
         $calls = $secondMessageCalls = 0;
         $senders = new Container();
-        $bus = self::createBusWithSyncSender($senders, static function () use (&$calls, &$bus) {
+        $bus = self::createBusWithSyncSender($senders, static function () use (&$calls, &$bus): void {
             $bus->dispatch(new Envelope(new SecondMessage(), [new DispatchAfterCurrentBusStamp()]));
             if (2 > ++$calls) {
                 throw new \RuntimeException('Attempt '.$calls);
             }
-        }, static function () use (&$secondMessageCalls) { ++$secondMessageCalls; });
+        }, static function () use (&$secondMessageCalls): void { ++$secondMessageCalls; });
         $senders->set('sync', new SyncTransport($bus, new MultiplierRetryStrategy(3)));
 
         $bus->dispatch(new DummyMessage('Hey'));
@@ -550,10 +550,10 @@ class SyncTransportTest extends TestCase
     {
         $calls = $secondMessageCalls = 0;
         $senders = new Container();
-        $bus = self::createBusWithSyncSender($senders, static function () use (&$calls, &$bus) {
+        $bus = self::createBusWithSyncSender($senders, static function () use (&$calls, &$bus): void {
             $bus->dispatch(new Envelope(new SecondMessage(), [new DispatchAfterCurrentBusStamp()]));
             throw new \RuntimeException('Attempt '.++$calls);
-        }, static function () use (&$secondMessageCalls) { ++$secondMessageCalls; });
+        }, static function () use (&$secondMessageCalls): void { ++$secondMessageCalls; });
         $senders->set('sync', new SyncTransport($bus, null, $failureTransport = new InMemoryTransport()));
 
         $envelope = $bus->dispatch(new DummyMessage('Hey'));
@@ -571,7 +571,7 @@ class SyncTransportTest extends TestCase
         $bus = new MessageBus([
             new LoopGuardMiddleware(),
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['sync']], $senders)),
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () use (&$calls) { ++$calls; }]])),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () use (&$calls): void { ++$calls; }]])),
         ]);
         $senders->set('sync', new SyncTransport($bus));
 
@@ -587,8 +587,8 @@ class SyncTransportTest extends TestCase
     {
         $firstCalls = $secondCalls = 0;
         $bus = self::createBus(
-            new HandlerDescriptor(static function () use (&$firstCalls) { ++$firstCalls; }, ['alias' => 'first']),
-            new HandlerDescriptor(static function () use (&$secondCalls) {
+            new HandlerDescriptor(static function () use (&$firstCalls): void { ++$firstCalls; }, ['alias' => 'first']),
+            new HandlerDescriptor(static function () use (&$secondCalls): void {
                 if (2 > ++$secondCalls) {
                     throw new \RuntimeException('Attempt '.$secondCalls);
                 }
@@ -622,7 +622,7 @@ class SyncTransportTest extends TestCase
         $calls = 0;
         $events = [];
         $failureTransport = new InMemoryTransport();
-        $transport = new SyncTransport(self::createBus(static function () use (&$calls) { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(1), $failureTransport, self::createDispatcher($events));
+        $transport = new SyncTransport(self::createBus(static function () use (&$calls): void { throw new \RuntimeException('Attempt '.++$calls); }), new MultiplierRetryStrategy(1), $failureTransport, self::createDispatcher($events));
 
         $transport->send(new Envelope(new DummyMessage('Hey')));
 
@@ -641,7 +641,7 @@ class SyncTransportTest extends TestCase
     public function testAFailedEventIsDispatchedBeforeTheExceptionIsRethrown()
     {
         $events = [];
-        $transport = new SyncTransport(self::createBus(static function () { throw new \RuntimeException('no!'); }), null, null, self::createDispatcher($events));
+        $transport = new SyncTransport(self::createBus(static function (): void { throw new \RuntimeException('no!'); }), null, null, self::createDispatcher($events));
 
         try {
             $transport->send(new Envelope(new DummyMessage('Hey')));
@@ -659,7 +659,7 @@ class SyncTransportTest extends TestCase
     public function testNoEventIsDispatchedWhenTheMessageIsHandled()
     {
         $events = [];
-        $transport = new SyncTransport(self::createBus(static function () {}), new MultiplierRetryStrategy(3), new InMemoryTransport(), self::createDispatcher($events));
+        $transport = new SyncTransport(self::createBus(static function (): void {}), new MultiplierRetryStrategy(3), new InMemoryTransport(), self::createDispatcher($events));
 
         $transport->send(new Envelope(new DummyMessage('Hey')));
 
@@ -682,7 +682,7 @@ class SyncTransportTest extends TestCase
             return true;
         }));
 
-        $transport = new SyncTransport(self::createBus(static function () { throw new \RuntimeException('no!'); }), new MultiplierRetryStrategy(1), new InMemoryTransport(), null, $logger);
+        $transport = new SyncTransport(self::createBus(static function (): void { throw new \RuntimeException('no!'); }), new MultiplierRetryStrategy(1), new InMemoryTransport(), null, $logger);
 
         $transport->send(new Envelope(new DummyMessage('Hey')));
     }
@@ -714,7 +714,7 @@ class SyncTransportTest extends TestCase
     {
         return new MessageBus([
             $recorder,
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () { throw new \RuntimeException('no!'); }], SecondMessage::class => [static function () {}]])),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function (): void { throw new \RuntimeException('no!'); }], SecondMessage::class => [static function (): void {}]])),
         ]);
     }
 
@@ -724,7 +724,7 @@ class SyncTransportTest extends TestCase
     private static function createDispatcher(array &$events): EventDispatcher
     {
         $dispatcher = new EventDispatcher();
-        $listener = static function (object $event) use (&$events) { $events[] = $event; };
+        $listener = static function (object $event) use (&$events): void { $events[] = $event; };
         $dispatcher->addListener(SyncMessageFailedEvent::class, $listener);
         $dispatcher->addListener(SyncMessageRetryingEvent::class, $listener);
 

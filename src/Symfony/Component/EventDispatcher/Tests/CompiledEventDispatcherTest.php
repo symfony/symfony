@@ -119,7 +119,7 @@ class CompiledEventDispatcherTest extends TestCase
         $called = [];
         $dispatcher = $this->createDispatcher([self::preFoo => [0 => [['compiled', 'onEvent']]]], $called);
 
-        $dispatcher->addListener(self::preFoo, static function () use (&$called) { $called[] = 'added'; }, -10);
+        $dispatcher->addListener(self::preFoo, static function () use (&$called): void { $called[] = 'added'; }, -10);
         $dispatcher->dispatch(new Event(), self::preFoo);
 
         $this->assertSame(['compiled', 'added'], $called);
@@ -200,7 +200,7 @@ class CompiledEventDispatcherTest extends TestCase
     {
         $called = [];
         $dispatcher = $this->createDispatcher([], $called);
-        $listener = static function () {};
+        $listener = static function (): void {};
         $subscriber = new class implements EventSubscriberInterface {
             public static function getSubscribedEvents(): array
             {

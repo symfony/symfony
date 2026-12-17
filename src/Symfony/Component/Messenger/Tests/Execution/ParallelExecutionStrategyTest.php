@@ -65,7 +65,7 @@ class ParallelExecutionStrategyTest extends TestCase
 
             $strategy->execute($envelope, 'async', $this->createOnHandled($initial));
             $channel->push(new HandledEnvelopeMessage(1, $envelope, null));
-            $strategy->$method(static function (Envelope $envelope, string $transportName, bool &$acked, ...$arguments) use (&$calls) {
+            $strategy->$method(static function (Envelope $envelope, string $transportName, bool &$acked, ...$arguments) use (&$calls): void {
                 $calls[] = [\func_num_args(), \count($arguments)];
             });
 
@@ -81,9 +81,9 @@ class ParallelExecutionStrategyTest extends TestCase
         $strategy = $this->createStrategy($channel);
         $first = $second = $phase = [];
 
-        $strategy->execute($envelope, 'async', new MessageExecutionCallback($this->createOnHandled($first), static function () {}));
-        $strategy->execute($envelope, 'async', new MessageExecutionCallback($this->createOnHandled($second), static function () {}));
-        $completion = new MessageExecutionCallback($this->createOnHandled($phase), static function () {});
+        $strategy->execute($envelope, 'async', new MessageExecutionCallback($this->createOnHandled($first), static function (): void {}));
+        $strategy->execute($envelope, 'async', new MessageExecutionCallback($this->createOnHandled($second), static function (): void {}));
+        $completion = new MessageExecutionCallback($this->createOnHandled($phase), static function (): void {});
 
         $channel->push(new HandledEnvelopeMessage(2, $envelope, null));
         $strategy->wait($completion);
@@ -652,7 +652,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $strategy = $this->createStrategy([$busyChannel, $idleChannel], 2);
         $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.DummyMessage::class => 1]);
         $calls = [];
-        $onHandled = static function (Envelope $envelope, string $transportName, bool &$acked, ?\Throwable $error = null) use (&$calls) {
+        $onHandled = static function (Envelope $envelope, string $transportName, bool &$acked, ?\Throwable $error = null) use (&$calls): void {
             $calls[] = [$envelope->getMessage()->getMessage(), $error?->getMessage()];
 
             if ('A' === $envelope->getMessage()->getMessage() && null === $error) {
@@ -688,7 +688,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $strategy = $this->createStrategy([$deadChannel, $busyChannel], 2);
         $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.DummyMessage::class => 1]);
         $calls = [];
-        $onHandled = static function (Envelope $envelope, string $transportName, bool &$acked, ?\Throwable $error = null) use (&$calls) {
+        $onHandled = static function (Envelope $envelope, string $transportName, bool &$acked, ?\Throwable $error = null) use (&$calls): void {
             $calls[] = [$envelope->getMessage()->getMessage(), $error?->getMessage()];
 
             if ('A' === $envelope->getMessage()->getMessage()) {
@@ -823,7 +823,7 @@ class ParallelExecutionStrategyTest extends TestCase
 
     private function createOnHandled(array &$calls): \Closure
     {
-        return static function (Envelope $envelope, string $transportName, bool &$acked, ?\Throwable $error = null) use (&$calls) {
+        return static function (Envelope $envelope, string $transportName, bool &$acked, ?\Throwable $error = null) use (&$calls): void {
             $calls[] = [$envelope, $transportName, $error];
         };
     }

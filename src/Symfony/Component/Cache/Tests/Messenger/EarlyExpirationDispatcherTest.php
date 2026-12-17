@@ -127,7 +127,7 @@ class EarlyExpirationDispatcherTest extends TestCase
         $dispatcher = new EarlyExpirationDispatcher($bus, $reverseContainer);
 
         $saveResult = true;
-        $setMetadata = static function () {
+        $setMetadata = static function (): void {
         };
         $dispatcher($computationService, $item, $saveResult, $pool, $setMetadata, $logger);
 
@@ -157,7 +157,7 @@ class EarlyExpirationDispatcherTest extends TestCase
         $logger = new TestLogger();
         $save = true;
 
-        $this->assertSame(1, $dispatcher($computation, $pool->getItem('foo'), $save, $pool, static function () {}, $logger));
+        $this->assertSame(1, $dispatcher($computation, $pool->getItem('foo'), $save, $pool, static function (): void {}, $logger));
         $this->assertTrue($save);
         $this->assertSame(1, $computation->calls);
         $this->assertSame([[

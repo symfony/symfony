@@ -492,7 +492,7 @@ class ParserTest extends TestCase
         }
 
         // Destroying a tree of 30000 levels overflows the stack of a fiber, which is 2M by default
-        $fiber = new \Fiber(static function () use ($expression) {
+        $fiber = new \Fiber(static function () use ($expression): void {
             (new Parser([]))->lint((new Lexer())->tokenize($expression), [], Parser::IGNORE_UNKNOWN_VARIABLES);
         });
 

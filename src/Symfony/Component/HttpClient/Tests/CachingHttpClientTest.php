@@ -1972,7 +1972,7 @@ class CachingHttpClientTest extends TestCase
             default => new MockResponse('moved', ['http_code' => 301, 'response_headers' => ['Location' => '/final', 'Cache-Control' => 'max-age=300']]),
         }), $this->cacheAdapter);
 
-        $preConnect = ['max_redirects' => 0, 'extra' => ['pre_connect' => static function () {}, 'pre_connect_max_redirects' => 20]];
+        $preConnect = ['max_redirects' => 0, 'extra' => ['pre_connect' => static function (): void {}, 'pre_connect_max_redirects' => 20]];
 
         foreach (['stored', 'cached'] as $state) {
             $this->assertSame('moved', $client->request('GET', 'http://example.com/moved', ['max_redirects' => 0])->getContent(false), $state);

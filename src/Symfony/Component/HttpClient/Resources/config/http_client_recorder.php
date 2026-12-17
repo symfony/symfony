@@ -16,7 +16,7 @@ use Symfony\Component\HttpClient\Recorder\RecorderConfiguration;
 use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 use Symfony\Component\HttpClient\RecorderHttpClient;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('http_client.recorder.configuration', class_exists(HttpRecorder::class) ? HttpRecorder::class : RecorderConfiguration::class)
         ->set('http_client.recorder.redactor', DefaultRedactor::class)

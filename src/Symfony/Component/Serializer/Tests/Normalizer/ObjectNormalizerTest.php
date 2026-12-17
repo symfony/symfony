@@ -1114,7 +1114,7 @@ class ObjectNormalizerTest extends TestCase
             'go' => null,
         ];
 
-        $this->assertEquals($expected, $this->normalizer->normalize($objectDummy, null, ['not_serializable' => static function () {
+        $this->assertEquals($expected, $this->normalizer->normalize($objectDummy, null, ['not_serializable' => static function (): void {
         }]));
     }
 

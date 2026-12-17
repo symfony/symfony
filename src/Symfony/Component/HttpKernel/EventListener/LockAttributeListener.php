@@ -178,7 +178,7 @@ final class LockAttributeListener implements EventSubscriberInterface, ResetInte
         ) {
             $this->streamedRequests[$request] = true;
 
-            $response->setCallback(function () use ($callback, $mainRequest, $request) {
+            $response->setCallback(function () use ($callback, $mainRequest, $request): void {
                 try {
                     $callback();
                 } finally {

@@ -343,7 +343,7 @@ class WorkerTest extends TestCase
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -368,7 +368,7 @@ class WorkerTest extends TestCase
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -393,7 +393,7 @@ class WorkerTest extends TestCase
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -419,7 +419,7 @@ class WorkerTest extends TestCase
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         $failure = null;
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failure) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failure): void {
             $failure = $event->getThrowable();
         });
 
@@ -490,7 +490,7 @@ class WorkerTest extends TestCase
         ]);
 
         $secondDispatcher = new EventDispatcher();
-        $secondDispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($secondReceiver) {
+        $secondDispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($secondReceiver): void {
             if ($event->isWorkerIdle() && 0 < $secondReceiver->getAcknowledgeCount()) {
                 $event->getWorker()->stop();
             }
@@ -564,7 +564,7 @@ class WorkerTest extends TestCase
     public function testStopWhenEmptyHandlesTheMessagesDispatchedByTheMessagesInFlight()
     {
         $receiver = new AppendableReceiver([new Envelope(new DummyMessage('first'))]);
-        $strategy = new DeferringExecutionStrategy(static function (Envelope $envelope) use ($receiver) {
+        $strategy = new DeferringExecutionStrategy(static function (Envelope $envelope) use ($receiver): void {
             if ('first' === $envelope->getMessage()->getMessage()) {
                 $receiver->queue[] = new Envelope(new DummyMessage('follow-up'));
             }
@@ -620,7 +620,7 @@ class WorkerTest extends TestCase
 
         $idleEvents = 0;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$idleEvents) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$idleEvents): void {
             if ($event->isWorkerIdle() && 2 <= ++$idleEvents) {
                 $event->getWorker()->stop();
             }
@@ -653,7 +653,7 @@ class WorkerTest extends TestCase
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         $failedEvent = null;
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failedEvent) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failedEvent): void {
             $failedEvent = $event;
         });
 
@@ -747,7 +747,7 @@ class WorkerTest extends TestCase
         $receiver = new DummyReceiver([[$envelope]]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -879,7 +879,7 @@ class WorkerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new ResetServicesListener(new ServicesResetter(new \ArrayIterator([$resettableReceiver]), ['reset'])));
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -894,7 +894,7 @@ class WorkerTest extends TestCase
         $resettableReceiver = new ResettableDummyReceiver([[$envelope]]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -913,7 +913,7 @@ class WorkerTest extends TestCase
         $bus->expects($this->never())->method('dispatch');
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -1018,7 +1018,7 @@ class WorkerTest extends TestCase
         $bus->method('dispatch')->willReturn($envelope);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -1059,7 +1059,7 @@ class WorkerTest extends TestCase
         $receiver = new DummyReceiver([[]]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -1080,7 +1080,7 @@ class WorkerTest extends TestCase
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock): void {
             if (!$event->isWorkerIdle()) {
                 $clock->sleep(50);
             }
@@ -1099,7 +1099,7 @@ class WorkerTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->atLeastOnce())->method('info')
-            ->willReturnCallback(function (string $message, array $context = []) use (&$timeLimitLogged) {
+            ->willReturnCallback(function (string $message, array $context = []) use (&$timeLimitLogged): void {
                 if ('Worker stopped due to time limit of {timeLimit}s exceeded' === $message) {
                     $this->assertSame(['timeLimit' => 60], $context);
                     $timeLimitLogged = true;
@@ -1107,7 +1107,7 @@ class WorkerTest extends TestCase
             });
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock): void {
             if ($event->isWorkerIdle()) {
                 $clock->sleep(70);
             }
@@ -1126,12 +1126,12 @@ class WorkerTest extends TestCase
         $receiver = new DummyReceiver([[]]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock): void {
             if ($event->isWorkerIdle()) {
                 $clock->sleep(70);
             }
         });
-        $dispatcher->addListener(WorkerStoppedEvent::class, static function () use ($closeableReceiver, &$closeCountWhenStopped) {
+        $dispatcher->addListener(WorkerStoppedEvent::class, static function () use ($closeableReceiver, &$closeCountWhenStopped): void {
             $closeCountWhenStopped = $closeableReceiver->closeCount;
         });
 
@@ -1208,7 +1208,7 @@ class WorkerTest extends TestCase
         $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
 
         $worker = null;
-        $handler = static function (DummyMessage $message) use (&$worker, $failing, $stopping) {
+        $handler = static function (DummyMessage $message) use (&$worker, $failing, $stopping): void {
             if ($stopping === $message->getMessage()) {
                 // what a signal does
                 $worker->stop();
@@ -1252,7 +1252,7 @@ class WorkerTest extends TestCase
         $clock = new MockClock('2023-03-19 14:00:00+00:00');
         $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () use ($clock) {
+            DummyMessage::class => [new HandlerDescriptor(static function () use ($clock): void {
                 $clock->sleep(100);
             })],
         ]))]);
@@ -1286,7 +1286,7 @@ class WorkerTest extends TestCase
                 parent::ack($envelope);
             }
         };
-        $handler = static function (DummyMessage $message) use ($failure, $failing) {
+        $handler = static function (DummyMessage $message) use ($failure, $failing): void {
             if (WorkerMessageFailedEvent::class === $failure && $failing === $message->getMessage()) {
                 throw new \RuntimeException('The handler failed.');
             }
@@ -1296,7 +1296,7 @@ class WorkerTest extends TestCase
         ]))]);
         $dispatcher = new EventDispatcher();
         if ('ack' !== $failure) {
-            $dispatcher->addListener($failure, static function ($event) use ($failing) {
+            $dispatcher->addListener($failure, static function ($event) use ($failing): void {
                 if ($failing === $event->getEnvelope()->getMessage()->getMessage()) {
                     throw new \LogicException('A listener failed.');
                 }
@@ -1342,7 +1342,7 @@ class WorkerTest extends TestCase
     {
         $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function (DummyMessage $message) {
+            DummyMessage::class => [new HandlerDescriptor(static function (DummyMessage $message): void {
                 if ('second' === $message->getMessage()) {
                     throw new \RuntimeException('The handler failed.');
                 }
@@ -1364,7 +1364,7 @@ class WorkerTest extends TestCase
     {
         $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) {
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event): void {
             if ('first' === $event->getEnvelope()->getMessage()->getMessage()) {
                 $event->shouldHandle(false);
             }
@@ -1382,7 +1382,7 @@ class WorkerTest extends TestCase
     public function testWorkerDoesNotReleaseTheMessagesOfABatchItFlushesWhenItStops()
     {
         $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
-        $handler = $this->createBatchHandler(static function (array $jobs) {
+        $handler = $this->createBatchHandler(static function (array $jobs): void {
             foreach ($jobs as [$job, $ack]) {
                 $ack->ack($job);
             }
@@ -1401,7 +1401,7 @@ class WorkerTest extends TestCase
     public function testWorkerDoesNotReleaseTheMessagesABatchHandlerHoldsWhenItFails()
     {
         $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
-        $handler = $this->createBatchHandler(static function (array $jobs) {
+        $handler = $this->createBatchHandler(static function (array $jobs): void {
             foreach ($jobs as [$job, $ack]) {
                 $ack->ack($job);
             }
@@ -1410,7 +1410,7 @@ class WorkerTest extends TestCase
             DummyMessage::class => [new HandlerDescriptor($handler)],
         ]))]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function () use (&$running) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function () use (&$running): void {
             if (2 === ++$running) {
                 throw new \LogicException('A listener failed.');
             }
@@ -1592,7 +1592,7 @@ class WorkerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-        $dispatcher->addListener(WorkerStoppedEvent::class, static function () use (&$stopped) {
+        $dispatcher->addListener(WorkerStoppedEvent::class, static function () use (&$stopped): void {
             $stopped = true;
         });
 
@@ -1614,7 +1614,7 @@ class WorkerTest extends TestCase
 
         $idleCount = 0;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock, &$idleCount) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock, &$idleCount): void {
             if (!$event->isWorkerIdle()) {
                 $clock->sleep(59.999999);
             } elseif (10 < ++$idleCount) {
@@ -1668,7 +1668,7 @@ class WorkerTest extends TestCase
         $processedEnvelopes = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(6));
-        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) use (&$processedEnvelopes) {
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) use (&$processedEnvelopes): void {
             $processedEnvelopes[] = $event->getEnvelope();
         });
         $worker = new Worker([$receiver1, $receiver2, $receiver3], new MessageBus(), $dispatcher, clock: new MockClock());
@@ -1748,7 +1748,7 @@ class WorkerTest extends TestCase
 
         $stamp = new class implements StampInterface {
         };
-        $listener = static function (WorkerMessageReceivedEvent $event) use ($stamp) {
+        $listener = static function (WorkerMessageReceivedEvent $event) use ($stamp): void {
             $event->addStamps($stamp);
         };
 
@@ -1778,7 +1778,7 @@ class WorkerTest extends TestCase
         $eventDispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(4));
 
         $rateLimitCount = 0;
-        $eventDispatcher->addListener(WorkerRateLimitedEvent::class, static function () use (&$rateLimitCount) {
+        $eventDispatcher->addListener(WorkerRateLimitedEvent::class, static function () use (&$rateLimitCount): void {
             ++$rateLimitCount;
         });
 
@@ -1823,7 +1823,7 @@ class WorkerTest extends TestCase
         $cooldownEvents = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(5));
-        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$cooldownEvents) {
+        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$cooldownEvents): void {
             $cooldownEvents[] = [$event->getTransportName(), $event->getStatus()->getEnd()];
         });
 
@@ -1885,7 +1885,7 @@ class WorkerTest extends TestCase
         };
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event): void {
             $event->addStamps(new SentForRetryStamp(true));
         });
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(2));
@@ -1949,7 +1949,7 @@ class WorkerTest extends TestCase
 
         $logs = [];
         $logger = $this->createStub(LoggerInterface::class);
-        $logger->method('info')->willReturnCallback(static function (string $message, array $context = []) use (&$logs) {
+        $logger->method('info')->willReturnCallback(static function (string $message, array $context = []) use (&$logs): void {
             $logs[] = [$message, $context];
         });
 
@@ -1979,7 +1979,7 @@ class WorkerTest extends TestCase
         $cooldownEvents = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$cooldownEvents) {
+        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$cooldownEvents): void {
             $cooldownEvents[] = [$event->getTransportName(), $event->getStatus()->getEnd()];
         });
 
@@ -2019,7 +2019,7 @@ class WorkerTest extends TestCase
         $cooldownEvents = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
-        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$cooldownEvents) {
+        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$cooldownEvents): void {
             $cooldownEvents[] = [$event->getTransportName(), $event->getStatus()->getEnd()];
         });
 
@@ -2125,7 +2125,7 @@ class WorkerTest extends TestCase
     {
         $logs = [];
         $logger = $this->createStub(LoggerInterface::class);
-        $logger->method('info')->willReturnCallback(static function (string $message, array $context = []) use (&$logs) {
+        $logger->method('info')->willReturnCallback(static function (string $message, array $context = []) use (&$logs): void {
             $logs[] = [$message, $context];
         });
 
@@ -2168,7 +2168,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$middleware]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver): void {
             static $i = 0;
             if (1 < ++$i) {
                 $event->getWorker()->stop();
@@ -2207,7 +2207,7 @@ class WorkerTest extends TestCase
             }
         };
 
-        $batchHandler = $this->createBatchHandler(static function (array $jobs) use ($transaction) {
+        $batchHandler = $this->createBatchHandler(static function (array $jobs) use ($transaction): void {
             $transaction->log[] = 'process '.implode(',', array_map(static fn (array $job) => $job[0]->getMessage(), $jobs));
 
             foreach ($jobs as [, $ack]) {
@@ -2218,7 +2218,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$transaction, new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
                 new HandlerDescriptor($batchHandler),
-                static function (DummyMessage $message) use ($transaction) {
+                static function (DummyMessage $message) use ($transaction): void {
                     $transaction->log[] = 'handle '.$message->getMessage();
                 },
             ],
@@ -2251,7 +2251,7 @@ class WorkerTest extends TestCase
 
         $transaction = $this->createTransactionMiddleware();
 
-        $batchHandler = $this->createBatchHandler(static function (array $jobs) use ($transaction) {
+        $batchHandler = $this->createBatchHandler(static function (array $jobs) use ($transaction): void {
             foreach ($jobs as [$message, $ack]) {
                 $transaction->pending[] = $message->getMessage();
                 $ack->ack();
@@ -2261,7 +2261,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$transaction, new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
                 new HandlerDescriptor($batchHandler),
-                static function (DummyMessage $message) {
+                static function (DummyMessage $message): void {
                     if ('Joe' === $message->getMessage()) {
                         throw new \RuntimeException('Handler failed.');
                     }
@@ -2290,7 +2290,7 @@ class WorkerTest extends TestCase
             [new Envelope(new DummyMessage('Joe'))],
         ]);
 
-        $batchHandler = $this->createBatchHandler(static function () {
+        $batchHandler = $this->createBatchHandler(static function (): void {
             throw new \RuntimeException('Batch failed.');
         });
 
@@ -2304,7 +2304,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[$event->getEnvelope()->getMessage()->getMessage()] = array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $event->getEnvelope()->all(HandledStamp::class));
         });
 
@@ -2340,7 +2340,7 @@ class WorkerTest extends TestCase
         };
 
         $processed = [];
-        $batchHandler = $this->createBatchHandler(static function (array $jobs) use (&$processed) {
+        $batchHandler = $this->createBatchHandler(static function (array $jobs) use (&$processed): void {
             foreach ($jobs as [$message, $ack]) {
                 $processed[] = $message->getMessage();
                 $ack->ack();
@@ -2383,7 +2383,7 @@ class WorkerTest extends TestCase
             }
         };
 
-        $batchHandler = $this->createBatchHandler(static function (array $jobs) {
+        $batchHandler = $this->createBatchHandler(static function (array $jobs): void {
             foreach ($jobs as [, $ack]) {
                 $ack->ack();
             }
@@ -2424,7 +2424,7 @@ class WorkerTest extends TestCase
             }
         };
 
-        $batchHandler = $this->createSynchronousBatchHandler(2, static function (array $jobs) use ($transaction) {
+        $batchHandler = $this->createSynchronousBatchHandler(2, static function (array $jobs) use ($transaction): void {
             $transaction->log[] = 'process '.implode(',', array_map(static fn (array $job) => $job[0]->getMessage(), $jobs));
 
             foreach ($jobs as [, $ack]) {
@@ -2510,7 +2510,7 @@ class WorkerTest extends TestCase
         $clock = new MockClock();
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock): void {
             static $i = 0;
             if (1 === ++$i) {
                 $clock->sleep(30);
@@ -2536,12 +2536,12 @@ class WorkerTest extends TestCase
 
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
-                new HandlerDescriptor($this->createSynchronousBatchHandler(2, static function (array $jobs) {
+                new HandlerDescriptor($this->createSynchronousBatchHandler(2, static function (array $jobs): void {
                     foreach ($jobs as [$message, $ack]) {
                         $ack->ack($message);
                     }
                 })),
-                static function (DummyMessage $message) {
+                static function (DummyMessage $message): void {
                     if ('Bob' === $message->getMessage()) {
                         throw new \RuntimeException('Handler failed.');
                     }
@@ -2592,13 +2592,13 @@ class WorkerTest extends TestCase
             $handled = [];
             $failed = [];
             $whilePending = null;
-            $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) use (&$handled) {
+            $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) use (&$handled): void {
                 $handled[] = $event->getEnvelope();
             });
-            $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failed) {
+            $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failed): void {
                 $failed[] = $event->getThrowable();
             });
-            $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$whilePending) {
+            $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$whilePending): void {
                 $whilePending = [$receiver->getAcknowledgeCount(), $receiver->getRejectCount()];
                 $event->getWorker()->stop();
             });
@@ -2648,7 +2648,7 @@ class WorkerTest extends TestCase
         ]))]);
         $counts = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$counts) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$counts): void {
             $counts[] = $receiver->getAcknowledgeCount();
             if (3 === \count($counts)) {
                 $event->getWorker()->stop();
@@ -2676,7 +2676,7 @@ class WorkerTest extends TestCase
             DummyMessage::class => [
                 new HandlerDescriptor($first, ['alias' => 'first']),
                 new HandlerDescriptor($second, ['alias' => 'second']),
-                static function () use (&$ordinaryCalls) {
+                static function () use (&$ordinaryCalls): void {
                     ++$ordinaryCalls;
                 },
             ],
@@ -2684,7 +2684,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$middleware]);
         $receiver = new DummyReceiver([[new Envelope(new DummyMessage('Hey'))]]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -2707,7 +2707,7 @@ class WorkerTest extends TestCase
 
     public function testBatchHandlersFlushedDuringAFailedDispatchRunAgainOnRetry()
     {
-        $process = static function (array $jobs) {
+        $process = static function (array $jobs): void {
             foreach ($jobs as [$message, $ack]) {
                 $ack->ack($message->getMessage());
             }
@@ -2735,7 +2735,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(2));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[$event->getEnvelope()->getMessage()->getMessage()] = $event->getThrowable();
         });
 
@@ -2761,7 +2761,7 @@ class WorkerTest extends TestCase
         ]))]);
         $dispatcher = new EventDispatcher();
         $runs = 0;
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$runs) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$runs): void {
             if (2 === ++$runs) {
                 $event->getWorker()->stop();
             }
@@ -2796,7 +2796,7 @@ class WorkerTest extends TestCase
         $receiver = new DummyReceiver([[new Envelope(new DummyMessage('One')), new Envelope(new DummyMessage('Two'))]]);
         $dispatcher = new EventDispatcher();
         $runs = 0;
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$runs) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$runs): void {
             if (2 === ++$runs) {
                 $event->getWorker()->stop();
             }
@@ -2844,7 +2844,7 @@ class WorkerTest extends TestCase
             ],
         ]))]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -2862,7 +2862,7 @@ class WorkerTest extends TestCase
 
         $transaction = $this->createTransactionMiddleware();
 
-        $batchHandler = $this->createBatchHandler(static function (array $jobs) use ($transaction) {
+        $batchHandler = $this->createBatchHandler(static function (array $jobs) use ($transaction): void {
             foreach ($jobs as [$message, $ack]) {
                 $transaction->pending[] = $message->getMessage();
                 $ack->ack('batch result');
@@ -2872,7 +2872,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$transaction, new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
                 new HandlerDescriptor($batchHandler),
-                static function (DummyMessage $message) {
+                static function (DummyMessage $message): void {
                     if ('Bob' === $message->getMessage()) {
                         throw new \RuntimeException('Handler failed.');
                     }
@@ -2883,7 +2883,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(2));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[] = $event->getEnvelope();
         });
 
@@ -2904,7 +2904,7 @@ class WorkerTest extends TestCase
         ]);
 
         $processed = [];
-        $batchHandler = $this->createBatchHandler(static function (array $jobs) use (&$processed) {
+        $batchHandler = $this->createBatchHandler(static function (array $jobs) use (&$processed): void {
             foreach ($jobs as [$message, $ack]) {
                 $processed[] = $message->getMessage();
                 $ack->nack(new \RuntimeException('Batch failed.'));
@@ -2922,7 +2922,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[] = $event->getThrowable();
         });
 
@@ -2966,7 +2966,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[] = $event->getThrowable();
         });
 
@@ -2990,7 +2990,7 @@ class WorkerTest extends TestCase
 
         $transaction = $this->createTransactionMiddleware();
 
-        $batchHandler = $this->createSynchronousBatchHandler(3, static function (array $jobs) use ($transaction) {
+        $batchHandler = $this->createSynchronousBatchHandler(3, static function (array $jobs) use ($transaction): void {
             foreach ($jobs as [$message, $ack]) {
                 $transaction->pending[] = $message->getMessage();
 
@@ -3005,7 +3005,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$transaction, new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
                 new HandlerDescriptor($batchHandler),
-                static function (DummyMessage $message) {
+                static function (DummyMessage $message): void {
                     if ('Bob' === $message->getMessage()) {
                         throw new \RuntimeException('Handler failed.');
                     }
@@ -3016,7 +3016,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[$event->getEnvelope()->getMessage()->getMessage()] = $event->getThrowable();
         });
 
@@ -3092,7 +3092,7 @@ class WorkerTest extends TestCase
             }
         };
 
-        $batchHandler = $this->createBatchHandler(static function (array $jobs) {
+        $batchHandler = $this->createBatchHandler(static function (array $jobs): void {
             foreach ($jobs as [, $ack]) {
                 $ack->ack('batch result');
             }
@@ -3101,7 +3101,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$throwAfterFirstFlush, new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
                 new HandlerDescriptor($batchHandler),
-                static function (DummyMessage $message) {
+                static function (DummyMessage $message): void {
                     if ('Bob' === $message->getMessage()) {
                         throw new \RuntimeException('Handler failed.');
                     }
@@ -3112,7 +3112,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(2));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[$event->getEnvelope()->getMessage()->getMessage()] = $event->getThrowable();
         });
 
@@ -3131,7 +3131,7 @@ class WorkerTest extends TestCase
             [new Envelope(new DummyMessage('Hey'))],
         ]);
 
-        $batchHandler = $this->createBatchHandler(static function () {
+        $batchHandler = $this->createBatchHandler(static function (): void {
             throw new \RuntimeException('Batch failed.');
         });
 
@@ -3145,7 +3145,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[] = $event->getThrowable();
         });
 
@@ -3186,7 +3186,7 @@ class WorkerTest extends TestCase
         $failures = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[] = $event->getThrowable();
         });
 
@@ -3257,7 +3257,7 @@ class WorkerTest extends TestCase
         $clock = new MockClock();
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $clock) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $clock): void {
             static $i = 0;
             if (1 === ++$i) {
                 $this->assertSame(0, $receiver->getAcknowledgeCount());
@@ -3303,7 +3303,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$middleware]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $clock) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $clock): void {
             static $i = 0;
             if (6 < ++$i) { // 6 seconds = 4 messages + 3 idle timeout - 1 sec that overlaps (last message)
                 $this->assertSame(4, $receiver->getAcknowledgeCount());
@@ -3341,7 +3341,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$middleware]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $clock) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $clock): void {
             static $i = 0;
             if (2 < ++$i) {
                 $event->getWorker()->stop();
@@ -3377,7 +3377,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$middleware]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver): void {
             $event->getWorker()->stop();
             $this->assertSame(0, $receiver->getAcknowledgeCount());
         });
@@ -3417,7 +3417,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$middleware]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $secondHandlerReceiver) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, $secondHandlerReceiver): void {
             static $i = 0;
             if (1 < ++$i) {
                 $event->getWorker()->stop();
@@ -3440,7 +3440,7 @@ class WorkerTest extends TestCase
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [new HandlerDescriptor($batchHandler)],
-            SecondHandlerDummyMessage::class => [new HandlerDescriptor(static function (SecondHandlerDummyMessage $message) {})],
+            SecondHandlerDummyMessage::class => [new HandlerDescriptor(static function (SecondHandlerDummyMessage $message): void {})],
         ]));
 
         $bus = new MessageBus([$middleware]);
@@ -3458,7 +3458,7 @@ class WorkerTest extends TestCase
         $loopCount = 0;
         $flushedAtLoop = null;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock, &$loopCount, &$flushedAtLoop, $batchHandler) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock, &$loopCount, &$flushedAtLoop, $batchHandler): void {
             ++$loopCount;
             $clock->sleep(1);
 
@@ -3500,7 +3500,7 @@ class WorkerTest extends TestCase
         };
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             static $calls = 0;
             if (++$calls >= 2) {
                 $event->getWorker()->stop();
@@ -3537,7 +3537,7 @@ class WorkerTest extends TestCase
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new ResetMemoryUsageListener());
         $before = 0;
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use (&$before) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use (&$before): void {
             static $i = 0;
 
             $after = gc_status()['runs'];
@@ -3596,7 +3596,7 @@ class WorkerTest extends TestCase
     {
         $envelope = new Envelope(new DummyMessage('Hey'));
         $receiver = new DummyKeepaliveReceiver([[$envelope, $envelope]]);
-        $handler = $this->createBatchHandler(static function (array $jobs) {
+        $handler = $this->createBatchHandler(static function (array $jobs): void {
             foreach ($jobs as [$message, $ack]) {
                 $ack->ack();
             }
@@ -3606,7 +3606,7 @@ class WorkerTest extends TestCase
         ]))]);
         $dispatcher = new EventDispatcher();
         $keepalives = [];
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$keepalives) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$keepalives): void {
             $event->getWorker()->keepalive(2);
             $keepalives[] = $receiver->keepaliveEnvelopes;
             $receiver->keepaliveEnvelopes = [];
@@ -3671,7 +3671,7 @@ class WorkerTest extends TestCase
             $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['a' => static fn () => $sender]), new ServiceLocator(['a' => static fn () => new MultiplierRetryStrategy()])));
         }
         $keepalives = [];
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver1, $receiver2, &$keepalives) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver1, $receiver2, &$keepalives): void {
             $event->getWorker()->keepalive(2);
             $keepalives[] = [$receiver1->keepaliveEnvelopes, $receiver2->keepaliveEnvelopes];
             $receiver1->keepaliveEnvelopes = $receiver2->keepaliveEnvelopes = [];
@@ -3725,7 +3725,7 @@ class WorkerTest extends TestCase
     {
         $envelope = new Envelope(new DummyMessage('Hey'));
         $receiver = new DummyKeepaliveReceiver([[$envelope, $envelope]]);
-        $handler = $this->createBatchHandler(static function (array $jobs) {
+        $handler = $this->createBatchHandler(static function (array $jobs): void {
             foreach ($jobs as [$message, $ack]) {
                 $ack->ack();
             }
@@ -3749,7 +3749,7 @@ class WorkerTest extends TestCase
         ]);
         $dispatcher = new EventDispatcher();
         $keepalives = [];
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$keepalives) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, &$keepalives): void {
             $event->getWorker()->keepalive(2);
             $keepalives[] = $receiver->keepaliveEnvelopes;
             $receiver->keepaliveEnvelopes = [];
@@ -3855,7 +3855,7 @@ class WorkerTest extends TestCase
         $dispatcher = new EventDispatcher();
         $keepalives = [];
         $handled = 0;
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, $channel, $envelope, &$keepalives, &$handled) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver, $channel, $envelope, &$keepalives, &$handled): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->keepalive(2);
                 $keepalives[] = $receiver->keepaliveEnvelopes;
@@ -3902,7 +3902,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([$middleware]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver): void {
             static $i = 0;
             if (1 < ++$i) {
                 $event->getWorker()->stop();
@@ -3942,7 +3942,7 @@ class WorkerTest extends TestCase
 
         $keepalives = [];
         $worker = null;
-        $handler = static function () use ($receiver, &$keepalives, &$worker) {
+        $handler = static function () use ($receiver, &$keepalives, &$worker): void {
             $worker->keepalive(2);
             $keepalives[] = $receiver->keepaliveEnvelopes;
             $receiver->keepaliveEnvelopes = [];
@@ -3951,7 +3951,7 @@ class WorkerTest extends TestCase
             DummyMessage::class => [new HandlerDescriptor($handler)],
         ]))]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -3982,7 +3982,7 @@ class WorkerTest extends TestCase
 
         $keepalives = [];
         $worker = null;
-        $handler = static function () use ($receiver, &$fetched, &$keepalives, &$worker) {
+        $handler = static function () use ($receiver, &$fetched, &$keepalives, &$worker): void {
             $worker->keepalive(2);
             $keepalives[] = [$fetched, $receiver->keepaliveEnvelopes];
             $receiver->keepaliveEnvelopes = [];
@@ -3991,7 +3991,7 @@ class WorkerTest extends TestCase
             DummyMessage::class => [new HandlerDescriptor($handler)],
         ]))]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -4020,7 +4020,7 @@ class WorkerTest extends TestCase
         $worker = null;
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-        $dispatcher->addListener(WorkerRateLimitedEvent::class, static function () use (&$worker) {
+        $dispatcher->addListener(WorkerRateLimitedEvent::class, static function () use (&$worker): void {
             // what the alarm does while the worker waits for a token
             $worker->keepalive(2);
         });
@@ -4044,10 +4044,10 @@ class WorkerTest extends TestCase
     {
         $receiver = new DummyKeepaliveReceiver([[new Envelope(new DummyMessage('Hey')), new Envelope(new DummyMessage('Bob'))]]);
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () {})],
+            DummyMessage::class => [new HandlerDescriptor(static function (): void {})],
         ]))]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             $event->getWorker()->stop();
         });
 
@@ -4068,7 +4068,7 @@ class WorkerTest extends TestCase
             }
         };
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () {})],
+            DummyMessage::class => [new HandlerDescriptor(static function (): void {})],
         ]))]);
 
         $worker = new Worker([$receiver], $bus, new EventDispatcher(), null, null, new MockClock());
@@ -4094,7 +4094,7 @@ class WorkerTest extends TestCase
         $bus->expects($this->never())->method('dispatch');
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerMessageReceivedEvent::class, function (WorkerMessageReceivedEvent $event) use ($receiver, &$worker, &$envelopes) {
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, function (WorkerMessageReceivedEvent $event) use ($receiver, &$worker, &$envelopes): void {
             $event->shouldHandle(false);
 
             $worker->keepalive(2);
@@ -4104,7 +4104,7 @@ class WorkerTest extends TestCase
             $receiver->keepaliveEnvelopes = [];
         });
         $received = 0;
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, &$received, &$envelopes) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, &$received, &$envelopes): void {
             $event->getWorker()->keepalive(2);
             $this->assertSame($envelopes, $receiver->keepaliveEnvelopes);
             $receiver->keepaliveEnvelopes = [];
@@ -4157,7 +4157,7 @@ class WorkerTest extends TestCase
         $receiver = new ThrowingKeepaliveReceiver([[new Envelope(new DummyMessage('Hey'))]]);
 
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () {
+            DummyMessage::class => [new HandlerDescriptor(static function (): void {
                 // the alarm lands in the middle of the handler, which is what keepalive is for
                 posix_kill(posix_getpid(), \SIGALRM);
                 usleep(1000);
@@ -4166,7 +4166,7 @@ class WorkerTest extends TestCase
 
         $failures = [];
         $dispatcher = $this->createStoppingDispatcher(1);
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures): void {
             $failures[] = $event->getThrowable()->getMessage();
         });
 
@@ -4205,17 +4205,17 @@ class WorkerTest extends TestCase
 
         $handlerCalls = 0;
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [new HandlerDescriptor(static function () use (&$handlerCalls) {
+            DummyMessage::class => [new HandlerDescriptor(static function () use (&$handlerCalls): void {
                 ++$handlerCalls;
             })],
         ]))]);
 
         $events = [];
         $dispatcher = $this->createStoppingDispatcher(1);
-        $dispatcher->addListener(WorkerMessageHandledEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(WorkerMessageHandledEvent::class, static function () use (&$events): void {
             $events[] = WorkerMessageHandledEvent::class;
         });
-        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function () use (&$events) {
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function () use (&$events): void {
             $events[] = WorkerMessageFailedEvent::class;
         });
 
@@ -4246,7 +4246,7 @@ class WorkerTest extends TestCase
     private function createStoppingDispatcher(int $afterRunningEvents): EventDispatcher
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($afterRunningEvents) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($afterRunningEvents): void {
             static $i = 0;
             if ($afterRunningEvents <= ++$i) {
                 $event->getWorker()->stop();
@@ -4416,7 +4416,7 @@ class WorkerTest extends TestCase
         $clock = new MockClock();
         $idleEvents = 0;
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$idleEvents, $clock, $skipSleep) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$idleEvents, $clock, $skipSleep): void {
             if (!$event->isWorkerIdle()) {
                 return;
             }

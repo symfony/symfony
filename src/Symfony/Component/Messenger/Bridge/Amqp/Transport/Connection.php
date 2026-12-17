@@ -385,7 +385,7 @@ class Connection
             $this->setupExchangeAndQueues(); // also setup normal exchange for delayed messages so delay queue can DLX messages to it
         }
 
-        $this->withConnectionExceptionRetry(function () use ($body, $headers, $delayInMs, $amqpStamp) {
+        $this->withConnectionExceptionRetry(function () use ($body, $headers, $delayInMs, $amqpStamp): void {
             $this->publishMessage($body, $headers, $delayInMs, $amqpStamp);
 
             if ('' !== ($this->connectionOptions['confirm_timeout'] ?? '')) {
@@ -425,7 +425,7 @@ class Connection
 
         try {
             // a message leaves $messages once published, or once confirmed when confirms are enabled, so that a retry publishes only the others
-            $this->withConnectionExceptionRetry(function () use (&$messages, &$exceptions, $confirmTimeout) {
+            $this->withConnectionExceptionRetry(function () use (&$messages, &$exceptions, $confirmTimeout): void {
                 $pending = [];
 
                 foreach ($messages as $key => [$body, $headers, $delayInMs, $amqpStamp]) {
@@ -660,7 +660,7 @@ class Connection
             return \count($messages) < $limit;
         };
 
-        $this->holdSignals(function () use ($anyQueue, $callback, $fetchSize, &$messages, &$limit) {
+        $this->holdSignals(function () use ($anyQueue, $callback, $fetchSize, &$messages, &$limit): void {
             // any queue of the channel reads every consumer of the connection, the extension routes
             // each message back to the queue its consumer tag belongs to
             $this->waitForMessages($anyQueue, $callback);

@@ -357,7 +357,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
         $stamps = [new DispatchAfterCurrentBusStamp()];
         $bus = new MessageBus([
             new DispatchAfterCurrentBusMiddleware(),
-            new CallbackMiddleware(static function (Envelope $envelope) use (&$bus, &$handled, $stamps) {
+            new CallbackMiddleware(static function (Envelope $envelope) use (&$bus, &$handled, $stamps): void {
                 $handled[] = $name = $envelope->getMessage()->getMessage();
                 if ('root' === $name) {
                     $bus->dispatch(new DummyMessage('first'), $stamps);
@@ -439,7 +439,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
         $messageBus = new MessageBus([
             $middleware,
             new DispatchingMiddleware($eventBus, [new Envelope(new DummyEvent('Event'), [new DispatchAfterCurrentBusStamp()])]),
-            new CallbackMiddleware(static function () use ($outbox, &$storedDuringTheHandling) {
+            new CallbackMiddleware(static function () use ($outbox, &$storedDuringTheHandling): void {
                 $storedDuringTheHandling = \count($outbox->getSent());
             }),
         ]);
@@ -461,7 +461,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
         $messageBus = new MessageBus([
             $middleware,
             new DispatchingMiddleware($eventBus, [new Envelope(new DummyEvent('Event'), [new DispatchAfterCurrentBusStamp()])]),
-            new CallbackMiddleware(static function () use ($outbox, &$storedDuringTheHandling) {
+            new CallbackMiddleware(static function () use ($outbox, &$storedDuringTheHandling): void {
                 $storedDuringTheHandling = \count($outbox->getSent());
             }),
         ]);

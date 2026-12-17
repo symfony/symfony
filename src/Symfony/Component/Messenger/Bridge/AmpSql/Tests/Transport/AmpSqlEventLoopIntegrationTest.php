@@ -58,7 +58,7 @@ final class AmpSqlEventLoopIntegrationTest extends TestCase
             $transaction = $lockerPool->beginTransaction();
             $future = async(static fn () => $transport->send(new Envelope(new DummyMessage('cooperative'))));
             $timerRan = false;
-            $timer = async(static function () use (&$timerRan) {
+            $timer = async(static function () use (&$timerRan): void {
                 delay(0.02);
                 $timerRan = true;
             });

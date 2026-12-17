@@ -24,7 +24,7 @@ use Symfony\Component\Console\ArgumentResolver\ValueResolver\VariadicValueResolv
 use Symfony\Component\Console\EventListener\ErrorListener;
 use Symfony\Component\Dotenv\Command\DebugCommand as DotenvDebugCommand;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('console.error_listener', ErrorListener::class)
             ->args([

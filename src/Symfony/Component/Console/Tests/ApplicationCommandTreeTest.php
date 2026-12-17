@@ -670,7 +670,7 @@ class ApplicationCommandTreeTest extends TestCase
         $application->setCatchExceptions(true);
         $dispatcher = new EventDispatcher();
         $errors = [];
-        $dispatcher->addListener(ConsoleEvents::ERROR, static function (ConsoleErrorEvent $event) use (&$errors) {
+        $dispatcher->addListener(ConsoleEvents::ERROR, static function (ConsoleErrorEvent $event) use (&$errors): void {
             $errors[] = $event->getError();
         });
         $application->setDispatcher($dispatcher);

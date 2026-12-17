@@ -314,7 +314,7 @@ class InMemoryTransportTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
-        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event): void {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
             }
@@ -335,7 +335,7 @@ class InMemoryTransportTest extends TestCase
         $transport = $this->transport;
         $bus = new MessageBus([
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['transport']], new ServiceLocator(['transport' => static fn () => $transport]))),
-            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () use (&$calls) { ++$calls; }]])),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () use (&$calls): void { ++$calls; }]])),
         ]);
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));

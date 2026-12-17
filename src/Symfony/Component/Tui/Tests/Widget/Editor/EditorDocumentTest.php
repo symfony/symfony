@@ -585,35 +585,35 @@ class EditorDocumentTest extends TestCase
      */
     public static function killAfterCursorMoveProvider(): iterable
     {
-        yield 'left' => [static function (EditorDocument $doc) {
+        yield 'left' => [static function (EditorDocument $doc): void {
             $doc->moveCursorLeft();
             $doc->deleteToLineStart();
         }, 'ccc'];
-        yield 'right' => [static function (EditorDocument $doc) {
+        yield 'right' => [static function (EditorDocument $doc): void {
             $doc->moveCursorRight();
             $doc->deleteToLineEnd();
         }, 'ee'];
-        yield 'line start' => [static function (EditorDocument $doc) {
+        yield 'line start' => [static function (EditorDocument $doc): void {
             $doc->moveToLineStart();
             $doc->deleteToLineEnd();
         }, 'ccc eee'];
-        yield 'line end' => [static function (EditorDocument $doc) {
+        yield 'line end' => [static function (EditorDocument $doc): void {
             $doc->moveToLineEnd();
             $doc->deleteToLineStart();
         }, 'ccc eee'];
-        yield 'up' => [static function (EditorDocument $doc) {
+        yield 'up' => [static function (EditorDocument $doc): void {
             $doc->moveCursorUp();
             $doc->deleteToLineEnd();
         }, 'bbb'];
-        yield 'down' => [static function (EditorDocument $doc) {
+        yield 'down' => [static function (EditorDocument $doc): void {
             $doc->moveCursorDown();
             $doc->deleteToLineEnd();
         }, 'ggg'];
-        yield 'word left' => [static function (EditorDocument $doc) {
+        yield 'word left' => [static function (EditorDocument $doc): void {
             $doc->moveWordBackwards();
             $doc->deleteToLineEnd();
         }, 'ccc eee'];
-        yield 'word right' => [static function (EditorDocument $doc) {
+        yield 'word right' => [static function (EditorDocument $doc): void {
             $doc->moveWordForwards();
             $doc->deleteToLineStart();
         }, 'ccc eee'];
@@ -762,17 +762,17 @@ class EditorDocumentTest extends TestCase
      */
     public static function killPasteMarkerProvider(): iterable
     {
-        yield 'to line start' => [static function (EditorDocument $doc) {
+        yield 'to line start' => [static function (EditorDocument $doc): void {
             $doc->deleteToLineStart();
         }];
-        yield 'to line end' => [static function (EditorDocument $doc) {
+        yield 'to line end' => [static function (EditorDocument $doc): void {
             $doc->moveToLineStart();
             $doc->deleteToLineEnd();
         }];
-        yield 'word backward' => [static function (EditorDocument $doc) {
+        yield 'word backward' => [static function (EditorDocument $doc): void {
             $doc->deleteWordBackward();
         }];
-        yield 'word forward' => [static function (EditorDocument $doc) {
+        yield 'word forward' => [static function (EditorDocument $doc): void {
             $doc->moveToLineStart();
             $doc->deleteWordForward();
         }];

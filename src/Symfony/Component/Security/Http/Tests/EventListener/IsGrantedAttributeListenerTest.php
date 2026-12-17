@@ -484,7 +484,7 @@ class IsGrantedAttributeListenerTest extends TestCase
         );
 
         $mappings = 0;
-        $mapRequestPayload = static function (ControllerArgumentsEvent $event) use ($mappedArguments, &$mappings) {
+        $mapRequestPayload = static function (ControllerArgumentsEvent $event) use ($mappedArguments, &$mappings): void {
             $event->setArguments($mappedArguments);
             ++$mappings;
         };

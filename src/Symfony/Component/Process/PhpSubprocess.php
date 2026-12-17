@@ -69,7 +69,7 @@ class PhpSubprocess extends Process
 
         $php = array_merge($php, ['-n', '-c', $tmpIni]);
         $pid = getmypid();
-        register_shutdown_function(static function () use ($tmpIni, $pid) {
+        register_shutdown_function(static function () use ($tmpIni, $pid): void {
             if ($pid === getmypid()) {
                 unlink($tmpIni);
             }

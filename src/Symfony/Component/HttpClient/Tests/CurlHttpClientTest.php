@@ -320,7 +320,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment([], [], false, function () use ($client) {
+        $this->withProxyEnvironment([], [], false, function () use ($client): void {
             $this->expectException(TransportException::class);
             $this->expectExceptionMessage(self::HTTPS_PROXY_ERROR);
 
@@ -332,7 +332,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:'.self::port()], [], false, function () use ($client) {
+        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:'.self::port()], [], false, function () use ($client): void {
             $this->expectException(TransportException::class);
             $this->expectExceptionMessage(self::HTTPS_PROXY_ERROR);
 
@@ -349,7 +349,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         // Only curl reads the process environment, and it must not do so behind our back
-        $this->withProxyEnvironment([], ['http_proxy' => 'http://127.0.0.1:9'], true, function () use ($client) {
+        $this->withProxyEnvironment([], ['http_proxy' => 'http://127.0.0.1:9'], true, function () use ($client): void {
             $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/');
 
             $this->assertSame(200, $response->getStatusCode());
@@ -360,7 +360,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:'.self::port()], [], false, function () use ($client) {
+        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:'.self::port()], [], false, function () use ($client): void {
             $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=https://127.0.0.1:'.self::port().'/');
 
             $this->expectException(TransportException::class);
@@ -374,7 +374,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment([], [], false, function () use ($client) {
+        $this->withProxyEnvironment([], [], false, function () use ($client): void {
             $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/', [
                 'proxy' => 'https://127.0.0.1:'.self::port(),
                 'no_proxy' => '127.0.0.1',
@@ -388,7 +388,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment([], [], true, function () use ($client) {
+        $this->withProxyEnvironment([], [], true, function () use ($client): void {
             $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/', ['proxy' => 'https://127.0.0.1:'.self::port()]);
             $response->cancel();
 
@@ -405,7 +405,7 @@ class CurlHttpClientTest extends HttpClientTestCase
 
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment([], [], true, function () use ($client, $httpVersion, $url, $options, $http3) {
+        $this->withProxyEnvironment([], [], true, function () use ($client, $httpVersion, $url, $options, $http3): void {
             // The installed curl rejects HTTP/3, so requesting it fails before any connection is made
             CurlClientState::$curlVersion['features'] |= \CURL_VERSION_HTTP3;
 
@@ -611,7 +611,7 @@ class CurlHttpClientTest extends HttpClientTestCase
 
         self::assertSame(200, $response->getStatusCode());
 
-        $client->request('GET', 'http://127.0.0.1:'.self::port().'/', ['on_progress' => static function () use (&$response) {
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/', ['on_progress' => static function () use (&$response): void {
             $response = null;
         }])->getContent();
 
@@ -639,7 +639,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         $traceInfo = [];
-        $client->request('GET', 'http://localhost:'.self::port().'/timeout-body', ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo) {
+        $client->request('GET', 'http://localhost:'.self::port().'/timeout-body', ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo): void {
             $traceInfo = $info;
         }]);
 

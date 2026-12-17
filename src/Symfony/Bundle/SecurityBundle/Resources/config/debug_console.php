@@ -14,7 +14,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 use Symfony\Bundle\SecurityBundle\Command\DebugFirewallCommand;
 use Symfony\Bundle\SecurityBundle\Command\DebugRolesCommand;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('security.command.debug_firewall', DebugFirewallCommand::class)
             ->args([

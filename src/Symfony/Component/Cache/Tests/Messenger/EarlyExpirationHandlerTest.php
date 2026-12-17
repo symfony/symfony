@@ -159,10 +159,10 @@ class EarlyExpirationHandlerTest extends TestCase
             $strategies = new ServiceLocator(['async' => static fn () => new MultiplierRetryStrategy(1, 0)]);
             $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($senders, $strategies));
             $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(2));
-            $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) use (&$currentRetry) {
+            $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) use (&$currentRetry): void {
                 $currentRetry = RedeliveryStamp::getRetryCountFromEnvelope($event->getEnvelope());
             });
-            $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($pool) {
+            $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($pool): void {
                 if (!$event->isWorkerIdle()) {
                     $pool->reset();
                 }

@@ -91,7 +91,7 @@ class HandleMessageMiddleware implements MiddlewareInterface
                 if ($batchHandler && $ackStamp = $envelope->last(AckStamp::class)) {
                     $dispatcher = $this->dispatcher;
                     $handledBefore = \count($handledStamps);
-                    $ack = new Acknowledger(get_debug_type($batchHandler), static function (?\Throwable $e = null, $result = null) use ($envelope, $ackStamp, $handlerDescriptor, $dispatcher, &$handledStamps, $handledBefore) {
+                    $ack = new Acknowledger(get_debug_type($batchHandler), static function (?\Throwable $e = null, $result = null) use ($envelope, $ackStamp, $handlerDescriptor, $dispatcher, &$handledStamps, $handledBefore): void {
                         if (null !== $e) {
                             $dispatcher?->dispatch(new HandlerFailureEvent($envelope, $handlerDescriptor, $e));
                             // a retry must skip the handlers that succeeded after this batch handler

@@ -98,7 +98,7 @@ class TraceableFirewallListenerTest extends TestCase
             ->expects($this->once())
             ->method('authenticate')
             ->with($request)
-            ->willReturn(new SelfValidatingPassport(new UserBadge('robin', static function () {})));
+            ->willReturn(new SelfValidatingPassport(new UserBadge('robin', static function (): void {})));
         $supportingAuthenticator
             ->expects($this->once())
             ->method('onAuthenticationSuccess')

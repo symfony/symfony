@@ -182,7 +182,7 @@ class SecurityDataCollectorTest extends TestCase
         foreach ($cases as $case => [$stateless, $statelessFirewall, $securityEnabled, $firewallRun, $expectedInitialized]) {
             $initialized = false;
             $tokenStorage = new TokenStorage();
-            $tokenStorage->setInitializer(static function () use (&$initialized) {
+            $tokenStorage->setInitializer(static function () use (&$initialized): void {
                 $initialized = true;
             });
 
@@ -462,7 +462,7 @@ class SecurityDataCollectorTest extends TestCase
         $calls = [];
         $urlMatcher = $this->createMock(UrlMatcherInterface::class);
         $urlMatcher->method('getContext')->willReturn($context);
-        $urlMatcher->expects($this->exactly(2))->method('setContext')->willReturnCallback(static function (RequestContext $c) use ($context, &$calls) {
+        $urlMatcher->expects($this->exactly(2))->method('setContext')->willReturnCallback(static function (RequestContext $c) use ($context, &$calls): void {
             $calls[] = $c === $context ? 'original' : $c->getMethod().' '.$c->getPathInfo();
         });
         $urlMatcher->method('match')->willThrowException(new \RuntimeException('Condition failed.'));

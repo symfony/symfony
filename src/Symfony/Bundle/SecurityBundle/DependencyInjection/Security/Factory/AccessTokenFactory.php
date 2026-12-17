@@ -105,7 +105,7 @@ final class AccessTokenFactory extends AbstractFactory implements StatelessAuthe
                 ->end()
 
                 ->children()
-                    ->appendFromCallback(function (NodeBuilder $tokenHandlerNodeBuilder) {
+                    ->appendFromCallback(function (NodeBuilder $tokenHandlerNodeBuilder): void {
                         foreach ($this->tokenHandlerFactories as $factory) {
                             $factory->addConfiguration($tokenHandlerNodeBuilder);
                         }

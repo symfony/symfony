@@ -104,7 +104,7 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
     ) {
         // needed in case there is a fatal error because the backend is too slow to respond
         $pid = getmypid();
-        register_shutdown_function(static function () use ($store, $pid) {
+        register_shutdown_function(static function () use ($store, $pid): void {
             if ($pid === getmypid()) {
                 $store->cleanup();
             }

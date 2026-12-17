@@ -289,7 +289,7 @@ class AmpHttpClientTest extends HttpClientTestCase
     public function testFailureBeforeHeadersIsNotDelayed()
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => static function () {
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => static function (): void {
             throw new \RuntimeException('Cannot read the body.');
         }]);
 
@@ -373,9 +373,9 @@ class AmpHttpClientTest extends HttpClientTestCase
         $server = listen('127.0.0.1:0');
         $busyIsDone = new DeferredFuture();
 
-        async(static function () use ($server, $busyIsDone) {
+        async(static function () use ($server, $busyIsDone): void {
             while ($socket = $server->accept()) {
-                async(static function () use ($socket, $busyIsDone) {
+                async(static function () use ($socket, $busyIsDone): void {
                     $request = '';
                     while (!str_contains($request, "\r\n\r\n") && null !== $data = $socket->read()) {
                         $request .= $data;
@@ -401,7 +401,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
         $url = 'http://'.$server->getAddress().'/';
         $progressCalls = 0;
-        $idle = $client->request('GET', $url.'idle', ['on_progress' => static function () use (&$progressCalls) {
+        $idle = $client->request('GET', $url.'idle', ['on_progress' => static function () use (&$progressCalls): void {
             ++$progressCalls;
         }]);
         $busy = $client->request('GET', $url.'busy');
@@ -627,9 +627,9 @@ class AmpHttpClientTest extends HttpClientTestCase
 
         $proxy = listen('127.0.0.1:0');
 
-        async(static function () use ($proxy) {
+        async(static function () use ($proxy): void {
             while ($socket = $proxy->accept()) {
-                async(static function () use ($socket) {
+                async(static function () use ($socket): void {
                     // Accept the CONNECT request, then answer the requests sent through the tunnel
                     $response = "HTTP/1.1 200 Connection established\r\n\r\n";
                     $request = '';
@@ -666,9 +666,9 @@ class AmpHttpClientTest extends HttpClientTestCase
         $server = listen('127.0.0.1:0');
         $port = $server->getAddress()->getPort();
 
-        async(static function () use ($server, $port) {
+        async(static function () use ($server, $port): void {
             while ($socket = $server->accept()) {
-                async(static function () use ($socket, $port) {
+                async(static function () use ($socket, $port): void {
                     // Keep the connection open, so that the next requests reuse it
                     $request = '';
 
@@ -691,7 +691,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         $calls = [];
         $response = $client->request('GET', 'http://localhost:'.$port.'/redirect', [
             'resolve' => ['localhost' => '127.0.0.1'],
-            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
+            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls): void {
                 $calls[] = [$ip, $host, $port, $url];
             }],
         ]);

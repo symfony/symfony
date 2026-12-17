@@ -61,7 +61,7 @@ class LocaleSwitcherTest extends TestCase
         $this->assertSame('en', $service->getLocale());
         $this->assertSame('en', $switcher->getLocale());
 
-        $switcher->runWithLocale('fr', function (string $locale) use ($switcher, $service) {
+        $switcher->runWithLocale('fr', function (string $locale) use ($switcher, $service): void {
             $this->assertSame('fr', \Locale::getDefault());
             $this->assertSame('fr', $service->getLocale());
             $this->assertSame('fr', $switcher->getLocale());

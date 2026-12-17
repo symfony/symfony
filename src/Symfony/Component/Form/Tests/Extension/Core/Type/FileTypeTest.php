@@ -193,7 +193,7 @@ class FileTypeTest extends BaseTypeTestCase
         $form = $this->factory
             ->createBuilder(static::TESTED_TYPE)
             ->setRequestHandler($requestHandler)
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->setData(['file.txt']);
             }, 1)
             ->getForm();
@@ -210,7 +210,7 @@ class FileTypeTest extends BaseTypeTestCase
         $form = $this->factory
             ->createBuilder(static::TESTED_TYPE, null, ['allow_array_submission' => true])
             ->setRequestHandler($requestHandler)
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->setData($event->getData()['upload']);
             })
             ->getForm();

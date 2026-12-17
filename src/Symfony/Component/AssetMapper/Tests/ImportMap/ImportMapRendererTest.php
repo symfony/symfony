@@ -417,17 +417,17 @@ class ImportMapRendererTest extends TestCase
         $renderer = new ImportMapRenderer($importMapGenerator, $assetPackages, 'UTF-8', 'es-module-shims');
 
         $changes = [
-            static function () use (&$urls) { $urls['assets/app-d1g35t.js'] = '/cdn/app-d1g35t.js'; },
-            static function () use (&$urls) { $urls['assets/lazy.js'] = '/cdn/lazy.js'; },
-            static function () use (&$urls) { $urls['assets/app-d1g35t.css'] = '/cdn/app-d1g35t.css'; },
-            static function () use (&$urls) { $urls['assets/es-module-shims-d1g35t.js'] = '/cdn/es-module-shims-d1g35t.js'; },
-            static function () use (&$importMapData) { $importMapData['/assets/lazy.js']['preload'] = true; },
-            static function () use (&$importMapData) { $importMapData['app']['integrity'] = 'sha384-app'; },
-            static function () use (&$importMapData) { $importMapData['/assets/lazy.js']['integrity'] = 'sha384-lazy'; },
-            static function () use (&$importMapData) { $importMapData['/assets/app.css']['integrity'] = 'sha384-css'; },
-            static function () use (&$importMapData) { $importMapData['es-module-shims']['integrity'] = 'sha384-polyfill'; },
+            static function () use (&$urls): void { $urls['assets/app-d1g35t.js'] = '/cdn/app-d1g35t.js'; },
+            static function () use (&$urls): void { $urls['assets/lazy.js'] = '/cdn/lazy.js'; },
+            static function () use (&$urls): void { $urls['assets/app-d1g35t.css'] = '/cdn/app-d1g35t.css'; },
+            static function () use (&$urls): void { $urls['assets/es-module-shims-d1g35t.js'] = '/cdn/es-module-shims-d1g35t.js'; },
+            static function () use (&$importMapData): void { $importMapData['/assets/lazy.js']['preload'] = true; },
+            static function () use (&$importMapData): void { $importMapData['app']['integrity'] = 'sha384-app'; },
+            static function () use (&$importMapData): void { $importMapData['/assets/lazy.js']['integrity'] = 'sha384-lazy'; },
+            static function () use (&$importMapData): void { $importMapData['/assets/app.css']['integrity'] = 'sha384-css'; },
+            static function () use (&$importMapData): void { $importMapData['es-module-shims']['integrity'] = 'sha384-polyfill'; },
         ];
-        $assertSameHtml = function (string $entryPoint = 'app', array $attributes = []) use ($renderer, $importMapGenerator, $assetPackages) {
+        $assertSameHtml = function (string $entryPoint = 'app', array $attributes = []) use ($renderer, $importMapGenerator, $assetPackages): void {
             $expected = (new ImportMapRenderer($importMapGenerator, $assetPackages, 'UTF-8', 'es-module-shims'))->render($entryPoint, $attributes);
 
             $this->assertSame($expected, $renderer->render($entryPoint, $attributes));

@@ -468,7 +468,7 @@ class StoreTest extends TestCase
         $this->assertNull($this->store->lookup($request));
 
         $request = Request::create('https://example.com/stream');
-        $this->store->write($request, new StreamedResponse(static function () { echo 'foo'; }, 200, ['Cache-Control' => 'max-age=420']));
+        $this->store->write($request, new StreamedResponse(static function (): void { echo 'foo'; }, 200, ['Cache-Control' => 'max-age=420']));
 
         $this->assertEmpty($this->getStoreMetadata($request));
         $this->assertNull($this->store->lookup($request));

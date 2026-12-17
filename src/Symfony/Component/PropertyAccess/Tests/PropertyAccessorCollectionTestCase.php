@@ -141,7 +141,7 @@ abstract class PropertyAccessorCollectionTestCase extends PropertyAccessorArrayA
 
         $structure->expects($this->exactly(2))
             ->method('addAxis')
-            ->willReturnCallback(function (string $axis) {
+            ->willReturnCallback(function (string $axis): void {
                 static $series = [
                     'first',
                     'third',

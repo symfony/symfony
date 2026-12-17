@@ -874,17 +874,17 @@ class ExpressionLanguageTest extends TestCase
     {
         return [
             [
-                static function (ExpressionLanguage $el) {
-                    $el->register('fn', static function () {}, static function () {});
+                static function (ExpressionLanguage $el): void {
+                    $el->register('fn', static function (): void {}, static function (): void {});
                 },
             ],
             [
-                static function (ExpressionLanguage $el) {
-                    $el->addFunction(new ExpressionFunction('fn', static function () {}, static function () {}));
+                static function (ExpressionLanguage $el): void {
+                    $el->addFunction(new ExpressionFunction('fn', static function (): void {}, static function (): void {}));
                 },
             ],
             [
-                static function (ExpressionLanguage $el) {
+                static function (ExpressionLanguage $el): void {
                     $el->registerProvider(new TestProvider());
                 },
             ],

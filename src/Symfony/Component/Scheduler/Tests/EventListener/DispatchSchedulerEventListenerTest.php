@@ -110,7 +110,7 @@ class DispatchSchedulerEventListenerTest extends TestCase
         $createProvider = static function (string $name) use ($trigger, &$called) {
             $schedule = (new Schedule())
                 ->add(RecurringMessage::trigger($trigger, (object) ['id' => $name]))
-                ->before(static function () use ($name, &$called) { $called[] = $name; });
+                ->before(static function () use ($name, &$called): void { $called[] = $name; });
 
             return new class($schedule) implements ScheduleProviderInterface {
                 public function __construct(private readonly Schedule $schedule)
@@ -158,7 +158,7 @@ class DispatchSchedulerEventListenerTest extends TestCase
         $receiverLocator->method('get')->willReturn($receiver);
 
         $listener = new DispatchSchedulerEventListener($scheduleProviderLocator, $eventDispatcher = new EventDispatcher(), $receiverLocator);
-        $eventDispatcher->addListener(PreRunEvent::class, static function (PreRunEvent $event) { $event->shouldCancel(true); });
+        $eventDispatcher->addListener(PreRunEvent::class, static function (PreRunEvent $event): void { $event->shouldCancel(true); });
 
         $workerReceivedEvent = new WorkerMessageReceivedEvent($envelope, 'async');
         $listener->onMessageReceived($workerReceivedEvent);

@@ -144,7 +144,7 @@ class ContainerBuilderDebugDumpPassTest extends TestCase
             ->addTag('app.%sized%')
             ->addMethodCall('setFoo', [new Reference('foo')])
             ->setBindings(['$bar' => 'bar']);
-        $container->registerAttributeForAutoconfiguration(\SensitiveParameter::class, static function () {});
+        $container->registerAttributeForAutoconfiguration(\SensitiveParameter::class, static function (): void {});
 
         $dump = $this->dump($container);
         $dump->compile(true);

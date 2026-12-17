@@ -45,7 +45,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -75,7 +75,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -113,7 +113,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -139,7 +139,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -166,7 +166,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -196,7 +196,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -226,7 +226,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -253,7 +253,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -284,7 +284,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -316,7 +316,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -343,7 +343,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -373,7 +373,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -405,7 +405,7 @@ class UploadedFileValueResolverTest extends TestCase
         );
         $event = new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -434,7 +434,7 @@ class UploadedFileValueResolverTest extends TestCase
         $httpKernel = $this->createStub(HttpKernelInterface::class);
         $event = new ControllerArgumentsEvent(
             $httpKernel,
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -462,7 +462,7 @@ class UploadedFileValueResolverTest extends TestCase
         $httpKernel = $this->createStub(HttpKernelInterface::class);
         $event = new ControllerArgumentsEvent(
             $httpKernel,
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST
@@ -490,7 +490,7 @@ class UploadedFileValueResolverTest extends TestCase
         $httpKernel = $this->createStub(HttpKernelInterface::class);
         $event = new ControllerArgumentsEvent(
             $httpKernel,
-            static function () {},
+            static function (): void {},
             $resolver->resolve($request, $argument),
             $request,
             HttpKernelInterface::MAIN_REQUEST

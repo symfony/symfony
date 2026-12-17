@@ -80,7 +80,7 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
 
     public function testRetry404()
     {
-        $client = $this->getHttpClient(__FUNCTION__, function (ChunkInterface $chunk, AsyncContext $context) {
+        $client = $this->getHttpClient(__FUNCTION__, function (ChunkInterface $chunk, AsyncContext $context): void {
             $this->assertTrue($chunk->isFirst());
             $this->assertSame(404, $context->getStatusCode());
             $context->getResponse()->cancel();
@@ -98,7 +98,7 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
 
     public function testRetry404WithThrow()
     {
-        $client = $this->getHttpClient(__FUNCTION__, function (ChunkInterface $chunk, AsyncContext $context) {
+        $client = $this->getHttpClient(__FUNCTION__, function (ChunkInterface $chunk, AsyncContext $context): void {
             $this->assertTrue($chunk->isFirst());
             $this->assertSame(404, $context->getStatusCode());
             $context->getResponse()->cancel();
@@ -114,7 +114,7 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
 
     public function testRetryTransportError()
     {
-        $client = $this->getHttpClient(__FUNCTION__, function (ChunkInterface $chunk, AsyncContext $context) {
+        $client = $this->getHttpClient(__FUNCTION__, function (ChunkInterface $chunk, AsyncContext $context): void {
             try {
                 if ($chunk->isFirst()) {
                     $this->assertSame(200, $context->getStatusCode());
@@ -179,7 +179,7 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
 
             public function request(string $method, string $url, array $options = []): ResponseInterface
             {
-                $chunkFilter = static function (ChunkInterface $chunk, AsyncContext $context) use ($method, $url, $options) {
+                $chunkFilter = static function (ChunkInterface $chunk, AsyncContext $context) use ($method, $url, $options): void {
                     $context->replaceRequest($method, $url, $options);
                     $context->passthru();
                 };
@@ -314,10 +314,10 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
     public function testInfoPassToDecorator()
     {
         $lastInfo = null;
-        $options = ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$lastInfo) {
+        $options = ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$lastInfo): void {
             $lastInfo = $info;
         }];
-        $client = $this->getHttpClient(__FUNCTION__, static function (ChunkInterface $chunk, AsyncContext $context) use ($options) {
+        $client = $this->getHttpClient(__FUNCTION__, static function (ChunkInterface $chunk, AsyncContext $context) use ($options): void {
             $context->setInfo('foo', 'test');
             $context->getResponse()->cancel();
             $context->replaceRequest('GET', 'http://localhost:'.self::port().'/', $options);
@@ -377,7 +377,7 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
     {
         foreach ([$this->getHttpClient(__FUNCTION__, null, new CurlHttpClient()), new RetryableHttpClient(new CurlHttpClient(), null, 0)] as $client) {
             $cancel = false;
-            $response = $client->request('GET', 'http://localhost:'.self::port().'/max-duration', ['max_duration' => 10, 'on_progress' => static function (int $dlNow) use (&$response, &$cancel) {
+            $response = $client->request('GET', 'http://localhost:'.self::port().'/max-duration', ['max_duration' => 10, 'on_progress' => static function (int $dlNow) use (&$response, &$cancel): void {
                 if ($cancel && $dlNow) {
                     $cancel = false;
                     $response->cancel();

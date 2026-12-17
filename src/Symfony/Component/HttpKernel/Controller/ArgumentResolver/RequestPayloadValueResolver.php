@@ -340,7 +340,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                     $files[$key] = new UploadedFileReference($file);
                 }
             } elseif (\is_array($file)) {
-                array_walk_recursive($file, static function (&$f) {
+                array_walk_recursive($file, static function (&$f): void {
                     if ($f instanceof UploadedFile) {
                         $f = new UploadedFileReference($f);
                     }

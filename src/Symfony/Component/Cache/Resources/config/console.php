@@ -17,7 +17,7 @@ use Symfony\Component\Cache\Command\CachePoolInvalidateTagsCommand;
 use Symfony\Component\Cache\Command\CachePoolListCommand;
 use Symfony\Component\Cache\Command\CachePoolPruneCommand;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
 
         ->set('console.command.cache_pool_clear', CachePoolClearCommand::class)

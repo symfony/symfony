@@ -354,7 +354,7 @@ class GuzzleHttpHandlerTest extends TestCase
             'strict' => true,
             'referer' => true,
             'track_redirects' => true,
-            'on_redirect' => static function ($request, $response, $uri) use (&$redirects) {
+            'on_redirect' => static function ($request, $response, $uri) use (&$redirects): void {
                 $redirects[] = (string) $uri;
             },
         ]]);
@@ -699,7 +699,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $capturedStats = null;
 
         $response = $handler(new Request('GET', 'https://example.com/'), [
-            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsCalled, &$capturedStats) {
+            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsCalled, &$capturedStats): void {
                 $statsCalled = true;
                 $capturedStats = $stats;
             },
@@ -722,7 +722,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $capturedStats = null;
 
         $promise = $handler(new Request('GET', 'https://example.com/'), [
-            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsCalled, &$capturedStats) {
+            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsCalled, &$capturedStats): void {
                 $statsCalled = true;
                 $capturedStats = $stats;
             },
@@ -805,7 +805,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $capturedResponse = null;
 
         $handler(new Request('GET', 'https://example.com/'), [
-            'on_headers' => static function (ResponseInterface $response) use (&$onHeadersCalled, &$capturedResponse) {
+            'on_headers' => static function (ResponseInterface $response) use (&$onHeadersCalled, &$capturedResponse): void {
                 $onHeadersCalled = true;
                 $capturedResponse = $response;
             },
@@ -824,7 +824,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $onHeadersResponse = null;
 
         $resolvedResponse = $handler(new Request('GET', 'https://example.com/'), [
-            'on_headers' => static function (ResponseInterface $response) use (&$onHeadersResponse) {
+            'on_headers' => static function (ResponseInterface $response) use (&$onHeadersResponse): void {
                 $onHeadersResponse = $response;
             },
         ])->wait();
@@ -841,8 +841,8 @@ class GuzzleHttpHandlerTest extends TestCase
         $statsError = null;
 
         $promise = $handler(new Request('GET', 'https://example.com/'), [
-            'on_headers' => static function () { throw new \RuntimeException('Abort!'); },
-            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsError) { $statsError = $stats->getHandlerErrorData(); },
+            'on_headers' => static function (): void { throw new \RuntimeException('Abort!'); },
+            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsError): void { $statsError = $stats->getHandlerErrorData(); },
         ]);
 
         try {
@@ -884,7 +884,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $calls = [];
 
         $response = $handler($request, [
-            'on_trailers' => static function (...$args) use (&$calls) { $calls[] = $args; },
+            'on_trailers' => static function (...$args) use (&$calls): void { $calls[] = $args; },
         ])->wait();
 
         $this->assertSame([[['grpc-status' => ['0'], 'x-repeat' => ['a', 'b']], $response, $request]], $calls);
@@ -896,7 +896,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $trailers = null;
 
         $handler(new Request('GET', 'https://example.com/'), [
-            'on_trailers' => static function (array $t) use (&$trailers) { $trailers = $t; },
+            'on_trailers' => static function (array $t) use (&$trailers): void { $trailers = $t; },
         ])->wait();
 
         $this->assertSame([], $trailers);
@@ -908,7 +908,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $trailers = null;
 
         $response = $handler(new Request('GET', 'https://example.com/'), [
-            'on_trailers' => static function (array $t) use (&$trailers) { $trailers = $t; },
+            'on_trailers' => static function (array $t) use (&$trailers): void { $trailers = $t; },
         ])->wait();
 
         $this->assertSame(500, $response->getStatusCode());
@@ -921,8 +921,8 @@ class GuzzleHttpHandlerTest extends TestCase
         $events = [];
 
         $handler(new Request('GET', 'https://example.com/'), [
-            'on_trailers' => static function () use (&$events) { $events[] = 'on_trailers'; },
-            'on_stats' => static function () use (&$events) { $events[] = 'on_stats'; },
+            'on_trailers' => static function () use (&$events): void { $events[] = 'on_trailers'; },
+            'on_stats' => static function () use (&$events): void { $events[] = 'on_stats'; },
         ])->wait();
 
         $this->assertSame(['on_trailers', 'on_stats'], $events);
@@ -937,7 +937,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $called = false;
 
         $promise = (new GuzzleHttpHandler($client))(new Request('GET', 'https://example.com/'), [
-            'on_trailers' => static function () use (&$called) { $called = true; },
+            'on_trailers' => static function () use (&$called): void { $called = true; },
         ]);
 
         try {
@@ -955,8 +955,8 @@ class GuzzleHttpHandlerTest extends TestCase
         $statsError = null;
 
         $promise = $handler(new Request('GET', 'https://example.com/'), [
-            'on_trailers' => static function () { throw new \RuntimeException('Abort!'); },
-            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsError) { $statsError = $stats->getHandlerErrorData(); },
+            'on_trailers' => static function (): void { throw new \RuntimeException('Abort!'); },
+            'on_stats' => static function (\GuzzleHttp\TransferStats $stats) use (&$statsError): void { $statsError = $stats->getHandlerErrorData(); },
         ]);
 
         try {
@@ -1003,7 +1003,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $called = false;
 
         $promise = (new GuzzleHttpHandler($client))(new Request('GET', 'https://example.com/'), [
-            'on_trailers' => static function () use (&$called) { $called = true; },
+            'on_trailers' => static function () use (&$called): void { $called = true; },
         ]);
 
         try {
@@ -1485,7 +1485,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $p1 = $handler(new Request('GET', 'https://example.com/one'), []);
         $p2 = $handler(new Request('GET', 'https://example.com/two'), []);
 
-        $p1->then(static function () use ($p2) { $p2->wait(); });
+        $p1->then(static function () use ($p2): void { $p2->wait(); });
 
         $this->assertSame('one', (string) $p1->wait()->getBody());
         $this->assertSame('two', (string) $p2->wait()->getBody());
@@ -1503,7 +1503,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
         $p2 = null;
         $error = null;
-        $p1 = $handler(new Request('GET', 'https://example.com/one'), ['on_headers' => static function () use (&$p2, &$error) {
+        $p1 = $handler(new Request('GET', 'https://example.com/one'), ['on_headers' => static function () use (&$p2, &$error): void {
             try {
                 $p2->wait();
             } catch (\Throwable $e) {
@@ -1526,7 +1526,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $handler = new GuzzleHttpHandler(new MockHttpClient([new MockResponse('one')]));
 
         $error = null;
-        $promise = $handler(new Request('GET', 'https://example.com/one'), ['on_headers' => static function () use ($handler, &$error) {
+        $promise = $handler(new Request('GET', 'https://example.com/one'), ['on_headers' => static function () use ($handler, &$error): void {
             try {
                 $handler->execute();
             } catch (\Throwable $e) {
@@ -1544,7 +1544,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $handler = new GuzzleHttpHandler(new MockHttpClient([new MockResponse('one')]));
 
         $promise = null;
-        $promise = $handler(new Request('GET', 'https://example.com/one'), ['on_stats' => static function () use (&$promise) {
+        $promise = $handler(new Request('GET', 'https://example.com/one'), ['on_stats' => static function () use (&$promise): void {
             // The wait callback has been consumed already, so Guzzle rejects the promise here
             try {
                 $promise->wait();

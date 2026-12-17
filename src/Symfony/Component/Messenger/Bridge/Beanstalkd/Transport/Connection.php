@@ -200,7 +200,7 @@ class Connection
     {
         $jobId = new JobId($id);
 
-        $this->withReconnect(function () use ($jobId) {
+        $this->withReconnect(function () use ($jobId): void {
             $this->useTube();
             $this->client->delete($jobId);
         }, $jobId);
@@ -210,7 +210,7 @@ class Connection
     {
         $jobId = new JobId($id);
 
-        $this->withReconnect(function () use ($jobId, $priority, $forceDelete) {
+        $this->withReconnect(function () use ($jobId, $priority, $forceDelete): void {
             $this->useTube();
 
             if (!$forceDelete && $this->buryOnReject) {
@@ -231,7 +231,7 @@ class Connection
 
         $jobId = new JobId($id);
 
-        $this->withReconnect(function () use ($jobId) {
+        $this->withReconnect(function () use ($jobId): void {
             $this->useTube();
             $this->client->touch($jobId);
         }, $jobId);

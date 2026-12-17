@@ -74,7 +74,7 @@ class FileBag extends ParameterBag
         }
 
         $hasUploadedFile = false;
-        array_walk_recursive($entry, static function ($value) use (&$hasUploadedFile) {
+        array_walk_recursive($entry, static function ($value) use (&$hasUploadedFile): void {
             $hasUploadedFile = $hasUploadedFile || $value instanceof UploadedFile;
         });
 

@@ -42,7 +42,7 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor($container);
 
-        $result = $processor->getEnv('string', 'foo', function () {
+        $result = $processor->getEnv('string', 'foo', function (): void {
             $this->fail('Should not be called');
         });
 
@@ -70,7 +70,7 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor(new Container());
 
-        $result = $processor->getEnv('string', 'FOO', function () {
+        $result = $processor->getEnv('string', 'FOO', function (): void {
             $this->fail('Should not be called');
         });
 
@@ -100,7 +100,7 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor(new Container());
 
-        $processor->getEnv('string', 'FOO', function () {
+        $processor->getEnv('string', 'FOO', function (): void {
             $this->fail('Should not be called');
         });
 
@@ -115,7 +115,7 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor(new Container());
 
-        $processor->getEnv('string', 'FOO', function () {
+        $processor->getEnv('string', 'FOO', function (): void {
             $this->fail('Should not be called');
         });
 
@@ -153,7 +153,7 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor(new Container(), new RewindableGenerator($loaders, 1));
 
-        $noop = static function () {};
+        $noop = static function (): void {};
 
         $result = $processor->getEnv('string', 'FOO', $noop);
         $this->assertSame('value', $result);
@@ -183,7 +183,7 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor(new Container(), new RewindableGenerator($loaders, 1));
 
-        $noop = static function () {};
+        $noop = static function (): void {};
 
         $result = $processor->getEnv('string', 'FOO', $noop);
         $this->assertSame('value', $result);
@@ -489,7 +489,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Invalid env "key:foo": a key specifier should be provided.');
 
-        $processor->getEnv('key', 'foo', function ($name) {
+        $processor->getEnv('key', 'foo', function ($name): void {
             $this->fail('Should not get here');
         });
     }
@@ -612,7 +612,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Invalid env "enum:foo": a "BackedEnum" class-string should be provided.');
 
-        $processor->getEnv('enum', 'foo', function () {
+        $processor->getEnv('enum', 'foo', function (): void {
             $this->fail('Should not get here');
         });
     }
@@ -718,7 +718,7 @@ class EnvVarProcessorTest extends TestCase
         $processor = new EnvVarProcessor($container);
         $container->set('container.env_var_processors_locator', new ServiceLocator(['string' => static fn () => $processor, 'default' => static fn () => $processor]));
 
-        $result = $processor->getEnv('default', 'fallback:DEFAULT_UNDEFINED', function () {
+        $result = $processor->getEnv('default', 'fallback:DEFAULT_UNDEFINED', function (): void {
             $this->fail('Should not be called');
         });
 
@@ -854,7 +854,7 @@ class EnvVarProcessorTest extends TestCase
         $processor = new EnvVarProcessor($container);
         $getEnv = $processor->getEnv(...);
 
-        $result = $processor->getEnv('resolve', 'foo', static fn ($name) => 'foo' === $name ? '%env(BAR)%' : $getEnv('string', $name, static function () {}));
+        $result = $processor->getEnv('resolve', 'foo', static fn ($name) => 'foo' === $name ? '%env(BAR)%' : $getEnv('string', $name, static function (): void {}));
 
         $this->assertSame('BAR in container', $result);
     }
@@ -870,7 +870,7 @@ class EnvVarProcessorTest extends TestCase
         $processor = new EnvVarProcessor($container);
         $getEnv = $processor->getEnv(...);
 
-        $result = $processor->getEnv('resolve', 'foo', static fn ($name) => 'foo' === $name ? '%env(BAR)%' : $getEnv('string', $name, static function () {}));
+        $result = $processor->getEnv('resolve', 'foo', static fn ($name) => 'foo' === $name ? '%env(BAR)%' : $getEnv('string', $name, static function (): void {}));
 
         $this->assertSame('BAR in environment', $result);
 
@@ -967,22 +967,22 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor(new Container(), new RewindableGenerator($loaders, 2));
 
-        $result = $processor->getEnv('string', 'FOO_ENV_LOADER', static function () {});
+        $result = $processor->getEnv('string', 'FOO_ENV_LOADER', static function (): void {});
         $this->assertSame('123', $result);
 
-        $result = $processor->getEnv('string', 'BAR_ENV_LOADER', static function () {});
+        $result = $processor->getEnv('string', 'BAR_ENV_LOADER', static function (): void {});
         $this->assertSame('456', $result);
 
-        $result = $processor->getEnv('string', 'BAZ_ENV_LOADER', static function () {});
+        $result = $processor->getEnv('string', 'BAZ_ENV_LOADER', static function (): void {});
         $this->assertSame('567', $result);
 
-        $result = $processor->getEnv('string', 'BUZ_ENV_LOADER', static function () {});
+        $result = $processor->getEnv('string', 'BUZ_ENV_LOADER', static function (): void {});
         $this->assertSame('', $result);
 
-        $result = $processor->getEnv('string', 'FOO_ENV_LOADER', static function () {});
+        $result = $processor->getEnv('string', 'FOO_ENV_LOADER', static function (): void {});
         $this->assertSame('123', $result); // check twice
 
-        $result = $processor->getEnv('string', 'LAZY_ENV_LOADER', static function () {});
+        $result = $processor->getEnv('string', 'LAZY_ENV_LOADER', static function (): void {});
         $this->assertSame('678', $result);
 
         unset($_ENV['BAZ_ENV_LOADER']);
@@ -1013,16 +1013,16 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor($container, new RewindableGenerator($loaders, 1));
 
-        $result = $processor->getEnv('string', 'FOO_CONTAINER', static function () {});
+        $result = $processor->getEnv('string', 'FOO_CONTAINER', static function (): void {});
         $this->assertSame('foo', $result);
 
-        $result = $processor->getEnv('string', 'FOO_ENV_LOADER', static function () {});
+        $result = $processor->getEnv('string', 'FOO_ENV_LOADER', static function (): void {});
         $this->assertSame('123', $result);
 
         $result = $processor->getEnv('default', ':BAR_CONTAINER', function ($name) use ($processor) {
             $this->assertSame('BAR_CONTAINER', $name);
 
-            return $processor->getEnv('string', $name, static function () {});
+            return $processor->getEnv('string', $name, static function (): void {});
         });
         $this->assertNull($result);
 
@@ -1062,7 +1062,7 @@ class EnvVarProcessorTest extends TestCase
         }];
 
         try {
-            $result = (new EnvVarProcessor($container, new \ArrayIterator($loaders)))->getEnv('string', 'HTTP_SF_TEST_FOO', function () {
+            $result = (new EnvVarProcessor($container, new \ArrayIterator($loaders)))->getEnv('string', 'HTTP_SF_TEST_FOO', function (): void {
                 $this->fail('Should not be called');
             });
         } finally {
@@ -1100,7 +1100,7 @@ class EnvVarProcessorTest extends TestCase
         $container->compile();
 
         try {
-            $result = (new EnvVarProcessor($container))->getEnv('string', 'HTTP_SF_TEST_LISTED', function () {
+            $result = (new EnvVarProcessor($container))->getEnv('string', 'HTTP_SF_TEST_LISTED', function (): void {
                 $this->fail('Should not be called');
             });
         } finally {
@@ -1126,7 +1126,7 @@ class EnvVarProcessorTest extends TestCase
         $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'APP_ENV,HTTP_SF_TEST_OLD';
         $_ENV['HTTP_SF_TEST_OLD'] = 'dotenv';
 
-        $result = (new EnvVarProcessor(new Container()))->getEnv('string', 'HTTP_SF_TEST_OLD', function () {
+        $result = (new EnvVarProcessor(new Container()))->getEnv('string', 'HTTP_SF_TEST_OLD', function (): void {
             $this->fail('Should not be called');
         });
 
@@ -1202,7 +1202,7 @@ class EnvVarProcessorTest extends TestCase
         $_ENV['FOO'] = 4;
 
         try {
-            $this->assertSame('4', $processor->getEnv('', 'FOO', function () { $this->fail('Should not be called'); }));
+            $this->assertSame('4', $processor->getEnv('', 'FOO', function (): void { $this->fail('Should not be called'); }));
         } finally {
             unset($_ENV['FOO']);
         }
@@ -1275,7 +1275,7 @@ class EnvVarProcessorTest extends TestCase
         $processor = new EnvVarProcessor(new Container(), new RewindableGenerator($loaders, 1));
 
         try {
-            $this->assertSame('from-the-vault', $processor->getEnv('not_empty', 'NOT_EMPTY_ENV_LOADER', static fn ($name) => $processor->getEnv('', $name, static function () {})));
+            $this->assertSame('from-the-vault', $processor->getEnv('not_empty', 'NOT_EMPTY_ENV_LOADER', static fn ($name) => $processor->getEnv('', $name, static function (): void {})));
         } finally {
             unset($_ENV['NOT_EMPTY_ENV_LOADER']);
         }

@@ -293,7 +293,7 @@ class WorkflowAttributePassTest extends TestCase
         $container->loadFromExtension('workflow', $config);
 
         // Mimics the autoconfiguration of the listeners done by the ServicesBundle
-        $container->registerAttributeForAutoconfiguration(AsEventListener::class, static function (ChildDefinition $definition, AsEventListener $attribute, \ReflectionClass|\ReflectionMethod $reflector) {
+        $container->registerAttributeForAutoconfiguration(AsEventListener::class, static function (ChildDefinition $definition, AsEventListener $attribute, \ReflectionClass|\ReflectionMethod $reflector): void {
             $tagAttributes = get_object_vars($attribute);
             if ($reflector instanceof \ReflectionMethod) {
                 $tagAttributes['method'] = $reflector->getName();

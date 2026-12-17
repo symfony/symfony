@@ -336,7 +336,7 @@ class TranslationExtractCommandTest extends TestCase
             $extractor
                 ->method('extract')
                 ->willReturnCallback(
-                    static function ($path, $catalogue) use ($extractedMessages) {
+                    static function ($path, $catalogue) use ($extractedMessages): void {
                         foreach ($extractedMessages as $domain => $messages) {
                             $catalogue->add($messages, $domain);
                         }
@@ -348,7 +348,7 @@ class TranslationExtractCommandTest extends TestCase
         $loader
             ->method('read')
             ->willReturnCallback(
-                static function ($path, $catalogue) use ($loadedMessages) {
+                static function ($path, $catalogue) use ($loadedMessages): void {
                     $catalogue->add($loadedMessages);
                 }
             );
@@ -363,7 +363,7 @@ class TranslationExtractCommandTest extends TestCase
             $writer
                 ->method('write')
                 ->willReturnCallback(
-                    function (MessageCatalogue $catalogue) use ($writerMessages) {
+                    function (MessageCatalogue $catalogue) use ($writerMessages): void {
                         $this->assertSame($writerMessages, array_keys($catalogue->all()['messages']));
                     }
                 );

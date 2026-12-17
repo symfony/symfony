@@ -96,8 +96,8 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
         $info['max_connect_duration'] = $options['max_connect_duration'];
         $info['debug'] = '';
 
-        $onProgress = $options['on_progress'] ?? static function () {};
-        $onProgress = $this->onProgress = static function () use (&$info, $onProgress) {
+        $onProgress = $options['on_progress'] ?? static function (): void {};
+        $onProgress = $this->onProgress = static function () use (&$info, $onProgress): void {
             $info['total_time'] = microtime(true) - $info['start_time'];
             $onProgress((int) $info['size_download'], ((int) (1 + $info['download_content_length']) ?: 1) - 1, (array) $info);
         };
@@ -106,7 +106,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
         $this->id = $id = self::$nextId;
         self::$nextId = str_increment(self::$nextId);
 
-        $info['pause_handler'] = static function (float $duration) use (&$pauseExpiry) {
+        $info['pause_handler'] = static function (float $duration) use (&$pauseExpiry): void {
             $pauseExpiry = 0 < $duration ? hrtime(true) / 1E9 + $duration : min($pauseExpiry, hrtime(true) / 1E9);
         };
 
@@ -114,7 +114,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
         $multi->openHandles[$id] = new DeferredFuture();
         ++$multi->responseCount;
         // Decorators can call __destruct() before PHP does, so the count is decremented when the response is freed
-        $this->countCanary = new Canary(static function () use ($multi) {
+        $this->countCanary = new Canary(static function () use ($multi): void {
             // Clear the DNS cache when all requests completed
             if (0 >= --$multi->responseCount) {
                 $multi->responseCount = 0;
@@ -122,7 +122,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
             }
         });
 
-        $this->canary = new Canary(static function () use ($canceller, $multi, $id) {
+        $this->canary = new Canary(static function () use ($canceller, $multi, $id): void {
             $canceller->cancel();
             $multi->openHandles[$id]?->isComplete() || $multi->openHandles[$id]?->complete();
             $paused = $multi->pausedResponses[$id] ?? null;
@@ -130,7 +130,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
             $paused?->complete();
         });
 
-        EventLoop::queue(static function () use ($request, $multi, $id, &$info, &$headers, $canceller, &$options, $onProgress, &$handle, $logger, &$pauseExpiry, &$pendingSize) {
+        EventLoop::queue(static function () use ($request, $multi, $id, &$info, &$headers, $canceller, &$options, $onProgress, &$handle, $logger, &$pauseExpiry, &$pendingSize): void {
             if (!isset($multi->openHandles[$id])) {
                 return;
             }
@@ -238,7 +238,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
 
     private static function generateResponse(Request $request, AmpClientState $multi, string $id, array &$info, array &$headers, DeferredCancellation $canceller, array &$options, \Closure $onProgress, &$handle, ?LoggerInterface $logger, float &$pauseExpiry, int &$pendingSize): void
     {
-        $request->setInformationalResponseHandler(static function (Response $response) use ($multi, $id, &$info, &$headers) {
+        $request->setInformationalResponseHandler(static function (Response $response) use ($multi, $id, &$info, &$headers): void {
             if (!isset($multi->openHandles[$id])) {
                 return;
             }

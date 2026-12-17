@@ -1314,7 +1314,7 @@ class SchemaGeneratorTest extends TestCase
         $generator = SchemaGenerator::create();
         $parameters = $generator->generateForParameters((new \ReflectionMethod(UnboundedDistance::class, 'search'))->getParameters())->getRoot()['properties'];
         $properties = $generator->generate(Type::object(UnboundedDistance::class))->getDefinitions()['UnboundedDistance']['properties'];
-        $binary = $generator->generateForParameters((new \ReflectionFunction(static function (string $signature = "\x89PNG") {}))->getParameters())->getRoot()['properties'];
+        $binary = $generator->generateForParameters((new \ReflectionFunction(static function (string $signature = "\x89PNG"): void {}))->getParameters())->getRoot()['properties'];
 
         $this->assertSameSchema(['type' => 'number'], $parameters['maxDistance']);
         $this->assertSameSchema(['type' => 'number'], $properties['max']);

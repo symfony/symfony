@@ -622,7 +622,7 @@ class DoctrineReceiverTest extends TestCase
         $received = false;
         $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () use (&$received) { $received = true; });
+        pcntl_signal(\SIGUSR1, static function () use (&$received): void { $received = true; });
 
         try {
             $connection = $this->createMock(Connection::class);

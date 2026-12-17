@@ -132,7 +132,7 @@ class LockRegistryTest extends TestCase
             $processes[$name] = [$process, $pipes];
         }
 
-        $release = static function (string $name) use (&$processes) {
+        $release = static function (string $name) use (&$processes): void {
             if (null === $process = $processes[$name] ?? null) {
                 return;
             }

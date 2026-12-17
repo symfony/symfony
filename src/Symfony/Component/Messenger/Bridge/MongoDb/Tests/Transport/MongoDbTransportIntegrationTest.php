@@ -222,7 +222,7 @@ class MongoDbTransportIntegrationTest extends TestCase
 
     public function testSendBatch()
     {
-        $inserts = $this->countInserts(function () use (&$envelopes) {
+        $inserts = $this->countInserts(function () use (&$envelopes): void {
             $envelopes = $this->transport->sendBatch([
                 'a' => new Envelope(new DummyMessage('First')),
                 'b' => new Envelope(new DummyMessage('Later'), [new DelayStamp(60000)]),

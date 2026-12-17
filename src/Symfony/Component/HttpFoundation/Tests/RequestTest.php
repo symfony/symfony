@@ -39,7 +39,7 @@ class RequestTest extends TestCase
         Request::setTrustedHosts([]);
         Request::setAllowedHttpMethodOverride(null);
         Request::setFactory(null);
-        \Closure::bind(static function () {
+        \Closure::bind(static function (): void {
             self::$formats = null;
             self::$trustedHosts = [];
         }, null, Request::class)();
@@ -2054,7 +2054,7 @@ b'])]
         $this->assertFalse($request->hasSession());
         $this->assertFalse($request->hasSession(true));
 
-        $request->setSessionFactory(static function () {});
+        $request->setSessionFactory(static function (): void {});
         $this->assertTrue($request->hasSession());
         $this->assertFalse($request->hasSession(true));
 

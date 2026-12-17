@@ -14,7 +14,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 use Symfony\Component\JsonPath\JsonPathCrawler;
 use Symfony\Component\JsonPath\JsonPathCrawlerInterface;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('json_path.crawler', JsonPathCrawler::class)
             ->args([tagged_locator('json_path.function', 'name')])

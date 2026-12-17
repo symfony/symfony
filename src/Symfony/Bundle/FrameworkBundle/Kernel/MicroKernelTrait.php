@@ -62,7 +62,7 @@ trait MicroKernelTrait
     {
         $this->doRegisterContainerConfiguration($loader);
 
-        $loader->load(static function (ContainerBuilder $container) {
+        $loader->load(static function (ContainerBuilder $container): void {
             $container->loadFromExtension('framework', [
                 'router' => [
                     'resource' => 'kernel::loadRoutes',

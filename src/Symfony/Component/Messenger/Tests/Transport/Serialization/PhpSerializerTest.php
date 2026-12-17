@@ -572,7 +572,7 @@ class PhpSerializerTest extends TestCase
     private function getMessageTypeOfBodyWithoutAutoloading(string $body): ?string
     {
         $requested = [];
-        $autoloader = static function (string $class) use (&$requested) {
+        $autoloader = static function (string $class) use (&$requested): void {
             $requested[] = $class;
         };
         spl_autoload_register($autoloader, true, true);

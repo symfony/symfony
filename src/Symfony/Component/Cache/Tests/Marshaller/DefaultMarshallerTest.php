@@ -22,7 +22,7 @@ class DefaultMarshallerTest extends TestCase
         $marshaller = new DefaultMarshaller();
         $values = [
             'a' => 123,
-            'b' => static function () {},
+            'b' => static function (): void {},
         ];
 
         $expected = ['a' => serialize(123)];
@@ -40,7 +40,7 @@ class DefaultMarshallerTest extends TestCase
         $marshaller = new DefaultMarshaller(true);
         $values = [
             'a' => 123,
-            'b' => static function () {},
+            'b' => static function (): void {},
         ];
 
         $expected = ['a' => igbinary_serialize(123)];
@@ -127,7 +127,7 @@ class DefaultMarshallerTest extends TestCase
     {
         $marshaller = new DefaultMarshaller(false, true);
         $values = [
-            'a' => static function () {},
+            'a' => static function (): void {},
         ];
 
         $this->expectException(\ValueError::class);

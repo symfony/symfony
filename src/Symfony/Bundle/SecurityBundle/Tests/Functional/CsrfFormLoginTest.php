@@ -20,7 +20,7 @@ class CsrfFormLoginTest extends AbstractWebTestCase
     {
         $client = $this->createClient($options);
 
-        $this->callInRequestContext($client, static function () {
+        $this->callInRequestContext($client, static function (): void {
             static::getContainer()->get('security.csrf.token_storage')->setToken('foo', 'bar');
         });
 
@@ -45,7 +45,7 @@ class CsrfFormLoginTest extends AbstractWebTestCase
 
         $this->assertRedirect($client->getResponse(), '/');
 
-        $this->callInRequestContext($client, function () {
+        $this->callInRequestContext($client, function (): void {
             $this->assertFalse(static::getContainer()->get('security.csrf.token_storage')->hasToken('foo'));
         });
     }
@@ -55,7 +55,7 @@ class CsrfFormLoginTest extends AbstractWebTestCase
     {
         $client = $this->createClient($options);
 
-        $this->callInRequestContext($client, static function () {
+        $this->callInRequestContext($client, static function (): void {
             static::getContainer()->get('security.csrf.token_storage')->setToken('foo', 'bar');
         });
 
@@ -70,7 +70,7 @@ class CsrfFormLoginTest extends AbstractWebTestCase
         $text = $client->followRedirect()->text(null, true);
         $this->assertStringContainsString('Invalid CSRF token.', $text);
 
-        $this->callInRequestContext($client, function () {
+        $this->callInRequestContext($client, function (): void {
             $this->assertTrue(static::getContainer()->get('security.csrf.token_storage')->hasToken('foo'));
         });
     }

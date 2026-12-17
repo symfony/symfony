@@ -61,7 +61,7 @@ class FiberCasterTest extends TestCase
 
     public function testCastFiberRunning()
     {
-        $fiber = new \Fiber(function () {
+        $fiber = new \Fiber(function (): void {
             $expected = <<<EODUMP
                 Fiber {
                   status: "running"

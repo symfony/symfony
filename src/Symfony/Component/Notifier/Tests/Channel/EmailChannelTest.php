@@ -29,7 +29,7 @@ class EmailChannelTest extends TestCase
     {
         $dispatcher = new EventDispatcher();
         $events = [];
-        $dispatcher->addListener(MessageEvent::class, static function (MessageEvent $event) use (&$events) {
+        $dispatcher->addListener(MessageEvent::class, static function (MessageEvent $event) use (&$events): void {
             $events[] = $event;
             $event->addStamp(new DelayStamp(1000));
         });

@@ -69,7 +69,7 @@ class CacheTraitTest extends TestCase
         $cache->expects($this->never())
             ->method('save');
 
-        $callback = function (CacheItemInterface $item) {
+        $callback = function (CacheItemInterface $item): void {
             $this->fail('This code should never be reached');
         };
 
@@ -133,7 +133,7 @@ class CacheTraitTest extends TestCase
         $cache->expects($this->once())
             ->method('save');
 
-        $cache->get('key', function () {
+        $cache->get('key', function (): void {
             $this->fail('This code should never be reached');
         }, 0.0);
         $cache->get('key', static fn () => 'computed data', \PHP_FLOAT_MAX);

@@ -564,7 +564,7 @@ class TuiTest extends TestCase
             $output = '';
             $terminal = $this->createStub(TerminalInterface::class);
             $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
-            $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $resize) use (&$started, &$onResize) {
+            $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $resize) use (&$started, &$onResize): void {
                 $started = true;
                 $onResize = $resize;
             });
@@ -575,7 +575,7 @@ class TuiTest extends TestCase
             $terminal->method('getRows')->willReturnCallback(static function () use (&$rows) {
                 return $rows;
             });
-            $terminal->method('write')->willReturnCallback(static function (string $data) use (&$output) {
+            $terminal->method('write')->willReturnCallback(static function (string $data) use (&$output): void {
                 $output .= $data;
             });
 

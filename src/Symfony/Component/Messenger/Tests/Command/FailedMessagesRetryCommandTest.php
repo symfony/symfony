@@ -493,7 +493,7 @@ class FailedMessagesRetryCommandTest extends TestCase
             new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer]), $failureTransportNames),
             new FailedMessageProcessingMiddleware($failureTransportNames),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [
-                new HandlerDescriptor(static function (DummyMessage $message) use (&$handled) { $handled[] = $message->getMessage(); }, ['from_transport' => 'async']),
+                new HandlerDescriptor(static function (DummyMessage $message) use (&$handled): void { $handled[] = $message->getMessage(); }, ['from_transport' => 'async']),
             ]])),
         ]);
 
@@ -727,7 +727,7 @@ class FailedMessagesRetryCommandTest extends TestCase
     public function testFirstSignalStopsRetryingTheRemainingMessages()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command) use (&$exitCodes): void {
             $exitCodes[] = $command->handleSignal(\SIGTERM);
         });
 
@@ -741,7 +741,7 @@ class FailedMessagesRetryCommandTest extends TestCase
     public function testSecondSignalForcesTheQuit()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command) use (&$exitCodes): void {
             $exitCodes[] = $command->handleSignal(\SIGTERM);
             $exitCodes[] = $command->handleSignal(\SIGINT);
             $exitCodes[] = $command->handleSignal(\SIGINT, 3);
@@ -757,7 +757,7 @@ class FailedMessagesRetryCommandTest extends TestCase
     public function testOnlySigintReceivedWhileStoppingForcesTheQuit()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command) use (&$exitCodes): void {
             $exitCodes[] = $command->handleSignal(\SIGALRM);
             $exitCodes[] = $command->handleSignal(\SIGINT);
             $exitCodes[] = $command->handleSignal(\SIGTERM);
@@ -775,7 +775,7 @@ class FailedMessagesRetryCommandTest extends TestCase
     public function testSignalStaysGracefulWhenTheWorkerWasStoppedWithoutASignal()
     {
         $exitCodes = [];
-        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command, Worker $worker) use (&$exitCodes) {
+        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command, Worker $worker) use (&$exitCodes): void {
             $worker->stop();
             $exitCodes[] = $command->handleSignal(\SIGINT);
         });
@@ -964,7 +964,7 @@ class FailedMessagesRetryCommandTest extends TestCase
         });
 
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(WorkerStartedEvent::class, static function (WorkerStartedEvent $event) use (&$worker) {
+        $eventDispatcher->addListener(WorkerStartedEvent::class, static function (WorkerStartedEvent $event) use (&$worker): void {
             $worker = $event->getWorker();
         });
 

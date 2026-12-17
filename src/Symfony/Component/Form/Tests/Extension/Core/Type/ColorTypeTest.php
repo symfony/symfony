@@ -103,7 +103,7 @@ final class ColorTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory
             ->createBuilder(static::TESTED_TYPE, null, ['html5' => true, 'allow_array_submission' => true])
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->setData($event->getData()['hex']);
             })
             ->getForm();
@@ -119,7 +119,7 @@ final class ColorTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory
             ->createBuilder(static::TESTED_TYPE, null, ['html5' => true])
-            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->setData(['#000000']);
             }, 1)
             ->getForm();

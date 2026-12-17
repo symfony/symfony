@@ -359,7 +359,7 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                 if (\is_object($value)) {
                     $extra[$key] = self::normalizeQueryObject($value, $name);
                 } elseif (\is_array($value)) {
-                    array_walk_recursive($extra[$key], $caster ??= static function (&$v) use ($name) {
+                    array_walk_recursive($extra[$key], $caster ??= static function (&$v) use ($name): void {
                         if (\is_object($v)) {
                             $v = self::normalizeQueryObject($v, $name);
                         }
@@ -449,7 +449,7 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         }
 
         $seen[$id] = true;
-        array_walk_recursive($vars, static function (&$v) use ($name, &$seen) {
+        array_walk_recursive($vars, static function (&$v) use ($name, &$seen): void {
             if (\is_object($v)) {
                 $v = self::normalizeQueryObject($v, $name, $seen);
             }

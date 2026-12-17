@@ -26,7 +26,7 @@ class SyncMessageExecutionStrategyTest extends TestCase
         $message = new DummyMessage('Hey');
         $handledMessage = \WeakReference::create($message);
 
-        (new SyncMessageExecutionStrategy($bus, static function () {}))->execute(new Envelope($message), 'transport', static function () {});
+        (new SyncMessageExecutionStrategy($bus, static function (): void {}))->execute(new Envelope($message), 'transport', static function (): void {});
         unset($message);
 
         $this->assertNull($handledMessage->get());
@@ -38,7 +38,7 @@ class SyncMessageExecutionStrategyTest extends TestCase
         $message = new DummyMessage('Hey');
         $handledMessage = \WeakReference::create($message);
 
-        (new SyncMessageExecutionStrategy($bus, static function () {}))->execute(new Envelope($message), 'transport', static function () {});
+        (new SyncMessageExecutionStrategy($bus, static function (): void {}))->execute(new Envelope($message), 'transport', static function (): void {});
         unset($message);
 
         $this->assertNull($handledMessage->get());
@@ -50,7 +50,7 @@ class SyncMessageExecutionStrategyTest extends TestCase
         $message = new DummyMessage('Hey');
         $handledMessage = \WeakReference::create($message);
 
-        (new SyncMessageExecutionStrategy($bus, static function () {}))->execute(new Envelope($message), 'transport', static function () {});
+        (new SyncMessageExecutionStrategy($bus, static function (): void {}))->execute(new Envelope($message), 'transport', static function (): void {});
         unset($message);
         $bus->envelope->last(AckStamp::class)->ack($bus->envelope);
         $bus->envelope = null;

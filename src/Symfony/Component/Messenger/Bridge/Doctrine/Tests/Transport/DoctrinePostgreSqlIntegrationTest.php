@@ -92,7 +92,7 @@ class DoctrinePostgreSqlIntegrationTest extends TestCase
 
         $handled = [];
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            DummyMessage::class => [function (DummyMessage $message) use (&$handled) {
+            DummyMessage::class => [function (DummyMessage $message) use (&$handled): void {
                 $handled[] = $message->getMessage();
                 $this->terminateBackend();
             }],

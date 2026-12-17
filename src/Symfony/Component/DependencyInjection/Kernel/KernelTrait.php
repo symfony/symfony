@@ -591,7 +591,7 @@ trait KernelTrait
 
     private function registerContainerConfiguration(LoaderInterface $loader): void
     {
-        $loader->load(function (ContainerBuilder $container) use ($loader) {
+        $loader->load(function (ContainerBuilder $container) use ($loader): void {
             $container->fileExists($this->getBundlesPath());
             $container->fileExists($this->getConfigDir().'/services.yaml');
 

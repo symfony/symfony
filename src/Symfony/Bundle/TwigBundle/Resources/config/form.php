@@ -16,7 +16,7 @@ use Symfony\Bridge\Twig\Form\TraceableTwigRendererEngine;
 use Symfony\Bridge\Twig\Form\TwigRendererEngine;
 use Symfony\Component\Form\FormRenderer;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container): void {
     $container->services()
         ->set('twig.extension.form', FormExtension::class)
             ->args([service('translator')->nullOnInvalid()])

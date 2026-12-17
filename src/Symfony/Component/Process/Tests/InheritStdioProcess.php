@@ -21,7 +21,7 @@ foreach ((array) $options['c'] as $code) {
     $process = new Process([$options['e'], '-r', $code]);
     $process->inheritStdio();
     $process->setInput($options['i']);
-    $process->run(static function () {
+    $process->run(static function (): void {
         echo 'callback called';
     });
 

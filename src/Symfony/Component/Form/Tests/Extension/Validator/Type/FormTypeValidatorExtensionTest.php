@@ -469,7 +469,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
     {
         $calls = [];
         $listener = static function (string $key) use (&$calls) {
-            return static function (PostValidateEvent $event) use ($key, &$calls) {
+            return static function (PostValidateEvent $event) use ($key, &$calls): void {
                 $calls[] = [$key, $event->getForm()->getName(), $event->getForm()->getRoot()->isValid()];
             };
         };
@@ -503,7 +503,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
     {
         $calls = [];
         $listener = static function (string $key) use (&$calls) {
-            return static function (PostValidateEvent $event) use ($key, &$calls) {
+            return static function (PostValidateEvent $event) use ($key, &$calls): void {
                 $calls[] = [$key, $event->getForm()->getRoot()->isValid(), $event->getData()];
             };
         };
@@ -534,11 +534,11 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
             ->addExtension(new ValidatorExtension(Validation::createValidator()))
             ->getFormFactory()
             ->createBuilder(FormTypeTest::TESTED_TYPE)
-            ->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event) use (&$rootIsValid) {
+            ->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event) use (&$rootIsValid): void {
                 $rootIsValid = $event->getForm()->isValid();
             });
         $builder->add('name', TextTypeTest::TESTED_TYPE);
-        $builder->get('name')->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event) {
+        $builder->get('name')->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event): void {
             $event->getForm()->addError(new FormError('invalid'));
         });
 
@@ -554,7 +554,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
     {
         $calls = [];
         $listener = static function (string $key) use (&$calls) {
-            return static function () use ($key, &$calls) {
+            return static function () use ($key, &$calls): void {
                 $calls[] = $key;
             };
         };
@@ -584,7 +584,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
             ->getFormFactory()
             ->createBuilder(FormTypeTest::TESTED_TYPE);
         $builder->add('name', TextTypeTest::TESTED_TYPE);
-        $builder->get('name')->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event) use (&$calls) {
+        $builder->get('name')->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event) use (&$calls): void {
             $calls[] = $event->getForm()->getName();
         });
 
@@ -600,7 +600,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
             ->addExtension(new ValidatorExtension(Validation::createValidator()))
             ->getFormFactory()
             ->createBuilder(FormTypeTest::TESTED_TYPE)
-            ->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event) {
+            ->addEventListener(FormEvents::POST_VALIDATE, static function (PostValidateEvent $event): void {
                 $event->setData([]);
             });
         $form = $builder->getForm();

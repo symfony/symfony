@@ -51,7 +51,7 @@ class BatchHandlerTest extends TestCase
         $results = [];
 
         foreach (['first', 'second'] as $job) {
-            $handler(new \stdClass(), new Acknowledger('handler', static function (?\Throwable $e, $result) use (&$results, $job) {
+            $handler(new \stdClass(), new Acknowledger('handler', static function (?\Throwable $e, $result) use (&$results, $job): void {
                 $results[$job] = $e ? $e->getMessage() : $result;
             }));
         }
@@ -75,8 +75,8 @@ class BatchHandlerTest extends TestCase
 
             return true;
         };
-        $first = new Acknowledger('handler', static function () {}, null, $deferFlush);
-        $second = new Acknowledger('handler', static function () {}, null, $deferFlush);
+        $first = new Acknowledger('handler', static function (): void {}, null, $deferFlush);
+        $second = new Acknowledger('handler', static function (): void {}, null, $deferFlush);
 
         $this->assertSame(1, $handler(new \stdClass(), $first));
         $this->assertSame(2, $handler(new \stdClass(), $second));
@@ -93,8 +93,8 @@ class BatchHandlerTest extends TestCase
     public function testFullBatchIsFlushedRightAwayWhenTheAcknowledgerCannotDeferTheFlush()
     {
         $handler = new BatchHandlerTestHandler(null, null, 0, 1);
-        $first = new Acknowledger('handler', static function () {});
-        $second = new Acknowledger('handler', static function () {}, null, static fn () => false);
+        $first = new Acknowledger('handler', static function (): void {});
+        $second = new Acknowledger('handler', static function (): void {}, null, static fn () => false);
 
         $this->assertSame(0, $handler(new \stdClass(), $first));
         $this->assertSame(0, $handler(new \stdClass(), $second));

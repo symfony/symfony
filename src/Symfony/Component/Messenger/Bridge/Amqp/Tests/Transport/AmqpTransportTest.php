@@ -81,7 +81,7 @@ class AmqpTransportTest extends TestCase
         $connection->expects($this->once())->method('keepalive');
 
         $worker = null;
-        $handler = static function () use (&$worker) {
+        $handler = static function () use (&$worker): void {
             $worker->keepalive(30);
             $worker->stop();
         };

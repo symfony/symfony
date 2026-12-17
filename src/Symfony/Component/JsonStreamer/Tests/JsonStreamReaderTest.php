@@ -200,7 +200,7 @@ class JsonStreamReaderTest extends TestCase
             Type::array(Type::bool()),
         );
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame([1, 2], array_map(static fn (ClassicDummy $d): int => $d->id, $read));
         }, '[{"id":1,"name":"a"},{"id":2,"name":"b"}]', Type::array(Type::object(ClassicDummy::class)));
 
@@ -211,40 +211,40 @@ class JsonStreamReaderTest extends TestCase
             Type::list(Type::bool()),
         );
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertIsIterable($read);
             $this->assertSame([true, false], iterator_to_array($read));
         }, '{"0": true, "1": false}', Type::iterable(Type::bool()));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertIsIterable($read);
             $this->assertSame([true, false], iterator_to_array($read));
         }, '[true, false]', Type::iterable(Type::bool()));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertIsIterable($read);
             $this->assertSame([true, false], iterator_to_array($read));
         }, '[true, false]', Type::iterable(Type::bool(), Type::int()));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(\Generator::class, $read);
             $this->assertSame([true, false], iterator_to_array($read));
         }, '[true, false]', Type::collection(Type::object(\Traversable::class), Type::bool(), Type::int()));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame([3 => true, 7 => false], $read);
         }, '{"3": true, "7": false}', Type::array(Type::bool(), Type::int()));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame([true, false], $read);
         }, '[true, false]', Type::array(Type::bool(), Type::int()));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertIsIterable($read);
             $this->assertSame([3 => true, 7 => false], iterator_to_array($read));
         }, '{"3": true, "7": false}', Type::iterable(Type::bool(), Type::int()));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame([5 => ['a', 'b'], 9 => [3 => 'c']], $read);
         }, '{"5": ["a", "b"], "9": {"3": "c"}}', Type::array(Type::array(Type::string(), Type::int()), Type::int()));
     }
@@ -261,7 +261,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create(["divide'it" => new DivideStringAndCastToIntValueTransformer()], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithQuotes::class, $read);
             $this->assertSame(5, $read->name);
             $this->assertSame(10, $read->transformed);
@@ -295,7 +295,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(ClassicDummy::class, $read);
             $this->assertSame(10, $read->id);
             $this->assertSame('dummy name', $read->name);
@@ -306,7 +306,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithGenerics::class, $read);
             $this->assertSame(10, $read->dummies[0]->id);
             $this->assertSame('dummy name', $read->dummies[0]->name);
@@ -317,7 +317,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithConcreteInheritedGenerics::class, $read);
             $this->assertSame(1, $read->extra);
             $this->assertInstanceOf(ClassicDummy::class, $read->dummies[0]);
@@ -330,7 +330,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithNestedGenerics::class, $read);
             $this->assertInstanceOf(ClassicDummy::class, $read->dummies->dummies[0]);
             $this->assertSame(1, $read->dummies->dummies[0]->id);
@@ -350,7 +350,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithNameAttributes::class, $read);
             $this->assertSame(10, $read->id);
         }, '{"@id": 10}', Type::object(DummyWithNameAttributes::class));
@@ -360,7 +360,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithNumericStreamedNames::class, $read);
             $this->assertSame([10, 20, 'twelve'], [$read->first, $read->second, $read->third]);
         }, '{"0": 10, "1": 20, "12": "twelve"}', Type::object(DummyWithNumericStreamedNames::class));
@@ -373,7 +373,7 @@ class JsonStreamReaderTest extends TestCase
             DivideStringAndCastToIntValueTransformer::class => new DivideStringAndCastToIntValueTransformer(),
         ], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithValueTransformerAttributes::class, $read);
             $this->assertSame(10, $read->id);
             $this->assertTrue($read->active);
@@ -388,14 +388,14 @@ class JsonStreamReaderTest extends TestCase
             Height::class => new HeightValueObjectTransformer(),
         ], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithValueObjects::class, $read);
             $this->assertEquals(new Height(10, 'm'), $read->height);
             $this->assertEquals(new Height(10, 'dm'), $read->nullableHeight);
             $this->assertEquals(new Height(10, 'cm'), $read->unionHeight);
         }, '{"height":"10 m","nullableHeight":"10 dm","unionHeight":"10 cm"}', Type::object(DummyWithValueObjects::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithValueObjects::class, $read);
             $this->assertEquals(new Height(10, 'm'), $read->height);
             $this->assertNull($read->nullableHeight);
@@ -410,7 +410,7 @@ class JsonStreamReaderTest extends TestCase
             DivideStringAndCastToIntValueTransformer::class => new DivideStringAndCastToIntValueTransformer(),
         ], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithValueTransformerAttributes::class, $read);
             $this->assertSame(1, $read->id);
             $this->assertTrue($read->active);
@@ -418,7 +418,7 @@ class JsonStreamReaderTest extends TestCase
             $this->assertSame([0, 1], $read->range);
         }, '{"active": "true", "range": "0..1"}', Type::object(DummyWithValueTransformerAttributes::class), ['scale' => 1]);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame(1, $read->id);
             $this->assertFalse($read->active);
             $this->assertSame('DUMMY', $read->name);
@@ -443,7 +443,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame('DEFAULT', $read->enum);
             $this->assertSame('DEFAULT', $read->nullableEnum);
             $this->assertFalse((new \ReflectionProperty($read, 'requiredEnum'))->isInitialized($read));
@@ -454,7 +454,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame('TWO', $read->enum);
             $this->assertSame('DEFAULT', $read->nullableEnum);
             $this->assertSame('TWO', $read->requiredEnum);
@@ -465,7 +465,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame('TWO', $read->enum);
             $this->assertSame('TWO', $read->nullableEnum);
             $this->assertFalse((new \ReflectionProperty($read, 'requiredEnum'))->isInitialized($read));
@@ -476,13 +476,13 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame('TWO', $read->enum);
             $this->assertSame('TWO', $read->nullableEnum);
             $this->assertSame('TWO', $read->requiredEnum);
         }, '{"enum": 2, "nullableEnum": 2, "requiredEnum": 2}', Type::object(DummyWithBackedEnumValueTransformer::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame('TWO', $read->enum);
             $this->assertNull($read->nullableEnum);
             $this->assertSame('TWO', $read->requiredEnum);
@@ -493,7 +493,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithPhpDoc::class, $read);
             $this->assertIsArray($read->arrayOfDummies);
             $this->assertContainsOnlyInstancesOf(DummyWithNameAttributes::class, $read->arrayOfDummies);
@@ -512,7 +512,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithNullableProperties::class, $read);
             $this->assertNull($read->name);
             $this->assertNull($read->enum);
@@ -523,7 +523,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame(1, $read->id);
             $this->assertSame('dummy', $read->name);
         }, '{}', Type::object(ClassicDummy::class));
@@ -533,7 +533,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame('_symfony_missing_value', $read->name);
         }, '{"name":"_symfony_missing_value"}', Type::object(ClassicDummy::class));
     }
@@ -568,7 +568,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertNull($read->name);
             $this->assertNull($read->enum);
             $this->assertNull($read->mixed);
@@ -689,7 +689,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame(2.0, $read->ratio);
         }, '{"ratio":2}', Type::object(DummyWithScalarProperties::class));
     }
@@ -712,13 +712,13 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithNullableRepeatedDummies::class, $read);
             $this->assertSame(1, $read->first->id);
             $this->assertSame(2, $read->second->id);
         }, '{"first":{"id":1,"name":"a"},"second":{"id":2,"name":"b"}}', Type::object(DummyWithNullableRepeatedDummies::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertNull($read->first);
             $this->assertSame(2, $read->second->id);
         }, '{"first":null,"second":{"id":2,"name":"b"}}', Type::object(DummyWithNullableRepeatedDummies::class));
@@ -728,14 +728,14 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithDateTimes::class, $read);
             $this->assertEquals(new \DateTimeImmutable('2024-11-20'), $read->interface);
             $this->assertEquals(new \DateTimeImmutable('2025-11-20'), $read->immutable);
             $this->assertEquals(new \DateTimeImmutable('2026-11-20'), $read->union);
         }, '{"interface":"2024-11-20","immutable":"2025-11-20","union":"2026-11-20"}', Type::object(DummyWithDateTimes::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithDateTimes::class, $read);
             $this->assertEquals(new \DateTimeImmutable('2024-11-20'), $read->interface);
             $this->assertEquals(new \DateTimeImmutable('2025-11-20'), $read->immutable);
@@ -747,7 +747,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithDateIntervals::class, $read);
             $this->assertEquals(new \DateInterval('P2Y6M1DT12H30M5S'), $read->interval);
         }, '{"interval":"P2Y6M1DT12H30M5S"}', Type::object(DummyWithDateIntervals::class));
@@ -757,7 +757,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithDateTimeZones::class, $read);
             $this->assertEquals(new \DateTimeZone('Asia/Tokyo'), $read->timezone);
         }, '{"timezone":"Asia/Tokyo"}', Type::object(DummyWithDateTimeZones::class));
@@ -768,7 +768,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithBcMathNumber::class, $read);
             $this->assertEquals(new \BcMath\Number('3.14'), $read->number);
         }, '{"number":"3.14"}', Type::object(DummyWithBcMathNumber::class));
@@ -779,7 +779,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithGmpNumber::class, $read);
             $this->assertEquals(new \GMP('99999999999999999999'), $read->gmp);
         }, '{"gmp":"99999999999999999999"}', Type::object(DummyWithGmpNumber::class));
@@ -789,7 +789,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithUids::class, $read);
             $this->assertEquals(Uuid::fromString('a7613e0a-5986-4f29-b3f8-3b6f8e5e6b40'), $read->uuid);
             $this->assertEquals(UuidV7::fromString('018f7a5e-3c1e-7a4e-8b1a-2c3d4e5f6a7b'), $read->uuidV7);
@@ -805,7 +805,7 @@ class JsonStreamReaderTest extends TestCase
         $uuidV7 = UuidV7::fromString('018f7a5e-3c1e-7a4e-8b1a-2c3d4e5f6a7b');
         $ulid = Ulid::fromString('01ARZ3NDEKTSV4RRFFQ69G5FAV');
 
-        $this->assertRead($reader, function (mixed $read) use ($uuid, $uuidV7, $ulid) {
+        $this->assertRead($reader, function (mixed $read) use ($uuid, $uuidV7, $ulid): void {
             $this->assertInstanceOf(DummyWithUids::class, $read);
             $this->assertEquals($uuid, $read->uuid);
             $this->assertEquals($uuidV7, $read->uuidV7);
@@ -817,7 +817,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithNameAttributes::class, $read);
             $this->assertSame(10, $read->id);
             $this->assertSame('dummy', $read->name);
@@ -840,7 +840,7 @@ class JsonStreamReaderTest extends TestCase
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
         $type = Type::union(Type::object(ClassicDummy::class), Type::list(Type::object(ClassicDummy::class)));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(ClassicDummy::class, $read[0]);
             $this->assertSame(10, $read[0]->id);
             $this->assertSame('dummy', $read[0]->name);
@@ -852,7 +852,7 @@ class JsonStreamReaderTest extends TestCase
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
         $type = Type::union(Type::object(ClassicDummy::class), Type::dict(Type::object(ClassicDummy::class)));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(ClassicDummy::class, $read['key']);
             $this->assertSame(10, $read['key']->id);
             $this->assertSame('dummy', $read['key']->name);
@@ -880,7 +880,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
         $box = static fn (Type $type): Type => Type::generic(Type::object(DummyWithGenerics::class), $type);
-        $assertItems = function (iterable $items) {
+        $assertItems = function (iterable $items): void {
             $items = iterator_to_array($items);
 
             $this->assertSame(1, $items[array_key_first($items)]);
@@ -910,7 +910,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = new JsonStreamReader(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithSyntheticProperties::class, $read);
             $this->assertSame([], get_object_vars($read));
         }, '{"synthetic":true}', Type::object(DummyWithSyntheticProperties::class));
@@ -920,7 +920,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithVirtualProperties::class, $read);
             $this->assertSame('Bob', $read->name);
         }, '{"upperName":"ALICE","writeOnlyName":"Bob"}', Type::object(DummyWithVirtualProperties::class));
@@ -930,7 +930,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(DummyWithVirtualPropertiesSharingStreamedName::class, $read);
             $this->assertSame('Bob', $read->name);
         }, '{"displayName":"Bob"}', Type::object(DummyWithVirtualPropertiesSharingStreamedName::class));
@@ -998,7 +998,7 @@ class JsonStreamReaderTest extends TestCase
 
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (DummyWithIterable $read) {
+        $this->assertRead($reader, function (DummyWithIterable $read): void {
             $this->assertEquals(2, iterator_count($read->dummies));
         }, $json, Type::object(DummyWithIterable::class));
     }
@@ -1278,7 +1278,7 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (DummyWithTypedValueTransformers $read) {
+        $this->assertRead($reader, function (DummyWithTypedValueTransformers $read): void {
             $this->assertSame('FOO', $read->name);
             $this->assertSame('1', $read->id);
             $this->assertSame(2.0, $read->ratio);
@@ -1290,7 +1290,7 @@ class JsonStreamReaderTest extends TestCase
         // values decoded from streams cannot be passed by reference
         $this->assertSame('a', $reader->read('{"reference": "a"}', Type::object(DummyWithTypedValueTransformers::class))->reference);
 
-        $this->assertRead($reader, function (DummyWithTypedValueTransformers $read) {
+        $this->assertRead($reader, function (DummyWithTypedValueTransformers $read): void {
             $this->assertSame(0.0, $read->ratio);
         }, '{"ratio": null}', Type::object(DummyWithTypedValueTransformers::class));
     }
@@ -1448,45 +1448,45 @@ class JsonStreamReaderTest extends TestCase
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(SelfReferencingDummy::class, $read->self->self);
             $this->assertNull($read->self->self->self);
         }, '{"@self": {"@self": {"@self": null}}}', Type::object(SelfReferencingDummy::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(SelfReferencingDummy::class, $read->self->self);
             $this->assertNull($read->self->self->self);
         }, '{"@self": {"@self": {}}}', Type::nullable(Type::object(SelfReferencingDummy::class)));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertCount(2, $read->items);
             $this->assertInstanceOf(SelfReferencingDummyList::class, $read->items[1]->items[0]);
             $this->assertSame([], $read->items[1]->items[0]->items);
         }, '{"items": [{"items": []}, {"items": [{"items": []}]}]}', Type::object(SelfReferencingDummyList::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertSame(['a', 'b'], array_keys($read->items));
             $this->assertSame(['c'], array_keys($read->items['b']->items));
         }, '{"items": {"a": {"items": {}}, "b": {"items": {"c": {"items": {}}}}}}', Type::object(SelfReferencingDummyDict::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(SelfReferencingDummyWithUnion::class, $read->value[0]->value);
             $this->assertNull($read->value[0]->value->value);
             $this->assertSame([], $read->value[1]->value);
         }, '{"value": [{"value": {"value": null}}, {"value": []}]}', Type::object(SelfReferencingDummyWithUnion::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(SelfReferencingDummyWithCollectionUnion::class, $read->value[0]->value['a']);
             $this->assertSame([], $read->value[0]->value['a']->value);
             $this->assertSame([], $read->value[1]->value);
         }, '{"value": [{"value": {"a": {"value": {}}}}, {"value": []}]}', Type::object(SelfReferencingDummyWithCollectionUnion::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(MutuallyReferencingDummy::class, $read->referenced->referencing);
             $this->assertNull($read->referenced->referencing->referenced);
         }, '{"referenced": {"referencing": {"referenced": null}}}', Type::object(MutuallyReferencingDummy::class));
 
-        $this->assertRead($reader, function (mixed $read) {
+        $this->assertRead($reader, function (mixed $read): void {
             $this->assertInstanceOf(SelfReferencingDummy::class, $read->nullable->self);
             $this->assertInstanceOf(SelfReferencingDummy::class, $read->nonNullable->self);
         }, '{"nullable": {"@self": {}}, "nonNullable": {"@self": {}}}', Type::object(DummyWithSelfReferencingDummies::class));

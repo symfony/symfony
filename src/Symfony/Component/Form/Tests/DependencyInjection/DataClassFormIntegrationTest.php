@@ -99,7 +99,7 @@ class DataClassFormIntegrationTest extends TestCase
 
     public function testFieldsAreReadFromParentClassesWithoutAsFormType()
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(SpeakerData::class, SpeakerData::class)->addResourceTag('form.data_class');
             $container->register(KeynoteSpeakerData::class, KeynoteSpeakerData::class)->addResourceTag('form.data_class');
         });
@@ -131,7 +131,7 @@ class DataClassFormIntegrationTest extends TestCase
 
     public function testTypeExtensionsApplyToDataClassTypes()
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(UserDataExtension::class, UserDataExtension::class)->addTag('form.type_extension');
         });
 
@@ -143,7 +143,7 @@ class DataClassFormIntegrationTest extends TestCase
 
     public function testLiteralPercentSignsInOptions()
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(PercentData::class, PercentData::class)->addResourceTag('form.data_class');
         });
 
@@ -155,7 +155,7 @@ class DataClassFormIntegrationTest extends TestCase
 
     public function testServiceReferenceInOptions()
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register('color_labeler', ColorLabeler::class);
             $container->register(ReferenceData::class, ReferenceData::class)->addResourceTag('form.data_class');
         });
@@ -171,7 +171,7 @@ class DataClassFormIntegrationTest extends TestCase
     #[TestWith([true])]
     public function testClosuresInOptions(bool $dumpContainer)
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(PaletteData::class, PaletteData::class)->addResourceTag('form.data_class');
         }, $dumpContainer);
 
@@ -194,7 +194,7 @@ class DataClassFormIntegrationTest extends TestCase
     #[TestWith([true])]
     public function testClosuresInOptionsOfFormFieldSubclasses(bool $dumpContainer)
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(ColorChoiceData::class, ColorChoiceData::class)->addResourceTag('form.data_class');
         }, $dumpContainer);
 
@@ -207,7 +207,7 @@ class DataClassFormIntegrationTest extends TestCase
     #[TestWith([true])]
     public function testClosuresInOptionsOfPrivatePropertiesOfParentClasses(bool $dumpContainer)
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(ChildColorChoiceData::class, ChildColorChoiceData::class)->addResourceTag('form.data_class');
         }, $dumpContainer);
 
@@ -218,7 +218,7 @@ class DataClassFormIntegrationTest extends TestCase
 
     public function testTypeExtensionCanTargetADataClass()
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(CompanionExtension::class, CompanionExtension::class)->addTag('form.type_extension');
             $container->register(CompanionData::class, CompanionData::class)->addResourceTag('form.data_class');
         });
@@ -231,7 +231,7 @@ class DataClassFormIntegrationTest extends TestCase
 
     public function testTheEmptyDataOfARenamedFieldIsGuessedFromTheProperty()
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register(RenamedFieldData::class, RenamedFieldData::class)->addResourceTag('form.data_class');
         });
 
@@ -250,7 +250,7 @@ class DataClassFormIntegrationTest extends TestCase
 
     public function testFieldTypesAreGuessedFromTheDeclaredTypesOfTheProperties()
     {
-        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container): void {
             $container->register('form.type_guesser.type_info', TypeInfoFormTypeGuesser::class)->addTag('form.type_guesser');
             $container->register(TypedFieldsData::class, TypedFieldsData::class)->addResourceTag('form.data_class');
         });

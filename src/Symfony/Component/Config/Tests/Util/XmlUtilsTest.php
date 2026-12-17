@@ -213,7 +213,7 @@ class XmlUtilsTest extends TestCase
     {
         $errorReporting = error_reporting(-1);
 
-        set_error_handler(static function ($errno, $errstr) {
+        set_error_handler(static function ($errno, $errstr): void {
             throw new \Exception($errstr, $errno);
         });
 

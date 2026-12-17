@@ -56,7 +56,7 @@ final class NtfyTransportFactoryTest extends AbstractTransportFactoryTestCase
         $client = new MockHttpClient(new MockResponse(json_encode(['id' => '2BYIwRmvBKcv'])));
         $dispatcher = new EventDispatcher();
         $sentMessages = [];
-        $dispatcher->addListener(SentMessageEvent::class, static function (SentMessageEvent $event) use (&$sentMessages) {
+        $dispatcher->addListener(SentMessageEvent::class, static function (SentMessageEvent $event) use (&$sentMessages): void {
             $sentMessages[] = $event->getMessage();
         });
 

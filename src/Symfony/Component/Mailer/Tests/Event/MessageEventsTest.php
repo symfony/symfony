@@ -88,7 +88,7 @@ class MessageEventsTest extends TestCase
     private function sendTwoEmails(EventDispatcher $dispatcher, MessageLoggerListener $logger, Transports $transports, MessageBusInterface $bus): MessageEvents
     {
         $dispatcher->addSubscriber($logger);
-        $dispatcher->addListener(MessageEvent::class, static function (MessageEvent $event) {
+        $dispatcher->addListener(MessageEvent::class, static function (MessageEvent $event): void {
             $event->getMessage()->getHeaders()->addTextHeader('X-Status', $event->isQueued() ? 'queued' : 'sent');
         });
 

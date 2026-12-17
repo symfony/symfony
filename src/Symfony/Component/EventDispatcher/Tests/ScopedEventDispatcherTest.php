@@ -27,7 +27,7 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     public function testTheParentIsNotMutated()
     {
         $dispatcher = $this->createEventDispatcher();
-        $dispatcher->addListener('pre.foo', $listener = static function () {});
+        $dispatcher->addListener('pre.foo', $listener = static function (): void {});
         $dispatcher->dispatch(new Event(), 'pre.foo');
 
         $this->assertSame([], $this->parent->getListeners());
@@ -39,8 +39,8 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $called = [];
-        $this->parent->addListener('pre.foo', static function () use (&$called) { $called[] = 'parent'; });
-        $dispatcher->addListener('pre.foo', static function () use (&$called) { $called[] = 'scoped'; });
+        $this->parent->addListener('pre.foo', static function () use (&$called): void { $called[] = 'parent'; });
+        $dispatcher->addListener('pre.foo', static function () use (&$called): void { $called[] = 'scoped'; });
 
         $dispatcher->dispatch(new Event(), 'pre.foo');
         $dispatcher->dispatch(new Event(), 'pre.foo');
@@ -52,9 +52,9 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $called = [];
-        $this->parent->addListener('pre.foo', static function () use (&$called) { $called[] = 'high'; }, 10);
-        $this->parent->addListener('pre.foo', static function () use (&$called) { $called[] = 'low'; }, -10);
-        $dispatcher->addListener('pre.foo', static function () use (&$called) { $called[] = 'scoped'; });
+        $this->parent->addListener('pre.foo', static function () use (&$called): void { $called[] = 'high'; }, 10);
+        $this->parent->addListener('pre.foo', static function () use (&$called): void { $called[] = 'low'; }, -10);
+        $dispatcher->addListener('pre.foo', static function () use (&$called): void { $called[] = 'scoped'; });
 
         $dispatcher->dispatch(new Event(), 'pre.foo');
 
@@ -65,10 +65,10 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $called = [];
-        $this->parent->addListener('pre.foo', $twice = static function () use (&$called) { $called[] = 'twice'; }, 10);
-        $this->parent->addListener('pre.foo', static function () use (&$called) { $called[] = 'once'; });
+        $this->parent->addListener('pre.foo', $twice = static function () use (&$called): void { $called[] = 'twice'; }, 10);
+        $this->parent->addListener('pre.foo', static function () use (&$called): void { $called[] = 'once'; });
         $this->parent->addListener('pre.foo', $twice, -10);
-        $dispatcher->addListener('pre.foo', static function () use (&$called) { $called[] = 'scoped'; }, 5);
+        $dispatcher->addListener('pre.foo', static function () use (&$called): void { $called[] = 'scoped'; }, 5);
 
         $dispatcher->dispatch(new Event(), 'pre.foo');
 
@@ -79,7 +79,7 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $dispatched = null;
-        $this->parent->addListener('pre.foo', static function ($event, $eventName, $dispatcher) use (&$dispatched) { $dispatched = $dispatcher; });
+        $this->parent->addListener('pre.foo', static function ($event, $eventName, $dispatcher) use (&$dispatched): void { $dispatched = $dispatcher; });
 
         $dispatcher->dispatch($event = new Event(), 'pre.foo');
 
@@ -90,9 +90,9 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     public function testGetListeners()
     {
         $dispatcher = $this->createEventDispatcher();
-        $this->parent->addListener('pre.foo', $fromParent = static function () {}, 10);
-        $dispatcher->addListener('pre.foo', $scoped = static function () {});
-        $dispatcher->addListener('post.foo', $other = static function () {});
+        $this->parent->addListener('pre.foo', $fromParent = static function (): void {}, 10);
+        $dispatcher->addListener('pre.foo', $scoped = static function (): void {});
+        $dispatcher->addListener('post.foo', $other = static function (): void {});
 
         $this->assertSame([$fromParent, $scoped], $dispatcher->getListeners('pre.foo'));
         $this->assertSame(['pre.foo' => [$fromParent, $scoped], 'post.foo' => [$other]], $dispatcher->getListeners());
@@ -106,8 +106,8 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $called = [];
-        $this->parent->addListener('pre.foo', $removed = static function () use (&$called) { $called[] = 'removed'; });
-        $this->parent->addListener('pre.foo', static function () use (&$called) { $called[] = 'kept'; });
+        $this->parent->addListener('pre.foo', $removed = static function () use (&$called): void { $called[] = 'removed'; });
+        $this->parent->addListener('pre.foo', static function () use (&$called): void { $called[] = 'kept'; });
 
         $dispatcher->removeListener('pre.foo', $removed);
         $dispatcher->dispatch(new Event(), 'pre.foo');
@@ -121,10 +121,10 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $called = [];
-        $this->parent->addListener('pre.foo', $removed = static function () use (&$called) { $called[] = 'removed'; });
+        $this->parent->addListener('pre.foo', $removed = static function () use (&$called): void { $called[] = 'removed'; });
 
         $dispatcher->removeListener('pre.foo', $removed);
-        $dispatcher->addListener('pre.foo', static function () use (&$called) { $called[] = 'scoped'; });
+        $dispatcher->addListener('pre.foo', static function () use (&$called): void { $called[] = 'scoped'; });
         $dispatcher->dispatch(new Event(), 'pre.foo');
 
         $this->assertSame(['scoped'], $called);
@@ -134,9 +134,9 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $called = [];
-        $this->parent->addListener('pre.foo', $fromParent = static function () use (&$called) { $called[] = 'parent'; });
-        $dispatcher->addListener('pre.foo', $scoped = static function () use (&$called) { $called[] = 'scoped'; });
-        $this->parent->addListener('post.foo', $other = static function () {});
+        $this->parent->addListener('pre.foo', $fromParent = static function () use (&$called): void { $called[] = 'parent'; });
+        $dispatcher->addListener('pre.foo', $scoped = static function () use (&$called): void { $called[] = 'scoped'; });
+        $this->parent->addListener('post.foo', $other = static function (): void {});
 
         $dispatcher->removeListener('pre.foo', $fromParent);
         $dispatcher->removeListener('pre.foo', $scoped);
@@ -171,8 +171,8 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
     {
         $dispatcher = $this->createEventDispatcher();
         $called = false;
-        $this->parent->addListener('pre.foo', static function () use (&$called) { $called = true; }, -10);
-        $dispatcher->addListener('pre.foo', static function (Event $event) { $event->stopPropagation(); });
+        $this->parent->addListener('pre.foo', static function () use (&$called): void { $called = true; }, -10);
+        $dispatcher->addListener('pre.foo', static function (Event $event): void { $event->stopPropagation(); });
 
         $dispatcher->dispatch(new Event(), 'pre.foo');
 

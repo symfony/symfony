@@ -78,10 +78,10 @@ class DelegatingLoaderTest extends TestCase
 
         $calls = [];
         $delegatingLoader = new DelegatingLoader(new LoaderResolver([$loader]), ['utf8' => true], ['_locale' => 'fr|en'], [
-            static function (RouteCollection $routes) use (&$calls) {
+            static function (RouteCollection $routes) use (&$calls): void {
                 $calls[] = ['first', $routes->get('foo')->getOption('utf8'), $routes->get('foo')->getRequirement('_locale')];
             },
-            static function (RouteCollection $routes) use (&$calls) {
+            static function (RouteCollection $routes) use (&$calls): void {
                 $calls[] = ['second', $routes->get('foo')->getOption('utf8'), $routes->get('foo')->getRequirement('_locale')];
             },
         ]);

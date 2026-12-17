@@ -16,8 +16,11 @@ use Symfony\Component\DomCrawler\Crawler;
 
 final class CrawlerSelectorExists extends Constraint
 {
+    public private(set) ?Crawler $selection = null;
+
     public function __construct(
         private string $selector,
+        private bool $keepSelection = false,
     ) {
     }
 
@@ -31,7 +34,12 @@ final class CrawlerSelectorExists extends Constraint
      */
     protected function matches($crawler): bool
     {
-        return 0 < \count($crawler->filter($this->selector));
+        $selection = $crawler->filter($this->selector);
+        if ($this->keepSelection) {
+            $this->selection = $selection;
+        }
+
+        return 0 < \count($selection);
     }
 
     /**

@@ -32,4 +32,28 @@ final class CrawlerAnySelectorTextSameTest extends TestCase
 
         $constraint->evaluate(new Crawler('<ul><li>Bar</li><li>Baz'));
     }
+
+    public function testStopsReadingTextAfterFirstMatch()
+    {
+        $crawler = new class('<ul><li>Foo</li><li>Bar</li></ul>') extends Crawler {
+            public function text(?string $default = null, bool $normalizeWhitespace = true): string
+            {
+                $text = parent::text($default, $normalizeWhitespace);
+                if ('Bar' === $text) {
+                    throw new \LogicException('The second node should not be read.');
+                }
+
+                return $text;
+            }
+        };
+
+        self::assertTrue((new CrawlerAnySelectorTextSame('li', 'Foo'))->evaluate($crawler, '', true));
+    }
+
+    public function testUsesTheGivenSelection()
+    {
+        $selection = (new Crawler('<ul><li>Bar</li><li>Foo'))->filter('li');
+
+        self::assertTrue((new CrawlerAnySelectorTextSame('ul li', 'Foo', $selection))->evaluate(new Crawler('<html><body>'), '', true));
+    }
 }

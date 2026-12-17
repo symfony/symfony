@@ -29,4 +29,11 @@ class CrawlerSelectorTextSameTest extends TestCase
 
         $constraint->evaluate(new Crawler('<html><head><title>Bar'));
     }
+
+    public function testUsesTheGivenSelection()
+    {
+        $selection = (new Crawler('<html><head><title>Foo'))->filter('title');
+
+        $this->assertTrue((new CrawlerSelectorTextSame('title', 'Foo', $selection))->evaluate(new Crawler('<html><body>'), '', true));
+    }
 }

@@ -30,4 +30,11 @@ class CrawlerSelectorAttributeValueSameTest extends TestCase
 
         $constraint->evaluate(new Crawler('<html><head><title>Bar'));
     }
+
+    public function testUsesTheGivenSelection()
+    {
+        $selection = (new Crawler('<html><body><form><input type="text" name="username" value="Fabien">'))->filter('input[name="username"]');
+
+        $this->assertTrue((new CrawlerSelectorAttributeValueSame('input[name="username"]', 'value', 'Fabien', $selection))->evaluate(new Crawler('<html><body>'), '', true));
+    }
 }

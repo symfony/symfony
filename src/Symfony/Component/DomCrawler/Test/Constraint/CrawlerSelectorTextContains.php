@@ -22,6 +22,7 @@ final class CrawlerSelectorTextContains extends Constraint
     public function __construct(
         private string $selector,
         private string $expectedText,
+        private ?Crawler $selection = null,
     ) {
     }
 
@@ -39,7 +40,7 @@ final class CrawlerSelectorTextContains extends Constraint
      */
     protected function matches($crawler): bool
     {
-        $crawler = $crawler->filter($this->selector);
+        $crawler = $this->selection ?? $crawler->filter($this->selector);
         if (!\count($crawler)) {
             $this->hasNode = false;
 

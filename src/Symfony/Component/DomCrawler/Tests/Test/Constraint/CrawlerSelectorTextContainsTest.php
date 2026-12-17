@@ -45,4 +45,11 @@ class CrawlerSelectorTextContainsTest extends TestCase
 
         $constraint->evaluate(new Crawler('<html><head></head><body>Bar'));
     }
+
+    public function testUsesTheGivenSelection()
+    {
+        $selection = (new Crawler('<html><head><title>Foobar'))->filter('title');
+
+        $this->assertTrue((new CrawlerSelectorTextContains('title', 'Foo', $selection))->evaluate(new Crawler('<html><body>'), '', true));
+    }
 }

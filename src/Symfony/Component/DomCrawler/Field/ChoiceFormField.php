@@ -350,9 +350,10 @@ class ChoiceFormField extends FormField
                 $this->name = str_replace('[]', '', $this->name);
             }
 
+            $hasScriptAncestor = $this->xpath->evaluate('boolean(ancestor::*[local-name()="script"])', $this->node, false);
             $found = false;
             foreach ($this->xpath->query('descendant::option', $this->node, false) as $option) {
-                $optionValue = $this->buildOptionValue($option);
+                $optionValue = $this->buildOptionValue($option, !$hasScriptAncestor);
                 $this->options[] = $optionValue;
 
                 if ($option->hasAttribute('selected')) {
@@ -391,13 +392,14 @@ class ChoiceFormField extends FormField
     /**
      * Returns option value, normalized text content and disabled flag.
      */
-    private function buildOptionValue(\DOMElement $node): array
+    private function buildOptionValue(\DOMElement $node, bool $canUseNodeValue = false): array
     {
         $option = [];
 
         $defaultDefaultValue = 'select' === $this->node->nodeName ? '' : 'on';
         $text = $node->nodeValue ?? '';
-        if ('option' === $node->nodeName) {
+        $plainText = $canUseNodeValue && $node->parentNode === $this->node && \XML_TEXT_NODE === $node->firstChild?->nodeType && $node->firstChild === $node->lastChild;
+        if (!$plainText && 'option' === $node->nodeName) {
             $text = '';
             $xpath = $node->ownerDocument === $this->node->ownerDocument ? $this->xpath : new \DOMXPath($node->ownerDocument);
             foreach ($xpath->query('descendant::text()[not(ancestor::*[local-name()="script" and (namespace-uri()="" or namespace-uri()="http://www.w3.org/1999/xhtml" or namespace-uri()="http://www.w3.org/2000/svg")])]', $node, false) as $textNode) {

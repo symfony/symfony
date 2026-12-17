@@ -242,6 +242,13 @@ class Connection
             throw new InvalidArgumentException('No CA certificate has been provided. Set "amqp.cacert" in your php.ini or pass the "cacert" parameter in the DSN to use SSL. Alternatively, you can use amqp:// to use without SSL.');
         }
 
+        // ext-amqp casts "verify" to an integer, which turns null and strings like "true" into false
+        if (null === ($amqpOptions['verify'] ?? null)) {
+            unset($amqpOptions['verify']);
+        } elseif (null === $amqpOptions['verify'] = filter_var($amqpOptions['verify'], \FILTER_VALIDATE_BOOLEAN, \FILTER_NULL_ON_FAILURE)) {
+            throw new InvalidArgumentException('Option "verify" of the AMQP Messenger transport must be a boolean.');
+        }
+
         return new self($amqpOptions, $exchangeOptions, $queuesOptions, $amqpFactory);
     }
 

@@ -13,11 +13,13 @@ namespace Symfony\Component\Notifier\Bridge\Brevo\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Notifier\Bridge\Brevo\BrevoOptions;
 use Symfony\Component\Notifier\Bridge\Brevo\BrevoTransport;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
+use Symfony\Component\Notifier\Tests\Fixtures\TestOptions;
 use Symfony\Component\Notifier\Tests\Transport\DummyMessage;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -37,12 +39,18 @@ final class BrevoTransportTest extends TransportTestCase
     public static function supportedMessagesProvider(): iterable
     {
         yield [new SmsMessage('0611223344', 'Hello!')];
+        yield [new SmsMessage('0611223344', 'Hello!', '', new BrevoOptions(['tag' => 'foo']))];
     }
 
     public static function unsupportedMessagesProvider(): iterable
     {
         yield [new ChatMessage('Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testMessageWithForeignOptionsIsNotSupported()
+    {
+        $this->assertFalse(self::createTransport()->supports(new SmsMessage('0611223344', 'Hello!', '', new TestOptions())));
     }
 
     public function testSendWithErrorResponseThrowsTransportException()

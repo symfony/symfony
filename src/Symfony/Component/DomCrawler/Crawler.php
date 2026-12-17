@@ -797,9 +797,18 @@ class Crawler implements \Countable, \IteratorAggregate
      */
     public function selectButton(string $value): static
     {
-        return $this->filterRelativeXPath(
-            \sprintf('descendant-or-self::input[((contains(%1$s, "submit") or contains(%1$s, "button")) and contains(concat(\' \', normalize-space(string(@value)), \' \'), %2$s)) or (contains(%1$s, "image") and contains(concat(\' \', normalize-space(string(@alt)), \' \'), %2$s)) or @id=%3$s or @name=%3$s] | descendant-or-self::button[contains(concat(\' \', normalize-space(string(.)), \' \'), %2$s) or contains(concat(\' \', normalize-space(string(@value)), \' \'), %2$s) or @id=%3$s or @name=%3$s]', 'translate(@type, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")', static::xpathLiteral(' '.$value.' '), static::xpathLiteral($value))
-        );
+        // Only types at least six characters long can contain "submit" or "button".
+        // An image input without an alt attribute still matches an empty search.
+        return $this->filterRelativeXPath(\sprintf(
+            'descendant-or-self::input['
+            .'(string-length(@type) >= 6 and contains(concat(" ", normalize-space(string(@value)), " "), %2$s) and (contains(%1$s, "submit") or contains(%1$s, "button")))'
+            .' or ((@alt or %3$s = "") and contains(%1$s, "image") and contains(concat(" ", normalize-space(string(@alt)), " "), %2$s))'
+            .' or @id=%3$s or @name=%3$s]'
+            .' | descendant-or-self::button[contains(concat(" ", normalize-space(string(.)), " "), %2$s) or contains(concat(" ", normalize-space(string(@value)), " "), %2$s) or @id=%3$s or @name=%3$s]',
+            'translate(@type, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")',
+            static::xpathLiteral(' '.$value.' '),
+            static::xpathLiteral($value),
+        ));
     }
 
     /**

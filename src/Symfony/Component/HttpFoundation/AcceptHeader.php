@@ -46,6 +46,10 @@ class AcceptHeader
      */
     public static function fromString(?string $headerValue): self
     {
+        if (null !== $headerValue && preg_match('{\A[a-zA-Z0-9*.+/_-]++\z}', $headerValue)) {
+            return new self([new AcceptHeaderItem($headerValue)]);
+        }
+
         $items = [];
         foreach (HeaderUtils::split($headerValue ?? '', ',;=') as $i => $parts) {
             $part = array_shift($parts);

@@ -67,15 +67,15 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
         }
 
         $accessDecision ??= end($this->accessDecisionStack) ?: new AccessDecision();
-        $accessDecision->strategy = $this->strategy instanceof \Stringable ? $this->strategy : get_debug_type($this->strategy);
-
-        if ([AuthenticatedVoter::PUBLIC_ACCESS] === $attributes) {
-            return $accessDecision->isGranted = true;
-        }
-
         $this->accessDecisionStack[] = $accessDecision;
 
+        $accessDecision->strategy = $this->strategy instanceof \Stringable ? $this->strategy : get_debug_type($this->strategy);
+
         try {
+            if ([AuthenticatedVoter::PUBLIC_ACCESS] === $attributes) {
+                return $accessDecision->isGranted = true;
+            }
+
             return $accessDecision->isGranted = $this->strategy->decide(
                 $this->collectResults($token, $attributes, $object, $accessDecision),
                 $accessDecision,

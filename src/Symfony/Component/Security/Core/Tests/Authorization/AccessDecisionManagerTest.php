@@ -14,6 +14,7 @@ namespace Symfony\Component\Security\Core\Tests\Authorization;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecision;
@@ -77,22 +78,19 @@ class AccessDecisionManagerTest extends TestCase
         $voter = $this->createStub(VoterInterface::class);
         $voter->method('vote')->willReturn(VoterInterface::ACCESS_DENIED);
 
-        $manager = new AccessDecisionManager([$voter], new UnanimousStrategy());
+        $manager = new AccessDecisionManager([new AuthenticatedVoter(new AuthenticationTrustResolver()), $voter], new UnanimousStrategy());
         $accessDecision = new AccessDecision();
 
         $this->assertTrue($manager->decide(new NullToken(), [AuthenticatedVoter::PUBLIC_ACCESS], null, $accessDecision));
+        $this->assertFalse($manager->decide(new NullToken(), ['ROLE_ADMIN']));
         $this->assertTrue($accessDecision->isGranted);
+        $this->assertSame('unanimous', $accessDecision->strategy);
         $this->assertSame([], $accessDecision->votes);
     }
 
     public function testPublicAccessWithAnotherAttributeUsesTheDecisionStrategy()
     {
-        $voter = $this->createMock(VoterInterface::class);
-        $voter->expects($this->exactly(2))
-            ->method('vote')
-            ->willReturnCallback(static fn ($token, $subject, array $attributes) => [AuthenticatedVoter::PUBLIC_ACCESS] === $attributes ? VoterInterface::ACCESS_GRANTED : VoterInterface::ACCESS_DENIED);
-
-        $manager = new AccessDecisionManager([$voter], new UnanimousStrategy());
+        $manager = new AccessDecisionManager([new AuthenticatedVoter(new AuthenticationTrustResolver()), new RoleVoter()], new UnanimousStrategy());
 
         $this->assertFalse($manager->decide(new NullToken(), [AuthenticatedVoter::PUBLIC_ACCESS, 'ROLE_ADMIN'], null, null, true));
     }

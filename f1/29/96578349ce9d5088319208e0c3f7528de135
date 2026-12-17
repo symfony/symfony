@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by skybleak333 at 2026-12-17T19:28:50Z
+
+Done: a name stays plain only when `strspn()` finds nothing but lowercase ASCII letters, digits and `._:-`, so the `preg_match()` is gone. Everything else is hashed.
+
+I added a MySQL test with `report`/`Report`, `cafe`/`café` and `"caf\xE9"`. On 8.1 it fails with a `LockConflictedException` (MySQL 9.6, `utf8mb4_0900_ai_ci`), and it passes now. The description is updated.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T20:44:22Z
+
+I rebased to fix the conflict with #69623. I also made names of 64 chars hashed: `new Key(hash('sha256', 'Report'))` and `new Key('Report')` got the same lock, because a sha256 hash is a valid plain name. With plain names of 63 chars at most, a plain name can't be equal to a hash.

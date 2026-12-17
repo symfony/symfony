@@ -59,6 +59,8 @@ class CompiledExpressionLanguageTest extends TestCase
         yield ['twice(a) ~ values', ['a' => 1, 'values' => 'c'], '2c'];
         yield ['twice(1) ~ evaluated()', [], '2evaluated'];
         yield ['twice(arg("a")) ~ values ~ functions', ['a' => 2, 'values' => 'b', 'functions' => 'c'], '4bc'];
+        yield ['decrement(a) * 2', ['a' => 5], 8];
+        yield ['not decrement(a)', ['a' => 1], true];
     }
 
     public function testEvaluateCompiledExpressionFailsLikeTheEvaluatedOne()
@@ -303,6 +305,7 @@ class CompiledExpressionLanguageTest extends TestCase
     {
         $expressionLanguage = new ExpressionLanguage();
         $expressionLanguage->addFunction(new ExpressionFunction('twice', static fn ($value) => \sprintf('(%s * 2)', $value), static fn () => throw new \LogicException('The expression was not compiled.')));
+        $expressionLanguage->addFunction(new ExpressionFunction('decrement', static fn ($value) => \sprintf('%s - 1', $value), static fn () => throw new \LogicException('The expression was not compiled.')));
         $expressionLanguage->addFunction(new ExpressionFunction('evaluated', static fn () => throw new \LogicException('Cannot be compiled.'), static fn () => 'evaluated'));
         $expressionLanguage->addFunction(new ExpressionFunction('self', static fn () => '$this', static fn () => 'evaluated'));
         $expressionLanguage->addFunction(new ExpressionFunction('arg', static fn () => throw new \LogicException('Cannot be compiled.'), static fn (array $values, string $name) => $values[$name]));

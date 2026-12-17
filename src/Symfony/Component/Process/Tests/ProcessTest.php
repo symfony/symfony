@@ -249,6 +249,28 @@ class ProcessTest extends TestCase
         unlink($marker);
     }
 
+    public function testStartCallbackSeesOutputReadByWaitUntil()
+    {
+        $p = $this->getProcessForCode('echo "a"; usleep(300000); echo "b"; usleep(300000); echo "c"; usleep(300000);');
+
+        $startOutput = '';
+        $p->start(static function (string $type, string $output) use (&$startOutput): void {
+            $startOutput .= $output;
+        });
+
+        $waitUntilOutput = '';
+        $this->assertTrue($p->waitUntil(static function (string $type, string $output) use (&$waitUntilOutput): bool {
+            return str_contains($waitUntilOutput .= $output, 'c');
+        }));
+        $this->assertSame('abc', $waitUntilOutput);
+        $this->assertSame('abc', $startOutput);
+        $this->assertSame('abc', $p->getIncrementalOutput());
+
+        $p->wait();
+        $this->assertSame('abc', $startOutput);
+        $this->assertSame('abc', $p->getOutput());
+    }
+
     public function testWaitUntilSeesOutputWrittenWhileItsCallbackRuns()
     {
         $p = $this->getProcessForCode('echo "first"; usleep(500000); echo "second"; sleep(1);');

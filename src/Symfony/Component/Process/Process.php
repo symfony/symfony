@@ -561,7 +561,6 @@ class Process implements \IteratorAggregate
                 $this->stop(0);
                 throw new LogicException('Pass the callback to the "Process::start" method or call enableOutput to use a callback with "Process::waitUntil".');
             }
-            $callback = $this->buildCallback($callback);
 
             while (true) {
                 $this->checkTimeout();
@@ -570,7 +569,7 @@ class Process implements \IteratorAggregate
 
                 foreach ($output as $type => $data) {
                     if (3 !== $type) {
-                        $ready = $callback(self::STDOUT === $type ? self::OUT : self::ERR, $data) || $ready;
+                        $waitUntilCallback(self::STDOUT === $type ? self::OUT : self::ERR, $data);
                     } elseif (!isset($this->fallbackStatus['signaled'])) {
                         $this->fallbackStatus['exitcode'] = (int) $data;
                     }

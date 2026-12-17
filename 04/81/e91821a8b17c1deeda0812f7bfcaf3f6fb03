@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T17:22:54Z
+
+I removed the added test: `testAdd()` already fails when `add()` doesn't drop the forward entries, so the new test didn't check anything more.

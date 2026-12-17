@@ -12,6 +12,7 @@
 namespace Symfony\Component\String\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\String\AbstractString;
 use Symfony\Component\String\UnicodeString;
 
@@ -91,6 +92,41 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
                 return $this->s;
             }
         }];
+    }
+
+    #[DataProvider('provideNormalizedResults')]
+    public function testResultsAreNormalized(string $expected, string $origin, string $method, array $arguments = [])
+    {
+        $this->assertSame($expected, (new UnicodeString($origin))->$method(...$arguments)->toString());
+    }
+
+    public static function provideNormalizedResults(): iterable
+    {
+        yield 'upper' => ["\u{03AA}\u{0301}", "\u{0390}", 'upper'];
+        yield 'upper dotted i' => ["\u{0130}", "i\u{0307}", 'upper'];
+        yield 'lower' => ["\u{01F0}", "J\u{030C}", 'lower'];
+        yield 'title' => ["S\u{015B}", "\u{00DF}\u{0301}", 'title'];
+        yield 'folded' => ["\u{01F0}", "J\u{030C}", 'folded', [false]];
+        yield 'reverse' => ["\u{AC00}", "\u{1161}\u{1100}", 'reverse'];
+        yield 'camel' => ["a\u{AC00}", "a\u{1100} \u{1161}", 'camel'];
+        yield 'snake' => ["a_\u{01F0}", "a \u{01F0}", 'snake'];
+        yield 'repeat' => ["\u{1161}\u{AC00}\u{1100}", "\u{1161}\u{1100}", 'repeat', [2]];
+        yield 'wordwrap' => ["a\u{00E9}b", 'a b', 'wordwrap', [1, "e\u{0301}"]];
+        yield 'wordwrap without break' => ["\u{AC01}", "\u{AC00} \u{11A8}", 'wordwrap', [1, '', true]];
+    }
+
+    #[DataProvider('provideNormalizedLocaleResults')]
+    #[RequiresPhpExtension('intl')]
+    public function testLocaleResultsAreNormalized(string $expected, string $origin, string $method)
+    {
+        $this->assertSame($expected, (new UnicodeString($origin))->$method('en')->toString());
+    }
+
+    public static function provideNormalizedLocaleResults(): iterable
+    {
+        yield 'localeUpper' => ["\u{0130}", "i\u{0307}", 'localeUpper'];
+        yield 'localeLower' => ["\u{01F0}", "J\u{030C}", 'localeLower'];
+        yield 'localeTitle' => ["S\u{015B}", "\u{00DF}\u{0301}", 'localeTitle'];
     }
 
     protected static function createFromString(string $string): AbstractString

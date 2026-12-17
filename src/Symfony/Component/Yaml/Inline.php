@@ -303,17 +303,20 @@ class Inline
             // "normal" string
             $isQuoted = false;
 
+            // the quoted value of a built-in tag can contain delimiters and comment characters
+            $quotedLength = $evaluate && '!' === $scalar[$i] && Parser::preg_match('/![^ \t\n\[\]{},]++[ \t]++'.self::REGEX_QUOTED_STRING.'/A', $scalar, $match, 0, $i) ? \strlen($match[0]) : 0;
+
             if (!$delimiters) {
                 $output = substr($scalar, $i);
                 $i += \strlen($output);
 
                 // remove comments
-                if (Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
+                if (Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE, $quotedLength)) {
                     $output = substr($output, 0, $match[0][1]);
                 }
             } elseif (\strlen($characters = implode('', $delimiters)) === \count($delimiters)) {
                 // the scalar ends at the first delimiter, which must come before any new line
-                $length = strcspn($scalar, $characters."\n", $i);
+                $length = $quotedLength + strcspn($scalar, $characters."\n", $i + $quotedLength);
 
                 if (!isset($scalar[$i + $length]) || !str_contains($characters, $scalar[$i + $length])) {
                     throw new ParseException(\sprintf('Malformed inline YAML string: "%s".', $scalar), self::$parsedLineNumber + 1, null, self::$parsedFilename);
@@ -849,6 +852,9 @@ class Inline
             case 'false' === $scalarLower:
                 return false;
             case '!' === $scalar[0]:
+                // a tag can be separated from its value by several spaces or tabs
+                $scalar = preg_replace('/^(![^ \t]*+)[ \t]++/', '$1 ', $scalar);
+
                 switch (true) {
                     case '!!str' === $scalar:
                     case '!!binary' === $scalar:
@@ -1064,7 +1070,7 @@ class Inline
         $tag = substr($value, $i + 1, $tagLength);
 
         $nextOffset = $i + $tagLength + 1;
-        $nextOffset += strspn($value, ' ', $nextOffset);
+        $nextOffset += strspn($value, " \t", $nextOffset);
 
         if ('' === $tag && (!isset($value[$nextOffset]) || \in_array($value[$nextOffset], [']', '}', ','], true))) {
             throw new ParseException('Using the unquoted scalar value "!" is not supported. You must quote it.', self::$parsedLineNumber + 1, $value, self::$parsedFilename);

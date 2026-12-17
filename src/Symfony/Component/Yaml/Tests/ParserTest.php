@@ -2095,6 +2095,64 @@ class ParserTest extends TestCase
             "key: &a !!str \"foo\\\n  bar\"\nbar: *a",
             ['key' => 'foobar', 'bar' => 'foobar'],
         ];
+        yield 'colon in a sequence item' => [
+            "- !foo \"foo\n  bar: baz\"",
+            [new TaggedValue('foo', 'foo bar: baz')],
+        ];
+        yield 'comment character in a sequence item' => [
+            "- !!str 'foo\n  # bar'\n- baz",
+            ['foo # bar', 'baz'],
+        ];
+        yield 'escaped line break in a flow sequence' => [
+            "key: [!!str \"foo\\\n  bar\", !foo 'baz\n  # qux']",
+            ['key' => ['foobar', new TaggedValue('foo', 'baz # qux')]],
+        ];
+    }
+
+    #[DataProvider('taggedQuotedStringsProvider')]
+    public function testParseTaggedQuotedString(string $yaml, array $expected)
+    {
+        $this->assertSameData($expected, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    public static function taggedQuotedStringsProvider(): iterable
+    {
+        yield 'comment character' => [
+            "key: !!str 'foo #bar'",
+            ['key' => 'foo #bar'],
+        ];
+        yield 'comment character in a sequence item' => [
+            '- !!str "foo #bar" # comment',
+            ['foo #bar'],
+        ];
+        yield 'comment character in a flow sequence' => [
+            "key: [!!str 'foo #bar', !foo \"foo #bar\"]",
+            ['key' => ['foo #bar', new TaggedValue('foo', 'foo #bar')]],
+        ];
+        yield 'comma in a flow sequence' => [
+            "key: [!!str 'foo, bar', !!str 'foo] bar']",
+            ['key' => ['foo, bar', 'foo] bar']],
+        ];
+        yield 'comma in a flow mapping' => [
+            "key: {foo: !!str 'foo, bar', bar: !!str 'foo} bar'}",
+            ['key' => ['foo' => 'foo, bar', 'bar' => 'foo} bar']],
+        ];
+        yield 'several spaces after the tag' => [
+            "key: !!str  \"foo\"\nbar: !foo  'bar'",
+            ['key' => 'foo', 'bar' => new TaggedValue('foo', 'bar')],
+        ];
+        yield 'tab after the tag' => [
+            "key: !!str\t\"foo\"\nbar: !foo\t'bar'",
+            ['key' => 'foo', 'bar' => new TaggedValue('foo', 'bar')],
+        ];
+        yield 'tab after the tag in a sequence item' => [
+            "- !!str\t\"foo\"\n- !foo\t'bar'",
+            ['foo', new TaggedValue('foo', 'bar')],
+        ];
+        yield 'tab after the tag in a flow sequence' => [
+            "key: [!!str\t\"foo\", !foo\t'bar']",
+            ['key' => ['foo', new TaggedValue('foo', 'bar')]],
+        ];
     }
 
     #[DataProvider('wrappedUnquotedStringsProvider')]
@@ -4185,8 +4243,8 @@ class ParserTest extends TestCase
         yield 'mapping key followed by a tab' => [['a' => 'c'], 'a'.$spaces."\t: c"];
         yield 'mapping key in a sequence' => [[['a'.$spaces.'b' => 'c']], '- a'.$spaces.'b: c'];
         yield 'mapping value in a sequence' => [[['a' => 'b'.$spaces.'c']], '- a: b'.$spaces.'c'];
-        yield 'tagged scalar' => [substr($spaces, 1).'x', '!!str'.$spaces.'x'];
-        yield 'tagged mapping value' => [['a' => substr($spaces, 1).'x'], 'a: !!str'.$spaces.'x'];
+        yield 'tagged scalar' => ['x', '!!str'.$spaces.'x'];
+        yield 'tagged mapping value' => [['a' => 'x'], 'a: !!str'.$spaces.'x'];
     }
 
     public function testParseAnchorsNamedZero()

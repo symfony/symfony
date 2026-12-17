@@ -46,6 +46,7 @@ final class TransitKmsIntegrationTest extends TestCase
     private const string FIXTURES = __DIR__.'/Fixtures/vault';
     private const string KEY = 'symfony-ci';
     private const string DERIVED_KEY = 'symfony-ci-derived';
+    private const string RSA_KEY = 'symfony-ci-rsa';
     private const string POLICY = 'symfony-kms';
     private const string POLICY_WITHOUT_KEY_READ = 'symfony-kms-without-key-read';
     private const string ROLE = 'symfony-app';
@@ -109,18 +110,86 @@ final class TransitKmsIntegrationTest extends TestCase
         $fixture = json_decode(file_get_contents(self::FIXTURES.'/ciphertexts.json'), true, flags: \JSON_THROW_ON_ERROR)['derived key with AAD'];
 
         $this->expectException(DecryptionFailedException::class);
-        $this->transit($this->appToken())->decrypt(new Ciphertext($fixture['ciphertext'], $fixture['key']), $fixture['aad']);
+        $this->transit($this->appToken(), true)->decrypt(new Ciphertext($fixture['ciphertext'], $fixture['key']), $fixture['aad']);
     }
 
-    public function testAadIsRefusedOnANonDerivedKey()
+    public function testCiphertextsWrittenBeforeWithADerivedKeyStillDecryptWithTheDerivedOption()
+    {
+        $fixture = json_decode(file_get_contents(self::FIXTURES.'/ciphertexts.json'), true, flags: \JSON_THROW_ON_ERROR)['derived key with framed AAD'];
+
+        $this->assertSame($fixture['plaintext'], $this->transit($this->appToken(), true)->decrypt(new Ciphertext($fixture['ciphertext'], $fixture['key']), $fixture['aad']));
+    }
+
+    public function testAadIsEnforcedWithoutReadingTheKey()
+    {
+        $kms = $this->transit($this->appToken(self::POLICY_WITHOUT_KEY_READ));
+        $ciphertext = $kms->encrypt(self::KEY, 'hello', 'tenant-a');
+
+        $this->assertSame('hello', $kms->decrypt($ciphertext, 'tenant-a'));
+
+        try {
+            $kms->decrypt($ciphertext);
+            $this->fail('The AAD should be required.');
+        } catch (DecryptionFailedException) {
+        }
+
+        $this->expectException(DecryptionFailedException::class);
+        $kms->decrypt($ciphertext, 'tenant-b');
+    }
+
+    public function testDataKeysAreWrappedWithTheirAad()
+    {
+        $kms = $this->transit($this->appToken(self::POLICY_WITHOUT_KEY_READ));
+        $dataKey = $kms->generateDataKey(self::KEY, 32, 'tenant-a');
+
+        $this->assertSame(
+            $dataKey->use(static fn (string $key): string => $key),
+            $kms->unwrapDataKey($dataKey->wrapped, 'tenant-a')->use(static fn (string $key): string => $key),
+        );
+
+        $this->expectException(DecryptionFailedException::class);
+        $kms->unwrapDataKey($dataKey->wrapped);
+    }
+
+    public function testAadIsRefusedOnANonAeadKey()
+    {
+        $kms = $this->transit($this->appToken(self::POLICY_WITHOUT_KEY_READ));
+        $ciphertext = $kms->encrypt(self::RSA_KEY, 'hello');
+
+        $this->assertSame('hello', $kms->decrypt($ciphertext));
+
+        try {
+            $kms->decrypt($ciphertext, 'tenant-a');
+            $this->fail('AAD should be refused on decryption.');
+        } catch (UnsupportedOperationException) {
+        }
+
+        try {
+            $kms->generateDataKey(self::RSA_KEY, 32, 'tenant-a');
+            $this->fail('AAD should be refused when wrapping a data key.');
+        } catch (UnsupportedOperationException) {
+        }
+
+        $this->expectException(UnsupportedOperationException::class);
+        $kms->encrypt(self::RSA_KEY, 'hello', 'tenant-a');
+    }
+
+    public function testADerivedKeyNeedsTheDerivedKeysArgument()
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('context');
+        $this->transit($this->appToken())->encrypt(self::DERIVED_KEY, 'hello');
+    }
+
+    public function testAadIsRefusedOnANonDerivedKeyWhenKeysAreExpectedToBeDerived()
     {
         $this->expectException(UnsupportedOperationException::class);
-        $this->transit($this->appToken())->encrypt(self::KEY, 'hello', 'tenant-a');
+        $this->transit($this->appToken(), true)->encrypt(self::KEY, 'hello', 'tenant-a');
     }
 
     public function testAadIsEnforcedOnADerivedKey()
     {
-        $kms = $this->transit($this->appToken());
+        $kms = $this->transit($this->appToken(), true);
         $ciphertext = $kms->encrypt(self::DERIVED_KEY, 'hello', 'tenant-a');
 
         $this->assertSame('hello', $kms->decrypt($ciphertext, 'tenant-a'));
@@ -131,7 +200,7 @@ final class TransitKmsIntegrationTest extends TestCase
 
     public function testADerivedKeyWrapsDataKeysWithoutAnAad()
     {
-        $kms = $this->transit($this->appToken(self::POLICY_WITHOUT_KEY_READ));
+        $kms = $this->transit($this->appToken(self::POLICY_WITHOUT_KEY_READ), true);
         $dataKey = $kms->generateDataKey(self::DERIVED_KEY, 32);
 
         $this->assertSame(
@@ -195,7 +264,7 @@ final class TransitKmsIntegrationTest extends TestCase
         };
 
         try {
-            $this->transit($tokens)->encrypt(self::DERIVED_KEY, 'hello', 'tenant-a');
+            $this->transit($tokens, true)->encrypt(self::DERIVED_KEY, 'hello', 'tenant-a');
             $this->fail('The missing capability should be reported.');
         } catch (RuntimeException $e) {
             $this->assertStringContainsString('HTTP 403', $e->getMessage());
@@ -234,9 +303,9 @@ final class TransitKmsIntegrationTest extends TestCase
         }
     }
 
-    private function transit(TokenProviderInterface|string $tokens): TransitKms
+    private function transit(TokenProviderInterface|string $tokens, bool $derivedKeys = false): TransitKms
     {
-        return new TransitKms($this->client, \is_string($tokens) ? new StaticTokenProvider($tokens) : $tokens);
+        return new TransitKms($this->client, \is_string($tokens) ? new StaticTokenProvider($tokens) : $tokens, 'transit', null, $derivedKeys);
     }
 
     private function appToken(string $policy = self::POLICY): string

@@ -10,5 +10,11 @@
         "aad": "tenant-a",
         "plaintext": "Tenant data written before the deployment.",
         "ciphertext": "vault:v1:EJi9kRgB2GS1+ZokK0gC7g5MkrCJTENU1O6ds06CBWQpBMmPCOd+BGMRmDSKevJf5GjyXdnl+Q7bYdZaJNq/uKI+fB9PLw=="
+    },
+    "derived key with framed AAD": {
+        "key": "symfony-ci-derived",
+        "aad": "tenant-a",
+        "plaintext": "Tenant data written by Symfony 8.2.",
+        "ciphertext": "vault:v1:T4BxME07J927baG5kj9jfmxMazGZ1TgoDsVy+20B8bT1jFwHtFtRp4Yju1KEyKJ+ySoAweZnXwZa4wUbmInI"
     }
 }

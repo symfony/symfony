@@ -60,6 +60,36 @@ class TransitKmsFactoryTest extends TestCase
         (new TransitKmsFactory())->create(Dsn::fromString('hashicorp-vault-transit://t@vault.local/v1/?scheme=ftp'));
     }
 
+    #[DataProvider('provideDerivedOptions')]
+    public function testDerivedOptionSendsAContext(string $query, bool $expectContext)
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): MockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:abc']]));
+        });
+
+        (new TransitKmsFactory($client))->create(Dsn::fromString('hashicorp-vault-transit://t@vault.local/v1/'.$query))->encrypt('app', 'hello');
+
+        $this->assertSame($expectContext, isset($body['context']));
+    }
+
+    public static function provideDerivedOptions(): iterable
+    {
+        yield ['', false];
+        yield ['?derived=0', false];
+        yield ['?derived=1', true];
+        yield ['?derived=true', true];
+    }
+
+    public function testDerivedOptionRejectsArbitraryValues()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('"derived" option');
+        (new TransitKmsFactory())->create(Dsn::fromString('hashicorp-vault-transit://t@vault.local/v1/?derived=maybe'));
+    }
+
     public function testUnknownDsnOptionIsRejected()
     {
         $this->expectException(InvalidArgumentException::class);

@@ -70,6 +70,13 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
     {
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions);
 
+        $preConnect = $options['extra']['pre_connect'] ?? null;
+
+        if ($preConnect && null === self::getProxyUrl($options['proxy'], ['scheme' => 'https:'])) {
+            // Without any proxy (the one for "https:" defaults to the one for "http:"), each connection is checked, so redirects can be followed up to the limit that comes with "pre_connect"
+            $options['max_redirects'] = $options['extra']['pre_connect_max_redirects'] ?? $options['max_redirects'];
+        }
+
         if ($options['bindto']) {
             if (file_exists($options['bindto'])) {
                 throw new TransportException(__CLASS__.' cannot bind to local Unix sockets, use e.g. CurlHttpClient instead.');
@@ -255,7 +262,7 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
 
         $context = stream_context_create($context, ['notification' => $notification]);
 
-        $resolver = static function ($multi) use ($context, $options, $url, &$info, $onProgress) {
+        $resolver = static function ($multi) use ($context, $options, $url, &$info, $onProgress, $preConnect) {
             $authority = $url['authority'];
             [$host, $port] = self::parseHostPort($url, $info);
 
@@ -266,8 +273,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             $proxy = self::getProxy($options['proxy'], $url, $options['no_proxy']);
 
             if (!self::configureHeadersAndProxy($context, $host, $options['headers'], $proxy, 'https:' === $url['scheme'])) {
-                $ip = self::dnsResolve($host, $multi, $info, $onProgress);
+                $ip = self::dnsResolve($host, $multi, $info, $onProgress, $preConnect);
                 $url['authority'] = substr_replace($url['authority'], $ip, -\strlen($host) - \strlen($port), \strlen($host));
+            } elseif ($preConnect) {
+                self::dnsResolve(parse_url($proxy['url'], \PHP_URL_HOST), $multi, $info, $onProgress, $preConnect, parse_url($proxy['url'], \PHP_URL_PORT));
             }
 
             // the fragment is for the client only, but the full URL is sent to proxies
@@ -335,9 +344,12 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
      * Resolves the IP of the host using the local DNS cache if possible.
      *
      * @param-immediately-invoked-callable $onProgress
+     *
+     * @param int|null $proxyPort The port of the proxy, when $host is the host of a proxy
      */
-    private static function dnsResolve(string $host, NativeClientState $multi, array &$info, ?\Closure $onProgress): string
+    private static function dnsResolve(string $host, NativeClientState $multi, array &$info, ?\Closure $onProgress, ?callable $preConnect = null, ?int $proxyPort = null): string
     {
+        $hostname = $host;
         $flag = '' !== $host && '[' === $host[0] && ']' === $host[-1] && str_contains($host, ':') ? \FILTER_FLAG_IPV6 : \FILTER_FLAG_IPV4;
         $ip = \FILTER_FLAG_IPV6 === $flag ? substr($host, 1, -1) : $host;
         $now = microtime(true);
@@ -375,6 +387,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
         $info['namelookup_time'] = microtime(true) - ($info['start_time'] ?: $now);
         $info['primary_ip'] = $ip;
 
+        if ($preConnect) {
+            $preConnect($ip, $hostname, $proxyPort ?? (int) $info['primary_port'], implode('', $info['url']));
+        }
+
         if ($onProgress) {
             // Notify DNS resolution
             $onProgress();
@@ -398,7 +414,9 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             }
         }
 
-        return static function (NativeClientState $multi, ?string $location, $context) use (&$redirectHeaders, $proxy, &$info, $maxRedirects, $onProgress): ?string {
+        $preConnect = $options['extra']['pre_connect'] ?? null;
+
+        return static function (NativeClientState $multi, ?string $location, $context) use (&$redirectHeaders, $proxy, &$info, $maxRedirects, $onProgress, $preConnect): ?string {
             if (null === $location || $info['http_code'] < 300 || 400 <= $info['http_code']) {
                 $info['redirect_url'] = null;
 
@@ -453,8 +471,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             }
 
             if ($dnsResolve) {
-                $ip = self::dnsResolve($host, $multi, $info, $onProgress);
+                $ip = self::dnsResolve($host, $multi, $info, $onProgress, $preConnect);
                 $url['authority'] = substr_replace($url['authority'], $ip, -\strlen($host) - \strlen($port), \strlen($host));
+            } elseif ($preConnect) {
+                self::dnsResolve(parse_url($proxy['url'], \PHP_URL_HOST), $multi, $info, $onProgress, $preConnect, parse_url($proxy['url'], \PHP_URL_PORT));
             }
 
             unset($url['fragment']);

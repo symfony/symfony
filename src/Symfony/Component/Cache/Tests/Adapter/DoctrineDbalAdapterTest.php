@@ -17,13 +17,13 @@ use Doctrine\DBAL\Driver\AbstractMySQLDriver;
 use Doctrine\DBAL\Driver\Middleware;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
 use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\DoctrineDbalAdapter;
@@ -168,6 +168,77 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
 
     #[RequiresPhpExtension('pdo_pgsql')]
     #[Group('integration')]
+    public function testClearInsidePostgreSQLTransactionDoesNotBlockOtherConnections()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $params = ['driver' => 'pdo_pgsql', 'host' => $host, 'user' => 'postgres', 'password' => 'password'];
+        $conn = DriverManager::getConnection($params, $config);
+
+        try {
+            $pool = new DoctrineDbalAdapter($conn);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $other = DriverManager::getConnection($params, $config);
+            $other->executeStatement("SET statement_timeout = '1s'");
+            $otherPool = new DoctrineDbalAdapter($other);
+
+            $conn->beginTransaction();
+            $this->assertTrue($pool->clear());
+            $this->assertTrue($otherPool->hasItem('key'));
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_mysql')]
+    #[Group('integration')]
+    public function testClearKeepsTheMySQLTransactionOpen()
+    {
+        if (!$host = getenv('MYSQL_HOST')) {
+            $this->markTestSkipped('Missing MYSQL_HOST env variable');
+        }
+
+        $user = getenv('MYSQL_USERNAME') ?: 'root';
+        $password = getenv('MYSQL_PASSWORD') ?: '';
+        $root = new \PDO('mysql:host='.$host, $user, $password);
+        $root->exec('CREATE DATABASE IF NOT EXISTS symfony_cache_test');
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $conn = DriverManager::getConnection(['driver' => 'pdo_mysql', 'host' => $host, 'user' => $user, 'password' => $password, 'dbname' => 'symfony_cache_test'], $config);
+
+        try {
+            $conn->executeStatement('CREATE TABLE orders (id INT PRIMARY KEY) ENGINE = InnoDB');
+            $pool = new DoctrineDbalAdapter($conn);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $conn->beginTransaction();
+            $conn->executeStatement('INSERT INTO orders VALUES (1)');
+            $this->assertTrue($pool->clear());
+            $this->assertFalse($pool->hasItem('key'));
+            $conn->rollBack();
+
+            $this->assertSame(0, (int) $conn->fetchOne('SELECT COUNT(*) FROM orders'));
+            $this->assertTrue($pool->hasItem('key'));
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $root->exec('DROP DATABASE IF EXISTS symfony_cache_test');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
     public function testLifetimeEndingAfter2038WithPostgreSQL()
     {
         if (!$host = getenv('POSTGRES_HOST')) {
@@ -192,11 +263,134 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         }
     }
 
+    #[Group('integration')]
+    #[DataProvider('providePostgreSQLDrivers')]
+    public function testSaveCreatesTheTableInsidePostgreSQLTransaction(string $driver)
+    {
+        $conn = $this->createPostgreSQLConnection($driver);
+        $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new DoctrineDbalAdapter($conn);
+            $item = $pool->getItem('key');
+
+            $conn->beginTransaction();
+            $this->assertTrue($pool->save($item->set('value')));
+            $this->assertSame('alive', $conn->fetchOne("SELECT 'alive'"));
+            $conn->commit();
+
+            $this->assertSame('value', $pool->getItem('key')->get());
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    public static function providePostgreSQLDrivers(): iterable
+    {
+        yield 'pdo_pgsql' => ['pdo_pgsql'];
+        yield 'pgsql' => ['pgsql'];
+    }
+
+    #[Group('integration')]
+    #[DataProvider('provideOperationsOnMissingTable')]
+    public function testMissingTableDoesNotAbortPostgreSQLTransaction(\Closure $operation)
+    {
+        $conn = $this->createPostgreSQLConnection();
+        $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new DoctrineDbalAdapter($conn);
+
+            $conn->beginTransaction();
+            $operation($pool);
+            $this->assertSame('alive', $conn->fetchOne("SELECT 'alive'"));
+            $this->assertTrue($pool->save($pool->getItem('key')->set('value')));
+            $conn->commit();
+
+            $this->assertSame('value', $pool->getItem('key')->get());
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    public static function provideOperationsOnMissingTable(): iterable
+    {
+        yield 'getItem' => [static fn (DoctrineDbalAdapter $pool) => $pool->getItem('key')];
+        yield 'getItems' => [static fn (DoctrineDbalAdapter $pool) => iterator_to_array($pool->getItems(['key1', 'key2']))];
+        yield 'hasItem' => [static fn (DoctrineDbalAdapter $pool) => $pool->hasItem('key')];
+        yield 'deleteItem' => [static fn (DoctrineDbalAdapter $pool) => $pool->deleteItem('key')];
+        yield 'clear' => [static fn (DoctrineDbalAdapter $pool) => $pool->clear()];
+        yield 'clear prefix' => [static fn (DoctrineDbalAdapter $pool) => $pool->clear('prefix')];
+        yield 'prune' => [static fn (DoctrineDbalAdapter $pool) => $pool->prune()];
+    }
+
+    #[RequiresPhp('>=8.5.0')]
+    #[Group('integration')]
+    public function testGetItemsWithLazyFetchingInsidePostgreSQLTransaction()
+    {
+        $conn = $this->createPostgreSQLConnection('pdo_pgsql', [\PDO::ATTR_PREFETCH => 0]);
+        $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new DoctrineDbalAdapter($conn);
+            $pool->save($pool->getItem('foo')->set('foo'));
+            $pool->save($pool->getItem('bar')->set('bar'));
+
+            $conn->beginTransaction();
+            $values = array_map(static fn ($item) => $item->get(), iterator_to_array($pool->getItems(['foo', 'bar'])));
+            $conn->commit();
+
+            $this->assertSame(['foo' => 'foo', 'bar' => 'bar'], $values);
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[Group('integration')]
+    public function testFailedDeleteOfExpiredItemDoesNotAbortPostgreSQLTransaction()
+    {
+        $conn = $this->createPostgreSQLConnection();
+        $other = $this->createPostgreSQLConnection();
+        $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new DoctrineDbalAdapter($conn);
+            $pool->createTable();
+            $conn->executeStatement("INSERT INTO cache_items (item_id, item_data, item_lifetime, item_time) VALUES ('key', 'value', 1, 0)");
+
+            $other->beginTransaction();
+            $other->executeStatement("UPDATE cache_items SET item_time = 0 WHERE item_id = 'key'");
+
+            $conn->beginTransaction();
+            $conn->executeStatement("SET LOCAL lock_timeout = '100ms'");
+            $this->assertFalse($pool->getItem('key')->isHit());
+            $this->assertSame('alive', $conn->fetchOne("SELECT 'alive'"));
+            $conn->commit();
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            if ($other->isTransactionActive()) {
+                $other->rollBack();
+            }
+            $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
     public function testLifetimeIsNotAddedToTimeOnPostgreSQL()
     {
         $queries = [];
         $result = $this->createStub(Result::class);
-        $result->method('iterateNumeric')->willReturn(new \ArrayIterator([['key', null]]));
+        $result->method('fetchAllNumeric')->willReturn([['key', null]]);
 
         $conn = $this->createStub(Connection::class);
         $conn->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
@@ -247,14 +441,11 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
 
     public function testSavepointIsRolledBackOnFailure()
     {
-        $platform = $this->createStub(AbstractPlatform::class);
-        $platform->method('supportsSavepoints')->willReturn(true);
-
         $conn = $this->createMock(Connection::class);
         $conn->method('isTransactionActive')->willReturn(true);
-        $conn->method('getDatabasePlatform')->willReturn($platform);
-        $conn->expects($this->once())->method('createSavepoint')->with($this->stringStartsWith('cache_save_'));
-        $conn->expects($this->once())->method('rollbackSavepoint')->with($this->stringStartsWith('cache_save_'));
+        $conn->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $conn->expects($this->once())->method('createSavepoint')->with('cache_save');
+        $conn->expects($this->once())->method('rollbackSavepoint')->with('cache_save');
         $conn->expects($this->never())->method('releaseSavepoint');
         $conn->method('prepare')->willThrowException(new \RuntimeException('DB error'));
 
@@ -312,5 +503,18 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
 
         return $config;
+    }
+
+    private function createPostgreSQLConnection(string $driver = 'pdo_pgsql', array $driverOptions = []): Connection
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        if (!\extension_loaded($driver)) {
+            $this->markTestSkipped(\sprintf('Extension "%s" is required.', $driver));
+        }
+
+        return DriverManager::getConnection(['driver' => $driver, 'host' => $host, 'user' => 'postgres', 'password' => 'password', 'driverOptions' => $driverOptions], $this->getDbalConfig());
     }
 }

@@ -282,6 +282,16 @@ class Request
      */
     private static array $trustedHostsRegexps = [];
 
+    /**
+     * @var array<string, string[]>|null
+     */
+    private static ?array $indexedFormats = null;
+
+    /**
+     * @var array<string, string>
+     */
+    private static array $formatsByMimeType = [];
+
     private bool $isIisRewrite = false;
 
     /**
@@ -1376,18 +1386,18 @@ class Request
             static::initializeFormats();
         }
 
-        $exactFormat = null;
-        $canonicalFormat = null;
-
-        foreach (static::$formats as $format => $mimeTypes) {
-            $mimeTypes = array_map(self::lowercaseMediaType(...), $mimeTypes);
-            if (\in_array($mimeType, $mimeTypes, true)) {
-                $exactFormat = $format;
+        if (self::$indexedFormats !== static::$formats) {
+            self::$formatsByMimeType = [];
+            foreach (static::$formats as $format => $mimeTypes) {
+                foreach ($mimeTypes as $type) {
+                    self::$formatsByMimeType[self::lowercaseMediaType($type)] = $format;
+                }
             }
-            if (null !== $canonicalMimeType && \in_array($canonicalMimeType, $mimeTypes, true)) {
-                $canonicalFormat = $format;
-            }
+            self::$indexedFormats = static::$formats;
         }
+
+        $exactFormat = null !== $mimeType ? self::$formatsByMimeType[$mimeType] ?? null : null;
+        $canonicalFormat = null !== $canonicalMimeType ? self::$formatsByMimeType[$canonicalMimeType] ?? null : null;
 
         if ($format = $exactFormat ?? $canonicalFormat) {
             return $format;

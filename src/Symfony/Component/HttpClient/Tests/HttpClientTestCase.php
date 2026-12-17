@@ -26,6 +26,7 @@ use Symfony\Component\HttpClient\Internal\ClientState;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpClient\Response\StreamWrapper;
 use Symfony\Component\HttpClient\RetryableHttpClient;
+use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\HttpClient\TraceableHttpClient;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
@@ -914,6 +915,144 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
             'proxy' => 'http://localhost:'.self::port(),
         ]);
         $this->assertSame('http://localhost:'.self::port().'/', $response->toArray()['REQUEST_URI']);
+    }
+
+    public function testNoPrivateNetworkLetsTheClientDropCredentialsOnRedirects()
+    {
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['headers' => ['Cookie' => 'a=b']]);
+        $client = new ScopingHttpClient($client, ['http://localhost:'.self::port().'/' => []]);
+        $client = (new NoPrivateNetworkHttpClient($client, '10.0.0.0/8'))->withOptions(['auth_bearer' => 'SECRET']);
+
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/301/proxy');
+        $body = $response->toArray();
+
+        $this->assertSame('http://localhost:'.self::port().'/', $response->getInfo('url'));
+        $this->assertSame(1, $response->getInfo('redirect_count'));
+        $this->assertArrayNotHasKey('HTTP_AUTHORIZATION', $body);
+        $this->assertArrayNotHasKey('HTTP_COOKIE', $body);
+    }
+
+    public function testNoPrivateNetworkSendsStreamBodiesAgainOnRedirects()
+    {
+        $body = fopen('php://temp', 'r+');
+        fwrite($body, 'skipped foo=0123456789');
+        fseek($body, 8);
+
+        $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '10.0.0.0/8');
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/307', ['body' => $body]);
+
+        $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
+    }
+
+    public function testNoPrivateNetworkBlocksRedirectsBeforeConnecting()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $client = new NoPrivateNetworkHttpClient($client, ['10.0.0.0/8', '127.0.0.2/32']);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "127.0.0.2" is blocked for "http://127.0.0.2:'.self::port().'/".');
+
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=http://127.0.0.2:'.self::port().'/')->getStatusCode();
+    }
+
+    public function testPreConnect()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $calls = [];
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port().'/', [
+            'resolve' => ['localhost' => '127.0.0.1'],
+            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
+                $calls[] = [$ip, $host, $port, $url];
+            }],
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame([
+            ['127.0.0.1', 'localhost', self::port(), 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port().'/'],
+            ['127.0.0.1', '127.0.0.1', self::port(), 'http://127.0.0.1:'.self::port().'/'],
+        ], $calls);
+    }
+
+    public function testPreConnectPreventsTheConnection()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Blocked 127.0.0.1:'.self::port(8067).'.');
+
+        $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port(8067).'/', [
+            'resolve' => ['localhost' => '127.0.0.1'],
+            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port) {
+                if (self::port(8067) === $port) {
+                    throw new TransportException(\sprintf('Blocked %s:%d.', $ip, $port));
+                }
+            }],
+        ])->getStatusCode();
+    }
+
+    public function testPreConnectWithProxy()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $calls = [];
+
+        try {
+            $client->request('GET', 'http://example.com/', [
+                'proxy' => 'http://127.0.0.1:'.self::port(),
+                'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
+                    $calls[] = [$ip, $host, $port, $url];
+
+                    throw new TransportException('Blocked.');
+                }],
+            ])->getStatusCode();
+
+            $this->fail(TransportException::class.' expected');
+        } catch (TransportException $e) {
+            $this->assertSame('Blocked.', $e->getMessage());
+        }
+
+        $this->assertSame([['127.0.0.1', '127.0.0.1', self::port(), 'http://example.com/']], $calls);
+    }
+
+    public function testPreConnectMaxRedirects()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/301/proxy', [
+            'max_redirects' => 0,
+            'extra' => ['pre_connect_max_redirects' => 1],
+        ]);
+
+        $this->assertSame(301, $response->getStatusCode());
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/301/proxy', [
+            'max_redirects' => 0,
+            'extra' => [
+                'pre_connect' => static function () {},
+                'pre_connect_max_redirects' => 1,
+            ],
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(1, $response->getInfo('redirect_count'));
+    }
+
+    public function testPreConnectIsNotCalledForRedirectsThatAreNotFollowed()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $calls = [];
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://foo.example:'.self::port().'/', [
+            'max_redirects' => 0,
+            'resolve' => ['localhost' => '127.0.0.1'],
+            'extra' => ['pre_connect' => static function (string $ip, string $host) use (&$calls) {
+                $calls[] = [$ip, $host];
+            }],
+        ]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('http://foo.example:'.self::port().'/', $response->getInfo('redirect_url'));
+        $this->assertSame([['127.0.0.1', 'localhost']], $calls);
     }
 
     public function testRedirectToTheFirstLocation()

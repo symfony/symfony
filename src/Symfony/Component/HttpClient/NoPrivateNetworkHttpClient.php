@@ -128,6 +128,20 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ResetInte
             null !== $onProgress && $onProgress($dlNow, $dlSize, $info);
         };
 
+        // Transports that support the "pre_connect" option call it before connecting to the IP of a host or of a proxy
+        $preConnect = $options['extra']['pre_connect'] ?? null;
+        $options['extra']['pre_connect'] = static function (string $ip, string $host, int $port, string $url) use ($preConnect, $subnets, $allowList, $ipFlags): void {
+            self::ipCheck($ip, $subnets, $allowList, $ipFlags, $host, $url);
+
+            null !== $preConnect && $preConnect($ip, $host, $port, $url);
+        };
+
+        // Transports resolve hosts to IPv4 first, so redirects are followed here when only IPv6 subnets are given
+        if (0 < $options['max_redirects'] && \FILTER_FLAG_IPV6 !== $ipFlags) {
+            // Transports that support "pre_connect" follow redirects when they can check each connection, other clients return them to be followed here
+            $options['extra']['pre_connect_max_redirects'] = $options['max_redirects'];
+        }
+
         return $this->followRedirects($method, $url, $host, $options, $checkHost, !isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects']));
     }
 

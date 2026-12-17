@@ -87,6 +87,8 @@ final class DnsResolvingHttpClient implements HttpClientInterface, ResetInterfac
             }
         };
 
+        unset($options['extra']['pre_connect_max_redirects']);
+
         $resolve($host, $url, $options);
 
         return $this->followRedirects($method, $url, $host, $options, $resolve, !isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects']));

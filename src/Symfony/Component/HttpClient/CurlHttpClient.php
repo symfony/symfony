@@ -99,6 +99,18 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
         $proxy = self::getProxyUrl($options['proxy'], $url);
         $noProxy = $options['no_proxy'] ?? $_SERVER['no_proxy'] ?? $_SERVER['NO_PROXY'] ?? '';
         self::checkHttpsProxySupport($proxy, $url, $noProxy);
+
+        if ($preConnect = \defined('CURLOPT_CONNECT_TO') ? $options['extra']['pre_connect'] ?? null : null) {
+            if (null === self::getProxyUrl($options['proxy'], ['scheme' => 'https:'])) {
+                // Without any proxy (the one for "https:" defaults to the one for "http:"), each connection is checked, so redirects can be followed up to the limit that comes with "pre_connect"
+                $options['max_redirects'] = $options['extra']['pre_connect_max_redirects'] ?? $options['max_redirects'];
+            }
+
+            // The proxy has to be known before connecting, so "no_proxy" and empty proxies are handled here instead of by curl
+            $proxy = '' !== $proxy && self::willUseProxy($proxy, $noProxy, $host) ? $proxy : null;
+        }
+
+        $urlParts = $url;
         $url = implode('', $url);
 
         if (!isset($options['normalized_headers']['user-agent'])) {
@@ -116,7 +128,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             \CURLOPT_TIMEOUT => 0,
             // Always set, so that curl doesn't resolve the proxy from its own environment
             \CURLOPT_PROXY => $proxy ?? '',
-            \CURLOPT_NOPROXY => $noProxy,
+            \CURLOPT_NOPROXY => $preConnect ? '' : $noProxy,
             \CURLOPT_SSL_VERIFYPEER => $options['verify_peer'],
             \CURLOPT_SSL_VERIFYHOST => $options['verify_host'] ? 2 : 0,
             \CURLOPT_CAINFO => $options['cafile'],
@@ -210,6 +222,11 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
         }
 
         $curlopts[\CURLOPT_CUSTOMREQUEST] = $method;
+
+        if ($preConnect) {
+            $curlopts[\CURLOPT_CONNECT_TO] = self::preConnect($preConnect, $urlParts, $proxy, $options['resolve'], $this->multi);
+        }
+
         if ('POST' === $method) {
             // Use CURLOPT_POST to have browser-like POST-to-GET redirects for 301, 302 and 303
             $curlopts[\CURLOPT_POST] = true;
@@ -354,7 +371,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             }
         }
 
-        return $pushedResponse ?? new CurlResponse($this->multi, $ch, $options, $this->logger, $method, self::createRedirectResolver($options, $curlopts[\CURLOPT_HTTPHEADER], $scheme, $authority, $noProxy), CurlClientState::$curlVersion['version_number'], $url, $ntlmOriginKey);
+        return $pushedResponse ?? new CurlResponse($this->multi, $ch, $options, $this->logger, $method, self::createRedirectResolver($options, $curlopts[\CURLOPT_HTTPHEADER], $scheme, $authority, $noProxy, $preConnect, $this->multi), CurlClientState::$curlVersion['version_number'], $url, $ntlmOriginKey);
     }
 
     public function stream(ResponseInterface|iterable $responses, ?float $timeout = null): ResponseStreamInterface
@@ -442,7 +459,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
      *
      * Work around CVE-2018-1000007: Authorization and Cookie headers should not follow redirects - fixed in Curl 7.64
      */
-    private static function createRedirectResolver(array $options, array $headers, string $scheme, string $authority, string $noProxy): \Closure
+    private static function createRedirectResolver(array $options, array $headers, string $scheme, string $authority, string $noProxy, ?callable $preConnect, CurlClientState $multi): \Closure
     {
         $redirectHeaders = [];
         if (0 < $options['max_redirects']) {
@@ -455,7 +472,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             }
         }
 
-        return static function ($ch, string $location, bool $noContent) use (&$redirectHeaders, $options, $noProxy) {
+        return static function ($ch, string $location, bool $noContent) use (&$redirectHeaders, $options, $noProxy, $preConnect, $multi) {
             try {
                 $location = self::parseUrl($location);
                 $url = self::parseUrl(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL));
@@ -481,6 +498,12 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
 
             $proxy = self::getProxyUrl($options['proxy'], $url);
             self::checkHttpsProxySupport($proxy, $url, $noProxy);
+
+            if ($preConnect && curl_getinfo($ch, \CURLINFO_REDIRECT_COUNT) < $options['max_redirects']) {
+                $proxy = '' !== $proxy && self::willUseProxy($proxy, $noProxy, parse_url($url['authority'], \PHP_URL_HOST)) ? $proxy : null;
+                curl_setopt($ch, \CURLOPT_CONNECT_TO, self::preConnect($preConnect, $url, $proxy, $options['resolve'], $multi));
+            }
+
             curl_setopt($ch, \CURLOPT_PROXY, $proxy ?? '');
 
             if (\defined('CURL_HTTP_VERSION_3') && \CURL_HTTP_VERSION_3 === curl_getinfo($ch, \CURLINFO_HTTP_VERSION) && self::willUseProxy($proxy, $noProxy, parse_url($url['authority'], \PHP_URL_HOST))) {
@@ -489,6 +512,47 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
 
             return implode('', $url);
         };
+    }
+
+    /**
+     * Resolves the host of the URL, or the proxy when one is used, and lets "pre_connect" check its IP.
+     *
+     * @return string[] The value of CURLOPT_CONNECT_TO that pins the checked IP
+     */
+    private static function preConnect(callable $preConnect, array $url, ?string $proxy, array $resolve, CurlClientState $multi): array
+    {
+        if (null !== $proxy) {
+            $proxy = (parse_url(str_contains($proxy, '://') ? $proxy : 'http://'.$proxy) ?: []) + ['scheme' => 'http'];
+
+            if (!isset($proxy['host'])) {
+                throw new TransportException('Invalid HTTP proxy: host is missing.');
+            }
+
+            $host = $proxy['host'];
+            $port = $proxy['port'] ?? ('https' === $proxy['scheme'] ? 443 : 1080);
+        } else {
+            $host = parse_url($url['authority'], \PHP_URL_HOST);
+            $port = parse_url($url['authority'], \PHP_URL_PORT) ?: ('http:' === $url['scheme'] ? 80 : 443);
+        }
+
+        if (filter_var($ip = trim($host, '[]'), \FILTER_VALIDATE_IP)) {
+            // The host is already an IP address
+        } elseif (null === $ip = $resolve[$host] ?? $multi->dnsCache->hostnames[$host] ?? null) {
+            if ($ip = gethostbynamel($host)) {
+                $ip = $ip[0];
+            } elseif ($ip = @dns_get_record($host, \DNS_AAAA)) {
+                $ip = $ip[0]['ipv6'];
+            } elseif (\extension_loaded('sockets') && $ip = @socket_addrinfo_lookup($host, 0, ['ai_socktype' => \SOCK_STREAM, 'ai_family' => \AF_INET6])) {
+                $ip = socket_addrinfo_explain($ip[0])['ai_addr']['sin6_addr'];
+            } else {
+                throw new TransportException(\sprintf('Could not resolve host "%s".', $host));
+            }
+        }
+
+        $preConnect($ip, $host, $port, implode('', $url));
+
+        // The proxy is configuration, so its IP isn't pinned, and CURLOPT_CONNECT_TO would change the target of the CONNECT request
+        return null !== $proxy ? [] : ['::'.(str_contains($ip, ':') ? '['.$ip.']' : $ip).':'.$port];
     }
 
     /**

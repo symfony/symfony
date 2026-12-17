@@ -18,6 +18,7 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\DnsResolvingHttpClient;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\HttpClient\UriTemplateHttpClient;
@@ -205,6 +206,25 @@ class DnsResolvingHttpClientTest extends TestCase
         $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 3]), $resolver);
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
         $this->assertSame(2, $requests);
+    }
+
+    public function testRedirectsAreFollowedHereInFrontOfNoPrivateNetworkHttpClient()
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['max_redirects'], $options['extra']['pre_connect_max_redirects'] ?? null, $options['resolve'] ?? []];
+
+            return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://other.example.com/']) : new MockResponse('OK');
+        });
+        $resolver = static fn (string $host): ?string => 'other.example.com' === $host ? '104.26.14.7' : '104.26.14.6';
+
+        $client = new DnsResolvingHttpClient(new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 5])), $resolver);
+
+        $this->assertSame('OK', $client->request('GET', 'http://example.com/')->getContent());
+        $this->assertSame([
+            ['http://example.com/', 0, null, ['example.com' => '104.26.14.6']],
+            ['http://other.example.com/', 0, 0, ['example.com' => '104.26.14.6', 'other.example.com' => '104.26.14.7']],
+        ], $requests);
     }
 
     public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()

@@ -50,6 +50,11 @@ trait FollowRedirectsTrait
         ];
         $bodyOffset = \is_resource($options['body']) && stream_get_meta_data($options['body'])['seekable'] ? ftell($options['body']) : false;
 
+        if (false !== $bodyOffset) {
+            // Some transports can't rewind a stream, so the redirects of requests with a stream body are followed here
+            unset($options['extra']['pre_connect_max_redirects']);
+        }
+
         if (isset($options['normalized_headers']['host']) || isset($options['normalized_headers']['authorization']) || isset($options['normalized_headers']['cookie'])) {
             $redirectHeaders['no_auth'] = array_filter($redirectHeaders['no_auth'], static fn ($h) => 0 !== stripos($h, 'Host:') && 0 !== stripos($h, 'Authorization:') && 0 !== stripos($h, 'Cookie:'));
         }
@@ -69,7 +74,7 @@ trait FollowRedirectsTrait
         $defaultMaxRedirects = null;
 
         if ($useDecoratedMaxRedirects) {
-            // The decorated client tells which limit it sets by default, since it must not follow redirects itself
+            // The decorated client tells which limit it sets by default, since it gets "max_redirects: 0"
             $options['extra']['on_default_max_redirects'] = static function (int $maxRedirects) use (&$defaultMaxRedirects): void {
                 $defaultMaxRedirects ??= $maxRedirects;
             };
@@ -85,7 +90,8 @@ trait FollowRedirectsTrait
             $statusCode = $context->getStatusCode();
             $maxRedirects = $defaultMaxRedirects ?? $maxRedirects;
 
-            if ($statusCode < 300 || 400 <= $statusCode || 0 >= $maxRedirects || null === $url = $context->getInfo('redirect_url')) {
+            // Redirects followed by the decorated client are returned as is
+            if ($statusCode < 300 || 400 <= $statusCode || 0 >= $maxRedirects || 0 < $context->getResponse()->getInfo('redirect_count') || null === $url = $context->getInfo('redirect_url')) {
                 $context->passthru();
 
                 yield $chunk;
@@ -117,6 +123,10 @@ trait FollowRedirectsTrait
             $port = parse_url($url, \PHP_URL_PORT);
             $sameOrigin = parse_url($url, \PHP_URL_SCHEME) === $redirectHeaders['scheme'] && $redirectHeaders['host'] === $host && ($redirectHeaders['port'] ?? null) === $port;
             $options['headers'] = $sameOrigin ? $redirectHeaders['with_auth'] : $redirectHeaders['no_auth'];
+
+            // Once a redirect is followed here, the next ones are followed here too
+            $options['extra']['pre_connect_max_redirects'] = 0;
+            unset($options['extra']['on_default_max_redirects']);
 
             static $redirectCount = 0;
             $context->setInfo('redirect_count', ++$redirectCount);

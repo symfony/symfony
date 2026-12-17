@@ -29,8 +29,8 @@ class MoFileDumper extends FileDumper
 
         foreach ($messages->all($domain) as $source => $target) {
             $offsets[] = array_map('strlen', [$sources, $source, $targets, $target]);
-            $sources .= "\0".$source;
-            $targets .= "\0".$target;
+            $sources .= $source."\0";
+            $targets .= $target."\0";
             ++$size;
         }
 
@@ -45,7 +45,7 @@ class MoFileDumper extends FileDumper
         ];
 
         $sourcesSize = \strlen($sources);
-        $sourcesStart = $header['offsetHashes'] + 1;
+        $sourcesStart = $header['offsetHashes'];
 
         foreach ($offsets as $offset) {
             $sourceOffsets .= $this->writeLong($offset[1])

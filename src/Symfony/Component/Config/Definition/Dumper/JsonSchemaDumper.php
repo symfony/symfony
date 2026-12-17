@@ -276,7 +276,7 @@ final class JsonSchemaDumper
         // an empty array does not satisfy a minimum number of elements, nor the required children of a list item
         $rejectsEmptyArray = $node instanceof PrototypedArrayNode
             ? $node->getMinNumberOfElements() > 0
-            : $this->inListItem && array_any($node->getChildren(), static fn (NodeInterface $child) => $child->isRequired());
+            : $this->inListItem && array_any($node->getChildren(), static fn (NodeInterface $child): bool => $child->isRequired());
 
         if (!$acceptsBooleans && !$rejectsEmptyArray) {
             $acceptsTrue = $acceptsFalse = false;
@@ -311,7 +311,7 @@ final class JsonSchemaDumper
             'type' => array_values(
                 array_unique(
                     array_merge(
-                        ...array_map(static fn ($type) => match ($type) {
+                        ...array_map(static fn ($type): array => match ($type) {
                             ExprBuilder::TYPE_INT => ['integer'],
                             ExprBuilder::TYPE_STRING => ['string'],
                             ExprBuilder::TYPE_BOOL => ['boolean'],
@@ -385,7 +385,7 @@ final class JsonSchemaDumper
     {
         return array_values(array_filter(
             $node->getChildren(),
-            static fn (NodeInterface $child) => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'),
+            static fn (NodeInterface $child): bool => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'),
         ));
     }
 
@@ -593,6 +593,6 @@ final class JsonSchemaDumper
 
         $structuralDefs = array_intersect_key(self::STRUCTURAL_DEFS, array_flip(['array', 'array_null', 'object', 'object_null']));
 
-        return array_map(fn ($def) => ['anyOf' => [$def, ...$this->parameterSchemas]], [...self::PARAMETERIZABLE_DEFS, ...$structuralDefs]);
+        return array_map(fn ($def): array => ['anyOf' => [$def, ...$this->parameterSchemas]], [...self::PARAMETERIZABLE_DEFS, ...$structuralDefs]);
     }
 }

@@ -188,10 +188,10 @@ class JsonLinksetParserTest extends TestCase
 
     public static function provideDocumentsOfGrowingSize(): iterable
     {
-        $targets = static fn (int $count) => json_encode(['linkset' => [['item' => array_fill(0, $count, ['href' => '/a'])]]]);
+        $targets = static fn (int $count): string|false => json_encode(['linkset' => [['item' => array_fill(0, $count, ['href' => '/a'])]]]);
         yield 'targets' => [$targets(1250), $targets(20000), 20000];
 
-        $attributes = static fn (int $count) => json_encode(['linkset' => [['item' => array_fill(0, 20, ['href' => '/a'] + array_fill_keys(array_map(static fn ($i) => 'a'.$i, range(1, $count)), 'b'))]]]);
+        $attributes = static fn (int $count): string|false => json_encode(['linkset' => [['item' => array_fill(0, 20, ['href' => '/a'] + array_fill_keys(array_map(static fn ($i): string => 'a'.$i, range(1, $count)), 'b'))]]]);
         yield 'attributes' => [$attributes(250), $attributes(4000), 20];
     }
 

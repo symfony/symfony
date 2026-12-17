@@ -151,7 +151,7 @@ class LogoutUrlGeneratorTest extends TestCase
     {
         $router = $this->createStub(UrlGeneratorInterface::class);
         $router->method('generate')->willReturnCallback(
-            static fn (string $name, array $parameters) => '/logout'.($parameters ? '?'.http_build_query($parameters, '', '&') : '')
+            static fn (string $name, array $parameters): string => '/logout'.($parameters ? '?'.http_build_query($parameters, '', '&') : '')
         );
 
         $csrfTokenManager = $this->createStub(CsrfTokenManagerInterface::class);
@@ -173,7 +173,7 @@ class LogoutUrlGeneratorTest extends TestCase
     {
         $router = $this->createStub(UrlGeneratorInterface::class);
         $router->method('generate')->willReturnCallback(
-            static fn (string $name, array $parameters) => '/logout/'.$parameters['_csrf_token']
+            static fn (string $name, array $parameters): string => '/logout/'.$parameters['_csrf_token']
         );
 
         $csrfTokenManager = $this->createStub(CsrfTokenManagerInterface::class);

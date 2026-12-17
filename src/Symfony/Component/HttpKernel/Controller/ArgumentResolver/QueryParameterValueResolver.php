@@ -164,7 +164,7 @@ final class QueryParameterValueResolver implements ValueResolverInterface, Sourc
             return [$value];
         }
 
-        $filtered = array_filter($value, static fn ($v) => null !== $v);
+        $filtered = array_filter($value, static fn ($v): bool => null !== $v);
 
         if ($argument->isVariadic()) {
             $filtered = array_values($filtered);

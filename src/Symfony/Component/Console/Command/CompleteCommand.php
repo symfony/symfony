@@ -290,7 +290,7 @@ final class CompleteCommand extends Command
     {
         $application = $this->getApplication();
         $path = $command->getName();
-        $getDescendants = static fn (string $p) => array_keys($application->all($p));
+        $getDescendants = static fn (string $p): array => array_keys($application->all($p));
 
         if (!$path || !$getDescendants($path)) {
             return null;

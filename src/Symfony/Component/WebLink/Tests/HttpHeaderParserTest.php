@@ -108,7 +108,7 @@ class HttpHeaderParserTest extends TestCase
     {
         yield 'links' => [str_repeat('<>', 1250), str_repeat('<>', 20000), 20000];
 
-        $parameters = static fn (int $count) => implode(', ', array_fill(0, 20, '<>'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)))));
+        $parameters = static fn (int $count): string => implode(', ', array_fill(0, 20, '<>'.implode('', array_map(static fn ($i): string => ';p'.$i, range(1, $count)))));
         yield 'parameters' => [$parameters(250), $parameters(4000), 20];
     }
 
@@ -119,7 +119,7 @@ class HttpHeaderParserTest extends TestCase
     {
         $parser = new HttpHeaderParser();
         $memory = static function (int $size) use ($parser): int {
-            $header = '<>; rel="'.implode(' ', array_map(static fn ($i) => 'r'.$i, range(1, $size))).'"'.str_repeat(', <>', 10 * $size);
+            $header = '<>; rel="'.implode(' ', array_map(static fn ($i): string => 'r'.$i, range(1, $size))).'"'.str_repeat(', <>', 10 * $size);
             $before = memory_get_usage();
             $links = $parser->parse($header);
 

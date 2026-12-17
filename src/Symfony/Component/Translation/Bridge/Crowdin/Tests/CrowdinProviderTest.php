@@ -1886,7 +1886,7 @@ class CrowdinProviderTest extends ProviderTestCase
 
         $this->assertEqualsCanonicalizing(
             ['en', 'fr_BE'],
-            array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()),
+            array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()),
         );
     }
 
@@ -2012,7 +2012,7 @@ class CrowdinProviderTest extends ProviderTestCase
 
         $this->assertEqualsCanonicalizing(
             ['en', 'uk_UA'],
-            array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()),
+            array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()),
         );
     }
 

@@ -28,7 +28,7 @@ class LazyGhostAdaptersTest extends TestCase
 
     public function testNullAdapterGet()
     {
-        $this->assertSame('bar', self::createLazyGhost(NullAdapter::class)->get('foo', static fn () => 'bar'));
+        $this->assertSame('bar', self::createLazyGhost(NullAdapter::class)->get('foo', static fn (): string => 'bar'));
     }
 
     public function testNullAdapterGetItem()

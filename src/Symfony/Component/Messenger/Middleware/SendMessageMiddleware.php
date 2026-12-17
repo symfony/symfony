@@ -114,7 +114,7 @@ class SendMessageMiddleware implements MiddlewareInterface
         $senders = \is_array($senders) ? $senders : iterator_to_array($senders);
 
         // any transport can receive an OutboxStamp: only the outbox of the transport it names gets the message forwarded
-        if (!$senders || array_any($senders, static fn ($sender) => !$sender instanceof OutboxSender || !$sender->canForward($envelope))) {
+        if (!$senders || array_any($senders, static fn ($sender): bool => !$sender instanceof OutboxSender || !$sender->canForward($envelope))) {
             $this->logger?->warning('Not forwarding message {class} to {alias}: it was not received from the outbox of that transport', $context + ['alias' => $relayStamp->getTransportName()]);
 
             return [];

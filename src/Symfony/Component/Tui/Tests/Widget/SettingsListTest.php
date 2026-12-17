@@ -315,7 +315,7 @@ class SettingsListTest extends TestCase
                 id: 'model',
                 label: 'Model',
                 currentValue: 'gpt-4',
-                submenu: static fn (string $currentValue, callable $onDone) => new SelectListWidget([
+                submenu: static fn (string $currentValue, callable $onDone): SelectListWidget => new SelectListWidget([
                     ['value' => 'gpt-4', 'label' => 'GPT-4'],
                     ['value' => 'claude', 'label' => 'Claude'],
                 ], 5),

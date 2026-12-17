@@ -45,7 +45,7 @@ class WeekType extends AbstractType
             $emptyData = $builder->getEmptyData() ?: [];
 
             if ($emptyData instanceof \Closure) {
-                $lazyEmptyData = static fn ($option) => static function (FormInterface $form) use ($emptyData, $option) {
+                $lazyEmptyData = static fn ($option): \Closure => static function (FormInterface $form) use ($emptyData, $option) {
                     $emptyData = $emptyData($form->getParent());
 
                     return $emptyData[$option] ?? '';
@@ -101,9 +101,9 @@ class WeekType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $compound = static fn (Options $options) => 'single_text' !== $options['widget'];
+        $compound = static fn (Options $options): bool => 'single_text' !== $options['widget'];
 
-        $placeholderDefault = static fn (Options $options) => $options['required'] ? null : '';
+        $placeholderDefault = static fn (Options $options): ?string => $options['required'] ? null : '';
 
         $placeholderNormalizer = static function (Options $options, $placeholder) use ($placeholderDefault) {
             if (\is_array($placeholder)) {
@@ -141,9 +141,9 @@ class WeekType extends AbstractType
             'widget' => 'single_text',
             'input' => 'array',
             'placeholder' => $placeholderDefault,
-            'html5' => static fn (Options $options) => 'single_text' === $options['widget'],
+            'html5' => static fn (Options $options): bool => 'single_text' === $options['widget'],
             'error_bubbling' => false,
-            'empty_data' => static fn (Options $options) => $options['compound'] ? [] : '',
+            'empty_data' => static fn (Options $options): array|string => $options['compound'] ? [] : '',
             'compound' => $compound,
             'choice_translation_domain' => false,
             'invalid_message' => 'Please enter a valid week.',

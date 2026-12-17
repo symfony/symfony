@@ -736,7 +736,7 @@ class SyncTransportTest extends TestCase
      */
     private static function getRetryCounts(Envelope $envelope): array
     {
-        return array_map(static fn (RedeliveryStamp $stamp) => $stamp->getRetryCount(), $envelope->all(RedeliveryStamp::class));
+        return array_map(static fn (RedeliveryStamp $stamp): int => $stamp->getRetryCount(), $envelope->all(RedeliveryStamp::class));
     }
 }
 

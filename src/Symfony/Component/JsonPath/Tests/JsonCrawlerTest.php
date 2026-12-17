@@ -1529,7 +1529,7 @@ class JsonCrawlerTest extends TestCase
 
     public static function provideLongFilterExpressions(): iterable
     {
-        $chain = static fn (string $clause, string $operator) => implode($operator, array_fill(0, 100, $clause));
+        $chain = static fn (string $clause, string $operator): string => implode($operator, array_fill(0, 100, $clause));
 
         yield 'conjunction' => ['$.items[?'.$chain('@.x == 1', ' && ').']', [['x' => 1]]];
         yield 'disjunction' => ['$.items[?'.$chain('@.x == 1', ' || ').']', [['x' => 1]]];
@@ -1552,10 +1552,10 @@ class JsonCrawlerTest extends TestCase
 
     public static function provideQueriesWithManyDistinctFilters(): iterable
     {
-        $filters = static fn (string $filter) => array_map(static fn (int $i) => \sprintf($filter, $i), range(1, 100));
+        $filters = static fn (string $filter): array => array_map(static fn (int $i): string => \sprintf($filter, $i), range(1, 100));
 
         yield 'union' => [json_encode(range(1, 100)), '$['.implode(',', $filters('?@ == %d')).']'];
-        yield 'nested filters' => [json_encode(array_map(static fn (int $i) => [$i], range(1, 100))), '$[?'.implode(' || ', $filters('@[?@ == %d]')).']'];
+        yield 'nested filters' => [json_encode(array_map(static fn (int $i): array => [$i], range(1, 100))), '$[?'.implode(' || ', $filters('@[?@ == %d]')).']'];
     }
 
     public function testFiltersAreParsedOncePerQueryWhateverTheirNumber()
@@ -1570,7 +1570,7 @@ class JsonCrawlerTest extends TestCase
         };
 
         // a filter about as slow to parse as a filter can be, next to 64 short ones
-        $filters = array_map(static fn (int $i) => '?@.b'.$i, range(1, 64));
+        $filters = array_map(static fn (int $i): string => '?@.b'.$i, range(1, 64));
         $filters[] = '?'.implode(' && ', array_fill(0, 99, '@.'.str_repeat('a', 85)));
         $query = '$[*]['.implode(',', $filters).']';
         $filters[0] = $filters[1];
@@ -1889,7 +1889,7 @@ class JsonCrawlerTest extends TestCase
             'target' => 250,
             'max' => 3,
             'tag' => 't12',
-            'items' => array_map(static fn (int $i) => ['id' => $i, 'tag' => 't'.$i], range(0, 499)),
+            'items' => array_map(static fn (int $i): array => ['id' => $i, 'tag' => 't'.$i], range(0, 499)),
             'total' => 500,
         ]);
 
@@ -1959,7 +1959,7 @@ class JsonCrawlerTest extends TestCase
     public function testComparingObjectsOfDifferentSizesDoesNotCostTheSizeOfTheLargestOne()
     {
         // these names become integer keys that share a hash bucket when an object is converted to an array
-        $ref = array_fill_keys(array_map(static fn (int $i) => $i * 65536, range(1, 1500)), 0);
+        $ref = array_fill_keys(array_map(static fn (int $i): int => $i * 65536, range(1, 1500)), 0);
         $crawler = new JsonCrawler(json_encode(['ref' => $ref, 'items' => array_fill(0, 3000, new \stdClass())]));
 
         $start = microtime(true);
@@ -2148,7 +2148,7 @@ class JsonCrawlerTest extends TestCase
     {
         // commas inside a string are not values
         $crawler = new JsonCrawler(json_encode(['pad' => str_repeat(',', 200000), 'items' => array_fill(0, 1000, ['a' => 1]), 'x' => [1]]));
-        $query = '$.x[?'.implode(' && ', array_map(static fn (int $i) => 'length($['.str_repeat(' ', $i).'"items"]) == 1000', range(0, 49))).']';
+        $query = '$.x[?'.implode(' && ', array_map(static fn (int $i): string => 'length($['.str_repeat(' ', $i).'"items"]) == 1000', range(0, 49))).']';
 
         memory_reset_peak_usage();
         $memory = memory_get_usage();
@@ -2254,7 +2254,7 @@ class JsonCrawlerTest extends TestCase
 
     public function testRegularExpressionsTakenFromTheDocumentAreBounded()
     {
-        $crawler = new JsonCrawler(json_encode(['items' => array_map(static fn (int $i) => ['s' => 'a', 'p' => str_repeat('a', 10000).$i], range(1, 1000))]));
+        $crawler = new JsonCrawler(json_encode(['items' => array_map(static fn (int $i): array => ['s' => 'a', 'p' => str_repeat('a', 10000).$i], range(1, 1000))]));
 
         $this->expectException(JsonCrawlerException::class);
         $this->expectExceptionMessage('the query visits more nodes than allowed');
@@ -2353,7 +2353,7 @@ class JsonCrawlerTest extends TestCase
     #[DataProvider('provideQueriesOnLargeDocuments')]
     public function testQueriesOnLargeDocumentsStayUnderTheNodeBudget(string $query, int $count)
     {
-        $books = array_map(static fn (int $i) => ['title' => 't'.$i, 'price' => $i % 50, 'tags' => ['a', 'b'], 'author' => ['name' => 'a'.$i, 'born' => 1900 + $i % 100]], range(0, 4999));
+        $books = array_map(static fn (int $i): array => ['title' => 't'.$i, 'price' => $i % 50, 'tags' => ['a', 'b'], 'author' => ['name' => 'a'.$i, 'born' => 1900 + $i % 100]], range(0, 4999));
         $crawler = new JsonCrawler(json_encode(['store' => ['book' => $books, 'bicycle' => ['color' => 'red', 'price' => 399]]]));
 
         $this->assertCount($count, $crawler->find($query));

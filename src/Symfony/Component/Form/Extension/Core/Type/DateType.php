@@ -106,7 +106,7 @@ class DateType extends AbstractType
             $emptyData = $builder->getEmptyData() ?: [];
 
             if ($emptyData instanceof \Closure) {
-                $lazyEmptyData = static fn ($option) => static function (FormInterface $form) use ($emptyData, $option) {
+                $lazyEmptyData = static fn ($option): \Closure => static function (FormInterface $form) use ($emptyData, $option) {
                     $emptyData = $emptyData($form->getParent());
 
                     return $emptyData[$option] ?? '';
@@ -260,9 +260,9 @@ class DateType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $compound = static fn (Options $options) => 'single_text' !== $options['widget'];
+        $compound = static fn (Options $options): bool => 'single_text' !== $options['widget'];
 
-        $placeholderDefault = static fn (Options $options) => $options['required'] ? null : '';
+        $placeholderDefault = static fn (Options $options): ?string => $options['required'] ? null : '';
 
         $placeholderNormalizer = static function (Options $options, $placeholder) use ($placeholderDefault) {
             if (\is_array($placeholder)) {
@@ -296,9 +296,9 @@ class DateType extends AbstractType
             ];
         };
 
-        $labelsNormalizer = static fn (Options $options, array $labels) => array_replace(
+        $labelsNormalizer = static fn (Options $options, array $labels): array => array_replace(
             ['year' => null, 'month' => null, 'day' => null],
-            array_filter($labels, static fn ($label) => null !== $label)
+            array_filter($labels, static fn ($label): bool => null !== $label)
         );
 
         $format = static fn (Options $options) => 'single_text' === $options['widget'] ? self::HTML5_FORMAT : self::DEFAULT_FORMAT;
@@ -326,7 +326,7 @@ class DateType extends AbstractType
             // this option.
             'data_class' => null,
             'compound' => $compound,
-            'empty_data' => static fn (Options $options) => $options['compound'] ? [] : '',
+            'empty_data' => static fn (Options $options): array|string => $options['compound'] ? [] : '',
             'choice_translation_domain' => false,
             'input_format' => 'Y-m-d',
             'invalid_message' => 'Please enter a valid date.',

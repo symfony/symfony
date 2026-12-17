@@ -382,7 +382,7 @@ class HttplugClientTest extends TestCase
 
     public function testAutoUpgradeHttpVersion()
     {
-        $clientWithoutOption = new HttplugClient(new MockHttpClient(static fn (string $method, string $url, array $options) => new MockResponse(json_encode([
+        $clientWithoutOption = new HttplugClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => new MockResponse(json_encode([
             'SERVER_PROTOCOL' => 'HTTP/'.$options['http_version'] ?? '',
         ]), [
             'response_headers' => [

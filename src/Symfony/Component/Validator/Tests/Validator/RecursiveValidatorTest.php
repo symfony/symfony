@@ -1706,8 +1706,8 @@ class RecursiveValidatorTest extends TestCase
     public function testGroupProviderOfTheClassTakesPrecedenceOverTheOneOfItsParent()
     {
         $factories = [
-            DummyGroupProvider::class => static fn () => new DummyGroupProvider(),
-            DummyChildGroupProvider::class => static fn () => new DummyChildGroupProvider(),
+            DummyGroupProvider::class => static fn (): DummyGroupProvider => new DummyGroupProvider(),
+            DummyChildGroupProvider::class => static fn (): DummyChildGroupProvider => new DummyChildGroupProvider(),
         ];
         $validator = Validation::createValidatorBuilder()
             ->enableAttributeMapping()
@@ -2502,7 +2502,7 @@ class RecursiveValidatorTest extends TestCase
         $contextFactory = new ExecutionContextFactory($translator);
         $validatorFactory = new ConstraintValidatorFactory();
         $factories = [
-            DummyGroupProvider::class => static fn () => new DummyGroupProvider(),
+            DummyGroupProvider::class => static fn (): DummyGroupProvider => new DummyGroupProvider(),
         ];
         $groupProviderLocator = new class($factories) implements ContainerInterface {
             use ServiceLocatorTrait;

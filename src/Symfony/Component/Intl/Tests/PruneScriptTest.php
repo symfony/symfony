@@ -92,7 +92,7 @@ class PruneScriptTest extends TestCase
 
     private function getLanguageFiles(): array
     {
-        $locales = array_map(static fn ($file) => basename(basename($file, '.gz'), '.php'), glob($this->directory.'/data/languages/*'));
+        $locales = array_map(static fn ($file): string => basename(basename($file, '.gz'), '.php'), glob($this->directory.'/data/languages/*'));
         sort($locales);
 
         return $locales;

@@ -73,7 +73,7 @@ class ImportMapConfigReaderTest extends TestCase
         $remotePackageStorage = $this->createStub(RemotePackageStorage::class);
         $remotePackageStorage
             ->method('getDownloadPath')
-            ->willReturnCallback(static fn (string $packageModuleSpecifier, ImportMapType $type) => '/path/to/vendor/'.$packageModuleSpecifier.'.'.$type->value);
+            ->willReturnCallback(static fn (string $packageModuleSpecifier, ImportMapType $type): string => '/path/to/vendor/'.$packageModuleSpecifier.'.'.$type->value);
         $reader = new ImportMapConfigReader(
             $this->writableRoot.'/importmap.php',
             $remotePackageStorage,

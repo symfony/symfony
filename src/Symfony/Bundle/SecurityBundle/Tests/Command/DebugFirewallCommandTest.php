@@ -122,8 +122,8 @@ class DebugFirewallCommandTest extends TestCase
         $contexts->set('security.firewall.map.context.main', $context);
 
         $dispatcher = new EventDispatcher();
-        $listener = static fn () => null;
-        $listenerTwo = static fn (int $number) => $number * 2;
+        $listener = static fn (): null => null;
+        $listenerTwo = static fn (int $number): int => $number * 2;
         $dispatcher->addListener('security.event', $listener, 42);
         $dispatcher->addListener('security.event', $listenerTwo, 42);
 

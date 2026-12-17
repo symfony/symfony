@@ -109,7 +109,7 @@ final class SmimeEncryptedMessageListener implements EventSubscriberInterface
             if (self::ON_MISSING_CERTIFICATE_SKIP === $onMissingCertificate) {
                 $keptRecipients = array_values(array_filter(
                     $envelope->getRecipients(),
-                    static fn (Address $recipient) => !\in_array($recipient->getAddress(), $missingRecipients, true),
+                    static fn (Address $recipient): bool => !\in_array($recipient->getAddress(), $missingRecipients, true),
                 ));
                 if (!$keptRecipients) {
                     throw new RuntimeException('No S/MIME certificate found for any recipient.');

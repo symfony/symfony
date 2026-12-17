@@ -74,7 +74,7 @@ class InputFileValueResolverTest extends TestCase
         ]));
 
         // No #[Argument] or #[Option] attribute
-        $function = static fn (InputFile $file) => null;
+        $function = static fn (InputFile $file): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);

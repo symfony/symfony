@@ -84,7 +84,7 @@ final class BackedEnumNormalizer implements NormalizerInterface, DenormalizerInt
             }
 
             $expectedValues = array_map(
-                static fn ($case) => \sprintf('%s%s%1$s', \is_string($case->value) ? '"' : '', $case->value),
+                static fn ($case): string => \sprintf('%s%s%1$s', \is_string($case->value) ? '"' : '', $case->value),
                 $type::cases(),
             );
 

@@ -80,7 +80,7 @@ class LockAttributeListenerTest extends TestCase
     {
         return new ControllerAttributeEvent($attribute, new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static fn () => null,
+            static fn (): null => null,
             [],
             $request,
             null,
@@ -91,7 +91,7 @@ class LockAttributeListenerTest extends TestCase
     {
         return new ControllerAttributeEvent($attribute, new ControllerEvent(
             $this->createStub(HttpKernelInterface::class),
-            static fn () => null,
+            static fn (): null => null,
             $request,
             null,
         ), $el);
@@ -222,7 +222,7 @@ class LockAttributeListenerTest extends TestCase
     {
         $listener = $this->makeListener();
         $request = Request::create('/');
-        $response = new StreamedResponse(static fn () => throw new \RuntimeException('Streaming failed.'));
+        $response = new StreamedResponse(static fn (): never => throw new \RuntimeException('Streaming failed.'));
 
         $listener->onKernelControllerAttribute($this->makeEvent(new Lock('foo'), $request));
         $listener->releaseLocks($this->makeReleaseEvent($request, 'response', response: $response));
@@ -265,9 +265,9 @@ class LockAttributeListenerTest extends TestCase
     {
         $kernel = $this->makeKernel();
         $fragment = Request::create('/fragment');
-        $fragment->attributes->set('_controller', #[Lock('foo')] static fn () => new Response());
+        $fragment->attributes->set('_controller', #[Lock('foo')] static fn (): Response => new Response());
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] static fn () => new StreamedResponse(static fn () => $kernel->handle($fragment, HttpKernelInterface::SUB_REQUEST, false)));
+        $request->attributes->set('_controller', #[Lock('foo')] static fn (): StreamedResponse => new StreamedResponse(static fn () => $kernel->handle($fragment, HttpKernelInterface::SUB_REQUEST, false)));
 
         $kernel->handle($request)->sendContent();
 
@@ -411,7 +411,7 @@ class LockAttributeListenerTest extends TestCase
         $held->acquire();
 
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] static fn (?LockConflictedException $exception = null) => new Response($exception ? 'conflict' : 'ok'));
+        $request->attributes->set('_controller', #[Lock('foo')] static fn (?LockConflictedException $exception = null): Response => new Response($exception ? 'conflict' : 'ok'));
 
         $this->assertSame('conflict', $this->makeKernel()->handle($request)->getContent());
         $this->assertTrue($held->isAcquired());
@@ -534,7 +534,7 @@ class LockAttributeListenerTest extends TestCase
     {
         $kernel = $this->makeKernel();
         $fragment = Request::create('/fragment');
-        $fragment->attributes->set('_controller', #[Lock('foo')] static fn () => new Response());
+        $fragment->attributes->set('_controller', #[Lock('foo')] static fn (): Response => new Response());
         $request = Request::create('/');
         $request->attributes->set('_controller', static fn () => $kernel->handle($fragment, HttpKernelInterface::SUB_REQUEST, false));
 
@@ -780,7 +780,7 @@ class LockAttributeListenerTest extends TestCase
         $request = Request::create('/?id=42');
 
         $listener->onKernelControllerAttribute($this->makeEvent(
-            new Lock(static fn ($args, Request $request) => 'order-'.$request->query->get('id')),
+            new Lock(static fn ($args, Request $request): string => 'order-'.$request->query->get('id')),
             $request,
         ));
 
@@ -792,7 +792,7 @@ class LockAttributeListenerTest extends TestCase
         $listener = $this->makeListener();
         $request = Request::create('/');
 
-        $listener->onKernelControllerAttribute($this->makeEvent(new Lock(static fn () => 42), $request));
+        $listener->onKernelControllerAttribute($this->makeEvent(new Lock(static fn (): int => 42), $request));
 
         $this->assertTrue($this->isLocked('42'));
     }
@@ -818,7 +818,7 @@ class LockAttributeListenerTest extends TestCase
         $this->expectException(\TypeError::class);
         $this->expectExceptionMessageIs('The value of the "$key" option of the "Symfony\\Component\\HttpKernel\\Attribute\\Lock" attribute must evaluate to a string, an integer or a "Stringable" object, "float" given.');
 
-        $this->makeListener()->onKernelControllerAttribute($this->makeEvent(new Lock(static fn () => 4.2), Request::create('/')));
+        $this->makeListener()->onKernelControllerAttribute($this->makeEvent(new Lock(static fn (): float => 4.2), Request::create('/')));
     }
 
     public function testInvalidKeyErrorNamesTheExtendingAttribute()
@@ -826,7 +826,7 @@ class LockAttributeListenerTest extends TestCase
         $this->expectException(\TypeError::class);
         $this->expectExceptionMessageIs('The value of the "$key" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\ExtendedLock" attribute must evaluate to a string, an integer or a "Stringable" object, "float" given.');
 
-        $this->makeListener()->onKernelControllerAttribute($this->makeEvent(new ExtendedLock(static fn () => 4.2), Request::create('/')));
+        $this->makeListener()->onKernelControllerAttribute($this->makeEvent(new ExtendedLock(static fn (): float => 4.2), Request::create('/')));
     }
 
     #[DataProvider('provideKeysWithPlaceholders')]
@@ -873,14 +873,14 @@ class LockAttributeListenerTest extends TestCase
 
     public static function provideControllersTypingThePlaceholder(): iterable
     {
-        yield 'int' => [static fn (int $id) => null, '07', 'invoice-7'];
-        yield 'nullable int' => [static fn (?int $id) => null, '+7', 'invoice-7'];
-        yield 'float' => [static fn (float $id) => null, '7.50', 'invoice-7.5'];
-        yield 'string' => [static fn (string $id) => null, '07', 'invoice-07'];
-        yield 'untyped' => [static fn ($id) => null, '07', 'invoice-07'];
-        yield 'union' => [static fn (int|string $id) => null, '07', 'invoice-07'];
-        yield 'not an int' => [static fn (int $id) => null, 'abc', 'invoice-abc'];
-        yield 'no argument of that name' => [static fn (int $page) => null, '07', 'invoice-07'];
+        yield 'int' => [static fn (int $id): null => null, '07', 'invoice-7'];
+        yield 'nullable int' => [static fn (?int $id): null => null, '+7', 'invoice-7'];
+        yield 'float' => [static fn (float $id): null => null, '7.50', 'invoice-7.5'];
+        yield 'string' => [static fn (string $id): null => null, '07', 'invoice-07'];
+        yield 'untyped' => [static fn ($id): null => null, '07', 'invoice-07'];
+        yield 'union' => [static fn (int|string $id): null => null, '07', 'invoice-07'];
+        yield 'not an int' => [static fn (int $id): null => null, 'abc', 'invoice-abc'];
+        yield 'no argument of that name' => [static fn (int $page): null => null, '07', 'invoice-07'];
     }
 
     public function testMissingRequestAttributeThrows()
@@ -940,7 +940,7 @@ class LockAttributeListenerTest extends TestCase
         $request = Request::create('/');
         $attribute = new Lock($key);
         $kernel = $this->createStub(HttpKernelInterface::class);
-        $controller = static fn ($id) => null;
+        $controller = static fn ($id): null => null;
 
         $listener->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, new ControllerEvent($kernel, $controller, $request, null), new ExpressionLanguage()));
         $this->assertFalse($this->isLocked('order-42'));
@@ -952,7 +952,7 @@ class LockAttributeListenerTest extends TestCase
     public static function provideKeysReadingArguments(): iterable
     {
         yield 'expression reading args' => [new Expression('"order-" ~ args["id"]')];
-        yield 'closure' => [static fn (array $args) => 'order-'.$args['id']];
+        yield 'closure' => [static fn (array $args): string => 'order-'.$args['id']];
     }
 
     public function testExpressionKeyIsLintedByTheExpressionLanguageThatEvaluatesIt()
@@ -991,7 +991,7 @@ class LockAttributeListenerTest extends TestCase
             }
         };
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] static fn (string $id) => new Response($id));
+        $request->attributes->set('_controller', #[Lock('foo')] static fn (string $id): Response => new Response($id));
 
         $this->makeKernel($valueResolver)->handle($request);
 
@@ -1010,7 +1010,7 @@ class LockAttributeListenerTest extends TestCase
             }
         };
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] static fn (string $id) => new Response($id));
+        $request->attributes->set('_controller', #[Lock('foo')] static fn (string $id): Response => new Response($id));
 
         $this->expectException(ConcurrentRequestHttpException::class);
 
@@ -1066,7 +1066,7 @@ class LockAttributeListenerTest extends TestCase
         $this->assertFalse($this->isLocked('foo'));
 
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock(new Expression('"foo"'))] static fn () => throw new \RuntimeException('Boom.'));
+        $request->attributes->set('_controller', #[Lock(new Expression('"foo"'))] static fn (): never => throw new \RuntimeException('Boom.'));
 
         try {
             $kernel->handle($request);

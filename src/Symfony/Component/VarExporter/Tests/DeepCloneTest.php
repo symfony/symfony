@@ -1013,7 +1013,7 @@ class DeepCloneTest extends TestCase
         $this->assertInstanceOf(SimpleObject::class, $clone);
         $this->assertSame('method', $clone->getMethod());
 
-        $alreadyInitialized = $this->createLazyProxy(SimpleObject::class, static fn () => new SimpleObject());
+        $alreadyInitialized = $this->createLazyProxy(SimpleObject::class, static fn (): SimpleObject => new SimpleObject());
         $this->assertSame('method', $alreadyInitialized->getMethod());
         $this->assertTrue($alreadyInitialized->isLazyObjectInitialized());
 

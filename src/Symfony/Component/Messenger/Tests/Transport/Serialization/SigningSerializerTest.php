@@ -1156,16 +1156,16 @@ class SigningSerializerTest extends TestCase
 
     public static function provideEnvelopesSignedAsUnverifiedUnlessTrusted(): iterable
     {
-        yield 'dispatched in process' => [static fn () => new Envelope(new DummyMessage('hello')), true];
-        yield 'verified on receipt' => [static fn (SerializerInterface $serializer) => $serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello'))))->with(new ReceivedStamp('async')), true];
-        yield 'verified on receipt, then redispatched' => [static fn (SerializerInterface $serializer) => $serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello')))), true];
-        yield 'received without verification' => [static fn () => (new Serializer())->decode((new Serializer())->encode(new Envelope(new DummyMessage('hello'))))->with(new ReceivedStamp('async')), false];
-        yield 'redispatched without verification' => [static fn () => new Envelope(new DummyMessage('hello'), [TrustStamp::untrusted()]), false];
-        yield 'received with a forged trust stamp' => [static fn (SerializerInterface $serializer) => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('async'), unserialize(serialize($serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello'))))->last(TrustStamp::class)))]), false];
-        yield 'received signed as unverified by a failure transport' => [static fn () => self::createSignAllFailureSerializer()->decode(self::signWith((new Serializer())->encode(new Envelope(new DummyMessage('hello'))), 'secret-key', false))->with(new ReceivedStamp('failed')), false];
-        yield 'created in process and received from a transport that trusts it' => [static fn () => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('scheduler_default'), TrustStamp::trusted()]), true];
-        yield 'received from a transport that redispatches it without trusting it' => [static fn () => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('scheduler_default'), new RedispatchStamp()]), false];
-        yield 'redispatched after a failed verification' => [static fn () => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('async'), TrustStamp::untrusted(), new RedispatchStamp()]), false];
+        yield 'dispatched in process' => [static fn (): Envelope => new Envelope(new DummyMessage('hello')), true];
+        yield 'verified on receipt' => [static fn (SerializerInterface $serializer): Envelope => $serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello'))))->with(new ReceivedStamp('async')), true];
+        yield 'verified on receipt, then redispatched' => [static fn (SerializerInterface $serializer): Envelope => $serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello')))), true];
+        yield 'received without verification' => [static fn (): Envelope => (new Serializer())->decode((new Serializer())->encode(new Envelope(new DummyMessage('hello'))))->with(new ReceivedStamp('async')), false];
+        yield 'redispatched without verification' => [static fn (): Envelope => new Envelope(new DummyMessage('hello'), [TrustStamp::untrusted()]), false];
+        yield 'received with a forged trust stamp' => [static fn (SerializerInterface $serializer): Envelope => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('async'), unserialize(serialize($serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello'))))->last(TrustStamp::class)))]), false];
+        yield 'received signed as unverified by a failure transport' => [static fn (): Envelope => self::createSignAllFailureSerializer()->decode(self::signWith((new Serializer())->encode(new Envelope(new DummyMessage('hello'))), 'secret-key', false))->with(new ReceivedStamp('failed')), false];
+        yield 'created in process and received from a transport that trusts it' => [static fn (): Envelope => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('scheduler_default'), TrustStamp::trusted()]), true];
+        yield 'received from a transport that redispatches it without trusting it' => [static fn (): Envelope => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('scheduler_default'), new RedispatchStamp()]), false];
+        yield 'redispatched after a failed verification' => [static fn (): Envelope => new Envelope(new DummyMessage('hello'), [new ReceivedStamp('async'), TrustStamp::untrusted(), new RedispatchStamp()]), false];
     }
 
     #[DataProvider('provideEnvelopesVerifiedPerMessageTypeSignedAsUnverifiedUnlessTheSignatureCoveredTheHeaders')]
@@ -1181,8 +1181,8 @@ class SigningSerializerTest extends TestCase
 
     public static function provideEnvelopesVerifiedPerMessageTypeSignedAsUnverifiedUnlessTheSignatureCoveredTheHeaders(): iterable
     {
-        yield 'verified by a transport that signs per message type' => [static fn () => (new SigningSerializer(new Serializer(), 'secret-key', [DummyMessage::class]))->decode((new SigningSerializer(new Serializer(), 'secret-key', [DummyMessage::class]))->encode(new Envelope(new DummyMessage('hello'))))->with(new ReceivedStamp('async')), true];
-        yield 'received with a body-only signature' => [static fn () => (new SigningSerializer(new Serializer(), 'secret-key', [DummyMessage::class]))->decode(self::signBodyOnly((new Serializer())->encode(new Envelope(new DummyMessage('hello')))))->with(new ReceivedStamp('async')), false];
+        yield 'verified by a transport that signs per message type' => [static fn (): Envelope => (new SigningSerializer(new Serializer(), 'secret-key', [DummyMessage::class]))->decode((new SigningSerializer(new Serializer(), 'secret-key', [DummyMessage::class]))->encode(new Envelope(new DummyMessage('hello'))))->with(new ReceivedStamp('async')), true];
+        yield 'received with a body-only signature' => [static fn (): Envelope => (new SigningSerializer(new Serializer(), 'secret-key', [DummyMessage::class]))->decode(self::signBodyOnly((new Serializer())->encode(new Envelope(new DummyMessage('hello')))))->with(new ReceivedStamp('async')), false];
     }
 
     #[DataProvider('provideDecodeFailuresSignedAsUnverifiedUnlessTheirEnvelopeWasVerified')]
@@ -1252,7 +1252,7 @@ class SigningSerializerTest extends TestCase
     {
         foreach (['JSON' => new Serializer(), 'PHP' => new PhpSerializer()] as $format => $inner) {
             $encoded = $inner->encode(new Envelope(new DummyMessage('hello')));
-            $createSerializer = static fn () => new SigningSerializer($inner, 'secret-key', [DummyMessage::class]);
+            $createSerializer = static fn (): SigningSerializer => new SigningSerializer($inner, 'secret-key', [DummyMessage::class]);
 
             yield $format.', unsigned' => [$createSerializer, $encoded];
             yield $format.', signed as unverified' => [$createSerializer, self::signWith($encoded, 'secret-key', false)];

@@ -1689,7 +1689,7 @@ b'])]
 
     public function testCreateDoesNotWarnAboutQueryKeysNestedBeyondMaxInputNestingLevel()
     {
-        $request = $this->withDisplayErrorsOff(static fn () => Request::create('/?'.self::deeplyNestedKey().'=1&x=2'), $warnings);
+        $request = $this->withDisplayErrorsOff(static fn (): Request => Request::create('/?'.self::deeplyNestedKey().'=1&x=2'), $warnings);
 
         $this->assertSame([], $warnings);
         $this->assertSame(['x' => '2'], $request->query->all());
@@ -2087,7 +2087,7 @@ b'])]
     public function testHasPreviousSessionDoesNotCreateTheSessionWithoutCookies()
     {
         $request = new Request();
-        $request->setSessionFactory(static fn () => new Session(new MockArraySessionStorage()));
+        $request->setSessionFactory(static fn (): Session => new Session(new MockArraySessionStorage()));
 
         $this->assertFalse($request->hasPreviousSession());
         $this->assertFalse($request->hasSession(true));
@@ -2846,7 +2846,7 @@ b'])]
 
     public function testFactory()
     {
-        Request::setFactory(static fn (array $query = [], array $request = [], array $attributes = [], array $cookies = [], array $files = [], array $server = [], $content = null) => new NewRequest());
+        Request::setFactory(static fn (array $query = [], array $request = [], array $attributes = [], array $cookies = [], array $files = [], array $server = [], $content = null): NewRequest => new NewRequest());
 
         $this->assertEquals('foo', Request::create('/')->getFoo());
 
@@ -3761,7 +3761,7 @@ b'])]
     public function testPopulatingTrustedHostsIsDeprecated()
     {
         Request::setTrustedHosts(['^trusted\.com$']);
-        \Closure::bind(static fn () => self::$trustedHosts = ['untrusted.com'], null, Request::class)();
+        \Closure::bind(static fn (): array => self::$trustedHosts = ['untrusted.com'], null, Request::class)();
 
         $request = Request::create('/');
         $request->headers->set('host', 'trusted.com');

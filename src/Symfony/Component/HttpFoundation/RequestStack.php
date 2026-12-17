@@ -119,7 +119,7 @@ class RequestStack
     public function resetRequestFormats(): void
     {
         static $resetRequestFormats;
-        $resetRequestFormats ??= \Closure::bind(static fn () => self::$formats = null, null, Request::class);
+        $resetRequestFormats ??= \Closure::bind(static fn (): null => self::$formats = null, null, Request::class);
         $resetRequestFormats();
     }
 }

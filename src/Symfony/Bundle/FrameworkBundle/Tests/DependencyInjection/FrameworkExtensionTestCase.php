@@ -220,7 +220,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
                 return null;
             }
         };
-        (new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn () => null, [], new Request(), HttpKernelInterface::MAIN_REQUEST))->evaluate(new Expression('true'), $expressionLanguage);
+        (new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn (): null => null, [], new Request(), HttpKernelInterface::MAIN_REQUEST))->evaluate(new Expression('true'), $expressionLanguage);
 
         $this->assertSame($expressionLanguage->variables, $tags[0]['variables']);
         $this->assertArrayNotHasKey('variables', $tags[1]);
@@ -1201,7 +1201,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $nonExistingDirectories = array_filter(
             $options['scanned_directories'],
-            static fn ($directory) => !file_exists($directory)
+            static fn ($directory): bool => !file_exists($directory)
         );
 
         $this->assertNotEmpty($nonExistingDirectories, 'FrameworkBundle should pass non existing directories to Translator');

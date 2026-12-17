@@ -1797,7 +1797,7 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('-', $client->request('GET', 'http://example.com/')->getContent());
 
         // store the body with one item per byte, like before chunks were merged
-        $metadataKey = array_key_first(array_filter($items->getValues(), static fn ($value) => isset(($value['value'] ?? $value)['status_code'])));
+        $metadataKey = array_key_first(array_filter($items->getValues(), static fn ($value): bool => isset(($value['value'] ?? $value)['status_code'])));
         $metadata = $cache->getItem($metadataKey);
         $cache->saveDeferred($metadata->set(['next_chunk' => 'chunk0'] + $metadata->get()));
         $body = str_repeat('-', 20000);
@@ -2805,7 +2805,7 @@ class CachingHttpClientTest extends TestCase
     public static function provideDiscardedResponses(): iterable
     {
         yield 'canceled' => [static fn (ResponseInterface $response) => $response->cancel()];
-        yield 'destructed' => [static fn (ResponseInterface $response) => null];
+        yield 'destructed' => [static fn (ResponseInterface $response): null => null];
     }
 
     #[DataProvider('provideDiscardedResponsesWithoutContent')]
@@ -3256,7 +3256,7 @@ class CachingHttpClientTest extends TestCase
 
     public function testRelativeUrlsAreForwardedResolvedAgainstTheBaseUri()
     {
-        $mockClient = new MockHttpClient(static fn (string $method, string $url) => new MockResponse('fetched from '.$url, [
+        $mockClient = new MockHttpClient(static fn (string $method, string $url): MockResponse => new MockResponse('fetched from '.$url, [
             'response_headers' => ['Cache-Control' => 'max-age=300'],
         ]), 'https://a.example.com/');
 
@@ -3273,7 +3273,7 @@ class CachingHttpClientTest extends TestCase
 
     public function testRelativeUrlsArentResolvedAgainstABaseUriReplacedByBaseUrisForRetries()
     {
-        $mockClient = new MockHttpClient(static fn (string $method, string $url) => new MockResponse('fetched from '.$url));
+        $mockClient = new MockHttpClient(static fn (string $method, string $url): MockResponse => new MockResponse('fetched from '.$url));
         $client = new CachingHttpClient(new RetryableHttpClient($mockClient), $this->cacheAdapter, ['base_uri' => 'https://a.example.com/']);
         $client = $client->withOptions(['base_uri' => ['https://b.example.com/', 'https://c.example.com/']]);
 
@@ -3678,7 +3678,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('body', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
             new MockResponse('miss'),
         ]);
-        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache) => $cache->tag(['product-1', 'catalog'])]];
+        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache): CachePolicy => $cache->tag(['product-1', 'catalog'])]];
 
         $this->assertSame('body', $client->request('GET', 'http://example.com/p', $options)->getContent());
         $this->assertSame('body', $client->request('GET', 'http://example.com/p', $options)->getContent());
@@ -3694,7 +3694,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('body', ['response_headers' => ['Cache-Control' => 'max-age=300', 'X-Entity' => 'order-7']]),
             new MockResponse('miss'),
         ]);
-        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache, int $status, array $headers) => $cache->tag($headers['x-entity'] ?? [])]];
+        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache, int $status, array $headers): CachePolicy => $cache->tag($headers['x-entity'] ?? [])]];
 
         $this->assertSame('body', $client->request('GET', 'http://example.com/p', $options)->getContent());
 
@@ -3709,7 +3709,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('{"id":9}', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
             new MockResponse('miss'),
         ]);
-        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache) => $cache->tagFromBody(
+        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache): CachePolicy => $cache->tagFromBody(
             static fn (string $body): array => \is_array($data = json_decode($body, true)) ? ['item-'.$data['id']] : [],
         )]];
 
@@ -3730,7 +3730,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('miss'),
         ]);
         $client = new CachingHttpClient($mockClient, $adapter = new TagAwareAdapter($items, new ArrayAdapter()));
-        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache) => $cache->tagFromBody(static fn (string $body): array => ['length-'.\strlen($body)])]];
+        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache): CachePolicy => $cache->tagFromBody(static fn (string $body): array => ['length-'.\strlen($body)])]];
 
         $this->assertSame($body, $client->request('GET', 'http://example.com/one-chunk', $options)->getContent());
         $itemsCount = \count($items->getValues());
@@ -3762,7 +3762,7 @@ class CachingHttpClientTest extends TestCase
 
         $response = $client->request('GET', 'http://example.com/p', [
             'buffer' => false,
-            'extra' => ['cache_policy' => static fn (CachePolicy $cache) => $cache->tagFromBody(static fn (string $body): array => ['item-9'])],
+            'extra' => ['cache_policy' => static fn (CachePolicy $cache): CachePolicy => $cache->tagFromBody(static fn (string $body): array => ['item-9'])],
         ]);
         foreach ($client->stream($response) as $chunk) {
         }
@@ -3779,7 +3779,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('body', ['response_headers' => ['Cache-Control' => 'no-store']]),
             new MockResponse('miss'),
         ]);
-        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache) => $cache->expiresAfter(3600)]];
+        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache): CachePolicy => $cache->expiresAfter(3600)]];
 
         $this->assertSame('body', $client->request('GET', 'http://example.com/p', $options)->getContent());
         $this->assertSame('body', $client->request('GET', 'http://example.com/p', $options)->getContent(), 'the forced TTL stores a response the server marked as no-store');
@@ -3802,7 +3802,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('body', ['response_headers' => ['Cache-Control' => 'max-age=0']]),
             new MockResponse('miss'),
         ]);
-        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache) => $cache->expiresAfter(3600)]];
+        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache): CachePolicy => $cache->expiresAfter(3600)]];
 
         $this->assertSame('body', $client->request('GET', 'http://example.com/p', $options)->getContent());
         $this->assertSame('body', $client->request('GET', 'http://example.com/p', $options)->getContent(), 'max-age=0 would have revalidated, the forced TTL keeps it fresh');
@@ -3850,6 +3850,6 @@ class CachingHttpClientTest extends TestCase
 
     private static function getCachedChunkKeys(ArrayAdapter $items, string $content): array
     {
-        return array_keys(array_filter($items->getValues(), static fn ($value) => $content === (($value['value'] ?? $value)['content'] ?? null)));
+        return array_keys(array_filter($items->getValues(), static fn ($value): bool => $content === (($value['value'] ?? $value)['content'] ?? null)));
     }
 }

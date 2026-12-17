@@ -508,7 +508,7 @@ class AmpHttpClientTest extends HttpClientTestCase
             $this->markTestSkipped('This test is for amphp/http-client 5.');
         }
 
-        $client = new AmpHttpClient([], static fn () => new class {
+        $client = new AmpHttpClient([], static fn (): object => new class {
             public function request(Request $request, Cancellation $cancellation): Response
             {
                 if ('/' === $request->getUri()->getPath()) {
@@ -535,7 +535,7 @@ class AmpHttpClientTest extends HttpClientTestCase
             $this->markTestSkipped('This test is for amphp/http-client 5.');
         }
 
-        $client = new AmpHttpClient([], static fn () => new class {
+        $client = new AmpHttpClient([], static fn (): object => new class {
             public function request(Request $request, Cancellation $cancellation): Response
             {
                 if ('/' === $request->getUri()->getPath()) {
@@ -558,7 +558,7 @@ class AmpHttpClientTest extends HttpClientTestCase
             $this->markTestSkipped('This test is for amphp/http-client 5.');
         }
 
-        $client = new AmpHttpClient([], static fn () => new class {
+        $client = new AmpHttpClient([], static fn (): object => new class {
             public function request(Request $request, Cancellation $cancellation): Response
             {
                 if ('/' === $request->getUri()->getPath()) {
@@ -732,7 +732,7 @@ class AmpHttpClientTest extends HttpClientTestCase
 
     private function createClientReceivingPushes(string $pushedUrl, array $pushedHeaders): AmpHttpClient
     {
-        return new AmpHttpClient([], static fn () => new class($pushedUrl, $pushedHeaders) {
+        return new AmpHttpClient([], static fn (): object => new class($pushedUrl, $pushedHeaders) {
             public function __construct(
                 private string $pushedUrl,
                 private array $pushedHeaders,

@@ -19,7 +19,7 @@ class ArgumentResolverTest extends TestCase
 {
     public function testUnresolvableIntersectionTypeIsReported()
     {
-        $command = static fn (DummyInterfaceA&DummyInterfaceB $service) => 0;
+        $command = static fn (DummyInterfaceA&DummyInterfaceB $service): int => 0;
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage(\sprintf('its type "%s&%s" cannot be auto-resolved', DummyInterfaceA::class, DummyInterfaceB::class));
@@ -29,7 +29,7 @@ class ArgumentResolverTest extends TestCase
 
     public function testUnresolvableDnfTypeIsReported()
     {
-        $command = static fn ((DummyInterfaceA&DummyInterfaceB)|DummyClass $service) => 0;
+        $command = static fn ((DummyInterfaceA&DummyInterfaceB)|DummyClass $service): int => 0;
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage(\sprintf('its type "(%s&%s)|%s" cannot be auto-resolved', DummyInterfaceA::class, DummyInterfaceB::class, DummyClass::class));

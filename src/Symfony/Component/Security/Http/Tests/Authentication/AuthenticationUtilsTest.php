@@ -154,7 +154,7 @@ class AuthenticationUtilsTest extends TestCase
         ]]);
 
         $request = Request::create('/login', 'GET', [], [$storage->getName() => 'session-id']);
-        $request->setSessionFactory(static fn () => new Session($storage));
+        $request->setSessionFactory(static fn (): Session => new Session($storage));
 
         $requestStack = new RequestStack();
         $requestStack->push($request);

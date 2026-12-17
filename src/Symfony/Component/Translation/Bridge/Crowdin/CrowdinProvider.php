@@ -479,7 +479,7 @@ final class CrowdinProvider implements ProviderInterface
 
         $languageIds = [$projectInfo['sourceLanguageId'], ...$projectInfo['targetLanguageIds']];
         $languageIds = array_combine(
-            array_map(static fn (string $languageId) => str_replace('-', '_', $languageId), $languageIds),
+            array_map(static fn (string $languageId): string => str_replace('-', '_', $languageId), $languageIds),
             $languageIds,
         );
 

@@ -52,7 +52,7 @@ class CheckpointTest extends TestCase
         $this->assertTrue($checkpoint->acquire($now));
         $this->assertEquals($now, $checkpoint->time());
         $this->assertEquals(-1, $checkpoint->index());
-        $this->assertEquals([$now, -1, $now, $now, $now], $cache->get('cache', static fn () => []));
+        $this->assertEquals([$now, -1, $now, $now, $now], $cache->get('cache', static fn (): array => []));
     }
 
     public function testWithStateLoadStateOnAcquiring()
@@ -60,12 +60,12 @@ class CheckpointTest extends TestCase
         $checkpoint = new Checkpoint('cache', new NoLock(), $cache = new ArrayAdapter());
         $now = new \DateTimeImmutable('2020-02-20 20:20:20Z');
 
-        $cache->get('cache', static fn () => [$now, 0], \INF);
+        $cache->get('cache', static fn (): array => [$now, 0], \INF);
 
         $this->assertTrue($checkpoint->acquire($startedAt = $now->modify('1 min')));
         $this->assertEquals($now, $checkpoint->time());
         $this->assertEquals(0, $checkpoint->index());
-        $this->assertEquals([$now, 0, $startedAt, $now, $startedAt], $cache->get('cache', static fn () => []));
+        $this->assertEquals([$now, 0, $startedAt, $now, $startedAt], $cache->get('cache', static fn (): array => []));
     }
 
     public function testWithLockInitStateOnFirstAcquiring()
@@ -117,7 +117,7 @@ class CheckpointTest extends TestCase
         $this->assertSame($now, $checkpoint->time());
         $this->assertSame(3, $checkpoint->index());
         $this->assertSame($startedAt, $checkpoint->from());
-        $this->assertEquals([$now, 3, $startedAt, $now, $startedAt], $cache->get('cache', static fn () => []));
+        $this->assertEquals([$now, 3, $startedAt, $now, $startedAt], $cache->get('cache', static fn (): array => []));
     }
 
     public function testWithLockSave()
@@ -145,7 +145,7 @@ class CheckpointTest extends TestCase
 
         $this->assertSame($now, $checkpoint->time());
         $this->assertSame(3, $checkpoint->index());
-        $this->assertEquals([$now, 3, $startTime, $now, $startTime], $cache->get('dummy', static fn () => []));
+        $this->assertEquals([$now, 3, $startTime, $now, $startTime], $cache->get('dummy', static fn (): array => []));
     }
 
     public function testWithCacheFullCycle()
@@ -153,7 +153,7 @@ class CheckpointTest extends TestCase
         $checkpoint = new Checkpoint('cache', new NoLock(), $cache = new ArrayAdapter());
         $now = new \DateTimeImmutable('2020-02-20 20:20:20Z');
 
-        $cache->get('cache', static fn () => [$now->modify('-1 min'), 3], \INF);
+        $cache->get('cache', static fn (): array => [$now->modify('-1 min'), 3], \INF);
 
         $acquired = $checkpoint->acquire($now);
         $lastTime = $checkpoint->time();
@@ -166,7 +166,7 @@ class CheckpointTest extends TestCase
         $this->assertSame(3, $lastIndex);
         $this->assertEquals($now, $checkpoint->time());
         $this->assertSame(0, $checkpoint->index());
-        $this->assertEquals([$now, 0, $now, $now, $now], $cache->get('cache', static fn () => []));
+        $this->assertEquals([$now, 0, $now, $now, $now], $cache->get('cache', static fn (): array => []));
     }
 
     public function testWithLockResetStateAfterLockedAcquiring()
@@ -268,7 +268,7 @@ class CheckpointTest extends TestCase
         $this->assertEquals($savedTime, $checkpoint->time());
         $this->assertSame(3, $checkpoint->index());
         $this->assertEquals($startTime, $checkpoint->from());
-        $this->assertEquals([$savedTime, 3, $startTime, $savedTime, $startTime], $cache->get('cache', static fn () => []));
+        $this->assertEquals([$savedTime, 3, $startTime, $savedTime, $startTime], $cache->get('cache', static fn (): array => []));
     }
 
     public function testWithLockAndCacheResetStateWhenCacheIsClearedAfterLockedAcquiring()
@@ -437,7 +437,7 @@ class CheckpointTest extends TestCase
         $cache = new ArrayAdapter();
         $time = new \DateTimeImmutable('2026-06-01 09:30:00', new \DateTimeZone('America/New_York'));
         $from = new \DateTimeImmutable('2026-05-01 10:00:00', new \DateTimeZone('Europe/Paris'));
-        $cache->get('cache', static fn () => [$time, 3, $from], \INF);
+        $cache->get('cache', static fn (): array => [$time, 3, $from], \INF);
 
         $checkpoint = new Checkpoint('cache', new NoLock(), $cache);
         $this->assertTrue($checkpoint->acquire(new \DateTimeImmutable('2026-06-01 13:31:00Z')));
@@ -447,7 +447,7 @@ class CheckpointTest extends TestCase
 
         // older versions read only the first three elements
         $checkpoint->save(new \DateTimeImmutable('2026-06-01 10:30:00', new \DateTimeZone('America/New_York')), 0);
-        [$savedTime, $savedIndex, $savedFrom] = $cache->get('cache', static fn () => []);
+        [$savedTime, $savedIndex, $savedFrom] = $cache->get('cache', static fn (): array => []);
         $this->assertSame('2026-06-01 10:30:00 America/New_York', $savedTime->format('Y-m-d H:i:s e'));
         $this->assertSame(0, $savedIndex);
         $this->assertSame('2026-05-01 10:00:00 Europe/Paris', $savedFrom->format('Y-m-d H:i:s e'));

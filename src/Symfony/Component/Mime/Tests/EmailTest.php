@@ -19,6 +19,7 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Exception\LogicException;
 use Symfony\Component\Mime\Group;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\Part\File;
 use Symfony\Component\Mime\Part\Multipart\AlternativePart;
@@ -640,7 +641,7 @@ class EmailTest extends TestCase
         $htmlPart = array_shift($parts);
         $this->assertCount($expectedImages, $parts);
 
-        $contentIds = array_map(static fn (DataPart $part) => $part->getContentId(), $parts);
+        $contentIds = array_map(static fn (DataPart $part): string => $part->getContentId(), $parts);
         $this->assertSame($expectedImages, preg_match_all('/cid:([^"\s>]++)/', $htmlPart->getBody(), $matches));
         foreach ($matches[1] as $contentId) {
             $this->assertContains($contentId, $contentIds, \sprintf('"cid:%s" does not reference any related part.', $contentId));
@@ -771,8 +772,8 @@ class EmailTest extends TestCase
         $e = new Email();
         $e->addPart(new DataPart(new File($name)));
         $e->addPart((new DataPart(new File($name)))->asInline());
-        $this->assertEquals([$att->bodyToString(), $inline->bodyToString()], array_map(static fn (DataPart $a) => $a->bodyToString(), $e->getAttachments()));
-        $this->assertEquals([$att->getPreparedHeaders(), $inline->getPreparedHeaders()], array_map(static fn (DataPart $a) => $a->getPreparedHeaders(), $e->getAttachments()));
+        $this->assertEquals([$att->bodyToString(), $inline->bodyToString()], array_map(static fn (DataPart $a): string => $a->bodyToString(), $e->getAttachments()));
+        $this->assertEquals([$att->getPreparedHeaders(), $inline->getPreparedHeaders()], array_map(static fn (DataPart $a): Headers => $a->getPreparedHeaders(), $e->getAttachments()));
     }
 
     public function testSerialize()

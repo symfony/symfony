@@ -144,7 +144,7 @@ class TranslationLintCommand extends Command
         $this->io->table(
             ['Locale', 'Domains', 'Valid?'],
             array_map(
-                static fn (string $locale, array $domains) => [
+                static fn (string $locale, array $domains): array => [
                     OutputFormatter::escape($locale),
                     implode(', ', array_map(OutputFormatter::escape(...), $domains)),
                     !\array_key_exists($locale, $errors) ? '<info>Yes</>' : '<error>No</>',

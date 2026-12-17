@@ -84,7 +84,7 @@ class EventDispatcherDebugCommand extends Command
 
         if ($input->getOption('dispatchers')) {
             if ($this->dispatchers instanceof ServiceProviderInterface) {
-                $io->table(['Event Dispatcher'], array_map(static fn ($name) => [$name], array_keys($this->dispatchers->getProvidedServices())));
+                $io->table(['Event Dispatcher'], array_map(static fn ($name): array => [$name], array_keys($this->dispatchers->getProvidedServices())));
             }
 
             return 0;

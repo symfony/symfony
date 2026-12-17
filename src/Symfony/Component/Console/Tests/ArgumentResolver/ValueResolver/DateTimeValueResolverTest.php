@@ -64,7 +64,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('created-at'),
         ]));
 
-        $function = static fn (string $createdAt) => null;
+        $function = static fn (string $createdAt): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -82,7 +82,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('created-at'),
         ]));
 
-        $function = static fn (\DateTimeImmutable $createdAt) => null;
+        $function = static fn (\DateTimeImmutable $createdAt): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -105,7 +105,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('created-at'),
         ]));
 
-        $function = static fn (\DateTimeImmutable $createdAt) => null;
+        $function = static fn (\DateTimeImmutable $createdAt): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -160,7 +160,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('created-at'),
         ]));
 
-        $function = static fn (?\DateTimeImmutable $createdAt) => null;
+        $function = static fn (?\DateTimeImmutable $createdAt): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -266,7 +266,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('created-at'),
         ]));
 
-        $function = static fn (FooDateTime $createdAt) => null;
+        $function = static fn (FooDateTime $createdAt): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -288,7 +288,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('created-at'),
         ]));
 
-        $function = static fn (\DateTimeImmutable $createdAt) => null;
+        $function = static fn (\DateTimeImmutable $createdAt): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -365,7 +365,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('from'),
         ]));
 
-        $function = static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since) => null;
+        $function = static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since): null => null;
         $member = new ReflectionMember((new \ReflectionFunction($function))->getParameters()[0]);
 
         $results = $resolver->resolve('since', $input, $member);
@@ -381,7 +381,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputOption('from', null, InputOption::VALUE_REQUIRED),
         ]));
 
-        $function = static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null) => null;
+        $function = static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null): null => null;
         $member = new ReflectionMember((new \ReflectionFunction($function))->getParameters()[0]);
 
         $results = $resolver->resolve('since', $input, $member);
@@ -398,10 +398,10 @@ class DateTimeValueResolverTest extends TestCase
             new InputOption('from', null, InputOption::VALUE_REQUIRED),
         ]));
 
-        $optionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
-        $mapOptionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(option: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
-        $argumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
-        $mapArgumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(argument: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $optionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
+        $mapOptionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(option: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
+        $argumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
+        $mapArgumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(argument: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
 
         $this->assertSame('2024-01-15', $resolver->resolve('since', $input, $optionAttr)[0]?->format('Y-m-d'));
         $this->assertSame('2024-01-15', $resolver->resolve('since', $input, $mapOptionAttr)[0]?->format('Y-m-d'));
@@ -420,10 +420,10 @@ class DateTimeValueResolverTest extends TestCase
             new InputArgument('from'),
         ]));
 
-        $mapArgumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(argument: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
-        $argumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
-        $mapOptionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(option: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
-        $optionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $mapArgumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(argument: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
+        $argumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
+        $mapOptionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(option: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
+        $optionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null): null => null))->getParameters()[0]);
 
         $this->assertSame([null], $resolver->resolve('since', $optionOnlyInput, $mapArgumentAttr));
         $this->assertSame([null], $resolver->resolve('since', $optionOnlyInput, $argumentAttr));
@@ -450,7 +450,7 @@ class DateTimeValueResolverTest extends TestCase
 
         $results = $resolver->resolve('dates', $input, $member);
 
-        $this->assertSame(['2016-09-08', '2016-09-09'], array_map(static fn (\DateTimeImmutable $date) => $date->format('Y-m-d'), $results));
+        $this->assertSame(['2016-09-08', '2016-09-09'], array_map(static fn (\DateTimeImmutable $date): string => $date->format('Y-m-d'), $results));
     }
 
     public function testEmptyVariadic()
@@ -502,7 +502,7 @@ class DateTimeValueResolverTest extends TestCase
             $parameter = $reflection->getParameters()[0];
             $member = new ReflectionMember($parameter);
         } else {
-            $function = static fn (\DateTimeImmutable $createdAt) => null;
+            $function = static fn (\DateTimeImmutable $createdAt): null => null;
             $reflection = new \ReflectionFunction($function);
             $parameter = $reflection->getParameters()[0];
             $member = new ReflectionMember($parameter);
@@ -563,7 +563,7 @@ class DateTimeValueResolverTest extends TestCase
             new InputOption('since', null, InputOption::VALUE_REQUIRED),
         ]));
 
-        $function = static fn (\DateTimeImmutable $since) => null;
+        $function = static fn (\DateTimeImmutable $since): null => null;
         $member = new ReflectionMember((new \ReflectionFunction($function))->getParameters()[0]);
 
         $results = $resolver->resolve('since', $input, $member);

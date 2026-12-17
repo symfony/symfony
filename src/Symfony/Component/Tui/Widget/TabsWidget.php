@@ -107,7 +107,7 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
     {
         $id = $widget->getId();
         if (null === $id) {
-            $existingIds = array_map(static fn (TabItem $tab) => $tab->getId(), $this->tabs);
+            $existingIds = array_map(static fn (TabItem $tab): string => $tab->getId(), $this->tabs);
             $n = \count($this->tabs);
             while (\in_array($id = 'tab_'.$n, $existingIds, true)) {
                 ++$n;

@@ -90,7 +90,7 @@ class IsGrantedAttributeListener implements EventSubscriberInterface
         $subject = null;
 
         if ($subjectRef = $attribute->subject) {
-            if ($this->mapRequestPayload && array_any(\is_array($subjectRef) ? $subjectRef : [$subjectRef], fn ($ref) => $this->readsUnmappedArguments($ref, $event))) {
+            if ($this->mapRequestPayload && array_any(\is_array($subjectRef) ? $subjectRef : [$subjectRef], fn ($ref): bool => $this->readsUnmappedArguments($ref, $event))) {
                 ($this->mapRequestPayload)($event);
             }
 

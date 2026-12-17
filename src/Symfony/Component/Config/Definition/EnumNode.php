@@ -85,7 +85,7 @@ class EnumNode extends ScalarNode
 
             $values = array_column($this->enumFqcn::cases(), 'value');
 
-            return implode($separator, array_map(static fn ($value) => json_encode($value, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE), $values));
+            return implode($separator, array_map(static fn ($value): string|false => json_encode($value, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE), $values));
         }
 
         return implode($separator, array_unique(array_map(static function ($value) use ($trim) {

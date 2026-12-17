@@ -785,7 +785,7 @@ class ArgvInputTest extends TestCase
             InputOption $option,
             array $input,
             array $expected,
-        ) => [
+        ): array => [
             new InputDefinition([$option]),
             new ArgvInput(['appName', ...$input]),
             null,
@@ -885,7 +885,7 @@ class ArgvInputTest extends TestCase
         $createEscapeOptionTokenScenario = static fn (
             string $optionValue,
             ?string $expected,
-        ) => [
+        ): array => [
             new InputDefinition([
                 new InputOption(
                     'opt',

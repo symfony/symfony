@@ -92,7 +92,7 @@ class ContainerBuilderTest extends TestCase
             'getServiceConditionals' => ContainerInterface::IGNORE_ON_INVALID_REFERENCE,
             'getInitializedConditionals' => ContainerInterface::IGNORE_ON_UNINITIALIZED_REFERENCE,
         ] as $method => $behavior) {
-            $reference = static fn (string $id) => new Reference($id, $behavior);
+            $reference = static fn (string $id): Reference => new Reference($id, $behavior);
 
             yield $method.' empty' => [$method, [], []];
             yield $method.' scalar' => [$method, 'ignored', []];
@@ -1669,7 +1669,7 @@ class ContainerBuilderTest extends TestCase
 
         $matchingResources = array_filter(
             $container->getResources(),
-            static fn (ResourceInterface $resource) => 'reflection.BarClass' === (string) $resource
+            static fn (ResourceInterface $resource): bool => 'reflection.BarClass' === (string) $resource
         );
 
         $this->assertNotEmpty($matchingResources);

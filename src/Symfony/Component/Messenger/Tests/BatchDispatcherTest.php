@@ -140,8 +140,8 @@ class BatchDispatcherTest extends TestCase
         $envelopes = (new BatchDispatcher($bus))->dispatch([new DummyMessage('a')]);
 
         $this->assertSame('batch-a', $sender->envelopes[0]->last(TransportMessageIdStamp::class)?->getId());
-        $this->assertSame(['batch', 'one'], array_map(static fn (SentStamp $stamp) => $stamp->getSenderAlias(), $sender->envelopes[0]->all(SentStamp::class)));
-        $this->assertSame(['batch-a', 'one-a'], array_map(static fn (TransportMessageIdStamp $stamp) => $stamp->getId(), $envelopes[0]->all(TransportMessageIdStamp::class)));
+        $this->assertSame(['batch', 'one'], array_map(static fn (SentStamp $stamp): ?string => $stamp->getSenderAlias(), $sender->envelopes[0]->all(SentStamp::class)));
+        $this->assertSame(['batch-a', 'one-a'], array_map(static fn (TransportMessageIdStamp $stamp): mixed => $stamp->getId(), $envelopes[0]->all(TransportMessageIdStamp::class)));
     }
 
     public function testMessageSentToTransportsEventIsDispatchedOnceTheMessageIsSent()
@@ -381,7 +381,7 @@ class BatchDispatcherTestBatchSender implements BatchSenderInterface
             throw $this->exception;
         }
 
-        $sent = array_map(static fn (Envelope $envelope) => $envelope->with(new TransportMessageIdStamp('batch-'.$envelope->getMessage()->getMessage())), array_diff_key($envelopes, $this->failures));
+        $sent = array_map(static fn (Envelope $envelope): Envelope => $envelope->with(new TransportMessageIdStamp('batch-'.$envelope->getMessage()->getMessage())), array_diff_key($envelopes, $this->failures));
 
         if ($failures = array_intersect_key($this->failures, $envelopes)) {
             throw new BatchSendFailedException($sent, $failures);

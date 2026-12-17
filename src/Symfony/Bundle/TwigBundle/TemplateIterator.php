@@ -69,7 +69,7 @@ class TemplateIterator implements \IteratorAggregate
              * The bundle's own templates are also registered with the "!" prefix namespace - this matches
              * @see \Symfony\Bundle\TwigBundle\DependencyInjection\TwigExtension::load()
              */
-            $templates[] = array_map(static fn (string $template) => '@!'.substr($template, 1), $bundleTemplates);
+            $templates[] = array_map(static fn (string $template): string => '@!'.substr($template, 1), $bundleTemplates);
         }
 
         foreach ($this->paths as $dir => $namespace) {

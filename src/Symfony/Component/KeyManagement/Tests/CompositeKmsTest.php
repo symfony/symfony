@@ -488,7 +488,7 @@ class CompositeKmsTest extends TestCase
         $known = random_bytes(32);
         $kms = new CompositeKms(self::locator(['aws' => self::minting($known), 'azure' => new UnreachableKms()]), ['aws' => null, 'azure' => 'backup']);
 
-        $trace = self::traceOf(static fn () => $kms->generateDataKey('app'));
+        $trace = self::traceOf(static fn (): DataKey => $kms->generateDataKey('app'));
 
         self::assertRedacted($known, $trace);
     }

@@ -51,7 +51,7 @@ class WorkflowDumpCommandTest extends TestCase
         $dispatcher->addListener('workflow.wf.transition.t1', static function () {}, 0);
 
         $workflow = new Workflow($definition, null, $dispatcher, 'wf');
-        $locator = new ServiceLocator(['wf' => static fn () => $workflow]);
+        $locator = new ServiceLocator(['wf' => static fn (): Workflow => $workflow]);
 
         $command = new WorkflowDumpCommand($locator, $dispatcher);
         $tester = new CommandTester($command);
@@ -66,7 +66,7 @@ class WorkflowDumpCommandTest extends TestCase
         $transition = new Transition('t1', 'a', 'b');
         $definition = new Definition(['a', 'b'], [$transition]);
         $workflow = new Workflow($definition, null, null, 'wf');
-        $locator = new ServiceLocator(['wf' => static fn () => $workflow]);
+        $locator = new ServiceLocator(['wf' => static fn (): Workflow => $workflow]);
 
         $command = new WorkflowDumpCommand($locator);
         $tester = new CommandTester($command);
@@ -82,7 +82,7 @@ class WorkflowDumpCommandTest extends TestCase
         $transition = new Transition('t1', 'a', 'b');
         $definition = new Definition(['a', 'b'], [$transition]);
         $workflow = new Workflow($definition, null, null, 'wf');
-        $locator = new ServiceLocator(['wf' => static fn () => $workflow]);
+        $locator = new ServiceLocator(['wf' => static fn (): Workflow => $workflow]);
 
         // No dispatcher injected; without --with-listeners the command still runs.
         $command = new WorkflowDumpCommand($locator);

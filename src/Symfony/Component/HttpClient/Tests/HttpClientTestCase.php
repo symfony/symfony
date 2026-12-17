@@ -1553,7 +1553,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
             $client = $this->getHttpClient(__FUNCTION__);
 
             $response = $client->request('HEAD', 'http://localhost:'.self::port().'/head', [
-                'body' => static fn () => '',
+                'body' => static fn (): string => '',
             ]);
             $headers = $response->getHeaders();
         } finally {

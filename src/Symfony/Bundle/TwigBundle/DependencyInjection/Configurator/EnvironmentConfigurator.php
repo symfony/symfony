@@ -14,6 +14,8 @@ namespace Symfony\Bundle\TwigBundle\DependencyInjection\Configurator;
 use Symfony\Bridge\Twig\UndefinedCallableHandler;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
+use Twig\TwigFilter;
+use Twig\TwigFunction;
 
 /**
  * Twig environment configurator.
@@ -43,7 +45,7 @@ class EnvironmentConfigurator
         $environment->getExtension(CoreExtension::class)->setNumberFormat($this->decimals, $this->decimalPoint, $this->thousandsSeparator);
 
         // wrap UndefinedCallableHandler in closures for lazy-autoloading
-        $environment->registerUndefinedFilterCallback(static fn ($name) => UndefinedCallableHandler::onUndefinedFilter($name));
-        $environment->registerUndefinedFunctionCallback(static fn ($name) => UndefinedCallableHandler::onUndefinedFunction($name));
+        $environment->registerUndefinedFilterCallback(static fn ($name): TwigFilter|false => UndefinedCallableHandler::onUndefinedFilter($name));
+        $environment->registerUndefinedFunctionCallback(static fn ($name): TwigFunction|false => UndefinedCallableHandler::onUndefinedFunction($name));
     }
 }

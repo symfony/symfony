@@ -500,7 +500,7 @@ class CookieJarTest extends TestCase
         $cookieJar->updateFromSetCookie(['ip=value; Domain=127.0.0.1', 'ipsuffix=value; Domain=0.0.1'], 'http://127.0.0.1/');
         $cookieJar->updateFromSetCookie(['mappedsuffix=value; Domain=0.1]'], 'http://[::ffff:127.0.0.1]/');
 
-        $this->assertSame(['parent', 'self', 'ip'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->all()));
+        $this->assertSame(['parent', 'self', 'ip'], array_map(static fn (Cookie $cookie): string => $cookie->getName(), $cookieJar->all()));
         $this->assertSame([], $cookieJar->allValues('http://bank.example/'));
     }
 
@@ -516,7 +516,7 @@ class CookieJarTest extends TestCase
         $cookieJar->updateFromSetCookie(['parent=value; Domain=localhost'], 'http://app.localhost/');
         $cookieJar->updateFromSetCookie(['self=value; Domain=localhost'], 'http://localhost/');
 
-        $this->assertSame(['site', 'self'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->all()));
+        $this->assertSame(['site', 'self'], array_map(static fn (Cookie $cookie): string => $cookie->getName(), $cookieJar->all()));
         $this->assertSame([], $cookieJar->allValues('https://bank.com/'));
         $this->assertSame([], $cookieJar->allValues('https://bank.com./'));
         $this->assertTrue($cookieJar->get('self', '/', 'localhost')->isHostOnly());

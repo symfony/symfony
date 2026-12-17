@@ -44,7 +44,7 @@ class CacheTraitTest extends TestCase
         $cache->expects($this->once())
             ->method('save');
 
-        $callback = static fn (CacheItemInterface $item) => 'computed data';
+        $callback = static fn (CacheItemInterface $item): string => 'computed data';
 
         $cache->get('key', $callback);
     }
@@ -100,7 +100,7 @@ class CacheTraitTest extends TestCase
         $cache->expects($this->once())
             ->method('save');
 
-        $callback = static fn (CacheItemInterface $item) => 'computed data';
+        $callback = static fn (CacheItemInterface $item): string => 'computed data';
 
         $cache->get('key', $callback, \INF);
     }
@@ -136,7 +136,7 @@ class CacheTraitTest extends TestCase
         $cache->get('key', function () {
             $this->fail('This code should never be reached');
         }, 0.0);
-        $cache->get('key', static fn () => 'computed data', \PHP_FLOAT_MAX);
+        $cache->get('key', static fn (): string => 'computed data', \PHP_FLOAT_MAX);
     }
 
     public function testMetadataReportsFailedSaves()
@@ -157,10 +157,10 @@ class CacheTraitTest extends TestCase
             ->method('save')
             ->willReturn(false, true);
 
-        $cache->get('key', static fn () => 'computed data', null, $metadata);
+        $cache->get('key', static fn (): string => 'computed data', null, $metadata);
         $this->assertTrue($metadata[ItemInterface::METADATA_SAVE_FAILED]);
 
-        $cache->get('key', static fn () => 'computed data', null, $metadata);
+        $cache->get('key', static fn (): string => 'computed data', null, $metadata);
         $this->assertArrayNotHasKey(ItemInterface::METADATA_SAVE_FAILED, $metadata);
     }
 
@@ -168,7 +168,7 @@ class CacheTraitTest extends TestCase
     {
         $cache = new TestPool();
 
-        $callback = static fn (CacheItemInterface $item) => 'computed data';
+        $callback = static fn (CacheItemInterface $item): string => 'computed data';
 
         $this->expectException(\InvalidArgumentException::class);
         $cache->get('key', $callback, -2);

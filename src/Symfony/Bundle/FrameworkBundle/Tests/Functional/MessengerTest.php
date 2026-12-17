@@ -44,7 +44,7 @@ class MessengerTest extends AbstractWebTestCase
         $this->assertQueuedMessageCount(2, 'async');
         $this->assertQueuedMessageCount(1, 'async', FooMessage::class);
         $this->assertQueuedMessageCount(0, 'async', SecondMessage::class);
-        $this->assertSame([$foo, $bar], array_map(static fn (Envelope $envelope) => $envelope->getMessage(), $this->getQueuedMessages('async')));
+        $this->assertSame([$foo, $bar], array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $this->getQueuedMessages('async')));
         $this->assertSame([], RecordingMessageHandler::$handled);
 
         $this->assertSame(2, $this->consumeQueuedMessages('async'));

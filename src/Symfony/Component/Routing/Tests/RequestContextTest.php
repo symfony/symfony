@@ -301,7 +301,7 @@ class RequestContextTest extends TestCase
         $context = self::createFullContext();
 
         try {
-            $context->runWith(static fn () => throw new \RuntimeException('Something went wrong.'), host: 'acme.example.com');
+            $context->runWith(static fn (): never => throw new \RuntimeException('Something went wrong.'), host: 'acme.example.com');
             $this->fail('The exception should have bubbled up.');
         } catch (\RuntimeException $e) {
             $this->assertSame('Something went wrong.', $e->getMessage());

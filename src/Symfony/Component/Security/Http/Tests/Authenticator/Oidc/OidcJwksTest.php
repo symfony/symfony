@@ -264,7 +264,7 @@ class OidcJwksTest extends TestCase
         $httpClient = new MockHttpClient(new JsonMockResponse(['keys' => [['kid' => 'sig-key', 'kty' => 'EC', 'use' => 'sig']]]));
         $cache = new ArrayAdapter();
 
-        $keys = $cache->get('jwks', static fn (ItemInterface $item) => OidcJwks::fetchKeys($httpClient, 'https://provider.example.com/jwks', $item));
+        $keys = $cache->get('jwks', static fn (ItemInterface $item): array => OidcJwks::fetchKeys($httpClient, 'https://provider.example.com/jwks', $item));
 
         $this->assertSame([['kid' => 'sig-key', 'kty' => 'EC', 'use' => 'sig']], $keys);
     }

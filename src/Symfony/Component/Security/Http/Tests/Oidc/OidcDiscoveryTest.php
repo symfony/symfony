@@ -283,7 +283,7 @@ class OidcDiscoveryTest extends TestCase
     {
         // the firewall configuration cannot check a "provider_uri" coming from an
         // environment variable, so the resolved value is checked here instead
-        $httpClient = new MockHttpClient(static fn () => throw new \LogicException('The provider must not be contacted.'));
+        $httpClient = new MockHttpClient(static fn (): never => throw new \LogicException('The provider must not be contacted.'));
 
         $discovery = new OidcDiscovery($httpClient, new ArrayAdapter(), 'http://provider.example.com/.well-known/openid-configuration', 'http://provider.example.com');
 

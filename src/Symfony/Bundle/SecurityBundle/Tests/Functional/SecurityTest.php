@@ -267,7 +267,7 @@ class SecurityTest extends AbstractWebTestCase
 
         // the error page fails too, so the exception leaves the kernel before kernel.finish_request
         $runner->callable = static function () use ($runner) {
-            $runner->callable = static fn () => throw new \RuntimeException('Failing request.');
+            $runner->callable = static fn (): never => throw new \RuntimeException('Failing request.');
 
             throw new \RuntimeException('Failing request.');
         };
@@ -279,7 +279,7 @@ class SecurityTest extends AbstractWebTestCase
         }
 
         // /login is behind no firewall
-        $runner->callable = static fn () => throw new AccessDeniedException();
+        $runner->callable = static fn (): never => throw new AccessDeniedException();
         $client->request('GET', '/login');
 
         $this->assertSame(403, $client->getResponse()->getStatusCode());

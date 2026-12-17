@@ -274,7 +274,7 @@ class EnvelopeEncrypterTest extends TestCase
             substr_replace($envelope->ciphertext, $envelope->ciphertext[-1] ^ "\x01", -1, 1),
         );
 
-        $trace = self::traceOf(fn () => $this->encrypter->decrypt($tampered));
+        $trace = self::traceOf(fn (): string => $this->encrypter->decrypt($tampered));
 
         self::assertRedacted($dataKey, $trace);
     }

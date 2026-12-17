@@ -46,7 +46,7 @@ class QtFileDumper extends FileDumper
         }
 
         // Like Qt, write control characters as <byte value="xN"/> because XML 1.0 does not allow them
-        return preg_replace_callback('/[\x01-\x08\x0B\x0C\x0E-\x1F]/', static fn ($m) => \sprintf('<byte value="x%x"/>', \ord($m[0])), $dom->saveXML());
+        return preg_replace_callback('/[\x01-\x08\x0B\x0C\x0E-\x1F]/', static fn ($m): string => \sprintf('<byte value="x%x"/>', \ord($m[0])), $dom->saveXML());
     }
 
     protected function getExtension(): string

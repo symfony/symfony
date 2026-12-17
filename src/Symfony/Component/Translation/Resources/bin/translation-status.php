@@ -88,9 +88,9 @@ foreach ($config['original_files'] as $originalFilePath) {
     $translationFilePaths = findTranslationFiles($originalFilePath, $config['locale_to_analyze']);
     $translationStatus = calculateTranslationStatus($originalFilePath, $translationFilePaths);
 
-    $totalMissingTranslations += array_sum(array_map(static fn ($translation) => count($translation['missingKeys']), array_values($translationStatus)));
-    $totalTranslationMismatches += array_sum(array_map(static fn ($translation) => count($translation['mismatches']), array_values($translationStatus)));
-    $totalMixedAlphabetWords += array_sum(array_map(static fn ($translation) => count($translation['mixedAlphabetWords']), array_values($translationStatus)));
+    $totalMissingTranslations += array_sum(array_map(static fn ($translation): int => count($translation['missingKeys']), array_values($translationStatus)));
+    $totalTranslationMismatches += array_sum(array_map(static fn ($translation): int => count($translation['mismatches']), array_values($translationStatus)));
+    $totalMixedAlphabetWords += array_sum(array_map(static fn ($translation): int => count($translation['mixedAlphabetWords']), array_values($translationStatus)));
 
     printTranslationStatus($originalFilePath, $translationStatus, $config['verbose_output'], $config['include_completed_languages']);
 }

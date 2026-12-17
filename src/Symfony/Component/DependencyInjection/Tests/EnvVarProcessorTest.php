@@ -385,10 +385,10 @@ class EnvVarProcessorTest extends TestCase
 
         $this->assertSame('hello', $result);
 
-        $result = $processor->getEnv('base64', 'foo', static fn ($name) => '/+0=');
+        $result = $processor->getEnv('base64', 'foo', static fn ($name): string => '/+0=');
         $this->assertSame("\xFF\xED", $result);
 
-        $result = $processor->getEnv('base64', 'foo', static fn ($name) => '_-0=');
+        $result = $processor->getEnv('base64', 'foo', static fn ($name): string => '_-0=');
         $this->assertSame("\xFF\xED", $result);
     }
 
@@ -624,7 +624,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Resolved value of "foo" did not result in a string or int value.');
 
-        $processor->getEnv('enum', StringBackedEnum::class.':foo', static fn () => null);
+        $processor->getEnv('enum', StringBackedEnum::class.':foo', static fn (): null => null);
     }
 
     public function testGetEnvEnumInvalidArg()
@@ -634,7 +634,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('"bogus" is not a "BackedEnum".');
 
-        $processor->getEnv('enum', 'bogus:foo', static fn () => '');
+        $processor->getEnv('enum', 'bogus:foo', static fn (): string => '');
     }
 
     public function testGetEnvEnumInvalidBackedValue()
@@ -644,7 +644,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Enum value "bogus" is not backed by "'.StringBackedEnum::class.'".');
 
-        $processor->getEnv('enum', StringBackedEnum::class.':foo', static fn () => 'bogus');
+        $processor->getEnv('enum', StringBackedEnum::class.':foo', static fn (): string => 'bogus');
     }
 
     #[DataProvider('provideInvalidIntBackedEnumValues')]
@@ -655,7 +655,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(\sprintf('Enum value "%s" is not backed by "%s".', $value, IntBackedEnum::class));
 
-        $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn () => $value);
+        $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn (): string => $value);
     }
 
     public static function provideInvalidIntBackedEnumValues(): iterable
@@ -685,7 +685,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $this->assertSame(IntBackedEnum::Nine, $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn () => $value));
+        $this->assertSame(IntBackedEnum::Nine, $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn (): string => $value));
     }
 
     #[DataProvider('validNullables')]
@@ -716,7 +716,7 @@ class EnvVarProcessorTest extends TestCase
         $container = new Container();
         $container->setParameter('fallback', 'bar');
         $processor = new EnvVarProcessor($container);
-        $container->set('container.env_var_processors_locator', new ServiceLocator(['string' => static fn () => $processor, 'default' => static fn () => $processor]));
+        $container->set('container.env_var_processors_locator', new ServiceLocator(['string' => static fn (): EnvVarProcessor => $processor, 'default' => static fn (): EnvVarProcessor => $processor]));
 
         $result = $processor->getEnv('default', 'fallback:DEFAULT_UNDEFINED', function () {
             $this->fail('Should not be called');
@@ -734,9 +734,9 @@ class EnvVarProcessorTest extends TestCase
         }
         $processor = new EnvVarProcessor($container, new \ArrayIterator($loaders));
         $stringProcessor = $otherProcessor ? new EnvVarProcessor($container) : $processor;
-        $container->set('container.env_var_processors_locator', new ServiceLocator(['string' => static fn () => $stringProcessor, 'default' => static fn () => $processor]));
+        $container->set('container.env_var_processors_locator', new ServiceLocator(['string' => static fn () => $stringProcessor, 'default' => static fn (): EnvVarProcessor => $processor]));
         if ($loaded) {
-            $this->assertSame('foo', $processor->getEnv('', 'DEFAULT_UNDEFINED', static fn () => null));
+            $this->assertSame('foo', $processor->getEnv('', 'DEFAULT_UNDEFINED', static fn (): null => null));
         }
 
         $result = $processor->getEnv('default', ':DEFAULT_UNDEFINED', function ($name) {
@@ -797,7 +797,7 @@ class EnvVarProcessorTest extends TestCase
 
         $processor = new EnvVarProcessor($container);
 
-        $result = $processor->getEnv('resolve', 'foo', static fn () => '%bar%');
+        $result = $processor->getEnv('resolve', 'foo', static fn (): string => '%bar%');
 
         $this->assertSame($processed, $result);
     }
@@ -817,7 +817,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $result = $processor->getEnv('resolve', 'foo', static fn () => '%%');
+        $result = $processor->getEnv('resolve', 'foo', static fn (): string => '%%');
 
         $this->assertSame('%', $result);
     }
@@ -834,7 +834,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Parameter "bar" found when resolving env var "foo" must be scalar');
 
-        $processor->getEnv('resolve', 'foo', static fn () => '%bar%');
+        $processor->getEnv('resolve', 'foo', static fn (): string => '%bar%');
     }
 
     public static function notScalarResolve()
@@ -897,7 +897,7 @@ class EnvVarProcessorTest extends TestCase
 
         $this->assertSame(
             ['bar', 'foo'],
-            (new EnvVarProcessor(new Container()))->getEnv('shuffle', '', static fn () => ['foo', 'bar']),
+            (new EnvVarProcessor(new Container()))->getEnv('shuffle', '', static fn (): array => ['foo', 'bar']),
         );
     }
 
@@ -905,7 +905,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Env var "foo" cannot be shuffled, expected array, got "string".');
-        (new EnvVarProcessor(new Container()))->getEnv('shuffle', 'foo', static fn () => 'bar');
+        (new EnvVarProcessor(new Container()))->getEnv('shuffle', 'foo', static fn (): string => 'bar');
     }
 
     public static function validCsv()
@@ -1192,7 +1192,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $this->assertSame($expected, $processor->getEnv($prefix, 'default::FOO', static fn () => $processor->getEnv('default', ':FOO', static fn () => null)));
+        $this->assertSame($expected, $processor->getEnv($prefix, 'default::FOO', static fn (): mixed => $processor->getEnv('default', ':FOO', static fn (): null => null)));
     }
 
     public function testGetEnvWithEmptyStringPrefixCastsToString()
@@ -1218,7 +1218,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $result = $processor->getEnv('urlencode', 'URLENCODETEST', static fn () => 'foo: Data123!@-_ + bar: Not the same content as Data123!@-_ +');
+        $result = $processor->getEnv('urlencode', 'URLENCODETEST', static fn (): string => 'foo: Data123!@-_ + bar: Not the same content as Data123!@-_ +');
 
         $this->assertSame('foo%3A%20Data123%21%40-_%20%2B%20bar%3A%20Not%20the%20same%20content%20as%20Data123%21%40-_%20%2B', $result);
     }
@@ -1227,9 +1227,9 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $this->assertSame('the-secret', $processor->getEnv('not_empty', 'FOO', static fn () => 'the-secret'));
-        $this->assertSame('0', $processor->getEnv('not_empty', 'FOO', static fn () => '0'));
-        $this->assertSame('123', $processor->getEnv('not_empty', 'FOO', static fn () => 123));
+        $this->assertSame('the-secret', $processor->getEnv('not_empty', 'FOO', static fn (): string => 'the-secret'));
+        $this->assertSame('0', $processor->getEnv('not_empty', 'FOO', static fn (): string => '0'));
+        $this->assertSame('123', $processor->getEnv('not_empty', 'FOO', static fn (): int => 123));
     }
 
     #[DataProvider('provideEmptyValues')]
@@ -1256,7 +1256,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Non-scalar env var "FOO" cannot be cast to "not_empty".');
 
-        $processor->getEnv('not_empty', 'FOO', static fn () => ['foo']);
+        $processor->getEnv('not_empty', 'FOO', static fn (): array => ['foo']);
     }
 
     public function testGetEnvNotEmptyReadsTheLoadersWhenTheEnvVarIsEmpty()
@@ -1275,7 +1275,7 @@ class EnvVarProcessorTest extends TestCase
         $processor = new EnvVarProcessor(new Container(), new RewindableGenerator($loaders, 1));
 
         try {
-            $this->assertSame('from-the-vault', $processor->getEnv('not_empty', 'NOT_EMPTY_ENV_LOADER', static fn ($name) => $processor->getEnv('', $name, static function () {})));
+            $this->assertSame('from-the-vault', $processor->getEnv('not_empty', 'NOT_EMPTY_ENV_LOADER', static fn ($name): mixed => $processor->getEnv('', $name, static function () {})));
         } finally {
             unset($_ENV['NOT_EMPTY_ENV_LOADER']);
         }
@@ -1283,11 +1283,11 @@ class EnvVarProcessorTest extends TestCase
 
     public static function provideGetEnvDefined(): iterable
     {
-        yield 'Defined' => [true, static fn () => 'foo'];
-        yield 'Falsy but defined' => [true, static fn () => '0'];
-        yield 'Empty string' => [false, static fn () => ''];
-        yield 'Null' => [false, static fn () => null];
-        yield 'Env var not defined' => [false, static fn () => throw new EnvNotFoundException()];
+        yield 'Defined' => [true, static fn (): string => 'foo'];
+        yield 'Falsy but defined' => [true, static fn (): string => '0'];
+        yield 'Empty string' => [false, static fn (): string => ''];
+        yield 'Null' => [false, static fn (): null => null];
+        yield 'Env var not defined' => [false, static fn (): never => throw new EnvNotFoundException()];
     }
 
     #[DataProvider('provideQueryStringScenarios')]

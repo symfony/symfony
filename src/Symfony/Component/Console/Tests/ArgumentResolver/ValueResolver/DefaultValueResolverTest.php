@@ -23,7 +23,7 @@ class DefaultValueResolverTest extends TestCase
         $resolver = new DefaultValueResolver();
         $input = new ArrayInput([]);
 
-        $function = static fn (string $name = 'default') => null;
+        $function = static fn (string $name = 'default'): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -38,7 +38,7 @@ class DefaultValueResolverTest extends TestCase
         $resolver = new DefaultValueResolver();
         $input = new ArrayInput([]);
 
-        $function = static fn (?string $name) => null;
+        $function = static fn (?string $name): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -53,7 +53,7 @@ class DefaultValueResolverTest extends TestCase
         $resolver = new DefaultValueResolver();
         $input = new ArrayInput([]);
 
-        $function = static fn (string ...$names) => null;
+        $function = static fn (string ...$names): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -68,7 +68,7 @@ class DefaultValueResolverTest extends TestCase
         $resolver = new DefaultValueResolver();
         $input = new ArrayInput([]);
 
-        $function = static fn (string $name) => null;
+        $function = static fn (string $name): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);

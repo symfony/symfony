@@ -319,7 +319,7 @@ final class SigningSerializer implements SerializerInterface
             return false;
         }
 
-        return array_any($this->signingKeys, fn ($key) => hash_equals(($bodyOnly ? '' : self::SIGNATURE_MARKER).hash_hmac($this->algorithm, $payload, $this->getSigningKey($key, $bodyOnly)), $sign));
+        return array_any($this->signingKeys, fn ($key): bool => hash_equals(($bodyOnly ? '' : self::SIGNATURE_MARKER).hash_hmac($this->algorithm, $payload, $this->getSigningKey($key, $bodyOnly)), $sign));
     }
 
     private function getSigningKey(#[\SensitiveParameter] string $key, bool $bodyOnly): string

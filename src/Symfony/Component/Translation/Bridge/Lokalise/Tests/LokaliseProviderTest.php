@@ -894,7 +894,7 @@ class LokaliseProviderTest extends ProviderTestCase
         $expectedDomains = $domains ?: ['messages', 'validators'];
         // Lokalise returns language codes with a "-" separator
         $expectedLanguages = $locales ?: ['en', 'pt-BR'];
-        $expectedLocales = array_map(static fn (string $language) => str_replace('-', '_', $language), $expectedLanguages);
+        $expectedLocales = array_map(static fn (string $language): string => str_replace('-', '_', $language), $expectedLanguages);
 
         $response = function (string $method, string $url, array $options = []) use ($domains, $locales, $expectedDomains, $expectedLanguages): ResponseInterface {
             $this->assertSame('https://api.lokalise.com/api2/projects/PROJECT_ID/files/export', $url);
@@ -902,7 +902,7 @@ class LokaliseProviderTest extends ProviderTestCase
             // an empty filter is no filter at all for Lokalise
             $body = json_decode($options['body'], true);
             $this->assertSame($locales, $body['filter_langs']);
-            $this->assertSame(array_map(static fn (string $domain) => $domain.'.xliff', $domains), $body['filter_filenames']);
+            $this->assertSame(array_map(static fn (string $domain): string => $domain.'.xliff', $domains), $body['filter_filenames']);
 
             $files = [];
             foreach ($expectedLanguages as $language) {
@@ -935,7 +935,7 @@ class LokaliseProviderTest extends ProviderTestCase
 
         $translatorBag = $provider->read($domains, $locales);
 
-        $this->assertSame($expectedLocales, array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()));
+        $this->assertSame($expectedLocales, array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()));
         foreach ($expectedLocales as $locale) {
             $this->assertEqualsCanonicalizing($expectedDomains, $translatorBag->getCatalogue($locale)->getDomains());
             $this->assertSame(['a' => $expectedDomains[0].'_'.$locale.'_a'], $translatorBag->getCatalogue($locale)->all($expectedDomains[0]));

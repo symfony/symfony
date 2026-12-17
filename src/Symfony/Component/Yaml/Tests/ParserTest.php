@@ -4250,7 +4250,7 @@ class ParserTest extends TestCase
 
     public function testParseAcceptsLargeCollectionAliasedOnce()
     {
-        $items = implode(', ', array_map(static fn ($i) => "item$i", range(1, 500)));
+        $items = implode(', ', array_map(static fn ($i): string => "item$i", range(1, 500)));
         $yaml = <<<YAML
             defaults: &defaults [$items]
             a: *defaults
@@ -4328,7 +4328,7 @@ class ParserTest extends TestCase
 
     public function testParseAcceptsLargeCollectionAliasedManyTimes()
     {
-        $items = implode(', ', array_map(static fn ($i) => "item$i", range(1, 500)));
+        $items = implode(', ', array_map(static fn ($i): string => "item$i", range(1, 500)));
         $yaml = "defaults: &defaults [$items]\n";
 
         for ($i = 0; $i < Parser::DEFAULT_MAX_ALIASES_FOR_COLLECTIONS; ++$i) {

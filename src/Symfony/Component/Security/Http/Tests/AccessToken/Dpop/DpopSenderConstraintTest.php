@@ -552,7 +552,7 @@ class DpopSenderConstraintTest extends TestCase
             'alg' => 'ES256',
             'jwk' => $this->publicKey($key),
             ...$header,
-        ], static fn ($value) => null !== $value);
+        ], static fn ($value): bool => null !== $value);
 
         return (new CompactSerializer())->serialize(
             (new JWSBuilder(new AlgorithmManager([new ES256(), new RS256()])))
@@ -588,7 +588,7 @@ class DpopSenderConstraintTest extends TestCase
             'iat' => $this->clock->now()->getTimestamp(),
             'ath' => $this->hashOf(self::ACCESS_TOKEN),
             ...$claims,
-        ], static fn ($value) => null !== $value);
+        ], static fn ($value): bool => null !== $value);
     }
 
     /**

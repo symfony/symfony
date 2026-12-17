@@ -274,7 +274,7 @@ class ControllerAttributesListenerTest extends TestCase
             $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), $createController(), new Request(), HttpKernelInterface::MAIN_REQUEST);
             $listener->beforeController($event, KernelEvents::CONTROLLER, new EventDispatcher());
 
-            $this->assertSame(['class', 'method'], array_map(static fn (Counted $attribute) => $attribute->value, $event->getAttributes('*')));
+            $this->assertSame(['class', 'method'], array_map(static fn (Counted $attribute): string => $attribute->value, $event->getAttributes('*')));
         }
 
         $this->assertSame(2, Counted::$instances);
@@ -282,8 +282,8 @@ class ControllerAttributesListenerTest extends TestCase
 
     public static function provideControllers(): iterable
     {
-        yield 'method' => [static fn () => [new CountedAttributeController(), 'action']];
-        yield 'invokable' => [static fn () => new CountedAttributeController()];
+        yield 'method' => [static fn (): array => [new CountedAttributeController(), 'action']];
+        yield 'invokable' => [static fn (): CountedAttributeController => new CountedAttributeController()];
         yield 'first-class callable' => [static fn () => (new CountedAttributeController())->action(...)];
     }
 
@@ -295,7 +295,7 @@ class ControllerAttributesListenerTest extends TestCase
             $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), [new CountedAttributeController(), 'action'], new Request(), HttpKernelInterface::MAIN_REQUEST);
             $listener->beforeController($event, KernelEvents::CONTROLLER, new EventDispatcher());
 
-            $this->assertSame(['class', 'method'], array_map(static fn (Counted $attribute) => $attribute->value, $event->getAttributes('*')));
+            $this->assertSame(['class', 'method'], array_map(static fn (Counted $attribute): string => $attribute->value, $event->getAttributes('*')));
         }
 
         $this->assertSame(2, Counted::$instances);
@@ -329,7 +329,7 @@ class ControllerAttributesListenerTest extends TestCase
         $listener = $this->createListener([]);
         $attributes = [];
 
-        foreach ([#[Bar('a')] static fn () => null, #[Bar('b')] static fn () => null] as $closure) {
+        foreach ([#[Bar('a')] static fn (): null => null, #[Bar('b')] static fn (): null => null] as $closure) {
             foreach ([$closure, [$closure, '__invoke']] as $controller) {
                 $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), $controller, new Request(), HttpKernelInterface::MAIN_REQUEST);
                 $listener->beforeController($event, KernelEvents::CONTROLLER, new EventDispatcher());
@@ -353,7 +353,7 @@ class ControllerAttributesListenerTest extends TestCase
 
         $listener = $this->createListener();
 
-        $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), static fn () => null, new Request(), HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), static fn (): null => null, new Request(), HttpKernelInterface::MAIN_REQUEST);
         $event->setController([new ControllerAttributesController(), 'buzAction'], [new Qux()]);
         $listener->beforeController($event, KernelEvents::CONTROLLER, $dispatcher);
 
@@ -370,7 +370,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureOfARecoverableAttributeIsPassedToTheControllerParameterTypedToReceiveIt()
     {
         $failure = new \DomainException();
-        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (\RangeException|\DomainException|null $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (\RangeException|\DomainException|null $exception = null): null => null);
 
         $this->createGuardListener()->beforeController($event, KernelEvents::CONTROLLER_ARGUMENTS, $this->createFailingDispatcher(KernelEvents::CONTROLLER_ARGUMENTS, $failure));
 
@@ -380,7 +380,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFirstRecoverableExceptionOfTheChainIsPassed()
     {
         $previous = new \DomainException();
-        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\DomainException $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\DomainException $exception = null): null => null);
 
         $this->createGuardListener()->beforeController($event, KernelEvents::CONTROLLER_ARGUMENTS, $this->createFailingDispatcher(KernelEvents::CONTROLLER_ARGUMENTS, new \RuntimeException('', 0, $previous)));
 
@@ -390,7 +390,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureIsThrownWhenTheParameterTypeIsBroaderThanTheRecoverableExceptions()
     {
         $failure = new \DomainException();
-        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\Exception $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\Exception $exception = null): null => null);
 
         $this->expectExceptionObject($failure);
 
@@ -400,7 +400,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureBeforeTheArgumentsAreResolvedIsThrownWhenTheParameterTypeIsBroaderThanTheRecoverableExceptions()
     {
         $failure = new \DomainException();
-        $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), #[RecoverableGuard] static fn (?\Exception $exception = null) => null, new Request(), HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), #[RecoverableGuard] static fn (?\Exception $exception = null): null => null, new Request(), HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectExceptionObject($failure);
 
@@ -410,7 +410,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureIsThrownWhenNoParameterIsTypedToReceiveIt()
     {
         $failure = new \DomainException();
-        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\RangeException $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\RangeException $exception = null): null => null);
 
         $this->expectExceptionObject($failure);
 
@@ -420,7 +420,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testAttributeExtendingARecoverableOneIsRecoverable()
     {
         $failure = new \DomainException();
-        $event = $this->createGuardedArgumentsEvent(#[ChildRecoverableGuard] static fn (?\DomainException $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[ChildRecoverableGuard] static fn (?\DomainException $exception = null): null => null);
 
         $this->createGuardListener()->beforeController($event, KernelEvents::CONTROLLER_ARGUMENTS, $this->createFailingDispatcher(KernelEvents::CONTROLLER_ARGUMENTS, $failure));
 
@@ -430,7 +430,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureOfANonRecoverableAttributeIsThrown()
     {
         $failure = new \DomainException();
-        $event = $this->createGuardedArgumentsEvent(#[Guard] static fn (?\DomainException $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[Guard] static fn (?\DomainException $exception = null): null => null);
 
         $this->expectExceptionObject($failure);
 
@@ -440,7 +440,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureNotDeclaredAsRecoverableIsThrown()
     {
         $failure = new \RuntimeException();
-        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\Throwable $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard] static fn (?\Throwable $exception = null): null => null);
 
         $this->expectExceptionObject($failure);
 
@@ -450,7 +450,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureIsThrownOnceTheParameterReceivedAnotherOne()
     {
         $second = new \DomainException();
-        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard, RecoverableGuard] static fn (?\DomainException $exception = null) => null);
+        $event = $this->createGuardedArgumentsEvent(#[RecoverableGuard, RecoverableGuard] static fn (?\DomainException $exception = null): null => null);
 
         $this->expectExceptionObject($second);
 
@@ -460,7 +460,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureBeforeTheArgumentsAreResolvedIsPassedOnceTheyAre()
     {
         $failure = new \DomainException();
-        $controller = #[RecoverableGuard] static fn (?\DomainException $exception = null) => null;
+        $controller = #[RecoverableGuard] static fn (?\DomainException $exception = null): null => null;
         $kernel = $this->createStub(HttpKernelInterface::class);
         $request = new Request();
         $listener = $this->createGuardListener();
@@ -476,7 +476,7 @@ class ControllerAttributesListenerTest extends TestCase
     public function testFailureBeforeTheArgumentsAreResolvedIsThrownWhenNoParameterIsTypedToReceiveIt()
     {
         $failure = new \DomainException();
-        $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), #[RecoverableGuard] static fn (?\RangeException $exception = null) => null, new Request(), HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerEvent($this->createStub(HttpKernelInterface::class), #[RecoverableGuard] static fn (?\RangeException $exception = null): null => null, new Request(), HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectExceptionObject($failure);
 

@@ -212,7 +212,7 @@ class MessageBusTest extends TestCase
     public function testItThrowsTheExceptionOfTheFailingHandler()
     {
         $exception = new \DomainException('Not found.');
-        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static fn () => throw $exception]]))], [], true);
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static fn (): never => throw $exception]]))], [], true);
 
         try {
             $bus->dispatch(new DummyMessage('Hello'));
@@ -225,8 +225,8 @@ class MessageBusTest extends TestCase
     public function testANestedDispatchThrowsTheExceptionOfTheInnerHandler()
     {
         $exception = new \DomainException('Not found.');
-        $innerBus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyCommand::class => [static fn () => throw $exception]]))], [], true);
-        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static fn () => $innerBus->dispatch(new DummyCommand())]]))], [], true);
+        $innerBus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyCommand::class => [static fn (): never => throw $exception]]))], [], true);
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static fn (): Envelope => $innerBus->dispatch(new DummyCommand())]]))], [], true);
 
         try {
             $bus->dispatch(new DummyMessage('Hello'));
@@ -239,7 +239,7 @@ class MessageBusTest extends TestCase
     #[DataProvider('provideFailuresThatKeepHandlerFailedException')]
     public function testHandlerFailedExceptionIsKept(bool $unwrapExceptions, array $handlerNames, array $stamps)
     {
-        $handlers = array_map(static fn ($name) => new HandlerDescriptor(static fn () => throw new \DomainException('Not found.'), ['alias' => $name]), $handlerNames);
+        $handlers = array_map(static fn ($name): HandlerDescriptor => new HandlerDescriptor(static fn (): never => throw new \DomainException('Not found.'), ['alias' => $name]), $handlerNames);
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => $handlers]))], [], $unwrapExceptions);
 
         $this->expectException(HandlerFailedException::class);

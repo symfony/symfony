@@ -198,7 +198,7 @@ class ApplicationTest extends TestCase
         $container = new ContainerBuilder();
         $container->register('console.command_loader', FactoryCommandLoader::class)
             ->setPublic(true)
-            ->setArguments([['test:cmd' => static fn () => new Command('test:cmd')]]);
+            ->setArguments([['test:cmd' => static fn (): Command => new Command('test:cmd')]]);
         $container->compile();
 
         $application = new Application('foo', 'bar', $container);
@@ -221,8 +221,8 @@ class ApplicationTest extends TestCase
         $fooCommand = new \FooCommand();
 
         $container = $this->createStub(ContainerInterface::class);
-        $container->method('has')->willReturnCallback(static fn (string $id) => \in_array($id, ['console.command.ids', 'my.command']));
-        $container->method('get')->willReturnCallback(static fn (string $id) => match ($id) {
+        $container->method('has')->willReturnCallback(static fn (string $id): bool => \in_array($id, ['console.command.ids', 'my.command']));
+        $container->method('get')->willReturnCallback(static fn (string $id): array|\FooCommand => match ($id) {
             'console.command.ids' => ['my.command'],
             'my.command' => $fooCommand,
         });
@@ -236,8 +236,8 @@ class ApplicationTest extends TestCase
         $fooCommand = new \FooCommand();
 
         $container = $this->createStub(ContainerInterface::class);
-        $container->method('has')->willReturnCallback(static fn (string $id) => \in_array($id, ['console.command.ids', 'console.lazy_command.ids', 'my.command']));
-        $container->method('get')->willReturnCallback(static fn (string $id) => match ($id) {
+        $container->method('has')->willReturnCallback(static fn (string $id): bool => \in_array($id, ['console.command.ids', 'console.lazy_command.ids', 'my.command']));
+        $container->method('get')->willReturnCallback(static fn (string $id): array|\FooCommand => match ($id) {
             'console.command.ids' => ['my.command'],
             'console.lazy_command.ids' => ['my.command' => true],
             'my.command' => $fooCommand,
@@ -281,7 +281,7 @@ class ApplicationTest extends TestCase
         $this->assertCount(1, $commands, '->all() takes a namespace as its first argument');
 
         $application->setCommandLoader(new FactoryCommandLoader([
-            'foo:bar1' => static fn () => new \Foo1Command(),
+            'foo:bar1' => static fn (): \Foo1Command => new \Foo1Command(),
         ]));
         $commands = $application->all('foo');
         $this->assertCount(2, $commands, '->all() takes a namespace as its first argument');
@@ -423,7 +423,7 @@ class ApplicationTest extends TestCase
         $this->assertEquals($foo, $application->get('afoobar'), '->get() returns a command by alias');
 
         $application->setCommandLoader(new FactoryCommandLoader([
-            'foo:bar1' => static fn () => new \Foo1Command(),
+            'foo:bar1' => static fn (): \Foo1Command => new \Foo1Command(),
         ]));
 
         $this->assertTrue($application->has('afoobar'), '->has() returns true if an instance is registered for an alias even with command loader');
@@ -600,7 +600,7 @@ class ApplicationTest extends TestCase
     {
         $application = new Application();
         $application->setCommandLoader(new FactoryCommandLoader([
-            'foo:bar' => $f = static fn () => new \FooCommand(),
+            'foo:bar' => $f = static fn (): \FooCommand => new \FooCommand(),
         ]));
 
         $this->assertInstanceOf(\FooCommand::class, $application->find('foo:bar'), '->find() returns a command if its name exists');
@@ -876,7 +876,7 @@ class ApplicationTest extends TestCase
 
         $application = new Application();
         $application->setCommandLoader(new FactoryCommandLoader([
-            'foo3' => static fn () => $fooCommand,
+            'foo3' => static fn (): \FooCommand => $fooCommand,
         ]));
         $application->addCommand($fooCommand);
 
@@ -1029,7 +1029,7 @@ class ApplicationTest extends TestCase
         $application = new Application();
         $application->setAutoExit(false);
         $application->setCatchExceptions($catchExceptions);
-        $application->addCommand((new Command('boom'))->setCode(static fn () => throw new \Error('This is an error.')));
+        $application->addCommand((new Command('boom'))->setCode(static fn (): never => throw new \Error('This is an error.')));
 
         putenv('COLUMNS=120');
         $tester = new ApplicationTester($application);
@@ -2139,7 +2139,7 @@ class ApplicationTest extends TestCase
     public function testGetDisabledLazyCommand()
     {
         $application = new Application();
-        $application->setCommandLoader(new FactoryCommandLoader(['disabled' => static fn () => new DisabledCommand()]));
+        $application->setCommandLoader(new FactoryCommandLoader(['disabled' => static fn (): DisabledCommand => new DisabledCommand()]));
 
         $this->expectException(CommandNotFoundException::class);
 
@@ -2149,14 +2149,14 @@ class ApplicationTest extends TestCase
     public function testHasReturnsFalseForDisabledLazyCommand()
     {
         $application = new Application();
-        $application->setCommandLoader(new FactoryCommandLoader(['disabled' => static fn () => new DisabledCommand()]));
+        $application->setCommandLoader(new FactoryCommandLoader(['disabled' => static fn (): DisabledCommand => new DisabledCommand()]));
         $this->assertFalse($application->has('disabled'));
     }
 
     public function testAllExcludesDisabledLazyCommand()
     {
         $application = new Application();
-        $application->setCommandLoader(new FactoryCommandLoader(['disabled' => static fn () => new DisabledCommand()]));
+        $application->setCommandLoader(new FactoryCommandLoader(['disabled' => static fn (): DisabledCommand => new DisabledCommand()]));
         $this->assertArrayNotHasKey('disabled', $application->all());
     }
 
@@ -2265,7 +2265,7 @@ class ApplicationTest extends TestCase
     {
         $app = new Application();
         $loader = new FactoryCommandLoader([
-            'test' => static fn () => new Command('test-command'),
+            'test' => static fn (): Command => new Command('test-command'),
         ]);
 
         $app->setCommandLoader($loader);
@@ -3409,7 +3409,7 @@ class ApplicationTest extends TestCase
         if ($dispatcher) {
             $application->setDispatcher($dispatcher);
         }
-        $application->addCommand(new LazyCommand($command->getName(), [], '', false, static fn () => $command, true));
+        $application->addCommand(new LazyCommand($command->getName(), [], '', false, static fn (): Command => $command, true));
 
         return $application;
     }

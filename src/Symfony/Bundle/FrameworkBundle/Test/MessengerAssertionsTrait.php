@@ -47,7 +47,7 @@ trait MessengerAssertionsTrait
                 throw new \InvalidArgumentException(\sprintf('The message class "%s" given to assertQueuedMessageCount() does not exist.', $messageClass));
             }
 
-            $envelopes = array_filter($envelopes, static fn (Envelope $envelope) => $envelope->getMessage() instanceof $messageClass);
+            $envelopes = array_filter($envelopes, static fn (Envelope $envelope): bool => $envelope->getMessage() instanceof $messageClass);
         }
 
         self::assertCount($count, $envelopes, $message ?: \sprintf('Failed asserting that the "%s" transport has %d queued message(s)%s.', $transport, $count, null === $messageClass ? '' : ' of class "'.$messageClass.'"'));

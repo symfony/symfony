@@ -240,7 +240,7 @@ class XliffLintCommand extends Command
      */
     private function getDirectoryIterator(string $directory): iterable
     {
-        $default = static fn ($directory) => new \RecursiveIteratorIterator(
+        $default = static fn ($directory): \RecursiveIteratorIterator => new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS),
             \RecursiveIteratorIterator::LEAVES_ONLY
         );
@@ -254,7 +254,7 @@ class XliffLintCommand extends Command
 
     private function isReadable(string $fileOrDirectory): bool
     {
-        $default = static fn ($fileOrDirectory) => is_readable($fileOrDirectory);
+        $default = static fn ($fileOrDirectory): bool => is_readable($fileOrDirectory);
 
         if (null !== $this->isReadableProvider) {
             return ($this->isReadableProvider)($fileOrDirectory, $default);

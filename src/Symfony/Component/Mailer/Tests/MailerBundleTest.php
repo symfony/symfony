@@ -72,12 +72,12 @@ class MailerBundleTest extends TestCase
         $container->get('test.mailer')->send(new Email()->from('from@example.org')->to('to@example.org')->subject('Hello')->text('World'));
 
         $events = $container->get('test.message_logger')->getEvents()->getEvents();
-        $sent = array_filter($events, static fn (MessageEvent $event) => !$event->isQueued());
+        $sent = array_filter($events, static fn (MessageEvent $event): bool => !$event->isQueued());
         $this->assertCount(1, $sent);
 
         $envelope = current($sent)->getEnvelope();
         $this->assertSame('sender@example.org', $envelope->getSender()->getAddress());
-        $this->assertSame(['redirected@example.org'], array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients()));
+        $this->assertSame(['redirected@example.org'], array_map(static fn (Address $address): string => $address->getAddress(), $envelope->getRecipients()));
     }
 
     #[TestWith(['%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', null, ['to@example.org']])]
@@ -112,9 +112,9 @@ class MailerBundleTest extends TestCase
             $container->get('test.mailer')->send(new Email()->from('from@example.org')->to('to@example.org')->subject('Hello')->text('World'));
 
             $events = $container->get('test.message_logger')->getEvents()->getEvents();
-            $sent = array_filter($events, static fn (MessageEvent $event) => !$event->isQueued());
+            $sent = array_filter($events, static fn (MessageEvent $event): bool => !$event->isQueued());
             $this->assertCount(1, $sent);
-            $this->assertSame($expected, array_map(static fn (Address $address) => $address->getAddress(), current($sent)->getEnvelope()->getRecipients()));
+            $this->assertSame($expected, array_map(static fn (Address $address): string => $address->getAddress(), current($sent)->getEnvelope()->getRecipients()));
         } finally {
             $kernel->shutdown();
             if (null === $previous) {

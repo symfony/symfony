@@ -43,7 +43,7 @@ class InteropSerializerTest extends TestCase
 
         $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello'), [new BusNameStamp('command.bus')]));
 
-        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name) => str_starts_with($name, 'X-Message-Stamp-')));
+        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name): bool => str_starts_with($name, 'X-Message-Stamp-')));
         $this->assertEquals(new Envelope(new DummyMessage('Hello')), $serializer->decode($encoded)->withoutAll(SerializedMessageStamp::class));
     }
 
@@ -75,7 +75,7 @@ class InteropSerializerTest extends TestCase
             'X-Message-Stamp-'.ErrorDetailsStamp::class,
             'X-Message-Stamp-'.SentToFailureTransportStamp::class,
             'X-Message-Stamp-'.RedeliveryStamp::class,
-        ], array_values(array_filter(array_keys($encoded['headers']), static fn ($name) => str_starts_with($name, 'X-Message-Stamp-'))));
+        ], array_values(array_filter(array_keys($encoded['headers']), static fn ($name): bool => str_starts_with($name, 'X-Message-Stamp-'))));
 
         $envelope = $serializer->decode($encoded);
 
@@ -128,7 +128,7 @@ class InteropSerializerTest extends TestCase
 
         $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello'), [new ReceivedStamp('outbox'), new BusNameStamp('command.bus')]));
 
-        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name) => str_starts_with($name, 'X-Message-Stamp-')));
+        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name): bool => str_starts_with($name, 'X-Message-Stamp-')));
     }
 
     public function testDecodeIgnoresUnknownStamps()
@@ -183,7 +183,7 @@ class InteropSerializerTest extends TestCase
 
     public function testDecodeFailsWithAClearMessageWhenTheGivenClosureCannotTellTheMessageType()
     {
-        $serializer = new InteropSerializer(Serializer::create(), static fn () => null);
+        $serializer = new InteropSerializer(Serializer::create(), static fn (): null => null);
 
         $failure = $serializer->decode(['body' => '{"message":"Hello"}', 'headers' => []])->getMessage();
 
@@ -198,7 +198,7 @@ class InteropSerializerTest extends TestCase
 
     public function testTheTypeHeaderWinsOverTheGivenMessageType()
     {
-        $serializer = new InteropSerializer(Serializer::create(), static fn () => throw new \LogicException('The type header must be used.'));
+        $serializer = new InteropSerializer(Serializer::create(), static fn (): never => throw new \LogicException('The type header must be used.'));
         $encodedEnvelope = ['body' => '{"message":"Hello"}', 'headers' => ['type' => DummyMessage::class]];
 
         $this->assertEquals(new DummyMessage('Hello'), $serializer->decode($encodedEnvelope)->getMessage());
@@ -217,7 +217,7 @@ class InteropSerializerTest extends TestCase
         $this->assertNull($serializer->getMessageType(['body' => '{"other":"Hello"}']));
         $this->assertNull($serializer->getMessageType(['body' => ['"message"']]));
 
-        $serializer = new InteropSerializer(Serializer::create(), static fn () => throw new \LogicException('The type header must be used.'));
+        $serializer = new InteropSerializer(Serializer::create(), static fn (): never => throw new \LogicException('The type header must be used.'));
         $this->assertSame(DummyMessage::class, $serializer->getMessageType(['body' => '{"message":"Hello"}', 'headers' => ['type' => DummyMessage::class]]));
     }
 
@@ -297,7 +297,7 @@ class InteropSerializerTest extends TestCase
     {
         yield 'invalid body' => [new InteropSerializer(Serializer::create()), ['body' => '{"message":', 'headers' => ['type' => DummyMessage::class, 'message_id' => 'message-id']]];
         yield 'no type header' => [new InteropSerializer(Serializer::create()), ['body' => '{"message":"Hello"}', 'headers' => ['message_id' => 'message-id']]];
-        yield 'unknown type' => [new InteropSerializer(Serializer::create(), static fn () => null), ['body' => '{"message":"Hello"}', 'headers' => ['message_id' => 'message-id']]];
+        yield 'unknown type' => [new InteropSerializer(Serializer::create(), static fn (): null => null), ['body' => '{"message":"Hello"}', 'headers' => ['message_id' => 'message-id']]];
     }
 
     public function testMappersDoNotSeeNonSendableStamps()

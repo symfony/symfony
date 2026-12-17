@@ -698,7 +698,7 @@ class Finder implements \IteratorAggregate, \Countable
         } else {
             $iterator = new \AppendIterator();
             foreach ($this->dirs as $dir) {
-                $iterator->append(new \IteratorIterator(new LazyIterator(fn () => $this->searchInDirectory($dir))));
+                $iterator->append(new \IteratorIterator(new LazyIterator(fn (): \Iterator => $this->searchInDirectory($dir))));
             }
 
             foreach ($this->iterators as $it) {

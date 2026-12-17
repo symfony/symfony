@@ -41,7 +41,7 @@ final class TtlvTest extends TestCase
     public function testInvalidUtf8CredentialIsRedactedFromTheEncodingTrace()
     {
         $secret = "password-marker\xFF";
-        $trace = self::traceOf(static fn () => Ttlv::text(self::TAG_USERNAME, $secret));
+        $trace = self::traceOf(static fn (): string => Ttlv::text(self::TAG_USERNAME, $secret));
 
         self::assertRedacted($secret, $trace);
     }

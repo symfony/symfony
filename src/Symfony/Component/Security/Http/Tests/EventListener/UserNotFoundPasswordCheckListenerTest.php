@@ -44,7 +44,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
         $exception = new UserNotFoundException();
 
         try {
-            $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn () => throw $exception), new PasswordCredentials('ThePa$$word'))));
+            $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn (): never => throw $exception), new PasswordCredentials('ThePa$$word'))));
             $this->fail('The listener should rethrow the exception of the user loader.');
         } catch (UserNotFoundException $e) {
             $this->assertSame($exception, $e);
@@ -61,7 +61,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
 
         for ($i = 0; $i < 2; ++$i) {
             try {
-                $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials('ThePa$$word'))));
+                $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials('ThePa$$word'))));
                 $this->fail('The listener should rethrow the exception of the user loader.');
             } catch (UserNotFoundException) {
             }
@@ -86,7 +86,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
 
         $this->expectException(UserNotFoundException::class);
 
-        $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials('ThePa$$word'))));
+        $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials('ThePa$$word'))));
     }
 
     public function testIgnoresPasswordsTooLongToBeHashed()
@@ -96,7 +96,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
 
         $this->expectException(UserNotFoundException::class);
 
-        $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials(str_repeat('a', 4097)))));
+        $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials(str_repeat('a', 4097)))));
     }
 
     public function testRunsBeforeTheUserChecker()
@@ -110,7 +110,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
 
         $this->expectException(UserNotFoundException::class);
 
-        $dispatcher->dispatch($this->createEvent(new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials('ThePa$$word'))));
+        $dispatcher->dispatch($this->createEvent(new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials('ThePa$$word'))));
     }
 
     public function testDoesNothingWhenTheUserIsFound()
@@ -119,7 +119,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
         $hasherFactory->expects($this->never())->method('getPasswordHasher');
 
         $user = new InMemoryUser('wouter', 'password-hash');
-        $passport = new Passport(new UserBadge('wouter', static fn () => $user), new PasswordCredentials('ThePa$$word'));
+        $passport = new Passport(new UserBadge('wouter', static fn (): InMemoryUser => $user), new PasswordCredentials('ThePa$$word'));
 
         (new UserNotFoundPasswordCheckListener($hasherFactory, InMemoryUser::class))->checkPassport($this->createEvent($passport));
 
@@ -135,7 +135,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
 
         for ($i = 0; $i < 2; ++$i) {
             try {
-                $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials('ThePa$$word'))));
+                $listener->checkPassport($this->createEvent(new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials('ThePa$$word'))));
                 $this->fail('The listener should rethrow the exception of the user loader.');
             } catch (UserNotFoundException) {
             }
@@ -150,7 +150,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
         $exception = new AuthenticationServiceException();
 
         try {
-            (new UserNotFoundPasswordCheckListener($hasherFactory, InMemoryUser::class))->checkPassport($this->createEvent(new Passport(new UserBadge('wouter', static fn () => throw $exception), new PasswordCredentials('ThePa$$word'))));
+            (new UserNotFoundPasswordCheckListener($hasherFactory, InMemoryUser::class))->checkPassport($this->createEvent(new Passport(new UserBadge('wouter', static fn (): never => throw $exception), new PasswordCredentials('ThePa$$word'))));
             $this->fail('The listener should let the exception of the user loader propagate.');
         } catch (AuthenticationServiceException $e) {
             $this->assertSame($exception, $e);
@@ -162,7 +162,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
         $hasherFactory = $this->createMock(PasswordHasherFactoryInterface::class);
         $hasherFactory->expects($this->never())->method('getPasswordHasher');
 
-        $passport = new SelfValidatingPassport(new UserBadge('unknown', static fn () => null));
+        $passport = new SelfValidatingPassport(new UserBadge('unknown', static fn (): null => null));
 
         (new UserNotFoundPasswordCheckListener($hasherFactory, InMemoryUser::class))->checkPassport($this->createEvent($passport));
     }
@@ -174,7 +174,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
 
         $credentials = new PasswordCredentials('ThePa$$word');
         $credentials->markResolved();
-        $passport = new Passport(new UserBadge('unknown', static fn () => null), $credentials);
+        $passport = new Passport(new UserBadge('unknown', static fn (): null => null), $credentials);
 
         (new UserNotFoundPasswordCheckListener($hasherFactory, InMemoryUser::class))->checkPassport($this->createEvent($passport));
     }
@@ -184,7 +184,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
         $hasherFactory = $this->createMock(PasswordHasherFactoryInterface::class);
         $hasherFactory->expects($this->never())->method('getPasswordHasher');
 
-        $passport = new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials(''));
+        $passport = new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials(''));
 
         (new UserNotFoundPasswordCheckListener($hasherFactory, InMemoryUser::class))->checkPassport($this->createEvent($passport));
     }
@@ -194,7 +194,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
         $hasherFactory = $this->createMock(PasswordHasherFactoryInterface::class);
         $hasherFactory->expects($this->never())->method('getPasswordHasher');
 
-        $passport = new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials('ThePa$$word'));
+        $passport = new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials('ThePa$$word'));
         // the badge is registered under the name of the LDAP badge so that the test doesn't need symfony/ldap
         $passport->addBadge($this->createStub(BadgeInterface::class), LdapBadge::class);
 
@@ -206,7 +206,7 @@ class UserNotFoundPasswordCheckListenerTest extends TestCase
         $hasher = $this->createMock(PasswordHasherInterface::class);
         $hasher->expects($this->once())->method('hash')->with('ThePa$$word');
 
-        $passport = new Passport(new UserBadge('unknown', static fn () => null), new PasswordCredentials('ThePa$$word'));
+        $passport = new Passport(new UserBadge('unknown', static fn (): null => null), new PasswordCredentials('ThePa$$word'));
         $passport->addBadge($this->createStub(BadgeInterface::class), LdapBadge::class);
 
         $this->expectException(UserNotFoundException::class);

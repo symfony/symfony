@@ -324,7 +324,7 @@ class CallbackValidatorTest extends ConstraintValidatorTestCase
         $this->expectException(ConstraintDefinitionException::class);
         $this->expectExceptionMessage('The callback targeted by the Callback constraint on "property.path" must return a boolean when the "message" option is set, "int" returned.');
 
-        $this->validator->validate(new \stdClass(), new Callback(static fn () => 0, message: 'myMessage'));
+        $this->validator->validate(new \stdClass(), new Callback(static fn (): int => 0, message: 'myMessage'));
     }
 
     public function testNonBooleanReturnNamesTheOffendingProperty()
@@ -334,12 +334,12 @@ class CallbackValidatorTest extends ConstraintValidatorTestCase
         $this->expectException(ConstraintDefinitionException::class);
         $this->expectExceptionMessage(\sprintf('The callback targeted by the Callback constraint on "%s::$data" must return a boolean when the "message" option is set, "int" returned.', CallbackValidatorTest_Object::class));
 
-        $this->validator->validate(new \stdClass(), new Callback(static fn () => 0, message: 'myMessage'));
+        $this->validator->validate(new \stdClass(), new Callback(static fn (): int => 0, message: 'myMessage'));
     }
 
     public function testNonBooleanReturnIsIgnoredWhenMessageIsNotSet()
     {
-        $this->validator->validate(new \stdClass(), new Callback(static fn () => 0));
+        $this->validator->validate(new \stdClass(), new Callback(static fn (): int => 0));
 
         $this->assertNoViolation();
     }

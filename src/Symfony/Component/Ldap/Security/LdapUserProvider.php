@@ -94,7 +94,7 @@ class LdapUserProvider implements UserProviderInterface, PasswordUpgraderInterfa
         $uids = $entry->getAttribute($this->uidKey, false) ?? [];
 
         if (1 < \count($uids)) {
-            $uids = array_filter($uids, static fn ($uid) => 0 === strcasecmp($uid, $rawIdentifier));
+            $uids = array_filter($uids, static fn ($uid): bool => 0 === strcasecmp($uid, $rawIdentifier));
         }
 
         if (1 !== \count($uids)) {

@@ -219,7 +219,7 @@ class YamlFileLoaderTest extends TestCase
         $failures = [];
 
         foreach (glob(__DIR__.'/*.yml') as $file) {
-            set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+            set_error_handler(static fn (int $type, string $message): never => throw new \ErrorException($message, 0, $type));
             try {
                 $loader = new YamlFileLoader($file);
 

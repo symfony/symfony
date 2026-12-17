@@ -400,7 +400,7 @@ class FailedMessagesRetryCommandTest extends TestCase
 
                 return true;
             }))
-            ->willReturnCallback(static fn (Envelope $dispatchedEnvelope) => $dispatchedEnvelope);
+            ->willReturnCallback(static fn (Envelope $dispatchedEnvelope): Envelope => $dispatchedEnvelope);
 
         $failureTransportName = 'failure_receiver';
         $command = new FailedMessagesRetryCommand(
@@ -431,9 +431,9 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $async = new InMemoryTransport();
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer]), $failureTransportNames),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn (): PhpSerializer => $serializer]), $failureTransportNames),
             new FailedMessageProcessingMiddleware($failureTransportNames),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $async]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn (): InMemoryTransport => $async]))),
         ]);
 
         $command = new FailedMessagesRetryCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn () => $receiver]), $bus, new EventDispatcher());
@@ -460,9 +460,9 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $async = new InMemoryTransport();
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer]), ['failure_receiver']),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn (): PhpSerializer => $serializer]), ['failure_receiver']),
             new FailedMessageProcessingMiddleware(['failure_receiver']),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $async]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn (): InMemoryTransport => $async]))),
         ], [DummyMessageInterface::class]);
 
         $command = new FailedMessagesRetryCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn () => $receiver]), $bus, new EventDispatcher());
@@ -490,7 +490,7 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $handled = [];
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer]), $failureTransportNames),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn (): PhpSerializer => $serializer]), $failureTransportNames),
             new FailedMessageProcessingMiddleware($failureTransportNames),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [
                 new HandlerDescriptor(static function (DummyMessage $message) use (&$handled) { $handled[] = $message->getMessage(); }, ['from_transport' => 'async']),
@@ -799,7 +799,7 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->once())->method('send')
-            ->with($this->callback(static fn (Envelope $envelope) => $message === $envelope->getMessage()))
+            ->with($this->callback(static fn (Envelope $envelope): bool => $message === $envelope->getMessage()))
             ->willReturnArgument(0);
 
         $dispatcher = new EventDispatcher();
@@ -930,7 +930,7 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $failureTransport = new InMemoryTransport();
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['failure_receiver' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['failure_receiver' => static fn (): InMemoryTransport => $failureTransport])));
 
         $command = new FailedMessagesRetryCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn () => $receiver]), new MessageBus(), $dispatcher);
 

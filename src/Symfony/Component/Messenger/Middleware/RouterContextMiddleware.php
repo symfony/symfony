@@ -58,7 +58,7 @@ class RouterContextMiddleware implements MiddlewareInterface
         }
 
         return $context->runWith(
-            static fn () => $stack->next()->handle($envelope, $stack),
+            static fn (): Envelope => $stack->next()->handle($envelope, $stack),
             baseUrl: $contextStamp->getBaseUrl(),
             method: $contextStamp->getMethod(),
             host: $contextStamp->getHost(),

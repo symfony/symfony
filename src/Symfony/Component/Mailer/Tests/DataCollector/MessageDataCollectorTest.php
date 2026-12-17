@@ -61,6 +61,6 @@ class MessageDataCollectorTest extends TestCase
 
     private function getSubjects(MessageDataCollector $collector): array
     {
-        return array_map(static fn (Email $message) => $message->getSubject(), $collector->getEvents()->getMessages());
+        return array_map(static fn (Email $message): ?string => $message->getSubject(), $collector->getEvents()->getMessages());
     }
 }

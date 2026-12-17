@@ -97,7 +97,7 @@ class RateLimitAttributeListenerTest extends TestCase
     {
         return new ControllerAttributeEvent($attribute, new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
-            static fn () => null,
+            static fn (): null => null,
             [],
             $request,
             null,
@@ -108,7 +108,7 @@ class RateLimitAttributeListenerTest extends TestCase
     {
         return new ControllerAttributeEvent($attribute, new ControllerEvent(
             $this->createStub(HttpKernelInterface::class),
-            static fn () => null,
+            static fn (): null => null,
             $request,
             null,
         ), $el);
@@ -427,7 +427,7 @@ class RateLimitAttributeListenerTest extends TestCase
 
         if ($withErrorHandling) {
             // a non-error response makes handleThrowable() stamp the 429 and Retry-After itself
-            $dispatcher->addSubscriber(new ErrorListener(static fn () => new Response('error')));
+            $dispatcher->addSubscriber(new ErrorListener(static fn (): Response => new Response('error')));
         }
 
         return new HttpKernel($dispatcher, new ControllerResolver(), null, new ArgumentResolver());
@@ -785,7 +785,7 @@ class RateLimitAttributeListenerTest extends TestCase
     {
         $listener = $this->makeListenerCapturingKey($usedKey);
         $listener->onKernelControllerAttribute($this->makeEvent(
-            new RateLimit('api', key: static fn ($args, Request $request) => $request->getClientIp()),
+            new RateLimit('api', key: static fn ($args, Request $request): ?string => $request->getClientIp()),
             Request::create('/', server: ['REMOTE_ADDR' => '5.6.7.8']),
         ));
 
@@ -798,7 +798,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->expectExceptionMessage('must evaluate to a string, "int" given');
 
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimit('api', key: static fn () => 42),
+            new RateLimit('api', key: static fn (): int => 42),
             Request::create('/'),
         ));
     }
@@ -809,7 +809,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->expectExceptionMessageIs('The value of the "$key" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\RateLimitExposingHeaders" attribute must evaluate to a string, "int" given.');
 
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimitExposingHeaders('api', static fn () => 42),
+            new RateLimitExposingHeaders('api', static fn (): int => 42),
             Request::create('/'),
         ));
     }
@@ -849,7 +849,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $listener = $this->makeListenerCapturingKey($usedKey);
         $request = Request::create('/');
         $request->attributes->set('id', '07');
-        $event = new ControllerAttributeEvent(new RateLimit('api', key: 'user-{id}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), static fn (int $id) => null, $request, null));
+        $event = new ControllerAttributeEvent(new RateLimit('api', key: 'user-{id}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), static fn (int $id): null => null, $request, null));
 
         $listener->onKernelControllerAttribute($event);
 
@@ -983,7 +983,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $request = Request::create('/');
         $attribute = new RateLimit('api', key: $key);
         $kernel = $this->createStub(HttpKernelInterface::class);
-        $controller = static fn ($id) => null;
+        $controller = static fn ($id): null => null;
 
         $listener->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, new ControllerEvent($kernel, $controller, $request, null), new ExpressionLanguage()));
         $this->assertNull($usedKey);
@@ -995,7 +995,7 @@ class RateLimitAttributeListenerTest extends TestCase
     public static function provideKeysReadingArguments(): iterable
     {
         yield 'expression reading args' => [new Expression('"user-" ~ args["id"]')];
-        yield 'closure' => [static fn (array $args) => 'user-'.$args['id']];
+        yield 'closure' => [static fn (array $args): string => 'user-'.$args['id']];
     }
 
     public function testExpressionKeyIsLintedByTheExpressionLanguageThatEvaluatesIt()
@@ -1060,8 +1060,8 @@ class RateLimitAttributeListenerTest extends TestCase
     {
         yield 'false' => [false, null];
         yield 'true' => [true, '1.2.3.4~/'];
-        yield 'closure evaluating to false' => [static fn ($args, Request $request) => $request->isMethod('POST'), null];
-        yield 'closure evaluating to true' => [static fn ($args, Request $request) => $request->isMethod('GET'), '1.2.3.4~/'];
+        yield 'closure evaluating to false' => [static fn ($args, Request $request): bool => $request->isMethod('POST'), null];
+        yield 'closure evaluating to true' => [static fn ($args, Request $request): bool => $request->isMethod('GET'), '1.2.3.4~/'];
         yield 'expression evaluating to false' => [new Expression('request.isMethod("POST")'), null];
         yield 'expression evaluating to true' => [new Expression('request.isMethod("GET")'), '1.2.3.4~/'];
     }
@@ -1087,7 +1087,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $locator->method('getProvidedServices')->willReturn([]);
 
         $listener = new RateLimitAttributeListener($locator);
-        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('missing', if: static fn () => false), Request::create('/')));
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('missing', if: static fn (): bool => false), Request::create('/')));
 
         $this->addToAssertionCount(1);
     }
@@ -1095,7 +1095,7 @@ class RateLimitAttributeListenerTest extends TestCase
     public function testFalseIfIsEvaluatedBeforeTheKey()
     {
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimit('api', key: static fn () => throw new \LogicException('The key must not be evaluated.'), if: static fn () => false),
+            new RateLimit('api', key: static fn (): never => throw new \LogicException('The key must not be evaluated.'), if: static fn (): bool => false),
             Request::create('/'),
         ));
 
@@ -1108,7 +1108,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->expectExceptionMessage('must evaluate to a boolean, "int" given');
 
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimit('api', if: static fn () => 42),
+            new RateLimit('api', if: static fn (): int => 42),
             Request::create('/'),
         ));
     }
@@ -1119,7 +1119,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->expectExceptionMessageIs('The value of the "$if" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\RateLimitExposingHeaders" attribute must evaluate to a boolean, "int" given.');
 
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimitExposingHeaders('api', null, static fn () => 42),
+            new RateLimitExposingHeaders('api', null, static fn (): int => 42),
             Request::create('/'),
         ));
     }
@@ -1131,7 +1131,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $request = Request::create('/', server: ['REMOTE_ADDR' => '1.2.3.4']);
         $attribute = new RateLimit('api', if: $if);
         $kernel = $this->createStub(HttpKernelInterface::class);
-        $controller = static fn ($id) => null;
+        $controller = static fn ($id): null => null;
 
         $listener->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, new ControllerEvent($kernel, $controller, $request, null), new ExpressionLanguage()));
         $this->assertNull($usedKey, 'the condition reads the arguments, so it cannot be answered yet');
@@ -1143,7 +1143,7 @@ class RateLimitAttributeListenerTest extends TestCase
     public static function provideConditionsReadingArguments(): iterable
     {
         yield 'expression reading args' => [new Expression('args["id"] != "0"')];
-        yield 'closure' => [static fn (array $args) => '0' !== $args['id']];
+        yield 'closure' => [static fn (array $args): bool => '0' !== $args['id']];
     }
 
     public function testConditionNotReadingArgumentsIsConsumedBeforeTheArgumentsAreResolved()
@@ -1199,7 +1199,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $kernel = new HttpKernel($dispatcher, new ControllerResolver(), new RequestStack(), new ArgumentResolver());
 
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[RateLimit('api', key: new Expression('request.getPathInfo()'))] static fn () => new Response('done'));
+        $request->attributes->set('_controller', #[RateLimit('api', key: new Expression('request.getPathInfo()'))] static fn (): Response => new Response('done'));
 
         $this->expectException(TooManyRequestsHttpException::class);
 
@@ -1219,8 +1219,8 @@ class RateLimitAttributeListenerTest extends TestCase
         $kernel = new HttpKernel($dispatcher, new ControllerResolver(), new RequestStack(), new ArgumentResolver());
 
         $controllers = [
-            'key not reading the arguments' => #[RateLimit('api', key: 'foo')] static fn (string $id) => new Response($id),
-            'key reading the arguments' => #[RateLimit('api', key: new Expression('args["id"]'))] static fn (string $id) => new Response($id),
+            'key not reading the arguments' => #[RateLimit('api', key: 'foo')] static fn (string $id): Response => new Response($id),
+            'key reading the arguments' => #[RateLimit('api', key: new Expression('args["id"]'))] static fn (string $id): Response => new Response($id),
         ];
 
         foreach ($controllers as $name => $controller) {

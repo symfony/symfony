@@ -49,7 +49,7 @@ class ServiceMethodsSubscriberTraitTest extends TestCase
             'my_key' => MyDependency::class,
         ], HookedPropertyService::getSubscribedServices());
 
-        $container = new class([HookedPropertyService::class.'::$myDependency::get' => static fn () => new MyDependency()]) implements ContainerInterface {
+        $container = new class([HookedPropertyService::class.'::$myDependency::get' => static fn (): MyDependency => new MyDependency()]) implements ContainerInterface {
             use ServiceLocatorTrait;
         };
 

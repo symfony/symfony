@@ -146,7 +146,7 @@ class DoctrineInboxTest extends TestCase
     {
         $inbox = new DoctrineInbox($this->connection, 'my_inbox');
 
-        $schema = $inbox->configureSchema(new Schema(), $this->connection, static fn () => true);
+        $schema = $inbox->configureSchema(new Schema(), $this->connection, static fn (): bool => true);
 
         $this->assertTrue($schema->hasTable('my_inbox'));
         $table = $schema->getTable('my_inbox');
@@ -160,7 +160,7 @@ class DoctrineInboxTest extends TestCase
         $inbox = new DoctrineInbox($this->connection);
         $otherConnection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
 
-        $schema = $inbox->configureSchema(new Schema(), $otherConnection, static fn () => false);
+        $schema = $inbox->configureSchema(new Schema(), $otherConnection, static fn (): bool => false);
 
         $this->assertFalse($schema->hasTable('messenger_inbox'));
     }

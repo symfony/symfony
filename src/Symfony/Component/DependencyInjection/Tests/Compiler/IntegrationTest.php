@@ -669,7 +669,7 @@ class IntegrationTest extends TestCase
             ->setAutoconfigured(true)
         ;
         $container->registerForAutoconfiguration(TaggedWithCallableInterface::class)
-            ->addTag('app.handler', [static fn (string $class) => 'not-an-array'])
+            ->addTag('app.handler', [static fn (string $class): string => 'not-an-array'])
         ;
 
         $this->expectException(InvalidArgumentException::class);

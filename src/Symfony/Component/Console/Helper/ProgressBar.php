@@ -723,7 +723,7 @@ final class ProgressBar
 
                 return $display;
             },
-            'elapsed' => static fn (self $bar) => Helper::formatTime(time() - $bar->getStartTime(), 2),
+            'elapsed' => static fn (self $bar): string => Helper::formatTime(time() - $bar->getStartTime(), 2),
             'remaining' => static function (self $bar) {
                 if (null === $bar->max) {
                     throw new LogicException('Unable to display the remaining time if the maximum number of steps is not set.');
@@ -738,10 +738,10 @@ final class ProgressBar
 
                 return Helper::formatTime($bar->getEstimated(), 2);
             },
-            'memory' => static fn (self $bar) => Helper::formatMemory(memory_get_usage(true)),
-            'current' => static fn (self $bar) => str_pad($bar->getProgress(), $bar->getStepWidth(), ' ', \STR_PAD_LEFT),
+            'memory' => static fn (self $bar): string => Helper::formatMemory(memory_get_usage(true)),
+            'current' => static fn (self $bar): string => str_pad($bar->getProgress(), $bar->getStepWidth(), ' ', \STR_PAD_LEFT),
             'max' => static fn (self $bar) => $bar->getMaxSteps(),
-            'percent' => static fn (self $bar) => floor($bar->getProgressPercent() * 100),
+            'percent' => static fn (self $bar): float => floor($bar->getProgressPercent() * 100),
         ];
     }
 
@@ -785,7 +785,7 @@ final class ProgressBar
         $line = preg_replace_callback($regex, $callback, $this->format);
 
         // gets string length for each sub line with multiline format
-        $linesLength = array_map(fn ($subLine) => Helper::width(Helper::removeDecoration($this->output->getFormatter(), rtrim($subLine, "\r"))), explode("\n", $line));
+        $linesLength = array_map(fn ($subLine): int => Helper::width(Helper::removeDecoration($this->output->getFormatter(), rtrim($subLine, "\r"))), explode("\n", $line));
 
         $linesWidth = max($linesLength);
 

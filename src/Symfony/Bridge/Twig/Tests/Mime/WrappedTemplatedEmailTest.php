@@ -31,7 +31,7 @@ class WrappedTemplatedEmailTest extends TestCase
         $html = $email->getHtmlBody();
         $body = $email->toString();
 
-        $inlineParts = array_values(array_filter($email->getAttachments(), static fn (DataPart $part) => $part->hasContentId()));
+        $inlineParts = array_values(array_filter($email->getAttachments(), static fn (DataPart $part): bool => $part->hasContentId()));
         self::assertCount(3, $inlineParts);
 
         $contentId1 = $inlineParts[0]->getContentId();

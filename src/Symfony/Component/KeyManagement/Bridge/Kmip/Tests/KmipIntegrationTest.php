@@ -246,7 +246,7 @@ final class KmipIntegrationTest extends TestCase
         $encrypted = $envelopes->encrypt($keyId, $plaintext, 'context');
 
         $this->assertSame($plaintext, $envelopes->decrypt($encrypted, 'context'));
-        $this->expectDecryptionFailure(static fn () => $envelopes->decrypt($encrypted, 'wrong context'));
+        $this->expectDecryptionFailure(static fn (): string => $envelopes->decrypt($encrypted, 'wrong context'));
     }
 
     #[DataProvider('configurations')]
@@ -453,7 +453,7 @@ final class KmipIntegrationTest extends TestCase
         if (self::isEviden()) {
             $options += ['mode' => self::EVIDEN_GCM_SIV_MODE];
         }
-        $options = array_filter($options, static fn ($value) => null !== $value);
+        $options = array_filter($options, static fn ($value): bool => null !== $value);
         $host = str_contains($this->host, ':') ? '['.$this->host.']' : $this->host;
 
         return (new KmipKmsFactory())->create(Dsn::fromString('kmip://'.$credentials.$host.':'.$this->port.'?'.http_build_query($options)));

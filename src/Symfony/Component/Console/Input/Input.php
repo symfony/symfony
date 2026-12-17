@@ -63,7 +63,7 @@ abstract class Input implements RawInputInterface, StreamableInputInterface
         $definition = $this->definition;
         $givenArguments = $this->arguments;
 
-        $missingArguments = array_filter(array_keys($definition->getArguments()), static fn ($argument) => !\array_key_exists($argument, $givenArguments) && $definition->getArgument($argument)->isRequired());
+        $missingArguments = array_filter(array_keys($definition->getArguments()), static fn ($argument): bool => !\array_key_exists($argument, $givenArguments) && $definition->getArgument($argument)->isRequired());
 
         if ($missingArguments) {
             throw new RuntimeException(\sprintf('Not enough arguments (missing: "%s").', implode(', ', $missingArguments)));
@@ -198,7 +198,7 @@ abstract class Input implements RawInputInterface, StreamableInputInterface
             $unparsedOptions[] = match (true) {
                 $option->isNegatable() => [\sprintf('--%s%s', $parsedOption ? '' : 'no-', $optionName)],
                 !$option->acceptValue() => [\sprintf('--%s', $optionName)],
-                $option->isArray() => array_map(static fn ($item) => \sprintf('--%s=%s', $optionName, $item), $parsedOption),
+                $option->isArray() => array_map(static fn ($item): string => \sprintf('--%s=%s', $optionName, $item), $parsedOption),
                 default => [\sprintf('--%s=%s', $optionName, $parsedOption)],
             };
         }

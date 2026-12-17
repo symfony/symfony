@@ -75,7 +75,7 @@ class ContextTest extends TestCase
     public static function provideValidInputs(): iterable
     {
         yield 'named arguments: with context option' => [
-            static fn () => new Context(context: ['foo' => 'bar']),
+            static fn (): Context => new Context(context: ['foo' => 'bar']),
             <<<DUMP
                 Symfony\Component\Serializer\Attribute\Context {
                   +groups: []
@@ -89,7 +89,7 @@ class ContextTest extends TestCase
         ];
 
         yield 'named arguments: with normalization context option' => [
-            static fn () => new Context(normalizationContext: ['foo' => 'bar']),
+            static fn (): Context => new Context(normalizationContext: ['foo' => 'bar']),
             <<<DUMP
                 Symfony\Component\Serializer\Attribute\Context {
                   +groups: []
@@ -103,7 +103,7 @@ class ContextTest extends TestCase
         ];
 
         yield 'named arguments: with denormalization context option' => [
-            static fn () => new Context(denormalizationContext: ['foo' => 'bar']),
+            static fn (): Context => new Context(denormalizationContext: ['foo' => 'bar']),
             <<<DUMP
                 Symfony\Component\Serializer\Attribute\Context {
                   +groups: []
@@ -117,7 +117,7 @@ class ContextTest extends TestCase
         ];
 
         yield 'named arguments: with groups option as string' => [
-            static fn () => new Context(context: ['foo' => 'bar'], groups: 'a'),
+            static fn (): Context => new Context(context: ['foo' => 'bar'], groups: 'a'),
             <<<DUMP
                 Symfony\Component\Serializer\Attribute\Context {
                   +groups: [
@@ -133,7 +133,7 @@ class ContextTest extends TestCase
         ];
 
         yield 'named arguments: with groups option as array' => [
-            static fn () => new Context(context: ['foo' => 'bar'], groups: ['a', 'b']),
+            static fn (): Context => new Context(context: ['foo' => 'bar'], groups: ['a', 'b']),
             <<<DUMP
                 Symfony\Component\Serializer\Attribute\Context {
                   +groups: [

@@ -56,7 +56,7 @@ class RemotePackageDownloaderTest extends TestCase
             ->method('getEntries')
             ->willReturn($importMapEntries);
 
-        $progressCallback = static fn () => null;
+        $progressCallback = static fn (): null => null;
         $packageResolver->expects($this->once())
             ->method('downloadPackages')
             ->with(

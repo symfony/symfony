@@ -454,7 +454,7 @@ class Connection
             try {
                 $result = $this->holdSignals(fn () => $this->client->sendMessageBatch([
                     'QueueUrl' => $queueUrl,
-                    'Entries' => array_map(static fn (int $id, array $entry) => ['Id' => (string) $id] + $entry, array_keys($keys), array_values($batch)),
+                    'Entries' => array_map(static fn (int $id, array $entry): array => ['Id' => (string) $id] + $entry, array_keys($keys), array_values($batch)),
                 ]));
             } catch (AsyncAwsException $e) {
                 // the next requests are likely to fail the same way, like when SQS cannot be reached

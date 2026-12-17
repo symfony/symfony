@@ -252,7 +252,7 @@ class ErrorHandlerConfiguratorTest extends TestCase
                 }
             }
 
-            $this->assertSame($expected, array_map(static fn (array $log) => [$log[0], $log[2]['exception']->getSeverity()], $targetLogger->cleanLogs()));
+            $this->assertSame($expected, array_map(static fn (array $log): array => [$log[0], $log[2]['exception']->getSeverity()], $targetLogger->cleanLogs()));
         }
     }
 

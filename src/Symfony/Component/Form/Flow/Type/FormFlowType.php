@@ -58,7 +58,7 @@ class FormFlowType extends AbstractFlowType
     {
         $view->vars['cursor'] = $cursor = $form->getCursor();
         $view->vars['steps'] = $this->buildStepsVars($form->getConfig()->getSteps(), $cursor, $form->getViewData());
-        $view->vars['visible_steps'] = array_filter($view->vars['steps'], static fn ($step) => !$step['is_skipped']);
+        $view->vars['visible_steps'] = array_filter($view->vars['steps'], static fn ($step): bool => !$step['is_skipped']);
     }
 
     public function configureOptions(OptionsResolver $resolver): void
@@ -87,7 +87,7 @@ class FormFlowType extends AbstractFlowType
             ->default(true)
             ->allowedTypes('bool');
 
-        $resolver->setDefault('validation_groups', static fn (FormFlowInterface $flow) => ['Default', $flow->getCursor()->getCurrentStep()]);
+        $resolver->setDefault('validation_groups', static fn (FormFlowInterface $flow): array => ['Default', $flow->getCursor()->getCurrentStep()]);
     }
 
     public function getParent(): string

@@ -273,7 +273,7 @@ class FailedMessagesShowCommandTest extends TestCase
             $transport->send(new Envelope(new $class(), [ErrorDetailsStamp::create(new \RuntimeException('Error '.($i + 1)))]));
         }
 
-        $command = new FailedMessagesShowCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn () => $transport]));
+        $command = new FailedMessagesShowCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn (): InMemoryTransport => $transport]));
 
         $tester = new CommandTester($command);
         $tester->execute(['--class-filter' => 'stdClass', '--max' => 2]);

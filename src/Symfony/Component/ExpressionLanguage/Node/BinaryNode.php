@@ -191,7 +191,7 @@ class BinaryNode extends Node
 
     private function evaluateMatches(string $regexp, ?string $str): int
     {
-        set_error_handler(static fn ($t, $m) => throw new SyntaxError(\sprintf('Regexp "%s" passed to "matches" is not valid', $regexp).substr($m, 12)));
+        set_error_handler(static fn ($t, $m): never => throw new SyntaxError(\sprintf('Regexp "%s" passed to "matches" is not valid', $regexp).substr($m, 12)));
         try {
             // PCRE gives up on invalid UTF-8 and on too long subjects, and that must not read as "no match"
             if (false === $match = preg_match($regexp, (string) $str)) {

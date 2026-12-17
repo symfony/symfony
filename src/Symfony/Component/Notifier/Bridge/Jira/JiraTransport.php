@@ -223,7 +223,7 @@ final class JiraTransport extends AbstractTransport
     private function formatErrorMessages(array $data): string
     {
         $errorMessages = isset($data['errorMessages'])
-            ? array_map(static fn ($message) => \sprintf('"%s"', $message), $data['errorMessages'])
+            ? array_map(static fn ($message): string => \sprintf('"%s"', $message), $data['errorMessages'])
             : null;
 
         if (!$errorMessages && isset($data['errors'])) {

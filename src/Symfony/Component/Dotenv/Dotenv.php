@@ -177,7 +177,7 @@ final class Dotenv
         }
 
         // HTTP_* vars in $_SERVER are request headers
-        $_SERVER += array_filter($_ENV, static fn ($name) => !str_starts_with($name, 'HTTP_'), \ARRAY_FILTER_USE_KEY);
+        $_SERVER += array_filter($_ENV, static fn ($name): bool => !str_starts_with($name, 'HTTP_'), \ARRAY_FILTER_USE_KEY);
 
         $k = $this->debugKey;
         $debug = $_SERVER[$k] ?? !\in_array($_SERVER[$this->envKey], $this->prodEnvs, true);

@@ -142,7 +142,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
             ->method('dispatch')
             ->with($this->callback(function (Envelope $next) use ($second, $third, $fourth) {
                 $this->assertSame($second, $next->getMessage());
-                $this->assertSame([[$third], [$fourth]], array_map(static fn (ChainStamp $stamp) => $stamp->getMessages(), $next->all(ChainStamp::class)));
+                $this->assertSame([[$third], [$fourth]], array_map(static fn (ChainStamp $stamp): array => $stamp->getMessages(), $next->all(ChainStamp::class)));
 
                 return true;
             }))

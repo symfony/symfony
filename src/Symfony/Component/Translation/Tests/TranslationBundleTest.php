@@ -99,7 +99,7 @@ class TranslationBundleTest extends TestCase
         $options = $this->load(['paths' => [__DIR__.'/Fixtures/translations']])->getDefinition('translator.default')->getArgument(4);
 
         // the finder appends to the directory it was given, so the separators are mixed on Windows
-        $files = array_map(static fn ($file) => str_replace('\\', '/', $file), $options['resource_files']['en']);
+        $files = array_map(static fn ($file): array|string => str_replace('\\', '/', $file), $options['resource_files']['en']);
         $this->assertContains(str_replace('\\', '/', __DIR__).'/Fixtures/translations/messages.en.yaml', $files);
         $this->assertContains(__DIR__.'/Fixtures/translations', $options['scanned_directories']);
     }
@@ -115,7 +115,7 @@ class TranslationBundleTest extends TestCase
             ->getDefinition('translator.default')->getArgument(4);
 
         // the finder appends to the directory it was given, so the separators are mixed on Windows
-        $files = array_map(static fn ($file) => str_replace('\\', '/', $file), $options['resource_files']['en']);
+        $files = array_map(static fn ($file): array|string => str_replace('\\', '/', $file), $options['resource_files']['en']);
 
         $this->assertSame(1, array_count_values($files)[str_replace('\\', '/', $validatorDir).'/Resources/translations/validators.en.xlf']);
         $this->assertSame(1, array_count_values($options['scanned_directories'])[$validatorDir.'/Resources/translations']);
@@ -126,7 +126,7 @@ class TranslationBundleTest extends TestCase
         $dir = __DIR__.'/Fixtures/translations';
         $options = $this->load(['paths' => [$dir], 'default_path' => $dir])->getDefinition('translator.default')->getArgument(4);
 
-        $files = array_map(static fn ($file) => str_replace('\\', '/', $file), $options['resource_files']['en']);
+        $files = array_map(static fn ($file): array|string => str_replace('\\', '/', $file), $options['resource_files']['en']);
 
         $this->assertSame(1, array_count_values($files)[str_replace('\\', '/', $dir).'/messages.en.yaml']);
         $this->assertSame(1, array_count_values($options['scanned_directories'])[$dir]);
@@ -142,7 +142,7 @@ class TranslationBundleTest extends TestCase
         try {
             $options = $this->load(['default_path' => '%kernel.project_dir%/translations'], projectDir: $projectDir)
                 ->getDefinition('translator.default')->getArgument(4);
-            $files = array_map(static fn ($file) => str_replace(['%%', '\\'], ['%', '/'], $file), $options['resource_files']['en']);
+            $files = array_map(static fn ($file): array|string => str_replace(['%%', '\\'], ['%', '/'], $file), $options['resource_files']['en']);
 
             $this->assertContains($projectDir.'/translations/messages.en.yaml', $files);
         } finally {
@@ -257,7 +257,7 @@ class TranslationBundleTest extends TestCase
             '{app_version}' => '1.2.3',
             '{url}' => ['message' => 'url', 'parameters' => ['scheme' => 'https://'], 'domain' => 'global'],
         ]])->getDefinition('translator.default')->getMethodCalls();
-        $calls = array_values(array_filter($calls, static fn ($call) => 'addGlobalParameter' === $call[0]));
+        $calls = array_values(array_filter($calls, static fn ($call): bool => 'addGlobalParameter' === $call[0]));
 
         $this->assertSame(['addGlobalParameter', ['%%app_name%%', 'My application']], $calls[0]);
         $this->assertSame(['addGlobalParameter', ['{app_version}', '1.2.3']], $calls[1]);

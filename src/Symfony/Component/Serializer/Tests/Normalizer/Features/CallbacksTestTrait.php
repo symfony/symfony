@@ -167,7 +167,7 @@ trait CallbacksTestTrait
             ],
             'Count a property' => [
                 [
-                    'bar' => static fn (array $bars) => \count($bars),
+                    'bar' => static fn (array $bars): int => \count($bars),
                 ],
                 [new CallbacksObject(), new CallbacksObject()],
                 ['bar' => 2, 'foo' => null],
@@ -229,7 +229,7 @@ trait CallbacksTestTrait
             ],
             'Count a property' => [
                 [
-                    'bar' => static fn (array $bars) => \count($bars),
+                    'bar' => static fn (array $bars): int => \count($bars),
                 ],
                 [new CallbacksObject(), new CallbacksObject()],
                 new CallbacksObject(2),

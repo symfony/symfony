@@ -1133,7 +1133,7 @@ class JsonStreamWriterTest extends TestCase
     public static function writeSelfReferencingDummyWithCollectionsAtMaxDepthDataProvider(): iterable
     {
         yield from self::selfReferencingDummiesWithCollections(512);
-        yield 'scalar in mixed' => [self::selfReferencingDummyWithCollectionsChain(512, static fn ($d) => $d->mixed = 1)];
+        yield 'scalar in mixed' => [self::selfReferencingDummyWithCollectionsChain(512, static fn ($d): int => $d->mixed = 1)];
     }
 
     #[DataProvider('throwWhenMaxDepthIsReachedDataProvider')]
@@ -1348,10 +1348,10 @@ class JsonStreamWriterTest extends TestCase
         }
 
         yield 'json_encode() collection' => [self::selfReferencingDummyWithCollectionsChain($depth - 256, static fn ($d) => $d->dict = $dict)];
-        yield 'container in mixed' => [self::selfReferencingDummyWithCollectionsChain($depth - 1, static fn ($d) => $d->mixed = [1])];
-        yield 'looped collection' => [self::selfReferencingDummyWithCollectionsChain($depth - 2, static fn ($d) => $d->listOfDicts = [['k' => 1]])];
-        yield 'empty looped collection' => [self::selfReferencingDummyWithCollectionsChain($depth - 1, static fn ($d) => $d->listOfDicts = [])];
-        yield 'inlined object' => [self::selfReferencingDummyWithCollectionsChain($depth - 3, static fn ($d) => $d->listsOfObjects = [[new ClassicDummy()]])];
+        yield 'container in mixed' => [self::selfReferencingDummyWithCollectionsChain($depth - 1, static fn ($d): array => $d->mixed = [1])];
+        yield 'looped collection' => [self::selfReferencingDummyWithCollectionsChain($depth - 2, static fn ($d): array => $d->listOfDicts = [['k' => 1]])];
+        yield 'empty looped collection' => [self::selfReferencingDummyWithCollectionsChain($depth - 1, static fn ($d): array => $d->listOfDicts = [])];
+        yield 'inlined object' => [self::selfReferencingDummyWithCollectionsChain($depth - 3, static fn ($d): array => $d->listsOfObjects = [[new ClassicDummy()]])];
     }
 
     private static function selfReferencingDummyWithCollectionsChain(int $length, \Closure $fillInnermost): SelfReferencingDummyWithCollections

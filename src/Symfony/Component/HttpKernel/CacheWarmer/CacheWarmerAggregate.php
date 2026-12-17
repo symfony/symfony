@@ -111,7 +111,7 @@ class CacheWarmerAggregate implements CacheWarmerInterface
                 if ($h = fopen($this->deprecationLogsFilepath, 'c+')) {
                     flock($h, \LOCK_EX);
 
-                    set_error_handler(static fn () => true);
+                    set_error_handler(static fn (): bool => true);
                     try {
                         $previousLogs = unserialize(stream_get_contents($h), ['allowed_classes' => false]);
                     } finally {

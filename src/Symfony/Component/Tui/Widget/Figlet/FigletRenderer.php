@@ -77,7 +77,7 @@ final class FigletRenderer
         if (null !== $color) {
             $fgCode = Color::from($color)->toForegroundCode();
             $outputLines = array_map(
-                static fn (string $line) => '' !== $line ? $fgCode.$line."\x1b[0m" : $line,
+                static fn (string $line): string => '' !== $line ? $fgCode.$line."\x1b[0m" : $line,
                 $outputLines,
             );
         }

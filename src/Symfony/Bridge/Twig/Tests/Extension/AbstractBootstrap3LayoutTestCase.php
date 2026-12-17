@@ -1066,7 +1066,7 @@ abstract class AbstractBootstrap3LayoutTestCase extends AbstractLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', '&a', [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b'],
-            'choice_label' => static fn () => false,
+            'choice_label' => static fn (): bool => false,
             'multiple' => false,
             'expanded' => true,
         ]);
@@ -1429,7 +1429,7 @@ abstract class AbstractBootstrap3LayoutTestCase extends AbstractLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', ['&a'], [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b'],
-            'choice_label' => static fn () => false,
+            'choice_label' => static fn (): bool => false,
             'multiple' => true,
             'expanded' => true,
         ]);

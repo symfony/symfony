@@ -98,8 +98,8 @@ class DispatchSchedulerEventListenerTest extends TestCase
 
     public static function redispatchedMessageProvider(): iterable
     {
-        yield 'wrapped envelope' => [static fn (object $message, ScheduledStamp $stamp) => new RedispatchMessage(new Envelope($message, [$stamp]))];
-        yield 'wrapped message' => [static fn (object $message) => new RedispatchMessage($message, 'async')];
+        yield 'wrapped envelope' => [static fn (object $message, ScheduledStamp $stamp): RedispatchMessage => new RedispatchMessage(new Envelope($message, [$stamp]))];
+        yield 'wrapped message' => [static fn (object $message): RedispatchMessage => new RedispatchMessage($message, 'async')];
     }
 
     public function testTheListenersOfAScheduleRunForItsOwnMessagesOnly()

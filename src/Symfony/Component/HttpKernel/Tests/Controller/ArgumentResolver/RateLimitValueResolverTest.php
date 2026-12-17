@@ -101,7 +101,7 @@ class RateLimitValueResolverTest extends TestCase
         $argument = $this->argument();
 
         $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn () => null, [$argument], $request, null);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn (): null => null, [$argument], $request, null);
         $resolver->onKernelControllerArguments($event);
 
         $this->assertSame([null], $event->getArguments());
@@ -123,11 +123,11 @@ class RateLimitValueResolverTest extends TestCase
         $request->attributes->set(RateLimitAttributeListener::RATE_LIMIT_ATTRIBUTE, [$this->applied(new RateLimit(1, new \DateTimeImmutable('+1 minute'), true, 10), true)]);
 
         $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn () => null, [$argument], $request, null);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn (): null => null, [$argument], $request, null);
         $resolver->onKernelControllerArguments($event);
         $this->assertInstanceOf(RateLimit::class, $event->getArguments()[0]);
 
-        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn () => null, [$argument], $request, null);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn (): null => null, [$argument], $request, null);
         $resolver->onKernelControllerArguments($event);
         $this->assertSame($argument, $event->getArguments()[0]);
     }
@@ -185,7 +185,7 @@ class RateLimitValueResolverTest extends TestCase
         foreach (['api' => 5, 'other' => 2] as $name => $limit) {
             $factories[$name] = new RateLimiterFactory(['id' => $name, 'policy' => 'fixed_window', 'limit' => $limit, 'interval' => '1 minute'], new InMemoryStorage());
         }
-        $locator = new ServiceLocator(array_map(static fn ($factory) => static fn () => $factory, $factories));
+        $locator = new ServiceLocator(array_map(static fn ($factory): \Closure => static fn () => $factory, $factories));
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new ControllerAttributesListener([
             KernelEvents::CONTROLLER => [RateLimitAttribute::class => true],
@@ -229,7 +229,7 @@ class RateLimitValueResolverTest extends TestCase
             $placeholders[] = $resolver->resolve($request, $argument)[0];
         }
 
-        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn () => null, $placeholders, $request, null);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn (): null => null, $placeholders, $request, null);
         $resolver->onKernelControllerArguments($event);
 
         return $event->getArguments();

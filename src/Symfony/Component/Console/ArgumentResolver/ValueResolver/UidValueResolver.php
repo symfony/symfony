@@ -35,7 +35,7 @@ final class UidValueResolver implements ValueResolverInterface
 
             $value = $input->getArgument($argument->name);
 
-            return $member->isVariadic() ? array_map(fn ($value) => $this->resolveArgument($argument, $value), (array) $value) : [$this->resolveArgument($argument, $value)];
+            return $member->isVariadic() ? array_map(fn ($value): ?AbstractUid => $this->resolveArgument($argument, $value), (array) $value) : [$this->resolveArgument($argument, $value)];
         }
 
         if ($option = Option::tryFrom($member->getMember())) {
@@ -45,7 +45,7 @@ final class UidValueResolver implements ValueResolverInterface
 
             $value = $input->getOption($option->name);
 
-            return $member->isVariadic() ? array_map(fn ($value) => $this->resolveOption($option, $value), (array) $value) : [$this->resolveOption($option, $value)];
+            return $member->isVariadic() ? array_map(fn ($value): ?AbstractUid => $this->resolveOption($option, $value), (array) $value) : [$this->resolveOption($option, $value)];
         }
 
         return [];

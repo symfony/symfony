@@ -132,7 +132,7 @@ class ParallelExecutionFailureSanitizerTest extends TestCase
     public function testUnserializableValidationErrorsAreReplaced()
     {
         $envelope = new Envelope(new DummyMessage('Hello'));
-        $violations = new ConstraintViolationList([new ConstraintViolation('Invalid.', null, [], null, null, null, null, null, new Callback(static fn () => null))]);
+        $violations = new ConstraintViolationList([new ConstraintViolation('Invalid.', null, [], null, null, null, null, null, new Callback(static fn (): null => null))]);
 
         $error = ParallelExecutionFailureSanitizer::sanitizeError(new ValidationFailedException($envelope->getMessage(), $violations, $envelope), $envelope);
         $error = unserialize(serialize($error));
@@ -200,6 +200,6 @@ class NotSerializableException extends \RuntimeException
     {
         parent::__construct($message, $code, $previous);
 
-        $this->callback = static fn () => null;
+        $this->callback = static fn (): null => null;
     }
 }

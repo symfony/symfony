@@ -629,7 +629,7 @@ class ApplicationCommandTreeTest extends TestCase
         $application = new Application();
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
-        $application->setCommandLoader(new FactoryCommandLoader(['deploy' => static fn () => $deploy, 'deploy:prod' => static fn () => $deploy]));
+        $application->setCommandLoader(new FactoryCommandLoader(['deploy' => static fn (): Command => $deploy, 'deploy:prod' => static fn (): Command => $deploy]));
 
         $application->run(new ArgvInput(['cli.php', 'deploy', 'prod']), new NullOutput());
         $this->assertSame('prod', $this->runs['deploy']->getArgument('target'));
@@ -688,7 +688,7 @@ class ApplicationCommandTreeTest extends TestCase
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
         $application->addCommand(new Command('ns'));
-        $application->addCommand((new Command('ns:secret'))->setHidden(true)->setCode(static fn () => 0));
+        $application->addCommand((new Command('ns:secret'))->setHidden(true)->setCode(static fn (): int => 0));
 
         $output = $this->createConsoleOutput();
 
@@ -742,7 +742,7 @@ class ApplicationCommandTreeTest extends TestCase
     public function testHelpWrapsALazilyRegisteredHelpCommand()
     {
         $application = $this->createTreeApplication();
-        $application->addCommand(new LazyCommand('help', [], '', false, static fn () => new HelpCommand()));
+        $application->addCommand(new LazyCommand('help', [], '', false, static fn (): HelpCommand => new HelpCommand()));
 
         $output = new BufferedOutput();
         $exitCode = $application->run(new ArgvInput(['cli.php', 'docker', 'compose', '--help']), $output);
@@ -811,7 +811,7 @@ class ApplicationCommandTreeTest extends TestCase
     public function testTheChainIsResetWhenTheCommandThrows()
     {
         $application = $this->createTreeApplication();
-        $application->get('docker:compose:up')->setCode(static fn () => throw new \RuntimeException('boom'));
+        $application->get('docker:compose:up')->setCode(static fn (): never => throw new \RuntimeException('boom'));
 
         try {
             $application->run(new ArgvInput(['cli.php', 'docker', 'compose', 'up']), new NullOutput());
@@ -847,7 +847,7 @@ class ApplicationCommandTreeTest extends TestCase
             $factories[$name] = static function () use ($name, &$instantiated) {
                 $instantiated[] = $name;
 
-                return (new Command($name))->setCode(static fn () => 0);
+                return (new Command($name))->setCode(static fn (): int => 0);
             };
         }
 
@@ -1065,7 +1065,7 @@ class ApplicationCommandTreeTest extends TestCase
         $application->addCommand($prune);
 
         $application->addCommand(new Command('docker:volume'));
-        $application->addCommand((new Command('docker:volume:rm'))->setCode(static fn () => 0));
+        $application->addCommand((new Command('docker:volume:rm'))->setCode(static fn (): int => 0));
 
         return $application;
     }

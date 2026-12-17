@@ -46,7 +46,7 @@ class LdapAuthenticatorTest extends TestCase
     public function testAuthenticatePassesLdapUsersOnlyToTheBadge()
     {
         $decorated = $this->createStub(AuthenticatorInterface::class);
-        $decorated->method('authenticate')->willReturnCallback(static fn () => new Passport(new UserBadge('test'), new PasswordCredentials('s3cret')));
+        $decorated->method('authenticate')->willReturnCallback(static fn (): Passport => new Passport(new UserBadge('test'), new PasswordCredentials('s3cret')));
 
         $passport = (new LdapAuthenticator($decorated, 'serviceId'))->authenticate(new Request());
         $this->assertFalse($passport->getBadge(LdapBadge::class)->isLdapUsersOnly());

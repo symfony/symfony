@@ -105,7 +105,7 @@ final class LockRegistry
         }
 
         self::$signalingException ??= unserialize("O:9:\"Exception\":1:{s:16:\"\0Exception\0trace\";a:0:{}}", ['allowed_classes' => [\Exception::class]]);
-        self::$signalingCallback ??= static fn () => throw self::$signalingException;
+        self::$signalingCallback ??= static fn (): never => throw self::$signalingException;
 
         while (true) {
             try {
@@ -205,7 +205,7 @@ final class LockRegistry
         if (null !== $h = self::$openedFiles[$file] ?? null) {
             return $h;
         }
-        set_error_handler(static fn () => null);
+        set_error_handler(static fn (): null => null);
         try {
             $h = fopen($file, 'r+');
         } finally {

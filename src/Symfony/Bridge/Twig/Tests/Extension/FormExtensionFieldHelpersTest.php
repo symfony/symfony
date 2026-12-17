@@ -100,7 +100,7 @@ class FormExtensionFieldHelpersTest extends FormIntegrationTestCase
                     'yes',
                     'no',
                 ],
-                'choice_label' => static fn (string $choice) => new TranslatableMessage('parametrized.%value%', ['%value%' => $choice], 'forms'),
+                'choice_label' => static fn (string $choice): TranslatableMessage => new TranslatableMessage('parametrized.%value%', ['%value%' => $choice], 'forms'),
             ])
             ->getForm()
         ;

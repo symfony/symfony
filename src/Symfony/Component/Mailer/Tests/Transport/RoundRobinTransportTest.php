@@ -185,7 +185,7 @@ class RoundRobinTransportTest extends TestCase
         $t2 = $this->createMock(TransportInterface::class);
         $t2->expects($this->exactly(1))
             ->method('send')
-            ->willReturnCallback(static fn () => throw $ex);
+            ->willReturnCallback(static fn (): never => throw $ex);
         $t2->expects($this->atLeast(1))->method('__toString')->willReturn('t2');
 
         $log = $this->createMock(LoggerInterface::class);

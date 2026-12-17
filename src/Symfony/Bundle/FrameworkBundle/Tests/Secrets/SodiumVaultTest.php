@@ -94,7 +94,7 @@ class SodiumVaultTest extends TestCase
         $envVars['MY_SECRET'] = (string) $envVars['MY_SECRET'];
         $this->assertSame(['MY_SECRET' => ''], $envVars);
 
-        $vault = new SodiumVault($this->secretsDir, LazyString::fromCallable(static fn () => ''), 'MY_SECRET');
+        $vault = new SodiumVault($this->secretsDir, LazyString::fromCallable(static fn (): string => ''), 'MY_SECRET');
         $envVars = $vault->loadEnvVars();
         $envVars['MY_SECRET'] = (string) $envVars['MY_SECRET'];
         $this->assertSame(['MY_SECRET' => ''], $envVars);

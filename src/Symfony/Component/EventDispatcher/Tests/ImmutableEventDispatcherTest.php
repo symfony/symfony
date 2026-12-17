@@ -70,7 +70,7 @@ class ImmutableEventDispatcherTest extends TestCase
         $dispatcher = new ImmutableEventDispatcher(new EventDispatcher());
 
         $this->expectException(\BadMethodCallException::class);
-        $dispatcher->addListener('event', static fn () => 'foo');
+        $dispatcher->addListener('event', static fn (): string => 'foo');
     }
 
     public function testAddSubscriberDisallowed()
@@ -88,7 +88,7 @@ class ImmutableEventDispatcherTest extends TestCase
         $dispatcher = new ImmutableEventDispatcher(new EventDispatcher());
 
         $this->expectException(\BadMethodCallException::class);
-        $dispatcher->removeListener('event', static fn () => 'foo');
+        $dispatcher->removeListener('event', static fn (): string => 'foo');
     }
 
     public function testRemoveSubscriberDisallowed()

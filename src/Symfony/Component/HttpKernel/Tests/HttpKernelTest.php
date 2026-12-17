@@ -44,7 +44,7 @@ class HttpKernelTest extends TestCase
     public function testHandleWhenControllerThrowsAnExceptionAndCatchIsTrue()
     {
         $this->expectException(\RuntimeException::class);
-        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn () => throw new \RuntimeException());
+        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn (): never => throw new \RuntimeException());
 
         $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, true);
     }
@@ -52,7 +52,7 @@ class HttpKernelTest extends TestCase
     public function testRequestStackIsNotBrokenWhenControllerThrowsAnExceptionAndCatchIsTrue()
     {
         $requestStack = new RequestStack();
-        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn () => throw new \RuntimeException(), $requestStack);
+        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn (): never => throw new \RuntimeException(), $requestStack);
 
         try {
             $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, true);
@@ -65,7 +65,7 @@ class HttpKernelTest extends TestCase
     public function testRequestStackIsNotBrokenWhenControllerThrowsAnExceptionAndCatchIsFalse()
     {
         $requestStack = new RequestStack();
-        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn () => throw new \RuntimeException(), $requestStack);
+        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn (): never => throw new \RuntimeException(), $requestStack);
 
         try {
             $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, false);
@@ -78,7 +78,7 @@ class HttpKernelTest extends TestCase
     public function testRequestStackIsNotBrokenWhenControllerThrowsAnThrowable()
     {
         $requestStack = new RequestStack();
-        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn () => throw new \Error(), $requestStack);
+        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn (): never => throw new \Error(), $requestStack);
 
         try {
             $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, true);
@@ -96,7 +96,7 @@ class HttpKernelTest extends TestCase
     public function testHandleWhenControllerThrowsAnExceptionAndCatchIsFalseAndNoListenerIsRegistered()
     {
         $this->expectException(\RuntimeException::class);
-        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn () => throw new \RuntimeException());
+        $kernel = $this->getHttpKernel(new EventDispatcher(), static fn (): never => throw new \RuntimeException());
 
         $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, false);
     }
@@ -113,7 +113,7 @@ class HttpKernelTest extends TestCase
             $event->setResponse(new Response($event->getThrowable()->getMessage()));
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => throw new \RuntimeException('foo'));
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): never => throw new \RuntimeException('foo'));
         $response = $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, true);
 
         $this->assertEquals('500', $response->getStatusCode());
@@ -132,7 +132,7 @@ class HttpKernelTest extends TestCase
             $event->setResponse(new Response($event->getThrowable()->getMessage()));
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => throw new \TypeError('foo'), handleAllThrowables: true);
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): never => throw new \TypeError('foo'), handleAllThrowables: true);
         $response = $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, true);
 
         $this->assertEquals('500', $response->getStatusCode());
@@ -151,7 +151,7 @@ class HttpKernelTest extends TestCase
             $event->setResponse(new Response($event->getThrowable()->getMessage()));
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => throw new \TypeError('foo'), handleAllThrowables: true);
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): never => throw new \TypeError('foo'), handleAllThrowables: true);
         $this->expectException(\TypeError::class);
         $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, false);
     }
@@ -171,7 +171,7 @@ class HttpKernelTest extends TestCase
         $controllerResolver = $this->createStub(ControllerResolverInterface::class);
         $controllerResolver
             ->method('getController')
-            ->willReturn(static fn () => throw new \TypeError('foo'));
+            ->willReturn(static fn (): never => throw new \TypeError('foo'));
 
         $argumentResolver = $this->createStub(ArgumentResolverInterface::class);
         $argumentResolver
@@ -198,7 +198,7 @@ class HttpKernelTest extends TestCase
             // should set a response, but does not
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => throw $exception);
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): never => throw $exception);
 
         try {
             $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, true);
@@ -215,7 +215,7 @@ class HttpKernelTest extends TestCase
             $event->setResponse(new RedirectResponse('/login', 301));
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => throw new AccessDeniedHttpException());
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): never => throw new AccessDeniedHttpException());
         $response = $kernel->handle(new Request());
 
         $this->assertEquals('301', $response->getStatusCode());
@@ -229,7 +229,7 @@ class HttpKernelTest extends TestCase
             $event->setResponse(new Response($event->getThrowable()->getMessage()));
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => throw new MethodNotAllowedHttpException(['POST']));
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): never => throw new MethodNotAllowedHttpException(['POST']));
         $response = $kernel->handle(new Request());
 
         $this->assertEquals('405', $response->getStatusCode());
@@ -255,7 +255,7 @@ class HttpKernelTest extends TestCase
             $event->setResponse(new Response('', $expectedStatusCode));
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => throw new \RuntimeException());
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): never => throw new \RuntimeException());
         $response = $kernel->handle(new Request());
 
         $this->assertEquals($expectedStatusCode, $response->getStatusCode());
@@ -295,7 +295,7 @@ class HttpKernelTest extends TestCase
     {
         $response = new Response('foo');
         $dispatcher = new EventDispatcher();
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => $response);
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): Response => $response);
 
         $this->assertSame($response, $kernel->handle(new Request()));
     }
@@ -409,7 +409,7 @@ class HttpKernelTest extends TestCase
 
     public static function provideNullControllers(): iterable
     {
-        yield 'untyped' => [static fn () => null];
+        yield 'untyped' => [static fn (): null => null];
         yield 'null' => [static fn (): null => null];
         yield 'nullable' => [static fn (): ?Response => null];
         yield 'union' => [static fn (): Response|string|null => null];
@@ -423,7 +423,7 @@ class HttpKernelTest extends TestCase
             $event->setResponse(new Response($event->getControllerResult()));
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => 'foo');
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): string => 'foo');
 
         $this->assertEquals('foo', $kernel->handle(new Request())->getContent());
     }
@@ -446,7 +446,7 @@ class HttpKernelTest extends TestCase
             $event->setArguments(['foo']);
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn ($content) => new Response($content));
+        $kernel = $this->getHttpKernel($dispatcher, static fn ($content): Response => new Response($content));
 
         $this->assertResponseEquals(new Response('foo'), $kernel->handle(new Request()));
     }
@@ -470,7 +470,7 @@ class HttpKernelTest extends TestCase
             $event->setArguments(['bar']);
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn ($content) => new Response($content), null, ['foo']);
+        $kernel = $this->getHttpKernel($dispatcher, static fn ($content): Response => new Response($content), null, ['foo']);
 
         $this->assertResponseEquals(new Response('foo', 200, ['X-Id' => 'bar']), $kernel->handle(new Request()));
     }
@@ -512,7 +512,7 @@ class HttpKernelTest extends TestCase
     public function testTerminateWithExceptionThrownByTerminateListener()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::TERMINATE, static fn () => throw new \RuntimeException('boo'));
+        $dispatcher->addListener(KernelEvents::TERMINATE, static fn (): never => throw new \RuntimeException('boo'));
         $dispatcher->addListener(KernelEvents::EXCEPTION, static function (ExceptionEvent $event) use (&$isKernelTerminating) {
             $isKernelTerminating[] = $event->isKernelTerminating();
         });
@@ -596,7 +596,7 @@ class HttpKernelTest extends TestCase
         $request = new Request();
         $stack = new RequestStack();
         $dispatcher = new EventDispatcher();
-        $kernel = $this->getHttpKernel($dispatcher, static fn () => new StreamedResponse(static function () use ($stack) {
+        $kernel = $this->getHttpKernel($dispatcher, static fn (): StreamedResponse => new StreamedResponse(static function () use ($stack) {
             echo $stack->getMainRequest()::class;
         }), $stack);
 
@@ -671,7 +671,7 @@ class HttpKernelTest extends TestCase
     {
         $dispatcher = new EventDispatcher();
         $capturedController = $capturedArguments = null;
-        $controller = static fn (string $value) => throw new \RuntimeException('boom');
+        $controller = static fn (string $value): never => throw new \RuntimeException('boom');
 
         $dispatcher->addListener(KernelEvents::EXCEPTION, static function ($event) use (&$capturedController, &$capturedArguments) {
             $capturedController = $event->controllerMetadata->getController();
@@ -698,7 +698,7 @@ class HttpKernelTest extends TestCase
         $controllerResolver = $this->createStub(ControllerResolverInterface::class);
         $controllerResolver
             ->method('getController')
-            ->willReturn(static fn () => new Response('never'));
+            ->willReturn(static fn (): Response => new Response('never'));
 
         $argumentResolver = $this->createStub(ArgumentResolverInterface::class);
         $argumentResolver
@@ -722,7 +722,7 @@ class HttpKernelTest extends TestCase
             $capturedArguments = $event->controllerMetadata->getArguments();
         });
 
-        $kernel = $this->getHttpKernel($dispatcher, static fn ($value) => new Response($value), arguments: ['done']);
+        $kernel = $this->getHttpKernel($dispatcher, static fn ($value): Response => new Response($value), arguments: ['done']);
 
         $response = $kernel->handle(new Request(), HttpKernelInterface::MAIN_REQUEST, false);
 
@@ -732,7 +732,7 @@ class HttpKernelTest extends TestCase
 
     private function getHttpKernel(EventDispatcherInterface $eventDispatcher, $controller = null, ?RequestStack $requestStack = null, array $arguments = [], bool $handleAllThrowables = false)
     {
-        $controller ??= static fn () => new Response('Hello');
+        $controller ??= static fn (): Response => new Response('Hello');
 
         $controllerResolver = $this->createStub(ControllerResolverInterface::class);
         $controllerResolver

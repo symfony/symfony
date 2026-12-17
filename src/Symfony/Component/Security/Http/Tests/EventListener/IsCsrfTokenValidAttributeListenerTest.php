@@ -203,7 +203,7 @@ class IsCsrfTokenValidAttributeListenerTest extends TestCase
             null
         );
 
-        $attribute = new IsCsrfTokenValid(static fn () => 42);
+        $attribute = new IsCsrfTokenValid(static fn (): int => 42);
 
         $listener = new IsCsrfTokenValidAttributeListener($this->createStub(CsrfTokenManagerInterface::class));
 
@@ -289,7 +289,7 @@ class IsCsrfTokenValidAttributeListenerTest extends TestCase
         $attributesListener = new ControllerAttributesListener([KernelEvents::CONTROLLER_ARGUMENTS => [IsCsrfTokenValid::class => true]]);
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new IsCsrfTokenValidAttributeListener($csrfTokenManager));
-        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), #[IsCsrfTokenValid('foo')] static fn (?InvalidCsrfTokenException $exception = null) => null, [null], new Request([], ['_token' => 'bar']), HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), #[IsCsrfTokenValid('foo')] static fn (?InvalidCsrfTokenException $exception = null): null => null, [null], new Request([], ['_token' => 'bar']), HttpKernelInterface::MAIN_REQUEST);
 
         $attributesListener->beforeController($event, KernelEvents::CONTROLLER_ARGUMENTS, $dispatcher);
 
@@ -584,7 +584,7 @@ class IsCsrfTokenValidAttributeListenerTest extends TestCase
         $kernel = new HttpKernel($dispatcher, new ControllerResolver(), new RequestStack(), new ArgumentResolver());
 
         $request = Request::create('/', 'POST', ['_token' => 'bar']);
-        $request->attributes->set('_controller', #[IsCsrfTokenValid('foo')] static fn () => new Response('done'));
+        $request->attributes->set('_controller', #[IsCsrfTokenValid('foo')] static fn (): Response => new Response('done'));
 
         $this->expectException(InvalidCsrfTokenException::class);
 

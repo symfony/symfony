@@ -230,7 +230,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface, ResetInte
             $this->verifyClaims($claims, $signed);
             $identifier = $this->getUserIdentifier($claims);
 
-            return new UserBadge($identifier, new FallbackUserLoader(fn () => $this->createUser($claims)), $claims);
+            return new UserBadge($identifier, new FallbackUserLoader(fn (): OAuth2User => $this->createUser($claims)), $claims);
         } catch (\Exception $e) {
             $this->logger?->error('An error occurred on the authorization server.', [
                 'error' => $e->getMessage(),
@@ -393,7 +393,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface, ResetInte
 
         (new Checker\HeaderCheckerManager([
             new Checker\AlgorithmChecker($this->signatureAlgorithms->list()),
-            new Checker\CallableChecker('typ', static fn ($value) => \is_string($value) && \in_array(strtolower($value), self::JWT_RESPONSE_TYPES, true)),
+            new Checker\CallableChecker('typ', static fn ($value): bool => \is_string($value) && \in_array(strtolower($value), self::JWT_RESPONSE_TYPES, true)),
         ], [new JWSTokenSupport()]))->check($jws, 0, ['alg', 'typ']);
 
         try {
@@ -411,7 +411,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface, ResetInte
             $checkers[] = new Checker\IssuerChecker([$this->issuer]);
         }
         if ($this->audiences) {
-            $checkers[] = new Checker\CallableChecker('aud', fn ($value) => $this->matchesAudience($value));
+            $checkers[] = new Checker\CallableChecker('aud', fn ($value): bool => $this->matchesAudience($value));
         }
         (new ClaimCheckerManager($checkers))->check($payload, ['iss', 'aud', 'iat', 'token_introspection']);
 

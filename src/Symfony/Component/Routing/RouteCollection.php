@@ -102,7 +102,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
     {
         if ($this->priorities) {
             $priorities = $this->priorities;
-            uksort($this->routes, static fn ($n1, $n2) => ($priorities[$n2] ?? 0) <=> ($priorities[$n1] ?? 0));
+            uksort($this->routes, static fn ($n1, $n2): int => ($priorities[$n2] ?? 0) <=> ($priorities[$n1] ?? 0));
         }
 
         return $this->routes;

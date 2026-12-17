@@ -75,10 +75,10 @@ class DoctrineInboxIntegrationTest extends TestCase
         $this->invoices = new InMemoryTransport();
 
         $sendersLocator = new SendersLocator([DoctrineInboxIntegrationTestEvent::class => ['orders']], new DoctrineInboxIntegrationTestLocator([
-            'orders' => fn () => new OutboxSender(new InMemoryTransport(), $this->outbox, 'orders', 'outbox'),
-            'invoices' => fn () => $this->invoices,
+            'orders' => fn (): OutboxSender => new OutboxSender(new InMemoryTransport(), $this->outbox, 'orders', 'outbox'),
+            'invoices' => fn (): InMemoryTransport => $this->invoices,
         ]));
-        $inboxMiddleware = new InboxMiddleware(new DoctrineInboxIntegrationTestLocator(['orders' => static fn () => $inbox]));
+        $inboxMiddleware = new InboxMiddleware(new DoctrineInboxIntegrationTestLocator(['orders' => static fn (): DoctrineInbox => $inbox]));
         $this->handler = new DoctrineInboxIntegrationTestHandler($this->connection);
 
         $this->bus = new MessageBus([

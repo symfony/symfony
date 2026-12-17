@@ -128,7 +128,7 @@ class WebhookTest extends AbstractWebTestCase
         $client->followRedirect();
         $client->request('GET', '/webhook-sender/send/order.refunded');
 
-        $this->assertSame(['order.paid', 'order.refunded'], array_map(static fn (SendWebhookMessage $webhook) => $webhook->getEvent()->getName(), $this->getSentWebhooks()));
+        $this->assertSame(['order.paid', 'order.refunded'], array_map(static fn (SendWebhookMessage $webhook): string => $webhook->getEvent()->getName(), $this->getSentWebhooks()));
     }
 
     public function testWebhooksSentByAWorkerAreSeen()

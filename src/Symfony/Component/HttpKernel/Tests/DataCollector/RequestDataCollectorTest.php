@@ -119,7 +119,7 @@ class RequestDataCollectorTest extends TestCase
 
             [
                 'Closure',
-                static fn () => 'foo',
+                static fn (): string => 'foo',
                 [
                     'class' => \sprintf('{closure:%s():%d}', __METHOD__, __LINE__ - 2),
                     'method' => null,

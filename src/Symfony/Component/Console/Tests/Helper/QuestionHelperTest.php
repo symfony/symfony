@@ -357,7 +357,7 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
             $suggestionBase = $inputWords ? implode(' ', $inputWords).' ' : '';
 
             return array_map(
-                static fn ($word) => $suggestionBase.$word.' ',
+                static fn ($word): string => $suggestionBase.$word.' ',
                 $knownWords
             );
         };

@@ -126,7 +126,7 @@ class Connection
 
         if ((\is_array($host) && null === $sentinelMaster) || $redis instanceof \RedisCluster || filter_var($options['cluster'], \FILTER_VALIDATE_BOOLEAN)) {
             $hosts = \is_string($host) ? [$host.':'.$port] : $host; // Always ensure we have an array
-            $this->redisInitializer = static fn () => self::initializeRedisCluster($redis, $hosts, $auth, $options);
+            $this->redisInitializer = static fn (): \RedisCluster => self::initializeRedisCluster($redis, $hosts, $auth, $options);
         } else {
             $this->redisInitializer = static function () use ($redis, $sentinelMaster, $host, $port, $options, $auth, $sentinelAuth) {
                 if (null !== $sentinelMaster) {
@@ -938,7 +938,7 @@ class Connection
             $total += \count($range);
 
             if ($useExclusiveRangeInterval) {
-                $lastDeliveredId = preg_replace_callback('#\d+$#', static fn (array $matches) => (int) $matches[0] + 1, array_key_last($range));
+                $lastDeliveredId = preg_replace_callback('#\d+$#', static fn (array $matches): int => (int) $matches[0] + 1, array_key_last($range));
             } else {
                 $lastDeliveredId = '('.array_key_last($range);
             }
@@ -1115,7 +1115,7 @@ class Connection
     {
         try {
             if ($redis instanceof \RedisCluster) {
-                return array_map(fn (array $entry) => $this->sendAddCommand($redis, $entry[1], $entry[2]), $pipeline);
+                return array_map(fn (array $entry): mixed => $this->sendAddCommand($redis, $entry[1], $entry[2]), $pipeline);
             }
 
             $redis->pipeline();

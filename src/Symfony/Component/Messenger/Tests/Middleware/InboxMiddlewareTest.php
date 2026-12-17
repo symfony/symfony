@@ -38,7 +38,7 @@ class InboxMiddlewareTest extends MiddlewareTestCase
     {
         $this->inbox = new DummyInbox();
         $this->logger = new InboxMiddlewareTestLogger();
-        $this->middleware = new InboxMiddleware(new ServiceLocator(['orders' => fn () => $this->inbox]), ['failed'], $this->logger);
+        $this->middleware = new InboxMiddleware(new ServiceLocator(['orders' => fn (): DummyInbox => $this->inbox]), ['failed'], $this->logger);
     }
 
     public function testAReceivedMessageIsRecordedBeforeItIsHandled()
@@ -104,7 +104,7 @@ class InboxMiddlewareTest extends MiddlewareTestCase
     public function testAMessageThatABatchHandlerBuffersIsForgotten()
     {
         $envelope = new Envelope(new DummyMessage('Hey'), [new ReceivedStamp('orders'), new MessageIdStamp('id-1')]);
-        $buffered = $envelope->with(new NoAutoAckStamp(new HandlerDescriptor(static fn () => null)));
+        $buffered = $envelope->with(new NoAutoAckStamp(new HandlerDescriptor(static fn (): null => null)));
 
         $next = $this->createMock(MiddlewareInterface::class);
         $next->expects($this->once())->method('handle')->willReturnCallback(fn (Envelope $envelope, StackInterface $stack): Envelope => $this->inbox->records ? $buffered : $envelope);
@@ -137,6 +137,6 @@ class InboxMiddlewareTestLogger extends AbstractLogger
 
     public function log($level, $message, array $context = []): void
     {
-        $this->logs[] = $level.': '.strtr($message, array_map(static fn ($value) => (string) $value, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($context)), $context)));
+        $this->logs[] = $level.': '.strtr($message, array_map(static fn ($value): string => (string) $value, array_combine(array_map(static fn ($key): string => '{'.$key.'}', array_keys($context)), $context)));
     }
 }

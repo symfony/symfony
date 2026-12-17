@@ -98,7 +98,7 @@ class DateIntervalType extends AbstractType
             $emptyData = $builder->getEmptyData() ?: [];
 
             if ($emptyData instanceof \Closure) {
-                $lazyEmptyData = static fn ($option) => static function (FormInterface $form) use ($emptyData, $option) {
+                $lazyEmptyData = static fn ($option): \Closure => static function (FormInterface $form) use ($emptyData, $option) {
                     $emptyData = $emptyData($form->getParent());
 
                     return $emptyData[$option] ?? '';
@@ -175,10 +175,10 @@ class DateIntervalType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $compound = static fn (Options $options) => 'single_text' !== $options['widget'];
-        $emptyData = static fn (Options $options) => 'single_text' === $options['widget'] ? '' : [];
+        $compound = static fn (Options $options): bool => 'single_text' !== $options['widget'];
+        $emptyData = static fn (Options $options): string|array => 'single_text' === $options['widget'] ? '' : [];
 
-        $placeholderDefault = static fn (Options $options) => $options['required'] ? null : '';
+        $placeholderDefault = static fn (Options $options): ?string => $options['required'] ? null : '';
 
         $placeholderNormalizer = static function (Options $options, $placeholder) use ($placeholderDefault) {
             if (\is_array($placeholder)) {
@@ -190,7 +190,7 @@ class DateIntervalType extends AbstractType
             return array_fill_keys(self::TIME_PARTS, $placeholder);
         };
 
-        $labelsNormalizer = static fn (Options $options, array $labels) => array_replace([
+        $labelsNormalizer = static fn (Options $options, array $labels): array => array_replace([
             'years' => null,
             'months' => null,
             'days' => null,
@@ -199,7 +199,7 @@ class DateIntervalType extends AbstractType
             'minutes' => null,
             'seconds' => null,
             'invert' => 'Negative interval',
-        ], array_filter($labels, static fn ($label) => null !== $label));
+        ], array_filter($labels, static fn ($label): bool => null !== $label));
 
         $resolver->setDefaults([
             'with_years' => true,

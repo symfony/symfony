@@ -378,7 +378,7 @@ class ErrorListenerTest extends TestCase
         $listener = new ErrorListener('foo', new NullLogger());
 
         $kernel = $this->createMock(HttpKernelInterface::class);
-        $kernel->expects($this->once())->method('handle')->willReturnCallback(static fn (Request $request) => new Response($request->getRequestFormat()));
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(static fn (Request $request): Response => new Response($request->getRequestFormat()));
 
         $request = Request::create('/');
         $request->setRequestFormat('xml');
@@ -394,7 +394,7 @@ class ErrorListenerTest extends TestCase
     {
         $dispatcher = new EventDispatcher();
         $kernel = $this->createMock(HttpKernelInterface::class);
-        $kernel->expects($this->once())->method('handle')->willReturnCallback(static fn (Request $request) => new Response($request->getRequestFormat()));
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(static fn (Request $request): Response => new Response($request->getRequestFormat()));
 
         $listener = new ErrorListener('foo', new NullLogger(), true);
 
@@ -449,7 +449,7 @@ class ErrorListenerTest extends TestCase
 
     public static function controllerProvider()
     {
-        yield [static fn (FlattenException $exception) => new Response('OK: '.$exception->getMessage())];
+        yield [static fn (FlattenException $exception): Response => new Response('OK: '.$exception->getMessage())];
 
         yield [static function ($exception) {
             static::assertInstanceOf(FlattenException::class, $exception);
@@ -457,7 +457,7 @@ class ErrorListenerTest extends TestCase
             return new Response('OK: '.$exception->getMessage());
         }];
 
-        yield [static fn (\Throwable $exception) => new Response('OK: '.$exception->getMessage())];
+        yield [static fn (\Throwable $exception): Response => new Response('OK: '.$exception->getMessage())];
     }
 
     public static function exceptionWithAttributeProvider()

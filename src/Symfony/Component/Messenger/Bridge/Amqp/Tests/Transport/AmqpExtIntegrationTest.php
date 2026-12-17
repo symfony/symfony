@@ -597,7 +597,7 @@ class AmqpExtIntegrationTest extends TestCase
         $receiver = new AmqpReceiver(Connection::fromDsn(getenv('MESSENGER_AMQP_DSN')), $this->createSerializer());
         $this->assertEquals(
             [new DummyMessage('Second'), new DummyMessage('Third'), new DummyMessage('Fourth')],
-            array_map(static fn (Envelope $envelope) => $envelope->getMessage(), iterator_to_array($receiver->get(10), false)),
+            array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), iterator_to_array($receiver->get(10), false)),
         );
 
         $transport->send(new Envelope(new DummyMessage('Fifth')));
@@ -716,7 +716,7 @@ class AmqpExtIntegrationTest extends TestCase
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [static function () { throw new \RuntimeException('Boom.'); }],
         ]))]);
-        $locator = static fn (object $service) => new class($service) implements ContainerInterface {
+        $locator = static fn (object $service): object => new class($service) implements ContainerInterface {
             public function __construct(private object $service)
             {
             }

@@ -57,7 +57,7 @@ class ContractsTraitTest extends TestCase
         }));
         $this->assertSame([], $logger->messages);
 
-        $this->assertSame('fresh', $pool->get('foo', static fn () => 'fresh', \PHP_FLOAT_MAX));
+        $this->assertSame('fresh', $pool->get('foo', static fn (): string => 'fresh', \PHP_FLOAT_MAX));
         $this->assertSame([['info', 'Item "{key}" elected for early recomputation {delta}s before its expiration', 'foo']], $logger->messages);
         $this->assertSame('fresh', $pool->getItem('foo')->get());
     }
@@ -67,13 +67,13 @@ class ContractsTraitTest extends TestCase
         $pool = $this->createPool();
 
         try {
-            $pool->get('foo', static fn () => throw new \RuntimeException('boom'));
+            $pool->get('foo', static fn (): never => throw new \RuntimeException('boom'));
             $this->fail('RuntimeException expected');
         } catch (\RuntimeException $e) {
             $this->assertSame('boom', $e->getMessage());
         }
 
-        $this->assertSame('bar', $pool->get('foo', static fn () => 'bar'));
+        $this->assertSame('bar', $pool->get('foo', static fn (): string => 'bar'));
         $this->assertSame('bar', $pool->getItem('foo')->get());
     }
 

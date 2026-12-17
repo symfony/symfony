@@ -47,7 +47,7 @@ class SortFirewallListenersPass implements CompilerPassInterface
         $prioritiesByServiceId = $this->getListenerPriorities($listenerIteratorArgument, $container);
 
         $listeners = $listenerIteratorArgument->getValues();
-        usort($listeners, static fn (Reference $a, Reference $b) => $prioritiesByServiceId[(string) $b] <=> $prioritiesByServiceId[(string) $a]);
+        usort($listeners, static fn (Reference $a, Reference $b): int => $prioritiesByServiceId[(string) $b] <=> $prioritiesByServiceId[(string) $a]);
 
         $logoutListener = $definition->getArguments()[2] ?? null;
         $listeners = $this->applyConstraints($container, $firewallName, array_values($listeners), $prioritiesByServiceId, $logoutListener instanceof Reference ? $logoutListener : null);

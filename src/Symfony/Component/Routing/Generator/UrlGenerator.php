@@ -347,7 +347,7 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
 
         // add a query string if needed
         if ($extra = array_diff_key($parameters, $variables)) {
-            $extra = array_udiff_assoc($extra, $defaults, static fn ($a, $b) => $a == $b ? 0 : 1);
+            $extra = array_udiff_assoc($extra, $defaults, static fn ($a, $b): int => $a == $b ? 0 : 1);
         }
 
         if ($defaultQuery || $queryParameters) {

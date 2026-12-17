@@ -108,7 +108,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -132,7 +132,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -154,7 +154,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -176,7 +176,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -196,7 +196,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -216,7 +216,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -238,7 +238,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         try {
             $resolver->onKernelControllerArguments($event);
@@ -263,7 +263,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -340,7 +340,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         try {
             $resolver->onKernelControllerArguments($event);
@@ -638,7 +638,7 @@ class RequestPayloadValueResolverTest extends TestCase
     #[RequiresMethod(PartialDenormalizationException::class, 'getExtraAttributesError')]
     public function testManyExtraAttributesReportTheFirstOnes()
     {
-        $content = '{"price":50,'.implode(',', array_map(static fn ($i) => \sprintf('"k%d":0', $i), range(1, 1000))).'}';
+        $content = '{"price":50,'.implode(',', array_map(static fn ($i): string => \sprintf('"k%d":0', $i), range(1, 1000))).'}';
         $serializer = new Serializer([new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()))], ['json' => new JsonEncoder()]);
         $resolver = new RequestPayloadValueResolver($serializer, (new ValidatorBuilder())->getValidator());
 
@@ -734,7 +734,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -756,7 +756,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $resolve = static function (array $query) use ($resolver, $argument, $kernel) {
             $request = Request::create('/', 'GET', $query);
-            $event = new ControllerArgumentsEvent($kernel, static fn () => null, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+            $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
             $resolver->onKernelControllerArguments($event);
 
             return $event->getArguments();
@@ -778,7 +778,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectException(BadRequestHttpException::class);
         $this->expectExceptionMessage('Query parameter "foo" contains invalid "json" data.');
@@ -799,7 +799,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -1956,7 +1956,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -1982,7 +1982,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2005,7 +2005,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2031,7 +2031,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2047,8 +2047,8 @@ class RequestPayloadValueResolverTest extends TestCase
         $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['json' => new JsonEncoder()]);
 
         $serializers = new ServiceLocator([
-            'default' => static fn () => $defaultSerializer,
-            'api' => static fn () => $apiSerializer,
+            'default' => static fn (): Serializer => $defaultSerializer,
+            'api' => static fn (): Serializer => $apiSerializer,
         ]);
 
         $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
@@ -2060,7 +2060,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2073,8 +2073,8 @@ class RequestPayloadValueResolverTest extends TestCase
         $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))]);
 
         $serializers = new ServiceLocator([
-            'default' => static fn () => $defaultSerializer,
-            'api' => static fn () => $apiSerializer,
+            'default' => static fn (): Serializer => $defaultSerializer,
+            'api' => static fn (): Serializer => $apiSerializer,
         ]);
 
         $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
@@ -2086,7 +2086,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2106,8 +2106,8 @@ class RequestPayloadValueResolverTest extends TestCase
         $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['problem' => $customEncoder]);
 
         $serializers = new ServiceLocator([
-            'default' => static fn () => $defaultSerializer,
-            'api' => static fn () => $apiSerializer,
+            'default' => static fn (): Serializer => $defaultSerializer,
+            'api' => static fn (): Serializer => $apiSerializer,
         ]);
 
         $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
@@ -2120,7 +2120,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2133,8 +2133,8 @@ class RequestPayloadValueResolverTest extends TestCase
         $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['csv' => new CsvEncoder()]);
 
         $serializers = new ServiceLocator([
-            'default' => static fn () => $defaultSerializer,
-            'api' => static fn () => $apiSerializer,
+            'default' => static fn (): Serializer => $defaultSerializer,
+            'api' => static fn (): Serializer => $apiSerializer,
         ]);
 
         $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
@@ -2146,7 +2146,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2159,8 +2159,8 @@ class RequestPayloadValueResolverTest extends TestCase
         $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['json' => new JsonEncoder()]);
 
         $serializers = new ServiceLocator([
-            'default' => static fn () => $defaultSerializer,
-            'api' => static fn () => $apiSerializer,
+            'default' => static fn (): Serializer => $defaultSerializer,
+            'api' => static fn (): Serializer => $apiSerializer,
         ]);
 
         $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
@@ -2172,7 +2172,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $resolver->onKernelControllerArguments($event);
 
@@ -2183,8 +2183,8 @@ class RequestPayloadValueResolverTest extends TestCase
     {
         $defaultSerializer = new Serializer();
         $serializers = new ServiceLocator([
-            'default' => static fn () => $defaultSerializer,
-            'api' => static fn () => $defaultSerializer,
+            'default' => static fn (): Serializer => $defaultSerializer,
+            'api' => static fn (): Serializer => $defaultSerializer,
         ]);
 
         $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
@@ -2196,7 +2196,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Serializer "unknown" does not exist. Did you forget to configure it? Available serializers: "default", "api".');
@@ -2208,7 +2208,7 @@ class RequestPayloadValueResolverTest extends TestCase
     {
         $defaultSerializer = new Serializer();
         $serializers = new ServiceLocator([
-            'invalid' => static fn () => new \stdClass(),
+            'invalid' => static fn (): \stdClass => new \stdClass(),
         ]);
 
         $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
@@ -2220,7 +2220,7 @@ class RequestPayloadValueResolverTest extends TestCase
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($kernel, static fn (): null => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Serializer "invalid" must implement both "Symfony\Component\Serializer\SerializerInterface" and "Symfony\Component\Serializer\Normalizer\DenormalizerInterface", "stdClass" given.');

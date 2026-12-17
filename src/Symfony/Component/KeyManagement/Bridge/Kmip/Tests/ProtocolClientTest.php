@@ -156,7 +156,7 @@ final class ProtocolClientTest extends TestCase
             .self::item(self::TAG_AUTHENTICATED_ENCRYPTION_TAG, self::TYPE_BYTE_STRING, str_repeat('t', self::AES_GCM_TAG_LENGTH));
         $response = self::response(ProtocolVersion::Version20, self::OPERATION_ENCRYPT, self::STATUS_SUCCESS, null, $payload);
 
-        $trace = self::traceOf(static fn () => self::client(ProtocolVersion::Version20)->parseResponse($response, self::OPERATION_ENCRYPT));
+        $trace = self::traceOf(static fn (): array => self::client(ProtocolVersion::Version20)->parseResponse($response, self::OPERATION_ENCRYPT));
 
         self::assertRedacted($secret, $trace);
         foreach ($trace as $frame) {

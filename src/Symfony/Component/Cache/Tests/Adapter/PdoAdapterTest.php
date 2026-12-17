@@ -394,7 +394,7 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
     public static function provideOperationsOnMissingTable(): iterable
     {
         yield 'getItem' => [static fn (PdoAdapter $pool) => $pool->getItem('key')];
-        yield 'getItems' => [static fn (PdoAdapter $pool) => iterator_to_array($pool->getItems(['key1', 'key2']))];
+        yield 'getItems' => [static fn (PdoAdapter $pool): array => iterator_to_array($pool->getItems(['key1', 'key2']))];
         yield 'hasItem' => [static fn (PdoAdapter $pool) => $pool->hasItem('key')];
         yield 'deleteItem' => [static fn (PdoAdapter $pool) => $pool->deleteItem('key')];
         yield 'clear' => [static fn (PdoAdapter $pool) => $pool->clear()];

@@ -62,17 +62,17 @@ class ArrayAdapterTest extends AdapterTestCase
         $value = $cache->get('foo', static fn () => self::fail('Unexpected cache miss.'), null, $metadata);
         $this->assertSame($cache->getItem('foo')->getMetadata(), $metadata);
         $value->value = 0;
-        $this->assertSame(42, $cache->get('foo', static fn () => null)->value);
+        $this->assertSame(42, $cache->get('foo', static fn (): null => null)->value);
 
         $clock->sleep(11);
-        $this->assertSame('new', $cache->get('foo', static fn () => 'new', null, $metadata));
+        $this->assertSame('new', $cache->get('foo', static fn (): string => 'new', null, $metadata));
         $this->assertSame([], $metadata);
     }
 
     public function testGetForcesRecomputationOfCachedNull()
     {
         $cache = new ArrayAdapter();
-        $cache->get('foo', static fn () => null);
+        $cache->get('foo', static fn (): null => null);
         $metadata = ['stale'];
         $this->assertNull($cache->get('foo', static fn () => self::fail('Unexpected cache miss.'), null, $metadata));
         $this->assertSame([], $metadata);
@@ -94,7 +94,7 @@ class ArrayAdapterTest extends AdapterTestCase
         $cache = new ArrayAdapter();
         $cache->save($cache->getItem('foo')->set(new NotUnserializable()));
 
-        $this->assertSame('miss', $cache->get('foo', static fn (CacheItem $item) => $item->isHit() ? 'hit' : 'miss'));
+        $this->assertSame('miss', $cache->get('foo', static fn (CacheItem $item): string => $item->isHit() ? 'hit' : 'miss'));
     }
 
     public function testGetHonorsOverriddenGetItem()
@@ -110,7 +110,7 @@ class ArrayAdapterTest extends AdapterTestCase
             $cache->save($item->set('bypassed'));
         }
 
-        $this->assertSame('stored', $cache->get('foo', static fn () => 'missing'));
+        $this->assertSame('stored', $cache->get('foo', static fn (): string => 'missing'));
     }
 
     public function testGetValuesHitAndMiss()
@@ -292,7 +292,7 @@ class ArrayAdapterTest extends AdapterTestCase
         $this->assertFalse($cache->getItem('foo')->isHit());
         $this->assertFalse(iterator_to_array($cache->getItems(['foo']))['foo']->isHit());
         $this->assertFalse($cache->hasItem('foo'));
-        $this->assertSame('computed', $cache->get('foo', static fn () => 'computed'));
+        $this->assertSame('computed', $cache->get('foo', static fn (): string => 'computed'));
     }
 
     public function testEnum()

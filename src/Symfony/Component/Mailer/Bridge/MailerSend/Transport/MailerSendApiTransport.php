@@ -105,7 +105,7 @@ final class MailerSendApiTransport extends AbstractApiTransport implements Remot
         if (null !== $template) {
             $payload['template_id'] = $template->getReference();
             if ($variables = $template->getVariables()) {
-                $payload['personalization'] = array_map(static fn ($recipient) => ['email' => $recipient->getAddress(), 'data' => $variables], $recipients);
+                $payload['personalization'] = array_map(static fn ($recipient): array => ['email' => $recipient->getAddress(), 'data' => $variables], $recipients);
             }
         }
 

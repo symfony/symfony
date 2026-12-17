@@ -44,19 +44,19 @@ class ExpressionLanguageProvider implements ExpressionFunctionProviderInterface
     public function getFunctions(): array
     {
         return [
-            new ExpressionFunction('is_authenticated', $this->compiler('is_authenticated', static fn () => '$auth_checker->isGranted("IS_AUTHENTICATED")'), fn (array $variables) => $this->authChecker($variables, 'is_authenticated')->isGranted('IS_AUTHENTICATED')),
+            new ExpressionFunction('is_authenticated', $this->compiler('is_authenticated', static fn (): string => '$auth_checker->isGranted("IS_AUTHENTICATED")'), fn (array $variables): bool => $this->authChecker($variables, 'is_authenticated')->isGranted('IS_AUTHENTICATED')),
 
-            new ExpressionFunction('is_fully_authenticated', $this->compiler('is_fully_authenticated', static fn () => '($token && $auth_checker->isGranted("IS_AUTHENTICATED_FULLY"))'), fn (array $variables) => $this->token($variables, 'is_fully_authenticated') && $this->authChecker($variables, 'is_fully_authenticated')->isGranted('IS_AUTHENTICATED_FULLY')),
+            new ExpressionFunction('is_fully_authenticated', $this->compiler('is_fully_authenticated', static fn (): string => '($token && $auth_checker->isGranted("IS_AUTHENTICATED_FULLY"))'), fn (array $variables): bool => $this->token($variables, 'is_fully_authenticated') && $this->authChecker($variables, 'is_fully_authenticated')->isGranted('IS_AUTHENTICATED_FULLY')),
 
-            new ExpressionFunction('is_recently_authenticated', $this->compiler('is_recently_authenticated', static fn () => '($token && $auth_checker->isGranted("IS_AUTHENTICATED_RECENTLY"))'), fn (array $variables) => $this->token($variables, 'is_recently_authenticated') && $this->authChecker($variables, 'is_recently_authenticated')->isGranted('IS_AUTHENTICATED_RECENTLY')),
+            new ExpressionFunction('is_recently_authenticated', $this->compiler('is_recently_authenticated', static fn (): string => '($token && $auth_checker->isGranted("IS_AUTHENTICATED_RECENTLY"))'), fn (array $variables): bool => $this->token($variables, 'is_recently_authenticated') && $this->authChecker($variables, 'is_recently_authenticated')->isGranted('IS_AUTHENTICATED_RECENTLY')),
 
-            new ExpressionFunction('is_very_recently_authenticated', $this->compiler('is_very_recently_authenticated', static fn () => '($token && $auth_checker->isGranted("IS_AUTHENTICATED_VERY_RECENTLY"))'), fn (array $variables) => $this->token($variables, 'is_very_recently_authenticated') && $this->authChecker($variables, 'is_very_recently_authenticated')->isGranted('IS_AUTHENTICATED_VERY_RECENTLY')),
+            new ExpressionFunction('is_very_recently_authenticated', $this->compiler('is_very_recently_authenticated', static fn (): string => '($token && $auth_checker->isGranted("IS_AUTHENTICATED_VERY_RECENTLY"))'), fn (array $variables): bool => $this->token($variables, 'is_very_recently_authenticated') && $this->authChecker($variables, 'is_very_recently_authenticated')->isGranted('IS_AUTHENTICATED_VERY_RECENTLY')),
 
-            new ExpressionFunction('is_granted', $this->compiler('is_granted', static fn ($attributes, $object = 'null') => \sprintf('$auth_checker->isGranted(%s, %s)', $attributes, $object)), fn (array $variables, $attributes, $object = null) => $this->authChecker($variables, 'is_granted')->isGranted($attributes, $object)),
+            new ExpressionFunction('is_granted', $this->compiler('is_granted', static fn ($attributes, $object = 'null'): string => \sprintf('$auth_checker->isGranted(%s, %s)', $attributes, $object)), fn (array $variables, $attributes, $object = null): bool => $this->authChecker($variables, 'is_granted')->isGranted($attributes, $object)),
 
-            new ExpressionFunction('is_remember_me', $this->compiler('is_remember_me', static fn () => '($token && $auth_checker->isGranted("IS_REMEMBERED"))'), fn (array $variables) => $this->token($variables, 'is_remember_me') && $this->authChecker($variables, 'is_remember_me')->isGranted('IS_REMEMBERED')),
+            new ExpressionFunction('is_remember_me', $this->compiler('is_remember_me', static fn (): string => '($token && $auth_checker->isGranted("IS_REMEMBERED"))'), fn (array $variables): bool => $this->token($variables, 'is_remember_me') && $this->authChecker($variables, 'is_remember_me')->isGranted('IS_REMEMBERED')),
 
-            new ExpressionFunction('current_user', $this->compiler('current_user', static fn () => '($token ? $token->getUser() : null)'), fn (array $variables) => $this->token($variables, 'current_user')?->getUser()),
+            new ExpressionFunction('current_user', $this->compiler('current_user', static fn (): string => '($token ? $token->getUser() : null)'), fn (array $variables) => $this->token($variables, 'current_user')?->getUser()),
         ];
     }
 
@@ -69,7 +69,7 @@ class ExpressionLanguageProvider implements ExpressionFunctionProviderInterface
             return $compile;
         }
 
-        return static fn () => throw new \LogicException(\sprintf('The "%s()" function cannot be compiled, it can only be evaluated.', $function));
+        return static fn (): never => throw new \LogicException(\sprintf('The "%s()" function cannot be compiled, it can only be evaluated.', $function));
     }
 
     private function token(array $variables, string $function): ?TokenInterface

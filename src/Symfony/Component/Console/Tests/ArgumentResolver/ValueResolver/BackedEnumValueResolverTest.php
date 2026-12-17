@@ -341,7 +341,7 @@ class BackedEnumValueResolverTest extends TestCase
             new InputArgument('status'),
         ]));
 
-        $function = static fn (BackedEnumTestStatus $status) => null;
+        $function = static fn (BackedEnumTestStatus $status): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);

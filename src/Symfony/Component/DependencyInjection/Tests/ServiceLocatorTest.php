@@ -30,8 +30,8 @@ class ServiceLocatorTest extends ServiceLocatorTestCase
     public function testGetThrowsOnUndefinedService()
     {
         $locator = $this->getServiceLocator([
-            'foo' => static fn () => 'bar',
-            'bar' => static fn () => 'baz',
+            'foo' => static fn (): string => 'bar',
+            'bar' => static fn (): string => 'baz',
         ]);
 
         $this->expectException(NotFoundExceptionInterface::class);
@@ -78,8 +78,8 @@ class ServiceLocatorTest extends ServiceLocatorTestCase
     public function testInvoke()
     {
         $locator = $this->getServiceLocator([
-            'foo' => static fn () => 'bar',
-            'bar' => static fn () => 'baz',
+            'foo' => static fn (): string => 'bar',
+            'bar' => static fn (): string => 'baz',
         ]);
 
         $this->assertSame('bar', $locator('foo'));
@@ -90,7 +90,7 @@ class ServiceLocatorTest extends ServiceLocatorTestCase
     public function testProvidesServicesInformation()
     {
         $locator = new ServiceLocator([
-            'foo' => static fn () => 'bar',
+            'foo' => static fn (): string => 'bar',
             'bar' => static fn (): string => 'baz',
             'baz' => static fn (): ?string => 'zaz',
         ]);
@@ -105,8 +105,8 @@ class ServiceLocatorTest extends ServiceLocatorTestCase
     public function testIsCountableAndIterable()
     {
         $locator = $this->getServiceLocator([
-            'foo' => static fn () => 'bar',
-            'bar' => static fn () => 'baz',
+            'foo' => static fn (): string => 'bar',
+            'bar' => static fn (): string => 'baz',
         ]);
 
         $this->assertCount(2, $locator);

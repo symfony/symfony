@@ -741,7 +741,7 @@ class EntityValueResolverTest extends TestCase
     public function testResolveByMappingPrefersInputsOfTheSameKind()
     {
         $repository = $this->createStub(ObjectRepository::class);
-        $repository->method('findOneBy')->willReturnCallback(static fn (array $criteria) => (object) $criteria);
+        $repository->method('findOneBy')->willReturnCallback(static fn (array $criteria): object => (object) $criteria);
         $manager = $this->createStub(ObjectManager::class);
         $manager->method('getRepository')->willReturn($repository);
         $resolver = new EntityValueResolver($this->createRegistry($manager));

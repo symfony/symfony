@@ -36,14 +36,14 @@ final class BackedEnumValueResolver implements ValueResolverInterface
             }
 
             $value = $input->getArgument($argument->name);
-            $resolve = fn ($value) => $this->resolveArgument($argument, $class, $value);
+            $resolve = fn ($value): ?\BackedEnum => $this->resolveArgument($argument, $class, $value);
         } elseif ($option = Option::tryFrom($member->getMember())) {
             if (null === $class = self::getBackedEnumClass($typeName = $option->typeName, $member)) {
                 return [];
             }
 
             $value = $input->getOption($option->name);
-            $resolve = fn ($value) => $this->resolveOption($option, $class, $value);
+            $resolve = fn ($value): ?\BackedEnum => $this->resolveOption($option, $class, $value);
 
             if ('array' === $typeName && $option->allowNull && [] === $value) {
                 return [null];

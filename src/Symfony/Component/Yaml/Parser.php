@@ -148,7 +148,7 @@ class Parser
         if (\is_array($value)) {
             $this->readBlock($value);
             $hasContentOnStartMarkerLine = false;
-            $value = fn () => implode("\n", $this->getLines());
+            $value = fn (): string => implode("\n", $this->getLines());
         } else {
             $value = $this->cleanup($value, $hasContentOnStartMarkerLine);
             $this->lines = explode("\n", $value);
@@ -372,7 +372,7 @@ class Parser
 
                         if (\is_array($value)) {
                             $block = $value;
-                            $value = fn () => $this->getBlockText($block);
+                            $value = fn (): string => $this->getBlockText($block);
                         }
 
                         if (Yaml::PARSE_OBJECT_FOR_MAP & $flags && $parsed instanceof \stdClass) {

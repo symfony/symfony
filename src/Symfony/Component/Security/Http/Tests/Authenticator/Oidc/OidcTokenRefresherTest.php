@@ -306,7 +306,7 @@ class OidcTokenRefresherTest extends TestCase
 
     public function testRefreshIfNeededIgnoresTheTokenOfAnotherFirewall()
     {
-        $httpClient = new MockHttpClient(static fn () => throw new \LogicException('The token endpoint must not be called.'));
+        $httpClient = new MockHttpClient(static fn (): never => throw new \LogicException('The token endpoint must not be called.'));
         $refresher = new OidcTokenRefresher(
             new OidcClient($httpClient, $this->discovery, 'test-client-id', new ClientSecretPost('test-client-secret')),
             $this->discovery,
@@ -324,7 +324,7 @@ class OidcTokenRefresherTest extends TestCase
 
     public function testRefreshRejectsTheTokenOfAnotherFirewall()
     {
-        $httpClient = new MockHttpClient(static fn () => throw new \LogicException('The token endpoint must not be called.'));
+        $httpClient = new MockHttpClient(static fn (): never => throw new \LogicException('The token endpoint must not be called.'));
         $refresher = new OidcTokenRefresher(
             new OidcClient($httpClient, $this->discovery, 'test-client-id', new ClientSecretPost('test-client-secret')),
             $this->discovery,

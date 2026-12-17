@@ -284,7 +284,7 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
 
         if ($this->derivedSecretEnvVar && !\array_key_exists($this->derivedSecretEnvVar, $envs)) {
             $k = $this->decryptionKey;
-            $envs[$this->derivedSecretEnvVar] = LazyString::fromCallable(static fn () => '' !== ($k = (string) $k) ? base64_encode(hash('sha256', $k, true)) : '');
+            $envs[$this->derivedSecretEnvVar] = LazyString::fromCallable(static fn (): string => '' !== ($k = (string) $k) ? base64_encode(hash('sha256', $k, true)) : '');
         }
 
         return $envs;

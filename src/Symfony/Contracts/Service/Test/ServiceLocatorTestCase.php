@@ -32,9 +32,9 @@ abstract class ServiceLocatorTestCase extends TestCase
     public function testHas()
     {
         $locator = $this->getServiceLocator([
-            'foo' => static fn () => 'bar',
-            'bar' => static fn () => 'baz',
-            static fn () => 'dummy',
+            'foo' => static fn (): string => 'bar',
+            'bar' => static fn (): string => 'baz',
+            static fn (): string => 'dummy',
         ]);
 
         $this->assertTrue($locator->has('foo'));
@@ -45,8 +45,8 @@ abstract class ServiceLocatorTestCase extends TestCase
     public function testGet()
     {
         $locator = $this->getServiceLocator([
-            'foo' => static fn () => 'bar',
-            'bar' => static fn () => 'baz',
+            'foo' => static fn (): string => 'bar',
+            'bar' => static fn (): string => 'baz',
         ]);
 
         $this->assertSame('bar', $locator->get('foo'));

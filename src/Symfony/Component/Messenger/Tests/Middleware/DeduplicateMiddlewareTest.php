@@ -164,7 +164,7 @@ final class DeduplicateMiddlewareTest extends MiddlewareTestCase
         $transport = new InMemoryTransport();
         $bus = new MessageBus([
             new DeduplicateMiddleware(new LockFactory(new InMemoryStore())),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $transport]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn (): InMemoryTransport => $transport]))),
             new HandleMessageMiddleware(new HandlersLocator([]), true),
         ]);
 

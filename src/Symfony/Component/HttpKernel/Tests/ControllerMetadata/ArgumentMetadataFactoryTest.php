@@ -163,7 +163,7 @@ class ArgumentMetadataFactoryTest extends TestCase
         for ($i = 0; $i < 3; ++$i) {
             $arguments = $createArgumentMetadata($this->factory);
 
-            $this->assertSame(['argument'], array_map(static fn (Counted $attribute) => $attribute->value, $arguments[0]->getAttributes()));
+            $this->assertSame(['argument'], array_map(static fn (Counted $attribute): string => $attribute->value, $arguments[0]->getAttributes()));
         }
 
         $this->assertSame(1, Counted::$instances);
@@ -171,10 +171,10 @@ class ArgumentMetadataFactoryTest extends TestCase
 
     public static function provideControllers(): iterable
     {
-        yield 'method' => [static fn (ArgumentMetadataFactory $factory) => $factory->createArgumentMetadata([new CountedAttributeController(), 'action'])];
-        yield 'method with its reflector' => [static fn (ArgumentMetadataFactory $factory) => $factory->createArgumentMetadata([new CountedAttributeController(), 'action'], new \ReflectionMethod(CountedAttributeController::class, 'action'))];
-        yield 'invokable' => [static fn (ArgumentMetadataFactory $factory) => $factory->createArgumentMetadata(new CountedAttributeController())];
-        yield 'first-class callable' => [static fn (ArgumentMetadataFactory $factory) => $factory->createArgumentMetadata((new CountedAttributeController())->action(...))];
+        yield 'method' => [static fn (ArgumentMetadataFactory $factory): array => $factory->createArgumentMetadata([new CountedAttributeController(), 'action'])];
+        yield 'method with its reflector' => [static fn (ArgumentMetadataFactory $factory): array => $factory->createArgumentMetadata([new CountedAttributeController(), 'action'], new \ReflectionMethod(CountedAttributeController::class, 'action'))];
+        yield 'invokable' => [static fn (ArgumentMetadataFactory $factory): array => $factory->createArgumentMetadata(new CountedAttributeController())];
+        yield 'first-class callable' => [static fn (ArgumentMetadataFactory $factory): array => $factory->createArgumentMetadata((new CountedAttributeController())->action(...))];
     }
 
     public function testFactoriesShareTheirCache()
@@ -184,7 +184,7 @@ class ArgumentMetadataFactoryTest extends TestCase
         foreach ([new ArgumentMetadataFactory(), new ArgumentMetadataFactory()] as $factory) {
             $arguments = $factory->createArgumentMetadata([new CountedAttributeController(), 'action']);
 
-            $this->assertSame(['argument'], array_map(static fn (Counted $attribute) => $attribute->value, $arguments[0]->getAttributes()));
+            $this->assertSame(['argument'], array_map(static fn (Counted $attribute): string => $attribute->value, $arguments[0]->getAttributes()));
         }
 
         $this->assertSame(1, Counted::$instances);
@@ -205,7 +205,7 @@ class ArgumentMetadataFactoryTest extends TestCase
     {
         $arguments = [];
 
-        foreach ([static fn (int $foo) => null, static fn (string $bar) => null] as $closure) {
+        foreach ([static fn (int $foo): null => null, static fn (string $bar): null => null] as $closure) {
             foreach ([$this->factory->createArgumentMetadata($closure), $this->factory->createArgumentMetadata([$closure, '__invoke'], new \ReflectionMethod($closure, '__invoke'))] as [$argument]) {
                 $arguments[] = [$argument->getName(), $argument->getType()];
             }

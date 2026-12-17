@@ -107,7 +107,7 @@ final class CallResolver extends NodeVisitorAbstract
                 continue;
             }
 
-            $methodNode = $this->finder->findFirst(($this->parse)($file), static fn (Node $child) => $child instanceof Node\Stmt\ClassMethod
+            $methodNode = $this->finder->findFirst(($this->parse)($file), static fn (Node $child): bool => $child instanceof Node\Stmt\ClassMethod
                 && $child->getEndLine() === $method->getEndLine()
                 && $child->name->toLowerString() === strtolower($method->name)
             );
@@ -237,7 +237,7 @@ final class CallResolver extends NodeVisitorAbstract
     private function getTypeNames(?\ReflectionType $type, string $self, string $static): array
     {
         if ($type instanceof \ReflectionUnionType) {
-            return array_merge(...array_map(fn (\ReflectionType $type) => $this->getTypeNames($type, $self, $static), $type->getTypes()));
+            return array_merge(...array_map(fn (\ReflectionType $type): array => $this->getTypeNames($type, $self, $static), $type->getTypes()));
         }
 
         if (!$type instanceof \ReflectionNamedType) {

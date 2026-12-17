@@ -108,10 +108,10 @@ class InteropSerializerIntegrationTest extends TestCase
         $dispatcher->addSubscriber(new StopWorkerOnIdleListener());
         $dispatcher->addSubscriber(new AddErrorDetailsStampListener());
         $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(
-            new ServiceLocator(['orders' => static fn () => $transport, 'failed' => static fn () => $failureTransport]),
-            new ServiceLocator(['orders' => static fn () => new MultiplierRetryStrategy(1, 0, 1, 0, 0), 'failed' => static fn () => new MultiplierRetryStrategy(1, 0, 1, 0, 0)]),
+            new ServiceLocator(['orders' => static fn (): InMemoryTransport => $transport, 'failed' => static fn (): InMemoryTransport => $failureTransport]),
+            new ServiceLocator(['orders' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0, 1, 0, 0), 'failed' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0, 1, 0, 0)]),
         ));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['orders' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['orders' => static fn (): InMemoryTransport => $failureTransport])));
 
         (new Worker(['orders' => $transport], $bus, $dispatcher))->run();
 
@@ -145,7 +145,7 @@ class InteropSerializerIntegrationTest extends TestCase
         $internalSerializer->expects($this->never())->method('decode');
 
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['orders' => static fn () => $serializer, 'internal' => static fn () => $internalSerializer]), ['failed']),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['orders' => static fn (): InteropSerializer => $serializer, 'internal' => static fn () => $internalSerializer]), ['failed']),
             new FailedMessageProcessingMiddleware(['failed']),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [
                 new HandlerDescriptor(function () { $this->attempts[] = 'orders'; }, ['from_transport' => 'orders']),
@@ -190,7 +190,7 @@ class InteropSerializerIntegrationTest extends TestCase
 
         $sent = (new MessageBus([
             new FlowContextMiddleware(true),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['orders']], new ServiceLocator(['orders' => static fn () => $transport]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['orders']], new ServiceLocator(['orders' => static fn (): InMemoryTransport => $transport]))),
         ]))->dispatch(new DummyMessage('Hello'));
 
         $handled = [];
@@ -218,7 +218,7 @@ class InteropSerializerIntegrationTest extends TestCase
     {
         return new MessageBus([
             new AddBusNameStampMiddleware('app_a.bus'),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['orders']], new ServiceLocator(['orders' => static fn () => $sender]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['orders']], new ServiceLocator(['orders' => static fn (): SenderInterface => $sender]))),
         ]);
     }
 
@@ -239,10 +239,10 @@ class InteropSerializerIntegrationTest extends TestCase
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(10));
         $dispatcher->addSubscriber(new StopWorkerOnIdleListener());
         $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(
-            new ServiceLocator(['orders' => static fn () => $transport]),
-            new ServiceLocator(['orders' => static fn () => new MultiplierRetryStrategy(2, 0, 1, 0, 0)]),
+            new ServiceLocator(['orders' => static fn (): InMemoryTransport => $transport]),
+            new ServiceLocator(['orders' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(2, 0, 1, 0, 0)]),
         ));
 
-        (new Worker(['orders' => $transport], new RoutableMessageBus(new ServiceLocator(['app_b.bus' => static fn () => $bus]), $bus), $dispatcher))->run();
+        (new Worker(['orders' => $transport], new RoutableMessageBus(new ServiceLocator(['app_b.bus' => static fn (): MessageBus => $bus]), $bus), $dispatcher))->run();
     }
 }

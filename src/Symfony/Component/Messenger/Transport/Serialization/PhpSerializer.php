@@ -217,7 +217,7 @@ class PhpSerializer implements SerializerInterface, MessageTypeAwareSerializerIn
 
         // handler results are for synchronous callers: retries only need the names of the handlers that already ran
         if ($handledStamps = $envelope->all(HandledStamp::class)) {
-            $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_map(static fn (HandledStamp $stamp) => new HandledStamp(null, $stamp->getHandlerName()), $handledStamps));
+            $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_map(static fn (HandledStamp $stamp): HandledStamp => new HandledStamp(null, $stamp->getHandlerName()), $handledStamps));
         }
 
         $body = addslashes(serialize($envelope));
@@ -473,7 +473,7 @@ class PhpSerializer implements SerializerInterface, MessageTypeAwareSerializerIn
         try {
             $envelope = @unserialize($serializedEnvelope, ['allowed_classes' => [Envelope::class, BusNameStamp::class]]);
 
-            return $envelope instanceof Envelope ? array_values(array_filter($envelope->all(BusNameStamp::class), static fn ($stamp) => $stamp instanceof BusNameStamp)) : [];
+            return $envelope instanceof Envelope ? array_values(array_filter($envelope->all(BusNameStamp::class), static fn ($stamp): bool => $stamp instanceof BusNameStamp)) : [];
         } catch (\Throwable) {
             return [];
         }

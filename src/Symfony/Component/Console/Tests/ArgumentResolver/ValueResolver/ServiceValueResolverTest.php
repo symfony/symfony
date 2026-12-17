@@ -29,7 +29,7 @@ class ServiceValueResolverTest extends TestCase
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -40,8 +40,8 @@ class ServiceValueResolverTest extends TestCase
     public function testExistingCommand()
     {
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            'app:test' => static fn () => new ServiceLocator([
-                'dummy' => static fn () => new DummyService(),
+            'app:test' => static fn (): ServiceLocator => new ServiceLocator([
+                'dummy' => static fn (): DummyService => new DummyService(),
             ]),
         ]));
 
@@ -49,7 +49,7 @@ class ServiceValueResolverTest extends TestCase
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -65,17 +65,17 @@ class ServiceValueResolverTest extends TestCase
         $serviceB = new DummyService();
 
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            'app:test' => static fn () => new ServiceLocator([
+            'app:test' => static fn (): ServiceLocator => new ServiceLocator([
                 'dummy' => static fn () => $serviceA,
             ]),
-            DummyService::class => static fn () => $serviceB,
+            DummyService::class => static fn (): DummyService => $serviceB,
         ]));
 
         $input = new ArrayInput(['app:test'], new InputDefinition([
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -90,14 +90,14 @@ class ServiceValueResolverTest extends TestCase
         $service = new DummyService();
 
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            DummyService::class => static fn () => $service,
+            DummyService::class => static fn (): DummyService => $service,
         ]));
 
         $input = new ArrayInput(['app:test'], new InputDefinition([
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -115,7 +115,7 @@ class ServiceValueResolverTest extends TestCase
             new InputArgument('command'),
         ]));
 
-        $function = static fn (string $name) => null;
+        $function = static fn (string $name): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -133,7 +133,7 @@ class ServiceValueResolverTest extends TestCase
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -149,14 +149,14 @@ class ServiceValueResolverTest extends TestCase
         $this->expectExceptionMessage('Service "Symfony\Component\Console\Tests\ArgumentResolver\ValueResolver\DummyService" exists in the container but is not an instance of "Symfony\Component\Console\Tests\ArgumentResolver\ValueResolver\DummyService".');
 
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            DummyService::class => static fn () => new \stdClass(),
+            DummyService::class => static fn (): \stdClass => new \stdClass(),
         ]));
 
         $input = new ArrayInput(['app:test'], new InputDefinition([
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -169,8 +169,8 @@ class ServiceValueResolverTest extends TestCase
         $this->expectException(NearMissValueResolverException::class);
 
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            'app:test' => static fn () => new ServiceLocator([
-                'dummy' => static fn () => throw new \RuntimeException('Service initialization failed'),
+            'app:test' => static fn (): ServiceLocator => new ServiceLocator([
+                'dummy' => static fn (): never => throw new \RuntimeException('Service initialization failed'),
             ]),
         ]));
 
@@ -178,7 +178,7 @@ class ServiceValueResolverTest extends TestCase
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -191,7 +191,7 @@ class ServiceValueResolverTest extends TestCase
         $service = new DummyCompositeService();
 
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            'app:test' => static fn () => new ServiceLocator([
+            'app:test' => static fn (): ServiceLocator => new ServiceLocator([
                 'dummy' => static fn () => $service,
             ]),
         ]));
@@ -200,7 +200,7 @@ class ServiceValueResolverTest extends TestCase
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyServiceInterfaceA&DummyServiceInterfaceB $dummy) => null;
+        $function = static fn (DummyServiceInterfaceA&DummyServiceInterfaceB $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -211,15 +211,15 @@ class ServiceValueResolverTest extends TestCase
     public function testDoesNotFallBackToTypeNameForCompositeTypes()
     {
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            DummyServiceInterfaceA::class => static fn () => new DummyCompositeService(),
-            DummyServiceInterfaceB::class => static fn () => new DummyCompositeService(),
+            DummyServiceInterfaceA::class => static fn (): DummyCompositeService => new DummyCompositeService(),
+            DummyServiceInterfaceB::class => static fn (): DummyCompositeService => new DummyCompositeService(),
         ]));
 
         $input = new ArrayInput(['app:test'], new InputDefinition([
             new InputArgument('command'),
         ]));
 
-        $function = static fn (DummyServiceInterfaceA&DummyServiceInterfaceB $dummy) => null;
+        $function = static fn (DummyServiceInterfaceA&DummyServiceInterfaceB $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);
@@ -230,14 +230,14 @@ class ServiceValueResolverTest extends TestCase
     public function testDoesNotResolveWhenNoCommandArgument()
     {
         $resolver = new ServiceValueResolver(new ServiceLocator([
-            'app:test' => static fn () => new ServiceLocator([
-                'dummy' => static fn () => new DummyService(),
+            'app:test' => static fn (): ServiceLocator => new ServiceLocator([
+                'dummy' => static fn (): DummyService => new DummyService(),
             ]),
         ]));
 
         $input = new ArrayInput([], new InputDefinition([]));
 
-        $function = static fn (DummyService $dummy) => null;
+        $function = static fn (DummyService $dummy): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);

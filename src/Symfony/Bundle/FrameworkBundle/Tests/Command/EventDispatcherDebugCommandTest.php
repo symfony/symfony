@@ -25,8 +25,8 @@ class EventDispatcherDebugCommandTest extends TestCase
     public function testDispatchersOption()
     {
         $dispatchers = new ServiceLocator([
-            'event_dispatcher' => static fn () => new EventDispatcher(),
-            'other_event_dispatcher' => static fn () => new EventDispatcher(),
+            'event_dispatcher' => static fn (): EventDispatcher => new EventDispatcher(),
+            'other_event_dispatcher' => static fn (): EventDispatcher => new EventDispatcher(),
         ]);
         $command = new EventDispatcherDebugCommand($dispatchers);
         $tester = new CommandTester($command);

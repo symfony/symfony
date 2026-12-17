@@ -41,6 +41,6 @@ class CrawlerSelectorExistsTest extends TestCase
 
         $constraint = new CrawlerSelectorExists('li', true);
         $constraint->evaluate($crawler);
-        $this->assertSame(['Foo', 'Bar'], $constraint->selection->each(static fn (Crawler $node) => $node->text()));
+        $this->assertSame(['Foo', 'Bar'], $constraint->selection->each(static fn (Crawler $node): string => $node->text()));
     }
 }

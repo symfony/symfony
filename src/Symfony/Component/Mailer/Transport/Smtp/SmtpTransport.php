@@ -218,7 +218,7 @@ class SmtpTransport extends AbstractTransport
             }
 
             $envelope = $message->getEnvelope();
-            $recipients = array_map(static fn (Address $recipient) => $recipient->getEncodedAddress(), $envelope->getRecipients());
+            $recipients = array_map(static fn (Address $recipient): string => $recipient->getEncodedAddress(), $envelope->getRecipients());
             $this->doMailFromCommand($envelope->getSender()->getEncodedAddress(), $envelope->anyAddressHasUnicodeLocalpart());
             foreach ($recipients as $recipient) {
                 $this->doRcptToCommand($recipient);

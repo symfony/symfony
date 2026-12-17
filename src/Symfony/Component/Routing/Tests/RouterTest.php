@@ -228,7 +228,7 @@ class RouterTest extends TestCase
         $this->assertSame('http://localhost/home', $router->generate('home', [], UrlGeneratorInterface::ABSOLUTE_URL));
 
         $url = $context->runWith(
-            static fn () => $router->generate('home', [], UrlGeneratorInterface::ABSOLUTE_URL),
+            static fn (): string => $router->generate('home', [], UrlGeneratorInterface::ABSOLUTE_URL),
             host: 'acme.example.com',
             scheme: 'https',
         );

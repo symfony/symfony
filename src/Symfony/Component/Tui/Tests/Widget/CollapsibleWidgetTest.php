@@ -255,7 +255,7 @@ final class CollapsibleWidgetTest extends TestCase
         $old = new TextWidget('Old');
         $widget = new CollapsibleWidget('Title', $old);
         $this->attachWithTui($widget);
-        $old->on(ChangeEvent::class, static fn () => null);
+        $old->on(ChangeEvent::class, static fn (): null => null);
 
         $widget->setContent(new TextWidget('New'));
 
@@ -398,7 +398,7 @@ final class CollapsibleWidgetTest extends TestCase
     public function testExpandedContentFitsTheRowBudget()
     {
         $editor = (new EditorWidget())->expandVertically(true);
-        $editor->setText(implode("\n", array_map(static fn (int $i) => "line $i", range(1, 20))));
+        $editor->setText(implode("\n", array_map(static fn (int $i): string => "line $i", range(1, 20))));
         $widget = new CollapsibleWidget('Title', $editor, expanded: true);
         $context = $this->attachWithTui($widget);
 
@@ -411,7 +411,7 @@ final class CollapsibleWidgetTest extends TestCase
     public function testExpandedContentFitsTheRowBudgetWithAWrappedDescription()
     {
         $editor = (new EditorWidget())->expandVertically(true);
-        $editor->setText(implode("\n", array_map(static fn (int $i) => "line $i", range(1, 20))));
+        $editor->setText(implode("\n", array_map(static fn (int $i): string => "line $i", range(1, 20))));
         $widget = new CollapsibleWidget('VeryLongSummary', $editor, expanded: true, description: '[desc]');
         $context = $this->attachWithTui($widget);
 

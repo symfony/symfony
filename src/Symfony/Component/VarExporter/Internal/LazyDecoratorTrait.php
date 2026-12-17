@@ -55,7 +55,7 @@ trait LazyDecoratorTrait
 
     public function __construct(...$args)
     {
-        self::createLazyProxy(static fn () => new parent(...$args), $this);
+        self::createLazyProxy(static fn (): parent => new parent(...$args), $this);
     }
 
     public function __destruct()

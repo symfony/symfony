@@ -127,7 +127,7 @@ class VariadicValueResolverTest extends TestCase
             new InputArgument('files', InputArgument::IS_ARRAY),
         ]));
 
-        $function = static fn (string ...$files) => null;
+        $function = static fn (string ...$files): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);

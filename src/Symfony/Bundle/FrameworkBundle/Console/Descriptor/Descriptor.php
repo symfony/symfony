@@ -256,7 +256,7 @@ abstract class Descriptor implements DescriptorInterface
                 }
             }
         }
-        uasort($maxPriority, static fn ($a, $b) => $b <=> $a);
+        uasort($maxPriority, static fn ($a, $b): int => $b <=> $a);
 
         return array_keys($maxPriority);
     }
@@ -310,7 +310,7 @@ abstract class Descriptor implements DescriptorInterface
 
     protected function sortByPriority(array $tag): array
     {
-        usort($tag, static fn ($a, $b) => ($b['priority'] ?? 0) <=> ($a['priority'] ?? 0));
+        usort($tag, static fn ($a, $b): int => ($b['priority'] ?? 0) <=> ($a['priority'] ?? 0));
 
         return $tag;
     }
@@ -442,7 +442,7 @@ abstract class Descriptor implements DescriptorInterface
     {
         try {
             return array_values(array_unique(array_map(
-                static fn (ServiceReferenceGraphEdge $edge) => $edge->getSourceNode()->getId(),
+                static fn (ServiceReferenceGraphEdge $edge): string => $edge->getSourceNode()->getId(),
                 $container->getCompiler()->getServiceReferenceGraph()->getNode($serviceId)->getInEdges()
             )));
         } catch (InvalidArgumentException $exception) {
@@ -506,11 +506,11 @@ abstract class Descriptor implements DescriptorInterface
         $routesArray = $routes->all();
 
         $getSortValue = match ($sort) {
-            'name' => static fn (string $name, Route $route) => strtolower($name),
-            'path' => static fn (string $name, Route $route) => strtolower($route->getPath()),
-            'method' => static fn (string $name, Route $route) => $route->getMethods() ? strtolower(implode('|', $route->getMethods())) : '',
-            'scheme' => static fn (string $name, Route $route) => $route->getSchemes() ? strtolower(implode('|', $route->getSchemes())) : '',
-            'host' => static fn (string $name, Route $route) => strtolower($route->getHost()),
+            'name' => static fn (string $name, Route $route): string => strtolower($name),
+            'path' => static fn (string $name, Route $route): string => strtolower($route->getPath()),
+            'method' => static fn (string $name, Route $route): string => $route->getMethods() ? strtolower(implode('|', $route->getMethods())) : '',
+            'scheme' => static fn (string $name, Route $route): string => $route->getSchemes() ? strtolower(implode('|', $route->getSchemes())) : '',
+            'host' => static fn (string $name, Route $route): string => strtolower($route->getHost()),
             default => throw new \InvalidArgumentException(\sprintf('The sort column "%s" is not supported.', $sort)),
         };
 

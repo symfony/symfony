@@ -113,7 +113,7 @@ class TraceableEventDispatcherTest extends TestCase
     protected function getHttpKernel($dispatcher)
     {
         $controllerResolver = $this->createMock(ControllerResolverInterface::class);
-        $controllerResolver->expects($this->once())->method('getController')->willReturn(static fn () => new Response());
+        $controllerResolver->expects($this->once())->method('getController')->willReturn(static fn (): Response => new Response());
         $argumentResolver = $this->createMock(ArgumentResolverInterface::class);
         $argumentResolver->expects($this->once())->method('getArguments')->willReturn([]);
 

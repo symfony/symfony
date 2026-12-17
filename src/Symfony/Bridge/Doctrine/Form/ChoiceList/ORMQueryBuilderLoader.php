@@ -72,12 +72,12 @@ class ORMQueryBuilderLoader implements EntityLoaderInterface
 
             // Filter out non-integer values (e.g. ""). If we don't, some
             // databases such as PostgreSQL fail.
-            $values = array_values(array_filter($values, static fn ($v) => \is_string($v) && ctype_digit($v) || (string) $v === (string) (int) $v));
+            $values = array_values(array_filter($values, static fn ($v): bool => \is_string($v) && ctype_digit($v) || (string) $v === (string) (int) $v));
         } elseif (null !== $type && (\in_array($type, ['ulid', 'uuid', 'guid'], true) || ($types->has($type) && is_subclass_of($types->get($type), AbstractUidType::class)))) {
             $parameterType = ArrayParameterType::STRING;
 
             // Like above, but we just filter out empty strings.
-            $values = array_values(array_filter($values, static fn ($v) => '' !== (string) $v));
+            $values = array_values(array_filter($values, static fn ($v): bool => '' !== (string) $v));
 
             // Convert values into right type
             if ($types->has($type)) {
@@ -86,7 +86,7 @@ class ORMQueryBuilderLoader implements EntityLoaderInterface
 
                 if ($doctrineType instanceof GuidType && PlatformHelper::hasNativeGuidType($platform)) {
                     // This type doesn't check its values, so filter out the ones that databases with a native GUID type reject
-                    $values = array_values(array_filter($values, static fn ($v) => (bool) preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', (string) $v)));
+                    $values = array_values(array_filter($values, static fn ($v): bool => (bool) preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', (string) $v)));
                 }
 
                 foreach ($values as &$value) {

@@ -147,8 +147,8 @@ class CheckboxTypeTest extends BaseTypeTestCase
     {
         // present a binary status field as a checkbox
         $transformer = new CallbackTransformer(
-            static fn ($value) => 'checked' == $value,
-            static fn ($value) => $value ? 'checked' : 'unchecked'
+            static fn ($value): bool => 'checked' == $value,
+            static fn ($value): string => $value ? 'checked' : 'unchecked'
         );
 
         $form = $this->factory->createBuilder(static::TESTED_TYPE)

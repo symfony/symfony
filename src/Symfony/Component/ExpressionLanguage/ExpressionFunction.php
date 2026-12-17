@@ -85,7 +85,7 @@ class ExpressionFunction
             throw new InvalidArgumentException(\sprintf('An expression function name must be defined when PHP function "%s" is namespaced.', $phpFunctionName));
         }
 
-        $compiler = static fn (...$args) => \sprintf('\%s(%s)', $phpFunctionName, implode(', ', $args));
+        $compiler = static fn (...$args): string => \sprintf('\%s(%s)', $phpFunctionName, implode(', ', $args));
 
         $evaluator = static fn ($p, ...$args) => $phpFunctionName(...$args);
 

@@ -167,7 +167,7 @@ class RedisProxiesTest extends TestCase
     #[RequiresPhpExtension('relay')]
     public function testCreateLazyRelayProxy()
     {
-        $proxy = RelayProxy::createLazyProxy(static fn () => throw new \LogicException('The proxy should not be initialized.'));
+        $proxy = RelayProxy::createLazyProxy(static fn (): never => throw new \LogicException('The proxy should not be initialized.'));
 
         $this->assertFalse($proxy->isLazyObjectInitialized());
     }

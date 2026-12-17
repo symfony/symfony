@@ -159,7 +159,7 @@ abstract class AbstractWidget
     {
         $newClasses = array_values(array_filter(
             $this->styleClasses,
-            static fn (string $c) => $c !== $class,
+            static fn (string $c): bool => $c !== $class,
         ));
 
         if ($newClasses !== $this->styleClasses) {

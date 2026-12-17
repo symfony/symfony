@@ -180,7 +180,7 @@ abstract class AbstractRedisSessionHandlerTestCase extends TestCase
 
         $options = [
             'prefix' => self::PREFIX,
-            'ttl' => static fn () => $ttl,
+            'ttl' => static fn (): int => $ttl,
         ];
 
         $handler = new RedisSessionHandler($this->redisClient, $options);

@@ -388,7 +388,7 @@ class SerializeControllerResultListenerTest extends TestCase
         $viewEvent = $this->createViewEvent(new ProductCreated(10));
         $unexpected = fn () => $this->fail('The dependency should not be resolved.');
 
-        $listener = new SerializeControllerResultAttributeListener(static fn () => $serializer, static fn () => new ObjectMapper(), $unexpected, $unexpected);
+        $listener = new SerializeControllerResultAttributeListener(static fn () => $serializer, static fn (): ObjectMapper => new ObjectMapper(), $unexpected, $unexpected);
         $listener->onView(new ControllerAttributeEvent(new Serialize(map: ProductView::class), $viewEvent));
 
         self::assertSame('{"productId": 10}', $viewEvent->getResponse()->getContent());
@@ -399,7 +399,7 @@ class SerializeControllerResultListenerTest extends TestCase
         $viewEvent = $this->createViewEvent(new ProductCreated(10), [new StreamApiController(), 'show']);
         $unexpected = fn () => $this->fail('The dependency should not be resolved.');
 
-        $listener = new SerializeControllerResultAttributeListener($unexpected, $unexpected, fn () => JsonStreamWriter::create([], $this->streamWritersDir), static fn () => TypeResolver::create());
+        $listener = new SerializeControllerResultAttributeListener($unexpected, $unexpected, fn (): JsonStreamWriter => JsonStreamWriter::create([], $this->streamWritersDir), static fn (): TypeResolver => TypeResolver::create());
         $listener->onView(new ControllerAttributeEvent(new Serialize(stream: true), $viewEvent));
 
         self::assertSame('{"productId":10}', self::getStreamedContent($viewEvent->getResponse()));
@@ -410,7 +410,7 @@ class SerializeControllerResultListenerTest extends TestCase
     {
         $viewEvent = $this->createViewEvent(new ProductCreated(10), [new StreamApiController(), 'show']);
         $serializer = $withSerializer ? $this->createStub(SerializerInterface::class) : null;
-        $missing = static fn () => null;
+        $missing = static fn (): null => null;
 
         $listener = new SerializeControllerResultAttributeListener(static fn () => $serializer, $missing, $missing, $missing);
 
@@ -470,7 +470,7 @@ class SerializeControllerResultListenerTest extends TestCase
     {
         $viewEvent = $this->createViewEvent(new ProductCreated(10));
         $serializers = new ServiceLocator([
-            'invalid' => static fn () => new \stdClass(),
+            'invalid' => static fn (): \stdClass => new \stdClass(),
         ]);
 
         $listener = new SerializeControllerResultAttributeListener($this->createStub(SerializerInterface::class), null, null, null, null, $serializers);

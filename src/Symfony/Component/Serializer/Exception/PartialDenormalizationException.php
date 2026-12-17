@@ -27,7 +27,7 @@ class PartialDenormalizationException extends UnexpectedValueException
         private array $notNormalizableErrors,
         array $extraAttributesErrors = [],
     ) {
-        if ($extraAttributes = array_merge(...array_map(static fn (ExtraAttributesException $error) => $error->getExtraAttributes(), array_values($extraAttributesErrors)))) {
+        if ($extraAttributes = array_merge(...array_map(static fn (ExtraAttributesException $error): array => $error->getExtraAttributes(), array_values($extraAttributesErrors)))) {
             $this->extraAttributesError = new ExtraAttributesException($extraAttributes);
         }
     }

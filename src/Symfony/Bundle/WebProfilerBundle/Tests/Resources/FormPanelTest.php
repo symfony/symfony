@@ -23,6 +23,7 @@ use Symfony\Component\Form\Extension\DataCollector\FormDataCollector;
 use Symfony\Component\Form\Extension\DataCollector\FormDataExtractor;
 use Symfony\Component\Form\Extension\DataCollector\Proxy\ResolvedTypeFactoryDataCollectorProxy;
 use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\ResolvedFormTypeFactory;
 use Twig\Environment;
@@ -174,7 +175,7 @@ class FormPanelTest extends TestCase
     {
         $panel = $this->renderPanel(static function (FormDataCollector $collector, array $views) {
             $collector->collectRenderingTrace($views['user'], ['blocks' => ['form' => self::createBlock('form')]]);
-        }, static fn (FormFactoryInterface $factory) => $factory->createNamed('user', TextType::class));
+        }, static fn (FormFactoryInterface $factory): FormInterface => $factory->createNamed('user', TextType::class));
 
         $this->assertStringNotContainsString('form-not-rendered', $panel);
         $this->assertStringNotContainsString('(not rendered)', $panel);
@@ -218,7 +219,7 @@ class FormPanelTest extends TestCase
             ->setResolvedTypeFactory(new ResolvedTypeFactoryDataCollectorProxy(new ResolvedFormTypeFactory(), $collector))
             ->getFormFactory();
 
-        $createForm ??= static fn (FormFactoryInterface $factory) => $factory->createNamedBuilder('user')
+        $createForm ??= static fn (FormFactoryInterface $factory): FormInterface => $factory->createNamedBuilder('user')
             ->add('email', EmailType::class)
             ->add('name', TextType::class)
             ->add('tags', CollectionType::class, ['entry_type' => TextType::class, 'allow_add' => true])

@@ -214,7 +214,7 @@ class SerializerTest extends TestCase
         $normalizer1 = $this->createStub(NormalizerInterface::class);
         $normalizer1->method('getSupportedTypes')->willReturn(['*' => false]);
         $normalizer1->method('supportsNormalization')
-            ->willReturnCallback(static fn ($data, $format) => isset($data->test));
+            ->willReturnCallback(static fn ($data, $format): bool => isset($data->test));
         $normalizer1->method('normalize')->willReturn('test1');
 
         $normalizer2 = $this->createStub(NormalizerInterface::class);
@@ -237,7 +237,7 @@ class SerializerTest extends TestCase
         $denormalizer1 = $this->createStub(DenormalizerInterface::class);
         $denormalizer1->method('getSupportedTypes')->willReturn(['*' => false]);
         $denormalizer1->method('supportsDenormalization')
-            ->willReturnCallback(static fn ($data, $type, $format) => isset($data['test1']));
+            ->willReturnCallback(static fn ($data, $type, $format): bool => isset($data['test1']));
         $denormalizer1->method('denormalize')->willReturn('test1');
 
         $denormalizer2 = $this->createStub(DenormalizerInterface::class);
@@ -742,8 +742,8 @@ class SerializerTest extends TestCase
     public function testNormalizeNestedScalarsWithAFormatSpecificNormalizer()
     {
         $normalizer = $this->createStub(NormalizerInterface::class);
-        $normalizer->method('getSupportedTypes')->willReturnCallback(static fn ($format) => 'json' === $format ? ['native-string' => false] : []);
-        $normalizer->method('supportsNormalization')->willReturnCallback(static fn ($data) => 'special' === $data);
+        $normalizer->method('getSupportedTypes')->willReturnCallback(static fn ($format): array => 'json' === $format ? ['native-string' => false] : []);
+        $normalizer->method('supportsNormalization')->willReturnCallback(static fn ($data): bool => 'special' === $data);
         $normalizer->method('normalize')->willReturn('normalized');
 
         $serializer = new Serializer([$normalizer]);
@@ -760,7 +760,7 @@ class SerializerTest extends TestCase
         $normalizer = $this->createStub(NormalizerInterface::class);
         $normalizer->method('getSupportedTypes')->willReturn(['native-string' => false]);
         $normalizer->method('supportsNormalization')->willReturnCallback(static fn ($data, $format, $context) => $context['uppercase'] ?? false);
-        $normalizer->method('normalize')->willReturnCallback(static fn ($data) => strtoupper($data));
+        $normalizer->method('normalize')->willReturnCallback(static fn ($data): string => strtoupper($data));
 
         $serializer = new Serializer([$normalizer]);
         $data = ['id' => 42, 'item' => ['id' => 7, 'name' => 'shirt']];

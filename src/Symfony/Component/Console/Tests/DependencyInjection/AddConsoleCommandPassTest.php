@@ -308,7 +308,7 @@ class AddConsoleCommandPassTest extends TestCase
         $this->assertSame('default', $option->getDefault());
         $suggestions = new CompletionSuggestions();
         $option->complete(CompletionInput::fromTokens([], 0), $suggestions);
-        $this->assertSame(['a', 'b'], array_map(static fn (Suggestion $s) => $s->getValue(), $suggestions->getValueSuggestions()));
+        $this->assertSame(['a', 'b'], array_map(static fn (Suggestion $s): string => $s->getValue(), $suggestions->getValueSuggestions()));
         $this->assertSame('B', $suggestions->getValueSuggestions()[1]->getDescription());
         $this->assertStringContainsString("'context'", new PhpDumper($container)->dump(), 'The listed options are dumped as scalars.');
     }

@@ -285,6 +285,6 @@ class AddConsoleCommandPass implements CompilerPassInterface
         $suggestions = new CompletionSuggestions();
         $option->complete(CompletionInput::fromTokens([], 0), $suggestions);
 
-        return array_map(static fn (Suggestion $suggestion) => '' === $suggestion->getDescription() ? $suggestion->getValue() : new Definition(Suggestion::class, [$suggestion->getValue(), $suggestion->getDescription()]), $suggestions->getValueSuggestions());
+        return array_map(static fn (Suggestion $suggestion): string|Definition => '' === $suggestion->getDescription() ? $suggestion->getValue() : new Definition(Suggestion::class, [$suggestion->getValue(), $suggestion->getDescription()]), $suggestions->getValueSuggestions());
     }
 }

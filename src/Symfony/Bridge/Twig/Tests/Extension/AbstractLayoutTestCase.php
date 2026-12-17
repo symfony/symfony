@@ -982,7 +982,7 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
 
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', '&a', [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b', 'Choice&C' => '&c'],
-            'group_by' => static fn ($choice) => new TranslatableMessage('&c' === $choice ? 'Group&2' : 'Group&1'),
+            'group_by' => static fn ($choice): TranslatableMessage => new TranslatableMessage('&c' === $choice ? 'Group&2' : 'Group&1'),
             'multiple' => false,
             'expanded' => false,
         ]);
@@ -2979,8 +2979,8 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', 'a', [
             'choices' => ['A' => 'a'],
-            'choice_label' => static fn () => new TranslatableMessage('Choice %letter%', ['%letter%' => 'A']),
-            'choice_translation_parameters' => static fn () => ['%letter%' => 'B'],
+            'choice_label' => static fn (): TranslatableMessage => new TranslatableMessage('Choice %letter%', ['%letter%' => 'A']),
+            'choice_translation_parameters' => static fn (): array => ['%letter%' => 'B'],
         ]);
         $html = $this->renderWidget($form->createView());
 
@@ -2991,8 +2991,8 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', 'a', [
             'choices' => ['A' => 'a'],
-            'choice_label' => static fn () => new TranslatableMessage('Choice %letter%', ['%letter%' => 'A']),
-            'choice_translation_parameters' => static fn () => ['%letter%' => 'B'],
+            'choice_label' => static fn (): TranslatableMessage => new TranslatableMessage('Choice %letter%', ['%letter%' => 'A']),
+            'choice_translation_parameters' => static fn (): array => ['%letter%' => 'B'],
             'expanded' => true,
             'label_html' => true,
         ]);

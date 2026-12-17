@@ -483,15 +483,15 @@ class ConnectionTest extends TestCase
 
         $operations = [
             'setup' => static fn () => $connection->setup(),
-            'get' => static fn () => $connection->get(),
+            'get' => static fn (): ?array => $connection->get(),
             'ack' => static fn () => $connection->ack('1-0'),
             'reject' => static fn () => $connection->reject('1-0'),
             'keepalive' => static fn () => $connection->keepalive('1-0'),
-            'add' => static fn () => $connection->add('body', []),
-            'add delayed' => static fn () => $connection->add('body', [], 1000),
-            'find' => static fn () => $connection->find('1-0'),
-            'findAll' => static fn () => $connection->findAll(),
-            'findAllInBatches' => static fn () => iterator_to_array($connection->findAllInBatches()),
+            'add' => static fn (): string => $connection->add('body', []),
+            'add delayed' => static fn (): string => $connection->add('body', [], 1000),
+            'find' => static fn (): ?array => $connection->find('1-0'),
+            'findAll' => static fn (): array => $connection->findAll(),
+            'findAllInBatches' => static fn (): array => iterator_to_array($connection->findAllInBatches()),
         ];
 
         foreach ($operations as $name => $operation) {
@@ -1845,7 +1845,7 @@ class ConnectionTest extends TestCase
         $redis = $this->createRedisMock();
 
         $redis->expects($this->exactly(\count($pipelines)))->method('pipeline')->willReturnSelf();
-        $redis->expects($this->exactly(\count($pipelines)))->method('exec')->willReturnOnConsecutiveCalls(...array_map(static fn (int $commands) => array_fill(0, $commands, '1-0'), $pipelines));
+        $redis->expects($this->exactly(\count($pipelines)))->method('exec')->willReturnOnConsecutiveCalls(...array_map(static fn (int $commands): array => array_fill(0, $commands, '1-0'), $pipelines));
 
         $connection = Connection::fromDsn('redis://localhost/queue', ['auto_setup' => false], $redis);
 

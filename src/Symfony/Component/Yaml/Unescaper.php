@@ -45,7 +45,7 @@ class Unescaper
      */
     public function unescapeDoubleQuotedString(string $value): string
     {
-        $callback = fn ($match) => $this->unescapeCharacter($match[0]);
+        $callback = fn ($match): string => $this->unescapeCharacter($match[0]);
 
         // evaluate the string
         return preg_replace_callback('/'.self::REGEX_ESCAPED_CHARACTER.'/u', $callback, $value);

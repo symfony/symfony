@@ -302,7 +302,7 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
         $bus = new MessageBus([
             new FlowContextMiddleware(true),
             $recorder,
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['sync']], new ServiceLocator(['sync' => static fn () => $syncTransport]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['sync']], new ServiceLocator(['sync' => static fn (): SyncTransport => $syncTransport]))),
             new HandleMessageMiddleware(new HandlersLocator([
                 DummyMessage::class => [static function () use (&$bus) { $bus->dispatch(new SecondMessage()); }],
                 SecondMessage::class => [static function () {}],

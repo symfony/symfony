@@ -190,7 +190,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                 }
 
                 if (\count($violations)) {
-                    throw HttpException::fromStatusCode($validationFailedCode, implode("\n", array_map(static fn (ConstraintViolationInterface $e) => ('' !== $path = $e->getPropertyPath()) ? \sprintf('%s: %s', $path, $e->getMessage()) : $e->getMessage(), iterator_to_array($violations))), new ValidationFailedException($payload, $violations));
+                    throw HttpException::fromStatusCode($validationFailedCode, implode("\n", array_map(static fn (ConstraintViolationInterface $e): string|\Stringable => ('' !== $path = $e->getPropertyPath()) ? \sprintf('%s: %s', $path, $e->getMessage()) : $e->getMessage(), iterator_to_array($violations))), new ValidationFailedException($payload, $violations));
                 }
             } else {
                 try {

@@ -74,7 +74,7 @@ final class ObjectMapperCacheWarmer extends AbstractPhpFileCacheWarmer
 
                     $classMetadata = $classMetadataFactory->create($source, $target);
                     $propertyNames = [...$propertyNameCollectionFactory->create($source), ...$propertyNameCollectionFactory->create($target)];
-                    $propertyMetadata = array_map(static fn (string $property) => $propertyMetadataFactory->create($source, $target, $property), array_unique($propertyNames));
+                    $propertyMetadata = array_map(static fn (string $property): array => $propertyMetadataFactory->create($source, $target, $property), array_unique($propertyNames));
 
                     VarExporter::export([$classMetadata, $propertyMetadata]);
                 } catch (VarExporterExceptionInterface) {

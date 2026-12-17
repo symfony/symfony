@@ -209,7 +209,7 @@ class AppVariableTest extends TestCase
         $storage = new MockArraySessionStorage();
         $storage->setSessionData(['_symfony_flashes' => ['notice' => ['Notice #1 message']]]);
         $request = new Request([], [], [], [$storage->getName() => 'session-id']);
-        $request->setSessionFactory(static fn () => new Session($storage));
+        $request->setSessionFactory(static fn (): Session => new Session($storage));
         $this->setRequestStack($request);
 
         $this->assertSame(['notice' => ['Notice #1 message']], $this->appVariable->getFlashes());
@@ -218,7 +218,7 @@ class AppVariableTest extends TestCase
     public function testGetFlashesAddedToANewSession()
     {
         $request = new Request();
-        $request->setSessionFactory(static fn () => new Session(new MockArraySessionStorage()));
+        $request->setSessionFactory(static fn (): Session => new Session(new MockArraySessionStorage()));
         $this->setRequestStack($request);
 
         $request->getSession()->getFlashBag()->add('notice', 'Notice #1 message');

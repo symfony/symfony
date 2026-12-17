@@ -38,7 +38,7 @@ class ScheduledStampTest extends TestCase
 
     public function testItSurvivesATransportWhenTheTriggerHoldsAClosure()
     {
-        $context = new MessageContext('default', 'id', new CallbackTrigger(static fn () => null, 'nightly'), new \DateTimeImmutable());
+        $context = new MessageContext('default', 'id', new CallbackTrigger(static fn (): null => null, 'nightly'), new \DateTimeImmutable());
         $serializer = new PhpSerializer();
 
         $envelope = $serializer->decode($serializer->encode(new Envelope(new \stdClass(), [new ScheduledStamp($context)])));

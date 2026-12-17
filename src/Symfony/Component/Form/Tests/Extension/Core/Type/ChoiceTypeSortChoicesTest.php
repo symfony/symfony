@@ -29,6 +29,7 @@ use Symfony\Component\Form\Tests\Fixtures\TranslatableTextAlign;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\Translation\Loader\ArrayLoader;
 use Symfony\Component\Translation\Translator;
+use Symfony\Contracts\Translation\TranslatableInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class ChoiceTypeSortChoicesTest extends TypeTestCase
@@ -159,12 +160,12 @@ class ChoiceTypeSortChoicesTest extends TypeTestCase
     {
         $view = $this->factory->create(ChoiceType::class, null, [
             'choices' => [10, 2, 1],
-            'choice_label' => static fn () => 'level',
-            'choice_translation_parameters' => static fn (int $choice) => ['%level%' => $choice],
+            'choice_label' => static fn (): string => 'level',
+            'choice_translation_parameters' => static fn (int $choice): array => ['%level%' => $choice],
             'sort_choices' => true,
         ])->createView();
 
-        $this->assertSame(['1', '2', '10'], array_values(array_map(static fn (ChoiceView $choice) => $choice->value, $view->vars['choices'])));
+        $this->assertSame(['1', '2', '10'], array_values(array_map(static fn (ChoiceView $choice): string => $choice->value, $view->vars['choices'])));
     }
 
     #[RequiresPhpExtension('intl')]
@@ -392,6 +393,6 @@ class ChoiceTypeSortChoicesTest extends TypeTestCase
      */
     private function getLabels(array $choices): array
     {
-        return array_values(array_map(static fn (ChoiceView $choice) => $choice->label, $choices));
+        return array_values(array_map(static fn (ChoiceView $choice): string|TranslatableInterface|false => $choice->label, $choices));
     }
 }

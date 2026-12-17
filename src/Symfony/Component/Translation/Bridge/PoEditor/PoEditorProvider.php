@@ -89,7 +89,7 @@ final class PoEditorProvider implements ProviderInterface
         $domains = $domains ?: $this->getDomains();
         $languages = $this->getLanguages();
         $locales = $locales
-            ? array_combine($locales, array_map(static fn (string $locale) => self::getPoEditorLocale($locale, $languages), $locales))
+            ? array_combine($locales, array_map(static fn (string $locale): string => self::getPoEditorLocale($locale, $languages), $locales))
             : array_combine(array_map(self::getSymfonyLocale(...), $languages), $languages);
 
         $translatorBag = new TranslatorBag();

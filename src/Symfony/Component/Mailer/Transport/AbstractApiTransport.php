@@ -49,10 +49,10 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
     protected function getRecipients(Email $email, Envelope $envelope): array
     {
         $ccAndBcc = array_merge($email->getCc(), $email->getBcc());
-        $getAddress = static fn (Address $address) => $address->getAddress();
+        $getAddress = static fn (Address $address): string => $address->getAddress();
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
         $ccAndBccAddresses = array_diff(array_map($getAddress, $ccAndBcc), array_map($getAddress, $email->getTo()));
 
-        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
+        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address): bool => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
     }
 }

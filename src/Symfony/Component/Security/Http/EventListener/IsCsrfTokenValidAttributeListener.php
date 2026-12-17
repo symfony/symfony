@@ -89,7 +89,7 @@ final class IsCsrfTokenValidAttributeListener implements EventSubscriberInterfac
     private function getTokenValue(Request $request, int $tokenSource, string $tokenKey): ?string
     {
         $sources = [
-            IsCsrfTokenValid::SOURCE_PAYLOAD => static fn () => $request->getPayload()->get($tokenKey),
+            IsCsrfTokenValid::SOURCE_PAYLOAD => static fn (): string|int|float|bool|null => $request->getPayload()->get($tokenKey),
             IsCsrfTokenValid::SOURCE_QUERY => static fn () => $request->query->get($tokenKey),
             IsCsrfTokenValid::SOURCE_HEADER => static fn () => $request->headers->get($tokenKey),
         ];

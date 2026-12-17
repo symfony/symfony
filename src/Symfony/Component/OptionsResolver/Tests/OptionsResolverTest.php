@@ -160,7 +160,7 @@ class OptionsResolverTest extends TestCase
 
     public function testSetLazyClosure()
     {
-        $this->resolver->setDefault('foo', static fn (Options $options) => 'lazy');
+        $this->resolver->setDefault('foo', static fn (Options $options): string => 'lazy');
 
         $this->assertEquals(['foo' => 'lazy'], $this->resolver->resolve());
     }
@@ -227,7 +227,7 @@ class OptionsResolverTest extends TestCase
     public function testAccessPreviousLazyDefaultValue()
     {
         // defined by superclass
-        $this->resolver->setDefault('foo', static fn (Options $options) => 'bar');
+        $this->resolver->setDefault('foo', static fn (Options $options): string => 'bar');
 
         // defined by subclass
         $this->resolver->setDefault('foo', static function (Options $options, $previousValue) {
@@ -247,7 +247,7 @@ class OptionsResolverTest extends TestCase
         });
 
         // defined by subclass, no $previousValue argument defined!
-        $this->resolver->setDefault('foo', static fn (Options $options) => 'lazy');
+        $this->resolver->setDefault('foo', static fn (Options $options): string => 'lazy');
 
         $this->assertEquals(['foo' => 'lazy'], $this->resolver->resolve());
     }
@@ -530,7 +530,7 @@ class OptionsResolverTest extends TestCase
         $this->expectExceptionMessage('Invalid type for deprecation message, expected string but got "bool", return an empty string to ignore.');
         $this->resolver
             ->setDefined('foo')
-            ->setDeprecated('foo', 'vendor/package', '1.1', static fn (Options $options, $value) => false)
+            ->setDeprecated('foo', 'vendor/package', '1.1', static fn (Options $options, $value): bool => false)
         ;
         $this->resolver->resolve(['foo' => null]);
     }
@@ -713,7 +713,7 @@ class OptionsResolverTest extends TestCase
             static function (OptionsResolver $resolver) {
                 $resolver
                     ->setDefault('foo', null)
-                    ->setDeprecated('foo', 'vendor/package', '1.1', static fn (Options $options, $value) => '')
+                    ->setDeprecated('foo', 'vendor/package', '1.1', static fn (Options $options, $value): string => '')
                 ;
             },
             ['foo' => Bar::class],
@@ -1237,9 +1237,9 @@ class OptionsResolverTest extends TestCase
         $this->expectException(InvalidOptionsException::class);
         $this->resolver->setDefault('foo', 42);
         $this->resolver->setAllowedValues('foo', [
-            static fn () => false,
-            static fn () => false,
-            static fn () => false,
+            static fn (): bool => false,
+            static fn (): bool => false,
+            static fn (): bool => false,
         ]);
 
         $this->resolver->resolve();
@@ -1249,9 +1249,9 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver->setDefault('foo', 'bar');
         $this->resolver->setAllowedValues('foo', [
-            static fn () => false,
-            static fn () => true,
-            static fn () => false,
+            static fn (): bool => false,
+            static fn (): bool => true,
+            static fn (): bool => false,
         ]);
 
         $this->assertEquals(['foo' => 'bar'], $this->resolver->resolve());
@@ -1339,8 +1339,8 @@ class OptionsResolverTest extends TestCase
     {
         $this->expectException(InvalidOptionsException::class);
         $this->resolver->setDefault('foo', 42);
-        $this->resolver->setAllowedValues('foo', static fn () => false);
-        $this->resolver->addAllowedValues('foo', static fn () => false);
+        $this->resolver->setAllowedValues('foo', static fn (): bool => false);
+        $this->resolver->addAllowedValues('foo', static fn (): bool => false);
 
         $this->resolver->resolve();
     }
@@ -1348,8 +1348,8 @@ class OptionsResolverTest extends TestCase
     public function testResolveSucceedsIfAnyAddedClosureReturnsTrue()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedValues('foo', static fn () => false);
-        $this->resolver->addAllowedValues('foo', static fn () => true);
+        $this->resolver->setAllowedValues('foo', static fn (): bool => false);
+        $this->resolver->addAllowedValues('foo', static fn (): bool => true);
 
         $this->assertEquals(['foo' => 'bar'], $this->resolver->resolve());
     }
@@ -1357,8 +1357,8 @@ class OptionsResolverTest extends TestCase
     public function testResolveSucceedsIfAnyAddedClosureReturnsTrue2()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedValues('foo', static fn () => true);
-        $this->resolver->addAllowedValues('foo', static fn () => false);
+        $this->resolver->setAllowedValues('foo', static fn (): bool => true);
+        $this->resolver->addAllowedValues('foo', static fn (): bool => false);
 
         $this->assertEquals(['foo' => 'bar'], $this->resolver->resolve());
     }
@@ -1372,7 +1372,7 @@ class OptionsResolverTest extends TestCase
     public function testSetNormalizerClosure()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setNormalizer('foo', static fn () => 'normalized');
+        $this->resolver->setNormalizer('foo', static fn (): string => 'normalized');
 
         $this->assertEquals(['foo' => 'normalized'], $this->resolver->resolve());
     }
@@ -1399,7 +1399,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver->setDefault('foo', 'bar');
 
-        $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => 'normalized['.$value.']');
+        $this->resolver->setNormalizer('foo', static fn (Options $options, $value): string => 'normalized['.$value.']');
 
         $this->assertEquals(['foo' => 'normalized[bar]'], $this->resolver->resolve());
     }
@@ -1408,7 +1408,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver->setDefault('foo', 'bar');
 
-        $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => 'normalized['.$value.']');
+        $this->resolver->setNormalizer('foo', static fn (Options $options, $value): string => 'normalized['.$value.']');
 
         $resolved = $this->resolver->resolve(['foo' => 'baz']);
 
@@ -1462,7 +1462,7 @@ class OptionsResolverTest extends TestCase
 
     public function testNormalizerCanAccessLazyOptions()
     {
-        $this->resolver->setDefault('lazy', static fn (Options $options) => 'bar');
+        $this->resolver->setDefault('lazy', static fn (Options $options): string => 'bar');
         $this->resolver->setDefault('norm', 'baz');
 
         $this->resolver->setNormalizer('norm', static function (Options $options) {
@@ -1603,9 +1603,9 @@ class OptionsResolverTest extends TestCase
     {
         // defined by superclass
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => '1st-normalized-'.$value);
+        $this->resolver->setNormalizer('foo', static fn (Options $options, $value): string => '1st-normalized-'.$value);
         // defined by subclass
-        $this->resolver->addNormalizer('foo', static fn (Options $options, $value) => '2nd-normalized-'.$value);
+        $this->resolver->addNormalizer('foo', static fn (Options $options, $value): string => '2nd-normalized-'.$value);
 
         $this->assertEquals(['foo' => '2nd-normalized-1st-normalized-bar'], $this->resolver->resolve());
     }
@@ -1614,9 +1614,9 @@ class OptionsResolverTest extends TestCase
     {
         // defined by superclass
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => '2nd-normalized-'.$value);
+        $this->resolver->setNormalizer('foo', static fn (Options $options, $value): string => '2nd-normalized-'.$value);
         // defined by subclass
-        $this->resolver->addNormalizer('foo', static fn (Options $options, $value) => '1st-normalized-'.$value, true);
+        $this->resolver->addNormalizer('foo', static fn (Options $options, $value): string => '1st-normalized-'.$value, true);
 
         $this->assertEquals(['foo' => '2nd-normalized-1st-normalized-bar'], $this->resolver->resolve());
     }
@@ -1625,7 +1625,7 @@ class OptionsResolverTest extends TestCase
     {
         // defined by superclass
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->addNormalizer('foo', static fn (Options $options, $value) => '1st-normalized-'.$value, true);
+        $this->resolver->addNormalizer('foo', static fn (Options $options, $value): string => '1st-normalized-'.$value, true);
 
         $this->assertEquals(['foo' => '1st-normalized-bar'], $this->resolver->resolve());
     }
@@ -1707,7 +1707,7 @@ class OptionsResolverTest extends TestCase
 
     public function testRemoveLazyOption()
     {
-        $this->resolver->setDefault('foo', static fn (Options $options) => 'lazy');
+        $this->resolver->setDefault('foo', static fn (Options $options): string => 'lazy');
         $this->resolver->remove('foo');
 
         $this->assertSame([], $this->resolver->resolve());
@@ -1716,7 +1716,7 @@ class OptionsResolverTest extends TestCase
     public function testRemoveNormalizer()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => 'normalized');
+        $this->resolver->setNormalizer('foo', static fn (Options $options, $value): string => 'normalized');
         $this->resolver->remove('foo');
         $this->resolver->setDefault('foo', 'bar');
 
@@ -1793,7 +1793,7 @@ class OptionsResolverTest extends TestCase
 
     public function testClearLazyOption()
     {
-        $this->resolver->setDefault('foo', static fn (Options $options) => 'lazy');
+        $this->resolver->setDefault('foo', static fn (Options $options): string => 'lazy');
         $this->resolver->clear();
 
         $this->assertSame([], $this->resolver->resolve());
@@ -1802,7 +1802,7 @@ class OptionsResolverTest extends TestCase
     public function testClearNormalizer()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => 'normalized');
+        $this->resolver->setNormalizer('foo', static fn (Options $options, $value): string => 'normalized');
         $this->resolver->clear();
         $this->resolver->setDefault('foo', 'bar');
 
@@ -1844,9 +1844,9 @@ class OptionsResolverTest extends TestCase
     public function testClearOptionAndNormalizer()
     {
         $this->resolver->setDefault('foo1', 'bar');
-        $this->resolver->setNormalizer('foo1', static fn (Options $options) => '');
+        $this->resolver->setNormalizer('foo1', static fn (Options $options): string => '');
         $this->resolver->setDefault('foo2', 'bar');
-        $this->resolver->setNormalizer('foo2', static fn (Options $options) => '');
+        $this->resolver->setNormalizer('foo2', static fn (Options $options): string => '');
 
         $this->resolver->clear();
         $this->assertSame([], $this->resolver->resolve());
@@ -1858,7 +1858,7 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('default2', 1);
         $this->resolver->setRequired('required');
         $this->resolver->setDefined('defined');
-        $this->resolver->setDefault('lazy1', static fn (Options $options) => 'lazy');
+        $this->resolver->setDefault('lazy1', static fn (Options $options): string => 'lazy');
 
         $this->resolver->setDefault('lazy2', static function (Options $options) {
             Assert::assertArrayHasKey('default1', $options);
@@ -2382,7 +2382,7 @@ class OptionsResolverTest extends TestCase
             ->setRequired('expires')
             ->setInfo('expires', 'A future date time')
             ->setAllowedTypes('expires', \DateTimeImmutable::class)
-            ->setAllowedValues('expires', static fn ($value) => $value >= new \DateTimeImmutable('now'))
+            ->setAllowedValues('expires', static fn ($value): bool => $value >= new \DateTimeImmutable('now'))
         ;
 
         $this->resolver->resolve(['expires' => new \DateTimeImmutable('-1 hour')]);
@@ -2699,7 +2699,7 @@ class OptionsResolverTest extends TestCase
             $resolver->define('bar')->allowedTypes('string');
         });
         // defined by subclass
-        $this->resolver->setDefault('foo', static fn (Options $options) => ['bar' => 'lazy']);
+        $this->resolver->setDefault('foo', static fn (Options $options): array => ['bar' => 'lazy']);
 
         $this->assertSame(['foo' => ['bar' => 'lazy']], $this->resolver->resolve());
     }
@@ -2755,7 +2755,7 @@ class OptionsResolverTest extends TestCase
             $resolver->define('bar')->allowedTypes('int');
         });
         // defined by subclass
-        $this->resolver->setDefault('foo', static fn (Options $options) => ['bar' => 'invalid']);
+        $this->resolver->setDefault('foo', static fn (Options $options): array => ['bar' => 'invalid']);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The option "foo[bar]" with value "invalid" is expected to be of type "int", but is of type "string".');

@@ -87,7 +87,7 @@ class CollectionDenormalizerTest extends TestCase
 
         $this->assertInstanceOf(ArrayCollection::class, $collection);
         $this->assertContainsOnlyInstancesOf(DummyItem::class, $collection);
-        $this->assertSame(['foo', 'bar'], $collection->map(static fn (DummyItem $item) => $item->value)->toArray());
+        $this->assertSame(['foo', 'bar'], $collection->map(static fn (DummyItem $item): ?string => $item->value)->toArray());
     }
 
     public function testDenormalizeUsesTheRequestedConcreteCollectionClass()
@@ -180,7 +180,7 @@ class CollectionDenormalizerTest extends TestCase
 
         $this->assertInstanceOf(ArrayCollection::class, $owner->items);
         $this->assertContainsOnlyInstancesOf(DummyItem::class, $owner->items);
-        $this->assertSame(['foo', 'bar'], $owner->items->map(static fn (DummyItem $item) => $item->value)->toArray());
+        $this->assertSame(['foo', 'bar'], $owner->items->map(static fn (DummyItem $item): ?string => $item->value)->toArray());
     }
 
     public function testDeepPopulateReplacesTheElementsThroughTheAdderAndTheRemover()
@@ -197,7 +197,7 @@ class CollectionDenormalizerTest extends TestCase
         $this->assertSame('bar', $bar->value);
         $this->assertSame(['remove foo', 'remove bar', 'add baz'], $owner->calls);
         $this->assertSame($items, $owner->getItems());
-        $this->assertSame(['baz'], $items->map(static fn (DummyItem $item) => $item->value)->getValues());
+        $this->assertSame(['baz'], $items->map(static fn (DummyItem $item): ?string => $item->value)->getValues());
     }
 
     public function testDenormalizeCollectsInvalidScalarElements()
@@ -206,7 +206,7 @@ class CollectionDenormalizerTest extends TestCase
             $this->createSerializer()->denormalize(['numbers' => [1, 'x', 3]], DummyOwnerOfNumbers::class, null, [DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true]);
             $this->fail('A PartialDenormalizationException was expected.');
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['numbers[1]'], array_map(static fn (NotNormalizableValueException $error) => $error->getPath(), $e->getNotNormalizableValueErrors()));
+            $this->assertSame(['numbers[1]'], array_map(static fn (NotNormalizableValueException $error): ?string => $error->getPath(), $e->getNotNormalizableValueErrors()));
             $this->assertSame([0 => 1, 2 => 3], $e->getData()->numbers->toArray());
         }
     }
@@ -217,7 +217,7 @@ class CollectionDenormalizerTest extends TestCase
 
         $this->assertInstanceOf(ArrayCollection::class, $owner->groups);
         $this->assertContainsOnlyInstancesOf(ArrayCollection::class, $owner->groups);
-        $this->assertSame([['a'], ['b', 'c']], $owner->groups->map(static fn (Collection $group) => $group->map(static fn (DummyItem $item) => $item->value)->toArray())->toArray());
+        $this->assertSame([['a'], ['b', 'c']], $owner->groups->map(static fn (Collection $group) => $group->map(static fn (DummyItem $item): ?string => $item->value)->toArray())->toArray());
     }
 
     public function testDenormalizeUnionElements()
@@ -238,7 +238,7 @@ class CollectionDenormalizerTest extends TestCase
         $owner = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], LegacyDummyOwner::class);
 
         $this->assertContainsOnlyInstancesOf(DummyItem::class, $owner->getItems());
-        $this->assertSame(['foo', 'bar'], $owner->getItems()->map(static fn (DummyItem $item) => $item->value)->toArray());
+        $this->assertSame(['foo', 'bar'], $owner->getItems()->map(static fn (DummyItem $item): ?string => $item->value)->toArray());
     }
 
     public static function provideTypeExtractors(): iterable

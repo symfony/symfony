@@ -517,7 +517,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
     {
         $conn = $this->createStub(Connection::class);
         $dbalStore = new DoctrineDbalStore($conn);
-        $schema = $dbalStore->configureSchema(new Schema(), static fn () => false);
+        $schema = $dbalStore->configureSchema(new Schema(), static fn (): bool => false);
         $this->assertFalse($schema->hasTable('lock_keys'));
     }
 
@@ -525,7 +525,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
     {
         $conn = $this->createStub(Connection::class);
         $dbalStore = new DoctrineDbalStore($conn);
-        $schema = $dbalStore->configureSchema(new Schema(), static fn () => true);
+        $schema = $dbalStore->configureSchema(new Schema(), static fn (): bool => true);
         $this->assertTrue($schema->hasTable('lock_keys'));
     }
 
@@ -540,7 +540,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
 
         $conn = $this->createStub(Connection::class);
         $dbalStore = new DoctrineDbalStore($conn);
-        $schema = $dbalStore->configureSchema($schema, static fn () => true);
+        $schema = $dbalStore->configureSchema($schema, static fn (): bool => true);
         $table = $schema->getTable('lock_keys');
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
     }

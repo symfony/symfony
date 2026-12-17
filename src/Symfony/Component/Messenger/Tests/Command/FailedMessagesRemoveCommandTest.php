@@ -185,7 +185,7 @@ class FailedMessagesRemoveCommandTest extends TestCase
 
                 $return = array_filter(
                     $series,
-                    static fn (Envelope $envelope) => [$envelope->last(TransportMessageIdStamp::class)->getId()] === $args,
+                    static fn (Envelope $envelope): bool => [$envelope->last(TransportMessageIdStamp::class)->getId()] === $args,
                 );
 
                 return current($return);

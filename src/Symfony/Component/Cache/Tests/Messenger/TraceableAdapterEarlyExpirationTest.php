@@ -52,7 +52,7 @@ class TraceableAdapterEarlyExpirationTest extends TestCase
         $filesystem->clear();
         $adapters = $chain ? [new ArrayAdapter(), $filesystem] : [$filesystem];
         $inner = $chain ? new ChainAdapter($adapters) : $filesystem;
-        $pool = new TraceableAdapter($inner, static fn () => $disabled);
+        $pool = new TraceableAdapter($inner, static fn (): bool => $disabled);
         $computation = new EarlyExpirationComputation();
         $callback = match ($callbackForm) {
             'object' => $computation,
@@ -104,7 +104,7 @@ class TraceableAdapterEarlyExpirationTest extends TestCase
         if ($disabled) {
             $this->assertSame([], $pool->getCalls());
         } else {
-            $calls = array_values(array_filter($pool->getCalls(), static fn ($call) => 'get' === $call->name));
+            $calls = array_values(array_filter($pool->getCalls(), static fn ($call): bool => 'get' === $call->name));
             $this->assertCount(3, $calls);
             $this->assertSame([0, 1, 1], array_column($calls, 'hits'));
             $this->assertSame([1, 0, 0], array_column($calls, 'misses'));

@@ -42,7 +42,7 @@ class WrappedListenerTest extends TestCase
             [\Closure::fromCallable([new FooListener(), 'listen']), 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listen'],
             [\Closure::fromCallable(['Symfony\Component\EventDispatcher\Tests\Debug\FooListener', 'listenStatic']), 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listenStatic'],
             [\Closure::fromCallable(static function () {}), 'closure'],
-            [[#[\Closure(name: FooListener::class)] static fn () => new FooListener(), 'listen'], 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listen'],
+            [[#[\Closure(name: FooListener::class)] static fn (): FooListener => new FooListener(), 'listen'], 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listen'],
         ];
     }
 
@@ -61,14 +61,14 @@ class WrappedListenerTest extends TestCase
             [[new FooListener(), 'listen'], 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listen'],
             [['Symfony\Component\EventDispatcher\Tests\Debug\FooListener', 'listenStatic'], 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listenStatic'],
             ['var_dump', 'var_dump'],
-            [[#[\Closure(name: 'foo_listener', class: FooListener::class)] static fn () => new FooListener(), 'listen'], 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listen'],
+            [[#[\Closure(name: 'foo_listener', class: FooListener::class)] static fn (): FooListener => new FooListener(), 'listen'], 'Symfony\Component\EventDispatcher\Tests\Debug\FooListener::listen'],
             [static function () {}, null],
         ];
     }
 
     public function testStubIsBuiltOnFirstUse()
     {
-        $wrappedListener = new WrappedListener([#[\Closure(name: 'foo_listener', class: FooListener::class)] static fn () => new FooListener(), 'listen'], null, new Stopwatch(), new EventDispatcher());
+        $wrappedListener = new WrappedListener([#[\Closure(name: 'foo_listener', class: FooListener::class)] static fn (): FooListener => new FooListener(), 'listen'], null, new Stopwatch(), new EventDispatcher());
         $stub = $wrappedListener->getInfo('foo')['stub'];
 
         $this->assertTrue(new \ReflectionClass(ClassStub::class)->isUninitializedLazyObject($stub));
@@ -89,7 +89,7 @@ class WrappedListenerTest extends TestCase
 
         $dispatcher = $this->createStub(EventDispatcherInterface::class);
 
-        $wrappedListener = new WrappedListener(static fn () => throw new \Exception(), null, $stopwatch, $dispatcher);
+        $wrappedListener = new WrappedListener(static fn (): never => throw new \Exception(), null, $stopwatch, $dispatcher);
 
         try {
             $wrappedListener(new \stdClass(), 'foo', $dispatcher);

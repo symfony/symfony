@@ -172,7 +172,7 @@ class ContainerAwareEventManagerTest extends TestCase
         $listener3 = new MyListener();
         $fail = true;
         $container = new ServiceLocator([
-            'lazy1' => static fn () => $listener1,
+            'lazy1' => static fn (): MyListener => $listener1,
             'lazy2' => static function () use (&$fail, $listener2) {
                 if ($fail) {
                     throw new \RuntimeException('Cannot build lazy2.');
@@ -180,7 +180,7 @@ class ContainerAwareEventManagerTest extends TestCase
 
                 return $listener2;
             },
-            'lazy3' => static fn () => $listener3,
+            'lazy3' => static fn (): MyListener => $listener3,
         ]);
         $evm = new ContainerAwareEventManager($container);
 

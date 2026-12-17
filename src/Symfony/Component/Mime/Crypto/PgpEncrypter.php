@@ -78,7 +78,7 @@ final class PgpEncrypter
             return [];
         }
 
-        $bcc = array_map(static fn (Address $address) => $address->getAddress(), $bccHeader->getAddresses());
+        $bcc = array_map(static fn (Address $address): string => $address->getAddress(), $bccHeader->getAddresses());
 
         return array_values(array_intersect(array_keys($recipientKeys), $bcc));
     }

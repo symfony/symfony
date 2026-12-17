@@ -53,7 +53,7 @@ abstract class Descriptor implements DescriptorInterface
             return $inputOptions;
         }
 
-        return array_filter($inputOptions, static fn (InputOption $option) => !$option->isHidden());
+        return array_filter($inputOptions, static fn (InputOption $option): bool => !$option->isHidden());
     }
 
     protected function write(string $content, bool $decorated = false): void

@@ -36,7 +36,7 @@ final class SecretsRevealCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('name', InputArgument::REQUIRED, 'The name of the secret to reveal', null, fn () => array_keys($this->vault->list()))
+            ->addArgument('name', InputArgument::REQUIRED, 'The name of the secret to reveal', null, fn (): array => array_keys($this->vault->list()))
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> command reveals a stored secret.
 

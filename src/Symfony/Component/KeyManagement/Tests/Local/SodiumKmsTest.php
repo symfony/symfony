@@ -177,7 +177,7 @@ class SodiumKmsTest extends TestCase
         $dataKey = $this->kms->generateDataKey('app', 32);
 
         try {
-            $dataKey->use(static fn () => throw new \RuntimeException('boom'));
+            $dataKey->use(static fn (): never => throw new \RuntimeException('boom'));
             $this->fail('Exception should have bubbled out of use().');
         } catch (\RuntimeException) {
         }

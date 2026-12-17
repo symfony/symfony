@@ -83,6 +83,6 @@ class AbstractConfiguratorTest extends TestCase
         self::expectException(InvalidArgumentException::class);
         self::expectExceptionMessage('Anonymous closure not supported. The closure must be created from a static method or a global function.');
 
-        AbstractConfigurator::processValue(static fn () => new \DateTime());
+        AbstractConfigurator::processValue(static fn (): \DateTime => new \DateTime());
     }
 }

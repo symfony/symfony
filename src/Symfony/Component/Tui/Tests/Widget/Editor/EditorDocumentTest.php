@@ -721,7 +721,7 @@ class EditorDocumentTest extends TestCase
     public function testLargePasteCreatesMarker()
     {
         $doc = new EditorDocument();
-        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 15)));
+        $content = implode("\n", array_map(static fn ($i): string => "line $i", range(1, 15)));
         $doc->handlePaste($content);
 
         $markers = $doc->getPasteMarkers();
@@ -735,7 +735,7 @@ class EditorDocumentTest extends TestCase
     public function testSetTextClearsPasteMarkers()
     {
         $doc = new EditorDocument();
-        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 15)));
+        $content = implode("\n", array_map(static fn ($i): string => "line $i", range(1, 15)));
         $doc->handlePaste($content);
         $this->assertNotSame([], $doc->getPasteMarkers());
 
@@ -746,7 +746,7 @@ class EditorDocumentTest extends TestCase
     #[DataProvider('killPasteMarkerProvider')]
     public function testKilledPasteMarkerIsYankedAsThePastedContentAfterSetText(\Closure $kill)
     {
-        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $content = implode("\n", array_map(static fn ($i): string => "line $i", range(1, 12)));
         $doc = new EditorDocument();
         $doc->handlePaste($content);
 
@@ -780,7 +780,7 @@ class EditorDocumentTest extends TestCase
 
     public function testKilledPasteMarkerIsYankedAsThePastedContentInADocumentThatSharesTheKillRing()
     {
-        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $content = implode("\n", array_map(static fn ($i): string => "line $i", range(1, 12)));
         $killRing = new KillRing();
         $doc = new EditorDocument($killRing);
         $doc->handlePaste($content);
@@ -794,7 +794,7 @@ class EditorDocumentTest extends TestCase
 
     public function testKilledTextAroundAPasteMarkerIsYankedWithThePastedContent()
     {
-        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $content = implode("\n", array_map(static fn ($i): string => "line $i", range(1, 12)));
         $doc = new EditorDocument();
         $doc->insertText('keep a ');
         $doc->handlePaste($content);
@@ -812,7 +812,7 @@ class EditorDocumentTest extends TestCase
 
     public function testYankPopOfAKilledPasteMarkerInsertsThePastedContent()
     {
-        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $content = implode("\n", array_map(static fn ($i): string => "line $i", range(1, 12)));
         $doc = new EditorDocument();
         $doc->handlePaste($content);
         $doc->deleteToLineStart();
@@ -829,7 +829,7 @@ class EditorDocumentTest extends TestCase
 
     public function testUndoOfAKilledPasteMarkerRestoresTheMarker()
     {
-        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $content = implode("\n", array_map(static fn ($i): string => "line $i", range(1, 12)));
         $doc = new EditorDocument();
         $doc->handlePaste($content);
         $marker = $doc->getPasteMarkers()[0]['marker'];

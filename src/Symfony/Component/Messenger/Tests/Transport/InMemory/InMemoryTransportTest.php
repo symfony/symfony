@@ -313,7 +313,7 @@ class InMemoryTransportTest extends TestCase
         $failureTransport = new InMemoryTransport();
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): InMemoryTransport => $failureTransport])));
         $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
             if ($event->isWorkerIdle()) {
                 $event->getWorker()->stop();
@@ -473,7 +473,7 @@ class InMemoryTransportTest extends TestCase
     {
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer->method('encode')->willReturn(['body' => 'undecodable']);
-        $serializer->method('decode')->willReturnCallback(static fn (array $encodedEnvelope) => MessageDecodingFailedException::wrap($encodedEnvelope, 'Cannot decode.'));
+        $serializer->method('decode')->willReturnCallback(static fn (array $encodedEnvelope): Envelope => MessageDecodingFailedException::wrap($encodedEnvelope, 'Cannot decode.'));
 
         return $serializer;
     }

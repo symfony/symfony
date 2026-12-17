@@ -74,7 +74,7 @@ final class TeneoRequestParser extends AbstractRequestParser
         }
 
         try {
-            return array_map(fn ($event) => $this->converter->convert(\is_array($event) ? $event : []), $content['events']);
+            return array_map(fn ($event): RemoteEvent => $this->converter->convert(\is_array($event) ? $event : []), $content['events']);
         } catch (ParseException $e) {
             throw new RejectWebhookException(406, $e->getMessage(), $e);
         }

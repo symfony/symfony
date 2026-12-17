@@ -263,12 +263,12 @@ class FormDataCollector extends DataCollector implements FormDataCollectorInterf
 
                 return $a;
             },
-            FormInterface::class => static fn (FormInterface $f, array $a) => [
+            FormInterface::class => static fn (FormInterface $f, array $a): array => [
                 Caster::PREFIX_VIRTUAL.'name' => $f->getName(),
                 Caster::PREFIX_VIRTUAL.'type_class' => new ClassStub($f->getConfig()->getType()->getInnerType()::class),
             ],
             FormView::class => StubCaster::cutInternals(...),
-            ConstraintViolationInterface::class => static fn (ConstraintViolationInterface $v, array $a) => [
+            ConstraintViolationInterface::class => static fn (ConstraintViolationInterface $v, array $a): array => [
                 Caster::PREFIX_VIRTUAL.'root' => $v->getRoot(),
                 Caster::PREFIX_VIRTUAL.'path' => $v->getPropertyPath(),
                 Caster::PREFIX_VIRTUAL.'value' => $v->getInvalidValue(),

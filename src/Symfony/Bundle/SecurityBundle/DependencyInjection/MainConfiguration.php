@@ -99,15 +99,15 @@ class MainConfiguration implements ConfigurationInterface
                         ->booleanNode('allow_if_equal_granted_denied')->resolvesAtCompileTime()->defaultTrue()->end()
                     ->end()
                     ->validate()
-                        ->ifTrue(static fn ($v) => isset($v['strategy'], $v['service']))
+                        ->ifTrue(static fn ($v): bool => isset($v['strategy'], $v['service']))
                         ->thenInvalid('"strategy" and "service" cannot be used together.')
                     ->end()
                     ->validate()
-                        ->ifTrue(static fn ($v) => isset($v['strategy'], $v['strategy_service']))
+                        ->ifTrue(static fn ($v): bool => isset($v['strategy'], $v['strategy_service']))
                         ->thenInvalid('"strategy" and "strategy_service" cannot be used together.')
                     ->end()
                     ->validate()
-                        ->ifTrue(static fn ($v) => isset($v['service'], $v['strategy_service']))
+                        ->ifTrue(static fn ($v): bool => isset($v['service'], $v['strategy_service']))
                         ->thenInvalid('"service" and "strategy_service" cannot be used together.')
                     ->end()
                 ->end()
@@ -183,14 +183,14 @@ class MainConfiguration implements ConfigurationInterface
                                 ->prototype('scalar')->end()
                             ->end()
                             ->scalarNode('allow_if')
-                                ->beforeNormalization()->ifTrue(static fn ($v) => \is_bool($v))->then(static fn ($v) => $v ? 'true' : 'false')->end()
+                                ->beforeNormalization()->ifTrue(static fn ($v): bool => \is_bool($v))->then(static fn ($v): string => $v ? 'true' : 'false')->end()
                                 ->defaultNull()
                             ->end()
                             ->arrayNode('roles', 'role')
                                 ->beforeNormalization()->ifString()->then(static fn ($v) => preg_split('/\s*,\s*/', $v))->end()
                                 ->prototype('scalar')->end()
                                 ->validate()
-                                    ->ifTrue(static fn (array $v) => \count($v) > 1)
+                                    ->ifTrue(static fn (array $v): bool => \count($v) > 1)
                                     ->then(static function (array $v) {
                                         trigger_deprecation('symfony/security-bundle', '8.2', 'Configuring an access control rule with many "roles" is deprecated, use "allow_if" or role hierarchy instead.');
 
@@ -227,7 +227,7 @@ class MainConfiguration implements ConfigurationInterface
                 ->resolvesAtCompileTime()
                 ->beforeNormalization()
                     ->ifArray()
-                    ->then(static fn ($v) => \sprintf('(?:%s)', implode('|', $v)))
+                    ->then(static fn ($v): string => \sprintf('(?:%s)', implode('|', $v)))
                 ->end()
             ->end()
             ->scalarNode('host')->end()
@@ -291,7 +291,7 @@ class MainConfiguration implements ConfigurationInterface
                     ->booleanNode('invalidate_session')->resolvesAtCompileTime()->defaultTrue()->end()
                     ->arrayNode('clear_site_data')
                         ->performNoDeepMerging()
-                        ->beforeNormalization()->ifString()->then(static fn ($v) => $v ? array_map('trim', explode(',', $v)) : [])->end()
+                        ->beforeNormalization()->ifString()->then(static fn ($v): array => $v ? array_map('trim', explode(',', $v)) : [])->end()
                         ->enumPrototype()
                             ->values([
                                 '*', 'cache', 'cookies', 'storage', 'clientHints', 'executionContexts', 'prefetchCache', 'prerenderCache',
@@ -305,7 +305,7 @@ class MainConfiguration implements ConfigurationInterface
                         ->acceptAndWrap(['string'])
                         ->beforeNormalization()
                             ->ifArray()
-                            ->then(static fn ($v) => array_map(static fn ($v) => \is_string($v) ? ['name' => $v] : $v, $v))
+                            ->then(static fn ($v): array => array_map(static fn ($v) => \is_string($v) ? ['name' => $v] : $v, $v))
                         ->end()
                         ->useAttributeAsKey('name')
                         ->prototype('array')
@@ -393,7 +393,7 @@ class MainConfiguration implements ConfigurationInterface
         $firewallNodeBuilder
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => $v['security'] && isset($v['pattern']) && !isset($v['request_matcher']))
+                ->ifTrue(static fn ($v): bool => $v['security'] && isset($v['pattern']) && !isset($v['request_matcher']))
                 ->then(static function ($firewall) use ($abstractFactoryKeys) {
                     foreach ($abstractFactoryKeys as $k) {
                         if (!isset($firewall[$k]['check_path'])) {
@@ -409,7 +409,7 @@ class MainConfiguration implements ConfigurationInterface
                 })
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => isset($v['entry_point'], $v['entry_point_path']))
+                ->ifTrue(static fn ($v): bool => isset($v['entry_point'], $v['entry_point_path']))
                 ->thenInvalid('"entry_point" and "entry_point_path" cannot be used together.')
             ->end()
         ;
@@ -459,11 +459,11 @@ class MainConfiguration implements ConfigurationInterface
                 })
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => \count($v) > 1)
+                ->ifTrue(static fn ($v): bool => \count($v) > 1)
                 ->thenInvalid('You cannot set multiple provider types for the same provider')
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => !$v)
+                ->ifTrue(static fn ($v): bool => !$v)
                 ->thenInvalid('You must set a provider definition for the provider.')
             ->end()
         ;
@@ -494,7 +494,7 @@ class MainConfiguration implements ConfigurationInterface
                                 ->resolvesAtCompileTime()
                                 ->cannotBeEmpty()
                                 ->validate()
-                                    ->ifTrue(static fn ($v) => !\is_string($v))
+                                    ->ifTrue(static fn ($v): bool => !\is_string($v))
                                     ->thenInvalid('You must provide a string value.')
                                 ->end()
                             ->end()

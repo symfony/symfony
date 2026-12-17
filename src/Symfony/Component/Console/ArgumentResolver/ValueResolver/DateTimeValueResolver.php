@@ -56,7 +56,7 @@ final class DateTimeValueResolver implements ValueResolverInterface
         $class = \DateTimeInterface::class === $type->getName() ? \DateTimeImmutable::class : $type->getName();
 
         if ($member->isVariadic()) {
-            return array_map(fn ($value) => $this->resolveDate($value, $class, $attribute?->format, $argumentName), (array) $value);
+            return array_map(fn ($value): \DateTimeInterface => $this->resolveDate($value, $class, $attribute?->format, $argumentName), (array) $value);
         }
 
         if (null === $value || '' === $value) {

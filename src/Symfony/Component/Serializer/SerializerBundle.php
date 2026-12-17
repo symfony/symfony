@@ -13,6 +13,7 @@ namespace Symfony\Component\Serializer;
 
 use Seld\JsonLint\JsonParser;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
+use Symfony\Component\Config\Definition\Builder\NodeParentInterface;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Resource\DirectoryResource;
 use Symfony\Component\DependencyInjection\Argument\BoundArgument;
@@ -68,7 +69,7 @@ class SerializerBundle extends AbstractBundle
 
     public function configure(DefinitionConfigurator $definition): void
     {
-        $defaultContextNode = static fn () => (new NodeBuilder())
+        $defaultContextNode = static fn (): ?NodeParentInterface => (new NodeBuilder())
             ->arrayNode('default_context')
                 ->useAttributeAsKey('key')
                 ->normalizeKeys(false)
@@ -113,7 +114,7 @@ class SerializerBundle extends AbstractBundle
                         ->end()
                     ->end()
                     ->validate()
-                        ->ifTrue(static fn ($v) => isset($v['default']))
+                        ->ifTrue(static fn ($v): bool => isset($v['default']))
                         ->thenInvalid('"default" is a reserved name.')
                     ->end()
                 ->end()

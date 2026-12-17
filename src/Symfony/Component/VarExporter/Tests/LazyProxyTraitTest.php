@@ -205,7 +205,7 @@ class LazyProxyTraitTest extends TestCase
 
     public function testStringMagicGet()
     {
-        $proxy = $this->createLazyProxy(StringMagicGetClass::class, static fn () => new StringMagicGetClass());
+        $proxy = $this->createLazyProxy(StringMagicGetClass::class, static fn (): StringMagicGetClass => new StringMagicGetClass());
 
         $this->assertSame('abc', $proxy->abc);
     }
@@ -243,13 +243,13 @@ class LazyProxyTraitTest extends TestCase
     public function testFinalPublicClass()
     {
         $this->expectException(LogicException::class, 'Cannot generate lazy proxy: method "Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\FinalPublicClass::increment()" is final.');
-        $this->createLazyProxy(FinalPublicClass::class, static fn () => new FinalPublicClass());
+        $this->createLazyProxy(FinalPublicClass::class, static fn (): FinalPublicClass => new FinalPublicClass());
     }
 
     public function testOverwritePropClass()
     {
         $this->expectException(LogicException::class, 'Cannot generate lazy proxy: method "Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\FinalPublicClass::increment()" is final.');
-        $this->createLazyProxy(TestOverwritePropClass::class, static fn () => new TestOverwritePropClass('123', 5));
+        $this->createLazyProxy(TestOverwritePropClass::class, static fn (): TestOverwritePropClass => new TestOverwritePropClass('123', 5));
     }
 
     public function testWither()
@@ -305,14 +305,14 @@ class LazyProxyTraitTest extends TestCase
 
     public function testReadOnlyClass()
     {
-        $proxy = $this->createLazyProxy(ReadOnlyClass::class, static fn () => new ConcreteReadOnlyClass(123));
+        $proxy = $this->createLazyProxy(ReadOnlyClass::class, static fn (): ConcreteReadOnlyClass => new ConcreteReadOnlyClass(123));
 
         $this->assertSame(123, $proxy->foo);
     }
 
     public function testNormalization()
     {
-        $object = $this->createLazyProxy(SimpleObject::class, static fn () => new SimpleObject());
+        $object = $this->createLazyProxy(SimpleObject::class, static fn (): SimpleObject => new SimpleObject());
 
         $loader = new AttributeLoader();
         $metadataFactory = new ClassMetadataFactory($loader);
@@ -325,22 +325,22 @@ class LazyProxyTraitTest extends TestCase
 
     public function testReinitRegularLazyProxy()
     {
-        $object = $this->createLazyProxy(RegularClass::class, static fn () => new RegularClass(123));
+        $object = $this->createLazyProxy(RegularClass::class, static fn (): RegularClass => new RegularClass(123));
 
         $this->assertSame(123, $object->foo);
 
-        $object::createLazyProxy(static fn () => new RegularClass(234), $object);
+        $object::createLazyProxy(static fn (): RegularClass => new RegularClass(234), $object);
 
         $this->assertSame(234, $object->foo);
     }
 
     public function testReinitReadonlyLazyProxy()
     {
-        $object = $this->createLazyProxy(ReadOnlyClass::class, static fn () => new ConcreteReadOnlyClass(123));
+        $object = $this->createLazyProxy(ReadOnlyClass::class, static fn (): ConcreteReadOnlyClass => new ConcreteReadOnlyClass(123));
 
         $this->assertSame(123, $object->foo);
 
-        $object::createLazyProxy(static fn () => new ConcreteReadOnlyClass(234), $object);
+        $object::createLazyProxy(static fn (): ConcreteReadOnlyClass => new ConcreteReadOnlyClass(234), $object);
 
         $this->assertSame(234, $object->foo);
     }
@@ -404,12 +404,12 @@ class LazyProxyTraitTest extends TestCase
 
     public function testAsymmetricVisibility()
     {
-        $object = $this->createLazyProxy(AsymmetricVisibility::class, static fn () => new AsymmetricVisibility(123, 234));
+        $object = $this->createLazyProxy(AsymmetricVisibility::class, static fn (): AsymmetricVisibility => new AsymmetricVisibility(123, 234));
 
         $this->assertSame(123, $object->foo);
         $this->assertSame(234, $object->getBar());
 
-        $object = $this->createLazyProxy(AsymmetricVisibility::class, static fn () => new AsymmetricVisibility(123, 234));
+        $object = $this->createLazyProxy(AsymmetricVisibility::class, static fn (): AsymmetricVisibility => new AsymmetricVisibility(123, 234));
 
         $this->assertSame(234, $object->getBar());
         $this->assertSame(123, $object->foo);

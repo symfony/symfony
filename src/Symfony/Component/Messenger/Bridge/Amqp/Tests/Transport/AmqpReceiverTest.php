@@ -114,7 +114,7 @@ class AmqpReceiverTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['queue1', 'queue2', 'queue3']);
-        $connection->expects($this->exactly(2))->method('get')->willReturnCallback(fn () => $this->createAMQPEnvelope());
+        $connection->expects($this->exactly(2))->method('get')->willReturnCallback(fn (): \AMQPEnvelope => $this->createAMQPEnvelope());
 
         $receiver = new AmqpReceiver($connection, new Serializer(new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])));
 
@@ -126,7 +126,7 @@ class AmqpReceiverTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('getQueueNames')->willReturn(['queue1', 'queue2', 'queue3']);
-        $connection->method('get')->willReturnCallback(fn (string $queueName) => 'queue2' === $queueName ? null : $this->createAMQPEnvelope());
+        $connection->method('get')->willReturnCallback(fn (string $queueName): ?\AMQPEnvelope => 'queue2' === $queueName ? null : $this->createAMQPEnvelope());
 
         $receiver = new AmqpReceiver($connection, new Serializer(new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])));
         $queueNames = [];
@@ -144,7 +144,7 @@ class AmqpReceiverTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('getQueueNames')->willReturn(['queue1', 'queue2', 'queue3']);
-        $connection->method('get')->willReturnCallback(fn () => $this->createAMQPEnvelope());
+        $connection->method('get')->willReturnCallback(fn (): \AMQPEnvelope => $this->createAMQPEnvelope());
 
         $receiver = new AmqpReceiver($connection, new Serializer(new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])));
         $fetches = [];

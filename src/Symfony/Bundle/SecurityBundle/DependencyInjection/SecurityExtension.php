@@ -308,7 +308,7 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
             $container->getDefinition('security.expression_language')
                 ->addTag('expression_language.compiled', [
                     'attributes' => [IsGranted::class => ['attribute']],
-                    'expressions' => array_map(static fn ($id) => $container->getDefinition($id)->getArgument(0), array_keys($this->expressions)),
+                    'expressions' => array_map(static fn ($id): mixed => $container->getDefinition($id)->getArgument(0), array_keys($this->expressions)),
                     'variables' => ['token', 'user', 'object', 'subject', 'role_names', 'auth_checker', 'trust_resolver', 'request'],
                     'source' => 'security.access_control',
                 ]);
@@ -616,7 +616,7 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
         $configuredEntryPoint = $defaultEntryPoint;
 
         // authenticator manager
-        $authenticators = array_map(static fn ($id) => new Reference($id), $firewallAuthenticationProviders, []);
+        $authenticators = array_map(static fn ($id): Reference => new Reference($id), $firewallAuthenticationProviders, []);
         $container
             ->setDefinition($managerId = 'security.authenticator.manager.'.$id, new ChildDefinition('security.authenticator.manager'))
             ->replaceArgument(0, $authenticators)
@@ -1291,7 +1291,7 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
 
     private function isValidIps(string|array $ips): bool
     {
-        $ipsList = array_reduce((array) $ips, static fn ($ips, $ip) => array_merge($ips, preg_split('/\s*,\s*/', $ip)), []);
+        $ipsList = array_reduce((array) $ips, static fn ($ips, $ip): array => array_merge($ips, preg_split('/\s*,\s*/', $ip)), []);
 
         if (!$ipsList) {
             return false;

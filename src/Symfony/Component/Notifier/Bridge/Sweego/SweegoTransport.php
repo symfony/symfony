@@ -91,7 +91,7 @@ final class SweegoTransport extends AbstractTransport
             'headers' => [
                 'Api-Key' => $this->apiKey,
             ],
-            'json' => array_filter($body, static fn ($value) => null !== $value),
+            'json' => array_filter($body, static fn ($value): bool => null !== $value),
         ]);
 
         try {

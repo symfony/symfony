@@ -258,7 +258,7 @@ final class BlueskyTransport extends AbstractTransport
             ];
         }
 
-        usort($facets, static fn (array $a, array $b) => $a['index']['byteStart'] <=> $b['index']['byteStart']);
+        usort($facets, static fn (array $a, array $b): int => $a['index']['byteStart'] <=> $b['index']['byteStart']);
 
         return $facets;
     }

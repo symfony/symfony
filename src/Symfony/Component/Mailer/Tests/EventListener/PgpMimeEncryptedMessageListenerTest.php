@@ -41,7 +41,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
     public function testPgpMessageEncryptionProcess()
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
-        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address) => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
+        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address): ?string => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
         $encrypter = $this->createEncrypter();
         $listener = new PgpMimeEncryptedMessageListener($repository, $encrypter->encrypt(...));
         $message = new Message(
@@ -135,7 +135,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
     public function testMessageStillEncryptedForRecipientsWithKeyWhenOnMissingKeyEncrypt()
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
-        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address) => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
+        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address): ?string => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')->with(
             $this->anything(),
@@ -166,7 +166,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
     public function testRecipientsWithoutKeyAreDroppedFromEnvelopeWhenOnMissingKeySkip()
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
-        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address) => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
+        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address): ?string => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
         $encrypter = $this->createEncrypter();
         $listener = new PgpMimeEncryptedMessageListener($repository, $encrypter->encrypt(...), PgpMimeEncryptedMessageListener::ON_MISSING_KEY_SKIP);
         $message = new Message(
@@ -184,14 +184,14 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
 
         $listener->onMessage($event);
         $this->assertInstanceOf(PgpEncryptedPart::class, $event->getMessage()->getBody());
-        $recipients = array_map(static fn (Address $a) => $a->getAddress(), $event->getEnvelope()->getRecipients());
+        $recipients = array_map(static fn (Address $a): string => $a->getAddress(), $event->getEnvelope()->getRecipients());
         $this->assertSame(['pgp@pulli.dev'], $recipients);
     }
 
     public function testHeaderValueOverridesTheConfiguredOnMissingKey()
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
-        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address) => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
+        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address): ?string => 'pgp@pulli.dev' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
         $encrypter = $this->createEncrypter();
         $listener = new PgpMimeEncryptedMessageListener($repository, $encrypter->encrypt(...), PgpMimeEncryptedMessageListener::ON_MISSING_KEY_FAIL);
         $message = new Message(
@@ -209,7 +209,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
 
         $listener->onMessage($event);
         $this->assertInstanceOf(PgpEncryptedPart::class, $event->getMessage()->getBody());
-        $recipients = array_map(static fn (Address $a) => $a->getAddress(), $event->getEnvelope()->getRecipients());
+        $recipients = array_map(static fn (Address $a): string => $a->getAddress(), $event->getEnvelope()->getRecipients());
         $this->assertSame(['pgp@pulli.dev'], $recipients);
     }
 
@@ -217,7 +217,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
         $repository->method('findPublicKeyPathFor')->willReturn(null);
-        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys) => $m, PgpMimeEncryptedMessageListener::ON_MISSING_KEY_SKIP);
+        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys): Message => $m, PgpMimeEncryptedMessageListener::ON_MISSING_KEY_SKIP);
         $message = new Message(
             new Headers(
                 new MailboxListHeader('From', [new Address('sender@example.com')]),
@@ -237,7 +237,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
         $repository->method('findPublicKeyPathFor')->willReturn(null);
-        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys) => $m, PgpMimeEncryptedMessageListener::ON_MISSING_KEY_ENCRYPT);
+        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys): Message => $m, PgpMimeEncryptedMessageListener::ON_MISSING_KEY_ENCRYPT);
         $message = new Message(
             new Headers(
                 new MailboxListHeader('From', [new Address('sender@example.com')]),
@@ -257,8 +257,8 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
     public function testSenderKeyAloneDoesNotMakeTheMessageEncryptable()
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
-        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address) => 'sender@example.com' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
-        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys) => $m, PgpMimeEncryptedMessageListener::ON_MISSING_KEY_ENCRYPT, true);
+        $repository->method('findPublicKeyPathFor')->willReturnCallback(static fn (string $address): ?string => 'sender@example.com' === $address ? \dirname(__DIR__).'/Fixtures/pgp_public_key.asc' : null);
+        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys): Message => $m, PgpMimeEncryptedMessageListener::ON_MISSING_KEY_ENCRYPT, true);
         $message = new Message(
             new Headers(
                 new MailboxListHeader('From', [new Address('sender@example.com')]),
@@ -278,7 +278,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
     {
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
         $repository->method('findPublicKeyPathFor')->willReturn(null);
-        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys) => $m);
+        $listener = new PgpMimeEncryptedMessageListener($repository, static fn (Message $m, array $keys): Message => $m);
         $message = new Message(
             new Headers(
                 new MailboxListHeader('From', [new Address('sender@example.com')]),
@@ -329,7 +329,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
         $customBody = new MixedPart(new TextPart('custom-encrypted'));
         $listener = new PgpMimeEncryptedMessageListener(
             $repository,
-            static fn (Message $message, array $publicKeys) => new Message($message->getHeaders(), $customBody),
+            static fn (Message $message, array $publicKeys): Message => new Message($message->getHeaders(), $customBody),
         );
         $message = new Message(
             new Headers(

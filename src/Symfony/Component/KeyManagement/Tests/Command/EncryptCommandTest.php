@@ -157,9 +157,9 @@ class EncryptCommandTest extends TestCase
 
     public static function provideBackendFailures(): iterable
     {
-        yield 'a key the backend does not have' => [static fn () => new KeyNotFoundException('app'), 'Key "app" was not found in the KMS.', Command::INVALID];
-        yield 'an operation the backend does not support' => [static fn () => new UnsupportedOperationException('Data keys are not supported.'), 'Data keys are not supported.', Command::INVALID];
-        yield 'a backend that is down' => [static fn () => new RuntimeException('The backend is down.'), 'The backend is down.', Command::FAILURE];
+        yield 'a key the backend does not have' => [static fn (): KeyNotFoundException => new KeyNotFoundException('app'), 'Key "app" was not found in the KMS.', Command::INVALID];
+        yield 'an operation the backend does not support' => [static fn (): UnsupportedOperationException => new UnsupportedOperationException('Data keys are not supported.'), 'Data keys are not supported.', Command::INVALID];
+        yield 'a backend that is down' => [static fn (): RuntimeException => new RuntimeException('The backend is down.'), 'The backend is down.', Command::FAILURE];
     }
 
     public function testTheHelpWarnsThatTheValueArgumentIsVisible()
@@ -174,7 +174,7 @@ class EncryptCommandTest extends TestCase
     {
         $tester = new CommandTester(new EncryptCommand(self::locator(['default' => new UnreachableKms()])));
 
-        $trace = self::traceOf(static fn () => $tester->execute(['key-id' => 'app', 'value' => 'the plaintext payload']));
+        $trace = self::traceOf(static fn (): int => $tester->execute(['key-id' => 'app', 'value' => 'the plaintext payload']));
 
         self::assertRedacted('the plaintext payload', [self::frameOf(EncryptCommand::class, '__invoke', $trace)]);
     }

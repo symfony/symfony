@@ -208,7 +208,7 @@ class DefaultChoiceListFactoryTest extends TestCase
         $list = $this->factory->createListFromChoices(
             ['A' => $this->obj1, 'B' => $this->obj2, 'C' => $this->obj3, 'D' => $this->obj4, 'E' => null, 'F' => null],
             null,
-            static fn ($choice) => null !== $choice
+            static fn ($choice): bool => null !== $choice
         );
 
         $this->assertObjectListWithGeneratedValues($list);
@@ -224,7 +224,7 @@ class DefaultChoiceListFactoryTest extends TestCase
                 'Group 4' => [/* empty group should be filtered */],
             ],
             null,
-            static fn ($choice) => null !== $choice
+            static fn ($choice): bool => null !== $choice
         );
 
         $this->assertObjectListWithGeneratedValues($list);
@@ -240,7 +240,7 @@ class DefaultChoiceListFactoryTest extends TestCase
                 'Group 4' => [/* empty group should be filtered */],
             ]),
             null,
-            static fn ($choice) => null !== $choice
+            static fn ($choice): bool => null !== $choice
         );
 
         $this->assertObjectListWithGeneratedValues($list);
@@ -409,7 +409,7 @@ class DefaultChoiceListFactoryTest extends TestCase
 
         $view = $this->factory->createView(
             $this->list,
-            static fn ($object) => $obj2 === $object || $obj3 === $object
+            static fn ($object): bool => $obj2 === $object || $obj3 === $object
         );
 
         $this->assertFlatView($view);
@@ -419,7 +419,7 @@ class DefaultChoiceListFactoryTest extends TestCase
     {
         $view = $this->factory->createView(
             $this->list,
-            static fn ($object, $key) => 'B' === $key || 'C' === $key
+            static fn ($object, $key): bool => 'B' === $key || 'C' === $key
         );
 
         $this->assertFlatView($view);
@@ -429,7 +429,7 @@ class DefaultChoiceListFactoryTest extends TestCase
     {
         $view = $this->factory->createView(
             $this->list,
-            static fn ($object, $key, $value) => '1' === $value || '2' === $value
+            static fn ($object, $key, $value): bool => '1' === $value || '2' === $value
         );
 
         $this->assertFlatView($view);
@@ -675,7 +675,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             [],
             null, // label
             null, // index
-            fn ($object) => $this->obj1 === $object ? "\0".'1' : new TranslatableMessage('group.opaque')
+            fn ($object): string|TranslatableMessage => $this->obj1 === $object ? "\0".'1' : new TranslatableMessage('group.opaque')
         );
 
         $groups = array_values($view->choices);
@@ -697,7 +697,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             [$this->obj2, $this->obj3],
             null, // label
             null, // index
-            static fn ($object) => $obj1 === $object || $obj2 === $object ? 'Group 1' : 'Group 2'
+            static fn ($object): string => $obj1 === $object || $obj2 === $object ? 'Group 1' : 'Group 2'
         );
 
         $this->assertGroupedView($view);
@@ -710,7 +710,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             [$this->obj2, $this->obj3],
             null, // label
             null, // index
-            static fn ($object, $key) => 'A' === $key || 'B' === $key ? 'Group 1' : 'Group 2'
+            static fn ($object, $key): string => 'A' === $key || 'B' === $key ? 'Group 1' : 'Group 2'
         );
 
         $this->assertGroupedView($view);
@@ -723,7 +723,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             [$this->obj2, $this->obj3],
             null, // label
             null, // index
-            static fn ($object, $key, $value) => '0' === $value || '1' === $value ? 'Group 1' : 'Group 2'
+            static fn ($object, $key, $value): string => '0' === $value || '1' === $value ? 'Group 1' : 'Group 2'
         );
 
         $this->assertGroupedView($view);
@@ -796,7 +796,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             null, // label
             null, // index
             null, // group
-            static fn ($object, $key) => match ($key) {
+            static fn ($object, $key): array => match ($key) {
                 'B' => ['attr1' => 'value1'],
                 'C' => ['attr2' => 'value2'],
                 default => [],
@@ -814,7 +814,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             null, // label
             null, // index
             null, // group
-            static fn ($object, $key, $value) => match ($value) {
+            static fn ($object, $key, $value): array => match ($value) {
                 '1' => ['attr1' => 'value1'],
                 '2' => ['attr2' => 'value2'],
                 default => [],
@@ -829,7 +829,7 @@ class DefaultChoiceListFactoryTest extends TestCase
         $view = $this->factory->createView(
             $this->list,
             [$this->obj1],
-            static fn ($choice, $key, $value) => new TranslatableMessage('my_message', ['param1' => 'value1'])
+            static fn ($choice, $key, $value): TranslatableMessage => new TranslatableMessage('my_message', ['param1' => 'value1'])
         );
 
         $this->assertInstanceOf(TranslatableMessage::class, $view->choices[0]->label);
@@ -926,7 +926,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             null, // index
             null, // group
             null, // attr
-            static fn ($object, $key) => match ($key) {
+            static fn ($object, $key): array => match ($key) {
                 'D' => ['%placeholder1%' => 'value1'],
                 default => [],
             }
@@ -944,7 +944,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             null, // index
             null, // group
             null, // attr
-            static fn ($object, $key, $value) => match ($value) {
+            static fn ($object, $key, $value): array => match ($value) {
                 '3' => ['%placeholder1%' => 'value1'],
                 default => [],
             }

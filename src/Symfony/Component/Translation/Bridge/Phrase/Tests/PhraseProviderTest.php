@@ -263,7 +263,7 @@ class PhraseProviderTest extends TestCase
     {
         $this->getLoader()
             ->method('load')
-            ->willReturnCallback(static fn (string $content, string $locale, string $domain) => new MessageCatalogue($locale, [$domain => ['a' => strip_tags($content)]]));
+            ->willReturnCallback(static fn (string $content, string $locale, string $domain): MessageCatalogue => new MessageCatalogue($locale, [$domain => ['a' => strip_tags($content)]]));
 
         $responses = [
             'init locales' => $this->getInitLocaleResponseMock(),
@@ -281,7 +281,7 @@ class PhraseProviderTest extends TestCase
 
         $translatorBag = $provider->read(['messages'], []);
 
-        $this->assertSame(['de', 'en_GB'], array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()));
+        $this->assertSame(['de', 'en_GB'], array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()));
         $this->assertSame(['a' => 'trans_en_GB_a'], $translatorBag->getCatalogue('en_GB')->all('messages'));
         // no locale is created on the way
         $this->assertSame(\count($responses), $httpClient->getRequestsCount());
@@ -291,7 +291,7 @@ class PhraseProviderTest extends TestCase
     {
         $this->getLoader()
             ->method('load')
-            ->willReturnCallback(static fn (string $content, string $locale, string $domain) => new MessageCatalogue($locale, [$domain => ['a' => strip_tags($content)]]));
+            ->willReturnCallback(static fn (string $content, string $locale, string $domain): MessageCatalogue => new MessageCatalogue($locale, [$domain => ['a' => strip_tags($content)]]));
 
         $responses = [
             'list tags' => $this->getTagsResponseMock(),
@@ -320,7 +320,7 @@ class PhraseProviderTest extends TestCase
     {
         $this->getLoader()
             ->method('load')
-            ->willReturnCallback(static fn (string $content, string $locale, string $domain) => new MessageCatalogue($locale, [$domain => ['a' => strip_tags($content)]]));
+            ->willReturnCallback(static fn (string $content, string $locale, string $domain): MessageCatalogue => new MessageCatalogue($locale, [$domain => ['a' => strip_tags($content)]]));
 
         $responses = [
             'init locales' => $this->getInitLocaleResponseMock(),
@@ -341,7 +341,7 @@ class PhraseProviderTest extends TestCase
 
         $translatorBag = $provider->read([], []);
 
-        $this->assertSame(['de', 'en_GB'], array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()));
+        $this->assertSame(['de', 'en_GB'], array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()));
         $this->assertSame(['a' => 'trans_de_validators_a'], $translatorBag->getCatalogue('de')->all('validators'));
         $this->assertSame(['a' => 'trans_en_GB_messages_a'], $translatorBag->getCatalogue('en_GB')->all('messages'));
         $this->assertSame(\count($responses), $httpClient->getRequestsCount());

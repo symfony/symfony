@@ -173,9 +173,9 @@ class CacheDataCollectorTest extends TestCase
         $collector = new CacheDataCollector();
         $collector->addInstance(self::INSTANCE_NAME, $adapter);
 
-        $adapter->get('foo', static fn () => 123);
+        $adapter->get('foo', static fn (): int => 123);
         $collector->collect(new Request(), new Response());
-        $adapter->get('bar', static fn () => 234);
+        $adapter->get('bar', static fn (): int => 234);
         $collector->lateCollect();
 
         $stats = $collector->getStatistics();

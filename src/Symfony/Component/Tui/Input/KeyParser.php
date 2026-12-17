@@ -447,7 +447,7 @@ final class KeyParser
             return ['key' => self::LEGACY_SEQUENCE_KEY_IDS[$data], 'event_type' => self::EVENT_PRESS];
         }
 
-        $press = static fn ($key) => ['key' => $key, 'event_type' => self::EVENT_PRESS];
+        $press = static fn ($key): array => ['key' => $key, 'event_type' => self::EVENT_PRESS];
 
         $matched = match ($data) {
             "\x1b" => $press('escape'),

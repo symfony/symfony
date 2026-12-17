@@ -210,16 +210,16 @@ class LockValueResolverTest extends TestCase
     public static function provideControllersWithoutTheirOwnLock(): iterable
     {
         yield 'no lock' => [
-            static fn (?LockInterface $lock) => new Response(get_debug_type($lock)),
-            static fn (LockInterface $lock) => new Response(),
+            static fn (?LockInterface $lock): Response => new Response(get_debug_type($lock)),
+            static fn (LockInterface $lock): Response => new Response(),
         ];
         yield 'method not locked' => [
-            #[Lock('foo', methods: ['POST'])] static fn (?LockInterface $lock) => new Response(get_debug_type($lock)),
-            #[Lock('foo', methods: ['POST'])] static fn (LockInterface $lock) => new Response(),
+            #[Lock('foo', methods: ['POST'])] static fn (?LockInterface $lock): Response => new Response(get_debug_type($lock)),
+            #[Lock('foo', methods: ['POST'])] static fn (LockInterface $lock): Response => new Response(),
         ];
         yield 'method not locked, key reading the arguments' => [
-            #[Lock(new Expression('args["id"]'), methods: ['POST'])] static fn (string $id, ?LockInterface $lock) => new Response(get_debug_type($lock)),
-            #[Lock(new Expression('args["id"]'), methods: ['POST'])] static fn (string $id, LockInterface $lock) => new Response(),
+            #[Lock(new Expression('args["id"]'), methods: ['POST'])] static fn (string $id, ?LockInterface $lock): Response => new Response(get_debug_type($lock)),
+            #[Lock(new Expression('args["id"]'), methods: ['POST'])] static fn (string $id, LockInterface $lock): Response => new Response(),
         ];
     }
 
@@ -262,19 +262,19 @@ class LockValueResolverTest extends TestCase
     public static function provideSubRequestControllersReusingTheLockOfTheMainRequest(): iterable
     {
         yield 'literal key' => [
-            #[Lock('foo')] static fn (?LockInterface $lock) => new Response(get_debug_type($lock)),
-            #[Lock('foo')] static fn (LockInterface $lock) => new Response(),
+            #[Lock('foo')] static fn (?LockInterface $lock): Response => new Response(get_debug_type($lock)),
+            #[Lock('foo')] static fn (LockInterface $lock): Response => new Response(),
         ];
         yield 'key reading the arguments' => [
-            #[Lock(new Expression('args["id"]'))] static fn (string $id, ?LockInterface $lock) => new Response(get_debug_type($lock)),
-            #[Lock(new Expression('args["id"]'))] static fn (string $id, LockInterface $lock) => new Response(),
+            #[Lock(new Expression('args["id"]'))] static fn (string $id, ?LockInterface $lock): Response => new Response(get_debug_type($lock)),
+            #[Lock(new Expression('args["id"]'))] static fn (string $id, LockInterface $lock): Response => new Response(),
         ];
     }
 
     public function testLockArgumentThrowsWhenSeveralLocksAreAcquiredByTheRequest()
     {
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo'), Lock('bar')] static fn (?LockInterface $lock) => new Response());
+        $request->attributes->set('_controller', #[Lock('foo'), Lock('bar')] static fn (?LockInterface $lock): Response => new Response());
 
         try {
             $this->makeKernel()->handle($request, HttpKernelInterface::MAIN_REQUEST, false);

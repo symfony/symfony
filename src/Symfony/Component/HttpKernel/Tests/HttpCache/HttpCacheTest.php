@@ -657,7 +657,7 @@ class HttpCacheTest extends HttpCacheTestCase
         $kernel = $this->createMock(HttpKernelInterface::class);
         $kernel->expects($this->exactly(2))
             ->method('handle')
-            ->willReturnCallback(static fn () => new StreamedResponse(static function () { echo 'Hello World'; }, 200, ['Cache-Control' => 'public, max-age=300']));
+            ->willReturnCallback(static fn (): StreamedResponse => new StreamedResponse(static function () { echo 'Hello World'; }, 200, ['Cache-Control' => 'public, max-age=300']));
 
         $cache = new HttpCache($kernel, $this->createStore());
 

@@ -207,7 +207,7 @@ class PhpSerializerTest extends TestCase
         $serializer = $this->createPhpSerializer();
 
         $envelope = new Envelope(new DummyMessage('Hello'), [
-            new HandledStamp(static fn () => null, 'handler_a'),
+            new HandledStamp(static fn (): null => null, 'handler_a'),
             new HandledStamp('result', 'handler_b'),
         ]);
 

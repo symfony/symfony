@@ -77,7 +77,7 @@ class FactoryRegistryTest extends TestCase
         $dsn = new Dsn('memory');
         $kms = new InMemoryKms();
         $factory = $this->createStub(KmsFactoryInterface::class);
-        $factory->method('supports')->willReturnCallback(static fn (Dsn $dsn) => 'memory' === $dsn->scheme);
+        $factory->method('supports')->willReturnCallback(static fn (Dsn $dsn): bool => 'memory' === $dsn->scheme);
         $factory->method('create')->willReturn($kms);
 
         $registry = new FactoryRegistry((static function () use ($factory) {

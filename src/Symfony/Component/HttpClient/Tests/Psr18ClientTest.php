@@ -271,7 +271,7 @@ class Psr18ClientTest extends TestCase
 
     public function testAutoUpgradeHttpVersion()
     {
-        $clientWithoutOption = new Psr18Client(new MockHttpClient(static fn (string $method, string $url, array $options) => new MockResponse(json_encode([
+        $clientWithoutOption = new Psr18Client(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => new MockResponse(json_encode([
             'SERVER_PROTOCOL' => 'HTTP/'.$options['http_version'] ?? '',
         ]), [
             'response_headers' => [

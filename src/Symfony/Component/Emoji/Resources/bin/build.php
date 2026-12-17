@@ -250,7 +250,7 @@ final class Builder
         $emojiText = $textEmoji = [];
 
         foreach ($maps as $map) {
-            uksort($map, static fn ($a, $b) => strnatcmp(substr($a, 1, -1), substr($b, 1, -1)));
+            uksort($map, static fn ($a, $b): int => strnatcmp(substr($a, 1, -1), substr($b, 1, -1)));
             $textEmoji = array_merge($map, $textEmoji);
 
             $map = array_flip($map);

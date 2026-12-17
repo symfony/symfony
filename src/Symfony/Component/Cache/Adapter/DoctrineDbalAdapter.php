@@ -288,13 +288,13 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
         }
 
         try {
-            return $this->executeInSavepoint(fn () => $this->doSaveInner($values, $lifetime, $failed));
+            return $this->executeInSavepoint(fn (): array|bool => $this->doSaveInner($values, $lifetime, $failed));
         } catch (TableNotFoundException) {
             if (!$this->getConnection()->isTransactionActive() || \in_array($this->getPlatformName(), ['pgsql', 'sqlite', 'sqlsrv'], true)) {
                 $this->createTable();
             }
 
-            return $this->executeInSavepoint(fn () => $this->doSaveInner($values, $lifetime, $failed));
+            return $this->executeInSavepoint(fn (): array|bool => $this->doSaveInner($values, $lifetime, $failed));
         }
     }
 

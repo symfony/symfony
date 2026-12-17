@@ -1289,7 +1289,7 @@ class WithMapRequestWithUploadedFilesController
         return new JsonResponse([
             'title' => $body->title,
             'image' => $body->image?->getClientOriginalName(),
-            'gallery' => array_map(static fn (UploadedFile $file) => $file->getClientOriginalName(), $body->gallery),
+            'gallery' => array_map(static fn (UploadedFile $file): string => $file->getClientOriginalName(), $body->gallery),
         ]);
     }
 }

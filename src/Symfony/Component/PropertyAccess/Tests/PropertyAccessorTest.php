@@ -912,7 +912,7 @@ class PropertyAccessorTest extends TestCase
             $propertyAccessor->getValue([], '[property'.$i.']');
         }
 
-        $caches = \Closure::bind(fn () => [$this->propertyPathCache, $this->readPropertyCache[TestClassMagicGet::class], $this->writePropertyCache], $propertyAccessor, PropertyAccessor::class)();
+        $caches = \Closure::bind(fn (): array => [$this->propertyPathCache, $this->readPropertyCache[TestClassMagicGet::class], $this->writePropertyCache], $propertyAccessor, PropertyAccessor::class)();
 
         foreach ($caches as $cache) {
             $this->assertLessThanOrEqual(1001, \count($cache));
@@ -1522,7 +1522,7 @@ class PropertyAccessorTest extends TestCase
     public function testIsWritableDoesNotInitializeLazyGhost()
     {
         $class = new \ReflectionClass(TypeHinted::class);
-        $lazyGhost = $class->newLazyGhost(static fn () => null);
+        $lazyGhost = $class->newLazyGhost(static fn (): null => null);
 
         $this->assertTrue($this->propertyAccessor->isWritable($lazyGhost, 'dateMutable'));
         $this->assertFalse($this->propertyAccessor->isWritable($lazyGhost, 'dummy'));
@@ -1532,7 +1532,7 @@ class PropertyAccessorTest extends TestCase
     public function testSetValueOfMissingPropertyDoesNotInitializeLazyGhost()
     {
         $class = new \ReflectionClass(TypeHinted::class);
-        $lazyGhost = $class->newLazyGhost(static fn () => null);
+        $lazyGhost = $class->newLazyGhost(static fn (): null => null);
         $propertyAccessor = new PropertyAccessor(PropertyAccessor::MAGIC_GET | PropertyAccessor::MAGIC_SET, PropertyAccessor::DO_NOT_THROW);
 
         $propertyAccessor->setValue($lazyGhost, 'dummy', 'Baz');
@@ -1542,7 +1542,7 @@ class PropertyAccessorTest extends TestCase
 
     private function createUninitializedObjectPropertyGhost(): UninitializedObjectProperty
     {
-        return new \ReflectionClass(UninitializedObjectProperty::class)->newLazyGhost(static fn () => null);
+        return new \ReflectionClass(UninitializedObjectProperty::class)->newLazyGhost(static fn (): null => null);
     }
 
     public function testIsWritableWithAsymmetricVisibility()

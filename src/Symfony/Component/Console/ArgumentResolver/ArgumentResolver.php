@@ -172,7 +172,7 @@ final class ArgumentResolver implements ArgumentResolverInterface
     {
         return match (true) {
             $type instanceof \ReflectionNamedType => $type->getName(),
-            $type instanceof \ReflectionUnionType => implode('|', array_map(static fn ($t) => $t instanceof \ReflectionIntersectionType ? '('.self::formatType($t).')' : self::formatType($t), $type->getTypes())),
+            $type instanceof \ReflectionUnionType => implode('|', array_map(static fn ($t): string => $t instanceof \ReflectionIntersectionType ? '('.self::formatType($t).')' : self::formatType($t), $type->getTypes())),
             $type instanceof \ReflectionIntersectionType => implode('&', array_map(self::formatType(...), $type->getTypes())),
             default => 'unknown',
         };

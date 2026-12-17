@@ -140,7 +140,7 @@ abstract class AbstractTransport implements TransportInterface
      */
     protected function stringifyAddresses(array $addresses): array
     {
-        return array_map(static fn (Address $a) => $a->toString(), $addresses);
+        return array_map(static fn (Address $a): string => $a->toString(), $addresses);
     }
 
     protected function getLogger(): LoggerInterface

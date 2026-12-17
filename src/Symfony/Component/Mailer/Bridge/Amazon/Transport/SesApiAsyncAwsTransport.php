@@ -129,7 +129,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
         }
         if ($header = $email->getHeaders()->get('X-SES-LIST-MANAGEMENT-OPTIONS')) {
             if (preg_match('/^(contactListName=)*(?<ContactListName>[^;]+)(;\s?topicName=(?<TopicName>.+))?$/ix', $header->getBodyAsString(), $listManagementOptions)) {
-                $request['ListManagementOptions'] = array_filter($listManagementOptions, static fn ($e) => \in_array($e, ['ContactListName', 'TopicName'], true), \ARRAY_FILTER_USE_KEY);
+                $request['ListManagementOptions'] = array_filter($listManagementOptions, static fn ($e): bool => \in_array($e, ['ContactListName', 'TopicName'], true), \ARRAY_FILTER_USE_KEY);
             }
         }
         if ($email->getReturnPath()) {
@@ -160,11 +160,11 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
     private function getRecipients(Email $email, Envelope $envelope): array
     {
         $emailRecipients = array_merge($email->getCc(), $email->getBcc());
-        $getAddress = static fn (Address $address) => $address->getAddress();
+        $getAddress = static fn (Address $address): string => $address->getAddress();
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
         $emailRecipientAddresses = array_diff(array_map($getAddress, $emailRecipients), array_map($getAddress, $email->getTo()));
 
-        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $emailRecipients, true) && !\in_array($address->getAddress(), $emailRecipientAddresses, true)));
+        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address): bool => !\in_array($address, $emailRecipients, true) && !\in_array($address->getAddress(), $emailRecipientAddresses, true)));
     }
 
     private function getCustomHeaders(Headers $headers): array
@@ -201,7 +201,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
 
     protected function stringifyAddresses(array $addresses): array
     {
-        return array_map(fn (Address $a) => $this->stringifyAddress($a), $addresses);
+        return array_map(fn (Address $a): string => $this->stringifyAddress($a), $addresses);
     }
 
     protected function stringifyAddress(Address $a): string

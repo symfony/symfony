@@ -36,8 +36,8 @@ class HelpCommand extends Command
         $this
             ->setName('help')
             ->setDefinition([
-                new InputArgument('command_name', InputArgument::OPTIONAL, 'The command name', 'help', fn () => array_keys((new ApplicationDescription($this->getApplication()))->getCommands())),
-                new InputOption('format', null, InputOption::VALUE_REQUIRED, 'The output format (txt, xml, json, or md)', 'txt', static fn () => (new DescriptorHelper())->getFormats()),
+                new InputArgument('command_name', InputArgument::OPTIONAL, 'The command name', 'help', fn (): array => array_keys((new ApplicationDescription($this->getApplication()))->getCommands())),
+                new InputOption('format', null, InputOption::VALUE_REQUIRED, 'The output format (txt, xml, json, or md)', 'txt', static fn (): array => (new DescriptorHelper())->getFormats()),
                 new InputOption('raw', null, InputOption::VALUE_NONE, 'To output raw command help'),
                 new InputOption('show-hidden-options', null, InputOption::VALUE_NONE | InputOption::HIDDEN, 'Show hidden options'),
             ])
@@ -70,7 +70,7 @@ class HelpCommand extends Command
             $application = $this->getApplication();
             $name = $input->getArgument('command_name');
             // only the commands below the path are resolved, unlike getNamespaces() which resolves them all
-            $isNamespace = static fn (string $path) => (bool) array_filter($application->all($path), static fn (Command $command) => !$command->isHidden());
+            $isNamespace = static fn (string $path): bool => (bool) array_filter($application->all($path), static fn (Command $command): bool => !$command->isHidden());
 
             if ($input instanceof ArgvInput || $input instanceof ArrayInput) {
                 // a spaced path names a command in a tree: "help docker compose"

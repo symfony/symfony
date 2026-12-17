@@ -78,7 +78,7 @@ class CsrfProtectionListenerTest extends TestCase
 
     private function createPassport(?CsrfTokenBadge $badge)
     {
-        $passport = new SelfValidatingPassport(new UserBadge('wouter', static fn ($username) => new InMemoryUser($username, 'pass')));
+        $passport = new SelfValidatingPassport(new UserBadge('wouter', static fn ($username): InMemoryUser => new InMemoryUser($username, 'pass')));
         if ($badge) {
             $passport->addBadge($badge);
         }

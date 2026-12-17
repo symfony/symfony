@@ -121,7 +121,7 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
      */
     private function createUploadedFile(UploadedFileInterface $psrUploadedFile): UploadedFile
     {
-        return new UploadedFile($psrUploadedFile, fn () => $this->getTemporaryPath());
+        return new UploadedFile($psrUploadedFile, fn (): string => $this->getTemporaryPath());
     }
 
     /**

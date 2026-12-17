@@ -101,7 +101,7 @@ final class ExpressionLintCommand extends Command
             $results[] = ['source' => $source, 'expression' => null, 'valid' => false, 'message' => $error->getMessage()];
         }
 
-        $errors = array_filter($results, static fn (array $result) => !$result['valid']);
+        $errors = array_filter($results, static fn (array $result): bool => !$result['valid']);
 
         if ('json' === $format) {
             $output->writeln(json_encode($results, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);

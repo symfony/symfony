@@ -43,7 +43,7 @@ class IsGranted
         public ?int $exceptionCode = null,
         array|string $methods = [],
     ) {
-        $methods = array_reduce(array_map('strtoupper', (array) $methods), static fn (array $methods, string $method) => array_merge($methods, preg_split('/\s*,\s*/', $method)), []);
+        $methods = array_reduce(array_map('strtoupper', (array) $methods), static fn (array $methods, string $method): array => array_merge($methods, preg_split('/\s*,\s*/', $method)), []);
 
         if (\in_array('GET', $methods, true)) {
             $methods[] = 'HEAD';

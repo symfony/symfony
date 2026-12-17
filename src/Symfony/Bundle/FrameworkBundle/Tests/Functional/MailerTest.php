@@ -125,7 +125,7 @@ class MailerTest extends AbstractWebTestCase
         $client->request('GET', '/send_email/Bar');
 
         $this->assertEmailCount(2);
-        $this->assertSame(['Foo', 'Bar'], array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
+        $this->assertSame(['Foo', 'Bar'], array_map(static fn (Email $email): ?string => $email->getSubject(), $this->getMailerMessages()));
     }
 
     public function testEmailsAreKeptWhenRebootIsDisabled()
@@ -137,7 +137,7 @@ class MailerTest extends AbstractWebTestCase
         $client->request('GET', '/send_email/Bar');
 
         $this->assertEmailCount(2);
-        $this->assertSame(['Foo', 'Bar'], array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
+        $this->assertSame(['Foo', 'Bar'], array_map(static fn (Email $email): ?string => $email->getSubject(), $this->getMailerMessages()));
     }
 
     public function testKeptEmailsDoNotOutliveTheKernel()
@@ -164,17 +164,17 @@ class MailerTest extends AbstractWebTestCase
         foreach (['Foo', 'Bar', 'Baz'] as $subject) {
             $client->request('GET', '/send_email/'.$subject);
             $subjects[] = $subject;
-            $this->assertSame($subjects, array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
+            $this->assertSame($subjects, array_map(static fn (Email $email): ?string => $email->getSubject(), $this->getMailerMessages()));
 
             $client->getKernel()->boot();
             $client->getKernel()->boot();
 
-            $this->assertSame($subjects, array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
+            $this->assertSame($subjects, array_map(static fn (Email $email): ?string => $email->getSubject(), $this->getMailerMessages()));
         }
 
         $client->followRedirect();
 
         $this->assertEmailCount(3);
-        $this->assertSame($subjects, array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
+        $this->assertSame($subjects, array_map(static fn (Email $email): ?string => $email->getSubject(), $this->getMailerMessages()));
     }
 }

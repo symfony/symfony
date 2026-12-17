@@ -97,7 +97,7 @@ class DefaultMarshallerTest extends TestCase
         $this->expectException(\DomainException::class);
         $this->expectExceptionMessage('unserialize(): Error at offset 0 of 3 bytes');
         $marshaller = new DefaultMarshaller();
-        set_error_handler(static fn () => false);
+        set_error_handler(static fn (): bool => false);
         try {
             @$marshaller->unmarshall(':::');
         } finally {
@@ -115,7 +115,7 @@ class DefaultMarshallerTest extends TestCase
         $this->expectException(\DomainException::class);
         $this->expectExceptionMessage('igbinary_unserialize_zval: unknown type \'61\', position 5');
         $marshaller = new DefaultMarshaller();
-        set_error_handler(static fn () => false);
+        set_error_handler(static fn (): bool => false);
         try {
             @$marshaller->unmarshall(rawurldecode('%00%00%00%02abc'));
         } finally {

@@ -330,7 +330,7 @@ class FormLoginAuthenticatorTest extends TestCase
         $httpKernel = $this->createMock(HttpKernelInterface::class);
         $httpKernel->expects($this->once())
             ->method('handle')
-            ->with($this->callback(static fn (Request $subRequest) => '/login' === $subRequest->getPathInfo()), HttpKernelInterface::SUB_REQUEST)
+            ->with($this->callback(static fn (Request $subRequest): bool => '/login' === $subRequest->getPathInfo()), HttpKernelInterface::SUB_REQUEST)
             ->willReturn(new Response('the login form'));
 
         $this->setUpAuthenticator(['login_path' => '/login', 'use_forward' => true]);

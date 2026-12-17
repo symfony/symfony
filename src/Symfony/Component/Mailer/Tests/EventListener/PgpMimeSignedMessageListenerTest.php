@@ -89,7 +89,7 @@ class PgpMimeSignedMessageListenerTest extends TestCase
     public function testCustomClosureIsUsedForSigning()
     {
         $customBody = new MixedPart(new TextPart('custom-signed'));
-        $listener = new PgpMimeSignedMessageListener(static fn (Message $message) => new Message($message->getHeaders(), $customBody));
+        $listener = new PgpMimeSignedMessageListener(static fn (Message $message): Message => new Message($message->getHeaders(), $customBody));
         $message = new Message(
             new Headers(
                 new MailboxListHeader('From', [new Address('sender@example.com')]),

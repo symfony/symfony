@@ -579,8 +579,8 @@ class ExceptionListenerTest extends TestCase
 
     public static function provideCompositeAttributes(): iterable
     {
-        yield 'allow_if' => [static fn () => new Expression("is_granted('ROLE_USER') and is_recently_authenticated()")];
-        yield 'closure' => [static fn () => static fn (IsGrantedContext $context): bool => $context->isGranted('ROLE_USER') && $context->isAuthenticatedRecently()];
+        yield 'allow_if' => [static fn (): Expression => new Expression("is_granted('ROLE_USER') and is_recently_authenticated()")];
+        yield 'closure' => [static fn (): \Closure => static fn (IsGrantedContext $context): bool => $context->isGranted('ROLE_USER') && $context->isAuthenticatedRecently()];
     }
 
     #[DataProvider('provideDenialsARememberedUserCanReAuthenticateFor')]

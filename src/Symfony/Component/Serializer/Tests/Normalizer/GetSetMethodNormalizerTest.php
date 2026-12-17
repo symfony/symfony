@@ -483,7 +483,7 @@ class GetSetMethodNormalizerTest extends TestCase
         }
 
         $setterAccessibleCache = \Closure::bind(static fn () => self::$setterAccessibleCache, null, GetSetMethodNormalizer::class)();
-        $keys = array_filter(array_keys($setterAccessibleCache), static fn ($key) => 0 === strcasecmp($key, GetSetDummy::class.':setFoo'));
+        $keys = array_filter(array_keys($setterAccessibleCache), static fn ($key): bool => 0 === strcasecmp($key, GetSetDummy::class.':setFoo'));
 
         $this->assertCount(1, $keys);
     }

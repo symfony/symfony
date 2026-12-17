@@ -430,7 +430,7 @@ class ChainAdapterTest extends AdapterTestCase
 
         $cache = new ChainAdapter([$first, new ArrayAdapter()]);
 
-        $this->assertSame('fresh', $cache->get('foo', static fn () => 'fresh'));
+        $this->assertSame('fresh', $cache->get('foo', static fn (): string => 'fresh'));
         $this->assertSame('fresh', $cache->get('foo', function () {
             $this->fail('Callback should not be called once the item is recomputed');
         }));
@@ -447,7 +447,7 @@ class ChainAdapterTest extends AdapterTestCase
 
         $cache = new ChainAdapter([$first]);
 
-        $this->assertSame('fresh', $cache->get('foo', static fn () => 'fresh', \PHP_FLOAT_MAX));
+        $this->assertSame('fresh', $cache->get('foo', static fn (): string => 'fresh', \PHP_FLOAT_MAX));
     }
 
     public function testGetReportsFailedSavesOfLowerAdapters()
@@ -461,7 +461,7 @@ class ChainAdapterTest extends AdapterTestCase
         $cache = new ChainAdapter([new FilesystemTagAwareAdapter('a'), $failing]);
         $cache->clear();
 
-        $this->assertSame('bar', $cache->get('foo', static fn () => 'bar', null, $metadata));
+        $this->assertSame('bar', $cache->get('foo', static fn (): string => 'bar', null, $metadata));
         $this->assertTrue($metadata[CacheItem::METADATA_SAVE_FAILED]);
         $this->assertArrayNotHasKey(CacheItem::METADATA_EXPIRY, (new FilesystemTagAwareAdapter('a'))->getItem('foo')->getMetadata());
     }
@@ -508,7 +508,7 @@ class ChainAdapterTest extends AdapterTestCase
 
         $chain->delete('test-callback-wrapper');
 
-        $result = $chain->get('test-callback-wrapper', static fn () => 'computed-value');
+        $result = $chain->get('test-callback-wrapper', static fn (): string => 'computed-value');
 
         $this->assertTrue($callbackWrapperCalled);
         $this->assertSame('computed-value', $result);

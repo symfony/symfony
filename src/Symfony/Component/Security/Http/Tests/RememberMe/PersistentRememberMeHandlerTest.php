@@ -64,7 +64,7 @@ class PersistentRememberMeHandlerTest extends TestCase
         $tokenProvider = $this->createMock(TokenProviderInterface::class);
         $tokenProvider->expects($this->once())
             ->method('createNewToken')
-            ->with($this->callback(static fn ($token) => $token instanceof PersistentToken && 'wouter' === $token->getUserIdentifier()));
+            ->with($this->callback(static fn ($token): bool => $token instanceof PersistentToken && 'wouter' === $token->getUserIdentifier()));
 
         (new PersistentRememberMeHandler($tokenProvider, $this->userProvider, $this->requestStack, []))->createRememberMeCookie(new InMemoryUser('wouter', null));
     }
@@ -401,7 +401,7 @@ class PersistentRememberMeHandlerTest extends TestCase
         $isReadable = true;
         $propertyAccessor = $this->createStub(PropertyAccessorInterface::class);
         $propertyAccessor->method('isReadable')->willReturnCallback(static function () use (&$isReadable) { return $isReadable; });
-        $propertyAccessor->method('getValue')->willReturnCallback(fn () => $this->password);
+        $propertyAccessor->method('getValue')->willReturnCallback(fn (): string => $this->password);
 
         $handler = $this->createHandler(null, $this->createChangingUserProvider(), null, $propertyAccessor);
         $handler->createRememberMeCookie(new InMemoryUser('wouter', $this->password));
@@ -671,7 +671,7 @@ class PersistentRememberMeHandlerTest extends TestCase
     private function createChangingUserProvider(): UserProviderInterface
     {
         $userProvider = $this->createStub(UserProviderInterface::class);
-        $userProvider->method('loadUserByIdentifier')->willReturnCallback(fn (string $identifier) => new InMemoryUser($identifier, $this->password));
+        $userProvider->method('loadUserByIdentifier')->willReturnCallback(fn (string $identifier): InMemoryUser => new InMemoryUser($identifier, $this->password));
 
         return $userProvider;
     }
@@ -679,7 +679,7 @@ class PersistentRememberMeHandlerTest extends TestCase
     private function createPasswordlessUserProvider(): UserProviderInterface
     {
         $userProvider = $this->createStub(UserProviderInterface::class);
-        $userProvider->method('loadUserByIdentifier')->willReturnCallback(fn (string $identifier) => new PasswordlessUser($identifier, $this->email));
+        $userProvider->method('loadUserByIdentifier')->willReturnCallback(fn (string $identifier): PasswordlessUser => new PasswordlessUser($identifier, $this->email));
 
         return $userProvider;
     }

@@ -317,7 +317,7 @@ class ConnectionTest extends TestCase
             $this->fail('An exception should have been thrown.');
         } catch (\AMQPConnectionException $e) {
             // ext-amqp does not mark the arguments of its own constructor as sensitive
-            $trace = array_filter($e->getTrace(), static fn ($frame) => \AMQPConnection::class !== ($frame['class'] ?? null));
+            $trace = array_filter($e->getTrace(), static fn ($frame): bool => \AMQPConnection::class !== ($frame['class'] ?? null));
 
             $this->assertStringNotContainsString('s3cr3t', json_encode($trace, \JSON_THROW_ON_ERROR));
         } finally {

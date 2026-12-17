@@ -111,7 +111,7 @@ class SymfonyRuntimeTest extends TestCase
         };
 
         try {
-            $resolver = $runtime->getResolver(static fn (InputInterface $input) => $input);
+            $resolver = $runtime->getResolver(static fn (InputInterface $input): InputInterface => $input);
             [$callable, $args] = $resolver->resolve();
         } finally {
             restore_error_handler();
@@ -131,7 +131,7 @@ class SymfonyRuntimeTest extends TestCase
         };
 
         try {
-            $resolver = $runtime->getResolver(static fn (RawInputInterface $input) => $input);
+            $resolver = $runtime->getResolver(static fn (RawInputInterface $input): RawInputInterface => $input);
             $this->expectException(\InvalidArgumentException::class);
             $resolver->resolve();
         } finally {
@@ -145,7 +145,7 @@ class SymfonyRuntimeTest extends TestCase
         $runtime = new SymfonyRuntime();
 
         try {
-            $resolver = $runtime->getResolver(static fn (RawInputInterface $input) => $input);
+            $resolver = $runtime->getResolver(static fn (RawInputInterface $input): RawInputInterface => $input);
             [$callable, $args] = $resolver->resolve();
         } finally {
             restore_error_handler();

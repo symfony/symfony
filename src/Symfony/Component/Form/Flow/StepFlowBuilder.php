@@ -181,7 +181,7 @@ class StepFlowBuilder implements StepFlowBuilderConfigInterface
         $config = clone $this;
         $config->locked = true;
 
-        uasort($config->children, static fn (StepFlowBuilderConfigInterface $a, StepFlowBuilderConfigInterface $b) => $b->getPriority() <=> $a->getPriority());
+        uasort($config->children, static fn (StepFlowBuilderConfigInterface $a, StepFlowBuilderConfigInterface $b): int => $b->getPriority() <=> $a->getPriority());
 
         foreach ($config->children as $name => $step) {
             $config->children[$name] = $step->getStepConfig();

@@ -46,7 +46,7 @@ class LockRegistryTest extends TestCase
         $pool->clear();
         $pool->setLogger($logger);
 
-        $this->assertSame('bar', $pool->get('foo', static fn () => 'bar'));
+        $this->assertSame('bar', $pool->get('foo', static fn (): string => 'bar'));
         $this->assertSame([], $logger->messages);
     }
 
@@ -70,11 +70,11 @@ class LockRegistryTest extends TestCase
         $pool->setLogger($logger);
         $pool->setCallbackWrapper(LockRegistry::compute(...));
 
-        $value = static fn () => null;
+        $value = static fn (): null => null;
         $pool->get('foo', static fn () => $value, null, $metadata);
         $this->assertTrue($metadata[CacheItem::METADATA_SAVE_FAILED]);
 
-        $pool->get('bar', static fn () => 'bar', null, $metadata);
+        $pool->get('bar', static fn (): string => 'bar', null, $metadata);
         $this->assertArrayNotHasKey(CacheItem::METADATA_SAVE_FAILED, $metadata);
 
         $this->assertContains('Lock acquired, now computing item "{key}"', $logger->messages);
@@ -168,7 +168,7 @@ class LockRegistryTest extends TestCase
             $_SERVER['REQUEST_TIME_FLOAT'] = microtime(true) - 1.5;
             set_time_limit(2);
 
-            $this->assertSame('bar', LockRegistry::compute(static fn () => 'bar', $item, $save, $pool, null, $logger));
+            $this->assertSame('bar', LockRegistry::compute(static fn (): string => 'bar', $item, $save, $pool, null, $logger));
             $this->assertSame([
                 'Item "{key}" is locked, waiting for it to be released',
                 'Item "{key}" not found while lock was released, now retrying',
@@ -230,7 +230,7 @@ class LockRegistryTest extends TestCase
             set_time_limit(2);
             $start = microtime(true);
 
-            $this->assertSame('bar', LockRegistry::compute(static fn () => 'bar', $item, $save, $pool, null, $logger));
+            $this->assertSame('bar', LockRegistry::compute(static fn (): string => 'bar', $item, $save, $pool, null, $logger));
             $this->assertSame([
                 'Item "{key}" is locked, waiting for it to be released',
                 'Lock on item "{key}" timed out, evicting slot',

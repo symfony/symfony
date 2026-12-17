@@ -40,7 +40,7 @@ class MessengerTransportDoctrineSchemaListenerTest extends TestCase
         $doctrineTransport = $this->createMock(DoctrineTransport::class);
         $doctrineTransport->expects($this->once())
             ->method('configureSchema')
-            ->with($schema, $dbalConnection, $this->callback(static fn () => true));
+            ->with($schema, $dbalConnection, $this->callback(static fn (): bool => true));
         $otherTransport = $this->createMock(TransportInterface::class);
         $otherTransport->expects($this->never())
             ->method($this->anything());
@@ -54,7 +54,7 @@ class MessengerTransportDoctrineSchemaListenerTest extends TestCase
         $schema = new Schema();
 
         $configuration = new Configuration();
-        $configuration->setSchemaAssetsFilter(static fn (string $tableName) => 'messenger_messages' !== $tableName);
+        $configuration->setSchemaAssetsFilter(static fn (string $tableName): bool => 'messenger_messages' !== $tableName);
 
         $dbalConnection = $this->createStub(Connection::class);
         $dbalConnection->method('getConfiguration')->willReturn($configuration);
@@ -79,7 +79,7 @@ class MessengerTransportDoctrineSchemaListenerTest extends TestCase
 
         $configuration = new Configuration();
         $excluded = ['messenger_messages', 'messenger_messages_seq'];
-        $configuration->setSchemaAssetsFilter(static fn (string $assetName) => !\in_array($assetName, $excluded, true));
+        $configuration->setSchemaAssetsFilter(static fn (string $assetName): bool => !\in_array($assetName, $excluded, true));
 
         $dbalConnection = $this->createStub(Connection::class);
         $dbalConnection->method('getConfiguration')->willReturn($configuration);
@@ -110,7 +110,7 @@ class MessengerTransportDoctrineSchemaListenerTest extends TestCase
 
         $configuration = new Configuration();
         $excluded = ['messenger_messages', 'messenger_messages_seq', 'existing_seq'];
-        $configuration->setSchemaAssetsFilter(static fn (string $assetName) => !\in_array($assetName, $excluded, true));
+        $configuration->setSchemaAssetsFilter(static fn (string $assetName): bool => !\in_array($assetName, $excluded, true));
 
         $dbalConnection = $this->createStub(Connection::class);
         $dbalConnection->method('getConfiguration')->willReturn($configuration);

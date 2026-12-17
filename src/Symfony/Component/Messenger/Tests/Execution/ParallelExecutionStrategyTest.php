@@ -228,7 +228,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $this->assertCount(1, $calls);
         $this->assertSame($probe, $calls[0][0]);
         $this->assertSame('The parallel worker stopped before returning a result.', $calls[0][2]->getMessage());
-        $this->assertSame([$sibling], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$sibling], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
         $this->assertTrue($strategy->shouldPauseConsumption());
     }
 
@@ -423,7 +423,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $strategy->execute($envelope = new Envelope(new DummyMessage('Hello')), 'async', $this->createOnHandled($calls));
 
         $this->assertCount(2, $flushing->sent);
-        $this->assertSame([$envelope], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $idle->sent));
+        $this->assertSame([$envelope], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $idle->sent));
         $this->assertSame([], $calls);
     }
 
@@ -445,7 +445,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $channel->push(new DeferredEnvelopeMessage(1));
         $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
 
-        $this->assertSame([$first, $second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$first, $second], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
         $this->assertFalse($strategy->shouldPauseConsumption());
 
         $strategy->execute($third = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
@@ -478,7 +478,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $this->assertCount(1, $calls);
         $this->assertSame($first, $calls[0][0]);
         $this->assertSame('The parallel worker stopped before returning a result.', $calls[0][2]->getMessage());
-        $this->assertSame([$second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$second], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
     }
 
     public function testTheMessagesThatWaitForAnExitingWorkerGoToAnotherWorkerAfterTheOnesItDidNotRead()
@@ -497,16 +497,16 @@ class ParallelExecutionStrategyTest extends TestCase
 
         $exiting->push(new HandledEnvelopeMessage(1, $first, null));
         $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
-        $this->assertSame([$first, $second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $exiting->sent));
+        $this->assertSame([$first, $second], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $exiting->sent));
 
         $exiting->push(null);
         $this->assertFalse($strategy->wait($this->createOnHandled($calls), 0.2));
         $this->assertCount(1, $calls);
-        $this->assertSame([$second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$second], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
 
         $channel->push(new DeferredEnvelopeMessage($channel->sent[0]->requestId));
         $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
-        $this->assertSame([$second, $third], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$second, $third], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
     }
 
     public function testAForcedFlushCompletesTheMessagesThatAnExitingWorkerDidNotRead()
@@ -530,7 +530,7 @@ class ParallelExecutionStrategyTest extends TestCase
             EventLoop::cancel($stuck);
         }
 
-        $this->assertSame([[$first->getMessage(), null], [$second->getMessage(), null]], array_map(static fn (array $call) => [$call[0]->getMessage(), $call[2]], $calls));
+        $this->assertSame([[$first->getMessage(), null], [$second->getMessage(), null]], array_map(static fn (array $call): array => [$call[0]->getMessage(), $call[2]], $calls));
         $this->assertInstanceOf(FlushBatchHandlersMessage::class, $channel->sent[1]);
         $this->assertTrue($channel->sent[1]->force);
     }
@@ -615,7 +615,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $this->assertNull($calls[0][2]);
         $this->assertSame('The parallel worker stopped before returning a result.', $calls[1][2]->getMessage());
         $this->assertSame('Reset failed.', $calls[1][2]->getPrevious()->getMessage());
-        $this->assertSame([$envelopeC], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$envelopeC], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
     }
 
     public function testTheMessagesThatAWorkerWhoseTaskFailedDidNotReadAreSentToAnotherWorker()
@@ -636,13 +636,13 @@ class ParallelExecutionStrategyTest extends TestCase
 
         // the message that the stopped worker did not read probes again on another worker, and the messages of its key wait for it: the crashed worker had nothing left to settle
         $this->assertSame([], $calls);
-        $this->assertSame([$envelopeA], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$envelopeA], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
 
         $channel->push(new HandledEnvelopeMessage(2, $envelopeA, null));
         $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
 
         $this->assertSame(['A'], array_map(static fn (array $call) => $call[0]->getMessage()->getMessage(), $calls));
-        $this->assertSame([$envelopeA, $envelopeC, $envelopeB], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertSame([$envelopeA, $envelopeC, $envelopeB], array_map(static fn (DispatchEnvelopeMessage $message): Envelope => $message->envelope, $channel->sent));
     }
 
     public function testAFailureToSettleAnotherMessageIsNotChargedToTheDispatchedOne()
@@ -882,7 +882,7 @@ class ParallelExecutionStrategyTest extends TestCase
                     // a real channel is stream-backed and keeps the event loop referenced
                     // while waiting; emulate this so that Revolt's deadlock detection
                     // does not kill the parked receive when the loop goes idle
-                    $keepAlive = EventLoop::repeat(60, static fn () => null);
+                    $keepAlive = EventLoop::repeat(60, static fn (): null => null);
                     $this->waiter = new DeferredFuture();
 
                     try {

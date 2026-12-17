@@ -73,12 +73,12 @@ class MessengerBundle extends AbstractBundle
         $definition->rootNode()
             ->canBeDisabled()
             ->validate()
-                ->ifTrue(static fn ($v) => isset($v['buses']) && \count($v['buses']) > 1 && null === $v['default_bus'])
+                ->ifTrue(static fn ($v): bool => isset($v['buses']) && \count($v['buses']) > 1 && null === $v['default_bus'])
                 ->thenInvalid('You must specify the "default_bus" if you define more than one bus.')
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => isset($v['buses']) && null !== $v['default_bus'] && !isset($v['buses'][$v['default_bus']]))
-                ->then(static fn ($v) => throw new InvalidConfigurationException(\sprintf('The specified default bus "%s" is not configured. Available buses are "%s".', $v['default_bus'], implode('", "', array_keys($v['buses'])))))
+                ->ifTrue(static fn ($v): bool => isset($v['buses']) && null !== $v['default_bus'] && !isset($v['buses'][$v['default_bus']]))
+                ->then(static fn ($v): never => throw new InvalidConfigurationException(\sprintf('The specified default bus "%s" is not configured. Available buses are "%s".', $v['default_bus'], implode('", "', array_keys($v['buses'])))))
             ->end()
             ->children()
                 ->arrayNode('routing')
@@ -305,13 +305,13 @@ class MessengerBundle extends AbstractBundle
                             ->arrayNode('default_middleware')
                                 ->beforeNormalization()
                                     ->ifString()
-                                    ->then(static fn ($v) => [
+                                    ->then(static fn ($v): array => [
                                         'enabled' => 'allow_no_handlers' === $v,
                                         'allow_no_handlers' => 'allow_no_handlers' === $v,
                                     ])
                                 ->end()
-                                ->beforeNormalization()->ifTrue()->then(static fn () => ['enabled' => true])->end()
-                                ->beforeNormalization()->ifFalse()->then(static fn () => ['enabled' => false])->end()
+                                ->beforeNormalization()->ifTrue()->then(static fn (): array => ['enabled' => true])->end()
+                                ->beforeNormalization()->ifFalse()->then(static fn (): array => ['enabled' => false])->end()
                                 ->canBeDisabled()
                                 ->children()
                                     ->booleanNode('allow_no_handlers')->defaultFalse()->end()
@@ -395,7 +395,7 @@ class MessengerBundle extends AbstractBundle
             $definition->addTag('messenger.message_handler', $tagAttributes);
         });
         $container->registerAttributeForAutoconfiguration(AsMessageMiddleware::class, static function (ChildDefinition $definition, AsMessageMiddleware $attribute): void {
-            $definition->addTag('messenger.middleware', array_filter(get_object_vars($attribute), static fn ($value) => null !== $value));
+            $definition->addTag('messenger.middleware', array_filter(get_object_vars($attribute), static fn ($value): bool => null !== $value));
         });
         $container->registerAttributeForAutoconfiguration(AsMessage::class, static function (ChildDefinition $definition, AsMessage $attribute): void {
             $definition->addResourceTag('messenger.message', [

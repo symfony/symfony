@@ -83,12 +83,12 @@ class AbstractAdapterCreateSystemCacheTest extends TestCase
         $this->makeReadOnly();
 
         $pool = AbstractAdapter::createSystemCache('ns', 0, $this->version, $this->directory);
-        $this->assertSame(['from' => 'warm-up'], $pool->get('warm', static fn () => 'computed'));
-        $this->assertSame('computed', $pool->get('miss', static fn () => 'computed'));
+        $this->assertSame(['from' => 'warm-up'], $pool->get('warm', static fn (): string => 'computed'));
+        $this->assertSame('computed', $pool->get('miss', static fn (): string => 'computed'));
 
         $pool = AbstractAdapter::createSystemCache('ns', 0, $this->version, $this->directory);
-        $this->assertSame(['from' => 'warm-up'], $pool->get('warm', static fn () => 'computed again'));
-        $this->assertSame('computed', $pool->get('miss', static fn () => 'computed again'));
+        $this->assertSame(['from' => 'warm-up'], $pool->get('warm', static fn (): string => 'computed again'));
+        $this->assertSame('computed', $pool->get('miss', static fn (): string => 'computed again'));
     }
 
     #[DataProvider('provideDirectoryModes')]
@@ -102,16 +102,16 @@ class AbstractAdapterCreateSystemCacheTest extends TestCase
         $pool = AbstractAdapter::createSystemCache('ns', 0, $this->version, $this->directory);
         $object = new \stdClass();
         $object->foo = 'bar';
-        $this->assertEquals($object, $pool->get('object', static fn () => $object));
+        $this->assertEquals($object, $pool->get('object', static fn (): \stdClass => $object));
         $this->assertFalse($pool->getItem('array')->isHit());
         $pool->save($pool->getItem('array')->set([1, 2, 3]));
 
         $pool = AbstractAdapter::createSystemCache('ns', 0, $this->version, $this->directory);
-        $fetched = $pool->get('object', static fn () => null);
+        $fetched = $pool->get('object', static fn (): null => null);
         $this->assertEquals($object, $fetched);
         $this->assertNotSame($object, $fetched);
         $fetched->foo = 'baz';
-        $this->assertEquals($object, $pool->get('object', static fn () => null));
+        $this->assertEquals($object, $pool->get('object', static fn (): null => null));
         $this->assertTrue($pool->hasItem('array'));
         $this->assertSame([1, 2, 3], $pool->getItem('array')->get());
         $this->assertTrue($pool->deleteItem('array'));

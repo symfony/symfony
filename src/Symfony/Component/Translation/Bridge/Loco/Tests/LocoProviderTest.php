@@ -161,7 +161,7 @@ class LocoProviderTest extends ProviderTestCase
     public function testWriteDoesNotCreateLocalesLocoAlreadyHas()
     {
         $responses = [
-            'getLocales' => static fn () => new JsonMockResponse([['code' => 'fr-FR']]),
+            'getLocales' => static fn (): JsonMockResponse => new JsonMockResponse([['code' => 'fr-FR']]),
             'importMessagesFrFr' => function (string $method, string $url, array $options = []): ResponseInterface {
                 $this->assertSame('POST', $method);
                 $this->assertSame(['locale' => 'fr_FR', 'tag-new' => 'messages'], $options['query']);
@@ -186,8 +186,8 @@ class LocoProviderTest extends ProviderTestCase
     public function testWriteCreateLocaleServerError()
     {
         $responses = [
-            'getLocales' => static fn () => new MockResponse('[]'),
-            'createMissingEnLocale' => static fn () => new MockResponse('', ['http_code' => 500]),
+            'getLocales' => static fn (): MockResponse => new MockResponse('[]'),
+            'createMissingEnLocale' => static fn (): MockResponse => new MockResponse('', ['http_code' => 500]),
         ];
 
         $translatorBag = new TranslatorBag();
@@ -209,8 +209,8 @@ class LocoProviderTest extends ProviderTestCase
     public function testWriteImportServerError()
     {
         $responses = [
-            'getLocales' => static fn () => new MockResponse('[{"code": "en"}]'),
-            'importMessagesEn' => static fn () => new MockResponse('', ['http_code' => 500]),
+            'getLocales' => static fn (): MockResponse => new MockResponse('[{"code": "en"}]'),
+            'importMessagesEn' => static fn (): MockResponse => new MockResponse('', ['http_code' => 500]),
         ];
 
         $translatorBag = new TranslatorBag();
@@ -350,7 +350,7 @@ class LocoProviderTest extends ProviderTestCase
         $this->assertEquals(
             ['en', 'fr'],
             array_map(
-                static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(),
+                static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(),
                 $provider->read(['messages'], [])->getCatalogues()
             ),
         );

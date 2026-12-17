@@ -57,7 +57,7 @@ final class MetadataAwareNameConverterTest extends TestCase
         $fallback = $this->createStub(NameConverterInterface::class);
         $fallback
             ->method('normalize')
-            ->willReturnCallback(static fn ($propertyName) => strtoupper($propertyName))
+            ->willReturnCallback(static fn ($propertyName): string => strtoupper($propertyName))
         ;
 
         $nameConverter = new MetadataAwareNameConverter($classMetadataFactory, $fallback);
@@ -70,7 +70,7 @@ final class MetadataAwareNameConverterTest extends TestCase
         $fallback = $this->createStub(NameConverterInterface::class);
         $fallback
             ->method('normalize')
-            ->willReturnCallback(static fn ($propertyName, $class, $format) => $propertyName.'_'.$format)
+            ->willReturnCallback(static fn ($propertyName, $class, $format): string => $propertyName.'_'.$format)
         ;
 
         $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()), $fallback);
@@ -99,7 +99,7 @@ final class MetadataAwareNameConverterTest extends TestCase
         $fallback = $this->createStub(NameConverterInterface::class);
         $fallback
             ->method('denormalize')
-            ->willReturnCallback(static fn ($propertyName) => strtolower($propertyName))
+            ->willReturnCallback(static fn ($propertyName): string => strtolower($propertyName))
         ;
 
         $nameConverter = new MetadataAwareNameConverter($classMetadataFactory, $fallback);
@@ -147,7 +147,7 @@ final class MetadataAwareNameConverterTest extends TestCase
         $fallback = $this->createStub(NameConverterInterface::class);
         $fallback
             ->method('normalize')
-            ->willReturnCallback(static fn ($propertyName) => strtoupper($propertyName))
+            ->willReturnCallback(static fn ($propertyName): string => strtoupper($propertyName))
         ;
 
         $nameConverter = new MetadataAwareNameConverter($classMetadataFactory, $fallback);
@@ -204,7 +204,7 @@ final class MetadataAwareNameConverterTest extends TestCase
         $fallback = $this->createStub(NameConverterInterface::class);
         $fallback
             ->method('denormalize')
-            ->willReturnCallback(static fn ($propertyName) => strtolower($propertyName))
+            ->willReturnCallback(static fn ($propertyName): string => strtolower($propertyName))
         ;
 
         $nameConverter = new MetadataAwareNameConverter($classMetadataFactory, $fallback);

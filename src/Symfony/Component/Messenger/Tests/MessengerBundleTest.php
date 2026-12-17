@@ -253,11 +253,11 @@ class MessengerBundleTest extends TestCase
         [$decoded, $child] = FlowContextHandler::$handled;
 
         $this->assertInstanceOf(DummyMessage::class, $decoded->getMessage());
-        $this->assertSame(['original-id'], array_map(static fn (MessageIdStamp $stamp) => $stamp->getId(), $decoded->all(MessageIdStamp::class)));
-        $this->assertSame(['original-correlation'], array_map(static fn (CorrelationStamp $stamp) => $stamp->getId(), $decoded->all(CorrelationStamp::class)));
+        $this->assertSame(['original-id'], array_map(static fn (MessageIdStamp $stamp): string => $stamp->getId(), $decoded->all(MessageIdStamp::class)));
+        $this->assertSame(['original-correlation'], array_map(static fn (CorrelationStamp $stamp): string => $stamp->getId(), $decoded->all(CorrelationStamp::class)));
 
         $this->assertInstanceOf(SecondMessage::class, $child->getMessage());
-        $this->assertSame(['t1'], array_map(static fn (FlowTenantStamp $stamp) => $stamp->tenant, $child->all(FlowTenantStamp::class)));
+        $this->assertSame(['t1'], array_map(static fn (FlowTenantStamp $stamp): string => $stamp->tenant, $child->all(FlowTenantStamp::class)));
         $this->assertSame('original-correlation', $child->last(CorrelationStamp::class)?->getId());
         $this->assertSame('original-id', $child->last(CausationStamp::class)?->getId());
     }
@@ -279,8 +279,8 @@ class MessengerBundleTest extends TestCase
         $this->assertCount(2, FlowContextHandler::$handled);
         [$decoded, $child] = FlowContextHandler::$handled;
 
-        $this->assertSame(['good'], array_map(static fn (FlowTenantStamp $stamp) => $stamp->tenant, $decoded->all(FlowTenantStamp::class)));
-        $this->assertSame(['good'], array_map(static fn (FlowTenantStamp $stamp) => $stamp->tenant, $child->all(FlowTenantStamp::class)));
+        $this->assertSame(['good'], array_map(static fn (FlowTenantStamp $stamp): string => $stamp->tenant, $decoded->all(FlowTenantStamp::class)));
+        $this->assertSame(['good'], array_map(static fn (FlowTenantStamp $stamp): string => $stamp->tenant, $child->all(FlowTenantStamp::class)));
     }
 
     public function testAMessageHandledThroughTheSyncTransportIsNotItsOwnCause()
@@ -361,8 +361,8 @@ class MessengerBundleTest extends TestCase
         $this->assertSame($rootId, $delayed->last(CausationStamp::class)?->getId());
         $this->assertSame($delayedId, $child->last(CausationStamp::class)?->getId());
         $this->assertSame($rootId, $child->last(CorrelationStamp::class)?->getId());
-        $this->assertSame(['delayed'], array_map(static fn (FlowTenantStamp $stamp) => $stamp->tenant, $delayed->all(FlowTenantStamp::class)));
-        $this->assertSame(['delayed'], array_map(static fn (FlowTenantStamp $stamp) => $stamp->tenant, $child->all(FlowTenantStamp::class)));
+        $this->assertSame(['delayed'], array_map(static fn (FlowTenantStamp $stamp): string => $stamp->tenant, $delayed->all(FlowTenantStamp::class)));
+        $this->assertSame(['delayed'], array_map(static fn (FlowTenantStamp $stamp): string => $stamp->tenant, $child->all(FlowTenantStamp::class)));
     }
 
     public function testOnlyTheTransportsThatSignEveryMessageSignWhenNoHandlerAsksForIt()

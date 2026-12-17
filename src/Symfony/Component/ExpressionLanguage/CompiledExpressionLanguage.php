@@ -156,7 +156,7 @@ final class CompiledExpressionLanguage extends ExpressionLanguage
             try {
                 $nodes = $parser->parse($lexer->tokenize($expression), [], Parser::IGNORE_UNKNOWN_VARIABLES);
                 $variables = $parser->getVariables();
-                uasort($variables, static fn (?int $a, ?int $b) => ($a ?? \PHP_INT_MAX) <=> ($b ?? \PHP_INT_MAX));
+                uasort($variables, static fn (?int $a, ?int $b): int => ($a ?? \PHP_INT_MAX) <=> ($b ?? \PHP_INT_MAX));
                 $thisVariable = null;
 
                 if (\array_key_exists('this', $variables)) {

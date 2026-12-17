@@ -539,7 +539,7 @@ class ExpressionLanguageTest extends TestCase
             }
         };
 
-        $fiber = new \Fiber(static fn () => $expressionLanguage->evaluate($parsedExpression, ['foo' => $foo]));
+        $fiber = new \Fiber(static fn (): mixed => $expressionLanguage->evaluate($parsedExpression, ['foo' => $foo]));
         $fiber->start();
 
         $this->assertNull($expressionLanguage->evaluate($parsedExpression, ['foo' => null]));
@@ -707,7 +707,7 @@ class ExpressionLanguageTest extends TestCase
 
         $this->expectException(\ErrorException::class);
 
-        set_error_handler(static fn (int $errno, string $errstr) => throw new \ErrorException($errstr, 0, $errno));
+        set_error_handler(static fn (int $errno, string $errstr): never => throw new \ErrorException($errstr, 0, $errno));
         try {
             eval(\sprintf('return %s;', $expressionLanguage->compile($expression, ['foo'])));
         } finally {

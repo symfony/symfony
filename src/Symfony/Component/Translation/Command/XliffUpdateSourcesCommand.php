@@ -84,7 +84,7 @@ class XliffUpdateSourcesCommand extends Command
         $format = $input->getOption('format');
 
         if (!\array_key_exists($format, self::FORMATS)) {
-            $io->error(\sprintf('Unknown format "%s". Available formats are: %s.', $format, implode(', ', array_map(static fn ($f) => '"'.$f.'"', array_keys(self::FORMATS)))));
+            $io->error(\sprintf('Unknown format "%s". Available formats are: %s.', $format, implode(', ', array_map(static fn ($f): string => '"'.$f.'"', array_keys(self::FORMATS)))));
 
             return self::INVALID;
         }

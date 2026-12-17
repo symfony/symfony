@@ -58,7 +58,7 @@ class CouchbaseCollectionAdapter extends AbstractAdapter
             throw new CacheException('Couchbase >= 3.0.5 < 4.0.0 is required.');
         }
 
-        set_error_handler(static fn ($type, $msg, $file, $line) => throw new \ErrorException($msg, 0, $type, $file, $line));
+        set_error_handler(static fn ($type, $msg, $file, $line): never => throw new \ErrorException($msg, 0, $type, $file, $line));
 
         $pathPattern = '/^(?:\/(?<bucketName>[^\/\?]+))(?:(?:\/(?<scopeName>[^\/]+))(?:\/(?<collectionName>[^\/\?]+)))?(?:\/)?$/';
         $newServers = [];

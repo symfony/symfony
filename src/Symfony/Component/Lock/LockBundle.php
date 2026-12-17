@@ -73,10 +73,10 @@ class LockBundle extends AbstractBundle
                         ->acceptAndWrap(['string'])
                         // acceptAndWrap() doesn't list null as an accepted value on purpose,
                         // yet the XML loader can yield some and we should convert them to 'null'
-                        ->beforeNormalization()->ifNull()->then(static fn () => ['null'])->end()
+                        ->beforeNormalization()->ifNull()->then(static fn (): array => ['null'])->end()
                         ->beforeNormalization()
-                            ->ifTrue(static fn ($v) => \is_array($v) && (isset($v['service_id']) || isset($v['advisory'])))
-                            ->then(static fn ($v) => [$v])
+                            ->ifTrue(static fn ($v): bool => \is_array($v) && (isset($v['service_id']) || isset($v['advisory'])))
+                            ->then(static fn ($v): array => [$v])
                         ->end()
                         ->variablePrototype()
                             ->beforeNormalization()
@@ -84,7 +84,7 @@ class LockBundle extends AbstractBundle
                                 ->then(static fn ($v) => ['service_id' => $v['service_id'] ?? null, 'advisory' => $v['advisory'] ?? false] + $v)
                             ->end()
                             ->validate()
-                                ->ifTrue(static fn ($v) => \is_array($v) && (2 !== \count($v) || !\is_string($v['service_id']) || !\is_bool($v['advisory'])))
+                                ->ifTrue(static fn ($v): bool => \is_array($v) && (2 !== \count($v) || !\is_string($v['service_id']) || !\is_bool($v['advisory'])))
                                 ->thenInvalid('A lock store must be a string or an array with a "service_id" string and an optional "advisory" boolean, got %s.')
                             ->end()
                         ->end()

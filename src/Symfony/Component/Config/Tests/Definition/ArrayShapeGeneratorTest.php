@@ -349,7 +349,7 @@ class ArrayShapeGeneratorTest extends TestCase
                 ->scalarNode('child')->end()
             ->end()
             ->beforeNormalization()
-                ->ifTrue(static fn ($v) => \is_array($v) && isset($v['extra']))
+                ->ifTrue(static fn ($v): bool => \is_array($v) && isset($v['extra']))
                 ->then(static fn ($v) => $v)
             ->end();
 
@@ -376,8 +376,8 @@ class ArrayShapeGeneratorTest extends TestCase
 
         $root = (new ArrayNodeDefinition('root'))
             ->beforeNormalization()
-                ->ifTrue(static fn ($v) => \is_array($v) && !isset($v['stores']))
-                ->then(static fn ($v) => ['stores' => [$v]])
+                ->ifTrue(static fn ($v): bool => \is_array($v) && !isset($v['stores']))
+                ->then(static fn ($v): array => ['stores' => [$v]])
             ->end()
             ->children()
                 ->scalarNode('name')->end()
@@ -413,7 +413,7 @@ class ArrayShapeGeneratorTest extends TestCase
             ->end();
 
         $root = (new ArrayNodeDefinition('root'))
-            ->beforeNormalization()->ifTrue(static fn ($v) => \is_array($v))->then(static fn ($v) => $v)->end()
+            ->beforeNormalization()->ifTrue(static fn ($v): bool => \is_array($v))->then(static fn ($v) => $v)->end()
             ->children()
                 ->scalarNode('name')->end()
             ->end()
@@ -444,8 +444,8 @@ class ArrayShapeGeneratorTest extends TestCase
 
         $root = (new ArrayNodeDefinition('root'))
             ->beforeNormalization()
-                ->ifTrue(static fn ($v) => \is_array($v) && !isset($v['stores']))
-                ->then(static fn ($v) => ['stores' => [$v]])
+                ->ifTrue(static fn ($v): bool => \is_array($v) && !isset($v['stores']))
+                ->then(static fn ($v): array => ['stores' => [$v]])
             ->end()
             ->append($stores);
 

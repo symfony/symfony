@@ -93,15 +93,15 @@ final class AccessTokenFactory extends AbstractFactory implements StatelessAuthe
                 ->acceptAndWrap(['string'], 'id')
 
                 ->validate()
-                    ->ifTrue(static fn ($v) => \is_array($v) && 1 < \count($v))
-                    ->then(static fn () => throw new InvalidConfigurationException('You cannot configure multiple token handlers.'))
+                    ->ifTrue(static fn ($v): bool => \is_array($v) && 1 < \count($v))
+                    ->then(static fn (): never => throw new InvalidConfigurationException('You cannot configure multiple token handlers.'))
                 ->end()
 
                 // "isRequired" must be set otherwise the following custom validation is not called
                 ->isRequired()
                 ->validate()
-                    ->ifTrue(static fn ($v) => \is_array($v) && !$v)
-                    ->then(static fn () => throw new InvalidConfigurationException('You must set a token handler.'))
+                    ->ifTrue(static fn ($v): bool => \is_array($v) && !$v)
+                    ->then(static fn (): never => throw new InvalidConfigurationException('You must set a token handler.'))
                 ->end()
 
                 ->children()

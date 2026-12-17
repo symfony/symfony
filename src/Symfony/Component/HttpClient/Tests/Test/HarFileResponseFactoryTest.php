@@ -108,7 +108,7 @@ class HarFileResponseFactoryTest extends TestCase
 
     public function testRepeatedEntriesAreReplayedInOrder()
     {
-        $entry = static fn (int $status) => [
+        $entry = static fn (int $status): array => [
             'startedDateTime' => '2026-01-01T00:00:00.000Z',
             'request' => ['method' => 'GET', 'url' => 'https://symfony.com/poll'],
             'response' => ['status' => $status, 'headers' => [], 'content' => ['text' => '']],

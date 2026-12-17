@@ -87,7 +87,7 @@ class CachePruneCommandTest extends TestCase
 
     private function getEmptyRewindableGenerator(): RewindableGenerator
     {
-        return new RewindableGenerator(static fn () => new \ArrayIterator([]), 0);
+        return new RewindableGenerator(static fn (): \ArrayIterator => new \ArrayIterator([]), 0);
     }
 
     private function getPruneableInterfaceMock(): MockObject&PruneableInterface

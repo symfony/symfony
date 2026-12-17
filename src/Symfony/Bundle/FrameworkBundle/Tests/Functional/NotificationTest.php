@@ -67,7 +67,7 @@ final class NotificationTest extends AbstractWebTestCase
         $client->request('GET', '/send_notification/Bar');
 
         $this->assertNotificationCount(2);
-        $this->assertSame(['Foo', 'Bar'], array_map(static fn (MessageInterface $message) => $message->getSubject(), $this->getNotifierMessages()));
+        $this->assertSame(['Foo', 'Bar'], array_map(static fn (MessageInterface $message): string => $message->getSubject(), $this->getNotifierMessages()));
     }
 
     #[RequiresMethod(MercureBundle::class, 'build')]
@@ -80,6 +80,6 @@ final class NotificationTest extends AbstractWebTestCase
         $client->request('GET', '/send_notification/Bar');
 
         $this->assertNotificationCount(2);
-        $this->assertSame(['Foo', 'Bar'], array_map(static fn (MessageInterface $message) => $message->getSubject(), $this->getNotifierMessages()));
+        $this->assertSame(['Foo', 'Bar'], array_map(static fn (MessageInterface $message): string => $message->getSubject(), $this->getNotifierMessages()));
     }
 }

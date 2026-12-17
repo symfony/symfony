@@ -663,7 +663,7 @@ class YamlFileLoaderTest extends TestCase
                 new TraceableAttributeClassLoader(),
             ]);
 
-            set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+            set_error_handler(static fn (int $type, string $message): never => throw new \ErrorException($message, 0, $type));
             try {
                 $loader->load($file->getFilename());
             } catch (\Exception) {

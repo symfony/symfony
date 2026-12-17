@@ -1043,11 +1043,11 @@ class OidcTokenHandlerTest extends TestCase
 
     public function testPinningDiscoveryEndpointsDoesNotReuseTheKeysCachedWithoutPins()
     {
-        $httpClient1 = new MockHttpClient(static fn ($method, $url) => str_contains($url, 'openid-configuration')
+        $httpClient1 = new MockHttpClient(static fn ($method, $url): JsonMockResponse => str_contains($url, 'openid-configuration')
             ? new JsonMockResponse(['issuer' => 'https://other.example.com', 'jwks_uri' => 'https://other.example.com/jwks.json'])
             : new JsonMockResponse(['keys' => [array_merge(self::getJWK()->all(), ['use' => 'sig'])]])
         );
-        $httpClient2 = new MockHttpClient(static fn ($method, $url) => str_contains($url, 'openid-configuration')
+        $httpClient2 = new MockHttpClient(static fn ($method, $url): JsonMockResponse => str_contains($url, 'openid-configuration')
             ? new JsonMockResponse(['issuer' => 'https://provider2.example.com', 'jwks_uri' => 'https://provider2.example.com/jwks.json'])
             : new JsonMockResponse(['keys' => [array_merge(self::getSecondJWK()->all(), ['use' => 'sig'])]])
         );
@@ -1072,7 +1072,7 @@ class OidcTokenHandlerTest extends TestCase
 
     public function testChangingThePinOfADiscoveryEndpointDoesNotReuseTheKeysCachedWithTheFormerOne()
     {
-        $httpClient = new MockHttpClient(static fn ($method, $url) => str_contains($url, 'openid-configuration')
+        $httpClient = new MockHttpClient(static fn ($method, $url): JsonMockResponse => str_contains($url, 'openid-configuration')
             ? new JsonMockResponse(['issuer' => 'https://other.example.com', 'jwks_uri' => 'https://other.example.com/jwks.json'])
             : new JsonMockResponse(['keys' => [array_merge(self::getJWK()->all(), ['use' => 'sig'])]])
         );

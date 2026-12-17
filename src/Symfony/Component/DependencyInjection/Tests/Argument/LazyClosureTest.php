@@ -22,7 +22,7 @@ class LazyClosureTest extends TestCase
 {
     public function testMagicGetThrows()
     {
-        $closure = new LazyClosure(static fn () => null);
+        $closure = new LazyClosure(static fn (): null => null);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot read property "foo" from a lazy closure.');

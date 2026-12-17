@@ -205,7 +205,7 @@ class ConstructorMappingTest extends FormIntegrationTestCase
     public function testRequiredArgumentOfAnUnsynchronizedFieldFailsTheTransformation()
     {
         $builder = $this->factory->createBuilder(FormType::class, null, ['data_class' => ReadonlyPerson::class]);
-        $builder->add($builder->create('name', TextType::class)->addViewTransformer(new CallbackTransformer(static fn ($value) => $value, static fn () => throw new TransformationFailedException())));
+        $builder->add($builder->create('name', TextType::class)->addViewTransformer(new CallbackTransformer(static fn ($value) => $value, static fn (): never => throw new TransformationFailedException())));
         $form = $builder->getForm();
 
         $form->submit(['name' => 'Bernhard']);

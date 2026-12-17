@@ -289,7 +289,7 @@ class UidValueResolverTest extends TestCase
             new InputArgument('id'),
         ]));
 
-        $function = static fn (Uuid $id) => null;
+        $function = static fn (Uuid $id): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);

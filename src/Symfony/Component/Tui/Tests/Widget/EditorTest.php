@@ -782,7 +782,7 @@ class EditorTest extends TestCase
     public function testPageDownShowsEveryWrappedLine()
     {
         $editor = new EditorWidget();
-        $editor->setText(implode("\n", array_map(static fn (int $i) => "L$i ".str_repeat('word ', 12), range(1, 10))));
+        $editor->setText(implode("\n", array_map(static fn (int $i): string => "L$i ".str_repeat('word ', 12), range(1, 10))));
         $context = new RenderContext(20, 24);
 
         $seen = implode("\n", $editor->render($context));

@@ -473,9 +473,9 @@ class OidcClientTest extends TestCase
 
     public static function provideUnusableMtlsAliases(): iterable
     {
-        $exchangeCode = static fn (OidcClient $client) => $client->exchangeCode('auth-code', 'https://app.example.com/callback');
-        $refreshToken = static fn (OidcClient $client) => $client->refreshToken('refresh-123');
-        $fetchUserInfo = static fn (OidcClient $client) => $client->fetchUserInfo('access-token');
+        $exchangeCode = static fn (OidcClient $client): array => $client->exchangeCode('auth-code', 'https://app.example.com/callback');
+        $refreshToken = static fn (OidcClient $client): array => $client->refreshToken('refresh-123');
+        $fetchUserInfo = static fn (OidcClient $client): array => $client->fetchUserInfo('access-token');
 
         yield 'token, plain HTTP' => [$exchangeCode, 'token_endpoint', 'http://mtls.provider.example.com/token'];
         yield 'token, empty' => [$exchangeCode, 'token_endpoint', ''];
@@ -510,9 +510,9 @@ class OidcClientTest extends TestCase
 
     public static function provideRequestsToTheProvider(): iterable
     {
-        yield 'token' => [static fn (OidcClient $client) => $client->exchangeCode('auth-code', 'https://app.example.com/callback')];
-        yield 'refresh' => [static fn (OidcClient $client) => $client->refreshToken('refresh-123')];
-        yield 'userinfo' => [static fn (OidcClient $client) => $client->fetchUserInfo('access-token')];
+        yield 'token' => [static fn (OidcClient $client): array => $client->exchangeCode('auth-code', 'https://app.example.com/callback')];
+        yield 'refresh' => [static fn (OidcClient $client): array => $client->refreshToken('refresh-123')];
+        yield 'userinfo' => [static fn (OidcClient $client): array => $client->fetchUserInfo('access-token')];
     }
 
     public function testTheCertificateWinsOverTheOptionsOfAScopedHttpClient()

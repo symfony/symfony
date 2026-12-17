@@ -276,8 +276,8 @@ final class ConnectionTest extends TestCase
     #[DataProvider('provideNeverDeliveredOrderBy')]
     public function testFindAllInBatchesFollowsTheOrderOfTheIndex(BackendInterface $backend, string $serverVersion, string $neverDeliveredOrderBy, string $sameAvailableAtOrderBy)
     {
-        $neverDelivered = array_map(static fn (int $id) => ['id' => $id, 'body' => base64_encode('body '.$id), 'headers' => '[]', 'available_at' => 1000, 'delivered_at' => null], range(1, 100));
-        $deliveryTimedOut = array_map(static fn (int $id) => ['id' => $id, 'body' => base64_encode('body '.$id), 'headers' => '[]', 'available_at' => 1000, 'delivered_at' => 2000], range(101, 200));
+        $neverDelivered = array_map(static fn (int $id): array => ['id' => $id, 'body' => base64_encode('body '.$id), 'headers' => '[]', 'available_at' => 1000, 'delivered_at' => null], range(1, 100));
+        $deliveryTimedOut = array_map(static fn (int $id): array => ['id' => $id, 'body' => base64_encode('body '.$id), 'headers' => '[]', 'available_at' => 1000, 'delivered_at' => 2000], range(101, 200));
         $results = [[['now' => 100000, 'max_id' => 500]], $neverDelivered, [], [], $deliveryTimedOut, [], [], []];
         $statements = [];
         $connection = $this->createStub(SqlConnection::class);

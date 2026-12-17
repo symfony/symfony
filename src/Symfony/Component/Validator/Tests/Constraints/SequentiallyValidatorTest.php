@@ -228,7 +228,7 @@ class SequentiallyValidatorTest extends ConstraintValidatorTestCase
     {
         $violations = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($container);
         $actualViolations = array_map(
-            static fn ($violation) => [$violation->getPropertyPath(), $violation->getMessage()],
+            static fn ($violation): array => [$violation->getPropertyPath(), $violation->getMessage()],
             iterator_to_array($violations),
         );
 

@@ -414,7 +414,7 @@ class JsDelivrEsmResolverTest extends TestCase
 
     public function testDownloadCssPackageWithMultipleLicenseFiles()
     {
-        $httpClient = new MockHttpClient(static fn ($method, $url) => match ($url) {
+        $httpClient = new MockHttpClient(static fn ($method, $url): MockResponse => match ($url) {
             'https://cdn.jsdelivr.net/npm/package@1.0.0/dist/style.css' => new MockResponse('@font-face{src:url("font.woff2")}'),
             'https://cdn.jsdelivr.net/npm/package@1.0.0/dist/font.woff2' => new MockResponse('font contents'),
             'https://data.jsdelivr.com/v1/packages/npm/package@1.0.0' => new MockResponse('{"files":[{"type":"file","name":"LICENSE"},{"type":"file","name":"LICENCE.md"},{"type":"file","name":"LICENSE-MIT"}]}'),
@@ -436,7 +436,7 @@ class JsDelivrEsmResolverTest extends TestCase
 
     public function testDownloadLicenseFilesForDifferentPackageVersions()
     {
-        $httpClient = new MockHttpClient(static fn ($method, $url) => match ($url) {
+        $httpClient = new MockHttpClient(static fn ($method, $url): MockResponse => match ($url) {
             'https://data.jsdelivr.com/v1/packages/npm/package@1.0.0',
             'https://data.jsdelivr.com/v1/packages/npm/package@2.0.0' => new MockResponse('{"files":[{"type":"file","name":"LICENSE"}]}'),
             'https://cdn.jsdelivr.net/npm/package@1.0.0/LICENSE' => new MockResponse('First version license'),
@@ -457,7 +457,7 @@ class JsDelivrEsmResolverTest extends TestCase
 
     public function testDownloadPackageWithoutLicenseFiles()
     {
-        $httpClient = new MockHttpClient(static fn ($method, $url) => new MockResponse(str_starts_with($url, 'https://data.jsdelivr.com/') ? '{"files":[]}' : 'package contents'));
+        $httpClient = new MockHttpClient(static fn ($method, $url): MockResponse => new MockResponse(str_starts_with($url, 'https://data.jsdelivr.com/') ? '{"files":[]}' : 'package contents'));
         $resolver = new JsDelivrEsmResolver($httpClient, true);
 
         $result = $resolver->downloadPackages(['package' => self::createRemoteEntry('package', '1.0.0')]);
@@ -467,7 +467,7 @@ class JsDelivrEsmResolverTest extends TestCase
 
     public function testDownloadPackageLicenseListingError()
     {
-        $httpClient = new MockHttpClient(static fn ($method, $url) => new MockResponse('response', ['http_code' => str_starts_with($url, 'https://data.jsdelivr.com/') ? 503 : 200]));
+        $httpClient = new MockHttpClient(static fn ($method, $url): MockResponse => new MockResponse('response', ['http_code' => str_starts_with($url, 'https://data.jsdelivr.com/') ? 503 : 200]));
         $resolver = new JsDelivrEsmResolver($httpClient, true);
 
         $this->expectException(RuntimeException::class);
@@ -478,7 +478,7 @@ class JsDelivrEsmResolverTest extends TestCase
 
     public function testDownloadPackageLicenseFileError()
     {
-        $httpClient = new MockHttpClient(static fn ($method, $url) => match ($url) {
+        $httpClient = new MockHttpClient(static fn ($method, $url): MockResponse => match ($url) {
             'https://data.jsdelivr.com/v1/packages/npm/package@1.0.0' => new MockResponse('{"files":[{"type":"file","name":"LICENSE"}]}'),
             'https://cdn.jsdelivr.net/npm/package@1.0.0/LICENSE' => new MockResponse('missing', ['http_code' => 404]),
             default => new MockResponse('package contents'),
@@ -961,7 +961,7 @@ class JsDelivrEsmResolverTest extends TestCase
 
     public function testResolvePackagesRejectsDotSegmentsInImports()
     {
-        $httpClient = new MockHttpClient(static fn ($method, $url) => match (true) {
+        $httpClient = new MockHttpClient(static fn ($method, $url): MockResponse => match (true) {
             str_contains($url, '/resolved') => new MockResponse(json_encode(['version' => '1.0.0'])),
             str_contains($url, '/entrypoints') => new MockResponse(json_encode(['entrypoints' => []])),
             default => new MockResponse('import "/npm/foo@1.0.0/../../bar@1.0.0/bar.js/+esm";'),

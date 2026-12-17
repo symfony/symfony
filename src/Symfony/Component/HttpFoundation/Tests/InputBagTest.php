@@ -189,7 +189,7 @@ class InputBagTest extends TestCase
         $this->expectExceptionMessage('Input value "foo" is invalid and flag "FILTER_NULL_ON_FAILURE" was not set.');
 
         $bag = new InputBag(['foo' => 'bar']);
-        $bag->filterCallback('foo', static fn () => null);
+        $bag->filterCallback('foo', static fn (): null => null);
     }
 
     #[DataProvider('provideInvalidFilterArrayValues')]

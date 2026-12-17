@@ -53,7 +53,7 @@ class LazyServiceInstantiatorTest extends TestCase
             ->setFactory([LazyProxiedTestService::class, 'create'])
             ->setLazy(true);
 
-        $proxy = $instantiator->instantiateProxy(new Container(), $definition, 'foo', static fn () => LazyProxiedTestService::create());
+        $proxy = $instantiator->instantiateProxy(new Container(), $definition, 'foo', static fn (): LazyProxiedTestService => LazyProxiedTestService::create());
 
         $this->assertInstanceOf(LazyProxiedTestService::class, $proxy);
         $this->assertSame('hello', $proxy->say());

@@ -79,7 +79,7 @@ class PolymorphicCollectionType extends AbstractType
 
         if ($form->getConfig()->hasAttribute('prototypes')) {
             $view->vars['prototypes'] = array_map(
-                static fn (FormInterface $prototype) => $prototype->setParent($form)->createView($view),
+                static fn (FormInterface $prototype): FormView => $prototype->setParent($form)->createView($view),
                 $form->getConfig()->getAttribute('prototypes'),
             );
         }
@@ -140,8 +140,8 @@ class PolymorphicCollectionType extends AbstractType
 
             return $value;
         });
-        $resolver->setNormalizer('prototype_options', static fn (Options $options, array $value) => self::keyByEntryType($options, $value, 'prototype_options', []));
-        $resolver->setNormalizer('prototype_data', static fn (Options $options, array $value) => self::keyByEntryType($options, $value, 'prototype_data', null));
+        $resolver->setNormalizer('prototype_options', static fn (Options $options, array $value): array => self::keyByEntryType($options, $value, 'prototype_options', []));
+        $resolver->setNormalizer('prototype_data', static fn (Options $options, array $value): array => self::keyByEntryType($options, $value, 'prototype_data', null));
 
         $resolver->setAllowedTypes('entry_types', 'string[]');
         $resolver->setAllowedTypes('entry_type_provider', EntryTypeProviderInterface::class);

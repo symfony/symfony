@@ -831,7 +831,7 @@ class Application implements ResetInterface
 
             if ($alternatives = $this->findAlternatives($name, $allCommands)) {
                 // remove hidden commands
-                if ($alternatives = array_filter($alternatives, fn ($name) => !$this->get($name)->isHidden())) {
+                if ($alternatives = array_filter($alternatives, fn ($name): bool => !$this->get($name)->isHidden())) {
                     $message .= \sprintf("\n\nDid you mean %s?\n    %s", 1 === \count($alternatives) ? 'this' : 'one of these', implode("\n    ", $alternatives));
                 }
             }
@@ -1346,7 +1346,7 @@ class Application implements ResetInterface
             }
         }
 
-        $alternatives = array_filter($alternatives, static fn ($lev) => $lev < 2 * $threshold);
+        $alternatives = array_filter($alternatives, static fn ($lev): bool => $lev < 2 * $threshold);
         ksort($alternatives, \SORT_NATURAL | \SORT_FLAG_CASE);
 
         return array_keys($alternatives);
@@ -1686,7 +1686,7 @@ class Application implements ResetInterface
 
             if (!$option->acceptValue()) {
                 // the token is replayed as it was given, so that a repeated shortcut such as "-vv" keeps its meaning
-                $given = array_map(static fn ($shortcut) => '-'.$shortcut, array_filter(explode('|', $option->getShortcut() ?? '')));
+                $given = array_map(static fn ($shortcut): string => '-'.$shortcut, array_filter(explode('|', $option->getShortcut() ?? '')));
                 $tokens[] = $value ? (array_values(array_intersect($consumed, ['--'.$name, ...$given]))[0] ?? '--'.$name) : '--no-'.$name;
             } elseif (null === $value) {
                 $tokens[] = '--'.$name;

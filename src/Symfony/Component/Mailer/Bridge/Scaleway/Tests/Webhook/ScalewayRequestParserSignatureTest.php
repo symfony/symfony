@@ -86,7 +86,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
     {
         // the signature itself is valid, but the certificate is not issued by the bundled CA
         $envelope = $this->createSignedEnvelope(key: __DIR__.'/Fixtures/rogue.key');
-        $parser = $this->createParser(new MockHttpClient(static fn () => new MockResponse(file_get_contents(__DIR__.'/Fixtures/rogue.crt'))));
+        $parser = $this->createParser(new MockHttpClient(static fn (): MockResponse => new MockResponse(file_get_contents(__DIR__.'/Fixtures/rogue.crt'))));
 
         $this->expectException(RejectWebhookException::class);
         $this->expectExceptionMessage('Signature is invalid.');
@@ -97,7 +97,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
     public function testRejectsSigningCertUrlOnForeignHostWithoutFetchingIt(string $certUrl)
     {
         $envelope = $this->createSignedEnvelope(certUrl: $certUrl);
-        $parser = $this->createParser(new MockHttpClient(static fn () => throw new \LogicException('The certificate must not be fetched.')));
+        $parser = $this->createParser(new MockHttpClient(static fn (): never => throw new \LogicException('The certificate must not be fetched.')));
 
         $this->expectException(RejectWebhookException::class);
         $this->expectExceptionMessage('The signing certificate URL must point to Scaleway over HTTPS.');
@@ -175,7 +175,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
     public function testRejectsUnexpectedTopicWithoutMakingARequest(string $type)
     {
         $envelope = $this->createSignedEnvelope(type: $type, topicArn: 'arn:scw:sns:fr-par:attacker:mailer-events');
-        $parser = $this->createParser(new MockHttpClient(static fn () => throw new \LogicException('No request should be made.')));
+        $parser = $this->createParser(new MockHttpClient(static fn (): never => throw new \LogicException('No request should be made.')));
 
         $this->expectException(RejectWebhookException::class);
         $this->expectExceptionMessage('Topic ARN does not match the expected value.');
@@ -184,7 +184,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
 
     public function testRequiresANonEmptySecret()
     {
-        $parser = $this->createParser(new MockHttpClient(static fn () => throw new \LogicException('No request should be made.')));
+        $parser = $this->createParser(new MockHttpClient(static fn (): never => throw new \LogicException('No request should be made.')));
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('A non-empty secret is required.');
@@ -244,7 +244,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
 
     private function createCertClient(): MockHttpClient
     {
-        return new MockHttpClient(static fn () => new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt')));
+        return new MockHttpClient(static fn (): MockResponse => new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt')));
     }
 
     private function createSignedEnvelope(string $type = 'Notification', string $key = __DIR__.'/Fixtures/signing.key', string $certUrl = 'https://messaging.s3.fr-par.scw.cloud/certs/cert-11111111.pem', string $signatureVersion = '2', string $timestamp = '2026-01-15T10:30:01.000Z', string $topicArn = self::TOPIC_ARN): array

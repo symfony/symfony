@@ -161,14 +161,14 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
 
     public function testExpectsUniqueObjectsCreatedByTheNormalizer()
     {
-        $this->validator->validate([1, 2, 3], new Unique(normalizer: static fn (int $id) => [new \stdClass()]));
+        $this->validator->validate([1, 2, 3], new Unique(normalizer: static fn (int $id): array => [new \stdClass()]));
 
         $this->assertNoViolation();
     }
 
     public function testExpectsUniqueElementsInLargeCollection()
     {
-        $this->validator->validate(array_map(static fn (int $id) => ['id' => $id], range(1, 100000)), new Unique());
+        $this->validator->validate(array_map(static fn (int $id): array => ['id' => $id], range(1, 100000)), new Unique());
 
         $this->assertNoViolation();
     }
@@ -237,7 +237,7 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
     public static function getCallback(): array
     {
         return [
-            'static function' => [static fn (\stdClass $object) => [$object->name, $object->email]],
+            'static function' => [static fn (\stdClass $object): array => [$object->name, $object->email]],
             'callable with string notation' => ['Symfony\Component\Validator\Tests\Constraints\CallableClass::execute'],
             'callable with static notation' => [[CallableClass::class, 'execute']],
             'callable with first-class callable notation' => [CallableClass::execute(...)],
@@ -260,7 +260,7 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
 
     public function testExpectsValidNonStrictComparison()
     {
-        $callback = static fn ($item) => (int) $item;
+        $callback = static fn ($item): int => (int) $item;
 
         $this->validate([1, '2', 3, '4.0'], new Unique(normalizer: $callback));
 

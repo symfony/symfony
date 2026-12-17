@@ -67,13 +67,13 @@ class AutowireRequiredMethodsPass extends AbstractRecursivePass
             }
         }
 
-        usort($setters, static fn ($a, $b) => $b[2] <=> $a[2]);
+        usort($setters, static fn ($a, $b): int => $b[2] <=> $a[2]);
         foreach ($setters as $call) {
             $value->addMethodCall($call[0], $call[1]);
         }
 
         if ($withers) {
-            usort($withers, static fn ($a, $b) => $b[2] <=> $a[2]);
+            usort($withers, static fn ($a, $b): int => $b[2] <=> $a[2]);
             // Prepend withers to prevent creating circular loops
             $calls = $value->getMethodCalls();
             $value->setMethodCalls([]);

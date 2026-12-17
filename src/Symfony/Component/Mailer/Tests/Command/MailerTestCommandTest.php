@@ -30,7 +30,7 @@ class MailerTestCommandTest extends TestCase
         $mailer
             ->expects($this->once())
             ->method('send')
-            ->with(self::callback(static fn (Email $message) => [$from, $to, $subject, $body] === [
+            ->with(self::callback(static fn (Email $message): bool => [$from, $to, $subject, $body] === [
                 $message->getFrom()[0]->getAddress(),
                 $message->getTo()[0]->getAddress(),
                 $message->getSubject(),
@@ -55,7 +55,7 @@ class MailerTestCommandTest extends TestCase
         $mailer
             ->expects($this->once())
             ->method('send')
-            ->with(self::callback(static fn (Email $message) => $message->getHeaders()->getHeaderBody('X-Transport') === $transport))
+            ->with(self::callback(static fn (Email $message): bool => $message->getHeaders()->getHeaderBody('X-Transport') === $transport))
         ;
 
         $tester = new CommandTester(new MailerTestCommand($mailer));

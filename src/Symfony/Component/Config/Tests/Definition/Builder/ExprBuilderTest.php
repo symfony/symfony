@@ -38,25 +38,25 @@ class ExprBuilderTest extends TestCase
         $this->assertFinalizedValueIs('new_value', $test, ['key' => true]);
 
         $test = $this->getTestBuilder()
-            ->ifTrue(static fn () => true)
+            ->ifTrue(static fn (): bool => true)
             ->then($this->returnClosure('new_value'))
         ->end();
         $this->assertFinalizedValueIs('new_value', $test);
 
         $test = $this->getTestBuilder()
-            ->ifTrue(static fn () => 1)
+            ->ifTrue(static fn (): int => 1)
             ->then($this->returnClosure('new_value'))
         ->end();
         $this->assertFinalizedValueIs('new_value', $test);
 
         $test = $this->getTestBuilder()
-            ->ifTrue(static fn () => false)
+            ->ifTrue(static fn (): bool => false)
             ->then($this->returnClosure('new_value'))
         ->end();
         $this->assertFinalizedValueIs('value', $test);
 
         $test = $this->getTestBuilder()
-            ->ifTrue(static fn () => 0)
+            ->ifTrue(static fn (): int => 0)
             ->then($this->returnClosure('new_value'))
         ->end();
         $this->assertFinalizedValueIs('value', $test);
@@ -71,25 +71,25 @@ class ExprBuilderTest extends TestCase
         $this->assertFinalizedValueIs('new_value', $test, ['key' => false]);
 
         $test = $this->getTestBuilder()
-            ->ifFalse(static fn ($v) => 'value' === $v)
+            ->ifFalse(static fn ($v): bool => 'value' === $v)
             ->then($this->returnClosure('new_value'))
         ->end();
         $this->assertFinalizedValueIs('value', $test);
 
         $test = $this->getTestBuilder()
-            ->ifFalse(static fn ($v) => 1)
+            ->ifFalse(static fn ($v): int => 1)
             ->then($this->returnClosure('new_value'))
         ->end();
         $this->assertFinalizedValueIs('value', $test);
 
         $test = $this->getTestBuilder()
-            ->ifFalse(static fn ($v) => 'other_value' === $v)
+            ->ifFalse(static fn ($v): bool => 'other_value' === $v)
             ->then($this->returnClosure('new_value'))
         ->end();
         $this->assertFinalizedValueIs('new_value', $test);
 
         $test = $this->getTestBuilder()
-            ->ifFalse(static fn ($v) => 0)
+            ->ifFalse(static fn ($v): int => 0)
             ->then($this->returnClosure('new_value'))
             ->end();
         $this->assertFinalizedValueIs('new_value', $test);
@@ -242,7 +242,7 @@ class ExprBuilderTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('You must specify a then part.');
         $builder = $this->getTestBuilder();
-        $builder->ifPart = static fn () => false;
+        $builder->ifPart = static fn (): bool => false;
         $builder->end();
     }
 

@@ -645,7 +645,7 @@ class HttpClientDataCollectorTest extends TestCase
         ];
 
         yield [
-            static fn () => null,
+            static fn (): null => null,
             false,
         ];
     }

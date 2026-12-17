@@ -21,7 +21,7 @@ trait RuntimeLoaderProvider
     protected function registerTwigRuntimeLoader(Environment $environment, FormRenderer $renderer): void
     {
         $environment->addRuntimeLoader(new ContainerRuntimeLoader(new ServiceLocator([
-            FormRenderer::class => static fn () => $renderer,
+            FormRenderer::class => static fn (): FormRenderer => $renderer,
         ])));
     }
 }

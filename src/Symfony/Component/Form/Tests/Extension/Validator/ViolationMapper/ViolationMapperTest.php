@@ -76,7 +76,7 @@ class ViolationMapperTest extends TestCase
         if (!$synchronized) {
             $config->addViewTransformer(new CallbackTransformer(
                 static fn ($normData) => $normData,
-                static fn () => throw new TransformationFailedException()
+                static fn (): never => throw new TransformationFailedException()
             ));
         }
 

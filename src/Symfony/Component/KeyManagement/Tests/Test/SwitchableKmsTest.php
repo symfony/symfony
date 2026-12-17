@@ -12,6 +12,8 @@
 namespace Symfony\Component\KeyManagement\Tests\Test;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\KeyManagement\Ciphertext;
+use Symfony\Component\KeyManagement\DataKey;
 use Symfony\Component\KeyManagement\Test\InMemoryKms;
 use Symfony\Component\KeyManagement\Test\SwitchableKms;
 
@@ -38,11 +40,11 @@ class SwitchableKmsTest extends TestCase
         $kms->down = true;
 
         foreach ([
-            static fn () => $kms->encrypt('app', 'secret'),
-            static fn () => $kms->decrypt($ciphertext),
-            static fn () => $kms->generateDataKey('app'),
-            static fn () => $kms->wrapDataKey('app', 'a data key'),
-            static fn () => $kms->unwrapDataKey($ciphertext),
+            static fn (): Ciphertext => $kms->encrypt('app', 'secret'),
+            static fn (): string => $kms->decrypt($ciphertext),
+            static fn (): DataKey => $kms->generateDataKey('app'),
+            static fn (): Ciphertext => $kms->wrapDataKey('app', 'a data key'),
+            static fn (): DataKey => $kms->unwrapDataKey($ciphertext),
         ] as $call) {
             try {
                 $call();

@@ -845,7 +845,7 @@ class ObjectNormalizerTest extends TestCase
 
         $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), null, null, null, null, null, [
             AbstractObjectNormalizer::ENABLE_MAX_DEPTH => true,
-            AbstractObjectNormalizer::MAX_DEPTH_HANDLER => static fn ($object, $parentObject, $attributeName) => 'bar' === $attributeName ? 'handler' : null,
+            AbstractObjectNormalizer::MAX_DEPTH_HANDLER => static fn ($object, $parentObject, $attributeName): ?string => 'bar' === $attributeName ? 'handler' : null,
         ]);
         new Serializer([$normalizer]);
 

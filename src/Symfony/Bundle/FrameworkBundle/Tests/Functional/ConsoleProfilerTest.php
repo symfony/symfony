@@ -31,7 +31,7 @@ class ConsoleProfilerTest extends AbstractWebTestCase
     public function testProfileCommandDisabledByListener()
     {
         $application = $this->createApplication();
-        $this->stopCommandWith(static fn (ConsoleCommandEvent $event) => $event->disableCommand());
+        $this->stopCommandWith(static fn (ConsoleCommandEvent $event): bool => $event->disableCommand());
 
         $exitCode = $application->run(new ArrayInput(['command' => 'app:profiled', 'name' => 'Fabien', '--profile' => true]), new NullOutput());
 
@@ -47,7 +47,7 @@ class ConsoleProfilerTest extends AbstractWebTestCase
     public function testProfileCommandStoppedByThrowingListener()
     {
         $application = $this->createApplication();
-        $this->stopCommandWith(static fn () => throw new \RuntimeException('Access denied.'));
+        $this->stopCommandWith(static fn (): never => throw new \RuntimeException('Access denied.'));
 
         try {
             $application->run(new ArrayInput(['command' => 'app:profiled', 'name' => 'Fabien', '--profile' => true]), new NullOutput());

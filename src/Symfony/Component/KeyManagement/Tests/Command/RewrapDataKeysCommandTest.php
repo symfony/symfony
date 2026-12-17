@@ -384,7 +384,7 @@ class RewrapDataKeysCommandTest extends TestCase
         ]);
         $tester = new CommandTester(new RewrapDataKeysCommand($this->store, $clients));
 
-        $trace = self::traceOf(static fn () => $tester->execute(['--from' => 'aws', '--to' => 'azure', '--key-id' => 'app']));
+        $trace = self::traceOf(static fn (): int => $tester->execute(['--from' => 'aws', '--to' => 'azure', '--key-id' => 'app']));
 
         self::assertRedacted($dataKey, $trace);
     }

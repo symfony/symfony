@@ -87,8 +87,8 @@ class FailureIntegrationTest extends TestCase
         $transport2 = new DummyFailureTestSenderAndReceiver();
         $failureTransport = new DummyFailureTestSenderAndReceiver();
         $sendersLocatorFailureTransport = new ServiceLocator([
-            'transport1' => static fn () => $failureTransport,
-            'transport2' => static fn () => $failureTransport,
+            'transport1' => static fn (): DummyFailureTestSenderAndReceiver => $failureTransport,
+            'transport2' => static fn (): DummyFailureTestSenderAndReceiver => $failureTransport,
         ]);
 
         $transports = [
@@ -269,8 +269,8 @@ class FailureIntegrationTest extends TestCase
         $failureTransport2 = new DummyFailureTestSenderAndReceiver();
 
         $sendersLocatorFailureTransport = new ServiceLocator([
-            'transport1' => static fn () => $failureTransport1,
-            'transport2' => static fn () => $failureTransport2,
+            'transport1' => static fn (): DummyFailureTestSenderAndReceiver => $failureTransport1,
+            'transport2' => static fn (): DummyFailureTestSenderAndReceiver => $failureTransport2,
         ]);
 
         $transports = [
@@ -412,7 +412,7 @@ class FailureIntegrationTest extends TestCase
 
         $bus = new MessageBus($middlewareStack);
 
-        $transport1Handler = static fn () => $bus->dispatch(new \stdClass(), [new DispatchAfterCurrentBusStamp()]);
+        $transport1Handler = static fn (): Envelope => $bus->dispatch(new \stdClass(), [new DispatchAfterCurrentBusStamp()]);
 
         $handlerLocator = new HandlersLocator([
             DummyMessage::class => [new HandlerDescriptor($transport1Handler)],
@@ -461,8 +461,8 @@ class FailureIntegrationTest extends TestCase
     public function testDelayedMessageIsDispatchedAgainWhenTheMessageThatDispatchedItIsRetried()
     {
         $transport = new DummyFailureTestSenderAndReceiver();
-        $locator = new ServiceLocator(['transport' => static fn () => $transport]);
-        $retryStrategyLocator = new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0)]);
+        $locator = new ServiceLocator(['transport' => static fn (): DummyFailureTestSenderAndReceiver => $transport]);
+        $retryStrategyLocator = new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)]);
 
         $delayedHandler = new DummyTestHandler(true);
         $handler = new DummyTestHandler(false);
@@ -502,8 +502,8 @@ class FailureIntegrationTest extends TestCase
     public function testDelayedMessageIsDispatchedAgainWhenAnotherHandlerOfTheMessageThatDispatchedItFails()
     {
         $transport = new DummyFailureTestSenderAndReceiver();
-        $locator = new ServiceLocator(['transport' => static fn () => $transport]);
-        $retryStrategyLocator = new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0)]);
+        $locator = new ServiceLocator(['transport' => static fn (): DummyFailureTestSenderAndReceiver => $transport]);
+        $retryStrategyLocator = new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)]);
 
         $delayedHandler = new DummyTestHandler(false);
         $handler = new DummyTestHandler(false);
@@ -547,8 +547,8 @@ class FailureIntegrationTest extends TestCase
     public function testHandlersThatSucceededAreSkippedOnRetryWhenNoMessageWasDelayed()
     {
         $transport = new DummyFailureTestSenderAndReceiver();
-        $locator = new ServiceLocator(['transport' => static fn () => $transport]);
-        $retryStrategyLocator = new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0)]);
+        $locator = new ServiceLocator(['transport' => static fn (): DummyFailureTestSenderAndReceiver => $transport]);
+        $retryStrategyLocator = new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)]);
 
         $handler = new DummyTestHandler(false);
         $failingHandler = new DummyTestHandler(true);
@@ -605,7 +605,7 @@ class FailureIntegrationTest extends TestCase
 
         $bus = new MessageBus($middlewareStack);
 
-        $transport1Handler = static fn () => $bus->dispatch(new \stdClass(), [new DispatchAfterCurrentBusStamp()]);
+        $transport1Handler = static fn (): Envelope => $bus->dispatch(new \stdClass(), [new DispatchAfterCurrentBusStamp()]);
 
         $handlerLocator = new HandlersLocator([
             DummyMessage::class => [new HandlerDescriptor($transport1Handler)],
@@ -666,7 +666,7 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(false);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): SigningSerializer => $serializer])),
             new FailedMessageProcessingMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
@@ -674,7 +674,7 @@ class FailureIntegrationTest extends TestCase
         $throwables = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($locator, $retryStrategyLocator));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): DummyFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$throwables) {
             $throwables[] = $event->getThrowable();
@@ -727,7 +727,7 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(false);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): ClaimCheckSerializer => $serializer])),
             new FailedMessageProcessingMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
@@ -774,7 +774,7 @@ class FailureIntegrationTest extends TestCase
         $failure = $inner->encode(new Envelope(new MessageDecodingFailedException('Unable to retrieve the claim check.', 0, null, $claim), null === $failureBusName ? [] : [new BusNameStamp($failureBusName)]));
         $transport = new SerializingFailureTestSenderAndReceiver($serializer, [$failure]);
         $failureTransport = new SerializingFailureTestSenderAndReceiver($serializer, []);
-        $serializerLocator = new ServiceLocator(['transport' => static fn () => $serializer]);
+        $serializerLocator = new ServiceLocator(['transport' => static fn (): ClaimCheckSerializer => $serializer]);
 
         $calls = [];
         $buses = [];
@@ -789,8 +789,8 @@ class FailureIntegrationTest extends TestCase
 
         $throwables = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(2, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(2, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$throwables) {
             $throwables[] = $event->getThrowable()::class;
@@ -826,15 +826,15 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(false);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): SigningSerializer => $serializer, 'failed' => static fn (): SigningSerializer => $failureSerializer])),
             new FailedMessageProcessingMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
 
         $throwables = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport, 'failed' => static fn () => $failureTransport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(2, 0), 'failed' => static fn () => new MultiplierRetryStrategy(2, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport, 'failed' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(2, 0), 'failed' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(2, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$throwables) {
             $throwables[] = $event->getThrowable();
@@ -873,19 +873,19 @@ class FailureIntegrationTest extends TestCase
         $failureSerializer = new SigningSerializer($inner, 'signing-key', 'sha256', true);
         $transport = new SerializingFailureTestSenderAndReceiver($serializer, []);
         $failureTransport = new SerializingFailureTestSenderAndReceiver($failureSerializer, []);
-        $senders = new ServiceLocator(['transport' => static fn () => $transport, 'failed' => static fn () => $failureTransport]);
+        $senders = new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport, 'failed' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport]);
 
         $handler = new DummyTestHandler(true);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): SigningSerializer => $serializer, 'failed' => static fn (): SigningSerializer => $failureSerializer])),
             new FailedMessageProcessingMiddleware(),
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['transport']], $senders)),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($senders, new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0), 'failed' => static fn () => new MultiplierRetryStrategy(1, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($senders, new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0), 'failed' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         $bus->dispatch(new DummyMessage('API'));
@@ -932,7 +932,7 @@ class FailureIntegrationTest extends TestCase
         $encryptingSerializer->decodingException = new \RuntimeException('Unknown encryption key.');
 
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): SigningSerializer => $serializer, 'failed' => static fn (): SigningSerializer => $failureSerializer])),
             new FailedMessageProcessingMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () {}]])),
         ]);
@@ -940,8 +940,8 @@ class FailureIntegrationTest extends TestCase
         $failures = [];
         $handled = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(3, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(3, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
             $failures[] = [RedeliveryStamp::getRetryCountFromEnvelope($event->getEnvelope()), $event->getThrowable()::class, $event->getThrowable()->getMessage()];
@@ -978,14 +978,14 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(true);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'failed' => static fn (): SigningSerializer => $failureSerializer])),
             new FailedMessageProcessingMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport, 'failed' => static fn () => $failureTransport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(0, 0), 'failed' => static fn () => new MultiplierRetryStrategy(1, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport, 'failed' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(0, 0), 'failed' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         (new Worker(['transport' => $transport], $bus, $dispatcher))->run();
@@ -1020,16 +1020,16 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(true);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'signing' => static fn () => $signingSerializer, 'failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'signing' => static fn (): SigningSerializer => $signingSerializer, 'failed' => static fn (): SigningSerializer => $failureSerializer])),
             new FailedMessageProcessingMiddleware(),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['signing']], new ServiceLocator(['signing' => static fn () => $signingTransport]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['signing']], new ServiceLocator(['signing' => static fn (): SerializingFailureTestSenderAndReceiver => $signingTransport]))),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
 
         $throwables = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport, 'signing' => static fn () => $signingTransport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(0, 0), 'signing' => static fn () => new MultiplierRetryStrategy(0, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport, 'signing' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport, 'signing' => static fn (): SerializingFailureTestSenderAndReceiver => $signingTransport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(0, 0), 'signing' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(0, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport, 'signing' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$throwables) {
             $throwables[] = $event->getThrowable()::class;
@@ -1040,7 +1040,7 @@ class FailureIntegrationTest extends TestCase
 
         // messenger:failed:retry --redispatch
         $failed = iterator_to_array($failureTransport->get());
-        (new FailedMessageRepository(new ServiceLocator(['failed' => static fn () => $failureTransport]), 'failed', null, $bus))->redispatch($failed[0]);
+        (new FailedMessageRepository(new ServiceLocator(['failed' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport]), 'failed', null, $bus))->redispatch($failed[0]);
 
         $this->assertCount(1, $redispatched = $signingTransport->getMessagesWaitingToBeReceived());
         $this->assertSame('unverified', $redispatched[0]['headers']['Sign-Trust']);
@@ -1091,15 +1091,15 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(true);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): ClaimCheckSerializer => $serializer])),
             new FailedMessageProcessingMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
 
         $throwables = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): DummyFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$throwables) {
             $throwables[] = $event->getThrowable()::class;
@@ -1157,14 +1157,14 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(false);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer, 'failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): ClaimCheckSerializer => $serializer, 'failed' => static fn (): SigningSerializer => $failureSerializer])),
             new FailedMessageProcessingMiddleware(),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(0, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(0, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         $available = false;
@@ -1193,14 +1193,14 @@ class FailureIntegrationTest extends TestCase
 
         $handler = new DummyTestHandler(true);
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['failed' => static fn (): SigningSerializer => $failureSerializer])),
             new FailedMessageProcessingMiddleware(),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['transport']], new ServiceLocator(['transport' => static fn () => $transport]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['transport']], new ServiceLocator(['transport' => static fn (): InMemoryTransport => $transport]))),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]])),
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         $bus->dispatch(new DummyMessage('API'));
@@ -1234,8 +1234,8 @@ class FailureIntegrationTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new AddErrorDetailsStampListener());
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): InMemoryTransport => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): InMemoryTransport => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
         $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
             if ($event->isWorkerIdle()) {
@@ -1270,12 +1270,12 @@ class FailureIntegrationTest extends TestCase
         $retryStrategyLocator = new Container();
         $retryStrategyLocator->set('transport', new MultiplierRetryStrategy(2));
 
-        $bus = new MessageBus([new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer]))]);
+        $bus = new MessageBus([new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): Serializer => $serializer]))]);
 
         $retryCounts = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($locator, $retryStrategyLocator));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): DummyFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$retryCounts) {
             $retryCounts[] = RedeliveryStamp::getRetryCountFromEnvelope($event->getEnvelope());
@@ -1307,12 +1307,12 @@ class FailureIntegrationTest extends TestCase
         $retryStrategyLocator = new Container();
         $retryStrategyLocator->set('transport', new MultiplierRetryStrategy(2));
 
-        $bus = new MessageBus([new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer]))]);
+        $bus = new MessageBus([new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): Serializer => $serializer]))]);
 
         $errors = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($locator, $retryStrategyLocator));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$errors) {
             $errors[RedeliveryStamp::getRetryCountFromEnvelope($event->getEnvelope())] = $event->getThrowable()->getMessage();
@@ -1359,12 +1359,12 @@ class FailureIntegrationTest extends TestCase
         $retryStrategyLocator = new Container();
         $retryStrategyLocator->set('transport', new MultiplierRetryStrategy(2));
 
-        $bus = new MessageBus([new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn () => $serializer]))]);
+        $bus = new MessageBus([new DecodeFailedMessageMiddleware(new ServiceLocator(['transport' => static fn (): ClaimCheckSerializer => $serializer]))]);
 
         $errors = [];
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($locator, $retryStrategyLocator));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$errors) {
             $errors[RedeliveryStamp::getRetryCountFromEnvelope($event->getEnvelope())] = $event->getThrowable()->getMessage();
@@ -1448,11 +1448,11 @@ class FailureIntegrationTest extends TestCase
                 new FailedMessageProcessingMiddleware(),
                 new HandleMessageMiddleware(new HandlersLocator([]), true),
             ]);
-            $bus = new RoutableMessageBus(new ServiceLocator(['command.bus' => static fn () => $commandBus, 'event.bus' => static fn () => $eventBus]), $eventBus);
+            $bus = new RoutableMessageBus(new ServiceLocator(['command.bus' => static fn (): MessageBus => $commandBus, 'event.bus' => static fn (): MessageBus => $eventBus]), $eventBus);
 
             $dispatcher = new EventDispatcher();
-            $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy($maxRetries, 0)])));
-            $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+            $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy($maxRetries, 0)])));
+            $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
             $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
             $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) use (&$handled) {
                 $handled[] = $event->getEnvelope();
@@ -1564,11 +1564,11 @@ class FailureIntegrationTest extends TestCase
                 new FailedMessageProcessingMiddleware(),
                 new HandleMessageMiddleware(new HandlersLocator([]), true),
             ]);
-            $bus = new RoutableMessageBus(new ServiceLocator(['command.bus' => static fn () => $commandBus, 'event.bus' => static fn () => $eventBus]), $eventBus);
+            $bus = new RoutableMessageBus(new ServiceLocator(['command.bus' => static fn (): MessageBus => $commandBus, 'event.bus' => static fn (): MessageBus => $eventBus]), $eventBus);
 
             $dispatcher = new EventDispatcher();
-            $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy($maxRetries, 0)])));
-            $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+            $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy($maxRetries, 0)])));
+            $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
             $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
             $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) use (&$handled) {
                 $handled[] = $event->getEnvelope();
@@ -1637,8 +1637,8 @@ class FailureIntegrationTest extends TestCase
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(0, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(0, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         (new Worker(['transport' => $transport], $bus, $dispatcher))->run();
@@ -1681,8 +1681,8 @@ class FailureIntegrationTest extends TestCase
 
         $failures = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(3, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(3, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): SerializingFailureTestSenderAndReceiver => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
             $failures[] = [RedeliveryStamp::getRetryCountFromEnvelope($event->getEnvelope()), $event->getThrowable()::class, $event->getThrowable()->getMessage()];
@@ -1734,7 +1734,7 @@ class FailureIntegrationTest extends TestCase
         ]]))]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): InMemoryTransport => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
         $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
             if ($event->isWorkerIdle()) {
@@ -1751,7 +1751,7 @@ class FailureIntegrationTest extends TestCase
         $acknowledged = $transport->getAcknowledged();
         $this->assertCount(2, $acknowledged);
         $this->assertSame([], $transport->getRejected());
-        $this->assertSame(['Closure@a', 'Closure@b'], array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $acknowledged[1]->all(HandledStamp::class)));
+        $this->assertSame(['Closure@a', 'Closure@b'], array_map(static fn (HandledStamp $stamp): string => $stamp->getHandlerName(), $acknowledged[1]->all(HandledStamp::class)));
     }
 
     public function testFailedMessageMovesFromJsonToXmlFailureTransport()
@@ -1786,8 +1786,8 @@ class FailureIntegrationTest extends TestCase
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [$handler]]))]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $transport]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy(1, 0)])));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn (): InMemoryTransport => $transport]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy(1, 0)])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['transport' => static fn (): InMemoryTransport => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
         $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
             if ($event->isWorkerIdle()) {

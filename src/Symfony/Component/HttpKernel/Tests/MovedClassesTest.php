@@ -36,9 +36,9 @@ class MovedClassesTest extends TestCase
         $locator = new FileLocator($this->createStub(KernelInterface::class));
         $resetter = new ServicesResetter(new \ArrayIterator(), []);
 
-        $this->assertSame($locator, (static fn (LegacyFileLocator $locator) => $locator)($locator));
-        $this->assertSame($resetter, (static fn (LegacyServicesResetter $resetter) => $resetter)($resetter));
-        $this->assertSame($resetter, (static fn (LegacyServicesResetterInterface $resetter) => $resetter)($resetter));
+        $this->assertSame($locator, (static fn (LegacyFileLocator $locator): LegacyFileLocator => $locator)($locator));
+        $this->assertSame($resetter, (static fn (LegacyServicesResetter $resetter): LegacyServicesResetter => $resetter)($resetter));
+        $this->assertSame($resetter, (static fn (LegacyServicesResetterInterface $resetter): LegacyServicesResetterInterface => $resetter)($resetter));
     }
 
     #[DataProvider('provideLegacyNames')]

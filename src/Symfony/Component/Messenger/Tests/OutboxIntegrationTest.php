@@ -94,7 +94,7 @@ class OutboxIntegrationTest extends TestCase
         $this->dispatcher = new EventDispatcher();
         $this->dispatcher->addSubscriber(new AddErrorDetailsStampListener());
         $this->dispatcher->addSubscriber(new SendFailedMessageForRetryListener($senders, $retryStrategies));
-        $this->dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['orders' => fn () => $this->failed, 'outbox' => fn () => $this->failed])));
+        $this->dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['orders' => fn (): InMemoryTransport => $this->failed, 'outbox' => fn (): InMemoryTransport => $this->failed])));
         $this->dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
     }
 
@@ -258,8 +258,8 @@ class OutboxIntegrationTest extends TestCase
 
     public static function provideOutboxSerializersThatSignMessageTypes(): iterable
     {
-        yield 'outbox signing the message type' => [static fn () => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class]), true];
-        yield 'outbox signing other message types' => [static fn () => new SigningSerializer(new PhpSerializer(), 'signing-key', [\stdClass::class]), false];
+        yield 'outbox signing the message type' => [static fn (): SigningSerializer => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class]), true];
+        yield 'outbox signing other message types' => [static fn (): SigningSerializer => new SigningSerializer(new PhpSerializer(), 'signing-key', [\stdClass::class]), false];
     }
 
     private function runWorker(string $transportName, ReceiverInterface $receiver): ?\Throwable

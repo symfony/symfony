@@ -153,7 +153,7 @@ final class DispatchTask implements Task
 
             if ($acks || $noAutoAckStamp) {
                 $batch = [$envelope->withoutAll(AckStamp::class), []];
-                self::sendBatchAck($channel, $combine(array_map(static fn (array $ack) => [$requestId, ...$ack], $acks)));
+                self::sendBatchAck($channel, $combine(array_map(static fn (array $ack): array => [$requestId, ...$ack], $acks)));
             } else {
                 self::sendHandled($channel, $requestId, self::withoutAddedNonSendableStamps($envelope, $sentStamps), null);
             }
@@ -206,7 +206,7 @@ final class DispatchTask implements Task
                     if ($e instanceof HandlerFailedException) {
                         // a retry must run the batch handlers whose flush failed
                         $failed = $e->getWrappedExceptions();
-                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !isset($failed[$stamp->getHandlerName()])));
+                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp): bool => !isset($failed[$stamp->getHandlerName()])));
                     }
 
                     if ($ackStamp) {
@@ -332,8 +332,8 @@ final class DispatchTask implements Task
             $exceptions += $flushError instanceof HandlerFailedException ? $flushError->getWrappedExceptions() : [$flushError];
         }
 
-        $pending = array_map(static fn (NoAutoAckStamp $stamp) => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class));
-        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !\in_array($stamp->getHandlerName(), $pending, true));
+        $pending = array_map(static fn (NoAutoAckStamp $stamp): string => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class));
+        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp): bool => !\in_array($stamp->getHandlerName(), $pending, true));
 
         foreach ($acks as [$ackEnvelope, $ackError]) {
             if (null === $ackError) {

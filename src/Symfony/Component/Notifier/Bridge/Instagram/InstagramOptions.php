@@ -111,6 +111,6 @@ final class InstagramOptions implements MessageOptionsInterface
             $options['share_to_feed'] = $this->shareToFeed ? 'true' : 'false';
         }
 
-        return array_filter($options, static fn ($value) => null !== $value && '' !== $value);
+        return array_filter($options, static fn ($value): bool => null !== $value && '' !== $value);
     }
 }

@@ -90,7 +90,7 @@ final class OutboxSender implements BatchSenderInterface
     public function sendBatch(array $envelopes): array
     {
         $sent = $exceptions = [];
-        $new = array_filter($envelopes, static fn (Envelope $envelope) => !$envelope->last(OutboxStamp::class) && !$envelope->last(RedeliveryStamp::class));
+        $new = array_filter($envelopes, static fn (Envelope $envelope): bool => !$envelope->last(OutboxStamp::class) && !$envelope->last(RedeliveryStamp::class));
 
         // storing first keeps an exception other than BatchSendFailedException meaning that no envelope was sent
         if ($new && $this->outbox instanceof BatchSenderInterface) {
@@ -101,7 +101,7 @@ final class OutboxSender implements BatchSenderInterface
                 $exceptions = $e->getExceptions();
             }
 
-            $sent = array_map(static fn (Envelope $envelope) => $envelope->withoutAll(OutboxStamp::class), $sent);
+            $sent = array_map(static fn (Envelope $envelope): Envelope => $envelope->withoutAll(OutboxStamp::class), $sent);
         }
 
         foreach (array_diff_key($envelopes, $sent, $exceptions) as $key => $envelope) {
@@ -144,7 +144,7 @@ final class OutboxSender implements BatchSenderInterface
                 $stamps = @unserialize($serializedStamps, ['allowed_classes' => [$class]]);
             }
 
-            if (!\is_array($stamps) || !$stamps || array_any($stamps, static fn ($stamp) => !$stamp instanceof $class)) {
+            if (!\is_array($stamps) || !$stamps || array_any($stamps, static fn ($stamp): bool => !$stamp instanceof $class)) {
                 throw new UnrecoverableMessageHandlingException(\sprintf('The outbox stamp of the message carries invalid "%s" stamps.', $class));
             }
 

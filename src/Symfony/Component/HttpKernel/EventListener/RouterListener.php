@@ -203,7 +203,7 @@ class RouterListener implements EventSubscriberInterface
                 throw new InvalidParameterException(\sprintf('Default "_query" must be an array of query parameters for route "%s".', $parameters['_route'] ?? ''));
             }
 
-            if ($query = array_filter($query, static fn ($value) => null !== $value)) {
+            if ($query = array_filter($query, static fn ($value): bool => null !== $value)) {
                 // going through the query string gives the same values a real one would have parsed to
                 parse_str(http_build_query($query, '', '&', \PHP_QUERY_RFC3986), $query);
                 $request->query->add(array_diff_key($query, $request->query->all()));

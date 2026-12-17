@@ -785,7 +785,7 @@ class AbstractKernelTest extends TestCase
     private function writeBundlesFile(array $classes): void
     {
         @mkdir($this->varDir.'/config', 0o777, true);
-        $code = array_map(static fn ($class) => var_export($class, true)." => ['all' => true]", $classes);
+        $code = array_map(static fn ($class): string => var_export($class, true)." => ['all' => true]", $classes);
         file_put_contents($this->varDir.'/config/bundles.php', '<?php return ['.implode(', ', $code).'];');
     }
 

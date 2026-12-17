@@ -115,7 +115,7 @@ class ShowMessagesCommandTest extends TestCase
 
     public function testListMessagesAppliesMaxAfterClassFilter()
     {
-        $command = new ShowMessagesCommand(new ServiceLocator(['async' => fn () => $this->createInMemoryTransport(10, 3)]));
+        $command = new ShowMessagesCommand(new ServiceLocator(['async' => fn (): InMemoryTransport => $this->createInMemoryTransport(10, 3)]));
 
         $tester = new CommandTester($command);
         $tester->execute(['transport' => 'async', '--class-filter' => DummyMessage::class, '--max' => 2]);
@@ -243,7 +243,7 @@ class ShowMessagesCommandTest extends TestCase
 
     public function testStatsAppliesMaxAfterClassFilter()
     {
-        $command = new ShowMessagesCommand(new ServiceLocator(['async' => fn () => $this->createInMemoryTransport(10, 3)]));
+        $command = new ShowMessagesCommand(new ServiceLocator(['async' => fn (): InMemoryTransport => $this->createInMemoryTransport(10, 3)]));
 
         $tester = new CommandTester($command);
         $tester->execute(['transport' => 'async', '--stats' => true, '--class-filter' => DummyMessage::class, '--max' => 2]);

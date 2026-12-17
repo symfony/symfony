@@ -76,7 +76,7 @@ END'],
 
     public function testAsciiClosureRule()
     {
-        $rule = static fn ($c) => str_replace('ö', 'OE', $c);
+        $rule = static fn ($c): array|string => str_replace('ö', 'OE', $c);
 
         $s = static::createFromString('Dieser Wert sollte größer oder gleich');
         $this->assertSame('Dieser Wert sollte grOEsser oder gleich', (string) $s->ascii([$rule]));

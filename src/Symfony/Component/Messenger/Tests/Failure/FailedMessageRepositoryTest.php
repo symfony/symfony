@@ -283,7 +283,7 @@ class FailedMessageRepositoryTest extends TestCase
 
         $async = new InMemoryTransport($serializer);
         $bus = new MessageBus([
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $async]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn (): InMemoryTransport => $async]))),
         ]);
 
         $repository = new FailedMessageRepository(new ServiceLocator(['global' => fn () => $this->createStub(ListableReceiverInterface::class)]), 'global', null, $bus);
@@ -301,8 +301,8 @@ class FailedMessageRepositoryTest extends TestCase
 
     public static function provideFailureTransportSerializersThatSignMessageTypes(): iterable
     {
-        yield 'signing the message type' => [static fn () => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class]), true];
-        yield 'signing other message types' => [static fn () => new SigningSerializer(new PhpSerializer(), 'signing-key', [\stdClass::class]), false];
+        yield 'signing the message type' => [static fn (): SigningSerializer => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class]), true];
+        yield 'signing other message types' => [static fn (): SigningSerializer => new SigningSerializer(new PhpSerializer(), 'signing-key', [\stdClass::class]), false];
     }
 
     public function testRedispatchDispatchesTheStrippedEnvelopeThenAcksTheOriginal()
@@ -339,8 +339,8 @@ class FailedMessageRepositoryTest extends TestCase
 
         $async = new InMemoryTransport();
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer])),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $async]))),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn (): PhpSerializer => $serializer])),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn (): InMemoryTransport => $async]))),
         ]);
 
         $receiver = $this->createMock(ListableReceiverInterface::class);
@@ -368,7 +368,7 @@ class FailedMessageRepositoryTest extends TestCase
         $async = new InMemoryTransport();
         $bus = new MessageBus([
             new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer])),
-            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $async]))),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn (): InMemoryTransport => $async]))),
         ]);
 
         $repository = new FailedMessageRepository(new ServiceLocator(['global' => fn () => $this->createStub(ListableReceiverInterface::class)]), 'global', null, $bus);

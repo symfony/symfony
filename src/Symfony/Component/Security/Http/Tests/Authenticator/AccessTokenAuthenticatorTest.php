@@ -77,7 +77,7 @@ class AccessTokenAuthenticatorTest extends TestCase
             ->expects($this->once())
             ->method('getUserBadgeFrom')
             ->with('test')
-            ->willReturn(new UserBadge('john', static fn () => new InMemoryUser('john', null)));
+            ->willReturn(new UserBadge('john', static fn (): InMemoryUser => new InMemoryUser('john', null)));
 
         $authenticator = new AccessTokenAuthenticator(
             $accessTokenHandler,
@@ -133,7 +133,7 @@ class AccessTokenAuthenticatorTest extends TestCase
             ->expects($this->once())
             ->method('getUserBadgeFrom')
             ->with('test')
-            ->willReturn(new UserBadge('john', static fn () => new InMemoryUser('john', null)));
+            ->willReturn(new UserBadge('john', static fn (): InMemoryUser => new InMemoryUser('john', null)));
 
         $authenticator = new AccessTokenAuthenticator(
             $accessTokenHandler,
@@ -161,7 +161,7 @@ class AccessTokenAuthenticatorTest extends TestCase
             ->expects($this->once())
             ->method('getUserBadgeFrom')
             ->with('test')
-            ->willReturn(new UserBadge('test', new FallbackUserLoader(static fn () => new InMemoryUser('john', null))));
+            ->willReturn(new UserBadge('test', new FallbackUserLoader(static fn (): InMemoryUser => new InMemoryUser('john', null))));
 
         $authenticator = new AccessTokenAuthenticator(
             $accessTokenHandler,
@@ -334,7 +334,7 @@ class AccessTokenAuthenticatorTest extends TestCase
         $senderConstraint = $this->createStub(SenderConstraintInterface::class);
         $senderConstraint
             ->method('getChallenge')
-            ->willReturnCallback(static fn (?\Throwable $exception) => ['DPoP', $exception instanceof InvalidDpopProofException ? ['error' => 'invalid_dpop_proof', 'algs' => 'ES256'] : ['algs' => 'ES256']]);
+            ->willReturnCallback(static fn (?\Throwable $exception): array => ['DPoP', $exception instanceof InvalidDpopProofException ? ['error' => 'invalid_dpop_proof', 'algs' => 'ES256'] : ['algs' => 'ES256']]);
 
         return $senderConstraint;
     }
@@ -386,7 +386,7 @@ class AccessTokenAuthenticatorTest extends TestCase
         $accessTokenHandler = $this->createStub(AccessTokenHandlerInterface::class);
         $accessTokenHandler
             ->method('getUserBadgeFrom')
-            ->willReturn(new UserBadge('john', static fn () => new InMemoryUser('john', null), $claims));
+            ->willReturn(new UserBadge('john', static fn (): InMemoryUser => new InMemoryUser('john', null), $claims));
 
         $authenticator = new AccessTokenAuthenticator($accessTokenHandler, new HeaderAccessTokenExtractor());
         $passport = $authenticator->authenticate(Request::create('/test', server: ['HTTP_AUTHORIZATION' => 'Bearer VALID_ACCESS_TOKEN']));
@@ -414,7 +414,7 @@ class AccessTokenAuthenticatorTest extends TestCase
         $accessTokenHandler = $this->createStub(AccessTokenHandlerInterface::class);
         $accessTokenHandler
             ->method('getUserBadgeFrom')
-            ->willReturn(new UserBadge('john', static fn () => new InMemoryUser('john', null)));
+            ->willReturn(new UserBadge('john', static fn (): InMemoryUser => new InMemoryUser('john', null)));
 
         $authenticator = new AccessTokenAuthenticator($accessTokenHandler, new HeaderAccessTokenExtractor());
         $passport = $authenticator->authenticate(Request::create('/test', server: ['HTTP_AUTHORIZATION' => 'Bearer VALID_ACCESS_TOKEN']));

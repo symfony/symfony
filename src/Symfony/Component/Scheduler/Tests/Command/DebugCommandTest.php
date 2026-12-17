@@ -54,7 +54,7 @@ class DebugCommandTest extends TestCase
     public function testExecuteWithScheduleWithoutTriggerDoesNotDisplayMessage()
     {
         $schedule = new Schedule();
-        $schedule->add(RecurringMessage::trigger(new CallbackTrigger(static fn () => null, 'test'), new \stdClass()));
+        $schedule->add(RecurringMessage::trigger(new CallbackTrigger(static fn (): null => null, 'test'), new \stdClass()));
 
         $schedules = $this->createMock(ServiceProviderInterface::class);
         $schedules
@@ -89,7 +89,7 @@ class DebugCommandTest extends TestCase
     public function testExecuteWithScheduleWithoutTriggerShowingNoNextRunWithAllOption()
     {
         $schedule = new Schedule();
-        $schedule->add(RecurringMessage::trigger(new CallbackTrigger(static fn () => null, 'test'), new \stdClass()));
+        $schedule->add(RecurringMessage::trigger(new CallbackTrigger(static fn (): null => null, 'test'), new \stdClass()));
 
         $schedules = $this->createMock(ServiceProviderInterface::class);
         $schedules
@@ -236,7 +236,7 @@ class DebugCommandTest extends TestCase
         $schedule = new Schedule();
         $schedule
             ->add(RecurringMessage::every('2 minutes', new \stdClass()))
-            ->add(RecurringMessage::trigger(new CallbackTrigger(static fn () => null, 'terminated'), new \stdClass()))
+            ->add(RecurringMessage::trigger(new CallbackTrigger(static fn (): null => null, 'terminated'), new \stdClass()))
             ->add(RecurringMessage::every('1 minute', new \stdClass()))
         ;
 
@@ -316,7 +316,7 @@ class DebugCommandTest extends TestCase
     {
         $cache = new ArrayAdapter();
         $checkpointTime = new \DateTimeImmutable('2024-01-15 10:00:00 UTC');
-        $cache->get('scheduler_checkpoint_schedule_name', static fn (ItemInterface $item) => [$checkpointTime, 0, $checkpointTime]);
+        $cache->get('scheduler_checkpoint_schedule_name', static fn (ItemInterface $item): array => [$checkpointTime, 0, $checkpointTime]);
 
         $schedule = (new Schedule())->stateful($cache);
         $schedule->add(RecurringMessage::every('1 hour', new \stdClass()));

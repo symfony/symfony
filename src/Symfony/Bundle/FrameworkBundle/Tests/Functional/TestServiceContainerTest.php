@@ -195,7 +195,7 @@ class TestServiceContainerTest extends AbstractWebTestCase
         $container->get('services_resetter')->reset();
         $service->record('baz');
 
-        $this->assertSame([['foo'], ['bar']], array_map(static fn (TestStateService $kept) => $kept->getRecords(), $container->getKeptState('test_state.kept')));
+        $this->assertSame([['foo'], ['bar']], array_map(static fn (TestStateService $kept): array => $kept->getRecords(), $container->getKeptState('test_state.kept')));
         $this->assertSame(['baz'], $service->getRecords());
     }
 
@@ -212,7 +212,7 @@ class TestServiceContainerTest extends AbstractWebTestCase
         $container->get('test_state.kept_but_unused')->record('foo');
         $container->get('services_resetter')->reset();
 
-        $this->assertSame([['foo']], array_map(static fn (TestStateService $kept) => $kept->getRecords(), $container->getKeptState('test_state.kept_but_unused')));
+        $this->assertSame([['foo']], array_map(static fn (TestStateService $kept): array => $kept->getRecords(), $container->getKeptState('test_state.kept_but_unused')));
     }
 
     public function testTheResetterStillListsTheCachePoolsWhenTheStateIsKept()
@@ -235,7 +235,7 @@ class TestServiceContainerTest extends AbstractWebTestCase
         $client->request('GET', '/test_state/baz');
 
         $container = $client->getContainer();
-        $this->assertSame([['foo'], ['bar']], array_map(static fn (TestStateService $kept) => $kept->getRecords(), $container->getKeptState('test_state.kept')));
+        $this->assertSame([['foo'], ['bar']], array_map(static fn (TestStateService $kept): array => $kept->getRecords(), $container->getKeptState('test_state.kept')));
         $this->assertSame(['baz'], $container->get('test_state.kept')->getRecords());
     }
 
@@ -247,7 +247,7 @@ class TestServiceContainerTest extends AbstractWebTestCase
         $client->request('GET', '/test_state/bar');
 
         $container = $client->getContainer();
-        $this->assertSame([['foo']], array_map(static fn (TestStateService $kept) => $kept->getRecords(), $container->getKeptState('test_state.kept')));
+        $this->assertSame([['foo']], array_map(static fn (TestStateService $kept): array => $kept->getRecords(), $container->getKeptState('test_state.kept')));
         $this->assertSame(['bar'], $container->get('test_state.kept')->getRecords());
     }
 
@@ -268,7 +268,7 @@ class TestServiceContainerTest extends AbstractWebTestCase
         $container = $client->getContainer();
         $services = [...$container->getKeptState('test_state.kept'), $container->get('test_state.kept')];
 
-        $this->assertSame(['foo', 'between', 'bar'], array_merge(...array_map(static fn (TestStateService $service) => $service->getRecords(), $services)));
+        $this->assertSame(['foo', 'between', 'bar'], array_merge(...array_map(static fn (TestStateService $service): array => $service->getRecords(), $services)));
     }
 
     public function testServicesTaggedWithAMethodAreCalledWhenTheKernelIsShutDown()

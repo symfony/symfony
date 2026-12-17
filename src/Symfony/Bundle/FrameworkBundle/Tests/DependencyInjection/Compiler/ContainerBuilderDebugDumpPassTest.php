@@ -140,7 +140,7 @@ class ContainerBuilderDebugDumpPassTest extends TestCase
     {
         $container = $this->createContainer();
         $container->registerForAutoconfiguration(\Countable::class)
-            ->addTag('app.countable', [static fn (string $class) => ['class' => $class]])
+            ->addTag('app.countable', [static fn (string $class): array => ['class' => $class]])
             ->addTag('app.%sized%')
             ->addMethodCall('setFoo', [new Reference('foo')])
             ->setBindings(['$bar' => 'bar']);

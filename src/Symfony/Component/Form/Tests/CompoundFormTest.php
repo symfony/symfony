@@ -1036,7 +1036,7 @@ class CompoundFormTest extends TestCase
         $this->form->add($field1);
         $this->form->add($field2);
 
-        $assertChildViewsEqual = fn (array $childViews) => function (FormView $view) use ($childViews) {
+        $assertChildViewsEqual = fn (array $childViews): \Closure => function (FormView $view) use ($childViews) {
             $this->assertSame($childViews, $view->children);
         };
 

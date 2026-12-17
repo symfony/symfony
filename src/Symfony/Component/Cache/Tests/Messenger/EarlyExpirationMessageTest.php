@@ -107,7 +107,7 @@ class EarlyExpirationMessageTest extends TestCase
 
         $reverseContainer = new ReverseContainer($container, new ServiceLocator([]));
 
-        $msg = EarlyExpirationMessage::create($reverseContainer, static fn () => 123, $item, $pool);
+        $msg = EarlyExpirationMessage::create($reverseContainer, static fn (): int => 123, $item, $pool);
 
         $this->assertNull($msg);
     }

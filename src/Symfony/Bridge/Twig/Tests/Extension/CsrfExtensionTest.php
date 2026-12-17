@@ -70,7 +70,7 @@ class CsrfExtensionTest extends TestCase
         $twig = new Environment(new ArrayLoader(['template' => $template]), ['strict_variables' => true, 'charset' => $charset]);
         $twig->addExtension(new CsrfExtension());
         $twig->addRuntimeLoader(new FactoryRuntimeLoader([
-            CsrfRuntime::class => static fn () => new CsrfRuntime($tokenManager, $csrfFieldAttr),
+            CsrfRuntime::class => static fn (): CsrfRuntime => new CsrfRuntime($tokenManager, $csrfFieldAttr),
         ]));
 
         return $twig->render('template', $context);

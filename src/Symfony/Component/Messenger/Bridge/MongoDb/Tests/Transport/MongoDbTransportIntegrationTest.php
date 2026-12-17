@@ -241,7 +241,7 @@ class MongoDbTransportIntegrationTest extends TestCase
     {
         $session = $this->client->startSession();
 
-        $inserts = $this->countInserts(fn () => $this->transport->sendBatch([
+        $inserts = $this->countInserts(fn (): array => $this->transport->sendBatch([
             new Envelope(new DummyMessage('a')),
             new Envelope(new DummyMessage('b'), [new MongoDbSessionStamp($session)]),
             new Envelope(new DummyMessage('c'), [new MongoDbSessionStamp($session)]),

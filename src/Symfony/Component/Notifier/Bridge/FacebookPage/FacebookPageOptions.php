@@ -48,6 +48,6 @@ final class FacebookPageOptions implements MessageOptionsInterface
     {
         return array_filter([
             'link' => $this->link,
-        ], static fn ($value) => null !== $value && '' !== $value);
+        ], static fn ($value): bool => null !== $value && '' !== $value);
     }
 }

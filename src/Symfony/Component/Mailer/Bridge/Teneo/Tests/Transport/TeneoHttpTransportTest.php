@@ -337,7 +337,7 @@ class TeneoHttpTransportTest extends TestCase
 
     public function testMetadataOfMoreThanTheLimitIsRejectedBeforeSending()
     {
-        $client = new MockHttpClient(fn () => $this->createResponse());
+        $client = new MockHttpClient(fn (): ResponseInterface => $this->createResponse());
         $transport = new TeneoHttpTransport(self::LOGIN, 'PASSWORD', $client);
         $email = $this->createEmail();
         // {"key":""} is 10 bytes
@@ -377,7 +377,7 @@ class TeneoHttpTransportTest extends TestCase
 
     public function testTheSameEmailCanBeSentTwice()
     {
-        $transport = new TeneoHttpTransport(self::LOGIN, 'PASSWORD', new MockHttpClient(fn () => $this->createResponse()));
+        $transport = new TeneoHttpTransport(self::LOGIN, 'PASSWORD', new MockHttpClient(fn (): ResponseInterface => $this->createResponse()));
         $email = $this->createEmail();
         $email->getHeaders()->add(new TagHeader('order'));
         $email->getHeaders()->add(new TagHeader('shipping'));

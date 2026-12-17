@@ -177,7 +177,7 @@ class Connection implements ResetInterface
     {
         $parameters = $this->getInsertParameters(\DateTimeImmutable::createFromTimestamp(microtime(true)), $body, $headers, $delay);
 
-        return $this->executeInsert(fn () => $this->insert($this->getInsertSql(1), $parameters, self::INSERT_TYPES));
+        return $this->executeInsert(fn (): string => $this->insert($this->getInsertSql(1), $parameters, self::INSERT_TYPES));
     }
 
     /**
@@ -197,7 +197,7 @@ class Connection implements ResetInterface
         if (!$platform instanceof AbstractMySQLPlatform && !$platform instanceof PostgreSQLPlatform && !$platform instanceof SQLitePlatform && !$platform instanceof SQLServerPlatform) {
             $sql = $this->getInsertSql(1);
 
-            return $this->executeInsert(fn () => array_map(fn (array $message) => $this->insert($sql, $this->getInsertParameters($now, ...$message), self::INSERT_TYPES), $messages));
+            return $this->executeInsert(fn (): array => array_map(fn (array $message): string => $this->insert($sql, $this->getInsertParameters($now, ...$message), self::INSERT_TYPES), $messages));
         }
 
         $batches = [];

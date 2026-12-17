@@ -55,7 +55,7 @@ class AutowireRequiredPropertiesPassTest extends TestCase
 
         $this->assertArrayHasKey('foo', $properties);
         $this->assertInstanceOf(TypedReference::class, $properties['foo']);
-        $attributes = array_values(array_filter($properties['foo']->getAttributes(), static fn ($attribute) => $attribute instanceof Target));
+        $attributes = array_values(array_filter($properties['foo']->getAttributes(), static fn ($attribute): bool => $attribute instanceof Target));
         $this->assertCount(1, $attributes);
         $this->assertSame('foo.target', $attributes[0]->name);
     }

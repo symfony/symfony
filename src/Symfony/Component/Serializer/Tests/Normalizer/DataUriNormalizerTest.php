@@ -305,7 +305,7 @@ class DataUriNormalizerTest extends TestCase
         } catch (PartialDenormalizationException $e) {
             $this->assertNull($e->getData()->file);
             $this->assertSame([], $e->getData()->files);
-            $this->assertSame(['file', 'files[0]'], array_map(static fn (NotNormalizableValueException $error) => $error->getPath(), $e->getNotNormalizableValueErrors()));
+            $this->assertSame(['file', 'files[0]'], array_map(static fn (NotNormalizableValueException $error): ?string => $error->getPath(), $e->getNotNormalizableValueErrors()));
         }
     }
 

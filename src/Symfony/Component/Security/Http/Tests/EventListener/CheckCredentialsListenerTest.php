@@ -52,7 +52,7 @@ class CheckCredentialsListenerTest extends TestCase
         }
 
         $credentials = new PasswordCredentials($password);
-        (new CheckCredentialsListener($hasherFactory))->checkPassport($this->createEvent(new Passport(new UserBadge('wouter', fn () => $this->user), $credentials)));
+        (new CheckCredentialsListener($hasherFactory))->checkPassport($this->createEvent(new Passport(new UserBadge('wouter', fn (): InMemoryUser => $this->user), $credentials)));
 
         if ($result) {
             $this->assertTrue($credentials->isResolved());
@@ -76,7 +76,7 @@ class CheckCredentialsListenerTest extends TestCase
         ]);
 
         $user = new InMemoryUser('wouter', null);
-        $event = $this->createEvent(new Passport(new UserBadge('wouter', static fn () => $user), new PasswordCredentials('ThePa$$word')));
+        $event = $this->createEvent(new Passport(new UserBadge('wouter', static fn (): InMemoryUser => $user), new PasswordCredentials('ThePa$$word')));
 
         $this->expectException(BadCredentialsException::class);
         $this->expectExceptionMessage('The presented password is invalid.');
@@ -88,7 +88,7 @@ class CheckCredentialsListenerTest extends TestCase
     public function testUserWithoutPasswordAndUnhashablePassword(array $hashers, string $password)
     {
         $user = new InMemoryUser('wouter', null);
-        $event = $this->createEvent(new Passport(new UserBadge('wouter', static fn () => $user), new PasswordCredentials($password)));
+        $event = $this->createEvent(new Passport(new UserBadge('wouter', static fn (): InMemoryUser => $user), new PasswordCredentials($password)));
 
         $this->expectException(BadCredentialsException::class);
         $this->expectExceptionMessage('The presented password is invalid.');
@@ -107,7 +107,7 @@ class CheckCredentialsListenerTest extends TestCase
         $hasherFactory = $this->createMock(PasswordHasherFactory::class);
         $hasherFactory->expects($this->never())->method('getPasswordHasher');
 
-        $event = $this->createEvent(new Passport(new UserBadge('wouter', fn () => $this->user), new PasswordCredentials('')));
+        $event = $this->createEvent(new Passport(new UserBadge('wouter', fn (): InMemoryUser => $this->user), new PasswordCredentials('')));
 
         $this->expectException(BadCredentialsException::class);
         $this->expectExceptionMessage('The presented password cannot be empty.');
@@ -125,8 +125,8 @@ class CheckCredentialsListenerTest extends TestCase
             $this->expectException(BadCredentialsException::class);
         }
 
-        $credentials = new CustomCredentials(static fn () => $result, ['password' => 'foo']);
-        (new CheckCredentialsListener($hasherFactory))->checkPassport($this->createEvent(new Passport(new UserBadge('wouter', fn () => $this->user), $credentials)));
+        $credentials = new CustomCredentials(static fn (): bool => $result, ['password' => 'foo']);
+        (new CheckCredentialsListener($hasherFactory))->checkPassport($this->createEvent(new Passport(new UserBadge('wouter', fn (): InMemoryUser => $this->user), $credentials)));
 
         if ($result) {
             $this->assertTrue($credentials->isResolved());
@@ -144,7 +144,7 @@ class CheckCredentialsListenerTest extends TestCase
         $hasherFactory = $this->createMock(PasswordHasherFactory::class);
         $hasherFactory->expects($this->never())->method('getPasswordHasher');
 
-        $event = $this->createEvent(new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user)));
+        $event = $this->createEvent(new SelfValidatingPassport(new UserBadge('wouter', fn (): InMemoryUser => $this->user)));
         (new CheckCredentialsListener($hasherFactory))->checkPassport($event);
     }
 
@@ -157,7 +157,7 @@ class CheckCredentialsListenerTest extends TestCase
             InMemoryUser::class => $hasher,
         ]);
 
-        $passport = new Passport(new UserBadge('wouter', fn () => $this->user), new PasswordCredentials('ThePa$$word'));
+        $passport = new Passport(new UserBadge('wouter', fn (): InMemoryUser => $this->user), new PasswordCredentials('ThePa$$word'));
         (new CheckCredentialsListener($hasherFactory))->checkPassport($this->createEvent($passport));
 
         $this->assertTrue($passport->hasBadge(PasswordUpgradeBadge::class));
@@ -175,7 +175,7 @@ class CheckCredentialsListenerTest extends TestCase
 
         $passport = $this->getMockBuilder(Passport::class)
             ->onlyMethods(['addBadge'])
-            ->setConstructorArgs([new UserBadge('wouter', fn () => $this->user), new PasswordCredentials('ThePa$$word'), [new PasswordUpgradeBadge('ThePa$$word')]])
+            ->setConstructorArgs([new UserBadge('wouter', fn (): InMemoryUser => $this->user), new PasswordCredentials('ThePa$$word'), [new PasswordUpgradeBadge('ThePa$$word')]])
             ->getMock();
 
         $passport->expects($this->never())->method('addBadge')->with($this->isInstanceOf(PasswordUpgradeBadge::class));
@@ -194,7 +194,7 @@ class CheckCredentialsListenerTest extends TestCase
 
         $passport = $this->getMockBuilder(Passport::class)
             ->onlyMethods(['addBadge'])
-            ->setConstructorArgs([new UserBadge('wouter', fn () => $this->user), new PasswordCredentials('ThePa$$word'), [new PasswordUpgradeBadge('ThePa$$word')]])
+            ->setConstructorArgs([new UserBadge('wouter', fn (): InMemoryUser => $this->user), new PasswordCredentials('ThePa$$word'), [new PasswordUpgradeBadge('ThePa$$word')]])
             ->getMock();
 
         $passport->expects($this->never())->method('addBadge')->with($this->isInstanceOf(PasswordUpgradeBadge::class));

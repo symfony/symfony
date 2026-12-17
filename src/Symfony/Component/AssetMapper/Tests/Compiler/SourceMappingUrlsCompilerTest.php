@@ -49,7 +49,7 @@ class SourceMappingUrlsCompilerTest extends TestCase
             publicPathWithoutDigest: '/assets/'.$sourceLogicalName,
         );
         $this->assertSame($expectedOutput, $compiler->compile($input, $asset, $assetMapper));
-        $assetDependencyLogicalPaths = array_map(static fn (MappedAsset $dependency) => $dependency->logicalPath, $asset->getDependencies());
+        $assetDependencyLogicalPaths = array_map(static fn (MappedAsset $dependency): string => $dependency->logicalPath, $asset->getDependencies());
         $this->assertSame($expectedDependencies, $assetDependencyLogicalPaths);
     }
 

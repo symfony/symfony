@@ -74,7 +74,7 @@ class DebugHandlersListenerTest extends TestCase
 
     public function testConfigure()
     {
-        $userHandler = static fn () => null;
+        $userHandler = static fn (): null => null;
         $listener = new DebugHandlersListener($userHandler);
         $eHandler = new ErrorHandler();
 
@@ -164,7 +164,7 @@ class DebugHandlersListenerTest extends TestCase
         $request = Request::create('/');
         $requestRef = \WeakReference::create($request);
         $eHandler = new ErrorHandler();
-        $previous = static fn () => null;
+        $previous = static fn (): null => null;
         $eHandler->setExceptionHandler($previous);
         $getExceptionHandler = static function () use ($eHandler) {
             $handler = $eHandler->setExceptionHandler(null);
@@ -203,7 +203,7 @@ class DebugHandlersListenerTest extends TestCase
             restore_exception_handler();
         }
 
-        $userHandler = static fn () => null;
+        $userHandler = static fn (): null => null;
         $eHandler->setExceptionHandler($userHandler);
         $listener->reset();
 
@@ -303,7 +303,7 @@ class DebugHandlersListenerTest extends TestCase
 
     public function testConsoleEventIsHandledWhenWebModeClosureReturnsFalse()
     {
-        $listener = new DebugHandlersListener(null, static fn () => false);
+        $listener = new DebugHandlersListener(null, static fn (): bool => false);
 
         $eHandler = $this->configureWithErrorHandler($listener, $this->createConsoleEvent());
 

@@ -72,7 +72,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
             $request->setHeader('Accept-Encoding', 'gzip');
         }
 
-        $this->initializer = static fn (self $response) => null !== $response->options;
+        $this->initializer = static fn (self $response): bool => null !== $response->options;
 
         $info = &$this->info;
         $headers = &$this->headers;
@@ -478,7 +478,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
             }
 
             /** @var DeferredFuture $pushDeferred */
-            $id = $cancellation->subscribe(static fn ($e) => $pushDeferred->isComplete() || $pushDeferred->error($e));
+            $id = $cancellation->subscribe(static fn ($e): bool => $pushDeferred->isComplete() || $pushDeferred->error($e));
 
             try {
                 /** @var Future $pushedResponse */

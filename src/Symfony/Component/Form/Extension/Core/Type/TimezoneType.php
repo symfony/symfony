@@ -52,14 +52,14 @@ class TimezoneType extends AbstractType
                     $choiceTranslationLocale = $options['choice_translation_locale'] ?? \Locale::getDefault();
 
                     return ChoiceList::loader($this, self::resolveIdentifiers(
-                        new IntlCallbackChoiceLoader(static fn () => self::getIntlTimezones($input, $choiceTranslationLocale)),
-                        static fn () => self::getIntlIdentifierAliases($input, $choiceTranslationLocale),
+                        new IntlCallbackChoiceLoader(static fn (): array => self::getIntlTimezones($input, $choiceTranslationLocale)),
+                        static fn (): array => self::getIntlIdentifierAliases($input, $choiceTranslationLocale),
                     ), [$input, $choiceTranslationLocale]);
                 }
 
                 return ChoiceList::loader($this, self::resolveIdentifiers(
-                    new CallbackChoiceLoader(static fn () => self::getPhpTimezones($input)),
-                    static fn () => self::getPhpIdentifierAliases($input),
+                    new CallbackChoiceLoader(static fn (): array => self::getPhpTimezones($input)),
+                    static fn (): array => self::getPhpIdentifierAliases($input),
                 ), $input);
             },
             'choice_translation_domain' => false,

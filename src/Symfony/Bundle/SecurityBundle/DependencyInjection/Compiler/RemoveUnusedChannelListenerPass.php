@@ -53,7 +53,7 @@ final class RemoveUnusedChannelListenerPass implements CompilerPassInterface
             $listeners = $container->getDefinition($contextId)->getArgument(0);
 
             if ($listeners instanceof IteratorArgument) {
-                $listeners->setValues(array_values(array_filter($listeners->getValues(), static fn ($listener) => 'security.channel_listener' !== (string) $listener)));
+                $listeners->setValues(array_values(array_filter($listeners->getValues(), static fn ($listener): bool => 'security.channel_listener' !== (string) $listener)));
             }
         }
     }

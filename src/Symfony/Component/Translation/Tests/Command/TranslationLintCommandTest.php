@@ -61,7 +61,7 @@ final class TranslationLintCommandTest extends TestCase
 
         $this->assertSame(1, $tester->execute(['--format' => 'json'], ['decorated' => true]));
         $catalogues = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
-        $this->assertSame([['en', 'messages', false], ['fr', 'messages', false], ['fr', 'admin', true]], array_map(static fn (array $catalogue) => [$catalogue['locale'], $catalogue['domain'], $catalogue['valid']], $catalogues));
+        $this->assertSame([['en', 'messages', false], ['fr', 'messages', false], ['fr', 'admin', true]], array_map(static fn (array $catalogue): array => [$catalogue['locale'], $catalogue['domain'], $catalogue['valid']], $catalogues));
         $this->assertSame(['hello<error>name</error>'], array_column($catalogues[0]['messages'], 'id'));
         $this->assertStringContainsString('Invalid message format', $catalogues[0]['messages'][0]['message']);
         $this->assertSame(['hello'], array_column($catalogues[1]['messages'], 'id'));

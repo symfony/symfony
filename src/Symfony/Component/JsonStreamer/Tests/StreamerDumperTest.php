@@ -52,7 +52,7 @@ class StreamerDumperTest extends TestCase
         $path = $this->cacheDir.'/streamer.php';
 
         $dumper = new StreamerDumper($this->createStub(PropertyMetadataLoaderInterface::class), $this->cacheDir, new ConfigCacheFactory(true));
-        $dumper->dump(Type::int(), $path, static fn () => 'CONTENT');
+        $dumper->dump(Type::int(), $path, static fn (): string => 'CONTENT');
 
         $this->assertFileExists($path);
         $this->assertFileExists($path.'.meta');
@@ -66,7 +66,7 @@ class StreamerDumperTest extends TestCase
         $path = $this->cacheDir.'/streamer.php';
 
         $dumper = new StreamerDumper($this->createStub(PropertyMetadataLoaderInterface::class), $this->cacheDir);
-        $dumper->dump(Type::int(), $path, static fn () => 'CONTENT');
+        $dumper->dump(Type::int(), $path, static fn (): string => 'CONTENT');
 
         $this->assertFileExists($path);
         $this->assertStringEqualsFile($path, 'CONTENT');
@@ -100,7 +100,7 @@ class StreamerDumperTest extends TestCase
         $path = $this->cacheDir.'/streamer.php';
 
         $dumper = new StreamerDumper(new PropertyMetadataLoader(TypeResolver::create()), $this->cacheDir, new ConfigCacheFactory(true));
-        $dumper->dump($type, $path, static fn () => 'CONTENT');
+        $dumper->dump($type, $path, static fn (): string => 'CONTENT');
 
         $resources = json_decode(file_get_contents($path.'.meta.json'), true)['resources'];
         $classNames = array_column($resources, 'className');
@@ -161,7 +161,7 @@ class StreamerDumperTest extends TestCase
 
         $propertyMetadataLoader = new GenericTypePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new TypeContextFactory(new StringTypeResolver()));
         $dumper = new StreamerDumper($propertyMetadataLoader, $this->cacheDir, new ConfigCacheFactory(true));
-        $dumper->dump(Type::collection(Type::object(\ArrayObject::class), Type::object(ClassicDummy::class), Type::int()), $path, static fn () => 'CONTENT');
+        $dumper->dump(Type::collection(Type::object(\ArrayObject::class), Type::object(ClassicDummy::class), Type::int()), $path, static fn (): string => 'CONTENT');
 
         $resources = json_decode(file_get_contents($path.'.meta.json'), true)['resources'];
 

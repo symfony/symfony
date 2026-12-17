@@ -193,7 +193,7 @@ class FormPassTest extends TestCase
 
         $container->compile();
 
-        $optionClosure = static fn (?string $property, array $keys) => (new Definition(\Closure::class, [PaletteData::class, $property, $keys]))
+        $optionClosure = static fn (?string $property, array $keys): Definition => (new Definition(\Closure::class, [PaletteData::class, $property, $keys]))
             ->setFactory([DataClassType::class, 'getOptionClosure']);
 
         $this->assertEquals([

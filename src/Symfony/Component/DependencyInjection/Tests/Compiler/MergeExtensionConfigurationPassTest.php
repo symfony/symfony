@@ -142,7 +142,7 @@ class MergeExtensionConfigurationPassTest extends TestCase
         $extension = $this->createStub(ExtensionInterface::class);
         $extension->method('getAlias')->willReturn('closure_argument');
         $extension->method('load')->willReturnCallback(static function (array $configs, ContainerBuilder $container) {
-            $container->register('closure_argument', \stdClass::class)->setArguments([static fn () => null]);
+            $container->register('closure_argument', \stdClass::class)->setArguments([static fn (): null => null]);
         });
 
         $container = new ContainerBuilder();
@@ -716,7 +716,7 @@ final class AliasingConfiguration implements ConfigurationInterface
                 ->variableNode('target')->attribute('alias_of', 'target')->treatFalseLike(['enabled' => false])->end()
                 ->variableNode('items')->attribute('alias_of', 'target')->end()
                 ->variableNode('under_scored')->attribute('alias_of', 'target')->end()
-                ->variableNode('shorthand')->attribute('alias_of', 'target')->beforeNormalization()->ifString()->then(static fn ($v) => ['value' => $v])->end()->end()
+                ->variableNode('shorthand')->attribute('alias_of', 'target')->beforeNormalization()->ifString()->then(static fn ($v): array => ['value' => $v])->end()->end()
                 ->variableNode('legacy')->attribute('alias_of', 'target')->setDeprecated('symfony/test', '1.0', 'The "%path%" configuration is deprecated, use "target" instead.')->end()
                 ->variableNode('notifier')->attribute('alias_of', 'notifier')->end()
                 ->variableNode('foo')->attribute('alias_of', 'foo')->end()

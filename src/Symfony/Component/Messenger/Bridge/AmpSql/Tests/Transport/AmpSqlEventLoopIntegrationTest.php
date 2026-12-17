@@ -51,12 +51,12 @@ final class AmpSqlEventLoopIntegrationTest extends TestCase
         $connector = new SqliteConnector(new ProcessContextFactory(childConnectTimeout: 30));
         $transportPool = new SqliteConnectionPool($config, 1, connector: $connector, transactionIsolation: SqliteTransactionMode::Immediate);
         $lockerPool = new SqliteConnectionPool($config, 1, connector: $connector, transactionIsolation: SqliteTransactionMode::Immediate);
-        $transport = new AmpSqlTransport(new Connection(static fn () => $transportPool, new SqliteBackend()), new PhpSerializer());
+        $transport = new AmpSqlTransport(new Connection(static fn (): SqliteConnectionPool => $transportPool, new SqliteBackend()), new PhpSerializer());
 
         try {
             $transport->setup();
             $transaction = $lockerPool->beginTransaction();
-            $future = async(static fn () => $transport->send(new Envelope(new DummyMessage('cooperative'))));
+            $future = async(static fn (): Envelope => $transport->send(new Envelope(new DummyMessage('cooperative'))));
             $timerRan = false;
             $timer = async(static function () use (&$timerRan) {
                 delay(0.02);

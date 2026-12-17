@@ -177,7 +177,7 @@ class AssetMapperBundle extends AbstractBundle
                             ->prototype('scalar')->end()
                             ->performNoDeepMerging()
                             ->validate()
-                                ->ifTrue(static fn ($v) => array_diff($v, ['brotli', 'zstandard', 'gzip']))
+                                ->ifTrue(static fn ($v): array => array_diff($v, ['brotli', 'zstandard', 'gzip']))
                                 ->thenInvalid('Unsupported format: "brotli", "zstandard" and "gzip" are supported.')
                             ->end()
                         ->end()

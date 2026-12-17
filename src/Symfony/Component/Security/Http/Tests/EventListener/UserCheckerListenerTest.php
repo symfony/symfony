@@ -56,7 +56,7 @@ class UserCheckerListenerTest extends TestCase
     {
         $this->userChecker->expects($this->never())->method('checkPreAuth');
 
-        $this->listener->preCheckCredentials($this->createCheckPassportEvent(new SelfValidatingPassport(new UserBadge('test', fn () => $this->user), [new PreAuthenticatedUserBadge()])));
+        $this->listener->preCheckCredentials($this->createCheckPassportEvent(new SelfValidatingPassport(new UserBadge('test', fn (): InMemoryUser => $this->user), [new PreAuthenticatedUserBadge()])));
     }
 
     public function testPreAuthFailureHashesThePresentedPassword()
@@ -69,7 +69,7 @@ class UserCheckerListenerTest extends TestCase
         $listener = new UserCheckerListener($this->userChecker, new PasswordHasherFactory([InMemoryUser::class => $hasher]));
 
         try {
-            $listener->preCheckCredentials($this->createCheckPassportEvent(new Passport(new UserBadge('test', fn () => $this->user), new PasswordCredentials('ThePa$$word'))));
+            $listener->preCheckCredentials($this->createCheckPassportEvent(new Passport(new UserBadge('test', fn (): InMemoryUser => $this->user), new PasswordCredentials('ThePa$$word'))));
             $this->fail('An exception should have been thrown.');
         } catch (DisabledException $e) {
             $this->assertSame($exception, $e);
@@ -87,20 +87,20 @@ class UserCheckerListenerTest extends TestCase
 
         $this->expectException(DisabledException::class);
 
-        $listener->preCheckCredentials($this->createCheckPassportEvent($createPassport(new UserBadge('test', fn () => $this->user))));
+        $listener->preCheckCredentials($this->createCheckPassportEvent($createPassport(new UserBadge('test', fn (): InMemoryUser => $this->user))));
     }
 
     public static function providePassportsWithoutPasswordToHash(): iterable
     {
-        yield 'no password credentials' => [static fn (UserBadge $userBadge) => new SelfValidatingPassport($userBadge)];
-        yield 'empty password' => [static fn (UserBadge $userBadge) => new Passport($userBadge, new PasswordCredentials(''))];
+        yield 'no password credentials' => [static fn (UserBadge $userBadge): SelfValidatingPassport => new SelfValidatingPassport($userBadge)];
+        yield 'empty password' => [static fn (UserBadge $userBadge): Passport => new Passport($userBadge, new PasswordCredentials(''))];
         yield 'resolved password' => [static function (UserBadge $userBadge) {
             $credentials = new PasswordCredentials('ThePa$$word');
             $credentials->markResolved();
 
             return new Passport($userBadge, $credentials);
         }];
-        yield 'ldap' => [static fn (UserBadge $userBadge) => (new Passport($userBadge, new PasswordCredentials('ThePa$$word')))->addBadge(new class implements BadgeInterface {
+        yield 'ldap' => [static fn (UserBadge $userBadge): Passport => (new Passport($userBadge, new PasswordCredentials('ThePa$$word')))->addBadge(new class implements BadgeInterface {
             public function isResolved(): bool
             {
                 return false;
@@ -116,7 +116,7 @@ class UserCheckerListenerTest extends TestCase
         $listener = new UserCheckerListener($this->userChecker, $hasherFactory);
 
         try {
-            $listener->preCheckCredentials($this->createCheckPassportEvent(new Passport(new UserBadge('test', fn () => $this->user), new PasswordCredentials($password))));
+            $listener->preCheckCredentials($this->createCheckPassportEvent(new Passport(new UserBadge('test', fn (): InMemoryUser => $this->user), new PasswordCredentials($password))));
             $this->fail('An exception should have been thrown.');
         } catch (DisabledException $e) {
             $this->assertSame($exception, $e);
@@ -138,7 +138,7 @@ class UserCheckerListenerTest extends TestCase
         $hasher->expects($this->once())->method('hash')->with('ThePa$$word');
         $listener = new UserCheckerListener($this->userChecker, new PasswordHasherFactory([InMemoryUser::class => $hasher]), true);
 
-        $passport = new Passport(new UserBadge('test', fn () => $this->user), new PasswordCredentials('ThePa$$word'));
+        $passport = new Passport(new UserBadge('test', fn (): InMemoryUser => $this->user), new PasswordCredentials('ThePa$$word'));
         $passport->addBadge($this->createStub(BadgeInterface::class), LdapBadge::class);
 
         $this->expectException(DisabledException::class);
@@ -154,7 +154,7 @@ class UserCheckerListenerTest extends TestCase
         $hasher->expects($this->never())->method('hash');
         $listener = new UserCheckerListener($this->userChecker, new PasswordHasherFactory([InMemoryUser::class => $hasher]));
 
-        $listener->preCheckCredentials($this->createCheckPassportEvent(new Passport(new UserBadge('test', fn () => $this->user), new PasswordCredentials('ThePa$$word'))));
+        $listener->preCheckCredentials($this->createCheckPassportEvent(new Passport(new UserBadge('test', fn (): InMemoryUser => $this->user), new PasswordCredentials('ThePa$$word'))));
     }
 
     public function testPostAuthValidCredentials()
@@ -174,7 +174,7 @@ class UserCheckerListenerTest extends TestCase
 
     private function createCheckPassportEvent($passport = null)
     {
-        $passport ??= new SelfValidatingPassport(new UserBadge('test', fn () => $this->user));
+        $passport ??= new SelfValidatingPassport(new UserBadge('test', fn (): InMemoryUser => $this->user));
 
         return new CheckPassportEvent(new DummyAuthenticator(), $passport);
     }

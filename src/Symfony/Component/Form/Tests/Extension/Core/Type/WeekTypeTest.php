@@ -317,7 +317,7 @@ class WeekTypeTest extends BaseTypeTestCase
 
     public static function provideEmptyData(): array
     {
-        $lazyEmptyData = static fn (FormInterface $form) => [
+        $lazyEmptyData = static fn (FormInterface $form): array => [
             'year' => (string) $form->getConfig()->getOption('years')[0],
             'week' => '1',
         ];

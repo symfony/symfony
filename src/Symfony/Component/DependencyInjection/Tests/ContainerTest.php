@@ -447,7 +447,7 @@ class ContainerTest extends TestCase
     {
         $service = new ShutdownAwareService();
         $resetter = new ServicesResetter(new \ArrayIterator(['service' => $service]), ['service' => [['reset', false, 'flag']]]);
-        $lazyResetter = (new \ReflectionClass(ServicesResetter::class))->newLazyProxy(static fn () => $resetter);
+        $lazyResetter = (new \ReflectionClass(ServicesResetter::class))->newLazyProxy(static fn (): ServicesResetter => $resetter);
         $container = new Container();
         $container->set('services_resetter', $lazyResetter);
 

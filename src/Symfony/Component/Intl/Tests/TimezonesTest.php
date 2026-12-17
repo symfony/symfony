@@ -915,7 +915,7 @@ class TimezonesTest extends ResourceBundleTestCase
 
     public static function provideTimezones(): iterable
     {
-        return array_map(static fn ($timezone) => [$timezone], self::ZONES);
+        return array_map(static fn ($timezone): array => [$timezone], self::ZONES);
     }
 
     #[DataProvider('provideCountries')]

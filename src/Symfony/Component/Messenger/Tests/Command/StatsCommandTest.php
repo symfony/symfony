@@ -45,7 +45,7 @@ class StatsCommandTest extends TestCase
             });
         $serviceLocator
             ->method('has')
-            ->willReturnCallback(static fn (string $transportName) => \in_array($transportName, ['message_countable', 'simple', 'another_message_countable'], true))
+            ->willReturnCallback(static fn (string $transportName): bool => \in_array($transportName, ['message_countable', 'simple', 'another_message_countable'], true))
         ;
 
         $this->command = new StatsCommand($serviceLocator, [
@@ -230,7 +230,7 @@ class StatsCommandTest extends TestCase
     {
         $serviceLocator = $this->createStub(ServiceLocator::class);
         $serviceLocator->method('get')->willReturn($this->createStub(TransportInterface::class));
-        $serviceLocator->method('has')->willReturnCallback(static fn (string $transportName) => 'uncountable<info>' === $transportName);
+        $serviceLocator->method('has')->willReturnCallback(static fn (string $transportName): bool => 'uncountable<info>' === $transportName);
 
         $command = new StatsCommand($serviceLocator, ['missing<info>', 'uncountable<info>']);
         $tester = new CommandTester($command);

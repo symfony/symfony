@@ -515,7 +515,7 @@ bar';
     {
         $validator = $this->createStub(SchemaValidatorInterface::class);
         $validator->method('isSupported')->willReturn(true);
-        $validator->method('validate')->willReturnCallback(static fn ($data, $schema, $content) => str_contains($content, 'invalid') ? [['message' => 'Invalid', 'line' => 1]] : []);
+        $validator->method('validate')->willReturnCallback(static fn ($data, $schema, $content): array => str_contains($content, 'invalid') ? [['message' => 'Invalid', 'line' => 1]] : []);
 
         $valid = $this->createFile('foo: valid');
         $invalid = $this->createFile('foo: invalid');
@@ -719,7 +719,7 @@ bar';
         $tester = new CommandTester($application->find('lint:yaml'));
 
         // A throwing error handler, like the debug one of FrameworkBundle, turns any warning into an aborted run.
-        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+        set_error_handler(static fn (int $type, string $message): never => throw new \ErrorException($message, 0, $type));
 
         try {
             $ret = $tester->execute(['filename' => $filename], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);

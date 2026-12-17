@@ -148,7 +148,7 @@ class SecurityExtensionTest extends TestCase
                 return null;
             }
         };
-        (new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn () => null, [], new Request(), HttpKernelInterface::MAIN_REQUEST))->evaluate(new Expression('true'), $expressionLanguage);
+        (new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn (): null => null, [], new Request(), HttpKernelInterface::MAIN_REQUEST))->evaluate(new Expression('true'), $expressionLanguage);
 
         $this->assertSame([['attributes' => [IsGranted::class => ['subject']], 'variables' => $expressionLanguage->variables]], $container->getDefinition('security.is_granted_attribute_expression_language')->getTag('expression_language.compiled'));
         $this->assertSame([['attributes' => [IsCsrfTokenValid::class => ['id']], 'variables' => $expressionLanguage->variables]], $container->getDefinition('security.is_csrf_token_valid_attribute_expression_language')->getTag('expression_language.compiled'));
@@ -2088,7 +2088,7 @@ class SecurityExtensionTest extends TestCase
         $responseListeners = 0;
         foreach (['admin', 'main'] as $firewallName) {
             $listeners = $container->getDefinition('security.firewall.map.context.'.$firewallName)->getArgument(0)->getValues();
-            $contextListeners = array_values(array_filter(array_map('strval', $listeners), static fn ($id) => str_starts_with($id, 'security.context_listener.')));
+            $contextListeners = array_values(array_filter(array_map('strval', $listeners), static fn ($id): bool => str_starts_with($id, 'security.context_listener.')));
             $this->assertCount(1, $contextListeners);
 
             $contextListener = $container->getDefinition($contextListeners[0]);

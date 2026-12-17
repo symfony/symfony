@@ -44,7 +44,7 @@ class CssAssetUrlCompilerTest extends TestCase
         $compiler = new CssAssetUrlCompiler();
         $asset = new MappedAsset('styles.css', '/project/assets/styles.css', '/assets/styles.css');
         $this->assertSame($expectedOutput, $compiler->compile($input, $asset, $assetMapper));
-        $assetDependencyLogicalPaths = array_map(static fn (MappedAsset $dependency) => $dependency->logicalPath, $asset->getDependencies());
+        $assetDependencyLogicalPaths = array_map(static fn (MappedAsset $dependency): string => $dependency->logicalPath, $asset->getDependencies());
         $this->assertSame($expectedDependencies, $assetDependencyLogicalPaths);
     }
 

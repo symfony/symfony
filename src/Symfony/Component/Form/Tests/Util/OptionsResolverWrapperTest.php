@@ -20,8 +20,8 @@ class OptionsResolverWrapperTest extends TestCase
     {
         $resolver = new OptionsResolverWrapper();
         $resolver
-            ->setNormalizer('set_normalizer', static fn () => null)
-            ->addNormalizer('add_normalizer', static fn () => null)
+            ->setNormalizer('set_normalizer', static fn (): null => null)
+            ->addNormalizer('add_normalizer', static fn (): null => null)
             ->setAllowedValues('set_allowed_values', 'bar')
             ->addAllowedValues('add_allowed_values', 'bar')
             ->setAllowedTypes('set_allowed_types', 'string')

@@ -32,7 +32,7 @@ class TraceableArgumentResolverTest extends TestCase
 
         $resolver = new TraceableArgumentResolver($innerResolver, $stopwatch);
         $input = new ArrayInput([]);
-        $command = static fn () => 0;
+        $command = static fn (): int => 0;
 
         $arguments = $resolver->getArguments($input, $command);
 
@@ -54,7 +54,7 @@ class TraceableArgumentResolverTest extends TestCase
 
         $resolver = new TraceableArgumentResolver($innerResolver, $stopwatch);
         $input = new ArrayInput([]);
-        $command = static fn () => 0;
+        $command = static fn (): int => 0;
 
         try {
             $resolver->getArguments($input, $command);

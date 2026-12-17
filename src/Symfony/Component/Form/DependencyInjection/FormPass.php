@@ -278,7 +278,7 @@ class FormPass implements CompilerPassInterface
                 $options[$key] = (new Definition(\Closure::class, [$class, $property, $valueKeys]))
                     ->setFactory([DataClassType::class, 'getOptionClosure']);
             } elseif (!\is_scalar($value) && null !== $value && !$value instanceof \UnitEnum && !$value instanceof Reference) {
-                $name = $valueKeys[0].implode('', array_map(static fn ($k) => '['.$k.']', \array_slice($valueKeys, 1)));
+                $name = $valueKeys[0].implode('', array_map(static fn ($k): string => '['.$k.']', \array_slice($valueKeys, 1)));
 
                 throw new InvalidArgumentException(\sprintf('The "%s" option declared on %s contains a value of type "%s"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.', $name, $context, get_debug_type($value)));
             }

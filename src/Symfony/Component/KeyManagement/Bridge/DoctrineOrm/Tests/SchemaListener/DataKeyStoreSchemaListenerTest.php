@@ -97,7 +97,7 @@ class DataKeyStoreSchemaListenerTest extends TestCase
     public function testPostGenerateSchemaRespectsSchemaFilter()
     {
         $connection = self::connection();
-        $connection->getConfiguration()->setSchemaAssetsFilter(static fn (string $table) => 'key_management_data_keys' !== $table);
+        $connection->getConfiguration()->setSchemaAssetsFilter(static fn (string $table): bool => 'key_management_data_keys' !== $table);
 
         $event = $this->event($connection, new Schema());
 

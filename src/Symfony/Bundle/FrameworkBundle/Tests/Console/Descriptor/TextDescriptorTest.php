@@ -73,7 +73,7 @@ class TextDescriptorTest extends AbstractDescriptorTestCase
     {
         $output = str_replace(\PHP_EOL, "\n", $output);
 
-        return preg_replace_callback("/\e\[([0-9]+)X\e\[([0-9]+)C/", static fn ($m) => str_repeat(' ', $m[1]), $output);
+        return preg_replace_callback("/\e\[([0-9]+)X\e\[([0-9]+)C/", static fn ($m): string => str_repeat(' ', $m[1]), $output);
     }
 
     private static function getDescribeRouteWithControllerTestData(string $suffix): array

@@ -28,7 +28,7 @@ class StopWorkerOnMemoryLimitListener implements EventSubscriberInterface
         private ?LoggerInterface $logger = null,
         ?callable $memoryResolver = null,
     ) {
-        $memoryResolver ??= static fn () => memory_get_usage(true);
+        $memoryResolver ??= static fn (): int => memory_get_usage(true);
         $this->memoryResolver = $memoryResolver(...);
     }
 

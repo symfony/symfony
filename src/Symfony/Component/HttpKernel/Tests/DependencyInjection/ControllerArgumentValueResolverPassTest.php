@@ -109,7 +109,7 @@ class ControllerArgumentValueResolverPassTest extends TestCase
         $container->addCompilerPass(new ControllerArgumentValueResolverPass());
         $container->compile();
 
-        $arguments = $container->get('argument_resolver')->getArguments(Request::create('/?from=2026-01-15'), static fn (#[MapQueryParameter] \DateTimeImmutable $from) => $from);
+        $arguments = $container->get('argument_resolver')->getArguments(Request::create('/?from=2026-01-15'), static fn (#[MapQueryParameter] \DateTimeImmutable $from): \DateTimeImmutable => $from);
 
         $this->assertSame('2026-01-15', $arguments[0]->format('Y-m-d'));
     }
@@ -167,7 +167,7 @@ class ControllerArgumentValueResolverPassTest extends TestCase
         $request = Request::create('/');
         $request->attributes->set('foo', 2);
 
-        $arguments = $container->get('argument_resolver')->getArguments($request, static fn (#[ValueResolver(RequestAttributeValueResolver::class, disabled: true)] int $foo = 1) => $foo);
+        $arguments = $container->get('argument_resolver')->getArguments($request, static fn (#[ValueResolver(RequestAttributeValueResolver::class, disabled: true)] int $foo = 1): int => $foo);
 
         $this->assertSame([1], $arguments);
     }

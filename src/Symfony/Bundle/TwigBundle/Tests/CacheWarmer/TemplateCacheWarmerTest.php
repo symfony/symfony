@@ -50,7 +50,7 @@ class TemplateCacheWarmerTest extends TestCase
         $loader->addPath(__DIR__.'/../Fixtures/templates/CacheWarmer/bundle', '!Foo');
         $twig = new Environment($loader, ['cache' => $this->cacheDir]);
 
-        $warmer = new TemplateCacheWarmer(new ServiceLocator(['twig' => static fn () => $twig]), [
+        $warmer = new TemplateCacheWarmer(new ServiceLocator(['twig' => static fn (): Environment => $twig]), [
             '@Foo/invalid.html.twig',
             '@!Foo/invalid.html.twig',
             '@Foo/valid.html.twig',

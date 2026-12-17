@@ -94,7 +94,7 @@ class CacheAttributeListenerTest extends TestCase
     public function testCacheAttributeEventIsAppliedToPermanentRedirect(int $statusCode)
     {
         $request = new Request();
-        $request->attributes->set('_controller', #[Cache(public: true, maxage: 3600)] static fn () => new Response('', $statusCode));
+        $request->attributes->set('_controller', #[Cache(public: true, maxage: 3600)] static fn (): Response => new Response('', $statusCode));
 
         $response = $this->createKernel()->handle($request);
 
@@ -321,7 +321,7 @@ class CacheAttributeListenerTest extends TestCase
         $request->headers->add(['If-Modified-Since' => 'Fri, 23 Aug 2013 00:00:00 GMT']);
 
         $listener = new CacheAttributeListener();
-        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test) => new Response(), [$entity], $request, null);
+        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test): Response => new Response(), [$entity], $request, null);
 
         $listener->onKernelControllerArguments($controllerArgumentsEvent);
         $response = $controllerArgumentsEvent->getController()($entity);
@@ -341,7 +341,7 @@ class CacheAttributeListenerTest extends TestCase
         $request->attributes->set('date', new \DateTimeImmutable('Fri, 23 Aug 2013 00:00:00 GMT'));
 
         $listener = new CacheAttributeListener();
-        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test) => new Response(), [$entity], $request, null);
+        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test): Response => new Response(), [$entity], $request, null);
         $listener->onKernelControllerArguments($controllerArgumentsEvent);
 
         $controllerResponse = $controllerArgumentsEvent->getController()($entity);
@@ -368,7 +368,7 @@ class CacheAttributeListenerTest extends TestCase
         $request->headers->add(['If-None-Match' => \sprintf('"%s"', hash('sha256', $entity->getId()))]);
 
         $listener = new CacheAttributeListener();
-        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test) => new Response(), [$entity], $request, null);
+        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test): Response => new Response(), [$entity], $request, null);
 
         $listener->onKernelControllerArguments($controllerArgumentsEvent);
         $response = $controllerArgumentsEvent->getController()($entity);
@@ -388,7 +388,7 @@ class CacheAttributeListenerTest extends TestCase
         $request->attributes->set('id', '12345');
 
         $listener = new CacheAttributeListener();
-        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test) => new Response(), [$entity], $request, null);
+        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test): Response => new Response(), [$entity], $request, null);
         $listener->onKernelControllerArguments($controllerArgumentsEvent);
 
         $controllerResponse = $controllerArgumentsEvent->getController()($entity);
@@ -412,7 +412,7 @@ class CacheAttributeListenerTest extends TestCase
         $request->attributes->set('id', '12345');
 
         $listener = new CacheAttributeListener();
-        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test) => new Response(), [$entity], $request, null);
+        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test): Response => new Response(), [$entity], $request, null);
         $listener->onKernelControllerArguments($controllerArgumentsEvent);
 
         $controllerResponse = $controllerArgumentsEvent->getController()($entity);
@@ -683,8 +683,8 @@ class CacheAttributeListenerTest extends TestCase
         ];
 
         yield 'closure' => [
-            static fn (array $arguments, Request $request, ?object $controller) => $arguments['test']->getDate() <= new \DateTimeImmutable(),
-            static fn (array $arguments, Request $request, ?object $controller) => $arguments['test']->getDate() > new \DateTimeImmutable(),
+            static fn (array $arguments, Request $request, ?object $controller): bool => $arguments['test']->getDate() <= new \DateTimeImmutable(),
+            static fn (array $arguments, Request $request, ?object $controller): bool => $arguments['test']->getDate() > new \DateTimeImmutable(),
             true,
             true,
             false,
@@ -693,7 +693,7 @@ class CacheAttributeListenerTest extends TestCase
 
         yield 'closure accessing controller' => [
             static fn (array $arguments, Request $request, ?object $controller) => $controller->cache,
-            static fn (array $arguments, Request $request, ?object $controller) => !$controller->cache,
+            static fn (array $arguments, Request $request, ?object $controller): bool => !$controller->cache,
             true,
             true,
             false,
@@ -706,11 +706,11 @@ class CacheAttributeListenerTest extends TestCase
         $entity = new TestEntity();
 
         $request = $this->createRequest(
-            new Cache(smaxage: '1 days', public: true, if: static fn (array $arguments, Request $request) => 'foo'),
+            new Cache(smaxage: '1 days', public: true, if: static fn (array $arguments, Request $request): string => 'foo'),
         );
 
         $listener = new CacheAttributeListener();
-        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test) => new Response(), [$entity], $request, null);
+        $controllerArgumentsEvent = new ControllerArgumentsEvent($this->getKernel(), static fn (TestEntity $test): Response => new Response(), [$entity], $request, null);
 
         $this->expectException(\TypeError::class);
         $this->expectExceptionMessage(\sprintf('The value of the "$if" option of the "%s" attribute must evaluate to a boolean, "string" given.', Cache::class));
@@ -734,7 +734,7 @@ class CacheAttributeListenerTest extends TestCase
     public function testTargetedAttributeEventSetsTargetedCacheControl()
     {
         $request = new Request();
-        $request->attributes->set('_controller', #[Cache(maxage: 3600, public: false, noStore: true, target: 'CDN')] static fn () => new Response());
+        $request->attributes->set('_controller', #[Cache(maxage: 3600, public: false, noStore: true, target: 'CDN')] static fn (): Response => new Response());
 
         $response = $this->createKernel()->handle($request);
 
@@ -821,15 +821,15 @@ class CacheAttributeListenerTest extends TestCase
 
     public static function provideControllersWithAResponseNotStorableBySharedCaches(): iterable
     {
-        yield 'private' => [#[Cache(maxage: 3600, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
-        yield 'private and public target' => [#[Cache(maxage: 3600, public: true, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
-        yield 'no-store' => [#[Cache(maxage: 3600, target: 'CDN')] static fn () => new Response('', 200, ['Cache-Control' => 'no-store']), 'no-store, private'];
-        yield 'no-store and no-store false target' => [#[Cache(maxage: 3600, noStore: false, target: 'CDN')] static fn () => new Response('', 200, ['Cache-Control' => 'no-store']), 'no-store, private'];
-        yield 'target declared last' => [#[Cache(maxage: 60)] #[Cache(maxage: 3600, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'max-age=60, private'];
-        yield 'target declared first' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(maxage: 60)] static fn () => (new Response())->setPrivate(), 'max-age=60, private'];
-        yield 'same target twice' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(staleIfError: 60, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
-        yield 'target with if expression' => [#[Cache(maxage: 3600, target: 'CDN', if: 'true')] static fn () => (new Response())->setPrivate(), 'private'];
-        yield 'target and etag' => [#[Cache(etag: '"12345"')] #[Cache(maxage: 3600, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
+        yield 'private' => [#[Cache(maxage: 3600, target: 'CDN')] static fn (): Response => (new Response())->setPrivate(), 'private'];
+        yield 'private and public target' => [#[Cache(maxage: 3600, public: true, target: 'CDN')] static fn (): Response => (new Response())->setPrivate(), 'private'];
+        yield 'no-store' => [#[Cache(maxage: 3600, target: 'CDN')] static fn (): Response => new Response('', 200, ['Cache-Control' => 'no-store']), 'no-store, private'];
+        yield 'no-store and no-store false target' => [#[Cache(maxage: 3600, noStore: false, target: 'CDN')] static fn (): Response => new Response('', 200, ['Cache-Control' => 'no-store']), 'no-store, private'];
+        yield 'target declared last' => [#[Cache(maxage: 60)] #[Cache(maxage: 3600, target: 'CDN')] static fn (): Response => (new Response())->setPrivate(), 'max-age=60, private'];
+        yield 'target declared first' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(maxage: 60)] static fn (): Response => (new Response())->setPrivate(), 'max-age=60, private'];
+        yield 'same target twice' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(staleIfError: 60, target: 'CDN')] static fn (): Response => (new Response())->setPrivate(), 'private'];
+        yield 'target with if expression' => [#[Cache(maxage: 3600, target: 'CDN', if: 'true')] static fn (): Response => (new Response())->setPrivate(), 'private'];
+        yield 'target and etag' => [#[Cache(etag: '"12345"')] #[Cache(maxage: 3600, target: 'CDN')] static fn (): Response => (new Response())->setPrivate(), 'private'];
     }
 
     #[DataProvider('provideControllersWithTargetedCacheControl')]
@@ -846,9 +846,9 @@ class CacheAttributeListenerTest extends TestCase
 
     public static function provideControllersWithTargetedCacheControl(): iterable
     {
-        yield 'public false declared first' => [#[Cache(maxage: 60, public: false)] #[Cache(maxage: 3600, target: 'CDN')] static fn () => new Response(), 'max-age=60, private', 'max-age=3600'];
-        yield 'public false declared last' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(maxage: 60, public: false)] static fn () => new Response(), 'max-age=60, private', 'max-age=3600'];
-        yield 'no-store true' => [#[Cache(noStore: true)] #[Cache(maxage: 3600, target: 'CDN')] static fn () => new Response(), 'no-store, private', 'max-age=3600'];
+        yield 'public false declared first' => [#[Cache(maxage: 60, public: false)] #[Cache(maxage: 3600, target: 'CDN')] static fn (): Response => new Response(), 'max-age=60, private', 'max-age=3600'];
+        yield 'public false declared last' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(maxage: 60, public: false)] static fn (): Response => new Response(), 'max-age=60, private', 'max-age=3600'];
+        yield 'no-store true' => [#[Cache(noStore: true)] #[Cache(maxage: 3600, target: 'CDN')] static fn (): Response => new Response(), 'no-store, private', 'max-age=3600'];
         yield 'targeted field set by the controller' => [#[Cache(staleIfError: 60, target: 'CDN')] static function () {
             $response = (new Response())->setPrivate();
             $response->cacheControl('CDN')->setMaxAge(600);
@@ -861,7 +861,7 @@ class CacheAttributeListenerTest extends TestCase
     {
         $request = new Request();
         $request->headers->set('If-None-Match', '"'.hash('sha256', '12345').'"');
-        $request->attributes->set('_controller', #[Cache(maxage: 60, public: true, etag: '"12345"')] static fn () => new Response());
+        $request->attributes->set('_controller', #[Cache(maxage: 60, public: true, etag: '"12345"')] static fn (): Response => new Response());
 
         $response = $this->createKernel()->handle($request);
 
@@ -897,20 +897,20 @@ class CacheAttributeListenerTest extends TestCase
 
     public static function provideControllersWithPrivateResponse(): iterable
     {
-        yield 'private response' => [#[Cache(smaxage: 60)] static fn () => (new Response())->setPrivate()];
-        yield 'public false' => [#[Cache(smaxage: 60, public: false)] static fn () => new Response()];
-        yield 'public false first' => [#[Cache(public: false)] #[Cache(smaxage: 60)] static fn () => new Response()];
-        yield 'public false last' => [#[Cache(smaxage: 60)] #[Cache(public: false)] static fn () => new Response()];
+        yield 'private response' => [#[Cache(smaxage: 60)] static fn (): Response => (new Response())->setPrivate()];
+        yield 'public false' => [#[Cache(smaxage: 60, public: false)] static fn (): Response => new Response()];
+        yield 'public false first' => [#[Cache(public: false)] #[Cache(smaxage: 60)] static fn (): Response => new Response()];
+        yield 'public false last' => [#[Cache(smaxage: 60)] #[Cache(public: false)] static fn (): Response => new Response()];
     }
 
     public function testKernelIgnoresTheAttributesDeclaredAfterOneThatDeniesTheRequest()
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static fn () => throw new NotFoundHttpException());
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static fn (): never => throw new NotFoundHttpException());
         $dispatcher->addListener(KernelEvents::EXCEPTION, static fn (ExceptionEvent $event) => $event->setResponse(new Response('', 404)));
 
         $request = new Request();
-        $request->attributes->set('_controller', #[Baz] #[Cache(public: true, smaxage: 600, if: 'false')] #[Cache(etag: '"12345"')] static fn () => new Response());
+        $request->attributes->set('_controller', #[Baz] #[Cache(public: true, smaxage: 600, if: 'false')] #[Cache(etag: '"12345"')] static fn (): Response => new Response());
 
         $response = $this->createKernel($dispatcher)->handle($request);
 
@@ -925,12 +925,12 @@ class CacheAttributeListenerTest extends TestCase
     public function testKernelIgnoresTheAttributesDeclaredBeforeOneThatDeniesTheRequest(array $headers)
     {
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static fn () => throw new NotFoundHttpException());
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static fn (): never => throw new NotFoundHttpException());
         $dispatcher->addListener(KernelEvents::EXCEPTION, static fn (ExceptionEvent $event) => $event->setResponse(new Response('', 404)));
 
         $request = new Request();
         $request->headers->add($headers);
-        $request->attributes->set('_controller', #[Cache(public: true, smaxage: 600, etag: '"12345"')] #[Baz] static fn () => new Response());
+        $request->attributes->set('_controller', #[Cache(public: true, smaxage: 600, etag: '"12345"')] #[Baz] static fn (): Response => new Response());
 
         $response = $this->createKernel($dispatcher)->handle($request);
 
@@ -948,7 +948,7 @@ class CacheAttributeListenerTest extends TestCase
 
         $request = new Request();
         $request->headers->set('If-None-Match', '*');
-        $request->attributes->set('_controller', #[Cache(etag: '"12345"')] #[Baz] static fn () => new Response('foo'));
+        $request->attributes->set('_controller', #[Cache(etag: '"12345"')] #[Baz] static fn (): Response => new Response('foo'));
 
         $response = $this->createKernel($dispatcher)->handle($request);
 
@@ -962,7 +962,7 @@ class CacheAttributeListenerTest extends TestCase
         $request = new Request();
         $request->headers->set('If-None-Match', '"'.hash('sha256', '12345').'"');
         $request->attributes->set('date', new \DateTimeImmutable('Fri, 23 Aug 2013 00:00:00 GMT'));
-        $request->attributes->set('_controller', #[Cache(etag: '"12345"')] #[Cache(maxage: 60, public: true, lastModified: 'request.attributes.get("date")')] static fn () => new Response());
+        $request->attributes->set('_controller', #[Cache(etag: '"12345"')] #[Cache(maxage: 60, public: true, lastModified: 'request.attributes.get("date")')] static fn (): Response => new Response());
 
         $response = $this->createKernel()->handle($request);
 
@@ -985,8 +985,8 @@ class CacheAttributeListenerTest extends TestCase
 
     public static function provideControllersThatHandleTheFailureOfAnAttribute(): iterable
     {
-        yield 'cache first' => [#[Cache(etag: '"12345"')] #[IsSignatureValid] static fn (?SignedUriException $e = null) => new Response('', $e ? 403 : 200)];
-        yield 'cache last' => [#[IsSignatureValid] #[Cache(etag: '"12345"')] static fn (?SignedUriException $e = null) => new Response('', $e ? 403 : 200)];
+        yield 'cache first' => [#[Cache(etag: '"12345"')] #[IsSignatureValid] static fn (?SignedUriException $e = null): Response => new Response('', $e ? 403 : 200)];
+        yield 'cache last' => [#[IsSignatureValid] #[Cache(etag: '"12345"')] static fn (?SignedUriException $e = null): Response => new Response('', $e ? 403 : 200)];
     }
 
     private function createKernel(EventDispatcher $dispatcher = new EventDispatcher()): HttpKernel

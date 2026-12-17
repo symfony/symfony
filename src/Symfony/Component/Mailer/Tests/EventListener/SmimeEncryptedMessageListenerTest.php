@@ -160,7 +160,7 @@ class SmimeEncryptedMessageListenerTest extends TestCase
 
         $listener->onMessage($event);
         $this->assertInstanceOf(SMimePart::class, $event->getMessage()->getBody());
-        $this->assertSame(['r1@example.com', 'r2@example.com'], array_map(static fn (Address $r) => $r->getAddress(), $event->getEnvelope()->getRecipients()));
+        $this->assertSame(['r1@example.com', 'r2@example.com'], array_map(static fn (Address $r): string => $r->getAddress(), $event->getEnvelope()->getRecipients()));
     }
 
     #[RequiresPhpExtension('openssl')]
@@ -186,7 +186,7 @@ class SmimeEncryptedMessageListenerTest extends TestCase
 
         $listener->onMessage($event);
         $this->assertInstanceOf(SMimePart::class, $event->getMessage()->getBody());
-        $this->assertSame(['r1@example.com'], array_map(static fn (Address $r) => $r->getAddress(), $event->getEnvelope()->getRecipients()));
+        $this->assertSame(['r1@example.com'], array_map(static fn (Address $r): string => $r->getAddress(), $event->getEnvelope()->getRecipients()));
     }
 
     #[RequiresPhpExtension('openssl')]

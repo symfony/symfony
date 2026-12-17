@@ -60,7 +60,7 @@ final class AmpSqlTransportTest extends TestCase
 
             /** @var list<Envelope> $received */
             $received = iterator_to_array($transport->get(2));
-            self::assertSame(['first', 'second'], array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $received));
+            self::assertSame(['first', 'second'], array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $received));
             self::assertSame(0, $transport->getMessageCount());
 
             $transport->ack($received[0]);
@@ -131,7 +131,7 @@ final class AmpSqlTransportTest extends TestCase
             delay(1.05);
             /** @var list<Envelope> $received */
             $received = iterator_to_array($transport->get(2));
-            self::assertSame(['delayed'], array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $received));
+            self::assertSame(['delayed'], array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $received));
             $transport->ack($received[0]);
         } finally {
             $transport->close();
@@ -188,7 +188,7 @@ final class AmpSqlTransportTest extends TestCase
 
             /** @var list<Envelope> $messages */
             $messages = iterator_to_array($transport->all());
-            self::assertSame(['available'], array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $messages));
+            self::assertSame(['available'], array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $messages));
         } finally {
             $transport->close();
         }
@@ -212,7 +212,7 @@ final class AmpSqlTransportTest extends TestCase
             self::assertNull($async->find($failedId));
             /** @var list<Envelope> $failedEnvelopes */
             $failedEnvelopes = iterator_to_array($failed->all());
-            self::assertSame(['failed'], array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $failedEnvelopes));
+            self::assertSame(['failed'], array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $failedEnvelopes));
 
             $failed->reject($failedEnvelope);
             self::assertSame(0, $failed->getMessageCount());
@@ -295,7 +295,7 @@ final class AmpSqlTransportTest extends TestCase
 
             /** @var list<Envelope> $received */
             $received = iterator_to_array($transport->get(3));
-            self::assertSame(['a', 'c'], array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $received));
+            self::assertSame(['a', 'c'], array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $received));
         } finally {
             $transport->close();
         }
@@ -307,11 +307,11 @@ final class AmpSqlTransportTest extends TestCase
 
         try {
             $values = array_map(strval(...), range(1, 150));
-            $transport->sendBatch(array_map(static fn (string $value) => new Envelope(new DummyMessage($value)), $values));
+            $transport->sendBatch(array_map(static fn (string $value): Envelope => new Envelope(new DummyMessage($value)), $values));
 
             /** @var list<Envelope> $messages */
             $messages = iterator_to_array($transport->all());
-            self::assertSame($values, array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $messages));
+            self::assertSame($values, array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $messages));
         } finally {
             $transport->close();
         }
@@ -322,12 +322,12 @@ final class AmpSqlTransportTest extends TestCase
         $transport = $this->createTransport();
 
         try {
-            $transport->sendBatch(array_map(static fn (int $number) => new Envelope(new DummyMessage((string) $number)), range(1, 150)));
-            $transport->sendBatch(array_map(static fn (int $number) => new Envelope(new DummyMessage((string) $number), [new DelayStamp(-60_000)]), range(151, 250)));
+            $transport->sendBatch(array_map(static fn (int $number): Envelope => new Envelope(new DummyMessage((string) $number)), range(1, 150)));
+            $transport->sendBatch(array_map(static fn (int $number): Envelope => new Envelope(new DummyMessage((string) $number), [new DelayStamp(-60_000)]), range(151, 250)));
 
             /** @var list<Envelope> $messages */
             $messages = iterator_to_array($transport->all(), false);
-            self::assertSame(array_map(strval(...), [...range(151, 250), ...range(1, 150)]), array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $messages));
+            self::assertSame(array_map(strval(...), [...range(151, 250), ...range(1, 150)]), array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $messages));
         } finally {
             $transport->close();
         }
@@ -338,7 +338,7 @@ final class AmpSqlTransportTest extends TestCase
         $transport = $this->createTransport();
 
         try {
-            $transport->sendBatch(array_map(static fn (int $number) => new Envelope(new DummyMessage((string) $number)), range(1, 150)));
+            $transport->sendBatch(array_map(static fn (int $number): Envelope => new Envelope(new DummyMessage((string) $number)), range(1, 150)));
 
             /** @var list<Envelope> $messages */
             $messages = iterator_to_array($transport->all(), false);
@@ -349,7 +349,7 @@ final class AmpSqlTransportTest extends TestCase
             $transport->reject($messages[149]);
             $transport->send(new Envelope(new DummyMessage('151')));
 
-            self::assertSame(array_map(strval(...), range(1, 149)), array_map(static fn (Envelope $envelope) => self::messageValue($envelope), iterator_to_array($listing, false)));
+            self::assertSame(array_map(strval(...), range(1, 149)), array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), iterator_to_array($listing, false)));
         } finally {
             $transport->close();
         }
@@ -360,7 +360,7 @@ final class AmpSqlTransportTest extends TestCase
         $transport = $this->createTransport();
 
         try {
-            $transport->sendBatch(array_map(static fn (int $number) => new Envelope(new DummyMessage((string) $number)), range(1, 150)));
+            $transport->sendBatch(array_map(static fn (int $number): Envelope => new Envelope(new DummyMessage((string) $number)), range(1, 150)));
 
             $messages = [];
             foreach ($transport->all() as $envelope) {
@@ -384,7 +384,7 @@ final class AmpSqlTransportTest extends TestCase
         $transport = $this->createTransport();
 
         try {
-            $transport->sendBatch(array_map(static fn (int $number) => new Envelope(new DummyMessage((string) $number), [new DelayStamp(-60_000)]), range(1, 150)));
+            $transport->sendBatch(array_map(static fn (int $number): Envelope => new Envelope(new DummyMessage((string) $number), [new DelayStamp(-60_000)]), range(1, 150)));
 
             $messages = [];
             foreach ($transport->all() as $envelope) {
@@ -418,7 +418,7 @@ final class AmpSqlTransportTest extends TestCase
             iterator_to_array($transport->get(2));
             delay(0.1);
 
-            self::assertSame(['first', 'second'], array_map(static fn (Envelope $envelope) => self::messageValue($envelope), iterator_to_array($listing, false)));
+            self::assertSame(['first', 'second'], array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), iterator_to_array($listing, false)));
         } finally {
             $transport->close();
         }
@@ -437,7 +437,7 @@ final class AmpSqlTransportTest extends TestCase
 
             /** @var list<Envelope> $messages */
             $messages = iterator_to_array($transport->all(), false);
-            self::assertSame(['first', 'second', 'timed out'], array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $messages));
+            self::assertSame(['first', 'second', 'timed out'], array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $messages));
         } finally {
             $transport->close();
         }
@@ -448,8 +448,8 @@ final class AmpSqlTransportTest extends TestCase
         $transport = $this->createTransport(['redeliver_timeout' => 0]);
 
         try {
-            $transport->sendBatch(array_map(static fn (int $number) => new Envelope(new DummyMessage((string) $number)), range(1, 100)));
-            $transport->sendBatch(array_map(static fn (int $number) => new Envelope(new DummyMessage((string) $number), [new DelayStamp(-60_000)]), range(101, 150)));
+            $transport->sendBatch(array_map(static fn (int $number): Envelope => new Envelope(new DummyMessage((string) $number)), range(1, 100)));
+            $transport->sendBatch(array_map(static fn (int $number): Envelope => new Envelope(new DummyMessage((string) $number), [new DelayStamp(-60_000)]), range(101, 150)));
             $received = [];
             foreach ($transport->get(150) as $envelope) {
                 $received[self::messageValue($envelope)] = $envelope;
@@ -462,7 +462,7 @@ final class AmpSqlTransportTest extends TestCase
 
             /** @var list<Envelope> $messages */
             $messages = iterator_to_array($transport->all(), false);
-            self::assertSame(array_map(strval(...), [...range(101, 150), ...range(4, 100), 3, 2, 1]), array_map(static fn (Envelope $envelope) => self::messageValue($envelope), $messages));
+            self::assertSame(array_map(strval(...), [...range(101, 150), ...range(4, 100), 3, 2, 1]), array_map(static fn (Envelope $envelope): string => self::messageValue($envelope), $messages));
         } finally {
             $transport->close();
         }
@@ -493,6 +493,6 @@ final class AmpSqlTransportTest extends TestCase
         $connector = new SqliteConnector(new ProcessContextFactory(childConnectTimeout: 30));
         $pool = new SqliteConnectionPool($config, 2, connector: $connector, transactionIsolation: SqliteTransactionMode::Immediate);
 
-        return new AmpSqlTransport(new Connection(static fn () => $pool, new SqliteBackend(), $options), $serializer ?? new PhpSerializer());
+        return new AmpSqlTransport(new Connection(static fn (): SqliteConnectionPool => $pool, new SqliteBackend(), $options), $serializer ?? new PhpSerializer());
     }
 }

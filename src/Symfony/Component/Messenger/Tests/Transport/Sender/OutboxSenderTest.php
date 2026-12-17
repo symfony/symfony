@@ -206,7 +206,7 @@ class OutboxSenderTest extends TestCase
         $target = $this->createMock(SenderInterface::class);
         $target->expects($this->never())->method('send');
         $outbox = $this->createMock(SenderInterface::class);
-        $outbox->expects($this->exactly(2))->method('send')->willReturnCallback(static fn (Envelope $envelope) => $envelope->with(new TransportMessageIdStamp($envelope->last(OutboxStamp::class)?->getTransportName().'-'.$envelope->getMessage()->getMessage())));
+        $outbox->expects($this->exactly(2))->method('send')->willReturnCallback(static fn (Envelope $envelope): Envelope => $envelope->with(new TransportMessageIdStamp($envelope->last(OutboxStamp::class)?->getTransportName().'-'.$envelope->getMessage()->getMessage())));
 
         $envelopes = (new OutboxSender($target, $outbox, 'orders', 'outbox'))->sendBatch(['a' => new Envelope(new DummyMessage('a')), 'b' => new Envelope(new DummyMessage('b'))]);
 
@@ -297,7 +297,7 @@ class OutboxSenderTestBatchSender implements BatchSenderInterface
             throw $this->exception;
         }
 
-        $sent = array_map(static fn (Envelope $envelope) => $envelope->with(new TransportMessageIdStamp('outbox-'.$envelope->getMessage()->getMessage())), array_diff_key($envelopes, $this->failures));
+        $sent = array_map(static fn (Envelope $envelope): Envelope => $envelope->with(new TransportMessageIdStamp('outbox-'.$envelope->getMessage()->getMessage())), array_diff_key($envelopes, $this->failures));
 
         if ($failures = array_intersect_key($this->failures, $envelopes)) {
             throw new BatchSendFailedException($sent, $failures);

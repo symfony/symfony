@@ -84,7 +84,7 @@ class ChainStampTest extends TestCase
 
         $this->assertSame($first->getMessage(), $envelope->getMessage());
         $this->assertSame([$delay], $envelope->all(DelayStamp::class));
-        $this->assertSame([[$second], [$third]], array_map(static fn (ChainStamp $stamp) => $stamp->getMessages(), $envelope->all(ChainStamp::class)));
+        $this->assertSame([[$second], [$third]], array_map(static fn (ChainStamp $stamp): array => $stamp->getMessages(), $envelope->all(ChainStamp::class)));
     }
 
     public function testEnvelopeOfASingleMessageHasNoChain()

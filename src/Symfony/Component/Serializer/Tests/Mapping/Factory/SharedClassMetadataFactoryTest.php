@@ -42,7 +42,7 @@ class SharedClassMetadataFactoryTest extends TestCase
         $decorated
             ->expects($this->exactly(2))
             ->method('getMetadataFor')
-            ->willReturnCallback(static fn () => new ClassMetadata(Dummy::class));
+            ->willReturnCallback(static fn (): ClassMetadata => new ClassMetadata(Dummy::class));
 
         $metadata = (new SharedClassMetadataFactory($decorated, __METHOD__.'1'))->getMetadataFor(Dummy::class);
 

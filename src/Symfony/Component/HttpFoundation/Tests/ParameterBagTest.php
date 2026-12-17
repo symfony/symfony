@@ -409,7 +409,7 @@ class ParameterBagTest extends TestCase
     {
         $bag = new ParameterBag(['foo' => 'bar']);
 
-        $this->assertNull($bag->filterCallback('foo', static fn () => null, flags: \FILTER_NULL_ON_FAILURE));
+        $this->assertNull($bag->filterCallback('foo', static fn (): null => null, flags: \FILTER_NULL_ON_FAILURE));
     }
 
     public function testFilterCallbackMethodThrowsOnFailureByDefault()
@@ -419,7 +419,7 @@ class ParameterBagTest extends TestCase
         $this->expectException(\UnexpectedValueException::class);
         $this->expectExceptionMessage('Parameter value "foo" is invalid and flag "FILTER_NULL_ON_FAILURE" was not set.');
 
-        $bag->filterCallback('foo', static fn () => null);
+        $bag->filterCallback('foo', static fn (): null => null);
     }
 
     public function testFilterCallbackMethodLetsCallbackExceptionsBubble()
@@ -463,7 +463,7 @@ class ParameterBagTest extends TestCase
         yield 'nested integers' => [['values' => ['valid' => '12', 'invalid' => 'bad']], \FILTER_VALIDATE_INT, \FILTER_REQUIRE_ARRAY, ['values' => ['valid' => 12, 'invalid' => null]]];
         yield 'forced scalar integer' => ['bad', \FILTER_VALIDATE_INT, \FILTER_FORCE_ARRAY, [null]];
 
-        $callback = static fn ($value) => 'bad' === $value ? null : (int) $value;
+        $callback = static fn ($value): ?int => 'bad' === $value ? null : (int) $value;
         yield 'flat callback' => [['valid' => '12', 'invalid' => 'bad'], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => $callback], ['valid' => 12, 'invalid' => null]];
         yield 'nested callback' => [['values' => ['valid' => '12', 'invalid' => 'bad']], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => $callback], ['values' => ['valid' => 12, 'invalid' => null]]];
         yield 'forced scalar callback' => ['bad', \FILTER_CALLBACK, ['flags' => \FILTER_FORCE_ARRAY, 'options' => $callback], [null]];
@@ -487,9 +487,9 @@ class ParameterBagTest extends TestCase
         yield 'nested false boolean' => [[['false']], \FILTER_VALIDATE_BOOLEAN, \FILTER_REQUIRE_ARRAY, [[false]]];
         yield 'forced scalar false boolean' => ['false', \FILTER_VALIDATE_BOOLEAN, \FILTER_FORCE_ARRAY, [false]];
         yield 'empty array' => [[], \FILTER_VALIDATE_INT, \FILTER_REQUIRE_ARRAY, []];
-        yield 'false callback' => [['value'], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static fn () => false], [false]];
+        yield 'false callback' => [['value'], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static fn (): bool => false], [false]];
 
-        $callback = static fn () => ['optional' => null];
+        $callback = static fn (): array => ['optional' => null];
         yield 'callback returning array' => [['value'], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => $callback], [['optional' => null]]];
         yield 'nested callback returning array' => [[['value']], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => $callback], [[['optional' => null]]]];
         yield 'forced scalar callback returning array' => ['value', \FILTER_CALLBACK, ['flags' => \FILTER_FORCE_ARRAY, 'options' => $callback], [['optional' => null]]];

@@ -1985,7 +1985,7 @@ class MessengerPassTest extends TestCase
     private function getContainerBuilderWithMiddleware(array $configuredIds): ContainerBuilder
     {
         $container = $this->getContainerBuilder('messenger.bus.foo');
-        $container->setParameter('messenger.bus.foo.middleware', array_map(static fn ($id) => ['id' => $id], $configuredIds));
+        $container->setParameter('messenger.bus.foo.middleware', array_map(static fn ($id): array => ['id' => $id], $configuredIds));
         $container->register('first', 'App\\FirstMiddleware');
         $container->register('second', 'App\\SecondMiddleware');
         $container->register('messenger.middleware.send_message', 'App\\SendMessageMiddleware');

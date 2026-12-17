@@ -126,7 +126,7 @@ class ControllerEventTest extends TestCase
     {
         $request = new Request();
         $controller1 = [new AttributeController(), '__invoke'];
-        $controller2 = static fn () => new Response('test');
+        $controller2 = static fn (): Response => new Response('test');
         $event = new ControllerEvent(new TestHttpKernel(), $controller1, $request, HttpKernelInterface::MAIN_REQUEST);
 
         // First set some attributes

@@ -70,7 +70,7 @@ class DoctrineSenderTest extends TestCase
         ])->willReturn(['a' => '15', 'b' => '16']);
 
         $serializer = $this->createStub(SerializerInterface::class);
-        $serializer->method('encode')->willReturnCallback(static fn (Envelope $envelope) => ['body' => 'body '.$envelope->getMessage()->getMessage(), 'headers' => ['type' => DummyMessage::class]]);
+        $serializer->method('encode')->willReturnCallback(static fn (Envelope $envelope): array => ['body' => 'body '.$envelope->getMessage()->getMessage(), 'headers' => ['type' => DummyMessage::class]]);
 
         $sent = (new DoctrineSender($connection, $serializer))->sendBatch($envelopes);
 

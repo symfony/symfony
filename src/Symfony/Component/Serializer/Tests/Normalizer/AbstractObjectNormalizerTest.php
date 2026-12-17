@@ -1527,7 +1527,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $this->assertInstanceOf(DummyWithIterableOfDtos::class, $result);
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, $result->items));
     }
 
     public function testDenormalizeArrayObjectConstructorParameterDenormalizesItems()
@@ -1548,7 +1548,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $this->assertInstanceOf(DummyWithArrayObjectOfDtos::class, $result);
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items->getArrayCopy()));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, $result->items->getArrayCopy()));
     }
 
     public function testDenormalizeCollectionOfObjectsIntoTheDeclaredCollectionClass()
@@ -1563,7 +1563,7 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertInstanceOf(DummyWithDummyCollectionOfDtos::class, $result);
         $this->assertInstanceOf(DummyDtoCollection::class, $result->items);
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, iterator_to_array($result->items)));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, iterator_to_array($result->items)));
     }
 
     public function testDenormalizeCollectionOfObjectsIntoAnInterfaceThroughADenormalizer()
@@ -1579,7 +1579,7 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertInstanceOf(DummyWithDummyCollectionInterfaceOfDtos::class, $result);
         $this->assertInstanceOf(DummyDtoCollection::class, $result->items);
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, iterator_to_array($result->items)));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, iterator_to_array($result->items)));
     }
 
     public function testDenormalizeCollectionOfObjectsLeavesTheArrayToAnArrayConstructorParameter()
@@ -1593,7 +1593,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $this->assertInstanceOf(DummyDtoCollection::class, $result->items);
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, iterator_to_array($result->items)));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, iterator_to_array($result->items)));
     }
 
     public function testDenormalizeCollectionUnionLeavesTheArrayToAnArrayConstructorParameter()
@@ -1605,7 +1605,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $result = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], DummyWithDummyCollectionUnionOfDtosAndArrayConstructor::class);
 
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, $result->items));
     }
 
     public function testDenormalizeCollectionUnionLeavesTheArrayToAnArrayProperty()
@@ -1617,7 +1617,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $result = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], DummyWithDummyCollectionUnionOfDtosAndArrayProperty::class);
 
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, $result->items));
     }
 
     public function testDenormalizeCollectionOfObjectsLeavesTheArrayToANullableArrayConstructorParameter()
@@ -1630,7 +1630,7 @@ class AbstractObjectNormalizerTest extends TestCase
         $result = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], DummyWithNullableDummyCollectionOfDtosAndNullableArrayConstructor::class);
 
         $this->assertInstanceOf(DummyDtoCollection::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, iterator_to_array($result->items)));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, iterator_to_array($result->items)));
 
         $result = $serializer->denormalize(['items' => null], DummyWithNullableDummyCollectionOfDtosAndNullableArrayConstructor::class);
 
@@ -1660,7 +1660,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $this->assertInstanceOf(DummyDtoCollection::class, $result->getItems());
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->getItems());
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, iterator_to_array($result->getItems())));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, iterator_to_array($result->getItems())));
     }
 
     public function testDenormalizeCollectionOfObjectsLeavesTheArrayToAnArraySetterOfGetSetMethodNormalizer()
@@ -1670,7 +1670,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $result = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], DummyWithDummyCollectionOfDtosAndArraySetter::class);
 
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, iterator_to_array($result->getItems())));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, iterator_to_array($result->getItems())));
     }
 
     public function testDenormalizeCollectionOfObjectsLeavesTheArrayToAnArrayPropertyOfPropertyNormalizer()
@@ -1679,7 +1679,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $result = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], DummyWithArrayPropertyOfDtosDocumentedAsArrayObject::class);
 
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, $result->items));
     }
 
     public function testDenormalizeCollectionOfObjectsLeavesTheArrayToAnUntypedProperty()
@@ -1688,7 +1688,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $result = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], DummyWithUntypedDummyCollectionOfDtos::class);
 
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items));
+        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i): string => $i->value, $result->items));
     }
 
     public function testDenormalizeCollectionOfObjectsDoesNotDelegateAbstractCollectionClasses()
@@ -2351,7 +2351,7 @@ class AbstractObjectNormalizerTest extends TestCase
             $object = $object->child;
         }
 
-        $caches = \Closure::bind(fn () => [$this->denormalizeCache, $this->attributesMetadataCache], $nameConverter, MetadataAwareNameConverter::class)();
+        $caches = \Closure::bind(fn (): array => [$this->denormalizeCache, $this->attributesMetadataCache], $nameConverter, MetadataAwareNameConverter::class)();
 
         foreach ($caches as $cache) {
             $this->assertCount(1, $cache);
@@ -2567,7 +2567,7 @@ class AbstractObjectNormalizerTest extends TestCase
             ]);
             $this->fail(\sprintf('A "%s" should have been thrown.', PartialDenormalizationException::class));
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['ints[0]', 'ints[2]'], array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
+            $this->assertSame(['ints[0]', 'ints[2]'], array_map(static fn (NotNormalizableValueException $e): ?string => $e->getPath(), $e->getNotNormalizableValueErrors()));
             $this->assertSame([1 => 2], $e->getData()->ints);
         }
     }
@@ -2583,7 +2583,7 @@ class AbstractObjectNormalizerTest extends TestCase
             ]);
             $this->fail(\sprintf('A "%s" should have been thrown.', PartialDenormalizationException::class));
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['ints[0]', 'ints[1]', 'ints[2]'], array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
+            $this->assertSame(['ints[0]', 'ints[1]', 'ints[2]'], array_map(static fn (NotNormalizableValueException $e): ?string => $e->getPath(), $e->getNotNormalizableValueErrors()));
         }
     }
 
@@ -2964,7 +2964,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $this->assertCount(2, $drawing->box->items);
         $this->assertContainsOnlyInstancesOf(GenericCircle::class, $drawing->box->items);
-        $this->assertSame([1.0, 2.0], array_map(static fn (GenericCircle $circle) => $circle->radius, $drawing->box->items));
+        $this->assertSame([1.0, 2.0], array_map(static fn (GenericCircle $circle): float => $circle->radius, $drawing->box->items));
 
         $this->assertCount(2, $drawing->boxes);
         $this->assertContainsOnlyInstancesOf(GenericBox::class, $drawing->boxes);
@@ -3260,7 +3260,7 @@ class AbstractObjectNormalizerTest extends TestCase
         try {
             $serializer->denormalize(['field' => '123'], DummyIntField::class, null, [
                 AbstractNormalizer::CALLBACKS => [
-                    'field' => static fn () => null,
+                    'field' => static fn (): null => null,
                 ],
             ]);
         } catch (NotNormalizableValueException $e) {

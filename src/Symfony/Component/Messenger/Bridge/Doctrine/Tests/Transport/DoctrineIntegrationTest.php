@@ -546,7 +546,7 @@ class DoctrineIntegrationTest extends TestCase
             'c' => ['{"message": "c"}', ['type' => DummyMessage::class], 0],
         ]);
 
-        $this->assertCount(1, array_filter($statements, static fn (string $sql) => str_starts_with($sql, 'INSERT')));
+        $this->assertCount(1, array_filter($statements, static fn (string $sql): bool => str_starts_with($sql, 'INSERT')));
         $this->assertSame(2, $connection->getMessageCount());
         $this->assertSame('{"message": "a"}', $connection->get()[0]['body']);
         $this->assertSame('{"message": "c"}', $connection->get()[0]['body']);
@@ -567,7 +567,7 @@ class DoctrineIntegrationTest extends TestCase
         $messages[] = [str_repeat('b', 600000), []];
         $connection->sendBatch($messages);
 
-        $this->assertCount(4, array_filter($statements, static fn (string $sql) => str_starts_with($sql, 'INSERT')));
+        $this->assertCount(4, array_filter($statements, static fn (string $sql): bool => str_starts_with($sql, 'INSERT')));
         $this->assertSame(252, $connection->getMessageCount());
     }
 
@@ -642,7 +642,7 @@ class DoctrineIntegrationTest extends TestCase
     private function listIndexNames(): array
     {
         $names = array_keys($this->driverConnection->createSchemaManager()->listTableIndexes('messenger_messages'));
-        $names = array_filter($names, static fn ($name) => 'primary' !== $name);
+        $names = array_filter($names, static fn ($name): bool => 'primary' !== $name);
         sort($names);
 
         return $names;

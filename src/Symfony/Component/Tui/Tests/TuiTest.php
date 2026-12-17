@@ -402,7 +402,7 @@ class TuiTest extends TestCase
 
         $output = $terminal->getOutput();
         $lines = explode("\r\n", $output);
-        $stripped = array_map(static fn (string $l) => AnsiUtils::stripAnsiCodes($l), $lines);
+        $stripped = array_map(static fn (string $l): string => AnsiUtils::stripAnsiCodes($l), $lines);
 
         // Content should start at the first line, not be pushed to the bottom
         $headerLineIndex = null;

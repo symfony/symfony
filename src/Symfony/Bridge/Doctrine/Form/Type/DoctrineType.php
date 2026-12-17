@@ -216,7 +216,7 @@ abstract class DoctrineType extends AbstractType implements ResetInterface
         // of the field, so we store that information in the reader.
         // The reader is cached so that two choice lists for the same class
         // (and hence with the same reader) can successfully be cached.
-        $idReaderNormalizer = fn (Options $options) => $this->getCachedIdReader($options['em'], $options['class']);
+        $idReaderNormalizer = fn (Options $options): ?IdReader => $this->getCachedIdReader($options['em'], $options['class']);
 
         $resolver->setDefaults([
             'em' => null,

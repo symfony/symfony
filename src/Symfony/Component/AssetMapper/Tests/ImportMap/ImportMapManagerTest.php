@@ -136,7 +136,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->packageResolver->expects($this->exactly(0 === $expectedProviderPackageArgumentCount ? 0 : 1))
             ->method('resolvePackages')
-            ->with($this->callback(static fn (array $packages) => \count($packages) === $expectedProviderPackageArgumentCount))
+            ->with($this->callback(static fn (array $packages): bool => \count($packages) === $expectedProviderPackageArgumentCount))
             ->willReturn($resolvedPackages)
         ;
 
@@ -282,7 +282,7 @@ class ImportMapManagerTest extends TestCase
         $this->writeFile('assets/vendor/lodash.js', 'lodash contents');
         $this->assetMapper
             ->method('getAsset')
-            ->willReturnCallback(static fn (string $path) => new MappedAsset(basename($path), $path))
+            ->willReturnCallback(static fn (string $path): MappedAsset => new MappedAsset(basename($path), $path))
         ;
         $this->mockImportMap([
             self::createRemoteEntry('lodash', '1.2.3', self::$writableRoot.'/assets/vendor/lodash.js'),
@@ -314,11 +314,11 @@ class ImportMapManagerTest extends TestCase
         $this->writeFile('assets/vendor/lodash.js', 'lodash contents');
         $this->assetMapper
             ->method('getAssetFromSourcePath')
-            ->willReturnCallback(static fn (string $sourcePath) => new MappedAsset(basename($sourcePath), $sourcePath))
+            ->willReturnCallback(static fn (string $sourcePath): MappedAsset => new MappedAsset(basename($sourcePath), $sourcePath))
         ;
         $this->configReader
             ->method('convertPathToFilesystemPath')
-            ->willReturnCallback(static fn (string $path) => str_starts_with($path, './') ? self::$writableRoot.substr($path, 1) : $path)
+            ->willReturnCallback(static fn (string $path): string => str_starts_with($path, './') ? self::$writableRoot.substr($path, 1) : $path)
         ;
         $this->mockImportMap([
             self::createLocalEntry('app', './assets/app.js'),
@@ -389,7 +389,7 @@ class ImportMapManagerTest extends TestCase
         $this->writeFile('assets/vendor/bootstrap.css', 'bootstrap contents');
         $this->assetMapper
             ->method('getAsset')
-            ->willReturnCallback(static fn (string $path) => new MappedAsset(basename($path), $path))
+            ->willReturnCallback(static fn (string $path): MappedAsset => new MappedAsset(basename($path), $path))
         ;
         $this->mockImportMap([
             self::createRemoteEntry('lodash', '1.2.3', self::$writableRoot.'/assets/vendor/lodash.js'),
@@ -575,12 +575,12 @@ class ImportMapManagerTest extends TestCase
         $this->assertIsArray($parsed);
 
         // remove integer keys - they're noise
-        $parsed = array_filter($parsed, static fn ($key) => !\is_int($key), \ARRAY_FILTER_USE_KEY);
+        $parsed = array_filter($parsed, static fn ($key): bool => !\is_int($key), \ARRAY_FILTER_USE_KEY);
         $this->assertEquals($expectedReturn, $parsed);
 
         $parsedWithAlias = ImportMapManager::parsePackageName($packageName.'=some_alias');
         $this->assertIsArray($parsedWithAlias);
-        $parsedWithAlias = array_filter($parsedWithAlias, static fn ($key) => !\is_int($key), \ARRAY_FILTER_USE_KEY);
+        $parsedWithAlias = array_filter($parsedWithAlias, static fn ($key): bool => !\is_int($key), \ARRAY_FILTER_USE_KEY);
         $expectedReturnWithAlias = $expectedReturn + ['alias' => 'some_alias'];
         $this->assertEquals($expectedReturnWithAlias, $parsedWithAlias, 'Asserting with alias');
     }

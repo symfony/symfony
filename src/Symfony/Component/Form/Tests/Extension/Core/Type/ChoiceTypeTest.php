@@ -539,7 +539,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
             'choices' => [
                 'Empty' => 'EMPTY_CHOICE',
             ],
-            'choice_value' => static fn () => '',
+            'choice_value' => static fn (): string => '',
         ]);
 
         $form->submit('');
@@ -1953,7 +1953,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     {
         $view = $this->factory->create(static::TESTED_TYPE, null, [
             'choices' => ['A' => 'a'],
-            'choice_help' => static fn ($choice, $key, $value) => $key.'/'.$value,
+            'choice_help' => static fn ($choice, $key, $value): string => $key.'/'.$value,
         ])
             ->createView();
 
@@ -2387,7 +2387,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'choices' => $this->choices,
-            'choice_filter' => static fn ($choice) => \in_array($choice, range('a', 'c'), true),
+            'choice_filter' => static fn ($choice): bool => \in_array($choice, range('a', 'c'), true),
         ]);
 
         $this->assertEquals([
@@ -2401,7 +2401,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'choices' => $this->groupedChoices,
-            'choice_filter' => static fn ($choice) => \in_array($choice, range('a', 'c'), true),
+            'choice_filter' => static fn ($choice): bool => \in_array($choice, range('a', 'c'), true),
         ]);
 
         $this->assertEquals(['Symfony' => new ChoiceGroupView('Symfony', [
@@ -2414,8 +2414,8 @@ class ChoiceTypeTest extends BaseTypeTestCase
     public function testFilteredChoiceLoader()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'choice_loader' => new CallbackChoiceLoader(fn () => $this->choices),
-            'choice_filter' => static fn ($choice) => \in_array($choice, range('a', 'c'), true),
+            'choice_loader' => new CallbackChoiceLoader(fn (): array => $this->choices),
+            'choice_filter' => static fn ($choice): bool => \in_array($choice, range('a', 'c'), true),
         ]);
 
         $this->assertEquals([
@@ -2427,7 +2427,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
 
     public function testWithSameLoaderAndDifferentChoiceValueCallbacks()
     {
-        $choiceLoader = new CallbackChoiceLoader(static fn () => [1, 2, 3]);
+        $choiceLoader = new CallbackChoiceLoader(static fn (): array => [1, 2, 3]);
 
         $view = $this->factory->create(FormTypeTest::TESTED_TYPE)
             ->add('choice_one', self::TESTED_TYPE, [
@@ -2462,7 +2462,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     public function testChoiceLazyLoadsAndRendersNothingWhenNoDataSet()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'choice_loader' => new CallbackChoiceLoader(static fn () => ['a' => 'A', 'b' => 'B']),
+            'choice_loader' => new CallbackChoiceLoader(static fn (): array => ['a' => 'A', 'b' => 'B']),
             'choice_lazy' => true,
         ]);
 
@@ -2476,7 +2476,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     public function testChoiceLazyLoadsAndRendersOnlyDataSetViaDefault()
     {
         $form = $this->factory->create(static::TESTED_TYPE, 'A', [
-            'choice_loader' => new CallbackChoiceLoader(static fn () => ['a' => 'A', 'b' => 'B']),
+            'choice_loader' => new CallbackChoiceLoader(static fn (): array => ['a' => 'A', 'b' => 'B']),
             'choice_lazy' => true,
         ]);
 
@@ -2491,7 +2491,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     public function testChoiceLazyLoadsAndRendersOnlyDataSetViaSubmit()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'choice_loader' => new CallbackChoiceLoader(static fn () => ['a' => 'A', 'b' => 'B']),
+            'choice_loader' => new CallbackChoiceLoader(static fn (): array => ['a' => 'A', 'b' => 'B']),
             'choice_lazy' => true,
         ]);
 
@@ -2507,7 +2507,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     public function testChoiceLazyErrorWhenInvalidSubmitData()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'choice_loader' => new CallbackChoiceLoader(static fn () => ['a' => 'A', 'b' => 'B']),
+            'choice_loader' => new CallbackChoiceLoader(static fn (): array => ['a' => 'A', 'b' => 'B']),
             'choice_lazy' => true,
         ]);
 
@@ -2524,7 +2524,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     public function testChoiceLazyMultipleWithDefaultData()
     {
         $form = $this->factory->create(static::TESTED_TYPE, ['A', 'B'], [
-            'choice_loader' => new CallbackChoiceLoader(static fn () => ['a' => 'A', 'b' => 'B', 'c' => 'C']),
+            'choice_loader' => new CallbackChoiceLoader(static fn (): array => ['a' => 'A', 'b' => 'B', 'c' => 'C']),
             'choice_lazy' => true,
             'multiple' => true,
         ]);
@@ -2541,7 +2541,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     public function testChoiceLazyMultipleWithSubmittedData()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'choice_loader' => new CallbackChoiceLoader(static fn () => ['a' => 'A', 'b' => 'B', 'c' => 'C']),
+            'choice_loader' => new CallbackChoiceLoader(static fn (): array => ['a' => 'A', 'b' => 'B', 'c' => 'C']),
             'choice_lazy' => true,
             'multiple' => true,
         ]);

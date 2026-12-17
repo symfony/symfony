@@ -84,7 +84,7 @@ class HtmlErrorRendererTest extends TestCase
         try {
             $line = __LINE__ + 1;
             $source = '"composer require acme/source"';
-            $exception = (static fn (string $argument) => new \ErrorException('Try running "composer require acme/message".', 0, \E_ERROR, __FILE__, $line))('"composer require acme/argument"');
+            $exception = (static fn (string $argument): \ErrorException => new \ErrorException('Try running "composer require acme/message".', 0, \E_ERROR, __FILE__, $line))('"composer require acme/argument"');
             $logger = $this->createDebugLogger('Try running "composer require acme/log".');
             $html = (new HtmlErrorRenderer(true, null, null, null, '', $logger))->render($exception)->getAsString();
 

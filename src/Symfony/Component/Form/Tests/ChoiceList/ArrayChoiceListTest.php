@@ -45,7 +45,7 @@ class ArrayChoiceListTest extends AbstractChoiceListTestCase
 
     public function testCreateChoiceListWithValueCallback()
     {
-        $callback = static fn ($choice) => ':'.$choice;
+        $callback = static fn ($choice): string => ':'.$choice;
 
         $choiceList = new ArrayChoiceList([2 => 'foo', 7 => 'bar', 10 => 'baz'], $callback);
 

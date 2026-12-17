@@ -581,7 +581,7 @@ abstract class AbstractBootstrap4LayoutTestCase extends AbstractBootstrap3Layout
     {
         $form = $this->factory->createNamed('name', ChoiceType::class, '&a', [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b'],
-            'choice_label' => static fn () => false,
+            'choice_label' => static fn (): bool => false,
             'multiple' => false,
             'expanded' => true,
         ]);
@@ -900,7 +900,7 @@ abstract class AbstractBootstrap4LayoutTestCase extends AbstractBootstrap3Layout
     {
         $form = $this->factory->createNamed('name', ChoiceType::class, ['&a'], [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b'],
-            'choice_label' => static fn () => false,
+            'choice_label' => static fn (): bool => false,
             'multiple' => true,
             'expanded' => true,
         ]);

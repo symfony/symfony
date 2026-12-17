@@ -700,7 +700,7 @@ class DispatchOnFailureIntegrationTest extends TestCase
 
         if (null !== $failureTransport = $this->failureTransport) {
             $failureTransportsByName = ['async' => 'failed', 'schedule' => 'failed', 'failed' => 'failed'];
-            $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(array_map(static fn () => static fn () => $failureTransport, $failureTransportsByName)), null, $failureTransportsByName));
+            $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(array_map(static fn (): \Closure => static fn () => $failureTransport, $failureTransportsByName)), null, $failureTransportsByName));
         }
 
         (new Worker([$receiverName => $receiver], $bus, $dispatcher))->run();

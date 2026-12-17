@@ -562,7 +562,7 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
 
         if ($cookies = $this->flattenCookieArrayForCurl($request->cookies->all())) {
             $command[] = '--cookie '.$this->escapeArgument(implode('; ', array_map(
-                static fn ($name, $value) => $name.'='.$value,
+                static fn ($name, $value): string => $name.'='.$value,
                 array_keys($cookies),
                 $cookies
             )));

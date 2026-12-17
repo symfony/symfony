@@ -387,7 +387,7 @@ class EntityValueResolverTest extends TestCase
         $repository = $this->createStub(ObjectRepository::class);
         $repository
             ->method('findOneBy')
-            ->willReturnCallback(static fn ($v) => match ($v) {
+            ->willReturnCallback(static fn ($v): \stdClass => match ($v) {
                 ['slug' => 'vienna-2024'] => $conference,
                 ['title' => 'foo'] => $article,
             });
@@ -646,7 +646,7 @@ class EntityValueResolverTest extends TestCase
         $resolver = new EntityValueResolver($registry, null, new MapEntity(), [], new TokenStorage());
         $object = new \stdClass();
 
-        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context) => null === $context->getUser() ? $object : null), 'arg1');
+        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context): ?\stdClass => null === $context->getUser() ? $object : null), 'arg1');
 
         $manager->expects($this->once())
             ->method('getRepository')
@@ -665,7 +665,7 @@ class EntityValueResolverTest extends TestCase
         $resolver = new EntityValueResolver($registry, null, new MapEntity(), [], $tokenStorage);
         $object = new \stdClass();
 
-        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context) => $object), 'arg1');
+        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context): \stdClass => $object), 'arg1');
 
         $manager->expects($this->once())
             ->method('getRepository')
@@ -684,7 +684,7 @@ class EntityValueResolverTest extends TestCase
         $request = new Request();
         $argument = $this->createArgument(
             'stdClass',
-            new MapEntity(expr: static fn () => null),
+            new MapEntity(expr: static fn (): null => null),
             'arg1'
         );
 

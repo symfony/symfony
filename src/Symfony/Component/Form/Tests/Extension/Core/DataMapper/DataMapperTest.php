@@ -353,7 +353,7 @@ class DataMapperTest extends TestCase
         $person = new DummyPerson($initialName);
 
         $config = new FormConfigBuilder('name', null, $this->dispatcher, [
-            'getter' => static fn (DummyPerson $person) => $person->myName(),
+            'getter' => static fn (DummyPerson $person): string => $person->myName(),
         ]);
         $form = new Form($config);
 
@@ -413,7 +413,7 @@ class DataMapperTest extends TestCase
             ->getFormFactory()
             ->createBuilder(FormType::class, $person)
             ->add('name', TextType::class, [
-                'getter' => static fn (DummyPerson $person) => $person->myName(),
+                'getter' => static fn (DummyPerson $person): string => $person->myName(),
             ])
             ->getForm();
         $form->submit([

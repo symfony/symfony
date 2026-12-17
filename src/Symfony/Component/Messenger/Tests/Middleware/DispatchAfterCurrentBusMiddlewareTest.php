@@ -272,11 +272,11 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
         $commandHandlingMiddleware->expects($this->once())
             ->method('handle')
             ->with($this->expectHandledMessage($message))
-            ->willReturnCallback(static fn ($envelope, StackInterface $stack) => $stack->next()->handle($envelope, $stack));
+            ->willReturnCallback(static fn ($envelope, StackInterface $stack): Envelope => $stack->next()->handle($envelope, $stack));
         $eventHandlingMiddleware->expects($this->once())
             ->method('handle')
             ->with($this->expectHandledMessage($event))
-            ->willReturnCallback(static fn ($envelope, StackInterface $stack) => $stack->next()->handle($envelope, $stack));
+            ->willReturnCallback(static fn ($envelope, StackInterface $stack): Envelope => $stack->next()->handle($envelope, $stack));
         $messageBus->dispatch($message);
     }
 
@@ -431,8 +431,8 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
     public function testAMessageForAnOutboxIsStoredAtOnceWhileTheInboxRecordsTheCurrentMessage()
     {
         $outbox = new InMemoryTransport();
-        $sendersLocator = new SendersLocator([DummyEvent::class => ['orders']], new ServiceLocator(['orders' => static fn () => new OutboxSender(new InMemoryTransport(), $outbox, 'orders', 'outbox')]));
-        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn () => new DummyInbox()])));
+        $sendersLocator = new SendersLocator([DummyEvent::class => ['orders']], new ServiceLocator(['orders' => static fn (): OutboxSender => new OutboxSender(new InMemoryTransport(), $outbox, 'orders', 'outbox')]));
+        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn (): DummyInbox => new DummyInbox()])));
         $eventBus = new MessageBus([$middleware, new SendMessageMiddleware($sendersLocator)]);
 
         $storedDuringTheHandling = null;
@@ -453,8 +453,8 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
     public function testAMessageForAnOutboxIsDelayedWhenTheInboxDoesNotRecordTheCurrentMessage()
     {
         $outbox = new InMemoryTransport();
-        $sendersLocator = new SendersLocator([DummyEvent::class => ['orders']], new ServiceLocator(['orders' => static fn () => new OutboxSender(new InMemoryTransport(), $outbox, 'orders', 'outbox')]));
-        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn () => new DummyInbox()])));
+        $sendersLocator = new SendersLocator([DummyEvent::class => ['orders']], new ServiceLocator(['orders' => static fn (): OutboxSender => new OutboxSender(new InMemoryTransport(), $outbox, 'orders', 'outbox')]));
+        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn (): DummyInbox => new DummyInbox()])));
         $eventBus = new MessageBus([$middleware, new SendMessageMiddleware($sendersLocator)]);
 
         $storedDuringTheHandling = null;
@@ -475,8 +475,8 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
     public function testAMessageForATransportWithoutOutboxIsRefusedWhileTheInboxRecordsTheCurrentMessage()
     {
         $invoices = new InMemoryTransport();
-        $sendersLocator = new SendersLocator([DummyEvent::class => ['invoices']], new ServiceLocator(['invoices' => static fn () => $invoices]));
-        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn () => new DummyInbox()])));
+        $sendersLocator = new SendersLocator([DummyEvent::class => ['invoices']], new ServiceLocator(['invoices' => static fn (): InMemoryTransport => $invoices]));
+        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn (): DummyInbox => new DummyInbox()])));
         $eventBus = new MessageBus([$middleware, new SendMessageMiddleware($sendersLocator)]);
         $messageBus = new MessageBus([
             $middleware,
@@ -500,7 +500,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
     public function testAMessageHandledInTheProcessIsRefusedWhileTheInboxRecordsTheCurrentMessage()
     {
         $sendersLocator = new SendersLocator([], new ServiceLocator([]));
-        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn () => new DummyInbox()])));
+        $middleware = new DispatchAfterCurrentBusMiddleware($sendersLocator, new InboxMiddleware(new ServiceLocator(['orders' => static fn (): DummyInbox => new DummyInbox()])));
         $eventBus = new MessageBus([$middleware, new SendMessageMiddleware($sendersLocator)]);
         $messageBus = new MessageBus([
             $middleware,
@@ -515,12 +515,12 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
 
     private function expectHandledMessage($message): Callback
     {
-        return $this->callback(static fn (Envelope $envelope) => $envelope->getMessage() === $message);
+        return $this->callback(static fn (Envelope $envelope): bool => $envelope->getMessage() === $message);
     }
 
     private function handleMessageCallback(): \Closure
     {
-        return static fn ($envelope, StackInterface $stack) => $stack->next()->handle($envelope, $stack);
+        return static fn ($envelope, StackInterface $stack): Envelope => $stack->next()->handle($envelope, $stack);
     }
 }
 

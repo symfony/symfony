@@ -91,7 +91,7 @@ class CachingFactoryDecoratorTest extends TestCase
 
     public function testCreateFromChoicesDistinguishesDeeplyNestedObjects()
     {
-        $nest = static fn (object $choice) => array_reduce(range(1, 20), static fn (array $choices) => ['Group' => $choices], [$choice]);
+        $nest = static fn (object $choice) => array_reduce(range(1, 20), static fn (array $choices): array => ['Group' => $choices], [$choice]);
 
         $this->assertNotSame($this->factory->createListFromChoices($nest(new \stdClass())), $this->factory->createListFromChoices($nest(new \stdClass())));
     }

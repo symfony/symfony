@@ -81,7 +81,7 @@ class EarlyExpirationDispatcherTest extends TestCase
             }
         });
 
-        $this->assertSame(345, $pool->get('foo', static fn () => 345));
+        $this->assertSame(345, $pool->get('foo', static fn (): int => 345));
         $this->assertTrue($saveResult);
 
         $expected = [
@@ -202,10 +202,10 @@ class EarlyExpirationDispatcherTest extends TestCase
         $container->set('pool', $pool);
         $reverseContainer = new ReverseContainer($container, new ServiceLocator([]));
         $handler = new EarlyExpirationHandler($reverseContainer);
-        $observer = new HandlerDescriptor(static fn (EarlyExpirationMessage $message) => $message->getItem(), ['alias' => 'observer']);
-        $tupleObserver = new HandlerDescriptor(static fn (EarlyExpirationMessage $message) => [$message->getItem()], ['alias' => 'tuple']);
+        $observer = new HandlerDescriptor(static fn (EarlyExpirationMessage $message): CacheItem => $message->getItem(), ['alias' => 'observer']);
+        $tupleObserver = new HandlerDescriptor(static fn (EarlyExpirationMessage $message): array => [$message->getItem()], ['alias' => 'tuple']);
         $otherItem = $pool->getItem('unrelated');
-        $foreignObserver = new HandlerDescriptor(static fn () => new EarlyExpirationResult($otherItem), ['alias' => 'foreign']);
+        $foreignObserver = new HandlerDescriptor(static fn (): EarlyExpirationResult => new EarlyExpirationResult($otherItem), ['alias' => 'foreign']);
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([EarlyExpirationMessage::class => [$handler, $observer, $tupleObserver, $foreignObserver]]))]);
         $pool->setCallbackWrapper(new EarlyExpirationDispatcher($bus, $reverseContainer));
 

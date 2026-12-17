@@ -212,7 +212,7 @@ trait HttpClientTrait
     private static function mergeDefaultOptions(array $options, array $defaultOptions, bool $allowExtraOptions = false): array
     {
         // Headers removed before a decorator forwarded the options must not get their default value back
-        $options['normalized_headers'] = self::normalizeHeaders($options['headers'] ?? []) + array_filter($options['normalized_headers'] ?? [], static fn ($h) => [] === $h);
+        $options['normalized_headers'] = self::normalizeHeaders($options['headers'] ?? []) + array_filter($options['normalized_headers'] ?? [], static fn ($h): bool => [] === $h);
 
         if ($options['extra']['skip_default_credentials'] ?? false) {
             // Set on redirects to other origins, for the decorated client and the ones it decorates
@@ -763,11 +763,11 @@ trait HttpClientTrait
             if (str_contains($parts[$part], '%')) {
                 // https://tools.ietf.org/html/rfc3986#section-2.3
                 // A triplet that follows a "%" or a "%" and one hex digit is kept: decoded, it would complete a new triplet
-                $parts[$part] = preg_replace_callback('/(?<!%)(?<!%[0-9A-F])%(?:2[DE]|3[0-9]|[46][1-9A-F]|5F|[57][0-9A]|7E)++/i', static fn ($m) => rawurldecode($m[0]), $parts[$part]);
+                $parts[$part] = preg_replace_callback('/(?<!%)(?<!%[0-9A-F])%(?:2[DE]|3[0-9]|[46][1-9A-F]|5F|[57][0-9A]|7E)++/i', static fn ($m): string => rawurldecode($m[0]), $parts[$part]);
             }
 
             // https://tools.ietf.org/html/rfc3986#section-3.3
-            $parts[$part] = preg_replace_callback("#[^-A-Za-z0-9._~!$&/'()[\]*+,;=:@{}%]++#", static fn ($m) => rawurlencode($m[0]), $parts[$part]);
+            $parts[$part] = preg_replace_callback("#[^-A-Za-z0-9._~!$&/'()[\]*+,;=:@{}%]++#", static fn ($m): string => rawurlencode($m[0]), $parts[$part]);
         }
 
         return [

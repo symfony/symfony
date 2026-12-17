@@ -442,7 +442,7 @@ class AddScheduleMessengerPassTest extends TestCase
 
         $this->assertSame(Envelope::class, $message->getClass());
         $this->assertSame(RunCommandMessage::class, $message->getArgument(0)->getClass());
-        $this->assertSame([SomeStamp::class], array_map(static fn (Definition $stamp) => $stamp->getClass(), $message->getArgument(1)));
+        $this->assertSame([SomeStamp::class], array_map(static fn (Definition $stamp): ?string => $stamp->getClass(), $message->getArgument(1)));
     }
 
     public function testStampsWrapAServiceCallMessageToo()

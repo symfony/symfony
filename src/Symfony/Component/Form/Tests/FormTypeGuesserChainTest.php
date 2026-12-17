@@ -97,7 +97,7 @@ class FormTypeGuesserChainTest extends TestCase
 
         $chain = new FormTypeGuesserChain([$guesser]);
 
-        $guess = static fn () => [
+        $guess = static fn (): array => [
             $chain->guessType(\stdClass::class, 'foo'),
             $chain->guessRequired(\stdClass::class, 'foo'),
             $chain->guessMaxLength(\stdClass::class, 'foo'),

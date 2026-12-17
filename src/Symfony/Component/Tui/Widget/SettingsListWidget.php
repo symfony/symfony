@@ -349,7 +349,7 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
             'Activate' => [$name('select_confirm'), 'Space'],
             'Cancel' => [$name('select_cancel')],
         ] as $action => $keys) {
-            if ($keys = array_unique(array_filter($keys, static fn ($key) => null !== $key))) {
+            if ($keys = array_unique(array_filter($keys, static fn ($key): bool => null !== $key))) {
                 $hint .= '  '.implode('/', $keys).' '.$action;
             }
         }

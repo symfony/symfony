@@ -673,7 +673,7 @@ class CsrfTokenManagerTest extends TestCase
 
     private function getClosureMocks(TokenGeneratorInterface $generator, TokenStorageInterface $storage): CsrfTokenManager
     {
-        return new CsrfTokenManager($generator, $storage, static fn () => 'generated-');
+        return new CsrfTokenManager($generator, $storage, static fn (): string => 'generated-');
     }
 
     private function getRequestStackWithEmptyNamespaceMocks(TokenGeneratorInterface $generator, TokenStorageInterface $storage): CsrfTokenManager

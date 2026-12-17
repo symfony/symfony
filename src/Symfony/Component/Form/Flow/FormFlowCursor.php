@@ -107,7 +107,7 @@ class FormFlowCursor
      */
     public function getChildSteps(): array
     {
-        return array_map(static fn (StepFlowNode $node) => $node->getName(), $this->currentStep->getChildren());
+        return array_map(static fn (StepFlowNode $node): string => $node->getName(), $this->currentStep->getChildren());
     }
 
     public function getFirstStep(): string

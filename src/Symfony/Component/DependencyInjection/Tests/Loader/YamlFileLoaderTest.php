@@ -730,7 +730,7 @@ class YamlFileLoaderTest extends TestCase
         $loader = new YamlFileLoader($container, new FileLocator(self::$fixturesPath.'/yaml'));
         $loader->load('services_prototype.yml');
 
-        $ids = array_keys(array_filter($container->getDefinitions(), static fn ($def) => !$def->hasTag('container.excluded')));
+        $ids = array_keys(array_filter($container->getDefinitions(), static fn ($def): bool => !$def->hasTag('container.excluded')));
         sort($ids);
         $this->assertSame([Prototype\Foo::class, Prototype\NotFoo::class, Prototype\Sub\Bar::class, 'service_container'], $ids);
 
@@ -782,7 +782,7 @@ class YamlFileLoaderTest extends TestCase
         $loader = new YamlFileLoader($container, new FileLocator(self::$fixturesPath.'/yaml'));
         $loader->load('services_prototype_namespace.yml');
 
-        $ids = array_keys(array_filter($container->getDefinitions(), static fn ($def) => !$def->hasTag('container.excluded')));
+        $ids = array_keys(array_filter($container->getDefinitions(), static fn ($def): bool => !$def->hasTag('container.excluded')));
         sort($ids);
 
         $this->assertSame([
@@ -1486,7 +1486,7 @@ class YamlFileLoaderTest extends TestCase
                 continue;
             }
 
-            set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+            set_error_handler(static fn (int $type, string $message): never => throw new \ErrorException($message, 0, $type));
             try {
                 (new YamlFileLoader(new ContainerBuilder(), new FileLocator(\dirname($file)), 'dev'))->load(basename($file));
             } catch (\Exception) {

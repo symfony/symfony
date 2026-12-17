@@ -55,7 +55,7 @@ class ArrayChoiceList implements ChoiceListInterface
         }
 
         if (null === $value && $this->castableToString($choices)) {
-            $value = static fn ($choice) => false === $choice ? '0' : (string) $choice;
+            $value = static fn ($choice): string => false === $choice ? '0' : (string) $choice;
         }
 
         if (null !== $value) {

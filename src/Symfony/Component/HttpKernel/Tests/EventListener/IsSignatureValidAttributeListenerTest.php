@@ -141,7 +141,7 @@ class IsSignatureValidAttributeListenerTest extends TestCase
         $attributesListener = new ControllerAttributesListener([KernelEvents::CONTROLLER_ARGUMENTS => [IsSignatureValid::class => true]]);
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new IsSignatureValidAttributeListener(new UriSigner('secret')));
-        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), #[IsSignatureValid] static fn (?SignedUriException $exception = null) => null, [null], Request::create('/'), HttpKernelInterface::MAIN_REQUEST);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), #[IsSignatureValid] static fn (?SignedUriException $exception = null): null => null, [null], Request::create('/'), HttpKernelInterface::MAIN_REQUEST);
 
         $attributesListener->beforeController($event, KernelEvents::CONTROLLER_ARGUMENTS, $dispatcher);
 

@@ -276,10 +276,10 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $batchHandler = $this->createBatchHandlerNackingTheFirstBatch(2);
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
-                new HandlerDescriptor(static fn () => 'handled', ['alias' => 'before']),
+                new HandlerDescriptor(static fn (): string => 'handled', ['alias' => 'before']),
                 new HandlerDescriptor($batchHandler, ['alias' => 'batch']),
-                new HandlerDescriptor(static fn () => 'handled', ['alias' => 'after']),
-                new HandlerDescriptor(static fn () => 'handled', ['alias' => 'last']),
+                new HandlerDescriptor(static fn (): string => 'handled', ['alias' => 'after']),
+                new HandlerDescriptor(static fn (): string => 'handled', ['alias' => 'last']),
             ],
         ]));
 
@@ -296,7 +296,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         [$envelope, $e] = $acks[0];
         $this->assertInstanceOf(HandlerFailedException::class, $e);
         $this->assertSame($envelope, $e->getEnvelope());
-        $this->assertSame(['Closure@before', 'Closure@after', 'Closure@last'], array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $envelope->all(HandledStamp::class)));
+        $this->assertSame(['Closure@before', 'Closure@after', 'Closure@last'], array_map(static fn (HandledStamp $stamp): string => $stamp->getHandlerName(), $envelope->all(HandledStamp::class)));
     }
 
     public function testBatchHandlerNackWhileHandlingTheMessageRunsTheNextHandlersAgainOnRetry()
@@ -741,42 +741,42 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $envelope = new Envelope(new DummyMessage('Bob'));
 
         yield 'positional' => [
-            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp = null) => [$stamp],
+            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp = null): array => [$stamp],
             [$fromEnvelope, new HandlerArgumentsStamp([$fromArguments])],
             [$fromArguments],
         ];
         yield 'positional, nullable' => [
-            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp) => [$stamp],
+            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp): array => [$stamp],
             [new HandlerArgumentsStamp([$fromArguments])],
             [$fromArguments],
         ];
         yield 'positional, required' => [
-            static fn (DummyMessage $message, AnEnvelopeStamp $stamp) => [$stamp],
+            static fn (DummyMessage $message, AnEnvelopeStamp $stamp): array => [$stamp],
             [new HandlerArgumentsStamp([$fromArguments])],
             [$fromArguments],
         ];
         yield 'positional, envelope' => [
-            static fn (DummyMessage $message, Envelope $envelope) => [$envelope],
+            static fn (DummyMessage $message, Envelope $envelope): array => [$envelope],
             [new HandlerArgumentsStamp([$envelope])],
             [$envelope],
         ];
         yield 'named' => [
-            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp = null) => [$stamp],
+            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp = null): array => [$stamp],
             [$fromEnvelope, new HandlerArgumentsStamp(['stamp' => $fromArguments])],
             [$fromArguments],
         ];
         yield 'named, nullable' => [
-            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp) => [$stamp],
+            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp): array => [$stamp],
             [new HandlerArgumentsStamp(['stamp' => $fromArguments])],
             [$fromArguments],
         ];
         yield 'fewer arguments than stamp parameters' => [
-            static fn (DummyMessage $message, ?AnEnvelopeStamp $first = null, ?AnEnvelopeStamp $second = null) => [$first, $second],
+            static fn (DummyMessage $message, ?AnEnvelopeStamp $first = null, ?AnEnvelopeStamp $second = null): array => [$first, $second],
             [$fromEnvelope, new HandlerArgumentsStamp([$fromArguments])],
             [$fromArguments, $fromEnvelope],
         ];
         yield 'more arguments than stamp parameters' => [
-            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp = null, string ...$rest) => [$stamp, ...$rest],
+            static fn (DummyMessage $message, ?AnEnvelopeStamp $stamp = null, string ...$rest): array => [$stamp, ...$rest],
             [$fromEnvelope, new HandlerArgumentsStamp([$fromArguments, 'extra'])],
             [$fromArguments, 'extra'],
         ];
@@ -990,7 +990,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         // the second message fills the batch: both pending batch outcomes are dispatched
         $middleware->handle(new Envelope(new DummyMessage('Bob'), [new AckStamp($ack)]), new StackMiddleware());
 
-        $outcomes = array_values(array_filter($dispatcher->events, static fn ($event) => $event instanceof HandlerSuccessEvent && $batchDescriptor === $event->handlerDescriptor));
+        $outcomes = array_values(array_filter($dispatcher->events, static fn ($event): bool => $event instanceof HandlerSuccessEvent && $batchDescriptor === $event->handlerDescriptor));
         $this->assertCount(2, $outcomes);
     }
 
@@ -1122,8 +1122,8 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
     {
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
-                new HandlerDescriptor(static fn () => 'signed', ['sign' => true, 'alias' => 'signed']),
-                new HandlerDescriptor(static fn () => 'other', ['alias' => 'other']),
+                new HandlerDescriptor(static fn (): string => 'signed', ['sign' => true, 'alias' => 'signed']),
+                new HandlerDescriptor(static fn (): string => 'other', ['alias' => 'other']),
             ],
         ]));
 

@@ -18,13 +18,13 @@ class CallbackTriggerTest extends TestCase
 {
     public function testToString()
     {
-        $trigger = new CallbackTrigger(static fn () => null);
+        $trigger = new CallbackTrigger(static fn (): null => null);
         $this->assertMatchesRegularExpression('/^\d+$/', (string) $trigger);
 
-        $trigger = new CallbackTrigger(static fn () => null, '');
+        $trigger = new CallbackTrigger(static fn (): null => null, '');
         $this->assertSame('', (string) $trigger);
 
-        $trigger = new CallbackTrigger(static fn () => null, 'foo');
+        $trigger = new CallbackTrigger(static fn (): null => null, 'foo');
         $this->assertSame('foo', (string) $trigger);
     }
 }

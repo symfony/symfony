@@ -364,7 +364,7 @@ class FormFlowTest extends TestCase
             'validate' => false,
             'validation_groups' => false,
             'clear_submission' => false,
-            'include_if' => static fn (FormFlowCursor $cursor) => $cursor->canMoveBack(),
+            'include_if' => static fn (FormFlowCursor $cursor): bool => $cursor->canMoveBack(),
         ]);
 
         self::assertSame('professional', $flow->getCursor()->getCurrentStep());

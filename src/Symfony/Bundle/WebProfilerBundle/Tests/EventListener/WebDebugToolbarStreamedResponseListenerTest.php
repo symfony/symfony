@@ -59,7 +59,7 @@ class WebDebugToolbarStreamedResponseListenerTest extends TestCase
     public function testAjaxInterceptorIsNotInjectedInStreamedResponses()
     {
         $twig = $this->createStub(Environment::class);
-        $twig->method('render')->willReturnCallback(static fn (string $template) => '@WebProfiler/Profiler/ajax_interceptor.html.twig' === $template ? 'AJAX' : 'WDT');
+        $twig->method('render')->willReturnCallback(static fn (string $template): string => '@WebProfiler/Profiler/ajax_interceptor.html.twig' === $template ? 'AJAX' : 'WDT');
         $listener = new WebDebugToolbarListener($twig);
         $m = new \ReflectionMethod($listener, 'injectToolbar');
 

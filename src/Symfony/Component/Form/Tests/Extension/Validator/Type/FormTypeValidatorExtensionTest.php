@@ -111,7 +111,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $form = Forms::createFormFactoryBuilder()
             ->addExtension(new ValidatorExtension(Validation::createValidator()))
             ->getFormFactory()
-            ->create(FormTypeTest::TESTED_TYPE, null, ['validation_groups' => static fn () => false])
+            ->create(FormTypeTest::TESTED_TYPE, null, ['validation_groups' => static fn (): bool => false])
             ->add('number', IntegerType::class)
             ->add('name', TextType::class, ['constraints' => [new NotBlank()]])
         ;

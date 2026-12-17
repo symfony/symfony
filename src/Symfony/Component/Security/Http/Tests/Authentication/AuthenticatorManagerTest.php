@@ -157,7 +157,7 @@ class AuthenticatorManagerTest extends TestCase
         }
         $this->request->attributes->set('_security_authenticators', $authenticators);
 
-        $matchingAuthenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user)));
+        $matchingAuthenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn (): InMemoryUser => $this->user)));
 
         $listenerCalled = false;
         $this->eventDispatcher->addListener(CheckPassportEvent::class, function (CheckPassportEvent $event) use (&$listenerCalled, $matchingAuthenticator) {
@@ -184,7 +184,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator = $this->createMock(TestInteractiveAuthenticator::class);
         $this->request->attributes->set('_security_authenticators', [$authenticator]);
 
-        $authenticator->method('authenticate')->willReturn(new Passport(new UserBadge('wouter', fn () => $this->user), new PasswordCredentials('pass')));
+        $authenticator->method('authenticate')->willReturn(new Passport(new UserBadge('wouter', fn (): InMemoryUser => $this->user), new PasswordCredentials('pass')));
 
         $authenticator->expects($this->once())
             ->method('onAuthenticationFailure')
@@ -201,7 +201,7 @@ class AuthenticatorManagerTest extends TestCase
 
         $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter')));
 
-        $authenticator->expects($this->once())->method('onAuthenticationFailure')->with($this->anything(), $this->callback(static fn ($exception) => 'Authentication failed; Some badges marked as required by the firewall config are not available on the passport: "'.CsrfTokenBadge::class.'".' === $exception->getMessage()));
+        $authenticator->expects($this->once())->method('onAuthenticationFailure')->with($this->anything(), $this->callback(static fn ($exception): bool => 'Authentication failed; Some badges marked as required by the firewall config are not available on the passport: "'.CsrfTokenBadge::class.'".' === $exception->getMessage()));
 
         $manager = $this->createManager([$authenticator], 'main', [CsrfTokenBadge::class], exposeSecurityErrors: ExposeSecurityLevel::None);
         $manager->authenticateRequest($this->request);
@@ -228,7 +228,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator = $this->createStub(TestInteractiveAuthenticator::class);
         $this->request->attributes->set('_security_authenticators', [$authenticator]);
 
-        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user)));
+        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn (): InMemoryUser => $this->user)));
 
         $authenticator->method('createToken')->willReturn($this->token);
 
@@ -314,7 +314,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator->method('isInteractive')->willReturn(true);
         $this->request->attributes->set('_security_authenticators', [$authenticator]);
 
-        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user)));
+        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn (): InMemoryUser => $this->user)));
         $authenticator->method('createToken')->willReturn($this->token);
 
         $authenticator
@@ -335,7 +335,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator->method('isInteractive')->willReturn(true);
         $this->request->attributes->set('_security_authenticators', [$authenticator]);
 
-        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user)));
+        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn (): InMemoryUser => $this->user)));
         $authenticator->method('createToken')->willReturn($this->token);
 
         $authenticator
@@ -361,7 +361,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator
             ->expects($this->once())
             ->method('onAuthenticationFailure')
-            ->with($this->equalTo($this->request), $this->callback(static fn ($e) => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
+            ->with($this->equalTo($this->request), $this->callback(static fn ($e): bool => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
             ->willReturn($this->response);
 
         $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
@@ -380,7 +380,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator
             ->expects($this->once())
             ->method('onAuthenticationFailure')
-            ->with($this->equalTo($this->request), $this->callback(static fn ($e) => $e === $invalidUserException))
+            ->with($this->equalTo($this->request), $this->callback(static fn ($e): bool => $e === $invalidUserException))
             ->willReturn($this->response);
 
         $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::AccountStatus);
@@ -399,7 +399,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator
             ->expects($this->once())
             ->method('onAuthenticationFailure')
-            ->with($this->equalTo($this->request), $this->callback(static fn ($e) => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
+            ->with($this->equalTo($this->request), $this->callback(static fn ($e): bool => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
             ->willReturn($this->response);
 
         $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
@@ -413,7 +413,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator->method('isInteractive')->willReturn(true);
         $this->request->attributes->set('_security_authenticators', [new TraceableAuthenticator($authenticator)]);
 
-        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user)));
+        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter', fn (): InMemoryUser => $this->user)));
         $authenticator->method('createToken')->willReturn($this->token);
 
         $authenticator

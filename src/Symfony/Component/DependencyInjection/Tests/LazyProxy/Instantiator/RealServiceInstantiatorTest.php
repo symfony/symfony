@@ -27,7 +27,7 @@ class RealServiceInstantiatorTest extends TestCase
     {
         $instantiator = new RealServiceInstantiator();
         $instance = new \stdClass();
-        $callback = static fn () => $instance;
+        $callback = static fn (): \stdClass => $instance;
 
         $this->assertSame($instance, $instantiator->instantiateProxy(new Container(), new Definition(), 'foo', $callback));
     }

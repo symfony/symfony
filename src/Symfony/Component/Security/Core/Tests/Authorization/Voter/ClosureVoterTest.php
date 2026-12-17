@@ -57,7 +57,7 @@ class ClosureVoterTest extends TestCase
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote(
             $token,
             null,
-            [static fn () => false]
+            [static fn (): bool => false]
         ));
     }
 
@@ -68,7 +68,7 @@ class ClosureVoterTest extends TestCase
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote(
             $token,
             null,
-            [static fn () => true]
+            [static fn (): bool => true]
         ));
     }
 
@@ -129,7 +129,7 @@ class ClosureVoterTest extends TestCase
 
         $admin = new UsernamePasswordToken(new InMemoryUser('admin', null, ['ROLE_ADMIN']), 'main', ['ROLE_ADMIN']);
         $user = new UsernamePasswordToken(new InMemoryUser('user', null, ['ROLE_USER']), 'main', ['ROLE_USER']);
-        $isAdmin = static fn (IsGrantedContext $context) => $context->isGranted('ROLE_ADMIN');
+        $isAdmin = static fn (IsGrantedContext $context): bool => $context->isGranted('ROLE_ADMIN');
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($admin, null, [$isAdmin]));
 

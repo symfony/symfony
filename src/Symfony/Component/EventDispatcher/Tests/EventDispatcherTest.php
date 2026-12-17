@@ -446,7 +446,7 @@ class EventDispatcherTest extends TestCase
     public function testRemoveFindsLazyListeners()
     {
         $test = new TestWithDispatcher();
-        $factory = static fn () => $test;
+        $factory = static fn (): TestWithDispatcher => $test;
 
         $this->dispatcher->addListener('foo', [$factory, 'foo']);
         $this->assertTrue($this->dispatcher->hasListeners('foo'));
@@ -503,7 +503,7 @@ class EventDispatcherTest extends TestCase
     public function testDispatchSkipsLazyListenerRemovedByObject()
     {
         $test = new TestWithDispatcher();
-        $factory = static fn () => $test;
+        $factory = static fn (): TestWithDispatcher => $test;
 
         $this->dispatcher->addListener('foo', [$factory, 'foo']);
         $this->dispatcher->removeListener('foo', [$test, 'foo']);
@@ -516,7 +516,7 @@ class EventDispatcherTest extends TestCase
     public function testPriorityKeepsPendingRemovals()
     {
         $test = new TestWithDispatcher();
-        $factory = static fn () => $test;
+        $factory = static fn (): TestWithDispatcher => $test;
         $other = static function () {};
 
         $this->dispatcher->addListener('foo', [$factory, 'foo'], 3);
@@ -563,7 +563,7 @@ class EventDispatcherTest extends TestCase
     public function testPriorityFindsLazyListeners()
     {
         $test = new TestWithDispatcher();
-        $factory = static fn () => $test;
+        $factory = static fn (): TestWithDispatcher => $test;
 
         $this->dispatcher->addListener('foo', [$factory, 'foo'], 3);
         $this->assertSame(3, $this->dispatcher->getListenerPriority('foo', [$test, 'foo']));
@@ -576,7 +576,7 @@ class EventDispatcherTest extends TestCase
     public function testGetLazyListeners()
     {
         $test = new TestWithDispatcher();
-        $factory = static fn () => $test;
+        $factory = static fn (): TestWithDispatcher => $test;
 
         $this->dispatcher->addListener('foo', [$factory, 'foo'], 3);
         $this->assertSame([[$test, 'foo']], $this->dispatcher->getListeners('foo'));

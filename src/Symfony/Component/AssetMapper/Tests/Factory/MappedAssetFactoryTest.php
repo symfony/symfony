@@ -244,13 +244,13 @@ class MappedAssetFactoryTest extends TestCase
 
         $compiler = new AssetMapperCompiler(
             $compilers,
-            fn () => $this->assetMapper,
+            fn (): AssetMapperInterface => $this->assetMapper,
         );
 
         $pathResolver = $this->createStub(PublicAssetsPathResolverInterface::class);
         $pathResolver
             ->method('resolvePublicPath')
-            ->willReturnCallback(static fn (string $logicalPath) => '/final-assets/'.$logicalPath);
+            ->willReturnCallback(static fn (string $logicalPath): string => '/final-assets/'.$logicalPath);
 
         $factory = new MappedAssetFactory(
             $pathResolver,

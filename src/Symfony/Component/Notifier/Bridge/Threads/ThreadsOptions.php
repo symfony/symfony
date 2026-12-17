@@ -87,6 +87,6 @@ final class ThreadsOptions implements MessageOptionsInterface
             $options['video_url'] = $this->videoUrl;
         }
 
-        return array_filter($options, static fn ($value) => null !== $value && '' !== $value);
+        return array_filter($options, static fn ($value): bool => null !== $value && '' !== $value);
     }
 }

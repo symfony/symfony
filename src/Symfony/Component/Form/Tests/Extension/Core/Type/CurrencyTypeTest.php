@@ -160,7 +160,7 @@ class CurrencyTypeTest extends BaseTypeTestCase
             ])
             ->createView()->vars['choices'];
 
-        $values = array_map(static fn (ChoiceView $choice) => $choice->value, $choices);
+        $values = array_map(static fn (ChoiceView $choice): string => $choice->value, $choices);
 
         $this->assertContains('EUR', $values);
         $this->assertContains('SIT', $values);
@@ -176,7 +176,7 @@ class CurrencyTypeTest extends BaseTypeTestCase
             ])
             ->createView()->vars['choices'];
 
-        $values = array_map(static fn (ChoiceView $choice) => $choice->value, $choices);
+        $values = array_map(static fn (ChoiceView $choice): string => $choice->value, $choices);
 
         $this->assertContains('USN', $values);
         $this->assertNotContains('EUR', $values);

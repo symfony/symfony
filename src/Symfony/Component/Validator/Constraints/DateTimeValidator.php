@@ -62,7 +62,7 @@ class DateTimeValidator extends DateValidator
         }
 
         if (str_ends_with($constraint->format, '+')) {
-            $errors['warnings'] = array_filter($errors['warnings'], static fn ($warning) => 'Trailing data' !== $warning);
+            $errors['warnings'] = array_filter($errors['warnings'], static fn ($warning): bool => 'Trailing data' !== $warning);
         }
 
         foreach ($errors['warnings'] as $warning) {

@@ -190,7 +190,7 @@ class MessageGeneratorTest extends TestCase
         $second = (object) ['id' => 'second'];
         $cache = new ArrayAdapter();
         $store = new InMemoryStore();
-        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $first), RecurringMessage::every('1 minute', $second))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+        $createGenerator = static fn (Key $key): MessageGenerator => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $first), RecurringMessage::every('1 minute', $second))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
 
         $generator1 = $createGenerator($key1 = new Key('scheduler'));
         $generator2 = $createGenerator(new Key('scheduler'));
@@ -222,7 +222,7 @@ class MessageGeneratorTest extends TestCase
         $second = (object) ['id' => 'second'];
         $cache = new ArrayAdapter();
         $store = new InMemoryStore();
-        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $first), RecurringMessage::every('1 minute', $second))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+        $createGenerator = static fn (Key $key): MessageGenerator => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $first), RecurringMessage::every('1 minute', $second))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
 
         $generator = $createGenerator($key = new Key('scheduler'));
         $this->assertSame([], iterator_to_array($generator->getMessages(), false));
@@ -329,7 +329,7 @@ class MessageGeneratorTest extends TestCase
     {
         $clock = new MockClock(self::makeDateTime('22:12:30'));
         $cache = new ArrayAdapter();
-        $createGenerator = static fn () => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', (object) ['id' => 'message'], self::makeDateTime('22:12:00')))->stateful($cache)->processOnlyLastMissedRun(true), 'dummy', $clock);
+        $createGenerator = static fn (): MessageGenerator => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', (object) ['id' => 'message'], self::makeDateTime('22:12:00')))->stateful($cache)->processOnlyLastMissedRun(true), 'dummy', $clock);
         $getRunTimes = static function (MessageGenerator $generator): array {
             $runTimes = [];
             foreach ($generator->getMessages() as $context => $message) {
@@ -419,7 +419,7 @@ class MessageGeneratorTest extends TestCase
             }
         };
         $message = (object) ['id' => 'message'];
-        $createGenerator = static fn () => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $message))->stateful($cache), 'dummy', $clock);
+        $createGenerator = static fn (): MessageGenerator => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $message))->stateful($cache), 'dummy', $clock);
 
         $generator = $createGenerator();
         $this->assertSame([], iterator_to_array($generator->getMessages(), false));
@@ -464,7 +464,7 @@ class MessageGeneratorTest extends TestCase
             }
         };
         $message = (object) ['id' => 'message'];
-        $createGenerator = static fn () => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $message))->stateful($cache), 'dummy', $clock);
+        $createGenerator = static fn (): MessageGenerator => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $message))->stateful($cache), 'dummy', $clock);
         $dispatched = [];
         $consumeUntilFailure = function (MessageGenerator $generator) use (&$dispatched) {
             try {
@@ -747,7 +747,7 @@ class MessageGeneratorTest extends TestCase
 
     private function createMessage(object $message, string ...$runs): RecurringMessage
     {
-        $runs = array_map(static fn ($time) => self::makeDateTime($time), $runs);
+        $runs = array_map(static fn ($time): \DateTimeImmutable => self::makeDateTime($time), $runs);
         sort($runs);
 
         $ticks = [self::makeDateTime(''), 0];

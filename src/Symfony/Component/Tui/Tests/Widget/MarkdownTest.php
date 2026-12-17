@@ -267,7 +267,7 @@ class MarkdownTest extends TestCase
             $this->assertSame($columns, AnsiUtils::visibleWidth($line));
         }
 
-        $this->assertSame($expected, array_map(static fn (string $line) => rtrim(AnsiUtils::stripAnsiCodes($line)), \array_slice($lines, 1, -1)));
+        $this->assertSame($expected, array_map(static fn (string $line): string => rtrim(AnsiUtils::stripAnsiCodes($line)), \array_slice($lines, 1, -1)));
     }
 
     /**

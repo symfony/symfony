@@ -57,7 +57,7 @@ final class LazyServiceDumper implements DumperInterface
         }
 
         try {
-            $asGhostObject = (bool) (new \ReflectionClass($class))->newLazyGhost(static fn () => null);
+            $asGhostObject = (bool) (new \ReflectionClass($class))->newLazyGhost(static fn (): null => null);
         } catch (\Error $e) {
             if (__FILE__ !== $e->getFile()) {
                 throw $e;

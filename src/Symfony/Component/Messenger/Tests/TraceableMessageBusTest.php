@@ -102,7 +102,7 @@ class TraceableMessageBusTest extends TestCase
 
         $traceableBus = new TraceableMessageBus($bus);
         $line = __LINE__ + 1;
-        (new BatchDispatcher($traceableBus))->run(static fn (MessageBusInterface $bus) => $bus->dispatch($message));
+        (new BatchDispatcher($traceableBus))->run(static fn (MessageBusInterface $bus): Envelope => $bus->dispatch($message));
 
         $this->assertSame([
             'name' => 'TraceableMessageBusTest.php',

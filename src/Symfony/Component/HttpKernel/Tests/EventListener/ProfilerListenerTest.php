@@ -112,12 +112,12 @@ class ProfilerListenerTest extends TestCase
 
         $requestStack = new RequestStack();
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new ErrorListener(static fn () => new Response('error page', 500)));
+        $dispatcher->addSubscriber(new ErrorListener(static fn (): Response => new Response('error page', 500)));
         $dispatcher->addSubscriber(new ProfilerListener($profiler, $requestStack));
         $kernel = new HttpKernel($dispatcher, new ControllerResolver(), $requestStack, new ArgumentResolver());
 
         $request = Request::create('/');
-        $request->attributes->set('_controller', static fn () => throw new \RuntimeException('main request failed'));
+        $request->attributes->set('_controller', static fn (): never => throw new \RuntimeException('main request failed'));
 
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
@@ -237,7 +237,7 @@ class ProfilerListenerTest extends TestCase
         $profiler = $this->createMock(Profiler::class);
         $profiler->expects($this->once())
             ->method('collect')
-            ->with($this->callback(static fn (Request $request) => '/' === $request->getPathInfo()))
+            ->with($this->callback(static fn (Request $request): bool => '/' === $request->getPathInfo()))
             ->willReturn(new Profile('token'));
 
         $kernel = $this->createStub(HttpKernelInterface::class);
@@ -266,7 +266,7 @@ class ProfilerListenerTest extends TestCase
         $profiler = $this->createMock(Profiler::class);
         $profiler->expects($this->once())
             ->method('collect')
-            ->with($this->callback(static fn (Request $request) => '/inner' === $request->getPathInfo()))
+            ->with($this->callback(static fn (Request $request): bool => '/inner' === $request->getPathInfo()))
             ->willReturn($profile);
         $profiler->expects($this->once())
             ->method('saveProfile')

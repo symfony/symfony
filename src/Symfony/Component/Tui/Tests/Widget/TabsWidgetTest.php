@@ -774,7 +774,7 @@ class TabsWidgetTest extends TestCase
         $tabs->remove($first);
         $tabs->add(new TextWidget('c'));
 
-        $ids = array_map(static fn (TabItem $tab) => $tab->getId(), $tabs->getTabs());
+        $ids = array_map(static fn (TabItem $tab): string => $tab->getId(), $tabs->getTabs());
 
         $this->assertSame(['tab_1', 'tab_2'], $ids);
     }

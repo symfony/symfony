@@ -73,7 +73,7 @@ class RouterBundle extends AbstractBundle
             // the resource is only demanded once the router is actually enabled, so that the
             // empty configuration above stays valid
             ->validate()
-                ->ifTrue(static fn ($v) => $v['enabled'] && null === $v['resource'])
+                ->ifTrue(static fn ($v): bool => $v['enabled'] && null === $v['resource'])
                 ->thenInvalid('The child config "resource" under "router" must be configured.')
             ->end()
             ->children()

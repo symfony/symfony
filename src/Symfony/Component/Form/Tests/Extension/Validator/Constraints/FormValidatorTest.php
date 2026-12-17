@@ -266,7 +266,7 @@ class FormValidatorTest extends ConstraintValidatorTestCase
             ->setData($object)
             ->addViewTransformer(new CallbackTransformer(
                 static fn ($data) => $data,
-                static fn () => throw new TransformationFailedException()
+                static fn (): never => throw new TransformationFailedException()
             ))
             ->getForm();
 
@@ -303,7 +303,7 @@ class FormValidatorTest extends ConstraintValidatorTestCase
             ->setData($object)
             ->addViewTransformer(new CallbackTransformer(
                 static fn ($data) => $data,
-                static fn () => throw new TransformationFailedException()
+                static fn (): never => throw new TransformationFailedException()
             ))
             ->getForm();
 
@@ -338,7 +338,7 @@ class FormValidatorTest extends ConstraintValidatorTestCase
             ->setData($object)
             ->addViewTransformer(new CallbackTransformer(
                 static fn ($data) => $data,
-                static fn () => throw new TransformationFailedException()
+                static fn (): never => throw new TransformationFailedException()
             ))
             ->getForm();
 
@@ -444,7 +444,7 @@ class FormValidatorTest extends ConstraintValidatorTestCase
     public function testHandleClosureValidationGroups()
     {
         $object = new \stdClass();
-        $options = ['validation_groups' => static fn (FormInterface $form) => ['group1', 'group2']];
+        $options = ['validation_groups' => static fn (FormInterface $form): array => ['group1', 'group2']];
         $form = $this->getCompoundForm($object, $options);
         $form->submit([]);
 
@@ -459,7 +459,7 @@ class FormValidatorTest extends ConstraintValidatorTestCase
     {
         $object = new \stdClass();
         $options = [
-            'validation_groups' => static fn (FormInterface $form) => false,
+            'validation_groups' => static fn (FormInterface $form): bool => false,
             'constraints' => [new NotBlank()],
         ];
         $form = $this->getCompoundForm($object, $options);
@@ -475,7 +475,7 @@ class FormValidatorTest extends ConstraintValidatorTestCase
     public function testValidateChildrenAndExtraFieldsIfValidationGroupsCallbackReturnsFalse()
     {
         $form = $this->getBuilder('parent', null, [
-            'validation_groups' => static fn (FormInterface $form) => false,
+            'validation_groups' => static fn (FormInterface $form): bool => false,
             'extra_fields_message' => 'Extra!|Extras!',
         ])
             ->setCompound(true)
@@ -598,7 +598,7 @@ class FormValidatorTest extends ConstraintValidatorTestCase
         $object = new \stdClass();
 
         $parentOptions = [
-            'validation_groups' => static fn () => ['group1', 'group2'],
+            'validation_groups' => static fn (): array => ['group1', 'group2'],
         ];
         $parent = $this->getBuilder('parent', null, $parentOptions)
             ->setCompound(true)

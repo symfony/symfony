@@ -99,7 +99,7 @@ class SecurityToolbarTest extends TestCase
         $requestStack->push($request);
 
         $csrfTokenManager = $this->createStub(CsrfTokenManagerInterface::class);
-        $csrfTokenManager->method('getToken')->willReturnCallback(static fn (string $id) => new CsrfToken($id, 'T0K3N'));
+        $csrfTokenManager->method('getToken')->willReturnCallback(static fn (string $id): CsrfToken => new CsrfToken($id, 'T0K3N'));
 
         $switchUser = ['parameter' => '_switch_user', 'path' => 'app_switch_user', 'enable_csrf' => true, 'csrf_parameter' => '_csrf_token', 'csrf_token_id' => 'switch_user'];
         $firewallMap = $this->createStub(FirewallMap::class);

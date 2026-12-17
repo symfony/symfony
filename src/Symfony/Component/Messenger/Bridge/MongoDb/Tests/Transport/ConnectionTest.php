@@ -984,6 +984,6 @@ class ConnectionTest extends TestCase
             $this->markTestSkipped('The driver creates write results only when connected to a server.');
         }
 
-        return new BulkWriteException('Write failed.', new WriteResult($insertedCount, $writeConcernError ? new WriteConcernError() : null, array_map(static fn (int $index, string $message) => new WriteError($index, $message), array_keys($writeErrors), $writeErrors)));
+        return new BulkWriteException('Write failed.', new WriteResult($insertedCount, $writeConcernError ? new WriteConcernError() : null, array_map(static fn (int $index, string $message): WriteError => new WriteError($index, $message), array_keys($writeErrors), $writeErrors)));
     }
 }

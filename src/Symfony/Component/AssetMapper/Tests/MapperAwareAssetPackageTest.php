@@ -46,7 +46,7 @@ class MapperAwareAssetPackageTest extends TestCase
         $inner->expects($this->once())
             ->method('getUrl')
             ->with($expectedPathSentToInner)
-            ->willReturnCallback(static fn ($path) => '/'.$path);
+            ->willReturnCallback(static fn ($path): string => '/'.$path);
         $assetMapper = $this->createStub(AssetMapperInterface::class);
         $assetMapper
             ->method('getPublicPath')
@@ -201,7 +201,7 @@ class MapperAwareAssetPackageTest extends TestCase
     {
         $assetMapper = $this->createStub(AssetMapperInterface::class);
         $assetMapper->method('getPublicPath')->willReturnCallback(
-            static fn (string $path) => 'assets/images/logo.svg' === $path ? '/assets/assets/images/logo-123456.svg' : null
+            static fn (string $path): ?string => 'assets/images/logo.svg' === $path ? '/assets/assets/images/logo-123456.svg' : null
         );
 
         $assetMapperPackage = new MapperAwareAssetPackage(
@@ -267,7 +267,7 @@ class MapperAwareAssetPackageTest extends TestCase
     {
         $assetMapper = $this->createStub(AssetMapperInterface::class);
         $assetMapper->method('getPublicPath')->willReturnCallback(
-            static fn (string $path) => 'images/foo.png' === $path ? '/assets/images/foo.123456.png' : null
+            static fn (string $path): ?string => 'images/foo.png' === $path ? '/assets/images/foo.123456.png' : null
         );
 
         return $assetMapper;

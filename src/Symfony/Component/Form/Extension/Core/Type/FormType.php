@@ -138,10 +138,10 @@ class FormType extends BaseType
             $class = $options['data_class'];
 
             if (null !== $class) {
-                return static fn (FormInterface $form) => $form->isEmpty() && !$form->isRequired() ? null : ConstructorMapper::instantiate($class, $form);
+                return static fn (FormInterface $form): ?object => $form->isEmpty() && !$form->isRequired() ? null : ConstructorMapper::instantiate($class, $form);
             }
 
-            return static fn (FormInterface $form) => $form->getConfig()->getCompound() ? [] : '';
+            return static fn (FormInterface $form): array|string => $form->getConfig()->getCompound() ? [] : '';
         };
 
         // Wrap "post_max_size_message" in a closure to translate it lazily
@@ -156,7 +156,7 @@ class FormType extends BaseType
 
         // For any form that is not represented by a single HTML control,
         // errors should bubble up by default
-        $errorBubbling = static fn (Options $options) => $options['compound'] && !$options['inherit_data'];
+        $errorBubbling = static fn (Options $options): bool => $options['compound'] && !$options['inherit_data'];
 
         // If data is given, the form is locked to that data
         // (independent of its value)

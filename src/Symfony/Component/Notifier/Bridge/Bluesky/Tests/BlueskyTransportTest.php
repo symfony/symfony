@@ -136,7 +136,7 @@ final class BlueskyTransportTest extends TransportTestCase
                 ],
             ],
         ];
-        $output = $this->parseFacets($input, new MockHttpClient(static fn () => new JsonMockResponse(['did' => 'did0'])));
+        $output = $this->parseFacets($input, new MockHttpClient(static fn (): JsonMockResponse => new JsonMockResponse(['did' => 'did0'])));
         $this->assertEquals($expected, $output);
     }
 
@@ -151,7 +151,7 @@ final class BlueskyTransportTest extends TransportTestCase
                 ],
             ],
         ];
-        $output = $this->parseFacets($input, new MockHttpClient(static fn () => new JsonMockResponse(['did' => 'did0'])));
+        $output = $this->parseFacets($input, new MockHttpClient(static fn (): JsonMockResponse => new JsonMockResponse(['did' => 'did0'])));
         $this->assertEquals($expected, $output);
     }
 
@@ -522,7 +522,7 @@ final class BlueskyTransportTest extends TransportTestCase
         $recordUri = 'at://did:plc:u5cwb2mwiv2bfq53cjufe6yn/app.bsky.feed.post/3k4duaz5vfs2b';
         $recordCid = 'bafyreibjifzpqj6o6wcq3hejh7y4z4z2vmiklkvykc57tw3pcbx3kxifpm';
 
-        $client = new MockHttpClient(static fn () => new JsonMockResponse([
+        $client = new MockHttpClient(static fn (): JsonMockResponse => new JsonMockResponse([
             'uri' => $recordUri,
             'cid' => $recordCid,
         ]));
@@ -537,7 +537,7 @@ final class BlueskyTransportTest extends TransportTestCase
     public function testCreatedAtIsSentInUtc()
     {
         $client = new MockHttpClient((function () {
-            yield static fn () => new JsonMockResponse(['accessJwt' => 'foo']);
+            yield static fn (): JsonMockResponse => new JsonMockResponse(['accessJwt' => 'foo']);
 
             yield function (string $method, string $url, array $options) {
                 $this->assertSame('https://bsky.social/xrpc/com.atproto.repo.createRecord', $url);

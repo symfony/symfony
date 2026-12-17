@@ -135,8 +135,8 @@ class DecryptCommandTest extends TestCase
 
     public static function provideBackendFailures(): iterable
     {
-        yield 'a key the backend does not have' => [static fn () => new KeyNotFoundException('app'), 'Key "app" was not found in the KMS.', Command::INVALID];
-        yield 'a backend that is down' => [static fn () => new RuntimeException('The backend is down.'), 'The backend is down.', Command::FAILURE];
+        yield 'a key the backend does not have' => [static fn (): KeyNotFoundException => new KeyNotFoundException('app'), 'Key "app" was not found in the KMS.', Command::INVALID];
+        yield 'a backend that is down' => [static fn (): RuntimeException => new RuntimeException('The backend is down.'), 'The backend is down.', Command::FAILURE];
     }
 
     public function testEmptyLocatorFailsLoudly()

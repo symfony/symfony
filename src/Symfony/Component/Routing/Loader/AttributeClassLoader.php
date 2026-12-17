@@ -429,7 +429,7 @@ abstract class AttributeClassLoader implements LoaderInterface
         }
         $target = (string) key($targets);
         $targetRoutes = current($targets);
-        $targetRoute = array_find($targetRoutes, static fn (Route $route) => null === $route->getDefault('_canonical_route')) ?? $targetRoutes[0];
+        $targetRoute = array_find($targetRoutes, static fn (Route $route): bool => null === $route->getDefault('_canonical_route')) ?? $targetRoutes[0];
 
         if (preg_match(self::ROUTE_PLACEHOLDER, $targetRoute->getHost())) {
             throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute on "%s" cannot redirect to a route whose host "%s" contains a "{route}" placeholder.', $context, $targetRoute->getHost()));
@@ -437,12 +437,12 @@ abstract class AttributeClassLoader implements LoaderInterface
 
         $targetHasLocale = \in_array('_locale', self::getVariables($targetRoute->getHost().$targetRoute->getPath()), true);
         $hasPathWithoutLocale = null === $targetRoute->getDefault('_canonical_route');
-        $isLocalized = array_any($targetRoutes, static fn (Route $route) => null !== $route->getDefault('_canonical_route'));
+        $isLocalized = array_any($targetRoutes, static fn (Route $route): bool => null !== $route->getDefault('_canonical_route'));
 
         $requirements = [];
 
         if (!$hasPathWithoutLocale) {
-            $requirements['_locale'] = implode('|', array_map(static fn (Route $route) => $route->getRequirement('_locale'), $targetRoutes));
+            $requirements['_locale'] = implode('|', array_map(static fn (Route $route): ?string => $route->getRequirement('_locale'), $targetRoutes));
         }
 
         $variableDefaults = self::filterVariables($targetRoute->getDefaults(), $targetRoute);
@@ -484,7 +484,7 @@ abstract class AttributeClassLoader implements LoaderInterface
      */
     private static function checkRedirectName(RouteCollection $collection, string $name, string $context, ?Route $route = null): void
     {
-        if ($route !== $collection->get($name) || null !== $collection->getAlias($name) || array_any($collection->all(), static fn (Route $other) => $name === $other->getDefault('_canonical_route'))) {
+        if ($route !== $collection->get($name) || null !== $collection->getAlias($name) || array_any($collection->all(), static fn (Route $other): bool => $name === $other->getDefault('_canonical_route'))) {
             throw new InvalidArgumentException(\sprintf('The route name "%s" of the #[RedirectFrom] attribute on "%s" is already used. Set the "name" argument of the attribute to choose another one.', $name, $context));
         }
     }

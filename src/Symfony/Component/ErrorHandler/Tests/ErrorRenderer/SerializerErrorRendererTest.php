@@ -37,7 +37,7 @@ class SerializerErrorRendererTest extends TestCase
         $exception = new \RuntimeException('Foo');
         $errorRenderer = new SerializerErrorRenderer(
             new Serializer([new ProblemNormalizer()], [new JsonEncoder()]),
-            static fn () => 'json'
+            static fn (): string => 'json'
         );
 
         $flattenException = $errorRenderer->render($exception);

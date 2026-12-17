@@ -104,11 +104,11 @@ class SchemaToolTest extends TestCase
 
     public static function provideListeners(): iterable
     {
-        yield 'cache' => [static fn (Connection $connection) => new DoctrineDbalCacheAdapterSchemaListener([new DoctrineDbalAdapter($connection)]), 'cache_items'];
-        yield 'lock' => [static fn (Connection $connection) => new LockStoreSchemaListener([new DoctrineDbalStore($connection)]), 'lock_keys'];
-        yield 'messenger' => [static fn (Connection $connection) => new MessengerTransportDoctrineSchemaListener([new DoctrineTransport(new MessengerConnection([], $connection), new PhpSerializer())]), 'messenger_messages'];
-        yield 'inbox' => [static fn (Connection $connection) => new MessengerInboxDoctrineSchemaListener([new DoctrineInbox($connection)]), 'messenger_inbox'];
-        yield 'session' => [static fn (Connection $connection) => new PdoSessionHandlerSchemaListener(new PdoSessionHandler($connection->getNativeConnection())), 'sessions'];
+        yield 'cache' => [static fn (Connection $connection): DoctrineDbalCacheAdapterSchemaListener => new DoctrineDbalCacheAdapterSchemaListener([new DoctrineDbalAdapter($connection)]), 'cache_items'];
+        yield 'lock' => [static fn (Connection $connection): LockStoreSchemaListener => new LockStoreSchemaListener([new DoctrineDbalStore($connection)]), 'lock_keys'];
+        yield 'messenger' => [static fn (Connection $connection): MessengerTransportDoctrineSchemaListener => new MessengerTransportDoctrineSchemaListener([new DoctrineTransport(new MessengerConnection([], $connection), new PhpSerializer())]), 'messenger_messages'];
+        yield 'inbox' => [static fn (Connection $connection): MessengerInboxDoctrineSchemaListener => new MessengerInboxDoctrineSchemaListener([new DoctrineInbox($connection)]), 'messenger_inbox'];
+        yield 'session' => [static fn (Connection $connection): PdoSessionHandlerSchemaListener => new PdoSessionHandlerSchemaListener(new PdoSessionHandler($connection->getNativeConnection())), 'sessions'];
         yield 'remember me' => [static function (Connection $connection) {
             if (!class_exists(PersistentRememberMeHandler::class)) {
                 self::markTestSkipped('This test requires symfony/security-http.');

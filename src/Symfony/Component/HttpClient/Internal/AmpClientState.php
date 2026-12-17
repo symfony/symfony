@@ -66,7 +66,7 @@ final class AmpClientState extends ClientState
         private int $maxPendingPushes,
         private ?LoggerInterface &$logger,
     ) {
-        $clientConfigurator ??= static fn (PooledHttpClient $client) => new InterceptedHttpClient($client, new RetryRequests(2), []);
+        $clientConfigurator ??= static fn (PooledHttpClient $client): InterceptedHttpClient => new InterceptedHttpClient($client, new RetryRequests(2), []);
         $this->clientConfigurator = $clientConfigurator(...);
     }
 

@@ -238,7 +238,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => self::SINGLE_IDENT_CLASS,
-            'query_builder' => static fn () => new \stdClass(),
+            'query_builder' => static fn (): \stdClass => new \stdClass(),
         ]);
     }
 
@@ -1895,7 +1895,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $view = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => UuidIdEntity::class,
-            'choice_label' => static fn () => 'label',
+            'choice_label' => static fn (): string => 'label',
             'uid_format' => 'base58',
         ])->createView();
 
@@ -1912,7 +1912,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $view = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => UuidIdEntity::class,
-            'choice_label' => static fn () => 'label',
+            'choice_label' => static fn (): string => 'label',
             'uid_format' => 'base32',
         ])->createView();
 
@@ -1929,7 +1929,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $view = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => UlidIdEntity::class,
-            'choice_label' => static fn () => 'label',
+            'choice_label' => static fn (): string => 'label',
             'uid_format' => 'base58',
         ])->createView();
 
@@ -1946,7 +1946,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $view = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => UlidIdEntity::class,
-            'choice_label' => static fn () => 'label',
+            'choice_label' => static fn (): string => 'label',
             'uid_format' => 'rfc4122',
         ])->createView();
 
@@ -1963,7 +1963,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $form = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => UuidIdEntity::class,
-            'choice_label' => static fn () => 'label',
+            'choice_label' => static fn (): string => 'label',
             'uid_format' => 'base58',
         ]);
 
@@ -1982,7 +1982,7 @@ class EntityTypeTest extends BaseTypeTestCase
         $view = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
             'em' => 'default',
             'class' => UuidIdEntity::class,
-            'choice_label' => static fn () => 'label',
+            'choice_label' => static fn (): string => 'label',
         ])->createView();
 
         $this->assertCount(1, $view->vars['choices']);

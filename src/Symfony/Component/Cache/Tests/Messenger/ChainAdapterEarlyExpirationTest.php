@@ -144,7 +144,7 @@ class ChainAdapterEarlyExpirationTest extends TestCase
         [, , $transport] = $this->createBus($pool, $computation);
 
         $this->assertSame(1, $pool->get('key', $computation));
-        $this->assertSame('online', $pool->get('key', static fn () => 'online', \INF));
+        $this->assertSame('online', $pool->get('key', static fn (): string => 'online', \INF));
         $this->assertCount(0, $transport->getSent());
         foreach ($adapters as $adapter) {
             $this->assertSame('online', $adapter->getItem('key')->get());
@@ -183,7 +183,7 @@ class ChainAdapterEarlyExpirationTest extends TestCase
         };
         $pool->setCallbackWrapper(new EarlyExpirationDispatcher($bus, $reverseContainer, $wrapper));
 
-        $this->assertSame('value', $pool->get('key', static fn () => 'value'));
+        $this->assertSame('value', $pool->get('key', static fn (): string => 'value'));
         $this->assertEqualsWithDelta(microtime(true) + 100, $fast->getItem('key')->getMetadata()[CacheItem::METADATA_EXPIRY], 1);
         $this->assertSame('unsaved', $pool->get('other', static function (CacheItem $item, bool &$save) {
             $save = false;
@@ -230,7 +230,7 @@ class ChainAdapterEarlyExpirationTest extends TestCase
             }));
             $this->assertFalse($pool->hasItem('inner'));
 
-            return $pool->get('inner', static fn () => 'saved');
+            return $pool->get('inner', static fn (): string => 'saved');
         });
 
         $this->assertSame('saved', $value);
@@ -253,9 +253,9 @@ class ChainAdapterEarlyExpirationTest extends TestCase
         };
         $previousWrapper = $pool->setCallbackWrapper($wrapper);
 
-        $this->assertSame('first', $pool->get('first', static fn () => 'first'));
+        $this->assertSame('first', $pool->get('first', static fn (): string => 'first'));
         $this->assertSame($wrapper, $pool->setCallbackWrapper($previousWrapper));
-        $this->assertSame('second', $pool->get('second', static fn () => 'second'));
+        $this->assertSame('second', $pool->get('second', static fn (): string => 'second'));
         $this->assertSame(1, $calls);
     }
 

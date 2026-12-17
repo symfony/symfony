@@ -75,7 +75,7 @@ class ExtensionConfigTreesTest extends TestCase
         (new ServicesBundle())->build($container);
 
         $passes = $container->getCompilerPassConfig()->getBeforeOptimizationPasses();
-        $i = array_key_first(array_filter($passes, static fn ($pass) => $pass instanceof PhpConfigReferenceDumpPass));
+        $i = array_key_first(array_filter($passes, static fn ($pass): bool => $pass instanceof PhpConfigReferenceDumpPass));
         [$phpPass, $jsonPass, $releasePass] = \array_slice($passes, $i, 3);
         $this->assertInstanceOf(JsonSchemaConfigDumpPass::class, $jsonPass);
         $this->assertInstanceOf(ExtensionConfigTrees::class, $releasePass);

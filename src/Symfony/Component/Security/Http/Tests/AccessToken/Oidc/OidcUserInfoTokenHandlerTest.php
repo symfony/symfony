@@ -226,7 +226,7 @@ class OidcUserInfoTokenHandlerTest extends TestCase
 
             return '.well-known/openid-configuration' === $url ? $configResponse : $userInfoResponse;
         });
-        $clientMock->method('stream')->willReturnCallback(static fn (ResponseInterface $response) => new ResponseStream((static function () use ($response, $payload) {
+        $clientMock->method('stream')->willReturnCallback(static fn (ResponseInterface $response): ResponseStream => new ResponseStream((static function () use ($response, $payload) {
             yield $response => new DataChunk(0, $payload);
         })()));
 
@@ -264,7 +264,7 @@ class OidcUserInfoTokenHandlerTest extends TestCase
 
             return '.well-known/openid-configuration' === $url ? $configResponse : $userInfoResponse;
         });
-        $clientMock->method('stream')->willReturnCallback(static fn (ResponseInterface $response) => new ResponseStream((static function () use ($response, $payload) {
+        $clientMock->method('stream')->willReturnCallback(static fn (ResponseInterface $response): ResponseStream => new ResponseStream((static function () use ($response, $payload) {
             yield $response => new DataChunk(0, $payload);
         })()));
 

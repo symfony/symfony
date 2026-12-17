@@ -127,7 +127,7 @@ class SerializerExtensionTest extends TestCase
         $runtime = new SerializerRuntime(new Serializer([new ObjectNormalizer($meta)], [new JsonEncoder(), new YamlEncoder()]));
 
         $runtimeLoader = new ContainerRuntimeLoader(new ServiceLocator([
-            SerializerRuntime::class => static fn () => $runtime,
+            SerializerRuntime::class => static fn (): SerializerRuntime => $runtime,
         ]));
 
         $twig = new Environment(new ArrayLoader(['template' => $template]));

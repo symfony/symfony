@@ -146,7 +146,7 @@ class TraceableEventDispatcherTest extends TestCase
         $tdispatcher = new TraceableEventDispatcher(new ScopedEventDispatcher($parent), new Stopwatch());
         $tdispatcher->addListener('foo', static function () {}, 3);
 
-        $listeners = array_map(static fn ($listener) => [$listener['event'], $listener['priority']], $tdispatcher->getNotCalledListeners());
+        $listeners = array_map(static fn ($listener): array => [$listener['event'], $listener['priority']], $tdispatcher->getNotCalledListeners());
 
         $this->assertSame([['bar', 10], ['foo', 5], ['foo', 3]], array_values($listeners));
     }

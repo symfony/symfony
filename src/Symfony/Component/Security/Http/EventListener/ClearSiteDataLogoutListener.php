@@ -63,7 +63,7 @@ class ClearSiteDataLogoutListener implements EventSubscriberInterface
     private function setHeader(Response $response): void
     {
         if (!$response->headers->has(static::HEADER_NAME)) {
-            $response->headers->set(static::HEADER_NAME, implode(', ', array_map(static fn ($v) => '"'.$v.'"', $this->cookieValue)));
+            $response->headers->set(static::HEADER_NAME, implode(', ', array_map(static fn ($v): string => '"'.$v.'"', $this->cookieValue)));
         }
     }
 

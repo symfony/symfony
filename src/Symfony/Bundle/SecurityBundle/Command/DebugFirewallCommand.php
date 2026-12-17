@@ -212,7 +212,7 @@ final class DebugFirewallCommand extends Command
         $io->table(
             ['Classname'],
             array_map(
-                static fn ($authenticator) => [($authenticator instanceof TraceableAuthenticator ? $authenticator->getAuthenticator() : $authenticator)::class],
+                static fn ($authenticator): array => [($authenticator instanceof TraceableAuthenticator ? $authenticator->getAuthenticator() : $authenticator)::class],
                 $authenticators
             )
         );

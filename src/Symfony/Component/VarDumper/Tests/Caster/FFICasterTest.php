@@ -485,7 +485,7 @@ class FFICasterTest extends TestCase
         );
 
         $var = $ffi->new('Example');
-        $var->func = (static fn (object $p) => 42);
+        $var->func = (static fn (object $p): int => 42);
 
         $abi = \PHP_OS_FAMILY === 'Windows' ? '[cdecl]' : '[fastcall]';
         $longSize = \FFI::cdef()->type('long')->getSize();

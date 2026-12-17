@@ -134,7 +134,7 @@ class VonageRequestParserTest extends AbstractRequestParserTestCase
 
     private function createJwt(array $claims): string
     {
-        $encode = static fn (string $data) => rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+        $encode = static fn (string $data): string => rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
         $jwt = $encode(json_encode(['alg' => 'HS256', 'typ' => 'JWT'])).'.'.$encode(json_encode($claims + ['iat' => 1516239022, 'jti' => 'jti', 'iss' => 'Vonage']));
 
         return $jwt.'.'.$encode(hash_hmac('sha256', $jwt, $this->getSecret(), true));

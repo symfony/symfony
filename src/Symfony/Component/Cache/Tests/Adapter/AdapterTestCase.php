@@ -128,7 +128,7 @@ abstract class AdapterTestCase extends CachePoolTest
 
         $this->assertSame(1, $counter);
         $this->assertSame(1, $v);
-        $this->assertSame(1, $cache->get('k2', static fn () => 2));
+        $this->assertSame(1, $cache->get('k2', static fn (): int => 2));
     }
 
     public function testDontSaveWhenAskedNotTo()
@@ -146,7 +146,7 @@ abstract class AdapterTestCase extends CachePoolTest
         });
         $this->assertSame($v1, 1);
 
-        $v2 = $cache->get('some-key', static fn () => 2);
+        $v2 = $cache->get('some-key', static fn (): int => 2);
         $this->assertSame($v2, 2, 'First value was cached and should not have been');
 
         $v3 = $cache->get('some-key', function () {
@@ -189,11 +189,11 @@ abstract class AdapterTestCase extends CachePoolTest
         $cache = $this->createCachePool(0, __FUNCTION__);
         $cache->deleteItems(['foo', 'bar']);
 
-        $value = static fn () => null;
+        $value = static fn (): null => null;
         $this->assertSame($value, $cache->get('foo', static fn () => $value, null, $metadata));
         $this->assertTrue($metadata[CacheItem::METADATA_SAVE_FAILED]);
 
-        $this->assertSame('bar', $cache->get('bar', static fn () => 'bar', null, $metadata));
+        $this->assertSame('bar', $cache->get('bar', static fn (): string => 'bar', null, $metadata));
         $this->assertArrayNotHasKey(CacheItem::METADATA_SAVE_FAILED, $metadata);
     }
 
@@ -447,7 +447,7 @@ abstract class AdapterTestCase extends CachePoolTest
         $this->assertTrue($cache->save($item->set('bar')));
         $this->assertTrue($cache->hasItem('foo'));
 
-        $item->set(static fn () => null);
+        $item->set(static fn (): null => null);
         $this->assertFalse($cache->save($item));
         $this->assertSame('bar', $cache->getItem('foo')->get());
     }

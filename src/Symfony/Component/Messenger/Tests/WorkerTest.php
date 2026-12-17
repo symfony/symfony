@@ -165,7 +165,7 @@ class WorkerTest extends TestCase
         $bus->expects($this->once())
             ->method('dispatch')
             ->with($this->callback(
-                static fn (Envelope $e) => 1 === \count($e->all(BusNameStamp::class))
+                static fn (Envelope $e): bool => 1 === \count($e->all(BusNameStamp::class))
                     && 'forced.bus' === $e->last(BusNameStamp::class)->getBusName()
             ))
             ->willReturnArgument(0);
@@ -773,11 +773,11 @@ class WorkerTest extends TestCase
     public static function provideEnvelopesThatCannotBeSerialized(): iterable
     {
         yield 'stamp' => [
-            new Envelope(new DummyMessage('live'), [new ConnectionStamp(static fn () => null)]),
+            new Envelope(new DummyMessage('live'), [new ConnectionStamp(static fn (): null => null)]),
             'Cannot send message "'.DummyMessage::class.'" to a parallel worker: its "'.ConnectionStamp::class.'" stamp cannot be serialized. Make the stamp serializable, for example by implementing "__serialize()", or consume its transport without the "--concurrency" option.',
         ];
         yield 'message' => [
-            new Envelope(new \ArrayObject([static fn () => null])),
+            new Envelope(new \ArrayObject([static fn (): null => null])),
             'Cannot send message "ArrayObject" to a parallel worker: it cannot be serialized.',
         ];
     }
@@ -809,7 +809,7 @@ class WorkerTest extends TestCase
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->once())->method('send')->willReturnArgument(0);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $sender]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy()])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $sender]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy()])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         $worker = new Worker(['transport' => $receiver], $bus, $dispatcher, null, null, new MockClock());
@@ -827,7 +827,7 @@ class WorkerTest extends TestCase
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->once())->method('send')->willReturnArgument(0);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $sender]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy()])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $sender]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy()])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         $worker = new Worker(['transport' => $receiver], $bus, $dispatcher, null, null, new MockClock());
@@ -845,7 +845,7 @@ class WorkerTest extends TestCase
         $sender = $this->createStub(SenderInterface::class);
         $sender->method('send')->willThrowException(new \LogicException('Send failed.'));
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $sender]), new ServiceLocator(['transport' => static fn () => new MultiplierRetryStrategy()])));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['transport' => static fn () => $sender]), new ServiceLocator(['transport' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy()])));
 
         $worker = new Worker(['transport' => $receiver], $bus, $dispatcher, null, null, new MockClock());
         $this->expectException(\LogicException::class);
@@ -1166,7 +1166,7 @@ class WorkerTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')
-            ->with('Closing the transport "{transport}" failed: {error}', $this->callback(static fn (array $context) => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
+            ->with('Closing the transport "{transport}" failed: {error}', $this->callback(static fn (array $context): bool => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
@@ -1191,15 +1191,15 @@ class WorkerTest extends TestCase
         $worker->run(['fetch_size' => 3]);
 
         $this->assertSame([$envelopes[1], $envelopes[2]], $receiver->releasedEnvelopes);
-        $this->assertSame([$envelopes[0]->getMessage()], array_map(static fn (Envelope $envelope) => $envelope->getMessage(), $receiver->getAcknowledgedEnvelopes()));
+        $this->assertSame([$envelopes[0]->getMessage()], array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $receiver->getAcknowledgedEnvelopes()));
         $this->assertSame(0, $receiver->getRejectCount());
     }
 
     public static function provideReleasableReceivers(): iterable
     {
-        yield 'a receiver that returns an array' => [static fn (array $envelopes) => new DummyReleasableReceiver([$envelopes])];
-        yield 'a receiver that returns a generator' => [static fn (array $envelopes) => new DummyReleasableReceiver([(static fn () => yield from $envelopes)()])];
-        yield 'a receiver that supports keepalive too' => [static fn (array $envelopes) => new DummyReleasableKeepaliveReceiver([$envelopes])];
+        yield 'a receiver that returns an array' => [static fn (array $envelopes): DummyReleasableReceiver => new DummyReleasableReceiver([$envelopes])];
+        yield 'a receiver that returns a generator' => [static fn (array $envelopes): DummyReleasableReceiver => new DummyReleasableReceiver([(static fn () => yield from $envelopes)()])];
+        yield 'a receiver that supports keepalive too' => [static fn (array $envelopes): DummyReleasableKeepaliveReceiver => new DummyReleasableKeepaliveReceiver([$envelopes])];
     }
 
     #[DataProvider('provideStopsInTheMiddleOfABatch')]
@@ -1240,7 +1240,7 @@ class WorkerTest extends TestCase
     public static function provideStopsInTheMiddleOfABatch(): iterable
     {
         yield 'the message limit' => [new StopWorkerOnMessageLimitListener(2), null, null, ['third']];
-        yield 'the memory limit' => [new StopWorkerOnMemoryLimitListener(1, null, static fn () => 2), null, null, ['second', 'third']];
+        yield 'the memory limit' => [new StopWorkerOnMemoryLimitListener(1, null, static fn (): int => 2), null, null, ['second', 'third']];
         yield 'the failure limit' => [new StopWorkerOnFailureLimitListener(1), 'second', null, ['third']];
         yield 'a signal while the first message is handled' => [null, null, 'first', ['second', 'third']];
         yield 'a signal while the second message is handled' => [null, null, 'second', ['third']];
@@ -1551,8 +1551,8 @@ class WorkerTest extends TestCase
 
     public static function provideReleasableKeepaliveReceivers(): iterable
     {
-        yield 'a receiver that keeps each message alive' => [static fn (array $envelopes) => new DummyReleasableKeepaliveReceiver([$envelopes])];
-        yield 'a receiver that keeps its connection alive' => [static fn (array $envelopes) => new class([$envelopes]) extends DummyReleasableKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
+        yield 'a receiver that keeps each message alive' => [static fn (array $envelopes): DummyReleasableKeepaliveReceiver => new DummyReleasableKeepaliveReceiver([$envelopes])];
+        yield 'a receiver that keeps its connection alive' => [static fn (array $envelopes): object => new class([$envelopes]) extends DummyReleasableKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
         }];
     }
 
@@ -1588,7 +1588,7 @@ class WorkerTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')
-            ->with('Releasing the messages of the transport "{transport}" failed: {error}', $this->callback(static fn (array $context) => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
+            ->with('Releasing the messages of the transport "{transport}" failed: {error}', $this->callback(static fn (array $context): bool => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
@@ -2275,7 +2275,7 @@ class WorkerTest extends TestCase
         $worker = new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock());
         $worker->run();
 
-        $messages = static fn (array $envelopes) => array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $envelopes);
+        $messages = static fn (array $envelopes): array => array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $envelopes);
 
         $this->assertSame(['Hey', 'Bob', 'Joe'], $transaction->committed);
         $this->assertSame(['Hey', 'Bob'], $messages($receiver->getAcknowledgedEnvelopes()));
@@ -2297,7 +2297,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
                 new HandlerDescriptor($batchHandler),
-                new HandlerDescriptor(static fn () => null, ['alias' => 'other']),
+                new HandlerDescriptor(static fn (): null => null, ['alias' => 'other']),
             ],
         ]))]);
 
@@ -2305,7 +2305,7 @@ class WorkerTest extends TestCase
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
         $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
-            $failures[$event->getEnvelope()->getMessage()->getMessage()] = array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $event->getEnvelope()->all(HandledStamp::class));
+            $failures[$event->getEnvelope()->getMessage()->getMessage()] = array_map(static fn (HandledStamp $stamp): string => $stamp->getHandlerName(), $event->getEnvelope()->all(HandledStamp::class));
         });
 
         $worker = new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock());
@@ -2470,7 +2470,7 @@ class WorkerTest extends TestCase
 
         $this->assertSame($expectedMessages, $handler->processedMessages);
         $this->assertSame(10, $receiver->getAcknowledgeCount());
-        $flushes = array_filter($bus->getDispatchedMessages(), static fn (array $dispatch) => array_filter($dispatch['stamps'], static fn (StampInterface $stamp) => $stamp instanceof FlushBatchHandlersStamp));
+        $flushes = array_filter($bus->getDispatchedMessages(), static fn (array $dispatch): array => array_filter($dispatch['stamps'], static fn (StampInterface $stamp): bool => $stamp instanceof FlushBatchHandlersStamp));
         $this->assertCount(11, $bus->getDispatchedMessages());
         $this->assertSame([10], array_keys($flushes));
     }
@@ -2623,11 +2623,11 @@ class WorkerTest extends TestCase
             } else {
                 $envelope = $handled[0];
             }
-            $results = array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $envelope->all(HandledStamp::class));
+            $results = array_map(static fn (HandledStamp $stamp): string => $stamp->getHandlerName(), $envelope->all(HandledStamp::class));
             $this->assertSame(!$firstFails, \in_array((new HandlerDescriptor($first, ['alias' => 'first']))->getName(), $results, true), $case);
             $this->assertSame(!$secondFails, \in_array((new HandlerDescriptor($second, ['alias' => 'second']))->getName(), $results, true), $case);
             $this->assertCount(2 - (int) $firstFails - (int) $secondFails, $results, $case);
-            $this->assertSame(array_fill(0, \count($results), 'Hey'), array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $envelope->all(HandledStamp::class)), $case);
+            $this->assertSame(array_fill(0, \count($results), 'Hey'), array_map(static fn (HandledStamp $stamp): mixed => $stamp->getResult(), $envelope->all(HandledStamp::class)), $case);
         }
     }
 
@@ -2744,7 +2744,7 @@ class WorkerTest extends TestCase
         $this->assertSame(0, $receiver->getAcknowledgeCount());
         $this->assertSame(['Hey', 'Bob'], array_keys($failures));
         $this->assertCount(2, $failures['Hey']->getWrappedExceptions());
-        $this->assertSame(['handler result'], array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $failures['Hey']->getEnvelope()->all(HandledStamp::class)));
+        $this->assertSame(['handler result'], array_map(static fn (HandledStamp $stamp): mixed => $stamp->getResult(), $failures['Hey']->getEnvelope()->all(HandledStamp::class)));
     }
 
     public function testEveryPendingBatchHandlerIsFlushed()
@@ -2770,9 +2770,9 @@ class WorkerTest extends TestCase
         (new Worker(['one' => $one, 'two' => $two], $bus, $dispatcher, null, null, new MockClock()))->run();
 
         $this->assertSame(1, $one->getAcknowledgeCount());
-        $this->assertSame(['One', 'One'], array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $one->getAcknowledgedEnvelopes()[0]->all(HandledStamp::class)));
+        $this->assertSame(['One', 'One'], array_map(static fn (HandledStamp $stamp): mixed => $stamp->getResult(), $one->getAcknowledgedEnvelopes()[0]->all(HandledStamp::class)));
         $this->assertSame(1, $two->getAcknowledgeCount());
-        $this->assertSame(['Two'], array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $two->getAcknowledgedEnvelopes()[0]->all(HandledStamp::class)));
+        $this->assertSame(['Two'], array_map(static fn (HandledStamp $stamp): mixed => $stamp->getResult(), $two->getAcknowledgedEnvelopes()[0]->all(HandledStamp::class)));
     }
 
     public function testBatchHandlerCannotAcknowledgeAMessageWhoseDispatchFailed()
@@ -2839,7 +2839,7 @@ class WorkerTest extends TestCase
         unset($message);
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
-                static fn () => null,
+                static fn (): null => null,
                 new HandlerDescriptor($this->createCoordinatedBatchHandler(1, false), ['alias' => 'batch']),
             ],
         ]))]);
@@ -2894,7 +2894,7 @@ class WorkerTest extends TestCase
         $this->assertSame(1, $receiver->getAcknowledgeCount());
         $this->assertSame(1, $receiver->getRejectCount());
         $this->assertCount(1, $failures);
-        $this->assertSame(['batch result'], array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $failures[0]->all(HandledStamp::class)));
+        $this->assertSame(['batch result'], array_map(static fn (HandledStamp $stamp): mixed => $stamp->getResult(), $failures[0]->all(HandledStamp::class)));
     }
 
     public function testBatchHandlerNackJoinsTheFailureOfTheMessage()
@@ -2913,9 +2913,9 @@ class WorkerTest extends TestCase
 
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
-                new HandlerDescriptor(static fn () => null, ['alias' => 'before']),
+                new HandlerDescriptor(static fn (): null => null, ['alias' => 'before']),
                 new HandlerDescriptor($batchHandler),
-                static fn () => throw new \RuntimeException('Handler failed.'),
+                static fn (): never => throw new \RuntimeException('Handler failed.'),
             ],
         ]))]);
 
@@ -2934,7 +2934,7 @@ class WorkerTest extends TestCase
         $this->assertSame(1, $receiver->getRejectCount());
         $this->assertCount(1, $failures);
         $this->assertSame(['Handler failed.', 'Batch failed.'], array_map(static fn (\Throwable $e) => $e->getMessage(), array_values($failures[0]->getWrappedExceptions())));
-        $this->assertSame(['Closure@before'], array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $failures[0]->getEnvelope()->all(HandledStamp::class)));
+        $this->assertSame(['Closure@before'], array_map(static fn (HandledStamp $stamp): string => $stamp->getHandlerName(), $failures[0]->getEnvelope()->all(HandledStamp::class)));
     }
 
     public function testFailedFlushJoinsTheFailureOfTheMessage()
@@ -3138,7 +3138,7 @@ class WorkerTest extends TestCase
         $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [
                 new HandlerDescriptor($batchHandler),
-                new HandlerDescriptor(static fn () => 'handler result', ['alias' => 'handler']),
+                new HandlerDescriptor(static fn (): string => 'handler result', ['alias' => 'handler']),
             ],
         ]))]);
 
@@ -3156,7 +3156,7 @@ class WorkerTest extends TestCase
         $this->assertSame(1, $receiver->getRejectCount());
         $this->assertCount(1, $failures);
         $this->assertSame(['Batch failed.'], array_map(static fn (\Throwable $e) => $e->getMessage(), array_values($failures[0]->getWrappedExceptions())));
-        $this->assertSame(['handler result'], array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $failures[0]->getEnvelope()->all(HandledStamp::class)));
+        $this->assertSame(['handler result'], array_map(static fn (HandledStamp $stamp): mixed => $stamp->getResult(), $failures[0]->getEnvelope()->all(HandledStamp::class)));
     }
 
     public function testFailedFlushDropsTheHandledStampOfTheBatchHandlersThatFailed()
@@ -3196,8 +3196,8 @@ class WorkerTest extends TestCase
         $this->assertSame(1, $receiver->getRejectCount());
         $this->assertCount(1, $failures);
         $this->assertSame(['Flush failed.'], array_map(static fn (\Throwable $e) => $e->getMessage(), array_values($failures[0]->getWrappedExceptions())));
-        $this->assertSame(['handler'], array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $failures[0]->getEnvelope()->all(HandledStamp::class)));
-        $this->assertSame(['handler'], array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $receiver->getRejectedEnvelopes()[0]->all(HandledStamp::class)));
+        $this->assertSame(['handler'], array_map(static fn (HandledStamp $stamp): string => $stamp->getHandlerName(), $failures[0]->getEnvelope()->all(HandledStamp::class)));
+        $this->assertSame(['handler'], array_map(static fn (HandledStamp $stamp): string => $stamp->getHandlerName(), $receiver->getRejectedEnvelopes()[0]->all(HandledStamp::class)));
     }
 
     public function testFailedFlushRejectsTheMessageWhenNoBatchHandlerReported()
@@ -3668,7 +3668,7 @@ class WorkerTest extends TestCase
         if ($retry) {
             $sender = $this->createMock(SenderInterface::class);
             $sender->expects($this->once())->method('send')->willReturnArgument(0);
-            $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['a' => static fn () => $sender]), new ServiceLocator(['a' => static fn () => new MultiplierRetryStrategy()])));
+            $dispatcher->addSubscriber(new SendFailedMessageForRetryListener(new ServiceLocator(['a' => static fn () => $sender]), new ServiceLocator(['a' => static fn (): MultiplierRetryStrategy => new MultiplierRetryStrategy()])));
         }
         $keepalives = [];
         $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($receiver1, $receiver2, &$keepalives) {
@@ -3826,7 +3826,7 @@ class WorkerTest extends TestCase
                     return array_shift($this->queue);
                 }
 
-                $keepAlive = EventLoop::repeat(60, static fn () => null);
+                $keepAlive = EventLoop::repeat(60, static fn (): null => null);
                 $this->waiter = new DeferredFuture();
 
                 try {
@@ -4034,9 +4034,9 @@ class WorkerTest extends TestCase
 
     public static function provideConnectionKeepaliveReceivers(): iterable
     {
-        yield 'a receiver' => [static fn (array $envelopes) => new class([$envelopes]) extends DummyKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
+        yield 'a receiver' => [static fn (array $envelopes): object => new class([$envelopes]) extends DummyKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
         }];
-        yield 'a releasable receiver' => [static fn (array $envelopes) => new class([$envelopes]) extends DummyReleasableKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
+        yield 'a releasable receiver' => [static fn (array $envelopes): object => new class([$envelopes]) extends DummyReleasableKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
         }];
     }
 

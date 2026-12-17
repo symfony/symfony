@@ -213,7 +213,7 @@ class DispatchOnFailureListenerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new DispatchOnFailureListener($bus));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['my_receiver' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['my_receiver' => static fn (): InMemoryTransport => $failureTransport])));
 
         $dispatcher->dispatch($event = new WorkerMessageFailedEvent($envelope, 'my_receiver', new \RuntimeException('It failed.')));
 
@@ -233,7 +233,7 @@ class DispatchOnFailureListenerTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new DispatchOnFailureListener($bus));
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['my_receiver' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['my_receiver' => static fn (): InMemoryTransport => $failureTransport])));
 
         $dispatcher->dispatch(new WorkerMessageFailedEvent($envelope, 'my_receiver', new \RuntimeException('It failed.')));
 

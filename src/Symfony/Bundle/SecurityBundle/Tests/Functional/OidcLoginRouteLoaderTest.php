@@ -28,7 +28,7 @@ class OidcLoginRouteLoaderTest extends AbstractWebTestCase
 
         $routes = static::getContainer()->get('router')->getRouteCollection();
 
-        $this->assertSame([], array_filter(array_keys($routes->all()), static fn (string $name) => str_starts_with($name, '_oidc_login_')));
+        $this->assertSame([], array_filter(array_keys($routes->all()), static fn (string $name): bool => str_starts_with($name, '_oidc_login_')));
         $this->assertNotNull($routes->get('_logout_main'));
     }
 

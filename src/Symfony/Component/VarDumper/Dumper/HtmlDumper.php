@@ -1048,7 +1048,7 @@ class HtmlDumper extends CliDumper
         );
 
         if (!($attr['binary'] ?? false) && preg_match('/[\x80-\xFF]/', $v)) {
-            $v = preg_replace_callback(static::$unicodeCharsRx, static fn ($c) => '<span class=sf-dump-default>\u{'.strtoupper(dechex(mb_ord($c[0]))).'}</span>', $v);
+            $v = preg_replace_callback(static::$unicodeCharsRx, static fn ($c): string => '<span class=sf-dump-default>\u{'.strtoupper(dechex(mb_ord($c[0]))).'}</span>', $v);
         }
 
         if (isset($attr['file']) && $href = $this->getSourceLink($attr['file'], $attr['line'] ?? 0)) {

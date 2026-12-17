@@ -85,7 +85,7 @@ class ResizeFormListenerTest extends TestCase
 
     public function testPostSetDataResizesFormFromViewData()
     {
-        $this->builder->addModelTransformer(new CallbackTransformer(static fn ($value) => json_decode($value, true), static fn ($value) => json_encode($value)));
+        $this->builder->addModelTransformer(new CallbackTransformer(static fn ($value): mixed => json_decode($value, true), static fn ($value): string|false => json_encode($value)));
         $this->builder->addEventSubscriber(new ResizeFormListener(TextType::class, [], false, false));
 
         $form = $this->builder->getForm();
@@ -304,7 +304,7 @@ class ResizeFormListenerTest extends TestCase
         $this->builder->setData(['0' => ['name' => 'John'], '1' => ['name' => 'Jane']]);
         $this->builder->add('0', NestedType::class);
         $this->builder->add('1', NestedType::class);
-        $callback = static fn ($data) => empty($data['name']);
+        $callback = static fn ($data): bool => empty($data['name']);
         $this->builder->addEventSubscriber(new ResizeFormListener(NestedType::class, [], false, true, $callback));
 
         $form = $this->builder->getForm();
@@ -315,7 +315,7 @@ class ResizeFormListenerTest extends TestCase
 
     public function testOnSubmitDeleteEmptyKeepsExistingEntriesOfViewData()
     {
-        $this->builder->addModelTransformer(new CallbackTransformer(static fn ($value) => json_decode($value, true), static fn ($value) => json_encode($value)));
+        $this->builder->addModelTransformer(new CallbackTransformer(static fn ($value): mixed => json_decode($value, true), static fn ($value): string|false => json_encode($value)));
         $this->builder->addEventSubscriber(new ResizeFormListener(TextType::class, [], true, false, true));
 
         $form = $this->builder->getForm();

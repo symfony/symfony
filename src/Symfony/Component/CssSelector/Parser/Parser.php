@@ -67,7 +67,7 @@ class Parser implements ParserInterface
             }
         }
 
-        $joined = strtolower(trim(implode('', array_map(static fn (Token $token) => $token->getValue(), $tokens))));
+        $joined = strtolower(trim(implode('', array_map(static fn (Token $token): ?string => $token->getValue(), $tokens))));
 
         $int = static function ($string) {
             if (!is_numeric($string)) {
@@ -395,7 +395,7 @@ class Parser implements ParserInterface
         }
 
         // pseudo-elements are invalid in :is() and :where(), whose forgiving selector list ignores them
-        return array_values(array_filter($selectors, static fn (Node\SelectorNode $selector) => null === $selector->getPseudoElement()));
+        return array_values(array_filter($selectors, static fn (Node\SelectorNode $selector): bool => null === $selector->getPseudoElement()));
     }
 
     private function parseElementNode(TokenStream $stream): Node\ElementNode

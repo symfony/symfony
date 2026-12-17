@@ -161,7 +161,7 @@ class SchedulerTransportTest extends TestCase
 
         $handled = [];
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['failed' => static fn () => $failureSerializer])),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['failed' => static fn (): SigningSerializer => $failureSerializer])),
             new HandleMessageMiddleware(new HandlersLocator([\stdClass::class => [static function (\stdClass $message) use (&$handled) {
                 $handled[] = $message;
 
@@ -172,7 +172,7 @@ class SchedulerTransportTest extends TestCase
         ]);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['scheduler_default' => static fn () => $failureTransport])));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['scheduler_default' => static fn (): InMemoryTransport => $failureTransport])));
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         (new Worker(['scheduler_default' => new SchedulerTransport($this->createGenerator((object) ['text' => 'Hello']))], $bus, $dispatcher))->run();

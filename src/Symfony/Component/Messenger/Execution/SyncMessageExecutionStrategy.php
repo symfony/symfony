@@ -90,7 +90,7 @@ final class SyncMessageExecutionStrategy implements MessageExecutionStrategyInte
         if ($acks || $envelope->last(NoAutoAckStamp::class)) {
             $batch = [$envelope->withoutAll(AckStamp::class), []];
 
-            if ($batchAck = $combine(array_map(static fn (array $ack) => [$transportName, ...$ack], $acks))) {
+            if ($batchAck = $combine(array_map(static fn (array $ack): array => [$transportName, ...$ack], $acks))) {
                 $onAcknowledge(...$batchAck);
             }
         }
@@ -152,8 +152,8 @@ final class SyncMessageExecutionStrategy implements MessageExecutionStrategyInte
             $exceptions += $flushError instanceof HandlerFailedException ? $flushError->getWrappedExceptions() : [$flushError];
         }
 
-        $pending = array_map(static fn (NoAutoAckStamp $stamp) => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class));
-        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !\in_array($stamp->getHandlerName(), $pending, true));
+        $pending = array_map(static fn (NoAutoAckStamp $stamp): string => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class));
+        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp): bool => !\in_array($stamp->getHandlerName(), $pending, true));
 
         foreach ($acks as [$ackEnvelope, $ackError]) {
             if (null === $ackError) {

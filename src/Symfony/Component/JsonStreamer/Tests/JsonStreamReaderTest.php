@@ -1198,7 +1198,7 @@ class JsonStreamReaderTest extends TestCase
         $this->expectException(InvalidStreamException::class);
         $this->expectExceptionMessage('dict key twice');
 
-        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+        set_error_handler(static fn (int $type, string $message): never => throw new \ErrorException($message, 0, $type));
 
         try {
             $reader->read($this->createStream($json), $type);

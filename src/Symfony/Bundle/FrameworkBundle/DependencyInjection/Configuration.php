@@ -72,7 +72,7 @@ class Configuration implements ConfigurationInterface
                     ->stringPrototype()->end()
                     ->defaultNull()
                     ->validate()
-                        ->ifTrue(static fn ($v) => null !== $v && array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
+                        ->ifTrue(static fn ($v): bool => null !== $v && array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
                         ->thenInvalid('The HTTP methods "GET", "HEAD", "CONNECT", and "TRACE" cannot be overridden.')
                     ->end()
                 ->end()
@@ -99,20 +99,20 @@ class Configuration implements ConfigurationInterface
                     ->prototype('scalar')->end()
                 ->end()
                 ->arrayNode('trusted_hosts')
-                    ->beforeNormalization()->ifString()->then(static fn ($v) => $v ? [$v] : [])->end()
+                    ->beforeNormalization()->ifString()->then(static fn ($v): array => $v ? [$v] : [])->end()
                     ->prototype('scalar')->end()
                     ->defaultValue(['%env(default::SYMFONY_TRUSTED_HOSTS)%'])
                 ->end()
                 ->variableNode('trusted_proxies')
                     ->beforeNormalization()
-                        ->ifTrue(static fn ($v) => 'private_ranges' === $v || 'PRIVATE_SUBNETS' === $v)
+                        ->ifTrue(static fn ($v): bool => 'private_ranges' === $v || 'PRIVATE_SUBNETS' === $v)
                         ->then(static fn () => IpUtils::PRIVATE_RANGES)
                     ->end()
                     ->defaultValue(['%env(default::SYMFONY_TRUSTED_PROXIES)%'])
                 ->end()
                 ->arrayNode('trusted_headers', 'trusted_header')
                     ->performNoDeepMerging()
-                    ->beforeNormalization()->ifString()->then(static fn ($v) => $v ? [$v] : [])->end()
+                    ->beforeNormalization()->ifString()->then(static fn ($v): array => $v ? [$v] : [])->end()
                     ->prototype('scalar')->end()
                     ->defaultValue(['%env(default::SYMFONY_TRUSTED_HEADERS)%'])
                 ->end()
@@ -130,7 +130,7 @@ class Configuration implements ConfigurationInterface
             return ContainerBuilder::willBeAvailable($package, $class, $parentPackages);
         };
 
-        $enableIfStandalone = static fn (string $package, string $class) => !class_exists(FullStack::class) && $willBeAvailable($package, $class) ? 'canBeDisabled' : 'canBeEnabled';
+        $enableIfStandalone = static fn (string $package, string $class): string => !class_exists(FullStack::class) && $willBeAvailable($package, $class) ? 'canBeDisabled' : 'canBeEnabled';
 
         $this->addCsrfSection($rootNode);
         $this->addFormSection($rootNode, $enableIfStandalone);
@@ -388,7 +388,7 @@ class Configuration implements ConfigurationInterface
             }
 
             if ($acceptsResourcesAsString) {
-                $node->beforeNormalization()->ifString()->then(static fn ($v) => ['resources' => $v])->end();
+                $node->beforeNormalization()->ifString()->then(static fn ($v): array => ['resources' => $v])->end();
             }
 
             $node->end();
@@ -413,7 +413,7 @@ class Configuration implements ConfigurationInterface
                             ->acceptAndWrap(['string'])
                             ->scalarPrototype()->cannotBeEmpty()->end()
                             ->validate()
-                                ->ifTrue(static fn ($v) => $v && false === @preg_match('{('.implode('|', $v).')}', ''))
+                                ->ifTrue(static fn ($v): bool => $v && false === @preg_match('{('.implode('|', $v).')}', ''))
                                 ->thenInvalid('Invalid regular expression in the "excluded_paths" option: %s.')
                             ->end()
                         ->end()
@@ -451,7 +451,7 @@ class Configuration implements ConfigurationInterface
                                 ->acceptAndWrap(['string', 'bool'])
                                 ->scalarPrototype()->cannotBeEmpty()->end()
                                 ->validate()
-                                    ->ifTrue(static fn ($v) => $v && false === @preg_match('{('.implode('|', $v).')}', ''))
+                                    ->ifTrue(static fn ($v): bool => $v && false === @preg_match('{('.implode('|', $v).')}', ''))
                                     ->thenInvalid('Invalid regular expression in the "excluded_http_codes" option: %s.')
                                 ->end()
                             ->end()
@@ -536,7 +536,7 @@ class Configuration implements ConfigurationInterface
                                 ->acceptAndWrap(['string'])
                                 ->beforeNormalization()
                                     ->ifArray()
-                                    ->then(static fn ($v) => (array) ($v['mime_type'] ?? $v))
+                                    ->then(static fn ($v): array => (array) ($v['mime_type'] ?? $v))
                                 ->end()
                                 ->prototype('scalar')->end()
                             ->end()
@@ -585,7 +585,7 @@ class Configuration implements ConfigurationInterface
                             ->example('"true" to use the default configuration: log all errors. "false" to disable. An integer bit field of E_* constants, or an array mapping E_* constants to log levels.')
                             ->defaultTrue()
                             ->validate()
-                                ->ifTrue(static fn ($v) => !(null === $v || \is_int($v) || \is_bool($v) || \is_array($v)))
+                                ->ifTrue(static fn ($v): bool => !(null === $v || \is_int($v) || \is_bool($v) || \is_array($v)))
                                 ->thenInvalid('The "php_errors.log" parameter should be either an integer, a boolean, or an array')
                             ->end()
                         ->end()
@@ -614,7 +614,7 @@ class Configuration implements ConfigurationInterface
                             ->scalarNode('log_level')
                                 ->info('The level of log message. Null to let Symfony decide.')
                                 ->validate()
-                                    ->ifTrue(static fn ($v) => null !== $v && !\in_array($v, $logLevels, true))
+                                    ->ifTrue(static fn ($v): bool => null !== $v && !\in_array($v, $logLevels, true))
                                     ->thenInvalid(\sprintf('The log level is not valid. Pick one among "%s".', implode('", "', $logLevels)))
                                 ->end()
                                 ->defaultNull()
@@ -622,11 +622,11 @@ class Configuration implements ConfigurationInterface
                             ->scalarNode('status_code')
                                 ->info('The status code of the response. Null or 0 to let Symfony decide.')
                                 ->beforeNormalization()
-                                    ->ifTrue(static fn ($v) => 0 === $v)
-                                    ->then(static fn ($v) => null)
+                                    ->ifTrue(static fn ($v): bool => 0 === $v)
+                                    ->then(static fn ($v): null => null)
                                 ->end()
                                 ->validate()
-                                    ->ifTrue(static fn ($v) => null !== $v && ($v < 100 || $v > 599))
+                                    ->ifTrue(static fn ($v): bool => null !== $v && ($v < 100 || $v > 599))
                                     ->thenInvalid('The status code is not valid. Pick a value between 100 and 599.')
                                 ->end()
                                 ->defaultNull()

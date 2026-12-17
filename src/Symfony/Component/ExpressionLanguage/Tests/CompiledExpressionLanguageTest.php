@@ -289,7 +289,7 @@ class CompiledExpressionLanguageTest extends TestCase
     public function testEvaluateDoesNotInitializeTheDecoratedExpressionLanguage()
     {
         $file = $this->dumpCompiled(['a + 1']);
-        $expressionLanguage = (new \ReflectionClass(ExpressionLanguage::class))->newLazyGhost(static fn () => throw new \LogicException('The decorated expression language should not be initialized.'));
+        $expressionLanguage = (new \ReflectionClass(ExpressionLanguage::class))->newLazyGhost(static fn (): never => throw new \LogicException('The decorated expression language should not be initialized.'));
 
         $this->assertSame(3, (new CompiledExpressionLanguage($expressionLanguage, $file))->evaluate('a + 1', ['a' => 2]));
     }
@@ -298,7 +298,7 @@ class CompiledExpressionLanguageTest extends TestCase
     {
         $expressionLanguage = new ExpressionLanguage();
         $compiledExpressionLanguage = new CompiledExpressionLanguage($expressionLanguage);
-        $compiledExpressionLanguage->addFunction(new ExpressionFunction('triple', static fn ($value) => \sprintf('(%s * 3)', $value), static fn (array $values, $value) => $value * 3));
+        $compiledExpressionLanguage->addFunction(new ExpressionFunction('triple', static fn ($value): string => \sprintf('(%s * 3)', $value), static fn (array $values, $value): int|float => $value * 3));
 
         $this->assertSame(6, $expressionLanguage->evaluate('triple(2)'));
         $this->assertSame(6, $compiledExpressionLanguage->evaluate('triple(2)'));
@@ -317,11 +317,11 @@ class CompiledExpressionLanguageTest extends TestCase
     private static function createLanguage(?string $compiledExpressionsFile = null): CompiledExpressionLanguage
     {
         $expressionLanguage = new ExpressionLanguage();
-        $expressionLanguage->addFunction(new ExpressionFunction('twice', static fn ($value) => \sprintf('(%s * 2)', $value), static fn () => throw new \LogicException('The expression was not compiled.')));
-        $expressionLanguage->addFunction(new ExpressionFunction('decrement', static fn ($value) => \sprintf('%s - 1', $value), static fn () => throw new \LogicException('The expression was not compiled.')));
-        $expressionLanguage->addFunction(new ExpressionFunction('evaluated', static fn () => throw new \LogicException('Cannot be compiled.'), static fn () => 'evaluated'));
-        $expressionLanguage->addFunction(new ExpressionFunction('self', static fn () => '$this', static fn () => 'evaluated'));
-        $expressionLanguage->addFunction(new ExpressionFunction('arg', static fn () => throw new \LogicException('Cannot be compiled.'), static fn (array $values, string $name) => $values[$name]));
+        $expressionLanguage->addFunction(new ExpressionFunction('twice', static fn ($value): string => \sprintf('(%s * 2)', $value), static fn (): never => throw new \LogicException('The expression was not compiled.')));
+        $expressionLanguage->addFunction(new ExpressionFunction('decrement', static fn ($value): string => \sprintf('%s - 1', $value), static fn (): never => throw new \LogicException('The expression was not compiled.')));
+        $expressionLanguage->addFunction(new ExpressionFunction('evaluated', static fn (): never => throw new \LogicException('Cannot be compiled.'), static fn (): string => 'evaluated'));
+        $expressionLanguage->addFunction(new ExpressionFunction('self', static fn (): string => '$this', static fn (): string => 'evaluated'));
+        $expressionLanguage->addFunction(new ExpressionFunction('arg', static fn (): never => throw new \LogicException('Cannot be compiled.'), static fn (array $values, string $name) => $values[$name]));
         $expressionLanguage->addFunction(ExpressionFunction::fromPhp('strtolower', 'lower'));
 
         return new CompiledExpressionLanguage($expressionLanguage, $compiledExpressionsFile);

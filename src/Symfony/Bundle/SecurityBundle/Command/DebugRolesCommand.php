@@ -157,7 +157,7 @@ final class DebugRolesCommand extends Command
         }
 
         // Matching roles output
-        $io->title(\sprintf('Effective roles for %s:', implode(', ', array_map(static fn ($v) => \sprintf('<info>%s</info>', $v), $roles))));
+        $io->title(\sprintf('Effective roles for %s:', implode(', ', array_map(static fn ($v): string => \sprintf('<info>%s</info>', $v), $roles))));
 
         if ($input->getOption('tree')) {
             $this->outputTree($io, $this->getBuiltInDebugHierarchy()->getHierarchy($roles));

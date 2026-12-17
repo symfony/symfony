@@ -565,7 +565,7 @@ class DateIntervalTypeTest extends BaseTypeTestCase
     public static function provideEmptyData(): array
     {
         $expectedData = new \DateInterval('P6Y4M');
-        $lazyEmptyData = static fn (FormInterface $form) => match ($form->getConfig()->getOption('widget')) {
+        $lazyEmptyData = static fn (FormInterface $form): string|array => match ($form->getConfig()->getOption('widget')) {
             'single_text' => 'P6Y4M0D',
             'text' => ['years' => '06', 'months' => '04', 'days' => '00'],
             'integer', 'choice' => ['years' => '6', 'months' => '4', 'days' => '0'],

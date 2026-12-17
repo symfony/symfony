@@ -432,7 +432,7 @@ class HtmlSanitizerConfig
         $clone = clone $this;
         $clone->attributeSanitizers = array_values(array_filter(
             $this->attributeSanitizers,
-            static fn ($current) => $current !== $sanitizer
+            static fn ($current): bool => $current !== $sanitizer
         ));
 
         return $clone;

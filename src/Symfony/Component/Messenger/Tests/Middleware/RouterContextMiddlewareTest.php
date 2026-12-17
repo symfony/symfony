@@ -41,7 +41,7 @@ class RouterContextMiddlewareTest extends MiddlewareTestCase
                     return '42';
                 }
             },
-            '_functions' => static fn () => 'not serializable',
+            '_functions' => static fn (): string => 'not serializable',
         ]);
 
         $router = $this->createMock(RequestContextAwareInterface::class);

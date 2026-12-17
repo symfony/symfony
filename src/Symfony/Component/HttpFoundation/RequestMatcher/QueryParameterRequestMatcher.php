@@ -32,7 +32,7 @@ class QueryParameterRequestMatcher implements RequestMatcherInterface
      */
     public function __construct(array|string $parameters)
     {
-        $this->parameters = array_reduce((array) $parameters, static fn (array $parameters, string $parameter) => array_merge($parameters, preg_split('/\s*,\s*/', $parameter)), []);
+        $this->parameters = array_reduce((array) $parameters, static fn (array $parameters, string $parameter): array => array_merge($parameters, preg_split('/\s*,\s*/', $parameter)), []);
     }
 
     public function matches(Request $request): bool

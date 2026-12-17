@@ -584,7 +584,7 @@ class KeyBindingWidgetTest extends TestCase
     private function renderStripped(KeyBindingWidget $widget, int $columns = 80): array
     {
         return array_map(
-            static fn (string $line) => AnsiUtils::stripAnsiCodes($line),
+            static fn (string $line): string => AnsiUtils::stripAnsiCodes($line),
             $widget->render(new RenderContext($columns, 10))
         );
     }

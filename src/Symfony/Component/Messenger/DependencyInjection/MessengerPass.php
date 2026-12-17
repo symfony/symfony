@@ -602,7 +602,7 @@ class MessengerPass implements CompilerPassInterface
      */
     private function findTaggedMiddleware(ContainerBuilder $container, array $busIds): array
     {
-        $knownBusIds = array_values(array_filter($busIds, static fn ($busId) => $container->hasParameter($busId.'.middleware')));
+        $knownBusIds = array_values(array_filter($busIds, static fn ($busId): bool => $container->hasParameter($busId.'.middleware')));
         $middlewareByBus = [];
 
         foreach ($container->findTaggedServiceIds('messenger.middleware', true) as $serviceId => $tags) {
@@ -868,7 +868,7 @@ class MessengerPass implements CompilerPassInterface
         }
 
         // wildcards also match messages that the application never dispatches, so only explicit routes are checked
-        $sendersMap = array_filter($sendersMap, static fn ($type) => !str_ends_with($type, '*'), \ARRAY_FILTER_USE_KEY);
+        $sendersMap = array_filter($sendersMap, static fn ($type): bool => !str_ends_with($type, '*'), \ARRAY_FILTER_USE_KEY);
         $classes = array_keys($sendersMap);
 
         foreach ($container->findTaggedResourceIds('messenger.message', false) as $id => $tags) {
@@ -876,7 +876,7 @@ class MessengerPass implements CompilerPassInterface
         }
 
         foreach (array_unique([...$signedMessageTypes, ...$classes]) as $class) {
-            if (!$container->getReflectionClass($class, false) || !array_any($signedMessageTypes, static fn ($type) => is_a($class, $type, true))) {
+            if (!$container->getReflectionClass($class, false) || !array_any($signedMessageTypes, static fn ($type): bool => is_a($class, $type, true))) {
                 continue;
             }
 

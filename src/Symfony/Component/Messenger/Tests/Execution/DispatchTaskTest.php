@@ -154,7 +154,7 @@ class DispatchTaskTest extends TestCase
 
     public function testAnOutcomeThatCannotBeSentEndsTheTask()
     {
-        $stamp = new DummyStampHoldingAnObject(static fn () => null);
+        $stamp = new DummyStampHoldingAnObject(static fn (): null => null);
 
         $flushed = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new DummyMessage('Hey'), [$stamp])), new FlushBatchHandlersMessage(true));
         $full = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new DummyMessage('Hey'))), new DispatchEnvelopeMessage(2, new Envelope(new DummyMessage('Bob'), [$stamp])));
@@ -177,7 +177,7 @@ class DispatchTaskTest extends TestCase
 
     public function testAnOutcomeThatCannotBeSentDoesNotLoseTheOtherOutcomesOfItsBatch()
     {
-        $sent = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new DummyMessage('Hey'), [new DummyStampHoldingAnObject(static fn () => null)])), new DispatchEnvelopeMessage(2, new Envelope(new DummyMessage('Bob'))));
+        $sent = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new DummyMessage('Hey'), [new DummyStampHoldingAnObject(static fn (): null => null)])), new DispatchEnvelopeMessage(2, new Envelope(new DummyMessage('Bob'))));
 
         $this->assertSame([DeferredEnvelopeMessage::class, HandledEnvelopeMessage::class, \Exception::class], array_map(get_debug_type(...), $sent));
         $this->assertSame(2, $sent[1]->requestId);

@@ -39,8 +39,8 @@ class AutowiringFailedReferenceTest extends TestCase
     public function testSerializationDoesNotDependOnAlternatives()
     {
         $reference = new TypedReference(\Countable::class, \Countable::class);
-        $first = new AutowiringFailedReference($reference, static fn () => 'first');
-        $second = new AutowiringFailedReference($reference, static fn () => 'second');
+        $first = new AutowiringFailedReference($reference, static fn (): string => 'first');
+        $second = new AutowiringFailedReference($reference, static fn (): string => 'second');
 
         $this->assertSame(serialize($first), serialize($second));
     }

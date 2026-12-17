@@ -140,7 +140,7 @@ final class RecorderHttpClient implements HttpClientInterface
         $normalizedOptions['query'] = [];
 
         // The client is shared so that multiple responses can be streamed together (AsyncResponse::stream() requires all responses to share one client)
-        $this->replayClient ??= new MockHttpClient(fn () => $this->replayedResponse);
+        $this->replayClient ??= new MockHttpClient(fn (): ?ResponseInterface => $this->replayedResponse);
         $this->replayedResponse = $response;
 
         try {

@@ -249,8 +249,8 @@ class DecodeFailedMessageMiddlewareTest extends TestCase
 
     public static function provideUnverifiedFailuresOfMessagesSignedPerMessageType(): iterable
     {
-        yield 'message type that requires a signature' => [new DummyMessage('decoded'), [], static fn () => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class])];
-        yield 'verified message' => [new \stdClass(), [TrustStamp::trusted()], static fn () => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class])];
+        yield 'message type that requires a signature' => [new DummyMessage('decoded'), [], static fn (): SigningSerializer => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class])];
+        yield 'verified message' => [new \stdClass(), [TrustStamp::trusted()], static fn (): SigningSerializer => new SigningSerializer(new PhpSerializer(), 'signing-key', [DummyMessage::class])];
     }
 
     public function testItKeepsTheStampsOfAnUnverifiedFailureThatDecodesToAMessageWithoutSignature()
@@ -521,7 +521,7 @@ class DecodeFailedMessageMiddlewareTest extends TestCase
             }
         };
 
-        $middleware->handle($failure->with(new TransportMessageIdStamp(42), new ReceivedStamp('async'), new AckStamp(static fn () => null)), new StackMiddleware($nextMiddleware));
+        $middleware->handle($failure->with(new TransportMessageIdStamp(42), new ReceivedStamp('async'), new AckStamp(static fn (): null => null)), new StackMiddleware($nextMiddleware));
 
         return $nextMiddleware->envelope;
     }

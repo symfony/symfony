@@ -78,7 +78,7 @@ final class CommandInvocation
         if (!preg_match('/[()%!^"<>&|\s[\]=;*?\'$]/', $argument)) {
             return $argument;
         }
-        $argument = preg_replace_callback('/(\\\\*)"/', static fn (array $match) => $match[1].$match[1].'\\"', $argument);
+        $argument = preg_replace_callback('/(\\\\*)"/', static fn (array $match): string => $match[1].$match[1].'\\"', $argument);
         $argument = preg_replace('/(\\\\+)$/', '$1$1', $argument);
 
         return '"'.$argument.'"';

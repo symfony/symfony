@@ -43,7 +43,7 @@ class DataKeyTest extends TestCase
         $dataKey = new DataKey('s3cret', new Ciphertext('wrapped', 'kid'));
 
         try {
-            $dataKey->use(static fn () => throw new \DomainException());
+            $dataKey->use(static fn (): never => throw new \DomainException());
         } catch (\DomainException) {
         }
 

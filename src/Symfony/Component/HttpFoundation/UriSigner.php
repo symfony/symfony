@@ -242,7 +242,7 @@ class UriSigner
         $unsignedUri = $this->buildUrl($url, $params);
         $hash = strtr(rtrim($hash, '='), ['/' => '_', '+' => '-']);
 
-        if (!array_any($this->secrets, fn ($secret) => hash_equals($this->computeHash($secret, $unsignedUri, $version), $hash))) {
+        if (!array_any($this->secrets, fn ($secret): bool => hash_equals($this->computeHash($secret, $unsignedUri, $version), $hash))) {
             return self::STATUS_INVALID;
         }
 

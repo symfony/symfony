@@ -208,7 +208,7 @@ class ArrayDenormalizerTest extends TestCase
     public function testDenormalizeWithMixedAndTemplateKeyTypes()
     {
         $nestedDenormalizer = $this->createStub(DenormalizerInterface::class);
-        $nestedDenormalizer->method('denormalize')->willReturnCallback(static fn ($data) => new ArrayDummy($data['foo'], $data['bar']));
+        $nestedDenormalizer->method('denormalize')->willReturnCallback(static fn ($data): ArrayDummy => new ArrayDummy($data['foo'], $data['bar']));
 
         $denormalizer = new ArrayDenormalizer();
         $denormalizer->setDenormalizer($nestedDenormalizer);

@@ -346,7 +346,7 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
     {
         foreach ($placeholders as $property => [$placeholder, $strategy]) {
             if (!$placeholder->getConstraints() && $strategy === $placeholder->getAutoMappingStrategy() && CascadingStrategy::NONE === $placeholder->getCascadingStrategy()) {
-                $this->members[$property] = array_values(array_filter($this->members[$property], static fn (MemberMetadata $member) => $member !== $placeholder));
+                $this->members[$property] = array_values(array_filter($this->members[$property], static fn (MemberMetadata $member): bool => $member !== $placeholder));
 
                 if ($placeholder === ($this->properties[$property] ?? null)) {
                     unset($this->properties[$property]);

@@ -192,7 +192,7 @@ class TypeFactoryTest extends TestCase
         $types = $wrappedType->getTypes();
         $this->assertCount(3, $types);
 
-        $typeStrings = array_map(static fn ($t) => (string) $t, $types);
+        $typeStrings = array_map(static fn ($t): string => (string) $t, $types);
         sort($typeStrings);
         $this->assertSame(['float', 'int', 'string'], $typeStrings);
     }

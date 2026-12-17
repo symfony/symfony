@@ -41,7 +41,7 @@ class FunctionNodeTest extends AbstractNodeTestCase
     protected static function getCallables(): array
     {
         return [
-            'compiler' => static fn ($arg) => \sprintf('foo(%s)', $arg),
+            'compiler' => static fn ($arg): string => \sprintf('foo(%s)', $arg),
             'evaluator' => static fn ($variables, $arg) => $arg,
         ];
     }

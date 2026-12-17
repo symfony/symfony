@@ -47,8 +47,8 @@ class ErrorHandlerConfigurationTest extends TestCase
         $handler->handleError(\E_WARNING, 'warning', __FILE__, __LINE__);
         $handler->handleError(\E_USER_DEPRECATED, 'deprecation', __FILE__, __LINE__);
 
-        self::assertSame([[LogLevel::ERROR, 'Warning: warning']], array_map(static fn ($log) => [$log[0], $log[1]], $logger->cleanLogs()));
-        self::assertSame([[LogLevel::INFO, 'User Deprecated: deprecation']], array_map(static fn ($log) => [$log[0], $log[1]], $deprecationLogger->cleanLogs()));
+        self::assertSame([[LogLevel::ERROR, 'Warning: warning']], array_map(static fn ($log): array => [$log[0], $log[1]], $logger->cleanLogs()));
+        self::assertSame([[LogLevel::INFO, 'User Deprecated: deprecation']], array_map(static fn ($log): array => [$log[0], $log[1]], $deprecationLogger->cleanLogs()));
     }
 
     public function testConfigureCanDiscardDeprecations()
@@ -75,8 +75,8 @@ class ErrorHandlerConfigurationTest extends TestCase
         $handler->configure($logger, $deprecationLogger, false, false, [\E_WARNING => LogLevel::NOTICE, \E_USER_DEPRECATED => LogLevel::WARNING]);
 
         self::assertSame([], $bootLogger->cleanLogs());
-        self::assertSame([[LogLevel::NOTICE, 'warning']], array_map(static fn ($log) => [$log[0], $log[1]], $logger->cleanLogs()));
-        self::assertSame([[LogLevel::WARNING, 'deprecation']], array_map(static fn ($log) => [$log[0], $log[1]], $deprecationLogger->cleanLogs()));
+        self::assertSame([[LogLevel::NOTICE, 'warning']], array_map(static fn ($log): array => [$log[0], $log[1]], $logger->cleanLogs()));
+        self::assertSame([[LogLevel::WARNING, 'deprecation']], array_map(static fn ($log): array => [$log[0], $log[1]], $deprecationLogger->cleanLogs()));
     }
 
     public function testConfigurePreservesLogsForLevelsWithoutAnApplicationLogger()
@@ -196,7 +196,7 @@ class ErrorHandlerConfigurationTest extends TestCase
 
         self::assertFalse($handler->handleError(\E_WARNING, 'ignored', __FILE__, __LINE__));
         self::assertTrue($handler->handleError(\E_USER_DEPRECATED, 'deprecation', __FILE__, __LINE__));
-        self::assertSame([[LogLevel::NOTICE, 'User Deprecated: deprecation']], array_map(static fn ($log) => [$log[0], $log[1]], $logger->cleanLogs()));
+        self::assertSame([[LogLevel::NOTICE, 'User Deprecated: deprecation']], array_map(static fn ($log): array => [$log[0], $log[1]], $logger->cleanLogs()));
     }
 
     #[DataProvider('provideThrowModes')]
@@ -287,7 +287,7 @@ class ErrorHandlerConfigurationTest extends TestCase
         $handler->handleError(\E_WARNING, 'application warning', __FILE__, __LINE__);
         $handler->handleError(\E_USER_DEPRECATED, 'deprecation', __FILE__, __LINE__);
 
-        self::assertSame([[LogLevel::NOTICE, 'Warning: application warning']], array_map(static fn ($log) => [$log[0], $log[1]], $applicationLogger->cleanLogs()));
+        self::assertSame([[LogLevel::NOTICE, 'Warning: application warning']], array_map(static fn ($log): array => [$log[0], $log[1]], $applicationLogger->cleanLogs()));
         self::assertSame([], $firstLogger->cleanLogs());
         self::assertSame(['User Deprecated: deprecation'], array_column($secondLogger->cleanLogs(), 1));
     }
@@ -340,6 +340,6 @@ class ErrorHandlerConfigurationTest extends TestCase
     public static function provideDeprecatedLoggerSetters(): iterable
     {
         yield 'default logger' => ['setDefaultLogger', static fn (ErrorHandler $handler, BufferingLogger $logger) => $handler->setDefaultLogger($logger)];
-        yield 'loggers' => ['setLoggers', static fn (ErrorHandler $handler, BufferingLogger $logger) => $handler->setLoggers([\E_USER_DEPRECATED => [$logger]])];
+        yield 'loggers' => ['setLoggers', static fn (ErrorHandler $handler, BufferingLogger $logger): array => $handler->setLoggers([\E_USER_DEPRECATED => [$logger]])];
     }
 }

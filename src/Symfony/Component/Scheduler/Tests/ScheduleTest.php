@@ -80,9 +80,9 @@ class ScheduleTest extends TestCase
     public function testTheListenersAreKeptOnTheScheduleItself()
     {
         $schedule = (new Schedule())
-            ->before(static fn () => null)
-            ->after(static fn () => null)
-            ->onFailure(static fn () => null);
+            ->before(static fn (): null => null)
+            ->after(static fn (): null => null)
+            ->onFailure(static fn (): null => null);
 
         $this->assertSame(
             [PreRunEvent::class, PostRunEvent::class, FailureEvent::class],
@@ -92,10 +92,10 @@ class ScheduleTest extends TestCase
 
     public function testCloneDetachesTheListeners()
     {
-        $schedule = (new Schedule())->before(static fn () => null);
+        $schedule = (new Schedule())->before(static fn (): null => null);
 
         $new = clone $schedule;
-        $new->after(static fn () => null);
+        $new->after(static fn (): null => null);
 
         $this->assertSame([PreRunEvent::class], array_keys($schedule->getEventDispatcher()->getListeners()));
         $this->assertSame([PreRunEvent::class, PostRunEvent::class], array_keys($new->getEventDispatcher()->getListeners()));

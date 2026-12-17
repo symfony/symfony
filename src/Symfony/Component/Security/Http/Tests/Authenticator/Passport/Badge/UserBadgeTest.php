@@ -25,7 +25,7 @@ class UserBadgeTest extends TestCase
 {
     public function testUserNotFound()
     {
-        $badge = new UserBadge('dummy', static fn () => null);
+        $badge = new UserBadge('dummy', static fn (): null => null);
         $this->expectException(UserNotFoundException::class);
         $badge->getUser();
     }
@@ -33,13 +33,13 @@ class UserBadgeTest extends TestCase
     public function testEmptyUserIdentifier()
     {
         $this->expectException(BadCredentialsException::class);
-        new UserBadge('', static fn () => null);
+        new UserBadge('', static fn (): null => null);
     }
 
     #[DataProvider('provideUserIdentifierNormalizationData')]
     public function testUserIdentifierNormalization(string $identifier, string $expectedNormalizedIdentifier, callable $normalizer)
     {
-        $badge = new UserBadge($identifier, static fn () => null, identifierNormalizer: $normalizer);
+        $badge = new UserBadge($identifier, static fn (): null => null, identifierNormalizer: $normalizer);
 
         static::assertSame($expectedNormalizedIdentifier, $badge->getUserIdentifier());
     }
@@ -65,7 +65,7 @@ class UserBadgeTest extends TestCase
 
     public function testUserIdentifierNormalizationEnforcesMaxLength()
     {
-        $badge = new UserBadge('valid_input', null, null, static fn () => str_repeat('a', UserBadge::MAX_USERNAME_LENGTH + 1));
+        $badge = new UserBadge('valid_input', null, null, static fn (): string => str_repeat('a', UserBadge::MAX_USERNAME_LENGTH + 1));
 
         $this->expectException(BadCredentialsException::class);
         $this->expectExceptionMessage('Username too long.');

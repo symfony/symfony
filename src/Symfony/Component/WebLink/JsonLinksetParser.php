@@ -124,9 +124,9 @@ class JsonLinksetParser
         }
 
         if (str_ends_with($key, '*')) {
-            $values = array_map(static fn ($item) => self::encodeExtendedValue($key, $item), array_is_list($value) ? $value : [$value]);
+            $values = array_map(static fn ($item): string => self::encodeExtendedValue($key, $item), array_is_list($value) ? $value : [$value]);
         } else {
-            $values = array_map(static fn ($item) => self::stringify($key, $item), array_values($value));
+            $values = array_map(static fn ($item): string => self::stringify($key, $item), array_values($value));
         }
 
         return 1 === \count($values) ? $values[0] : $values;

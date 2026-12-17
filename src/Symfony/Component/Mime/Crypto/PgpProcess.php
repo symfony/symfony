@@ -191,7 +191,7 @@ final class PgpProcess
 
     private function getUserIdMailbox(string $userId): string
     {
-        $userId = preg_replace_callback('/\\\\x([0-9a-fA-F]{2})/', static fn (array $matches) => \chr(hexdec($matches[1])), $userId);
+        $userId = preg_replace_callback('/\\\\x([0-9a-fA-F]{2})/', static fn (array $matches): string => \chr(hexdec($matches[1])), $userId);
 
         return preg_match('/<([^>]*)>/', $userId, $matches) ? $matches[1] : $userId;
     }

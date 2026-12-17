@@ -92,7 +92,7 @@ final class PgpMimeEncryptedMessageListener implements EventSubscriberInterface
             if (self::ON_MISSING_KEY_SKIP === $onMissingKey) {
                 $keptRecipients = array_values(array_filter(
                     $envelope->getRecipients(),
-                    static fn (Address $recipient) => !\in_array($recipient->getAddress(), $missingRecipients, true),
+                    static fn (Address $recipient): bool => !\in_array($recipient->getAddress(), $missingRecipients, true),
                 ));
                 if (!$keptRecipients) {
                     throw new KeyNotFoundException('No PGP public key found for any recipient.');

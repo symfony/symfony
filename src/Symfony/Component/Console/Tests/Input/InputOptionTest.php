@@ -313,7 +313,7 @@ class InputOptionTest extends TestCase
         $this->assertTrue($option->hasCompletion());
         $suggestions = new CompletionSuggestions();
         $option->complete(new CompletionInput(), $suggestions);
-        $this->assertSame($values, array_map(static fn (Suggestion $suggestion) => $suggestion->getValue(), $suggestions->getValueSuggestions()));
+        $this->assertSame($values, array_map(static fn (Suggestion $suggestion): string => $suggestion->getValue(), $suggestions->getValueSuggestions()));
     }
 
     public function testCompleteClosure()
@@ -323,7 +323,7 @@ class InputOptionTest extends TestCase
         $this->assertTrue($option->hasCompletion());
         $suggestions = new CompletionSuggestions();
         $option->complete(new CompletionInput(), $suggestions);
-        $this->assertSame($values, array_map(static fn (Suggestion $suggestion) => $suggestion->getValue(), $suggestions->getValueSuggestions()));
+        $this->assertSame($values, array_map(static fn (Suggestion $suggestion): string => $suggestion->getValue(), $suggestions->getValueSuggestions()));
     }
 
     public function testCompleteClosureGetsTheSuggestions()
@@ -341,7 +341,7 @@ class InputOptionTest extends TestCase
 
     public function testCompleteClosureReturnIncorrectType()
     {
-        $option = new InputOption('foo', null, InputOption::VALUE_OPTIONAL, '', null, static fn (CompletionInput $input) => 'invalid');
+        $option = new InputOption('foo', null, InputOption::VALUE_OPTIONAL, '', null, static fn (CompletionInput $input): string => 'invalid');
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Closure for option "foo" must return an array. Got "string".');

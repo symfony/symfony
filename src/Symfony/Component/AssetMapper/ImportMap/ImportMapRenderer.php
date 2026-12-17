@@ -212,7 +212,7 @@ class ImportMapRenderer
 
     private function createLoaderUrl(string $loader, string ...$values): string
     {
-        $loader = \sprintf($loader, ...array_map(static fn ($value) => addcslashes($value, '\\`$'), $values));
+        $loader = \sprintf($loader, ...array_map(static fn ($value): string => addcslashes($value, '\\`$'), $values));
 
         // Polyfills like es-module-shims inline the URL in single-quoted strings without escaping it
         return 'data:application/javascript,'.strtr($loader, ['%' => '%25', '#' => '%23', "'" => '%27', '\\' => '%5C']);

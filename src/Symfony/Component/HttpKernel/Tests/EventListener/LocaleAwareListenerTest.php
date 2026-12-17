@@ -377,7 +377,7 @@ class LocaleAwareListenerTest extends TestCase
         $this->localeAwareService->expects($this->never())->method('setLocale');
 
         $service = $this->createLocaleAwareService();
-        $kernel = $this->createHttpKernel($service, static fn () => new StreamedResponse());
+        $kernel = $this->createHttpKernel($service, static fn (): StreamedResponse => new StreamedResponse());
 
         $response = $kernel->handle($this->createRequest('fr'));
 
@@ -459,7 +459,7 @@ class LocaleAwareListenerTest extends TestCase
         $resolver->method('getController')->willReturn($controller);
 
         $argumentResolver = $this->createStub(ArgumentResolverInterface::class);
-        $argumentResolver->method('getArguments')->willReturnCallback(static fn (Request $request) => [$request]);
+        $argumentResolver->method('getArguments')->willReturnCallback(static fn (Request $request): array => [$request]);
 
         return new HttpKernel($dispatcher, $resolver, $this->requestStack, $argumentResolver);
     }

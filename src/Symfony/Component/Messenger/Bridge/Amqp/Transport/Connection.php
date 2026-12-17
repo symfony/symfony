@@ -1047,7 +1047,7 @@ class Connection
         $this->publishSeqNo = 0;
         $channel->setConfirmCallback(
             static fn (): bool => false,
-            static fn () => throw new TransportException(self::NACK_MESSAGE),
+            static fn (): never => throw new TransportException(self::NACK_MESSAGE),
         );
     }
 

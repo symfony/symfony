@@ -151,7 +151,7 @@ final class EntityValueResolver implements ValueResolverInterface
             }
 
             if ($options->stripNull) {
-                $criteria = array_filter($criteria, static fn ($value) => null !== $value);
+                $criteria = array_filter($criteria, static fn ($value): bool => null !== $value);
             }
 
             return $criteria;

@@ -61,10 +61,10 @@ class PasswordMigratingListenerTest extends TestCase
     public static function provideUnsupportedEvents()
     {
         // no password upgrade badge
-        yield [self::createEvent(new SelfValidatingPassport(new UserBadge('test', static fn () => new DummyTestPasswordAuthenticatedUser())))];
+        yield [self::createEvent(new SelfValidatingPassport(new UserBadge('test', static fn (): DummyTestPasswordAuthenticatedUser => new DummyTestPasswordAuthenticatedUser())))];
 
         // blank password
-        yield [self::createEvent(new SelfValidatingPassport(new UserBadge('test', static fn () => new DummyTestPasswordAuthenticatedUser()), [new PasswordUpgradeBadge('', self::createPasswordUpgrader())]))];
+        yield [self::createEvent(new SelfValidatingPassport(new UserBadge('test', static fn (): DummyTestPasswordAuthenticatedUser => new DummyTestPasswordAuthenticatedUser()), [new PasswordUpgradeBadge('', self::createPasswordUpgrader())]))];
     }
 
     public function testUpgradeWithUpgrader()
@@ -75,7 +75,7 @@ class PasswordMigratingListenerTest extends TestCase
             ->with($this->user, 'new-hash')
         ;
 
-        $event = $this->createEvent(new SelfValidatingPassport(new UserBadge('test', fn () => $this->user), [new PasswordUpgradeBadge('pa$$word', $passwordUpgrader)]));
+        $event = $this->createEvent(new SelfValidatingPassport(new UserBadge('test', fn (): PasswordAuthenticatedUserInterface => $this->user), [new PasswordUpgradeBadge('pa$$word', $passwordUpgrader)]));
         $this->listener->onLoginSuccess($event);
     }
 
@@ -103,7 +103,7 @@ class PasswordMigratingListenerTest extends TestCase
         $hasherFactory = $this->createMock(PasswordHasherFactoryInterface::class);
         $hasherFactory->expects($this->never())->method('getPasswordHasher');
 
-        $event = $this->createEvent(new SelfValidatingPassport(new UserBadge('test', fn () => $this->user), [new PasswordUpgradeBadge('pa$$word')]));
+        $event = $this->createEvent(new SelfValidatingPassport(new UserBadge('test', fn (): PasswordAuthenticatedUserInterface => $this->user), [new PasswordUpgradeBadge('pa$$word')]));
         (new PasswordMigratingListener($hasherFactory))->onLoginSuccess($event);
     }
 

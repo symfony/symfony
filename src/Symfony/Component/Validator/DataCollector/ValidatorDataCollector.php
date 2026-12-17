@@ -83,7 +83,7 @@ class ValidatorDataCollector extends DataCollector implements LateDataCollectorI
 
                 return $a;
             },
-            FormInterface::class => static fn (FormInterface $f, array $a) => [
+            FormInterface::class => static fn (FormInterface $f, array $a): array => [
                 Caster::PREFIX_VIRTUAL.'name' => $f->getName(),
                 Caster::PREFIX_VIRTUAL.'type_class' => new ClassStub($f->getConfig()->getType()->getInnerType()::class),
                 Caster::PREFIX_VIRTUAL.'data' => $f->getData(),

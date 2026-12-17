@@ -41,7 +41,7 @@ class SharedMetadataFactoryTest extends TestCase
         $decorated
             ->expects($this->exactly(2))
             ->method('getMetadataFor')
-            ->willReturnCallback(static fn () => new ClassMetadata(Entity::class));
+            ->willReturnCallback(static fn (): ClassMetadata => new ClassMetadata(Entity::class));
 
         $metadata = (new SharedMetadataFactory($decorated, __METHOD__.'1'))->getMetadataFor(Entity::class);
 
@@ -55,7 +55,7 @@ class SharedMetadataFactoryTest extends TestCase
             ->expects($this->exactly(2))
             ->method('getMetadataFor')
             ->with(123)
-            ->willReturnCallback(static fn () => new ClassMetadata(Entity::class));
+            ->willReturnCallback(static fn (): ClassMetadata => new ClassMetadata(Entity::class));
 
         $metadata = (new SharedMetadataFactory($decorated, __METHOD__))->getMetadataFor(123);
 

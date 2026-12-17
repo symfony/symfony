@@ -35,7 +35,7 @@ trait WebhookAssertionsTrait
     public static function assertWebhookSent(string $url, ?string $event = null, ?array $payload = null, string $message = ''): void
     {
         $webhooks = self::getSentWebhooks($url);
-        $sent = array_map(static fn (SendWebhookMessage $webhook) => \sprintf('"%s" with payload %s', $webhook->getEvent()->getName(), self::encodeWebhookPayload($webhook->getEvent()->getPayload())), $webhooks);
+        $sent = array_map(static fn (SendWebhookMessage $webhook): string => \sprintf('"%s" with payload %s', $webhook->getEvent()->getName(), self::encodeWebhookPayload($webhook->getEvent()->getPayload())), $webhooks);
 
         self::assertNotEmpty(self::filterSentWebhooks($webhooks, $event, $payload), $message ?: \sprintf('Failed asserting that a %s was sent to "%s". %s.', self::describeWebhook($event, $payload), $url, $sent ? 'Webhooks sent to this URL: '.implode(', ', $sent) : 'No webhook was sent to this URL'));
     }
@@ -65,10 +65,10 @@ trait WebhookAssertionsTrait
 
         $transports = $container instanceof TestContainer ? $container->getKeptState('webhook.transport.traceable') : [];
         $transports[] = $container->get('webhook.transport.traceable');
-        $webhooks = array_merge(...array_map(static fn (TraceableTransport $transport) => $transport->getSentWebhooks(), $transports));
+        $webhooks = array_merge(...array_map(static fn (TraceableTransport $transport): array => $transport->getSentWebhooks(), $transports));
 
         if (null !== $url) {
-            $webhooks = array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook) => $url === $webhook->getSubscriber()->getUrl()));
+            $webhooks = array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook): bool => $url === $webhook->getSubscriber()->getUrl()));
         }
 
         return $webhooks;
@@ -81,7 +81,7 @@ trait WebhookAssertionsTrait
      */
     private static function filterSentWebhooks(array $webhooks, ?string $event, ?array $payload): array
     {
-        return array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook) => (null === $event || $event === $webhook->getEvent()->getName()) && (null === $payload || $payload == $webhook->getEvent()->getPayload())));
+        return array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook): bool => (null === $event || $event === $webhook->getEvent()->getName()) && (null === $payload || $payload == $webhook->getEvent()->getPayload())));
     }
 
     private static function describeWebhook(?string $event, ?array $payload): string

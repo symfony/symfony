@@ -32,7 +32,7 @@ class LazyStringTest extends TestCase
     #[RunInSeparateProcess]
     public function testReturnTypeError()
     {
-        $s = LazyString::fromCallable(static fn () => []);
+        $s = LazyString::fromCallable(static fn (): array => []);
 
         $this->expectException(\TypeError::class);
         $this->expectExceptionMessageMatches('{^Return value of .*\{closure.*\}\(\) passed to '.preg_quote(LazyString::class).'::fromCallable\(\) must be of the type string, array returned\.$}');

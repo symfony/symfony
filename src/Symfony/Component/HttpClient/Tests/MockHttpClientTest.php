@@ -44,7 +44,7 @@ class MockHttpClientTest extends HttpClientTestCase
     public static function mockingProvider(): iterable
     {
         yield 'callable' => [
-            static fn (string $method, string $url, array $options = []) => new MockResponse($method.': '.$url.' (body='.$options['body'].')'),
+            static fn (string $method, string $url, array $options = []): MockResponse => new MockResponse($method.': '.$url.' (body='.$options['body'].')'),
             [
                 'POST: https://example.com/foo (body=payload)',
                 'POST: https://example.com/bar (body=payload)',
@@ -53,8 +53,8 @@ class MockHttpClientTest extends HttpClientTestCase
 
         yield 'array of callable' => [
             [
-                static fn (string $method, string $url, array $options = []) => new MockResponse($method.': '.$url.' (body='.$options['body'].') [1]'),
-                static fn (string $method, string $url, array $options = []) => new MockResponse($method.': '.$url.' (body='.$options['body'].') [2]'),
+                static fn (string $method, string $url, array $options = []): MockResponse => new MockResponse($method.': '.$url.' (body='.$options['body'].') [1]'),
+                static fn (string $method, string $url, array $options = []): MockResponse => new MockResponse($method.': '.$url.' (body='.$options['body'].') [2]'),
             ],
             [
                 'POST: https://example.com/foo (body=payload) [1]',
@@ -131,8 +131,8 @@ class MockHttpClientTest extends HttpClientTestCase
     {
         yield 'array of callable' => [
             [
-                static fn (string $method, string $url, array $options = []) => new MockResponse(),
-                static fn (string $method, string $url, array $options = []) => new MockResponse(),
+                static fn (string $method, string $url, array $options = []): MockResponse => new MockResponse(),
+                static fn (string $method, string $url, array $options = []): MockResponse => new MockResponse(),
             ],
         ];
 

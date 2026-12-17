@@ -940,8 +940,8 @@ class AccessTokenTest extends AbstractWebTestCase
         ];
 
         return [
-            [static fn () => self::createJws($claims)],
-            [static fn () => self::createJwe(self::createJws($claims))],
+            [static fn (): string => self::createJws($claims)],
+            [static fn (): string => self::createJwe(self::createJws($claims))],
         ];
     }
 
@@ -962,16 +962,16 @@ class AccessTokenTest extends AbstractWebTestCase
         ];
 
         return [
-            [static fn () => self::createJws([...$claims, 'aud' => 'Invalid Audience'])],
-            [static fn () => self::createJws([...$claims, 'iss' => 'Invalid Issuer'])],
-            [static fn () => self::createJws([...$claims, 'exp' => $time - 3600])],
-            [static fn () => self::createJws([...$claims, 'nbf' => $time + 3600])],
-            [static fn () => self::createJws([...$claims, 'iat' => $time + 3600])],
-            [static fn () => self::createJws([...$claims, 'username' => 'Invalid Username'])],
-            [static fn () => self::createJwe(self::createJws($claims), ['exp' => $time - 3600])],
-            [static fn () => self::createJwe(self::createJws($claims), ['cty' => 'x-specific'])],
-            [static fn () => self::createJws($claims, ['typ' => 'JWT'])],
-            [static fn () => self::createJws($claims, [])],
+            [static fn (): string => self::createJws([...$claims, 'aud' => 'Invalid Audience'])],
+            [static fn (): string => self::createJws([...$claims, 'iss' => 'Invalid Issuer'])],
+            [static fn (): string => self::createJws([...$claims, 'exp' => $time - 3600])],
+            [static fn (): string => self::createJws([...$claims, 'nbf' => $time + 3600])],
+            [static fn (): string => self::createJws([...$claims, 'iat' => $time + 3600])],
+            [static fn (): string => self::createJws([...$claims, 'username' => 'Invalid Username'])],
+            [static fn (): string => self::createJwe(self::createJws($claims), ['exp' => $time - 3600])],
+            [static fn (): string => self::createJwe(self::createJws($claims), ['cty' => 'x-specific'])],
+            [static fn (): string => self::createJws($claims, ['typ' => 'JWT'])],
+            [static fn (): string => self::createJws($claims, [])],
         ];
     }
 

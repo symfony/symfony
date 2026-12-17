@@ -2099,7 +2099,7 @@ class PhpDumper extends Dumper
                 return $this->dumpParameter($match[1]);
             }
 
-            $replaceParameters = fn ($match) => "'.".$this->dumpParameter($match[2]).".'";
+            $replaceParameters = fn ($match): string => "'.".$this->dumpParameter($match[2]).".'";
 
             return str_replace('%%', '%', preg_replace_callback('/(?<!%)(%)([^%\s\']+)\1/', $replaceParameters, $this->export($value)));
         } elseif ($value instanceof \UnitEnum) {

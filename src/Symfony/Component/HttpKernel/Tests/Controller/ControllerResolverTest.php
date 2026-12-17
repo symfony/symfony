@@ -119,7 +119,7 @@ class ControllerResolverTest extends TestCase
     {
         $resolver = $this->createControllerResolver();
 
-        $closure = static fn () => 'test';
+        $closure = static fn (): string => 'test';
 
         $request = Request::create('/');
         $request->attributes->set('_controller', $closure);

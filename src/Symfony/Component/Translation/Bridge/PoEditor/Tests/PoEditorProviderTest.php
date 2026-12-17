@@ -176,7 +176,7 @@ class PoEditorProviderTest extends ProviderTestCase
 
     public function testWriteAddsMissingLanguages()
     {
-        $addLanguage = fn (string $language) => function (string $method, string $url, array $options = []) use ($language): MockResponse {
+        $addLanguage = fn (string $language): \Closure => function (string $method, string $url, array $options = []) use ($language): MockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('https://api.poeditor.com/v2/languages/add', $url);
             $this->assertSame(http_build_query([
@@ -365,7 +365,7 @@ class PoEditorProviderTest extends ProviderTestCase
     #[DataProvider('getResponsesForManyLocalesAndManyDomains')]
     public function testReadForManyLocalesAndManyDomains(array $locales, array $domains, array $responseContents, TranslatorBag $expectedTranslatorBag)
     {
-        $listLanguages = self::createSuccessResponse(['languages' => array_map(static fn (string $locale) => ['code' => $locale], $locales)]);
+        $listLanguages = self::createSuccessResponse(['languages' => array_map(static fn (string $locale): array => ['code' => $locale], $locales)]);
         $exportResponses = $downloadResponses = [];
         $consecutiveLoadArguments = [];
         $consecutiveLoadReturns = [];
@@ -415,7 +415,7 @@ class PoEditorProviderTest extends ProviderTestCase
 
     public function testReadWithoutLocales()
     {
-        $export = fn (string $locale) => function (string $method, string $url, array $options = []) use ($locale): MockResponse {
+        $export = fn (string $locale): \Closure => function (string $method, string $url, array $options = []) use ($locale): MockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('https://api.poeditor.com/v2/projects/export', $url);
             $this->assertSame(http_build_query([
@@ -453,14 +453,14 @@ class PoEditorProviderTest extends ProviderTestCase
 
         $translatorBag = $provider->read(['messages'], []);
 
-        $this->assertSame(['en', 'fr'], array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()));
+        $this->assertSame(['en', 'fr'], array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()));
         $this->assertSame(['index.hello' => 'Bonjour'], $translatorBag->getCatalogue('fr')->all('messages'));
         $this->assertSame(\count($responses), $httpClient->getRequestsCount());
     }
 
     public function testReadWithoutLocalesNamesTheCataloguesAfterTheSymfonyLocales()
     {
-        $export = fn (string $language) => function (string $method, string $url, array $options = []) use ($language): MockResponse {
+        $export = fn (string $language): \Closure => function (string $method, string $url, array $options = []) use ($language): MockResponse {
             $this->assertSame('https://api.poeditor.com/v2/projects/export', $url);
             $this->assertStringContainsString('&language='.$language.'&', $options['body']);
 
@@ -487,7 +487,7 @@ class PoEditorProviderTest extends ProviderTestCase
 
         $translatorBag = $provider->read(['messages'], []);
 
-        $this->assertSame(['pt_BR', 'zh_Hans', 'sr_Cyrl'], array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()));
+        $this->assertSame(['pt_BR', 'zh_Hans', 'sr_Cyrl'], array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()));
         $this->assertSame(['index.hello' => 'Ola'], $translatorBag->getCatalogue('pt_BR')->all('messages'));
         $this->assertSame(\count($responses), $httpClient->getRequestsCount());
     }
@@ -527,7 +527,7 @@ class PoEditorProviderTest extends ProviderTestCase
 
     public function testReadWithoutDomains()
     {
-        $export = fn (string $domain) => function (string $method, string $url, array $options = []) use ($domain): MockResponse {
+        $export = fn (string $domain): \Closure => function (string $method, string $url, array $options = []) use ($domain): MockResponse {
             $this->assertSame('https://api.poeditor.com/v2/projects/export', $url);
             $this->assertStringEndsWith('&tags='.urlencode(json_encode([$domain])), $options['body']);
 
@@ -573,7 +573,7 @@ class PoEditorProviderTest extends ProviderTestCase
 
     public function testReadWithoutDomainsUsesTheTagsOfTheTerms()
     {
-        $export = fn (string $domain) => function (string $method, string $url, array $options = []) use ($domain): MockResponse {
+        $export = fn (string $domain): \Closure => function (string $method, string $url, array $options = []) use ($domain): MockResponse {
             $this->assertSame('https://api.poeditor.com/v2/projects/export', $url);
             $this->assertStringEndsWith('&tags='.urlencode(json_encode([$domain])), $options['body']);
 

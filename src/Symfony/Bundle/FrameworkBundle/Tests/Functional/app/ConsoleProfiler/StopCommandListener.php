@@ -20,6 +20,6 @@ class StopCommandListener
 
     public function __invoke(ConsoleCommandEvent $event): void
     {
-        ($this->listener ?? static fn () => null)($event);
+        ($this->listener ?? static fn (): null => null)($event);
     }
 }

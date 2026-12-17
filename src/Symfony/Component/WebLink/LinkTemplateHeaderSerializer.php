@@ -90,6 +90,6 @@ class LinkTemplateHeaderSerializer
             throw new InvalidArgumentException('Non-ASCII strings must be encoded in UTF-8 to be serialized as structured field display strings.');
         }
 
-        return '%"'.preg_replace_callback('/[%"\x00-\x1F\x7F-\xFF]/', static fn (array $m) => \sprintf('%%%02x', \ord($m[0])), $value).'"';
+        return '%"'.preg_replace_callback('/[%"\x00-\x1F\x7F-\xFF]/', static fn (array $m): string => \sprintf('%%%02x', \ord($m[0])), $value).'"';
     }
 }

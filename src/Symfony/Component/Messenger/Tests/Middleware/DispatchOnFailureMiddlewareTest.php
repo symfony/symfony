@@ -227,7 +227,7 @@ class DispatchOnFailureMiddlewareTest extends MiddlewareTestCase
         $bus->expects($this->never())->method('dispatch');
 
         $middleware = new DispatchOnFailureMiddleware($bus);
-        $result = $middleware->handle($envelope, $this->getStackReturning(static fn (Envelope $envelope) => $envelope->with(new SentToFailureTransportStamp('sync'), ErrorDetailsStamp::create(new \RuntimeException('It failed.')))));
+        $result = $middleware->handle($envelope, $this->getStackReturning(static fn (Envelope $envelope): Envelope => $envelope->with(new SentToFailureTransportStamp('sync'), ErrorDetailsStamp::create(new \RuntimeException('It failed.')))));
 
         $this->assertSame('sync', $result->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName());
     }

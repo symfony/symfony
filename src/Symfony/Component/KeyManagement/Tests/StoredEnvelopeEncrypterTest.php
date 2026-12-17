@@ -189,7 +189,7 @@ class StoredEnvelopeEncrypterTest extends TestCase
             $envelope->salt,
         );
 
-        $trace = self::traceOf(fn () => $this->encrypter->decrypt($tampered));
+        $trace = self::traceOf(fn (): string => $this->encrypter->decrypt($tampered));
 
         self::assertRedacted($dataKey, $trace);
     }

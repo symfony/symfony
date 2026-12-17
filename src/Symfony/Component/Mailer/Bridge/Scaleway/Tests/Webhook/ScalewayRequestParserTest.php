@@ -69,7 +69,7 @@ class ScalewayRequestParserTest extends AbstractRequestParserTestCase
 
         $parser = new ScalewayRequestParser(
             new ScalewayPayloadConverter(),
-            new MockHttpClient(static fn () => new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt'))),
+            new MockHttpClient(static fn (): MockResponse => new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt'))),
             null,
             __DIR__.'/Fixtures/trust-chain.pem',
             new MockClock('@1768473001'),
@@ -82,7 +82,7 @@ class ScalewayRequestParserTest extends AbstractRequestParserTestCase
     {
         return new ScalewayRequestParser(
             new ScalewayPayloadConverter(),
-            new MockHttpClient(static fn () => new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt'))),
+            new MockHttpClient(static fn (): MockResponse => new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt'))),
             null,
             __DIR__.'/Fixtures/trust-chain.pem',
         );

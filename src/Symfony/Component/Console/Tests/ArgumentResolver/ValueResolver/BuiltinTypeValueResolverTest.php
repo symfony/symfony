@@ -275,7 +275,7 @@ class BuiltinTypeValueResolverTest extends TestCase
             new InputArgument('username'),
         ]));
 
-        $function = static fn (string $username) => null;
+        $function = static fn (string $username): null => null;
         $reflection = new \ReflectionFunction($function);
         $parameter = $reflection->getParameters()[0];
         $member = new ReflectionMember($parameter);

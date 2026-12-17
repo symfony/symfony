@@ -24,8 +24,8 @@ class RuntimeModeErrorRendererSelectorTest extends TestCase
     {
         $renderer = RuntimeModeErrorRendererSelector::select(
             $isWebMode,
-            static fn () => new HtmlErrorRenderer($debug),
-            static fn () => new CliErrorRenderer(),
+            static fn (): HtmlErrorRenderer => new HtmlErrorRenderer($debug),
+            static fn (): CliErrorRenderer => new CliErrorRenderer(),
             $debug,
         );
 

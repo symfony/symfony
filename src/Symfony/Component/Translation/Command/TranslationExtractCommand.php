@@ -238,8 +238,8 @@ class TranslationExtractCommand extends Command
 
                 $list = array_merge(
                     array_diff($allKeys, $newKeys),
-                    array_map(static fn ($id) => \sprintf('<fg=green>%s</>', $id), $newKeys),
-                    array_map(static fn ($id) => \sprintf('<fg=red>%s</>', $id), array_keys($operation->getObsoleteMessages($domain)))
+                    array_map(static fn ($id): string => \sprintf('<fg=green>%s</>', $id), $newKeys),
+                    array_map(static fn ($id): string => \sprintf('<fg=red>%s</>', $id), array_keys($operation->getObsoleteMessages($domain)))
                 );
 
                 $domainMessagesCount = \count($list);

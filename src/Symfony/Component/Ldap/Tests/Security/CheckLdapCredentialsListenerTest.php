@@ -207,7 +207,7 @@ class CheckLdapCredentialsListenerTest extends TestCase
         $event = new CheckPassportEvent(
             new TestAuthenticator(),
             new Passport(
-                new UserBadge('Wouter', static fn () => new LdapUser(new Entry('Wouter'), 'Wouter', null, ['ROLE_USER'])),
+                new UserBadge('Wouter', static fn (): LdapUser => new LdapUser(new Entry('Wouter'), 'Wouter', null, ['ROLE_USER'])),
                 new PasswordCredentials('s3cr3t'),
                 [new LdapBadge('app.ldap', ldapUsersOnly: true)]
             )
@@ -226,7 +226,7 @@ class CheckLdapCredentialsListenerTest extends TestCase
         $event = new CheckPassportEvent(
             new TestAuthenticator(),
             new Passport(
-                new UserBadge('Wouter', static fn () => new LdapUser(new Entry('Wouter'), 'Wouter', null, ['ROLE_USER'])),
+                new UserBadge('Wouter', static fn (): LdapUser => new LdapUser(new Entry('Wouter'), 'Wouter', null, ['ROLE_USER'])),
                 new PasswordCredentials(''),
                 [new LdapBadge('app.ldap', ldapUsersOnly: true)]
             )
@@ -254,7 +254,7 @@ class CheckLdapCredentialsListenerTest extends TestCase
     {
         return new CheckPassportEvent(
             new TestAuthenticator(),
-            new Passport(new UserBadge('Wouter', static fn () => new InMemoryUser('Wouter', null, ['ROLE_USER'])), new PasswordCredentials($password), [$ldapBadge ?? new LdapBadge('app.ldap')])
+            new Passport(new UserBadge('Wouter', static fn (): InMemoryUser => new InMemoryUser('Wouter', null, ['ROLE_USER'])), new PasswordCredentials($password), [$ldapBadge ?? new LdapBadge('app.ldap')])
         );
     }
 
@@ -335,7 +335,7 @@ class CheckLdapCredentialsListenerTest extends TestCase
         return new CheckPassportEvent(
             new TestAuthenticator(),
             new Passport(
-                new UserBadge('Wouter', static fn () => new LdapUser(new Entry('Wouter'), 'Wouter', null, ['ROLE_USER'])),
+                new UserBadge('Wouter', static fn (): LdapUser => new LdapUser(new Entry('Wouter'), 'Wouter', null, ['ROLE_USER'])),
                 new PasswordCredentials('s3cr3t'),
                 [$ldapBadge]
             )

@@ -185,7 +185,7 @@ class SortFirewallListenersPassTest extends TestCase
         }
 
         $container->register('security.firewall.map.context.main', FirewallContext::class)
-            ->setArguments([new IteratorArgument(array_map(static fn ($id) => new Reference($id), array_keys($listeners))), null, $logoutListener ? new Reference($logoutListener) : null]);
+            ->setArguments([new IteratorArgument(array_map(static fn ($id): Reference => new Reference($id), array_keys($listeners))), null, $logoutListener ? new Reference($logoutListener) : null]);
 
         return $container;
     }

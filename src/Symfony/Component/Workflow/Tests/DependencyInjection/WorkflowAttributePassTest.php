@@ -177,7 +177,7 @@ class WorkflowAttributePassTest extends TestCase
             ['event' => 'workflow.pass_scoped_listeners.guard.go', 'method' => 'guardGo'],
             ['event' => 'workflow.other.guard', 'method' => 'guardOther'],
             ['event' => 'workflow.guard', 'method' => 'guardEveryWorkflow'],
-        ], array_map(static fn (array $tag) => ['event' => $tag['event'], 'method' => $tag['method']], $container->getDefinition(PassScopedListenersWorkflow::class)->getTag('kernel.event_listener')));
+        ], array_map(static fn (array $tag): array => ['event' => $tag['event'], 'method' => $tag['method']], $container->getDefinition(PassScopedListenersWorkflow::class)->getTag('kernel.event_listener')));
     }
 
     public function testTheGuardExpressionsAreCompiled()

@@ -260,7 +260,7 @@ class FlattenExceptionTest extends TestCase
 
     public function testToString()
     {
-        $test = static fn ($a, $b, $c, $d) => new \RuntimeException('This is a test message');
+        $test = static fn ($a, $b, $c, $d): \RuntimeException => new \RuntimeException('This is a test message');
 
         $exception = $test('foo123', 1, null, 1.5);
 

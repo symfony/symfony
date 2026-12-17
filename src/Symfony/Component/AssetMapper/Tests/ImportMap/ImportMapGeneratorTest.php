@@ -132,7 +132,7 @@ class ImportMapGeneratorTest extends TestCase
         $this->compiledConfigReader = $this->createMock(CompiledAssetMapperConfigReader::class);
         $this->compiledConfigReader
             ->method('configExists')
-            ->willReturnCallback(static fn (string $file) => 'entrypoint.reachable.app.json' === $file);
+            ->willReturnCallback(static fn (string $file): bool => 'entrypoint.reachable.app.json' === $file);
         $this->compiledConfigReader->expects($this->once())
             ->method('loadConfig')
             ->with('entrypoint.reachable.app.json')
@@ -499,7 +499,7 @@ class ImportMapGeneratorTest extends TestCase
         $this->mockAssetMapper([new MappedAsset('app.js', publicPath: '/assets/app-live.js')]);
         $this->configReader
             ->method('convertPathToFilesystemPath')
-            ->willReturnCallback(static fn (string $path) => str_starts_with($path, '.') ? Path::join('/fake/root', $path) : $path);
+            ->willReturnCallback(static fn (string $path): string => str_starts_with($path, '.') ? Path::join('/fake/root', $path) : $path);
 
         // debug ignores the compiled importmap.json and recomputes from source
         $this->assertSame(

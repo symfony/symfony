@@ -194,7 +194,7 @@ class GlobResourceTest extends TestCase
         try {
             $resource = new GlobResource($dir, '/**/Controller/**/*Controller.php', false);
             $prefix = str_replace('\\', '/', $resource->getPrefix());
-            $paths = array_map(static fn ($path) => str_replace('\\', '/', $path), array_keys(iterator_to_array($resource)));
+            $paths = array_map(static fn ($path): array|string => str_replace('\\', '/', $path), array_keys(iterator_to_array($resource)));
 
             $this->assertSame([$prefix.'/Module/Controller/Admin/FooController.php'], $paths);
             $this->assertTrue($resource->isFresh(0));

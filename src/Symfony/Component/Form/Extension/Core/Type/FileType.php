@@ -107,7 +107,7 @@ class FileType extends AbstractType
             $dataClass = static fn (Options $options) => $options['multiple'] ? null : File::class;
         }
 
-        $emptyData = static fn (Options $options) => $options['multiple'] ? [] : null;
+        $emptyData = static fn (Options $options): ?array => $options['multiple'] ? [] : null;
 
         $resolver->setDefaults([
             'compound' => false,

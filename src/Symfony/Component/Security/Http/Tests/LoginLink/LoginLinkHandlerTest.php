@@ -58,7 +58,7 @@ class LoginLinkHandlerTest extends TestCase
             ->method('generate')
             ->with(
                 'app_check_login_link_route',
-                $this->callback(fn ($parameters) => 'weaverryan' === $parameters['user']
+                $this->callback(fn ($parameters): bool => 'weaverryan' === $parameters['user']
                     && isset($parameters['expires'])
                     && isset($parameters['hash'])
                      // allow a small expiration offset to avoid time-sensitivity
@@ -130,7 +130,7 @@ class LoginLinkHandlerTest extends TestCase
             ->method('generate')
             ->with(
                 'app_check_login_link_route',
-                $this->callback(fn ($parameters) => 'weaverryan' === $parameters['user']
+                $this->callback(fn ($parameters): bool => 'weaverryan' === $parameters['user']
                     && isset($parameters['expires'])
                      // allow a small expiration offset to avoid time-sensitivity
                     && abs(time() + 1000 - $parameters['expires']) <= 1
@@ -543,7 +543,7 @@ class LoginLinkHandlerTest extends TestCase
         $user = new TestLoginLinkHandlerUser('weaverryan', 'ryan@symfonycasts.com', 'pwhash');
         $this->userProvider->createUser($user);
         $this->router = $this->createStub(UrlGeneratorInterface::class);
-        $this->router->method('generate')->willReturnCallback(static fn (string $name, array $parameters) => '/login/verify?'.http_build_query($parameters));
+        $this->router->method('generate')->willReturnCallback(static fn (string $name, array $parameters): string => '/login/verify?'.http_build_query($parameters));
         $linker = $this->createLinker([], ['emailProperty', 'passwordProperty'], $clock);
 
         $loginLink = $linker->createLoginLink($user);

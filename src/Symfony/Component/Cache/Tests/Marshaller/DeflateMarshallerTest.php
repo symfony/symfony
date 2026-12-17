@@ -163,7 +163,7 @@ class DeflateMarshallerTest extends TestCase
     {
         $marshaller = new DeflateMarshaller(new DefaultMarshaller());
 
-        $result = $marshaller->marshall([23 => 'cache value', 'failed' => static fn () => null], $failed);
+        $result = $marshaller->marshall([23 => 'cache value', 'failed' => static fn (): null => null], $failed);
 
         $this->assertSame([23 => serialize('cache value')], $result);
         $this->assertSame(['failed'], $failed);

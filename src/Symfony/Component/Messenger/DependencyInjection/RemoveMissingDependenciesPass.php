@@ -40,7 +40,7 @@ class RemoveMissingDependenciesPass implements CompilerPassInterface
                 continue;
             }
 
-            $middleware = array_filter($container->getParameter($busMiddleware), static fn ($item) => !\in_array($item['id'], $droppedMiddleware, true));
+            $middleware = array_filter($container->getParameter($busMiddleware), static fn ($item): bool => !\in_array($item['id'], $droppedMiddleware, true));
             $container->setParameter($busMiddleware, array_values($middleware));
         }
     }

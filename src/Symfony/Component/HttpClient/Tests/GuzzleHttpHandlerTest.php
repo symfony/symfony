@@ -371,7 +371,7 @@ class GuzzleHttpHandlerTest extends TestCase
     #[DataProvider('provideHandlerStacks')]
     public function testRedirectToAProtocolThatIsNotAllowedIsRejected(bool $withStack)
     {
-        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url): MockResponse => match ($url) {
             'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
             default => new MockResponse('ok'),
         });
@@ -396,7 +396,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testProtocolsOptionIsHonored()
     {
-        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url): MockResponse => match ($url) {
             'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
             default => new MockResponse('ok'),
         });
@@ -429,7 +429,7 @@ class GuzzleHttpHandlerTest extends TestCase
         }
 
         foreach ($curlOptions as $curl) {
-            [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+            [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url): MockResponse => match ($url) {
                 'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
                 default => new MockResponse('ok'),
             });
@@ -469,7 +469,7 @@ class GuzzleHttpHandlerTest extends TestCase
         }
 
         foreach ($curlOptions as $curl) {
-            [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+            [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url): MockResponse => match ($url) {
                 'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
                 'https://example.com/secure' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://example.com/next']]),
                 default => new MockResponse('ok'),
@@ -566,7 +566,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testAuthOptionIsNotAppliedToRedirectsToOtherOrigins()
     {
-        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url): MockResponse => match ($url) {
             'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://evil.example.org/']]),
             'https://example.com/same' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: /next']]),
             default => new MockResponse('ok'),
@@ -693,7 +693,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testOnStatsIsCalledAfterSuccessfulResponse()
     {
-        [$handler] = $this->makeHandler(static fn () => new MockResponse('body', ['http_code' => 201]));
+        [$handler] = $this->makeHandler(static fn (): MockResponse => new MockResponse('body', ['http_code' => 201]));
 
         $statsCalled = false;
         $capturedStats = null;
@@ -715,7 +715,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testOnStatsIsCalledOnTransportError()
     {
-        $client = new MockHttpClient(static fn () => new MockResponse('', ['error' => 'Connection refused']));
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse('', ['error' => 'Connection refused']));
         $handler = new GuzzleHttpHandler($client);
 
         $statsCalled = false;
@@ -741,7 +741,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testTransportExceptionBecomesConnectException()
     {
-        $client = new MockHttpClient(static fn () => new MockResponse('', ['error' => 'Connection refused']));
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse('', ['error' => 'Connection refused']));
         $handler = new GuzzleHttpHandler($client);
 
         $this->expectException(ConnectException::class);
@@ -785,7 +785,7 @@ class GuzzleHttpHandlerTest extends TestCase
     public function testResponseBodyAndStatusAreReturned()
     {
         [$handler] = $this->makeHandler(
-            static fn () => new MockResponse('{"result":"ok"}', ['http_code' => 202, 'response_headers' => ['content-type: application/json']]),
+            static fn (): MockResponse => new MockResponse('{"result":"ok"}', ['http_code' => 202, 'response_headers' => ['content-type: application/json']]),
         );
 
         $response = $handler(new Request('GET', 'https://example.com/'), [])->wait();
@@ -798,7 +798,7 @@ class GuzzleHttpHandlerTest extends TestCase
     public function testOnHeadersCallbackIsInvoked()
     {
         [$handler] = $this->makeHandler(
-            static fn () => new MockResponse('body', ['http_code' => 200, 'response_headers' => ['x-foo: bar']]),
+            static fn (): MockResponse => new MockResponse('body', ['http_code' => 200, 'response_headers' => ['x-foo: bar']]),
         );
 
         $onHeadersCalled = false;
@@ -818,7 +818,7 @@ class GuzzleHttpHandlerTest extends TestCase
     public function testOnHeadersReceivesSameResponseInstanceAsResolvedPromise()
     {
         [$handler] = $this->makeHandler(
-            static fn () => new MockResponse('body', ['http_code' => 200, 'response_headers' => ['x-foo: bar']]),
+            static fn (): MockResponse => new MockResponse('body', ['http_code' => 200, 'response_headers' => ['x-foo: bar']]),
         );
 
         $onHeadersResponse = null;
@@ -836,7 +836,7 @@ class GuzzleHttpHandlerTest extends TestCase
     public function testOnHeadersExceptionRejectsWithRequestException()
     {
         [$handler] = $this->makeHandler(
-            static fn () => new MockResponse('body', ['http_code' => 200]),
+            static fn (): MockResponse => new MockResponse('body', ['http_code' => 200]),
         );
         $statsError = null;
 
@@ -859,7 +859,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testMidStreamTransportErrorRejectsWithRequestException()
     {
-        $client = new MockHttpClient(static fn () => new MockResponse((static function (): \Generator {
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse((static function (): \Generator {
             yield 'partial body';
             yield new \RuntimeException('Connection reset by peer');
         })(), ['http_code' => 200]));
@@ -879,7 +879,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testOnTrailersIsCalledWithTheTrailersTheResponseAndTheRequest()
     {
-        [$handler] = $this->makeHandler(static fn () => new MockResponse('body', ['trailers' => ['grpc-status' => ['0'], 'x-repeat' => ['a', 'b']]]));
+        [$handler] = $this->makeHandler(static fn (): MockResponse => new MockResponse('body', ['trailers' => ['grpc-status' => ['0'], 'x-repeat' => ['a', 'b']]]));
         $request = new Request('POST', 'https://example.com/');
         $calls = [];
 
@@ -904,7 +904,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testOnTrailersIsCalledForErrorResponses()
     {
-        [$handler] = $this->makeHandler(static fn () => new MockResponse('oops', ['http_code' => 500, 'trailers' => ['grpc-status' => ['13']]]));
+        [$handler] = $this->makeHandler(static fn (): MockResponse => new MockResponse('oops', ['http_code' => 500, 'trailers' => ['grpc-status' => ['13']]]));
         $trailers = null;
 
         $response = $handler(new Request('GET', 'https://example.com/'), [
@@ -930,7 +930,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testOnTrailersIsNotCalledWhenTheTransferFails()
     {
-        $client = new MockHttpClient(static fn () => new MockResponse((static function (): \Generator {
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse((static function (): \Generator {
             yield 'partial body';
             yield new \RuntimeException('Connection reset by peer');
         })(), ['trailers' => ['grpc-status' => ['0']]]));
@@ -951,7 +951,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testOnTrailersExceptionRejectsWithRequestException()
     {
-        [$handler] = $this->makeHandler(static fn () => new MockResponse('body', ['trailers' => ['grpc-status' => ['0']]]));
+        [$handler] = $this->makeHandler(static fn (): MockResponse => new MockResponse('body', ['trailers' => ['grpc-status' => ['0']]]));
         $statsError = null;
 
         $promise = $handler(new Request('GET', 'https://example.com/'), [
@@ -975,7 +975,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $response = $this->createStub(SymfonyResponseInterface::class);
         $response->method('getStatusCode')->willReturn(200);
         $response->method('getHeaders')->willReturn([]);
-        $response->method('getInfo')->willReturnCallback(static fn (?string $type = null) => null === $type ? [] : null);
+        $response->method('getInfo')->willReturnCallback(static fn (?string $type = null): ?array => null === $type ? [] : null);
 
         $client = new class($response) implements HttpClientInterface {
             public function __construct(private SymfonyResponseInterface $response)
@@ -1066,7 +1066,7 @@ class GuzzleHttpHandlerTest extends TestCase
 
     public function testPromiseThenChainIsExecutedAsynchronously()
     {
-        [$handler] = $this->makeHandler(static fn () => new MockResponse('hello', ['http_code' => 200]));
+        [$handler] = $this->makeHandler(static fn (): MockResponse => new MockResponse('hello', ['http_code' => 200]));
 
         $thenCalled = false;
         $capturedBody = null;
@@ -1442,7 +1442,7 @@ class GuzzleHttpHandlerTest extends TestCase
         // GuzzleResponse rejects status codes >= 600 in its constructor, so the
         // handler must smuggle the real code through reflection.
         [$handler] = $this->makeHandler(
-            static fn () => new MockResponse('proprietary', ['http_code' => 999])
+            static fn (): MockResponse => new MockResponse('proprietary', ['http_code' => 999])
         );
 
         $response = $handler(new Request('GET', 'https://example.com/'), [])->wait();

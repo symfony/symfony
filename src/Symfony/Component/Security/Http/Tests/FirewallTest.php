@@ -49,7 +49,7 @@ class FirewallTest extends TestCase
         $exceptionListener
             ->expects($this->once())
             ->method('onKernelException')
-            ->with($this->callback(static fn (ExceptionEvent $event) => $event->getThrowable() === $exception))
+            ->with($this->callback(static fn (ExceptionEvent $event): bool => $event->getThrowable() === $exception))
         ;
 
         $map = $this->createMock(FirewallMapInterface::class);

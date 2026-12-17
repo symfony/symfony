@@ -991,7 +991,7 @@ class ConsumeMessagesCommandTest extends TestCase
 
         $command = new ConsumeMessagesCommand(
             new RoutableMessageBus($busLocator),
-            new ServiceLocator(['dummy-receiver' => static fn () => $receiver]),
+            new ServiceLocator(['dummy-receiver' => static fn (): DummyReceiver => $receiver]),
             $eventDispatcher
         );
 

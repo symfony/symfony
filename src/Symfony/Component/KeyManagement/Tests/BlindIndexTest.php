@@ -329,7 +329,7 @@ class BlindIndexTest extends TestCase
             }
         });
 
-        $trace = self::traceOf(static fn () => $index->of('ada@example.org'));
+        $trace = self::traceOf(static fn (): string => $index->of('ada@example.org'));
 
         self::assertRedacted($indexKey, $trace);
     }

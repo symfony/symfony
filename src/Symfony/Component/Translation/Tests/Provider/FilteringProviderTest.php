@@ -204,7 +204,7 @@ class FilteringProviderTest extends TestCase
 
         $this->assertSame(
             ['fr'],
-            array_map(static fn (MessageCatalogue $catalogue) => $catalogue->getLocale(), $translatorBag->getCatalogues()),
+            array_map(static fn (MessageCatalogue $catalogue): string => $catalogue->getLocale(), $translatorBag->getCatalogues()),
         );
     }
 }

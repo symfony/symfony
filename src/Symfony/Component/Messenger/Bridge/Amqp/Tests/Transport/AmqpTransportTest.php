@@ -73,7 +73,7 @@ class AmqpTransportTest extends TestCase
     public function testWorkerGetsEachMessageWhenItIsReadyToHandleIt()
     {
         $serializer = $this->createStub(SerializerInterface::class);
-        $serializer->method('decode')->willReturnCallback(static fn () => new Envelope(new DummyMessage('Decoded.')));
+        $serializer->method('decode')->willReturnCallback(static fn (): Envelope => new Envelope(new DummyMessage('Decoded.')));
 
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['queueName']);

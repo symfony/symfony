@@ -246,7 +246,7 @@ trait ContentLoaderTrait
         if (isset($config['controller']) && isset($config['defaults']['_controller'])) {
             throw new \InvalidArgumentException(\sprintf('The routing file "%s" must not specify both the "controller" key and the defaults key "_controller" for "%s".', $path, $name));
         }
-        if ($shortcutKeys = array_values(array_filter(self::CONTROLLER_SHORTCUT_KEYS, static fn ($key) => isset($config[$key])))) {
+        if ($shortcutKeys = array_values(array_filter(self::CONTROLLER_SHORTCUT_KEYS, static fn ($key): bool => isset($config[$key])))) {
             if (isset($config['resource'])) {
                 throw new \InvalidArgumentException(\sprintf('The "%s" key for the import "%s" in "%s" is unsupported. It is only available for route definitions.', $shortcutKeys[0], $name, $path));
             }

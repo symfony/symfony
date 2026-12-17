@@ -45,7 +45,7 @@ class ArgumentResolverTest extends TestCase
     public static function getResolver(array $chainableResolvers = [], ?array $namedResolvers = null): ArgumentResolver
     {
         if (null !== $namedResolvers) {
-            $namedResolvers = new ServiceLocator(array_map(static fn ($resolver) => static fn () => $resolver, $namedResolvers));
+            $namedResolvers = new ServiceLocator(array_map(static fn ($resolver): \Closure => static fn () => $resolver, $namedResolvers));
         }
 
         return new ArgumentResolver(new ArgumentMetadataFactory(), $chainableResolvers, $namedResolvers);

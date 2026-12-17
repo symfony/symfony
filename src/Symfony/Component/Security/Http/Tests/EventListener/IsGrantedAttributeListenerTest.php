@@ -447,7 +447,7 @@ class IsGrantedAttributeListenerTest extends TestCase
 
     public function testIsGrantedWithNonClassController()
     {
-        $controller = #[IsGranted('SOME_VOTER', new Expression('this'))] static fn () => true;
+        $controller = #[IsGranted('SOME_VOTER', new Expression('this'))] static fn (): bool => true;
         $authChecker = $this->createMock(AuthorizationCheckerInterface::class);
         $authChecker->expects($this->once())
             ->method('isGranted')

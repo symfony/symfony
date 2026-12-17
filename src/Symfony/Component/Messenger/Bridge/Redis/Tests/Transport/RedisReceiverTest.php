@@ -91,7 +91,7 @@ class RedisReceiverTest extends TestCase
             ['message' => ['type' => DummyMessage::class], 'body' => '{"message":"Hi"}'],
         ];
         $connection = $this->createStub(Connection::class);
-        $connection->method('get')->willReturn(array_map(static fn ($i) => ['id' => (string) ($i + 1), 'data' => $entries[$i]], array_keys($entries)));
+        $connection->method('get')->willReturn(array_map(static fn ($i): array => ['id' => (string) ($i + 1), 'data' => $entries[$i]], array_keys($entries)));
 
         $receiver = new RedisReceiver($connection, new SigningSerializer(new Serializer(), 'secret'));
         $failureTransportSerializer = new SigningSerializer(new Serializer(), 'secret', acceptUnverified: true);

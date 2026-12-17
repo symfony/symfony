@@ -170,7 +170,7 @@ class LinkTemplateHeaderParserTest extends TestCase
     {
         yield 'links' => [implode(', ', array_fill(0, 1250, '"/a"')), implode(', ', array_fill(0, 20000, '"/a"')), 20000];
 
-        $parameters = static fn (int $count) => implode(', ', array_fill(0, 20, '"/a"'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)))));
+        $parameters = static fn (int $count): string => implode(', ', array_fill(0, 20, '"/a"'.implode('', array_map(static fn ($i): string => ';p'.$i, range(1, $count)))));
         yield 'parameters' => [$parameters(250), $parameters(4000), 20];
     }
 

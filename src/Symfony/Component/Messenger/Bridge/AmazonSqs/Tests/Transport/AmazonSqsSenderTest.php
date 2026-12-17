@@ -150,7 +150,7 @@ class AmazonSqsSenderTest extends TestCase
         ])->willReturn([]);
 
         $serializer = $this->createStub(SerializerInterface::class);
-        $serializer->method('encode')->willReturnCallback(static fn (Envelope $envelope) => ['body' => 'body '.$envelope->getMessage()->getMessage(), 'headers' => ['type' => DummyMessage::class]]);
+        $serializer->method('encode')->willReturnCallback(static fn (Envelope $envelope): array => ['body' => 'body '.$envelope->getMessage()->getMessage(), 'headers' => ['type' => DummyMessage::class]]);
 
         $sender = new AmazonSqsSender($connection, $serializer);
 

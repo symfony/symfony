@@ -110,7 +110,7 @@ class ConsoleArgumentValueResolverPassTest extends TestCase
 
         $input = new ArrayInput(['foo' => 'resolved'], new InputDefinition([new InputArgument('foo')]));
 
-        $arguments = $container->get('console.argument_resolver')->getArguments($input, static fn (#[Argument, ValueResolver(BuiltinTypeValueResolver::class, disabled: true)] string $foo = 'default') => $foo);
+        $arguments = $container->get('console.argument_resolver')->getArguments($input, static fn (#[Argument, ValueResolver(BuiltinTypeValueResolver::class, disabled: true)] string $foo = 'default'): string => $foo);
 
         $this->assertSame(['default'], $arguments);
     }

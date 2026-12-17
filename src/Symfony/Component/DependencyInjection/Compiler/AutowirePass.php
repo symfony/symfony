@@ -123,7 +123,7 @@ class AutowirePass extends AbstractRecursivePass
                 if ($attribute === $v = $this->processValue($attribute)) {
                     continue;
                 }
-                if ($v instanceof ServiceClosureArgument && ($r = $v->getValues()[0]) instanceof Reference && $target = array_values(array_filter($value->getAttributes(), static fn ($a) => $a instanceof Target))) {
+                if ($v instanceof ServiceClosureArgument && ($r = $v->getValues()[0]) instanceof Reference && $target = array_values(array_filter($value->getAttributes(), static fn ($a): bool => $a instanceof Target))) {
                     return new ServiceClosureArgument($this->getAutowiredReference(new TypedReference($r, $r, $r->getInvalidBehavior(), $value->getName(), $target), true) ?? $r);
                 }
                 if (!$attribute instanceof Autowire || !$v instanceof Reference) {
@@ -140,7 +140,7 @@ class AutowirePass extends AbstractRecursivePass
                 return $ref;
             }
             if (ContainerBuilder::EXCEPTION_ON_INVALID_REFERENCE === $value->getInvalidBehavior()) {
-                return new AutowiringFailedReference($value, (fn () => $this->container->getReflectionClass($value->getType(), false) ? $this->createTypeAlternatives($this->container, $value) : '')->bindTo($this->getTypesClone()));
+                return new AutowiringFailedReference($value, (fn (): string => $this->container->getReflectionClass($value->getType(), false) ? $this->createTypeAlternatives($this->container, $value) : '')->bindTo($this->getTypesClone()));
             }
             if (ContainerBuilder::RUNTIME_EXCEPTION_ON_INVALID_REFERENCE === $value->getInvalidBehavior()) {
                 $message = $this->createTypeNotFoundMessageCallback($value, 'it');
@@ -488,7 +488,7 @@ class AutowirePass extends AbstractRecursivePass
             $type = implode($glue, $types);
         }
 
-        $name = $target = (array_filter($reference->getAttributes(), static fn ($a) => $a instanceof Target)[0] ?? null)?->name;
+        $name = $target = (array_filter($reference->getAttributes(), static fn ($a): bool => $a instanceof Target)[0] ?? null)?->name;
 
         if (null !== $name ??= $reference->getName()) {
             if (null !== ($alias = $this->getCombinedAlias($type, $name, $target)) && $this->canDefinitionBeAutowired($alias)) {
@@ -610,7 +610,7 @@ class AutowirePass extends AbstractRecursivePass
     {
         $currentId = $this->currentId;
 
-        return (fn () => $this->createTypeNotFoundMessage($reference, $label, $currentId))->bindTo($this->getTypesClone());
+        return (fn (): string => $this->createTypeNotFoundMessage($reference, $label, $currentId))->bindTo($this->getTypesClone());
     }
 
     private function createTypeNotFoundMessage(TypedReference $reference, string $label, string $currentId): string
@@ -646,7 +646,7 @@ class AutowirePass extends AbstractRecursivePass
         } else {
             $alternatives = $this->createTypeAlternatives($this->container, $reference);
 
-            if (null !== $target = (array_filter($reference->getAttributes(), static fn ($a) => $a instanceof Target)[0] ?? null)) {
+            if (null !== $target = (array_filter($reference->getAttributes(), static fn ($a): bool => $a instanceof Target)[0] ?? null)) {
                 $target = null !== $target->name ? "('{$target->name}')" : '';
                 $message = \sprintf('has "#[Target%s]" but no such target exists.%s', $target, $alternatives);
             } else {

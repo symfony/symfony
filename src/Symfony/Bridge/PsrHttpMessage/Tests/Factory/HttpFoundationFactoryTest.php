@@ -252,6 +252,34 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertEquals('An uploaded file.', file_get_contents($this->tmpDir.'/'.$uniqid));
     }
 
+    public function testCreateRequestRemovesTheTemporaryFilesOfUploads()
+    {
+        $psr17Factory = new Psr17Factory();
+        $uploadedFile = $psr17Factory->createUploadedFile($psr17Factory->createStream('An uploaded file.'), 17, \UPLOAD_ERR_OK, 'myfile.txt', 'text/plain');
+        $serverRequest = $psr17Factory->createServerRequest('POST', 'http://localhost/')->withUploadedFiles(['file' => $uploadedFile]);
+
+        $request = $this->factory->createRequest($serverRequest);
+        $path = $request->files->get('file')->getPathname();
+
+        $this->assertSame('An uploaded file.', file_get_contents($path));
+
+        unset($request);
+
+        $this->assertFileDoesNotExist($path);
+    }
+
+    public function testCreateUploadedFileKeepsTheMovedFile()
+    {
+        $uploadedFile = $this->createUploadedFile('An uploaded file.', \UPLOAD_ERR_OK, 'myfile.txt', 'text/plain');
+        $symfonyUploadedFile = $this->callCreateUploadedFile($uploadedFile);
+        $target = $symfonyUploadedFile->move($this->tmpDir, uniqid('', true));
+
+        unset($symfonyUploadedFile);
+
+        $this->assertSame('An uploaded file.', file_get_contents($target));
+        unlink($target);
+    }
+
     public function testCreateUploadedFileWithError()
     {
         $uploadedFile = $this->createUploadedFile('Error.', \UPLOAD_ERR_CANT_WRITE, 'e', 'text/plain');

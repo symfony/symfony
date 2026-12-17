@@ -164,6 +164,15 @@ final class RateLimitAttributeListener implements EventSubscriberInterface
         }
 
         $response->setPrivate();
+
+        // Fields like CDN-Cache-Control replace Cache-Control for the caches they target (RFC 9213)
+        $cacheControl = $response->headers->get('Cache-Control');
+        foreach (array_keys($response->headers->allPreserveCase()) as $name) {
+            if (str_ends_with(strtolower($name), '-cache-control')) {
+                $response->headers->set($name, $cacheControl);
+            }
+        }
+
         $response->headers->add($headers);
     }
 

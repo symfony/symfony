@@ -779,6 +779,30 @@ class SecurityExtensionTest extends TestCase
         $this->assertSame([], $container->getDefinition('security.listener.remember_me.other')->getTag('kernel.event_listener'));
     }
 
+    public function testSessionIsMigratedOnLogoutWhenItIsNotInvalidated()
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'invalidated' => ['pattern' => '^/invalidated', 'http_basic' => [], 'logout' => ['path' => '/invalidated/logout']],
+                'migrated' => ['pattern' => '^/migrated', 'http_basic' => [], 'logout' => ['path' => '/migrated/logout', 'invalidate_session' => false]],
+                'stateless' => ['pattern' => '^/stateless', 'stateless' => true, 'http_basic' => [], 'logout' => ['path' => '/stateless/logout', 'invalidate_session' => false]],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame([], $container->getDefinition('security.logout.listener.session.invalidated')->getArguments());
+        $this->assertSame([false], $container->getDefinition('security.logout.listener.session.migrated')->getArguments());
+        $this->assertSame([['dispatcher' => 'security.event_dispatcher.migrated']], $container->getDefinition('security.logout.listener.session.migrated')->getTag('kernel.event_subscriber'));
+        $this->assertFalse($container->hasDefinition('security.logout.listener.session.stateless'));
+    }
+
     public function testCustomRememberMeHandler()
     {
         $container = $this->getRawContainer();

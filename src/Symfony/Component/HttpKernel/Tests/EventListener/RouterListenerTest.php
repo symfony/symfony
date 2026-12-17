@@ -344,9 +344,9 @@ class RouterListenerTest extends TestCase
         $kernel = new HttpKernel($dispatcher, new ControllerResolver(), $requestStack, new ArgumentResolver());
 
         $request = Request::create('http://example.com/');
-        $request->attributes->set('_controller', function () use ($kernel, $context) {
+        $request->attributes->set('_controller', static function () use ($kernel, $context) {
             $nestedRequest = Request::create('https://example.org/');
-            $nestedRequest->attributes->set('_controller', function () { return new Response(); });
+            $nestedRequest->attributes->set('_controller', static fn () => new Response());
             $kernel->handle($nestedRequest);
 
             return new Response($context->getScheme().'://'.$context->getHost());

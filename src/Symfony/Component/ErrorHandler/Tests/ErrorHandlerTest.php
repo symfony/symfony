@@ -463,7 +463,7 @@ class ErrorHandlerTest extends TestCase
 
         $handler = new ErrorHandler();
         $handler->configure($logger, null, false, null, \E_ERROR);
-        $handler->setExceptionHandler(function () {});
+        $handler->setExceptionHandler(static function () {});
         $handler->handleException($exception);
 
         $logs = $logger->cleanLogs();

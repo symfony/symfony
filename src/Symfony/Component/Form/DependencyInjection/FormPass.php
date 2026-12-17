@@ -204,20 +204,20 @@ class FormPass implements CompilerPassInterface
                 $context = \sprintf('the #[FormField] attribute of property "%s::$%s"', $property->class, $property->name);
 
                 if (null !== $field->type && !class_exists($field->type)) {
-                    throw new InvalidArgumentException(\sprintf('The form type "%s" declared on %s does not exist.', $field->type, $context));
+                    throw new InvalidArgumentException(\sprintf('The form type "%s" declared on "%s" does not exist.', $field->type, $context));
                 }
 
                 $name = $property->name;
                 $fieldOptions = $field->options;
                 if (null !== $field->name) {
                     if (isset($fieldOptions['property_path'])) {
-                        throw new InvalidArgumentException(\sprintf('The "name" argument of %s cannot be combined with the "property_path" option.', $context));
+                        throw new InvalidArgumentException(\sprintf('The "name" argument of "%s" cannot be combined with the "property_path" option.', $context));
                     }
                     $fieldOptions['property_path'] = $name;
                     $name = $field->name;
                 }
                 if (isset($fields[$name])) {
-                    throw new InvalidArgumentException(\sprintf('Duplicate field "%s" declared on %s.', $name, $context));
+                    throw new InvalidArgumentException(\sprintf('Duplicate field "%s" declared on "%s".', $name, $context));
                 }
 
                 $fields[$name] = [$field->type, $this->compileOptionValues($fieldOptions, $context, $property->class, $property->name)];
@@ -280,7 +280,7 @@ class FormPass implements CompilerPassInterface
             } elseif (!\is_scalar($value) && null !== $value && !$value instanceof \UnitEnum && !$value instanceof Reference) {
                 $name = $valueKeys[0].implode('', array_map(static fn ($k): string => '['.$k.']', \array_slice($valueKeys, 1)));
 
-                throw new InvalidArgumentException(\sprintf('The "%s" option declared on %s contains a value of type "%s"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.', $name, $context, get_debug_type($value)));
+                throw new InvalidArgumentException(\sprintf('The "%s" option declared on "%s" contains a value of type "%s"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.', $name, $context, get_debug_type($value)));
             }
         }
 

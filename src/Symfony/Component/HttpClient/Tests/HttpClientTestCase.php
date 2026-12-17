@@ -1271,7 +1271,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
             'resolve' => ['localhost' => '127.0.0.1'],
             'extra' => ['pre_connect' => static function (string $ip, string $host, int $port) {
                 if (self::port(8067) === $port) {
-                    throw new TransportException(\sprintf('Blocked %s:%d.', $ip, $port));
+                    throw new TransportException(\sprintf('Blocked "%s":%d.', $ip, $port));
                 }
             }],
         ])->getStatusCode();

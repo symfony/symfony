@@ -58,13 +58,13 @@ final class MailomatApiTransport extends AbstractApiTransport
         } catch (TransportExceptionInterface $e) {
             throw new HttpTransportException('Could not reach the remote Mailomat server.', $response, 0, $e);
         } catch (DecodingExceptionInterface $e) {
-            throw new HttpTransportException(\sprintf('Unable to send an email: %s (code %d).', $response->getContent(false), $statusCode), $response, 0, $e);
+            throw new HttpTransportException(\sprintf('Unable to send an email: "%s" (code %d).', $response->getContent(false), $statusCode), $response, 0, $e);
         }
 
         if (202 !== $statusCode) {
             $violations = array_map(static fn (array $violation): string => ($violation['propertyPath'] ? '('.$violation['propertyPath'].') ' : '').$violation['message'], $result['violations']);
 
-            throw new HttpTransportException(\sprintf('Unable to send an email: %s (code %d).', implode('; ', $violations), $statusCode), $response);
+            throw new HttpTransportException(\sprintf('Unable to send an email: "%s" (code %d).', implode('; ', $violations), $statusCode), $response);
         }
 
         if (isset($result['messageUuid'])) {

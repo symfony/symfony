@@ -264,9 +264,9 @@ class CurlHttpClientTest extends HttpClientTestCase
                         ],
                     ],
                 ]);
-                $this->fail(sprintf('"%s" should be rejected.', $option));
+                $this->fail(\sprintf('"%s" should be rejected.', $option));
             } catch (InvalidArgumentException $e) {
-                $this->assertSame(sprintf('Cannot set "%s" with "extra.curl".', $option), $e->getMessage());
+                $this->assertSame(\sprintf('Cannot set "%s" with "extra.curl".', $option), $e->getMessage());
             }
         }
     }

@@ -202,7 +202,7 @@ class FormFlow extends Form implements FormFlowInterface
         $stepNode = $this->cursor->getStepNode($step);
 
         if ($stepNode->isGroupOrSkipped($data)) {
-            throw new RuntimeException(\sprintf('Cannot move back to step "%s" because it is %s.', $step, $stepNode->isGroup() ? 'a group' : 'a skipped step'));
+            throw new RuntimeException(\sprintf('Cannot move back to step "%s" because it is "%s".', $step, $stepNode->isGroup() ? 'a group' : 'a skipped step'));
         }
 
         $this->cursor = $this->cursor->withCurrentStep($step);

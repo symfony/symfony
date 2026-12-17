@@ -40,7 +40,7 @@ final class IsCsrfTokenValid
          */
         public string $tokenKey = '_token',
 
-        /**
+        /*
          * Sets the available http methods that can be used to validate the token.
          * If not set, the token will be validated for all methods.
          */

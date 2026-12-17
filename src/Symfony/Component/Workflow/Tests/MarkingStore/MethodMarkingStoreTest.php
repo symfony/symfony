@@ -102,6 +102,49 @@ class MethodMarkingStoreTest extends TestCase
         $this->assertSame(TestEnum::Bar, $subject->getMarking());
     }
 
+    public function testUninitializedPropertyCanBeReadAfterInitialization()
+    {
+        $subject = new ParentWithProperty();
+        $store = new MethodMarkingStore(true, 'place');
+
+        $this->assertSame([], $store->getMarking($subject)->getPlaces());
+        $subject->place = 'draft';
+        $this->assertSame(['draft' => 1], $store->getMarking($subject)->getPlaces());
+    }
+
+    public function testReadingUnsetPropertyRespectsMagicGetter()
+    {
+        $subject = new class {
+            public string $marking;
+
+            public function __get(string $name): string
+            {
+                return 'draft';
+            }
+
+            public function __isset(string $name): bool
+            {
+                return false;
+            }
+        };
+        unset($subject->marking);
+
+        $this->assertSame(['draft' => 1], (new MethodMarkingStore(true))->getMarking($subject)->getPlaces());
+    }
+
+    public function testPropertyHookErrorsArePropagated()
+    {
+        $subject = new class {
+            public string $marking {
+                get => throw new \Error('Cannot read the marking.');
+            }
+        };
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('Cannot read the marking.');
+        (new MethodMarkingStore(true))->getMarking($subject);
+    }
+
     public function testGetMarkingWithUninitializedProperty()
     {
         $subject = new SubjectWithType();

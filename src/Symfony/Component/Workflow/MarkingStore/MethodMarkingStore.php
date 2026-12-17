@@ -91,9 +91,11 @@ final class MethodMarkingStore implements MarkingStoreInterface
         $property = $this->property;
         $method = 'get'.ucfirst($property);
 
-        return match (self::getType($subject, $property, $method)) {
+        return match (self::getType($subject, $property, $method, reflection: $reflection)) {
             MarkingStoreMethod::METHOD => static fn ($subject) => $subject->{$method}(),
-            MarkingStoreMethod::PROPERTY => static fn ($subject) => $subject->{$property},
+            MarkingStoreMethod::PROPERTY => $reflection?->hasType() && !$reflection->isStatic() && !$reflection->hasHooks() && !method_exists($subject, '__get') && !method_exists($subject, '__isset')
+                ? static fn ($subject) => $subject->{$property} ?? null
+                : static fn ($subject) => $subject->{$property},
         };
     }
 
@@ -108,7 +110,7 @@ final class MethodMarkingStore implements MarkingStoreInterface
         };
     }
 
-    private static function getType(object $subject, string $property, string $method, ?string &$type = null): MarkingStoreMethod
+    private static function getType(object $subject, string $property, string $method, ?string &$type = null, ?\ReflectionProperty &$reflection = null): MarkingStoreMethod
     {
         try {
             if (method_exists($subject, $method) && ($r = new \ReflectionMethod($subject, $method))->isPublic()) {
@@ -119,6 +121,7 @@ final class MethodMarkingStore implements MarkingStoreInterface
 
             try {
                 if (($r = new \ReflectionProperty($subject, $property))->isPublic()) {
+                    $reflection = $r;
                     $type = $r->getType();
 
                     return MarkingStoreMethod::PROPERTY;

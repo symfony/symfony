@@ -85,7 +85,7 @@ class ChatworkTransport extends AbstractTransport
             $originalContent = $message->getSubject();
             $result = $response->toArray(false);
             $errors = $result['errors'];
-            throw new TransportException(\sprintf('Unable to post the Chatwork message: "%s" (%d: %s).', $originalContent, $statusCode, implode(', ', $errors)), $response);
+            throw new TransportException(\sprintf('Unable to post the Chatwork message: "%s" (%d: "%s").', $originalContent, $statusCode, implode(', ', $errors)), $response);
         }
 
         return new SentMessage($message, (string) $this);

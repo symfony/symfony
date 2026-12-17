@@ -2694,6 +2694,84 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
         );
     }
 
+    public function testLabelWithTranslatableMessageAndTranslationParameters()
+    {
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\TextType', null, [
+            'label' => new TranslatableMessage('Address is %address%', ['%address%' => 'Paris, rue de la Paix']),
+            'label_translation_parameters' => [
+                '%address%' => 'London',
+            ],
+        ]);
+        $html = $this->renderLabel($form->createView());
+
+        $this->assertMatchesXpath($html, '//label[@for="name"][.="[trans]Address is Paris, rue de la Paix[/trans]"]');
+    }
+
+    public function testHelpWithTranslatableMessageAndTranslationParameters()
+    {
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\TextType', null, [
+            'help' => new TranslatableMessage('for company %company%', ['%company%' => 'ACME Ltd.']),
+            'help_translation_parameters' => [
+                '%company%' => 'Other Ltd.',
+            ],
+        ]);
+        $html = $this->renderHelp($form->createView());
+
+        $this->assertMatchesXpath($html, '/*[@id="name_help"][.="[trans]for company ACME Ltd.[/trans]"]');
+    }
+
+    public function testTranslatableAttributesWithInheritedTranslationParameters()
+    {
+        $view = $this->factory->createNamedBuilder('name', 'Symfony\Component\Form\Extension\Core\Type\FormType', null, [
+            'attr_translation_parameters' => [
+                '%company%' => 'ACME Ltd.',
+            ],
+        ])
+            ->add('message', 'Symfony\Component\Form\Extension\Core\Type\TextType', [
+                'attr' => [
+                    'title' => 'Message to %company%',
+                    'placeholder' => new TranslatableMessage('Enter a message to %company%', ['%company%' => 'Other Ltd.']),
+                ],
+            ])
+            ->getForm()
+            ->createView();
+
+        $html = $this->renderWidget($view['message']);
+
+        $this->assertMatchesXpath($html,
+            '/input
+    [@title="[trans]Message to ACME Ltd.[/trans]"]
+    [@placeholder="[trans]Enter a message to Other Ltd.[/trans]"]
+'
+        );
+    }
+
+    public function testChoiceWithTranslatableLabelAndTranslationParameters()
+    {
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', 'a', [
+            'choices' => ['A' => 'a'],
+            'choice_label' => static fn () => new TranslatableMessage('Choice %letter%', ['%letter%' => 'A']),
+            'choice_translation_parameters' => static fn () => ['%letter%' => 'B'],
+        ]);
+        $html = $this->renderWidget($form->createView());
+
+        $this->assertMatchesXpath($html, '//option[@value="a"][.="[trans]Choice A[/trans]"]');
+    }
+
+    public function testExpandedChoiceWithTranslatableLabelAndTranslationParameters()
+    {
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', 'a', [
+            'choices' => ['A' => 'a'],
+            'choice_label' => static fn () => new TranslatableMessage('Choice %letter%', ['%letter%' => 'A']),
+            'choice_translation_parameters' => static fn () => ['%letter%' => 'B'],
+            'expanded' => true,
+            'label_html' => true,
+        ]);
+        $html = $this->renderWidget($form->createView());
+
+        $this->assertMatchesXpath($html, '//label[@for="name_0"][normalize-space(.)="[trans]Choice A[/trans]"]');
+    }
+
     public function testButtonWithTranslationParameters()
     {
         $form = $this->factory->createNamedBuilder('myform')

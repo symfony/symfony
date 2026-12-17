@@ -237,6 +237,12 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
         $credentials = array_filter(array_intersect_key($options, self::CREDENTIAL_OPTIONS));
         // a redirect that isn't followed is not the response that other requests to the same URL expect, and vice versa
         $redirects = 0 < ($options['max_redirects'] ?? 1) ? [] : ['max_redirects' => 0];
+
+        if (isset($options['extra']['pre_connect']) && 0 < ($options['extra']['pre_connect_max_redirects'] ?? 0)) {
+            // redirects followed by transports that check each connection must not be mixed with the ones followed without checks
+            $redirects = ['pre_connect' => true];
+        }
+
         $requestHash = self::hash($method.$url.serialize(array_intersect_key($options['normalized_headers'], self::RESPONSE_INFLUENCING_HEADERS) + $credentials + $redirects));
         $varyKey = "vary_{$requestHash}";
         $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): ?array => ($save = false) ?: null, 0);

@@ -213,7 +213,7 @@ trait HttpClientTrait
         $options['normalized_headers'] = self::normalizeHeaders($options['headers'] ?? []) + array_filter($options['normalized_headers'] ?? [], static fn ($h) => [] === $h);
 
         if ($options['extra']['skip_default_credentials'] ?? false) {
-            // Set by NoPrivateNetworkHttpClient on redirects to other origins, for the decorated client and the ones it decorates
+            // Set on redirects to other origins, for the decorated client and the ones it decorates
             $options['normalized_headers'] += ['authorization' => [], 'cookie' => []];
             $options += ['auth_basic' => null, 'auth_bearer' => null, 'auth_ntlm' => null];
         }
@@ -241,8 +241,13 @@ trait HttpClientTrait
         $options['query'] ??= [];
 
         if (isset($options['extra']['on_default_max_redirects'], $defaultOptions['max_redirects']) && HttpClientInterface::OPTIONS_DEFAULTS['max_redirects'] !== $defaultOptions['max_redirects']) {
-            // Set by NoPrivateNetworkHttpClient, which follows redirects itself, to apply the limit that the client it decorates sets by default
+            // Set by NoPrivateNetworkHttpClient, which passes "max_redirects: 0", to apply the limit that the client it decorates sets by default
             $options['extra']['on_default_max_redirects']((int) $defaultOptions['max_redirects']);
+            unset($options['extra']['on_default_max_redirects']);
+
+            if (isset($options['extra']['pre_connect_max_redirects'])) {
+                $options['extra']['pre_connect_max_redirects'] = (int) $defaultOptions['max_redirects'];
+            }
         }
 
         if (isset($options['extra']['on_default_trace_content'], $defaultOptions['extra']['trace_content']) && !isset($options['extra']['trace_content'])) {

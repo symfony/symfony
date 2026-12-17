@@ -71,6 +71,8 @@ class EnglishInflectorTest extends TestCase
             ['cups', 'cup'],
             ['curricula', 'curriculum'],
             ['data', 'data'],
+            ['dice', 'die'],
+            ['dies', 'die'],
             ['days', 'day'],
             ['discos', 'disco'],
             ['devices', ['devex', 'devix', 'device']],
@@ -117,6 +119,7 @@ class EnglishInflectorTest extends TestCase
             ['lessons', 'lesson'],
             ['leaves', ['leaf', 'leave', 'leaff']],
             ['lice', 'louse'],
+            ['lies', 'lie'],
             ['lives', 'life'],
             ['matrices', ['matrex', 'matrix', 'matrice']],
             ['matrixes', 'matrix'],
@@ -143,6 +146,7 @@ class EnglishInflectorTest extends TestCase
             ['phenomena', 'phenomenon'],
             ['photos', 'photo'],
             ['pianos', 'piano'],
+            ['pies', 'pie'],
             ['plateaux', 'plateau'],
             ['poisons', 'poison'],
             ['poppies', 'poppy'],
@@ -176,6 +180,7 @@ class EnglishInflectorTest extends TestCase
             ['teeth', 'tooth'],
             ['theses', ['thes', 'these', 'thesis']],
             ['thieves', ['thief', 'thieve', 'thieff']],
+            ['ties', 'tie'],
             ['traces', 'trace'],
             ['treasons', 'treason'],
             ['trees', 'tree'],
@@ -189,6 +194,7 @@ class EnglishInflectorTest extends TestCase
 
             // test casing: if the first letter was uppercase, it should remain so
             ['Men', 'Man'],
+            ['Ties', 'Tie'],
             ['GrandChildren', 'GrandChild'],
             ['SubTrees', 'SubTree'],
         ];

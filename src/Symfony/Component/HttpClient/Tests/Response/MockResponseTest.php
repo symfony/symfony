@@ -193,6 +193,21 @@ class MockResponseTest extends TestCase
         $this->assertTrue($mockResponse->getInfo('canceled'));
     }
 
+    public function testStreamSizeIsReadFromContentLength()
+    {
+        $client = new MockHttpClient([
+            new MockResponse('body', ['response_headers' => ['Content-Length' => '4']]),
+            new MockResponse('body'),
+            new MockResponse('body', ['response_headers' => ['Content-Length' => '4', 'Content-Encoding' => 'gzip']]),
+            new MockResponse('body', ['response_headers' => ['Content-Length' => '4', 'Transfer-Encoding' => 'chunked']]),
+        ]);
+
+        $this->assertSame(4, fstat($client->request('GET', 'http://example.com/')->toStream())['size']);
+        $this->assertFalse(fstat($client->request('GET', 'http://example.com/')->toStream()));
+        $this->assertFalse(fstat($client->request('GET', 'http://example.com/')->toStream()));
+        $this->assertFalse(fstat($client->request('GET', 'http://example.com/')->toStream()));
+    }
+
     public function testMustBeIssuedByMockHttpClient()
     {
         $this->expectException(InvalidArgumentException::class);

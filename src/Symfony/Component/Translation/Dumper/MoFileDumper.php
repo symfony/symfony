@@ -41,14 +41,14 @@ class MoFileDumper extends FileDumper
             'offsetHashes' => MoFileLoader::MO_HEADER_SIZE + (16 * $size),
         ];
 
-        $sourcesStart = $header['offsetHashes'] + 1;
+        $sourcesStart = $header['offsetHashes'];
         $targetsStart = $sourcesStart + $sourcesSize;
 
         foreach ($messages as $source => $target) {
             $sourceOffsets .= pack('V2', \strlen($source), $sourcesStart + \strlen($sources));
             $targetOffsets .= pack('V2', \strlen($target), $targetsStart + \strlen($targets));
-            $sources .= "\0".$source;
-            $targets .= "\0".$target;
+            $sources .= $source."\0";
+            $targets .= $target."\0";
         }
 
         return implode('', array_map($this->writeLong(...), $header))

@@ -57,6 +57,7 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
                 'readOnly' => $targetRefl->hasProperty($name) && $targetRefl->getProperty($name)->isReadOnly(),
                 'variadic' => $parameter->isVariadic(),
                 'promoted' => $parameter->isPromoted(),
+                'propertyOfTheSameType' => $this->hasPropertyOfTheSameType($targetRefl, $parameter),
             ];
         }
 
@@ -115,5 +116,24 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
     private function filterMetadataBySource(array $metadata, object $source): array
     {
         return array_values(array_filter($metadata, static fn (Mapping $m): bool => null !== $m->source ? $source instanceof $m->source : null === $m->target));
+    }
+
+    /**
+     * Returns whether the target declares a property with the name and type of the parameter, or the nullable version of that type.
+     */
+    private function hasPropertyOfTheSameType(\ReflectionClass $targetRefl, \ReflectionParameter $parameter): bool
+    {
+        if (!$parameter->hasType() || !$property = $this->getPropertyFromHierarchy($targetRefl, $parameter->name)) {
+            return false;
+        }
+
+        $parameterType = $parameter->getType();
+        $propertyType = $property->getType();
+
+        if ($parameterType instanceof \ReflectionNamedType && $propertyType instanceof \ReflectionNamedType) {
+            return $parameterType->getName() === $propertyType->getName() && (!$parameterType->allowsNull() || $propertyType->allowsNull());
+        }
+
+        return (string) $parameterType === (string) $propertyType;
     }
 }

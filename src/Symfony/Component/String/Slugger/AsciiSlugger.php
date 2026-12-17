@@ -105,6 +105,12 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
     {
         $locale ??= $this->defaultLocale;
 
+        if ($this->symbolsMap instanceof \Closure) {
+            // If the symbols map is passed as a closure, there is no need to fallback to the parent locale
+            // as the closure can just provide substitutions for all locales of interest.
+            $string = ($this->symbolsMap)($string, $locale);
+        }
+
         $unicodeString = new UnicodeString($string);
         if (preg_match('/[\x80-\xFF]/', $string)) {
             $transliterator = [];
@@ -117,13 +123,6 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
 
             if (false !== $this->emoji && $emojiTransliterator = $this->createEmojiTransliterator($locale)) {
                 $transliterator[] = $emojiTransliterator;
-            }
-
-            if ($this->symbolsMap instanceof \Closure) {
-                // If the symbols map is passed as a closure, there is no need to fallback to the parent locale
-                // as the closure can just provide substitutions for all locales of interest.
-                $symbolsMap = $this->symbolsMap;
-                array_unshift($transliterator, static fn ($s) => $symbolsMap($s, $locale));
             }
 
             $unicodeString = $unicodeString->ascii($transliterator);

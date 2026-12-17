@@ -1,0 +1,8 @@
+imports:
+    - { resource: ../ApiAttributesTest/config.yml }
+
+services:
+    app.object_normalizer:
+        class: Symfony\Component\Serializer\Normalizer\ObjectNormalizer
+        autowire: true
+        autoconfigure: true

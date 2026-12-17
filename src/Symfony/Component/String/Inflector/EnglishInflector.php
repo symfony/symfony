@@ -74,6 +74,9 @@ final class EnglishInflector implements InflectorInterface
         // services (service)
         ['secivres', 8, true, true, 'service'],
 
+        // dice (die)
+        ['ecid', 4, false, false, 'die'],
+
         // mice (mouse), lice (louse)
         ['eci', 3, false, true, 'ouse'],
 
@@ -130,6 +133,12 @@ final class EnglishInflector implements InflectorInterface
 
         // series (series)
         ['seires', 6, true, true, 'series'],
+
+        // dies (die), lies (lie), pies (pie), ties (tie)
+        ['seid', 4, false, false, 'die'],
+        ['seil', 4, false, false, 'lie'],
+        ['seip', 4, false, false, 'pie'],
+        ['seit', 4, false, false, 'tie'],
 
         // babies (baby)
         ['sei', 3, false, true, 'y'],

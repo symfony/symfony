@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\Connection;
+use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Exception\TransportException;
 
 #[RequiresPhpExtension('redis')]
@@ -198,6 +199,14 @@ class ConnectionTest extends TestCase
         } finally {
             ini_set('zend.exception_ignore_args', $previous);
         }
+    }
+
+    public function testClusterDsnWithMixedSchemesIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('All the URLs of a Redis Cluster DSN must use the same scheme.');
+
+        Connection::fromDsn('rediss://localhost:6379,redis://localhost:6380', [], $this->createStub(\RedisCluster::class));
     }
 
     public function testFromDsnOnUnixSocket()

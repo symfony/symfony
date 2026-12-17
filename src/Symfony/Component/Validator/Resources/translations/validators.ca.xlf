@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target>El fitxer no conté cap flux d'àudio.</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">Aquest valor no és un YAML vàlid.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

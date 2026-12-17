@@ -446,14 +446,40 @@ trait PdoTrait
         $conn = $this->getConnection();
 
         try {
-            $statement->execute();
+            $this->executeInSavepoint($statement);
         } catch (\PDOException $e) {
             if ($this->isTableMissing($e) && (!$conn->inTransaction() || \in_array($driver, ['pgsql', 'sqlite', 'sqlsrv'], true))) {
                 $createTable();
             }
 
-            $statement->execute();
+            $this->executeInSavepoint($statement);
         }
+    }
+
+    /**
+     * Runs the statement in a savepoint when a transaction is active, since a failed statement aborts the whole transaction on PostgreSQL.
+     */
+    private function executeInSavepoint(\PDOStatement $stmt): void
+    {
+        $conn = $this->getConnection();
+
+        if ('pgsql' !== $this->getDriver() || !$conn->inTransaction()) {
+            $stmt->execute();
+
+            return;
+        }
+
+        $conn->exec('SAVEPOINT cache_save');
+
+        try {
+            $stmt->execute();
+        } catch (\PDOException $e) {
+            $conn->exec('ROLLBACK TO SAVEPOINT cache_save');
+
+            throw $e;
+        }
+
+        $conn->exec('RELEASE SAVEPOINT cache_save');
     }
 
     private static function extractWalOption(string &$dsn): bool

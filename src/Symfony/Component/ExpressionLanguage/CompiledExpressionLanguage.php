@@ -136,7 +136,8 @@ final class CompiledExpressionLanguage extends ExpressionLanguage
             $compile = $function['compiler'];
             $function['compiler'] = static function (...$arguments) use ($compile, $name, $valuesPlaceholder, $functionsPlaceholder): string {
                 try {
-                    return $compile(...$arguments);
+                    // so that the operators around the call cannot split code like "$a && $b"
+                    return '('.$compile(...$arguments).')';
                 } catch (\Exception) {
                     return \sprintf('$%s[%s][\'evaluator\']($%s%s)', $functionsPlaceholder, var_export($name, true), $valuesPlaceholder, $arguments ? ', '.implode(', ', $arguments) : '');
                 }

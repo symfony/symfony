@@ -39,7 +39,8 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
     public function __construct(\Iterator $iterator, string $baseDir)
     {
         $this->searchDir = rtrim($this->normalizePath($baseDir), '/').'/';
-        $this->baseDir = $this->normalizePath(realpath($baseDir) ?: $baseDir);
+        // realpath() does not resolve stream wrapper URLs, to which the Finder adds a trailing slash
+        $this->baseDir = $this->normalizePath(realpath($baseDir) ?: rtrim($baseDir, '/'));
         $this->realSearchDir = rtrim($this->baseDir, '/').'/';
 
         foreach ([$this->baseDir, ...$this->parentDirectoriesUpwards($this->baseDir)] as $directory) {
@@ -133,8 +134,8 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
         while (true) {
             $newParentDirectory = $this->normalizePath(\dirname($parentDirectory));
 
-            // dirname('/') = '/'
-            if ($newParentDirectory === $parentDirectory) {
+            // dirname('/') = '/', dirname('scheme:') = '.'
+            if ($newParentDirectory === $parentDirectory || '.' === $newParentDirectory) {
                 break;
             }
 

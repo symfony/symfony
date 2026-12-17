@@ -823,7 +823,7 @@ class TuiTest extends TestCase
     {
         yield 'from a scheduled callback' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {
             $tui->scheduleInterval($stop, 0.001);
-            usleep(2000);
+            usleep(50_000); // On Windows, usleep() can return about 15 ms early
             $tui->tick();
         }];
         yield 'from a tick listener' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {

@@ -115,9 +115,9 @@
                     {%- endif -%}
                 {%- else -%}
                     {%- if label_html is same as(false) -%}
-                        {{ label|trans(label_translation_parameters, translation_domain) -}}
+                        {{ label|trans(label.trans is defined ? {} : label_translation_parameters, translation_domain) -}}
                     {%- else -%}
-                        {{ label|trans(label_translation_parameters, translation_domain)|raw -}}
+                        {{ label|trans(label.trans is defined ? {} : label_translation_parameters, translation_domain)|raw -}}
                     {%- endif -%}
                 {%- endif -%}
             {%- endif -%}
@@ -206,9 +206,9 @@
                 {%- endif -%}
             {%- else -%}
                 {%- if help_html is same as(false) -%}
-                    {{- help|trans(help_translation_parameters, translation_domain) -}}
+                    {{- help|trans(help.trans is defined ? {} : help_translation_parameters, translation_domain) -}}
                 {%- else -%}
-                    {{- help|trans(help_translation_parameters, translation_domain)|raw -}}
+                    {{- help|trans(help.trans is defined ? {} : help_translation_parameters, translation_domain)|raw -}}
                 {%- endif -%}
             {%- endif -%}
         </span>

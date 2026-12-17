@@ -23,10 +23,10 @@ use Psr\Link\EvolvableLinkProviderInterface;
 class HttpHeaderParser
 {
     // Regex to match each link entry: <...>; param1=...; param2=...
-    private const LINK_PATTERN = '/<([^>]*)>\s*((?:\s*;\s*[a-zA-Z0-9\-_]+(?:\s*=\s*(?:"(?:[^"\\\\]|\\\\.)*"|[^";,\s]+))?)*)/';
+    private const LINK_PATTERN = '/<([^>]*)>\s*((?:\s*;\s*[a-zA-Z0-9!#$%&\'*+\-.^_`|~]+(?:\s*=\s*(?:"(?:[^"\\\\]|\\\\.)*"|[^";,\s]+))?)*)/';
 
     // Regex to match parameters: ; key[=value]
-    private const PARAM_PATTERN = '/;\s*([a-zA-Z0-9\-_]+)(?:\s*=\s*(?:"((?:[^"\\\\]|\\\\.)*)"|([^";,\s]+)))?/';
+    private const PARAM_PATTERN = '/;\s*([a-zA-Z0-9!#$%&\'*+\-.^_`|~]+)(?:\s*=\s*(?:"((?:[^"\\\\]|\\\\.)*)"|([^";,\s]+)))?/';
 
     private static \Closure $createLink;
     private static \Closure $createLinkProvider;

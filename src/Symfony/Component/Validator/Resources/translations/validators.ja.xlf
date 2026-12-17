@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target>このファイルには音声ストリームが含まれていません。</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">有効なYAMLではありません。</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

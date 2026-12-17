@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target>Plik nie zawiera żadnego strumienia audio.</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target>Ta wartość nie jest prawidłowym YAML.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

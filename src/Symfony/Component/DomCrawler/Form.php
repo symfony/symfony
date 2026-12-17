@@ -233,7 +233,7 @@ class Form extends Link implements \ArrayAccess
     protected function getRawUri(): string
     {
         // If the form was created from a button rather than the form node, check for HTML5 action overrides
-        if ($this->button !== $this->node && $this->button->getAttribute('formaction')) {
+        if ($this->button !== $this->node && $this->button->hasAttribute('formaction')) {
             return $this->button->getAttribute('formaction');
         }
 
@@ -471,7 +471,7 @@ class Form extends Link implements \ArrayAccess
             $this->addField($node);
         }
 
-        if ($this->baseHref && '' !== $this->node->getAttribute('action')) {
+        if ($this->baseHref && '' !== $this->getRawUri()) {
             $this->currentUri = $this->baseHref;
         }
     }

@@ -43,13 +43,13 @@ class DatePointTest extends TestCase
         Clock::set(new NativeClock('Europe/Madrid'));
         $timezone = null === $timezone ? null : new \DateTimeZone($timezone);
 
-        $reference = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid'));
-        $expected = new DatePoint($datetime, $timezone, $reference);
+        $before = new DatePoint($datetime, $timezone, new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid')));
         $date = new DatePoint($datetime, $timezone);
+        $after = new DatePoint($datetime, $timezone, new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid')));
 
-        $this->assertSame($expected->getTimezone()->getName(), $date->getTimezone()->getName());
-        $this->assertSame(0 === $expected->getMicrosecond(), 0 === $date->getMicrosecond());
-        $this->assertEqualsWithDelta($expected->getTimestamp(), $date->getTimestamp(), 1);
+        $this->assertSame($before->getTimezone()->getName(), $date->getTimezone()->getName());
+        $this->assertGreaterThanOrEqual($before, $date);
+        $this->assertLessThanOrEqual($after, $date);
     }
 
     public static function provideDatetimeStrings(): iterable
@@ -117,9 +117,13 @@ class DatePointTest extends TestCase
     #[TestWith(['2016-10-30 02:30:01+01:00', '+1 second', '2016-10-30 01:30:00 UTC'])]
     #[TestWith(['2016-10-30 02:30:00+01:00', '2016-10-30 02:30', '2016-07-14 12:00:00 UTC'])]
     #[TestWith(['2016-10-30 02:30:00+02:00', '2016-10-30 02:30 Europe/Paris', '2016-01-14 12:00:00 UTC'])]
-    public function testFallBackHourWithReference(string $expected, string $datetime, string $reference)
+    #[TestWith(['2016-11-06 01:30:00-04:00', 'now', '2016-11-06 05:30:00 UTC', 'America/New_York'])]
+    #[TestWith(['2016-11-06 01:30:01-04:00', '+1 second', '2016-11-06 05:30:00 UTC', 'America/New_York'])]
+    #[TestWith(['2016-11-06 01:30:00-05:00', 'now', '2016-11-06 06:30:00 UTC', 'America/New_York'])]
+    #[TestWith(['2016-11-06 01:30:01-05:00', '+1 second', '2016-11-06 06:30:00 UTC', 'America/New_York'])]
+    public function testFallBackHourWithReference(string $expected, string $datetime, string $reference, string $timezone = 'Europe/Paris')
     {
-        $timezone = new \DateTimeZone('Europe/Paris');
+        $timezone = new \DateTimeZone($timezone);
 
         $date = new DatePoint($datetime, $timezone, new \DateTimeImmutable($reference));
         $this->assertSame($expected, $date->format('Y-m-d H:i:sP'));
@@ -128,6 +132,19 @@ class DatePointTest extends TestCase
 
         $date = new DatePoint($datetime, $timezone);
         $this->assertSame($expected, $date->format('Y-m-d H:i:sP'));
+    }
+
+    #[TestWith(['2016-11-06 05:30:00 UTC'])]
+    #[TestWith(['2016-11-06 06:30:00 UTC'])]
+    public function testFallBackHourWithTimezoneThatCannotBeParsedInString(string $reference)
+    {
+        if (!\in_array('US/Eastern', \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+            $this->markTestSkipped('Timezone "US/Eastern" is not available in the current timezone database.');
+        }
+
+        $date = new DatePoint('now', new \DateTimeZone('US/Eastern'), new \DateTimeImmutable($reference));
+
+        $this->assertSame('2016-11-06 01:30:00 US/Eastern', $date->format('Y-m-d H:i:s e'));
     }
 
     public function testCreateFromFormat()

@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target state="needs-review-translation">Failas neturi jokio garso srauto.</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">Ši reikšmė nėra tinkamas YAML.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

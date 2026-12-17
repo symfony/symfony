@@ -14,6 +14,7 @@ namespace Symfony\Component\DomCrawler\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\DomCrawler\Field\FormField;
 use Symfony\Component\DomCrawler\Field\InputFormField;
@@ -810,6 +811,16 @@ class FormTest extends TestCase
     {
         $form = $this->createForm('<form action="/foo"><button type="submit" formaction="/bar" /></form>', null, 'http://localhost/foo/');
         $this->assertEquals('http://localhost/bar', $form->getUri(), '->getUri() returns absolute URIs');
+    }
+
+    #[TestWith(['<form><button formaction="preview">Preview</button></form>', 'https://example.com/shop/preview'])]
+    #[TestWith(['<form action="save"><button formaction="">Preview</button></form>', 'https://example.com/account/edit'])]
+    #[TestWith(['<form action="save"><button formaction="0">Preview</button></form>', 'https://example.com/shop/0'])]
+    public function testGetUriWithActionOverrideAndBaseHref(string $html, string $expectedUri)
+    {
+        $crawler = new Crawler('<base href="/shop/">'.$html, 'https://example.com/account/edit');
+
+        $this->assertSame($expectedUri, $crawler->selectButton('Preview')->form()->getUri());
     }
 
     public static function provideGetUriValues()

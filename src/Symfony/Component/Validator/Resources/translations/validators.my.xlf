@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target state="needs-review-translation">ဖိုင်တွင် အသံ စီးဆင်းမှု မပါရှိပါ။</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">ဤတန်ဖိုးသည် မှန်ကန်သော YAML မဟုတ်ပါ။</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

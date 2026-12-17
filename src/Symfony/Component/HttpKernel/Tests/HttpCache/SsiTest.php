@@ -155,14 +155,16 @@ class SsiTest extends TestCase
         $this->assertSame(['', '<?php <? <% <script language=php>', ''], $content);
     }
 
-    public function testProcessWhenNoSrcInAnSsi()
+    public function testProcessLeavesTagsWithoutVirtualAsIs()
     {
-        $this->expectException(\RuntimeException::class);
         $ssi = new Ssi();
 
         $request = Request::create('/');
-        $response = new Response('foo <!--#include -->');
+        $response = new Response('foo <!--#include --> <script>var bio = '.json_encode('<!--#include virtual="/x" -->').';</script> <!--#include virtual="/a" -->');
         $ssi->process($request, $response);
+
+        $content = explode(substr($response->getContent(), 0, 24), $response->getContent());
+        $this->assertSame(['', 'foo <!--#include --> <script>var bio = "<!--#include virtual=\\"\\/x\\" -->";</script> ', "/a\n\n\n", ''], $content);
     }
 
     public function testProcessRemoveSurrogateControlHeader()

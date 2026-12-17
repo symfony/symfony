@@ -224,6 +224,45 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         }
     }
 
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testSaveCreatesTheTableInsidePostgresTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $config = new Configuration();
+        if (class_exists(DefaultSchemaManagerFactory::class)) {
+            $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        }
+        $conn = DriverManager::getConnection([
+            'driver' => 'pdo_pgsql',
+            'host' => $host,
+            'user' => 'postgres',
+            'password' => 'password',
+        ], $config);
+        $conn->executeStatement('DROP TABLE IF EXISTS lock_keys');
+
+        try {
+            $store = new DoctrineDbalStore($conn);
+
+            $conn->beginTransaction();
+            $key = new Key(uniqid(__METHOD__, true));
+            $store->save($key);
+            $this->assertTrue($store->exists($key));
+            $this->assertSame('alive', $conn->fetchOne("SELECT 'alive'"));
+            $conn->commit();
+
+            $this->assertTrue($store->exists($key));
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $conn->executeStatement('DROP TABLE IF EXISTS lock_keys');
+        }
+    }
+
     /**
      * @param class-string<AbstractPlatform>
      */

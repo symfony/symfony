@@ -1369,6 +1369,29 @@ class SecurityExtensionTest extends TestCase
         $this->assertSame([], $container->getDefinition('security.listener.remember_me.other')->getTag('kernel.event_listener'));
     }
 
+    public function testSessionIsMigratedOnLogoutWhenItIsNotInvalidated()
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'invalidated' => ['pattern' => '^/invalidated', 'http_basic' => [], 'logout' => ['path' => '/invalidated/logout']],
+                'migrated' => ['pattern' => '^/migrated', 'http_basic' => [], 'logout' => ['path' => '/migrated/logout', 'invalidate_session' => false]],
+                'stateless' => ['pattern' => '^/stateless', 'stateless' => true, 'http_basic' => [], 'logout' => ['path' => '/stateless/logout', 'invalidate_session' => false]],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame([], $container->getDefinition('security.logout.listener.session.invalidated')->getArguments());
+        $this->assertSame([false], $container->getDefinition('security.logout.listener.session.migrated')->getArguments());
+        $this->assertSame([['dispatcher' => 'security.event_dispatcher.migrated']], $container->getDefinition('security.logout.listener.session.migrated')->getTag('kernel.event_subscriber'));
+        $this->assertFalse($container->hasDefinition('security.logout.listener.session.stateless'));
+    }
+
     public function testCustomRememberMeHandler()
     {
         $container = $this->getRawContainer();
@@ -1521,6 +1544,34 @@ class SecurityExtensionTest extends TestCase
         $hasher = $container->getDefinition('security.authenticator.remember_me_signature_hasher.main');
         $this->assertSame('remember_me:bar', $hasher->getArgument('$purpose'));
         $this->assertCount(6, array_filter(array_keys($hasher->getArguments()), 'is_int'));
+    }
+
+    #[DataProvider('provideLoginLinkPurposes')]
+    public function testLoginLinkSignaturesAreBoundToTheUserProviderWhenThereAreSeveral(array $providers, string $expectedPurpose)
+    {
+        $container = $this->getRawContainer();
+
+        $container->register('cache.app', \stdClass::class);
+        $container->loadFromExtension('security', [
+            'providers' => $providers,
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'first',
+                    'login_link' => ['check_route' => 'login_check', 'signature_properties' => ['id']],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $arguments = $container->getDefinition('security.authenticator.login_link_signature_hasher.main')->getArguments();
+        $this->assertSame($expectedPurpose, $arguments['$purpose'] ?? $arguments[5]);
+    }
+
+    public static function provideLoginLinkPurposes(): iterable
+    {
+        yield 'one provider' => [['first' => ['id' => 'foo']], 'login_link'];
+        yield 'several providers' => [['first' => ['id' => 'foo'], 'second' => ['id' => 'bar']], 'login_link:foo'];
     }
 
     #[DataProvider('providePersistentRememberMeRealms')]

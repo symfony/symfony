@@ -226,6 +226,7 @@ return static function (ContainerConfigurator $container) {
                 service('filesystem'),
                 service('error_renderer.html'),
                 service(EntrypointLookupInterface::class)->nullOnInvalid(),
+                service('services_resetter'),
             ])
             ->tag('console.command')
 

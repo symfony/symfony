@@ -8,3 +8,10 @@ profile:
 account:
     path: /account
     controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\RememberMeBundle\Controller\ProfileController
+
+admin_login_link_check:
+    path: /admin/login-link-check
+
+admin_account:
+    path: /admin/account
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\RememberMeBundle\Controller\ProfileController

@@ -83,6 +83,23 @@ class LoginLinkAuthenticationTest extends AbstractWebTestCase
         $this->assertSame(401, $client->getResponse()->getStatusCode());
     }
 
+    public function testLoginLinkIsNotAcceptedByTheFirewallOfAnotherUserProvider()
+    {
+        $client = $this->createClient(['test_case' => 'LoginLink', 'root_config' => 'two_user_providers.yml']);
+
+        parse_str(parse_url($this->createLoginLinkUrl(), \PHP_URL_QUERY), $query);
+        $client->request('GET', '/admin/login-link-check?'.http_build_query($query));
+        $client->request('GET', '/admin/account');
+
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+
+        $client->request('GET', $this->createLoginLinkUrl('/admin/get-login-link'));
+        $client->request('GET', '/admin/account');
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame('weaverryan', $client->getResponse()->getContent());
+    }
+
     public function testLoginLinkExpiresWithTheClock()
     {
         self::mockTime('2037-01-01 00:00:00 UTC');
@@ -120,9 +137,9 @@ class LoginLinkAuthenticationTest extends AbstractWebTestCase
         $this->assertSame(200, $client->getResponse()->getStatusCode());
     }
 
-    private function createLoginLinkUrl(): string
+    private function createLoginLinkUrl(string $path = '/get-login-link'): string
     {
-        self::getContainer()->get(RequestStack::class)->push(Request::create('/get-login-link'));
+        self::getContainer()->get(RequestStack::class)->push(Request::create($path));
 
         return self::getContainer()->get(LoginLinkHandlerInterface::class)->createLoginLink(new InMemoryUser('weaverryan', 'foo'))->getUrl();
     }

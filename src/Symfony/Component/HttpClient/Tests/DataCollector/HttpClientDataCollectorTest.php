@@ -561,6 +561,45 @@ class HttpClientDataCollectorTest extends TestCase
         self::assertNull($curlCommand);
     }
 
+    #[DataProvider('provideDefaultPorts')]
+    public function testItUsesTheDefaultPortOfTheSchemeInResolve(string $url, int $expectedPort)
+    {
+        $curlCommand = $this->generateCurlCommandFromDebugInfo("> GET / HTTP/1.1\r\nHost: example.com\r\n\r\n< HTTP/1.1 200 OK\r\n< \r\n", $url, ['resolve' => ['example.com' => '127.0.0.1']]);
+
+        self::assertStringContainsString("--resolve 'example.com:$expectedPort:127.0.0.1'", $curlCommand);
+    }
+
+    public static function provideDefaultPorts(): iterable
+    {
+        yield 'http' => ['http://example.com/', 80];
+        yield 'https' => ['https://example.com/', 443];
+    }
+
+    public function testItGeneratesCurlCommandsForTheFirstRequestOnly()
+    {
+        $request = "> GET / HTTP/1.1\r\nHost: example.com\r\nAccept: */*\r\n\r\n";
+        $curlCommand = $this->generateCurlCommandFromDebugInfo($request."* Connection died, retrying a fresh connect (retry count: 1)\n".$request."< HTTP/1.1 200 OK\r\n< \r\n");
+
+        self::assertSame("curl \\\n  --compressed \\\n  --request GET \\\n  --url 'http://example.com/' \\\n  --header 'Accept: */*'", $curlCommand);
+    }
+
+    public function testItDoesNotGenerateCurlCommandsWhenTheDebugInfoIsDisabled()
+    {
+        self::assertNull($this->generateCurlCommandFromDebugInfo('Due to a bug in curl 7.64.0, the debug log is disabled; use another version to work around the issue.'));
+    }
+
+    private function generateCurlCommandFromDebugInfo(string $debug, string $url = 'http://example.com/', array $options = []): ?string
+    {
+        $httpClient = new TraceableHttpClient(new MockHttpClient(new MockResponse('', ['debug' => $debug])));
+        $httpClient->request('GET', $url, $options)->getContent();
+
+        $sut = new HttpClientDataCollector();
+        $sut->registerClient('http_client', $httpClient);
+        $sut->lateCollect();
+
+        return $sut->getClients()['http_client']['traces'][0]['curlCommand'];
+    }
+
     private function httpClientThatHasTracedRequests($tracedRequests): TraceableHttpClient
     {
         $httpClient = new TraceableHttpClient(new NativeHttpClient());

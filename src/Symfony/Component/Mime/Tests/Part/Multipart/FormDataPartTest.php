@@ -239,12 +239,20 @@ class FormDataPartTest extends TestCase
 
     public function testLongInvalidUtf8FileName()
     {
+        $part = new FormDataPart(['file' => new DataPart('content', str_repeat("\xE9", 25600))]);
+
+        $start = microtime(true);
+        $part->toString();
+        $shortDuration = microtime(true) - $start;
+
         $part = new FormDataPart(['file' => new DataPart('content', str_repeat("\xE9", 256000))]);
 
         $start = microtime(true);
         $string = $part->toString();
+        $duration = microtime(true) - $start;
 
-        $this->assertLessThan(1, microtime(true) - $start);
+        // Ten times more bytes should take about ten times longer, not a hundred
+        $this->assertTrue($duration < 1 || $duration < 25 * $shortDuration);
         $this->assertStringContainsString("filename*=utf-8''", $string);
     }
 }

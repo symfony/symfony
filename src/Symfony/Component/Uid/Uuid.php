@@ -131,11 +131,11 @@ class Uuid extends AbstractUid
      */
     public static function isValid(string $uuid, int $format = self::FORMAT_RFC_9562): bool
     {
-        if (36 === \strlen($uuid) && !($format & self::FORMAT_RFC_9562)) {
-            return false;
-        }
-
-        if (false === $uuid = self::transformToRfc9562($uuid, $format)) {
+        if (36 === \strlen($uuid)) {
+            if (!($format & self::FORMAT_RFC_9562)) {
+                return false;
+            }
+        } elseif (false === $uuid = self::transformToRfc9562($uuid, $format)) {
             return false;
         }
 
@@ -143,7 +143,7 @@ class Uuid extends AbstractUid
             return true;
         }
 
-        if (self::MAX === strtr($uuid, 'F', 'f') && \in_array(static::class, [__CLASS__, MaxUuid::class], true)) {
+        if (0 === strcasecmp(self::MAX, $uuid) && \in_array(static::class, [__CLASS__, MaxUuid::class], true)) {
             return true;
         }
 

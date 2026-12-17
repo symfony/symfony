@@ -218,7 +218,8 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
         $conn = $this->getConnection();
 
         if ('' === $namespace) {
-            if ('sqlite' === $this->getDriver()) {
+            // In a transaction, TRUNCATE would commit it on MySQL, or lock the table until its end on PostgreSQL
+            if ('sqlite' === $this->getDriver() || $conn->inTransaction()) {
                 $sql = "DELETE FROM $this->table";
             } else {
                 $sql = "TRUNCATE TABLE $this->table";

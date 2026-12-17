@@ -137,6 +137,74 @@ class PdoAdapterTest extends AdapterTestCase
 
     #[RequiresPhpExtension('pdo_pgsql')]
     #[Group('integration')]
+    public function testClearInsidePostgreSQLTransactionDoesNotBlockOtherConnections()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $other = new \PDO($dsn, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+            $other->exec("SET statement_timeout = '1s'");
+            $otherPool = new PdoAdapter($other);
+
+            $pdo->beginTransaction();
+            $this->assertTrue($pool->clear());
+            $this->assertTrue($otherPool->hasItem('key'));
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_mysql')]
+    #[Group('integration')]
+    public function testClearKeepsTheMySQLTransactionOpen()
+    {
+        if (!$host = getenv('MYSQL_HOST')) {
+            $this->markTestSkipped('Missing MYSQL_HOST env variable');
+        }
+
+        $user = getenv('MYSQL_USERNAME') ?: 'root';
+        $password = getenv('MYSQL_PASSWORD') ?: '';
+        $root = new \PDO('mysql:host='.$host, $user, $password);
+        $root->exec('CREATE DATABASE IF NOT EXISTS symfony_cache_test');
+        $pdo = new \PDO('mysql:host='.$host.';dbname=symfony_cache_test', $user, $password, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+
+        try {
+            $pdo->exec('CREATE TABLE orders (id INT PRIMARY KEY) ENGINE = InnoDB');
+            $pool = new PdoAdapter($pdo);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $pdo->beginTransaction();
+            $pdo->exec('INSERT INTO orders VALUES (1)');
+            $this->assertTrue($pool->clear());
+            $this->assertFalse($pool->hasItem('key'));
+            $this->assertTrue($pdo->inTransaction());
+            $pdo->rollBack();
+
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn());
+            $this->assertTrue($pool->hasItem('key'));
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $root->exec('DROP DATABASE IF EXISTS symfony_cache_test');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
     public function testLifetimeEndingAfter2038WithPostgreSQL()
     {
         if (!$host = getenv('POSTGRES_HOST')) {

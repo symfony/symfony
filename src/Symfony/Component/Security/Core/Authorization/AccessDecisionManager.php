@@ -15,6 +15,7 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Strategy\AccessDecisionStrategyInterface;
 use Symfony\Component\Security\Core\Authorization\Strategy\AffirmativeStrategy;
 use Symfony\Component\Security\Core\Authorization\Strategy\UnanimousStrategy;
+use Symfony\Component\Security\Core\Authorization\Voter\AuthenticatedVoter;
 use Symfony\Component\Security\Core\Authorization\Voter\CacheableVoterInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\TraceableVoter;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
@@ -66,9 +67,13 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
         }
 
         $accessDecision ??= end($this->accessDecisionStack) ?: new AccessDecision();
-        $this->accessDecisionStack[] = $accessDecision;
-
         $accessDecision->strategy = $this->strategy instanceof \Stringable ? $this->strategy : get_debug_type($this->strategy);
+
+        if ([AuthenticatedVoter::PUBLIC_ACCESS] === $attributes) {
+            return $accessDecision->isGranted = true;
+        }
+
+        $this->accessDecisionStack[] = $accessDecision;
 
         try {
             return $accessDecision->isGranted = $this->strategy->decide(

@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\Security\Http\Tests\Firewall;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -158,76 +160,17 @@ class AccessListenerTest extends TestCase
         $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
     }
 
-    public function testHandleWhenPublicAccessIsAllowed()
-    {
-        $tokenStorage = new TokenStorage();
-        $request = new Request();
-
-        $accessMap = $this->createMock(AccessMapInterface::class);
-        $accessMap->expects($this->once())
-            ->method('getPatterns')
-            ->with($this->equalTo($request))
-            ->willReturn([[AuthenticatedVoter::PUBLIC_ACCESS], null])
-        ;
-
-        $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
-        $accessDecisionManager->expects($this->once())
-            ->method('decide')
-            ->with($this->isInstanceOf(NullToken::class), [AuthenticatedVoter::PUBLIC_ACCESS])
-            ->willReturn(true);
-
-        $listener = new AccessListener(
-            $tokenStorage,
-            $accessDecisionManager,
-            $accessMap,
-            false
-        );
-
-        $this->assertNull($listener->supports($request));
-        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
-    }
-
-    public function testHandleWhenPublicAccessWhileAuthenticated()
-    {
-        $token = new UsernamePasswordToken(new InMemoryUser('Wouter', null, ['ROLE_USER']), 'main', ['ROLE_USER']);
-        $tokenStorage = new TokenStorage();
-        $tokenStorage->setToken($token);
-        $request = new Request();
-
-        $accessMap = $this->createMock(AccessMapInterface::class);
-        $accessMap->expects($this->once())
-            ->method('getPatterns')
-            ->with($this->equalTo($request))
-            ->willReturn([[AuthenticatedVoter::PUBLIC_ACCESS], null])
-        ;
-
-        $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
-        $accessDecisionManager->expects($this->once())
-            ->method('decide')
-            ->with($this->equalTo($token), [AuthenticatedVoter::PUBLIC_ACCESS])
-            ->willReturn(true);
-
-        $listener = new AccessListener(
-            $tokenStorage,
-            $accessDecisionManager,
-            $accessMap,
-            false
-        );
-
-        $this->assertNull($listener->supports($request));
-        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
-    }
-
-    public function testHandleWithMultipleAttributesShouldBeHandledAsAnd()
+    public function testHandleWithPublicAccessAndAnExpressionDelegatesToDecisionManager()
     {
         $request = new Request();
+        $attributes = [AuthenticatedVoter::PUBLIC_ACCESS, new Expression('false')];
 
         $accessMap = $this->createMock(AccessMapInterface::class);
         $accessMap
             ->expects($this->once())
             ->method('getPatterns')
             ->with($this->equalTo($request))
-            ->willReturn([['foo' => 'bar', 'bar' => 'baz'], null])
+            ->willReturn([$attributes, null])
         ;
 
         $authenticatedToken = new UsernamePasswordToken(new InMemoryUser('test', 'test', ['ROLE_USER']), 'test', ['ROLE_USER']);
@@ -239,7 +182,7 @@ class AccessListenerTest extends TestCase
         $accessDecisionManager
             ->expects($this->once())
             ->method('decide')
-            ->with($this->equalTo($authenticatedToken), $this->equalTo(['foo' => 'bar', 'bar' => 'baz']), $this->equalTo($request), new AccessDecision(), true)
+            ->with($this->equalTo($authenticatedToken), $this->equalTo($attributes), $this->equalTo($request), new AccessDecision(), true)
             ->willReturn(true)
         ;
 
@@ -253,23 +196,34 @@ class AccessListenerTest extends TestCase
         $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
     }
 
-    public function testLazyPublicPagesShouldNotAccessTokenStorage()
+    #[DataProvider('providePublicAccessRequestModes')]
+    public function testPublicAccessSkipsTokenStorageAndDecisionManager(bool $lazy)
     {
         $tokenStorage = $this->createMock(TokenStorageInterface::class);
         $tokenStorage->expects($this->never())->method('getToken');
+
+        $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
+        $accessDecisionManager->expects($this->never())->method('decide');
 
         $request = new Request();
         $accessMap = $this->createMock(AccessMapInterface::class);
         $accessMap->expects($this->once())
             ->method('getPatterns')
-            ->with($this->equalTo($request))
+            ->with($request)
             ->willReturn([[AuthenticatedVoter::PUBLIC_ACCESS], null])
         ;
 
-        $listener = new AccessListener($tokenStorage, $this->createStub(AccessDecisionManagerInterface::class), $accessMap, false);
+        $listener = new AccessListener($tokenStorage, $accessDecisionManager, $accessMap);
+        $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
         $this->assertNull($listener->supports($request));
-        $listener->authenticate(new LazyResponseEvent(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST)));
+        $listener->authenticate($lazy ? new LazyResponseEvent($event) : $event);
+    }
+
+    public static function providePublicAccessRequestModes(): iterable
+    {
+        yield 'eager' => [false];
+        yield 'lazy' => [true];
     }
 
     public function testConstructWithTrueExceptionOnNoToken()

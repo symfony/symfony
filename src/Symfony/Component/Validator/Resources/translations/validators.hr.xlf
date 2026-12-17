@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target>Datoteka ne sadrži audiotok.</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">Ova vrijednost nije valjani YAML.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

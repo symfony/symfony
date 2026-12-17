@@ -25,7 +25,7 @@ namespace Symfony\Component\Cache\Traits;
 class RedisClusterNodeProxy
 {
     public function __construct(
-        private readonly array $host,
+        private array $host,
         private \RedisCluster $redis,
     ) {
     }

@@ -89,7 +89,7 @@
                 {{- block('choice_widget_options') -}}
             </optgroup>
         {%- else -%}
-            <option value="{{ choice.value }}"{% if choice.attr %}{% with {attr: choice.attr} %}{{ block('attributes') }}{% endwith %}{% endif %}{% if (not render_preferred_choices|default(false) or not (duplicate_preferred_choices ?? true)) and choice is selectedchoice(value) %} selected="selected"{% endif %}>{{ choice_translation_domain is same as(false) ? choice.label : choice.label|trans(choice.labelTranslationParameters, choice_translation_domain) }}</option>
+            <option value="{{ choice.value }}"{% if choice.attr %}{% with {attr: choice.attr} %}{{ block('attributes') }}{% endwith %}{% endif %}{% if (not render_preferred_choices|default(false) or not (duplicate_preferred_choices ?? true)) and choice is selectedchoice(value) %} selected="selected"{% endif %}>{{ choice_translation_domain is same as(false) ? choice.label : choice.label|trans(choice.label.trans is defined ? {} : choice.labelTranslationParameters, choice_translation_domain) }}</option>
         {%- endif -%}
     {% endfor %}
 {%- endblock choice_widget_options -%}
@@ -297,9 +297,9 @@
         {%- endif -%}
     {%- else -%}
         {%- if label_html is same as(false) -%}
-            {{- label|trans(label_translation_parameters, translation_domain) -}}
+            {{- label|trans(label.trans is defined ? {} : label_translation_parameters, translation_domain) -}}
         {%- else -%}
-            {{- label|trans(label_translation_parameters, translation_domain)|raw -}}
+            {{- label|trans(label.trans is defined ? {} : label_translation_parameters, translation_domain)|raw -}}
         {%- endif -%}
     {%- endif -%}
 {%- endblock form_label_content -%}
@@ -326,9 +326,9 @@
         {%- endif -%}
     {%- else -%}
         {%- if help_html is same as(false) -%}
-            {{- help|trans(help_translation_parameters, translation_domain) -}}
+            {{- help|trans(help.trans is defined ? {} : help_translation_parameters, translation_domain) -}}
         {%- else -%}
-            {{- help|trans(help_translation_parameters, translation_domain)|raw -}}
+            {{- help|trans(help.trans is defined ? {} : help_translation_parameters, translation_domain)|raw -}}
         {%- endif -%}
     {%- endif -%}
 {%- endblock form_help_content %}
@@ -471,7 +471,7 @@
     {%- for attrname, attrvalue in attr -%}
         {{- ' ' -}}
         {%- if attrname in ['placeholder', 'title'] -%}
-            {{- attrname }}="{{ translation_domain is same as(false) or attrvalue is null ? attrvalue : attrvalue|trans(attr_translation_parameters, translation_domain) }}"
+            {{- attrname }}="{{ translation_domain is same as(false) or attrvalue is null ? attrvalue : attrvalue|trans(attrvalue.trans is defined ? {} : attr_translation_parameters, translation_domain) }}"
         {%- elseif attrvalue is same as(true) -%}
             {{- attrname }}="{{ attrname }}"
         {%- elseif attrvalue is not same as(false) -%}

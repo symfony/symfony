@@ -153,7 +153,7 @@ final class SyncMessageExecutionStrategy implements MessageExecutionStrategyInte
         }
 
         $pending = array_map(static fn (NoAutoAckStamp $stamp) => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class));
-        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !\in_array($stamp->getHandlerName(), $pending, true));
+        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp): bool => !\in_array($stamp->getHandlerName(), $pending, true));
 
         foreach ($acks as [$ackEnvelope, $ackError]) {
             if (null === $ackError) {

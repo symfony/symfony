@@ -1060,8 +1060,8 @@ class RateLimitAttributeListenerTest extends TestCase
     {
         yield 'false' => [false, null];
         yield 'true' => [true, '1.2.3.4~/'];
-        yield 'closure evaluating to false' => [static fn ($args, Request $request) => $request->isMethod('POST'), null];
-        yield 'closure evaluating to true' => [static fn ($args, Request $request) => $request->isMethod('GET'), '1.2.3.4~/'];
+        yield 'closure evaluating to false' => [static fn ($args, Request $request): bool => $request->isMethod('POST'), null];
+        yield 'closure evaluating to true' => [static fn ($args, Request $request): bool => $request->isMethod('GET'), '1.2.3.4~/'];
         yield 'expression evaluating to false' => [new Expression('request.isMethod("POST")'), null];
         yield 'expression evaluating to true' => [new Expression('request.isMethod("GET")'), '1.2.3.4~/'];
     }
@@ -1087,7 +1087,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $locator->method('getProvidedServices')->willReturn([]);
 
         $listener = new RateLimitAttributeListener($locator);
-        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('missing', if: static fn () => false), Request::create('/')));
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('missing', if: static fn (): bool => false), Request::create('/')));
 
         $this->addToAssertionCount(1);
     }
@@ -1095,7 +1095,7 @@ class RateLimitAttributeListenerTest extends TestCase
     public function testFalseIfIsEvaluatedBeforeTheKey()
     {
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimit('api', key: static fn () => throw new \LogicException('The key must not be evaluated.'), if: static fn () => false),
+            new RateLimit('api', key: static fn () => throw new \LogicException('The key must not be evaluated.'), if: static fn (): bool => false),
             Request::create('/'),
         ));
 
@@ -1143,7 +1143,7 @@ class RateLimitAttributeListenerTest extends TestCase
     public static function provideConditionsReadingArguments(): iterable
     {
         yield 'expression reading args' => [new Expression('args["id"] != "0"')];
-        yield 'closure' => [static fn (array $args) => '0' !== $args['id']];
+        yield 'closure' => [static fn (array $args): bool => '0' !== $args['id']];
     }
 
     public function testConditionNotReadingArgumentsIsConsumedBeforeTheArgumentsAreResolved()

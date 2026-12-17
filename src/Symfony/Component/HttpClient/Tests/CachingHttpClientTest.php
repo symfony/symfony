@@ -1797,7 +1797,7 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('-', $client->request('GET', 'http://example.com/')->getContent());
 
         // store the body with one item per byte, like before chunks were merged
-        $metadataKey = array_key_first(array_filter($items->getValues(), static fn ($value) => isset(($value['value'] ?? $value)['status_code'])));
+        $metadataKey = array_key_first(array_filter($items->getValues(), static fn ($value): bool => isset(($value['value'] ?? $value)['status_code'])));
         $metadata = $cache->getItem($metadataKey);
         $cache->saveDeferred($metadata->set(['next_chunk' => 'chunk0'] + $metadata->get()));
         $body = str_repeat('-', 20000);
@@ -3850,6 +3850,6 @@ class CachingHttpClientTest extends TestCase
 
     private static function getCachedChunkKeys(ArrayAdapter $items, string $content): array
     {
-        return array_keys(array_filter($items->getValues(), static fn ($value) => $content === (($value['value'] ?? $value)['content'] ?? null)));
+        return array_keys(array_filter($items->getValues(), static fn ($value): bool => $content === (($value['value'] ?? $value)['content'] ?? null)));
     }
 }

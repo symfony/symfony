@@ -88,7 +88,7 @@ class ValidationBundleTest extends TestCase
     public function testMultipleStaticMethods()
     {
         $calls = $this->load(['static_method' => ['loadFoo', 'loadBar']])->getDefinition('validator.builder')->getMethodCalls();
-        $calls = array_values(array_filter($calls, static fn ($call) => 'addMethodMapping' === $call[0]));
+        $calls = array_values(array_filter($calls, static fn ($call): bool => 'addMethodMapping' === $call[0]));
 
         $this->assertSame([['loadFoo'], ['loadBar']], array_column($calls, 1));
     }
@@ -277,8 +277,8 @@ class ValidationBundleTest extends TestCase
         $dir = __DIR__.'/Fixtures/validation_mapping';
         $calls = $this->load(['mapping' => ['paths' => [$dir]]])->getDefinition('validator.builder')->getMethodCalls();
 
-        $xmlMappings = array_column(array_filter($calls, static fn ($call) => 'addXmlMappings' === $call[0]), 1);
-        $yamlMappings = array_column(array_filter($calls, static fn ($call) => 'addYamlMappings' === $call[0]), 1);
+        $xmlMappings = array_column(array_filter($calls, static fn ($call): bool => 'addXmlMappings' === $call[0]), 1);
+        $yamlMappings = array_column(array_filter($calls, static fn ($call): bool => 'addYamlMappings' === $call[0]), 1);
 
         // the finder reports the paths with the separator of the platform
         $this->assertSame([[[strtr($dir.'/validation.xml', '/', \DIRECTORY_SEPARATOR)]]], $xmlMappings);
@@ -290,7 +290,7 @@ class ValidationBundleTest extends TestCase
         $file = __DIR__.'/Mapping/Loader/constraint-mapping.yml';
         $calls = $this->load(['mapping' => ['paths' => [$file]]])->getDefinition('validator.builder')->getMethodCalls();
 
-        $mappedClasses = array_column(array_filter($calls, static fn ($call) => 'addMappedClasses' === $call[0]), 1)[0][0];
+        $mappedClasses = array_column(array_filter($calls, static fn ($call): bool => 'addMappedClasses' === $call[0]), 1)[0][0];
 
         $this->assertSame([$file], array_keys($mappedClasses));
         $this->assertArrayHasKey(Entity::class, $mappedClasses[$file]);
@@ -321,7 +321,7 @@ class ValidationBundleTest extends TestCase
 
         try {
             $calls = $this->load([], projectDir: $projectDir)->getDefinition('validator.builder')->getMethodCalls();
-            $xmlMappings = array_column(array_filter($calls, static fn ($call) => 'addXmlMappings' === $call[0]), 1);
+            $xmlMappings = array_column(array_filter($calls, static fn ($call): bool => 'addXmlMappings' === $call[0]), 1);
             $files = array_map(static fn ($file) => str_replace(['%%', '\\'], ['%', '/'], $file), $xmlMappings[0][0]);
 
             // getRealPath() expands the 8.3 short names Windows uses in the temp path

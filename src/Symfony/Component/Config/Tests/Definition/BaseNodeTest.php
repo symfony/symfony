@@ -157,7 +157,7 @@ class BaseNodeTest extends TestCase
                 ->children()
                     ->scalarNode('url')
                         ->resolvesAtCompileTime()
-                        ->validate()->ifTrue(static fn ($v) => !str_starts_with($v, 'http://localhost/'))->thenInvalid('Not a local URL.')->end()
+                        ->validate()->ifTrue(static fn ($v): bool => !str_starts_with($v, 'http://localhost/'))->thenInvalid('Not a local URL.')->end()
                     ->end()
                 ->end()
             ->end()

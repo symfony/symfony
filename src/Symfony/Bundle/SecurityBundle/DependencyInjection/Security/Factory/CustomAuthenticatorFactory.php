@@ -42,7 +42,7 @@ class CustomAuthenticatorFactory implements AuthenticatorFactoryInterface
         $factoryRootNode
             ->fixXmlConfig('custom_authenticator')
             ->validate()
-                ->ifTrue(static fn ($v) => isset($v['custom_authenticators']) && !$v['custom_authenticators'])
+                ->ifTrue(static fn ($v): bool => isset($v['custom_authenticators']) && !$v['custom_authenticators'])
                 ->then(static function ($v) {
                     unset($v['custom_authenticators']);
 

@@ -136,7 +136,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->packageResolver->expects($this->exactly(0 === $expectedProviderPackageArgumentCount ? 0 : 1))
             ->method('resolvePackages')
-            ->with($this->callback(static fn (array $packages) => \count($packages) === $expectedProviderPackageArgumentCount))
+            ->with($this->callback(static fn (array $packages): bool => \count($packages) === $expectedProviderPackageArgumentCount))
             ->willReturn($resolvedPackages)
         ;
 
@@ -575,12 +575,12 @@ class ImportMapManagerTest extends TestCase
         $this->assertIsArray($parsed);
 
         // remove integer keys - they're noise
-        $parsed = array_filter($parsed, static fn ($key) => !\is_int($key), \ARRAY_FILTER_USE_KEY);
+        $parsed = array_filter($parsed, static fn ($key): bool => !\is_int($key), \ARRAY_FILTER_USE_KEY);
         $this->assertEquals($expectedReturn, $parsed);
 
         $parsedWithAlias = ImportMapManager::parsePackageName($packageName.'=some_alias');
         $this->assertIsArray($parsedWithAlias);
-        $parsedWithAlias = array_filter($parsedWithAlias, static fn ($key) => !\is_int($key), \ARRAY_FILTER_USE_KEY);
+        $parsedWithAlias = array_filter($parsedWithAlias, static fn ($key): bool => !\is_int($key), \ARRAY_FILTER_USE_KEY);
         $expectedReturnWithAlias = $expectedReturn + ['alias' => 'some_alias'];
         $this->assertEquals($expectedReturnWithAlias, $parsedWithAlias, 'Asserting with alias');
     }

@@ -113,7 +113,7 @@ class SerializerBundle extends AbstractBundle
                         ->end()
                     ->end()
                     ->validate()
-                        ->ifTrue(static fn ($v) => isset($v['default']))
+                        ->ifTrue(static fn ($v): bool => isset($v['default']))
                         ->thenInvalid('"default" is a reserved name.')
                     ->end()
                 ->end()

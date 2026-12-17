@@ -62,7 +62,7 @@ class RememberMeTokenProviderDoctrineSchemaListenerTest extends TestCase
         $schema = new Schema();
 
         $configuration = new Configuration();
-        $configuration->setSchemaAssetsFilter(static fn (string $tableName) => 'rememberme_token' !== $tableName);
+        $configuration->setSchemaAssetsFilter(static fn (string $tableName): bool => 'rememberme_token' !== $tableName);
 
         $dbalConnection = $this->createStub(Connection::class);
         $dbalConnection->method('getConfiguration')->willReturn($configuration);

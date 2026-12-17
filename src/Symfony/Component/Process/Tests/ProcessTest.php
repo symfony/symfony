@@ -193,7 +193,7 @@ class ProcessTest extends TestCase
     {
         $p = $this->getProcess('echo foo');
         $p->start();
-        $this->assertFalse($p->waitUntil(static fn () => false));
+        $this->assertFalse($p->waitUntil(static fn (): bool => false));
     }
 
     public function testWaitUntilSeesOutputWrittenBeforeItIsCalled()
@@ -2333,7 +2333,7 @@ class ProcessTest extends TestCase
     {
         $process = $this->getProcessForCode(\sprintf('usleep(100000); posix_kill(%d, SIGUSR1); sleep(5);', getmypid()));
 
-        $expectedHandler = static fn () => false;
+        $expectedHandler = static fn (): bool => false;
         set_error_handler($expectedHandler);
         $previousSignalHandler = pcntl_signal_get_handler(\SIGUSR1);
         $previousAsync = pcntl_async_signals(true);

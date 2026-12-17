@@ -416,14 +416,14 @@ class PdoSessionHandlerTest extends TestCase
     public function testConfigureSchemaDifferentDatabase()
     {
         $pdoSessionHandler = new PdoSessionHandler($this->getMemorySqlitePdo());
-        $schema = $pdoSessionHandler->configureSchema(new Schema(), static fn () => false);
+        $schema = $pdoSessionHandler->configureSchema(new Schema(), static fn (): bool => false);
         $this->assertFalse($schema->hasTable('sessions'));
     }
 
     public function testConfigureSchemaSameDatabase()
     {
         $pdoSessionHandler = new PdoSessionHandler($this->getMemorySqlitePdo());
-        $schema = $pdoSessionHandler->configureSchema(new Schema(), static fn () => true);
+        $schema = $pdoSessionHandler->configureSchema(new Schema(), static fn (): bool => true);
         $this->assertTrue($schema->hasTable('sessions'));
     }
 
@@ -437,7 +437,7 @@ class PdoSessionHandlerTest extends TestCase
         }
 
         $pdoSessionHandler = new PdoSessionHandler($this->getMemorySqlitePdo());
-        $schema = $pdoSessionHandler->configureSchema($schema, static fn () => true);
+        $schema = $pdoSessionHandler->configureSchema($schema, static fn (): bool => true);
         $table = $schema->getTable('sessions');
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
     }

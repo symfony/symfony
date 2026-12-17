@@ -120,7 +120,7 @@ class ArrayNodeDefinition extends NodeDefinition implements ParentNodeDefinition
                 ExprBuilder::TYPE_STRING => is_string(...),
                 ExprBuilder::TYPE_BOOL => is_bool(...),
                 ExprBuilder::TYPE_NULL => is_null(...),
-                ExprBuilder::TYPE_BACKED_ENUM => static fn ($v) => $v instanceof \BackedEnum,
+                ExprBuilder::TYPE_BACKED_ENUM => static fn ($v): bool => $v instanceof \BackedEnum,
             })->then(static fn ($v) => [$key ?? 0 => $v])->allowedTypes = $type;
         }
 
@@ -725,7 +725,7 @@ class ArrayNodeDefinition extends NodeDefinition implements ParentNodeDefinition
      */
     private function validateElementsAtParentLevel(ArrayNode $node): void
     {
-        $children = array_filter($node->getChildren(), static fn (NodeInterface $child) => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'));
+        $children = array_filter($node->getChildren(), static fn (NodeInterface $child): bool => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'));
 
         if (!$children) {
             return;

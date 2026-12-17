@@ -136,7 +136,7 @@ class DebugClassLoaderTest extends TestCase
     #[DataProvider('provideDeprecatedSuper')]
     public function testDeprecatedSuper(string $class, string $super, string $type)
     {
-        set_error_handler(static fn () => false);
+        set_error_handler(static fn (): bool => false);
         $e = error_reporting(0);
         trigger_error('', \E_USER_DEPRECATED);
 
@@ -166,7 +166,7 @@ class DebugClassLoaderTest extends TestCase
 
     public function testInterfaceExtendsDeprecatedInterface()
     {
-        set_error_handler(static fn () => false);
+        set_error_handler(static fn (): bool => false);
         $e = error_reporting(0);
         trigger_error('', \E_USER_NOTICE);
 
@@ -188,7 +188,7 @@ class DebugClassLoaderTest extends TestCase
 
     public function testDeprecatedSuperInSameNamespace()
     {
-        set_error_handler(static fn () => false);
+        set_error_handler(static fn (): bool => false);
         $e = error_reporting(0);
         trigger_error('', \E_USER_NOTICE);
 
@@ -258,7 +258,7 @@ class DebugClassLoaderTest extends TestCase
 
     public function testExtendedDeprecatedMethodDoesntTriggerAnyNotice()
     {
-        set_error_handler(static fn () => false);
+        set_error_handler(static fn (): bool => false);
         $e = error_reporting(0);
         trigger_error('', \E_USER_NOTICE);
 

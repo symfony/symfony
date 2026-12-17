@@ -2088,7 +2088,7 @@ class SecurityExtensionTest extends TestCase
         $responseListeners = 0;
         foreach (['admin', 'main'] as $firewallName) {
             $listeners = $container->getDefinition('security.firewall.map.context.'.$firewallName)->getArgument(0)->getValues();
-            $contextListeners = array_values(array_filter(array_map('strval', $listeners), static fn ($id) => str_starts_with($id, 'security.context_listener.')));
+            $contextListeners = array_values(array_filter(array_map('strval', $listeners), static fn ($id): bool => str_starts_with($id, 'security.context_listener.')));
             $this->assertCount(1, $contextListeners);
 
             $contextListener = $container->getDefinition($contextListeners[0]);

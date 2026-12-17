@@ -259,7 +259,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
      */
     public function createTable(): void
     {
-        $schema = $this->configureSchema(new Schema(), static fn () => true);
+        $schema = $this->configureSchema(new Schema(), static fn (): bool => true);
 
         foreach ($schema->toSql($this->conn->getDatabasePlatform()) as $sql) {
             $this->conn->executeStatement($sql);

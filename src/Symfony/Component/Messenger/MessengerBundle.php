@@ -73,11 +73,11 @@ class MessengerBundle extends AbstractBundle
         $definition->rootNode()
             ->canBeDisabled()
             ->validate()
-                ->ifTrue(static fn ($v) => isset($v['buses']) && \count($v['buses']) > 1 && null === $v['default_bus'])
+                ->ifTrue(static fn ($v): bool => isset($v['buses']) && \count($v['buses']) > 1 && null === $v['default_bus'])
                 ->thenInvalid('You must specify the "default_bus" if you define more than one bus.')
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => isset($v['buses']) && null !== $v['default_bus'] && !isset($v['buses'][$v['default_bus']]))
+                ->ifTrue(static fn ($v): bool => isset($v['buses']) && null !== $v['default_bus'] && !isset($v['buses'][$v['default_bus']]))
                 ->then(static fn ($v) => throw new InvalidConfigurationException(\sprintf('The specified default bus "%s" is not configured. Available buses are "%s".', $v['default_bus'], implode('", "', array_keys($v['buses'])))))
             ->end()
             ->children()
@@ -395,7 +395,7 @@ class MessengerBundle extends AbstractBundle
             $definition->addTag('messenger.message_handler', $tagAttributes);
         });
         $container->registerAttributeForAutoconfiguration(AsMessageMiddleware::class, static function (ChildDefinition $definition, AsMessageMiddleware $attribute): void {
-            $definition->addTag('messenger.middleware', array_filter(get_object_vars($attribute), static fn ($value) => null !== $value));
+            $definition->addTag('messenger.middleware', array_filter(get_object_vars($attribute), static fn ($value): bool => null !== $value));
         });
         $container->registerAttributeForAutoconfiguration(AsMessage::class, static function (ChildDefinition $definition, AsMessage $attribute): void {
             $definition->addResourceTag('messenger.message', [

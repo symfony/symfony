@@ -98,7 +98,7 @@ class AcceptHeader
         }
 
         // Collect and filter matching candidates
-        if (!$candidates = array_filter($this->items, fn (AcceptHeaderItem $item) => $this->matches($item, $queryItem))) {
+        if (!$candidates = array_filter($this->items, fn (AcceptHeaderItem $item): bool => $this->matches($item, $queryItem))) {
             return null;
         }
 

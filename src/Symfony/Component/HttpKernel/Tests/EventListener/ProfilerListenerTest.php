@@ -237,7 +237,7 @@ class ProfilerListenerTest extends TestCase
         $profiler = $this->createMock(Profiler::class);
         $profiler->expects($this->once())
             ->method('collect')
-            ->with($this->callback(static fn (Request $request) => '/' === $request->getPathInfo()))
+            ->with($this->callback(static fn (Request $request): bool => '/' === $request->getPathInfo()))
             ->willReturn(new Profile('token'));
 
         $kernel = $this->createStub(HttpKernelInterface::class);
@@ -266,7 +266,7 @@ class ProfilerListenerTest extends TestCase
         $profiler = $this->createMock(Profiler::class);
         $profiler->expects($this->once())
             ->method('collect')
-            ->with($this->callback(static fn (Request $request) => '/inner' === $request->getPathInfo()))
+            ->with($this->callback(static fn (Request $request): bool => '/inner' === $request->getPathInfo()))
             ->willReturn($profile);
         $profiler->expects($this->once())
             ->method('saveProfile')

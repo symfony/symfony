@@ -201,7 +201,7 @@ class AuthenticatorManagerTest extends TestCase
 
         $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('wouter')));
 
-        $authenticator->expects($this->once())->method('onAuthenticationFailure')->with($this->anything(), $this->callback(static fn ($exception) => 'Authentication failed; Some badges marked as required by the firewall config are not available on the passport: "'.CsrfTokenBadge::class.'".' === $exception->getMessage()));
+        $authenticator->expects($this->once())->method('onAuthenticationFailure')->with($this->anything(), $this->callback(static fn ($exception): bool => 'Authentication failed; Some badges marked as required by the firewall config are not available on the passport: "'.CsrfTokenBadge::class.'".' === $exception->getMessage()));
 
         $manager = $this->createManager([$authenticator], 'main', [CsrfTokenBadge::class], exposeSecurityErrors: ExposeSecurityLevel::None);
         $manager->authenticateRequest($this->request);
@@ -361,7 +361,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator
             ->expects($this->once())
             ->method('onAuthenticationFailure')
-            ->with($this->equalTo($this->request), $this->callback(static fn ($e) => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
+            ->with($this->equalTo($this->request), $this->callback(static fn ($e): bool => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
             ->willReturn($this->response);
 
         $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
@@ -380,7 +380,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator
             ->expects($this->once())
             ->method('onAuthenticationFailure')
-            ->with($this->equalTo($this->request), $this->callback(static fn ($e) => $e === $invalidUserException))
+            ->with($this->equalTo($this->request), $this->callback(static fn ($e): bool => $e === $invalidUserException))
             ->willReturn($this->response);
 
         $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::AccountStatus);
@@ -399,7 +399,7 @@ class AuthenticatorManagerTest extends TestCase
         $authenticator
             ->expects($this->once())
             ->method('onAuthenticationFailure')
-            ->with($this->equalTo($this->request), $this->callback(static fn ($e) => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
+            ->with($this->equalTo($this->request), $this->callback(static fn ($e): bool => $e instanceof BadCredentialsException && $invalidUserException === $e->getPrevious()))
             ->willReturn($this->response);
 
         $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);

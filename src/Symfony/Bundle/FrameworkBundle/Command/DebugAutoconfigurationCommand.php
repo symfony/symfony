@@ -60,8 +60,8 @@ final class DebugAutoconfigurationCommand extends ContainerDebugCommand
         usort($attributes, 'strnatcmp');
 
         if ($search = $input->getArgument('search')) {
-            $matches = static fn (string $name) => false !== stripos($name, $search);
-            $rules = array_filter($rules, static fn (array $rule, string $type) => $matches($type) || array_filter([...$rule['tags'], ...$rule['calls'], ...$rule['bindings']], $matches), \ARRAY_FILTER_USE_BOTH);
+            $matches = static fn (string $name): bool => false !== stripos($name, $search);
+            $rules = array_filter($rules, static fn (array $rule, string $type): bool => $matches($type) || array_filter([...$rule['tags'], ...$rule['calls'], ...$rule['bindings']], $matches), \ARRAY_FILTER_USE_BOTH);
             $attributes = array_filter($attributes, $matches);
 
             if (!$rules && !$attributes) {
@@ -137,7 +137,7 @@ final class DebugAutoconfigurationCommand extends ContainerDebugCommand
         $text = ['', \sprintf('<fg=yellow>%s</>', $class)];
 
         // loading a deprecated class to read its description must not report its deprecation
-        set_error_handler(static fn () => true, \E_DEPRECATED | \E_USER_DEPRECATED);
+        set_error_handler(static fn (): bool => true, \E_DEPRECATED | \E_USER_DEPRECATED);
         try {
             $description = Descriptor::getClassDescription($class);
         } finally {

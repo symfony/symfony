@@ -71,7 +71,7 @@ final class ArrayShapeGenerator
             return $node->hasDefaultValue() && null === $node->getDefaultValue() ? 'array<mixed>|null' : 'array<mixed>';
         }
 
-        $elementsAtParentLevel = array_filter($children, static fn (NodeInterface $child) => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'));
+        $elementsAtParentLevel = array_filter($children, static fn (NodeInterface $child): bool => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'));
 
         $arrayShape = \sprintf("array{%s\n", self::generateInlinePhpDocForNode($node));
         $arrayShape .= self::generateArrayShapeChildren($node, $children, $nestingLevel, $resolveAlias);
@@ -90,7 +90,7 @@ final class ArrayShapeGenerator
             }
 
             // the keys of the elements of the child are given in this node instead of in the child
-            $siblings = array_filter($children, static fn (NodeInterface $sibling) => $sibling !== $child);
+            $siblings = array_filter($children, static fn (NodeInterface $sibling): bool => $sibling !== $child);
             // the key that names the elements is consumed by the child, so the elements cannot provide it
             $keyAttribute = $child->getKeyAttribute();
             $elementChildren = null === $keyAttribute ? $element->getChildren() : array_diff_key($element->getChildren(), [$keyAttribute => true]);

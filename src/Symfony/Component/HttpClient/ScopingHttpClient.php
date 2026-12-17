@@ -84,7 +84,7 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
             $options = self::mergeDefaultOptions($options, $this->configuredOptions, true);
 
             // Headers given as empty must keep removing the ones of the scopes
-            $options['headers'] += array_filter($options['normalized_headers'], static fn ($h) => !$h);
+            $options['headers'] += array_filter($options['normalized_headers'], static fn ($h): bool => !$h);
         }
 
         $e = null;
@@ -169,7 +169,7 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
 
         // The options of the scopes are passed as options of the requests, so they would take precedence over these ones in the decorated client
         $options = self::mergeDefaultOptions($options, $clone->configuredOptions, true);
-        $options['headers'] += array_filter($options['normalized_headers'], static fn ($h) => !$h);
+        $options['headers'] += array_filter($options['normalized_headers'], static fn ($h): bool => !$h);
         $options['query'] = self::mergeDefaultQuery($options['query'], $clone->configuredOptions['query'] ?? []);
 
         unset($options['normalized_headers']);

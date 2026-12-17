@@ -515,7 +515,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
 
     private function expectHandledMessage($message): Callback
     {
-        return $this->callback(static fn (Envelope $envelope) => $envelope->getMessage() === $message);
+        return $this->callback(static fn (Envelope $envelope): bool => $envelope->getMessage() === $message);
     }
 
     private function handleMessageCallback(): \Closure

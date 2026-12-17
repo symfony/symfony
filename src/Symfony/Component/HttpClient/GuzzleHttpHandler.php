@@ -724,7 +724,7 @@ final class GuzzleHttpHandler
             }
 
             if (\defined($name) && null !== $mask = $curl[\constant($name)] ?? null) {
-                $protocols = array_filter($protocols ?? ['http', 'https'], static fn ($protocol) => match ($protocol) {
+                $protocols = array_filter($protocols ?? ['http', 'https'], static fn ($protocol): bool => match ($protocol) {
                     'http' => (bool) ($mask & \CURLPROTO_HTTP),
                     'https' => (bool) ($mask & \CURLPROTO_HTTPS),
                     default => false,

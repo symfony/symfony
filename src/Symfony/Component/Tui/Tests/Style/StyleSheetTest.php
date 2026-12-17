@@ -241,9 +241,9 @@ class StyleSheetTest extends TestCase
      */
     public static function boolPropertyInheritanceProvider(): iterable
     {
-        yield 'bold' => ['withBold', static fn (Style $s) => $s->getBold()];
-        yield 'italic' => ['withItalic', static fn (Style $s) => $s->getItalic()];
-        yield 'dim' => ['withDim', static fn (Style $s) => $s->getDim()];
+        yield 'bold' => ['withBold', static fn (Style $s): ?bool => $s->getBold()];
+        yield 'italic' => ['withItalic', static fn (Style $s): ?bool => $s->getItalic()];
+        yield 'dim' => ['withDim', static fn (Style $s): ?bool => $s->getDim()];
     }
 
     // --- Standalone pseudo-class selector tests ---

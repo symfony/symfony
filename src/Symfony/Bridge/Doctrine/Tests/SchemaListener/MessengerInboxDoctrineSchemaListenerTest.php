@@ -41,7 +41,7 @@ class MessengerInboxDoctrineSchemaListenerTest extends TestCase
     public function testPostGenerateSchemaRespectsSchemaFilter()
     {
         $configuration = new Configuration();
-        $configuration->setSchemaAssetsFilter(static fn (string $tableName) => 'messenger_inbox' !== $tableName);
+        $configuration->setSchemaAssetsFilter(static fn (string $tableName): bool => 'messenger_inbox' !== $tableName);
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $configuration);
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('getConnection')->willReturn($connection);

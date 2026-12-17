@@ -68,7 +68,7 @@ trait WebhookAssertionsTrait
         $webhooks = array_merge(...array_map(static fn (TraceableTransport $transport) => $transport->getSentWebhooks(), $transports));
 
         if (null !== $url) {
-            $webhooks = array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook) => $url === $webhook->getSubscriber()->getUrl()));
+            $webhooks = array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook): bool => $url === $webhook->getSubscriber()->getUrl()));
         }
 
         return $webhooks;
@@ -81,7 +81,7 @@ trait WebhookAssertionsTrait
      */
     private static function filterSentWebhooks(array $webhooks, ?string $event, ?array $payload): array
     {
-        return array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook) => (null === $event || $event === $webhook->getEvent()->getName()) && (null === $payload || $payload == $webhook->getEvent()->getPayload())));
+        return array_values(array_filter($webhooks, static fn (SendWebhookMessage $webhook): bool => (null === $event || $event === $webhook->getEvent()->getName()) && (null === $payload || $payload == $webhook->getEvent()->getPayload())));
     }
 
     private static function describeWebhook(?string $event, ?array $payload): string

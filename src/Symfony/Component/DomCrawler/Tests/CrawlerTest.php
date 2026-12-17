@@ -495,7 +495,7 @@ class CrawlerTest extends TestCase
     public function testReduce()
     {
         $crawler = $this->createTestCrawler()->filterXPath('//ul[1]/li');
-        $nodes = $crawler->reduce(static fn ($node, $i) => 1 !== $i);
+        $nodes = $crawler->reduce(static fn ($node, $i): bool => 1 !== $i);
         $this->assertNotSame($nodes, $crawler, '->reduce() returns a new instance of a crawler');
         $this->assertInstanceOf(Crawler::class, $nodes, '->reduce() returns a new instance of a crawler');
 

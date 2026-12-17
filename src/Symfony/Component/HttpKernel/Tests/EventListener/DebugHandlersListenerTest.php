@@ -303,7 +303,7 @@ class DebugHandlersListenerTest extends TestCase
 
     public function testConsoleEventIsHandledWhenWebModeClosureReturnsFalse()
     {
-        $listener = new DebugHandlersListener(null, static fn () => false);
+        $listener = new DebugHandlersListener(null, static fn (): bool => false);
 
         $eHandler = $this->configureWithErrorHandler($listener, $this->createConsoleEvent());
 

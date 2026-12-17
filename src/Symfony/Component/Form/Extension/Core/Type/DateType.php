@@ -260,7 +260,7 @@ class DateType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $compound = static fn (Options $options) => 'single_text' !== $options['widget'];
+        $compound = static fn (Options $options): bool => 'single_text' !== $options['widget'];
 
         $placeholderDefault = static fn (Options $options) => $options['required'] ? null : '';
 
@@ -298,7 +298,7 @@ class DateType extends AbstractType
 
         $labelsNormalizer = static fn (Options $options, array $labels) => array_replace(
             ['year' => null, 'month' => null, 'day' => null],
-            array_filter($labels, static fn ($label) => null !== $label)
+            array_filter($labels, static fn ($label): bool => null !== $label)
         );
 
         $format = static fn (Options $options) => 'single_text' === $options['widget'] ? self::HTML5_FORMAT : self::DEFAULT_FORMAT;

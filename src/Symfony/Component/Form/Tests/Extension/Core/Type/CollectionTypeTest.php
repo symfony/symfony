@@ -280,7 +280,7 @@ class CollectionTypeTest extends BaseTypeTestCase
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'entry_type' => AuthorType::class,
             'allow_delete' => true,
-            'delete_empty' => static fn (?Author $obj = null) => null === $obj || !$obj->firstName,
+            'delete_empty' => static fn (?Author $obj = null): bool => null === $obj || !$obj->firstName,
         ]);
 
         $form->setData([new Author('Bob'), new Author('Alice')]);
@@ -301,7 +301,7 @@ class CollectionTypeTest extends BaseTypeTestCase
             'entry_options' => ['data_class' => null],
             'allow_add' => true,
             'allow_delete' => true,
-            'delete_empty' => static fn ($author) => empty($author['firstName']),
+            'delete_empty' => static fn ($author): bool => empty($author['firstName']),
         ]);
         $form->setData([['firstName' => 'first', 'lastName' => 'last']]);
         $form->submit([
@@ -362,7 +362,7 @@ class CollectionTypeTest extends BaseTypeTestCase
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'entry_type' => AuthorType::class,
             'allow_add' => true,
-            'delete_empty' => static fn (?Author $author) => !$author?->firstName,
+            'delete_empty' => static fn (?Author $author): bool => !$author?->firstName,
         ]);
 
         $form->setData($authors = new ArrayCollection([new Author('first', 'last')]));
@@ -380,7 +380,7 @@ class CollectionTypeTest extends BaseTypeTestCase
         $builder = $this->factory->createBuilder(static::TESTED_TYPE, null, [
             'entry_type' => AuthorType::class,
             'allow_add' => true,
-            'delete_empty' => static fn (?Author $author) => !$author?->firstName,
+            'delete_empty' => static fn (?Author $author): bool => !$author?->firstName,
         ]);
         $builder->addModelTransformer(new CallbackTransformer(static fn (?array $value) => new ArrayCollection($value ?? []), static fn (ArrayCollection $value) => $value->toArray()));
         $form = $builder->getForm();
@@ -1079,7 +1079,7 @@ class CollectionTypeTest extends BaseTypeTestCase
             'entry_name' => 'id',
             'allow_add' => true,
             'allow_delete' => true,
-            'delete_empty' => static fn (?Product $product) => !$product?->name,
+            'delete_empty' => static fn (?Product $product): bool => !$product?->name,
         ]);
         $form->setData([new Product(1, 'Tea'), $coffee = new Product(2, 'Coffee')]);
         $form->submit([1 => ['name' => ''], 2 => ['name' => 'Coffee'], 'new_1' => ['name' => ''], 'new_2' => ['name' => 'Milk']]);

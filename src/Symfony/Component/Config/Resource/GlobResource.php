@@ -195,7 +195,7 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
                 $files = new \RecursiveIteratorIterator(
                     new \RecursiveCallbackFilterIterator(
                         new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS),
-                        fn (\SplFileInfo $file, $path, \RecursiveDirectoryIterator $iterator) => !isset($this->excludedPrefixes[$path = str_replace('\\', '/', $path)])
+                        fn (\SplFileInfo $file, $path, \RecursiveDirectoryIterator $iterator): bool => !isset($this->excludedPrefixes[$path = str_replace('\\', '/', $path)])
                             && (null === $regex || preg_match($regex, substr($path, $prefixLen)) || $iterator->hasChildren())
                             && '.' !== $file->getBasename()[0]
                     ),

@@ -132,7 +132,7 @@ class ImportMapGeneratorTest extends TestCase
         $this->compiledConfigReader = $this->createMock(CompiledAssetMapperConfigReader::class);
         $this->compiledConfigReader
             ->method('configExists')
-            ->willReturnCallback(static fn (string $file) => 'entrypoint.reachable.app.json' === $file);
+            ->willReturnCallback(static fn (string $file): bool => 'entrypoint.reachable.app.json' === $file);
         $this->compiledConfigReader->expects($this->once())
             ->method('loadConfig')
             ->with('entrypoint.reachable.app.json')

@@ -212,7 +212,7 @@ trait HttpClientTrait
     private static function mergeDefaultOptions(array $options, array $defaultOptions, bool $allowExtraOptions = false): array
     {
         // Headers removed before a decorator forwarded the options must not get their default value back
-        $options['normalized_headers'] = self::normalizeHeaders($options['headers'] ?? []) + array_filter($options['normalized_headers'] ?? [], static fn ($h) => [] === $h);
+        $options['normalized_headers'] = self::normalizeHeaders($options['headers'] ?? []) + array_filter($options['normalized_headers'] ?? [], static fn ($h): bool => [] === $h);
 
         if ($options['extra']['skip_default_credentials'] ?? false) {
             // Set on redirects to other origins, for the decorated client and the ones it decorates

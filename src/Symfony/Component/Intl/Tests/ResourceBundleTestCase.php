@@ -1095,7 +1095,7 @@ abstract class ResourceBundleTestCase extends TestCase
     {
         if (null === self::$rootLocales) {
             // no locales for which fallback is possible (e.g "en_GB")
-            self::$rootLocales = array_filter(static::getLocales(), static fn ($locale) => !str_contains($locale, '_'));
+            self::$rootLocales = array_filter(static::getLocales(), static fn ($locale): bool => !str_contains($locale, '_'));
         }
 
         return self::$rootLocales;

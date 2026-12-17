@@ -822,7 +822,7 @@ class ConnectionTest extends TestCase
         $driverConnection
             ->expects($this->once())
             ->method('executeQuery')
-            ->with($this->callback(static fn ($sql) => trim($expectedSql) === trim($sql)))
+            ->with($this->callback(static fn ($sql): bool => trim($expectedSql) === trim($sql)))
             ->willReturn($result)
         ;
         $driverConnection->expects($this->once())->method('commit');
@@ -876,7 +876,7 @@ class ConnectionTest extends TestCase
         $driverConnection = $this->getDBALConnection();
 
         $connection = new Connection(['table_name' => 'queue_table'], $driverConnection);
-        $schema = $connection->configureSchema(new Schema(), $driverConnection, static fn () => true);
+        $schema = $connection->configureSchema(new Schema(), $driverConnection, static fn (): bool => true);
         $this->assertTrue($schema->hasTable('queue_table'));
 
         // Ensure the covering index for the SELECT query exists
@@ -898,7 +898,7 @@ class ConnectionTest extends TestCase
 
     public function testSetupRestoresSchemaAssetsFilterWhenSchemaUpdateFails()
     {
-        $assetFilter = static fn () => true;
+        $assetFilter = static fn (): bool => true;
         $configuration = new Configuration();
         $configuration->setSchemaAssetsFilter($assetFilter);
 
@@ -929,7 +929,7 @@ class ConnectionTest extends TestCase
         $driverConnection2 = $this->getDBALConnection();
 
         $connection = new Connection([], $driverConnection);
-        $schema = $connection->configureSchema(new Schema(), $driverConnection2, static fn () => false);
+        $schema = $connection->configureSchema(new Schema(), $driverConnection2, static fn (): bool => false);
         $this->assertFalse($schema->hasTable('messenger_messages'));
     }
 
@@ -944,7 +944,7 @@ class ConnectionTest extends TestCase
         }
 
         $connection = new Connection([], $driverConnection);
-        $schema = $connection->configureSchema($schema, $driverConnection, static fn () => true);
+        $schema = $connection->configureSchema($schema, $driverConnection, static fn (): bool => true);
         $table = $schema->getTable('messenger_messages');
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
     }
@@ -1105,7 +1105,7 @@ class ConnectionTest extends TestCase
         $driverConnection->method('executeQuery')->willReturn($result);
 
         $connection = new Connection(['table_name' => 'messenger_messages'], $driverConnection);
-        $schema = $connection->configureSchema(new Schema(), $driverConnection, static fn () => true);
+        $schema = $connection->configureSchema(new Schema(), $driverConnection, static fn (): bool => true);
 
         $expectedSuffix = '_seq';
         $sequences = $schema->getSequences();

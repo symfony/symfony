@@ -53,7 +53,7 @@ final class SessionHasFlashMessage extends Constraint
         $flashMessages = $flashbag->peek($this->messageType);
         $expectedMessages = $this->getExpectedMessages();
 
-        return array_any($flashMessages, static fn (mixed $message) => \in_array($message, $expectedMessages, true));
+        return array_any($flashMessages, static fn (mixed $message): bool => \in_array($message, $expectedMessages, true));
     }
 
     protected function failureDescription(mixed $other): string

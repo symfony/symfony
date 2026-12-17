@@ -281,7 +281,7 @@ class TimeType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $compound = static fn (Options $options) => 'single_text' !== $options['widget'];
+        $compound = static fn (Options $options): bool => 'single_text' !== $options['widget'];
 
         $placeholderDefault = static fn (Options $options) => $options['required'] ? null : '';
 

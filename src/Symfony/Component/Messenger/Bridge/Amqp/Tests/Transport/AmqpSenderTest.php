@@ -103,7 +103,7 @@ class AmqpSenderTest extends TestCase
         $serializer->expects($this->once())->method('encode')->with($envelope)->willReturnOnConsecutiveCalls($encoded);
 
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('publish')->with($encoded['body'], $encoded['headers'], 0, $this->callback(static fn (AmqpStamp $stamp) => 255 === $stamp->getAttributes()['priority']));
+        $connection->expects($this->once())->method('publish')->with($encoded['body'], $encoded['headers'], 0, $this->callback(static fn (AmqpStamp $stamp): bool => 255 === $stamp->getAttributes()['priority']));
 
         $sender = new AmqpSender($connection, $serializer);
         $sender->send($envelope);

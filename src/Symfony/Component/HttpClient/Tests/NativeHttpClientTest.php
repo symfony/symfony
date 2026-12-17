@@ -246,7 +246,7 @@ class NativeHttpClientTest extends HttpClientTestCase
     {
         $server = new Process([\PHP_BINARY, __DIR__.'/Fixtures/respond-and-close.php', (string) $delay], null, null, $reply);
         $server->start();
-        $server->waitUntil(static fn ($type) => Process::OUT === $type);
+        $server->waitUntil(static fn ($type): bool => Process::OUT === $type);
 
         return $server;
     }

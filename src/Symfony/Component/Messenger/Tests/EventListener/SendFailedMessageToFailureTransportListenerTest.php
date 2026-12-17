@@ -190,7 +190,7 @@ class SendFailedMessageToFailureTransportListenerTest extends TestCase
     {
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->once())->method('send')
-            ->with($this->callback(static fn (Envelope $envelope) => null === $envelope->last(SentToFailureTransportStamp::class)))
+            ->with($this->callback(static fn (Envelope $envelope): bool => null === $envelope->last(SentToFailureTransportStamp::class)))
             ->willReturnArgument(0);
         $chainedSender = $this->createMock(SenderInterface::class);
         $chainedSender->expects($this->never())->method('send');

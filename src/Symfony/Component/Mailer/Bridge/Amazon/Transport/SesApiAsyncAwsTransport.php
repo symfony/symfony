@@ -129,7 +129,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
         }
         if ($header = $email->getHeaders()->get('X-SES-LIST-MANAGEMENT-OPTIONS')) {
             if (preg_match('/^(contactListName=)*(?<ContactListName>[^;]+)(;\s?topicName=(?<TopicName>.+))?$/ix', $header->getBodyAsString(), $listManagementOptions)) {
-                $request['ListManagementOptions'] = array_filter($listManagementOptions, static fn ($e) => \in_array($e, ['ContactListName', 'TopicName'], true), \ARRAY_FILTER_USE_KEY);
+                $request['ListManagementOptions'] = array_filter($listManagementOptions, static fn ($e): bool => \in_array($e, ['ContactListName', 'TopicName'], true), \ARRAY_FILTER_USE_KEY);
             }
         }
         if ($email->getReturnPath()) {
@@ -164,7 +164,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
         $emailRecipientAddresses = array_diff(array_map($getAddress, $emailRecipients), array_map($getAddress, $email->getTo()));
 
-        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $emailRecipients, true) && !\in_array($address->getAddress(), $emailRecipientAddresses, true)));
+        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address): bool => !\in_array($address, $emailRecipients, true) && !\in_array($address->getAddress(), $emailRecipientAddresses, true)));
     }
 
     private function getCustomHeaders(Headers $headers): array

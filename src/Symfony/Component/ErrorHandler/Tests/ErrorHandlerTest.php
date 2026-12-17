@@ -79,7 +79,7 @@ class ErrorHandlerTest extends TestCase
 
     public function testRegisterWithoutReplaceLeavesForeignHandlersInPlace()
     {
-        $foreignHandler = static fn () => false;
+        $foreignHandler = static fn (): bool => false;
         set_error_handler($foreignHandler);
 
         try {
@@ -101,7 +101,7 @@ class ErrorHandlerTest extends TestCase
 
     public function testRegisterWithoutReplaceStillDecoratesTheExceptionHandler()
     {
-        $foreignErrorHandler = static fn () => false;
+        $foreignErrorHandler = static fn (): bool => false;
         $foreignExceptionHandler = static function (\Throwable $e) {};
         set_error_handler($foreignErrorHandler);
         set_exception_handler($foreignExceptionHandler);

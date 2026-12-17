@@ -85,7 +85,7 @@ final class InteropSerializer implements SerializerInterface, MessageTypeAwareSe
 
         // a negative retry count from the sender would make the message retryable again and again, without any delay
         $redeliveryStamps = $envelope->all(RedeliveryStamp::class);
-        if ($redeliveryStamps !== $retries = array_filter($redeliveryStamps, static fn (RedeliveryStamp $stamp) => 0 <= $stamp->getRetryCount())) {
+        if ($redeliveryStamps !== $retries = array_filter($redeliveryStamps, static fn (RedeliveryStamp $stamp): bool => 0 <= $stamp->getRetryCount())) {
             $envelope = $envelope->withoutAll(RedeliveryStamp::class)->with(...$retries);
         }
 

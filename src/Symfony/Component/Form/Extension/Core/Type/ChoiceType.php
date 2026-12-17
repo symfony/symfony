@@ -132,7 +132,7 @@ class ChoiceType extends AbstractType
 
                 // A map from submitted values to integers
                 // array_flip() accepts only strings and integers, so skip null entries
-                $valueMap = array_flip(array_filter($data, static fn ($v) => null !== $v));
+                $valueMap = array_flip(array_filter($data, static fn ($v): bool => null !== $v));
 
                 // Make a copy of the value map to determine whether any unknown
                 // values were submitted
@@ -265,9 +265,9 @@ class ChoiceType extends AbstractType
         // closure here that is optimized for the value of the form, to
         // avoid making the type check inside the closure.
         if ($options['multiple']) {
-            $view->vars['is_selected'] = static fn ($choice, array $values) => \in_array($choice, $values, true);
+            $view->vars['is_selected'] = static fn ($choice, array $values): bool => \in_array($choice, $values, true);
         } else {
-            $view->vars['is_selected'] = static fn ($choice, $value) => $choice === $value;
+            $view->vars['is_selected'] = static fn ($choice, $value): bool => $choice === $value;
         }
 
         // Check if the choices already contain the empty value

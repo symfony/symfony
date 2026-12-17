@@ -51,7 +51,7 @@ class AuthorizationCheckerTest extends TestCase
     {
         $this->tokenStorage->setToken(new class extends AbstractToken implements OfflineTokenInterface {});
 
-        $this->accessDecisionManager->expects($this->once())->method('decide')->with($this->callback(static fn ($token) => $token instanceof NullToken))->willReturn(false);
+        $this->accessDecisionManager->expects($this->once())->method('decide')->with($this->callback(static fn ($token): bool => $token instanceof NullToken))->willReturn(false);
 
         $this->assertFalse($this->authorizationChecker->isGranted('ROLE_FOO'));
     }
@@ -97,7 +97,7 @@ class AuthorizationCheckerTest extends TestCase
         $this->accessDecisionManager
             ->expects($this->once())
             ->method('decide')
-            ->with($this->callback(static fn (OfflineTokenInterface $token) => $token->getUser() === $user), ['ROLE_FOO'])
+            ->with($this->callback(static fn (OfflineTokenInterface $token): bool => $token->getUser() === $user), ['ROLE_FOO'])
             ->willReturn($decide);
 
         $this->assertSame($decide, $this->authorizationChecker->isGrantedForUser($user, 'ROLE_FOO'));
@@ -110,7 +110,7 @@ class AuthorizationCheckerTest extends TestCase
         $this->accessDecisionManager
             ->expects($this->once())
             ->method('decide')
-            ->with($this->callback(static fn (OfflineTokenInterface $token) => null === $token->getUser() && [] === $token->getRoleNames()), ['ROLE_FOO'])
+            ->with($this->callback(static fn (OfflineTokenInterface $token): bool => null === $token->getUser() && [] === $token->getRoleNames()), ['ROLE_FOO'])
             ->willReturn($decide);
 
         $this->assertSame($decide, $this->authorizationChecker->isGrantedForUser(null, 'ROLE_FOO'));

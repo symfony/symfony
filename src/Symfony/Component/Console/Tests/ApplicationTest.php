@@ -221,7 +221,7 @@ class ApplicationTest extends TestCase
         $fooCommand = new \FooCommand();
 
         $container = $this->createStub(ContainerInterface::class);
-        $container->method('has')->willReturnCallback(static fn (string $id) => \in_array($id, ['console.command.ids', 'my.command']));
+        $container->method('has')->willReturnCallback(static fn (string $id): bool => \in_array($id, ['console.command.ids', 'my.command']));
         $container->method('get')->willReturnCallback(static fn (string $id) => match ($id) {
             'console.command.ids' => ['my.command'],
             'my.command' => $fooCommand,
@@ -236,7 +236,7 @@ class ApplicationTest extends TestCase
         $fooCommand = new \FooCommand();
 
         $container = $this->createStub(ContainerInterface::class);
-        $container->method('has')->willReturnCallback(static fn (string $id) => \in_array($id, ['console.command.ids', 'console.lazy_command.ids', 'my.command']));
+        $container->method('has')->willReturnCallback(static fn (string $id): bool => \in_array($id, ['console.command.ids', 'console.lazy_command.ids', 'my.command']));
         $container->method('get')->willReturnCallback(static fn (string $id) => match ($id) {
             'console.command.ids' => ['my.command'],
             'console.lazy_command.ids' => ['my.command' => true],

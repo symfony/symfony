@@ -530,7 +530,7 @@ class OptionsResolverTest extends TestCase
         $this->expectExceptionMessage('Invalid type for deprecation message, expected string but got "bool", return an empty string to ignore.');
         $this->resolver
             ->setDefined('foo')
-            ->setDeprecated('foo', 'vendor/package', '1.1', static fn (Options $options, $value) => false)
+            ->setDeprecated('foo', 'vendor/package', '1.1', static fn (Options $options, $value): bool => false)
         ;
         $this->resolver->resolve(['foo' => null]);
     }
@@ -1237,9 +1237,9 @@ class OptionsResolverTest extends TestCase
         $this->expectException(InvalidOptionsException::class);
         $this->resolver->setDefault('foo', 42);
         $this->resolver->setAllowedValues('foo', [
-            static fn () => false,
-            static fn () => false,
-            static fn () => false,
+            static fn (): bool => false,
+            static fn (): bool => false,
+            static fn (): bool => false,
         ]);
 
         $this->resolver->resolve();
@@ -1249,9 +1249,9 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver->setDefault('foo', 'bar');
         $this->resolver->setAllowedValues('foo', [
-            static fn () => false,
-            static fn () => true,
-            static fn () => false,
+            static fn (): bool => false,
+            static fn (): bool => true,
+            static fn (): bool => false,
         ]);
 
         $this->assertEquals(['foo' => 'bar'], $this->resolver->resolve());
@@ -1339,8 +1339,8 @@ class OptionsResolverTest extends TestCase
     {
         $this->expectException(InvalidOptionsException::class);
         $this->resolver->setDefault('foo', 42);
-        $this->resolver->setAllowedValues('foo', static fn () => false);
-        $this->resolver->addAllowedValues('foo', static fn () => false);
+        $this->resolver->setAllowedValues('foo', static fn (): bool => false);
+        $this->resolver->addAllowedValues('foo', static fn (): bool => false);
 
         $this->resolver->resolve();
     }
@@ -1348,8 +1348,8 @@ class OptionsResolverTest extends TestCase
     public function testResolveSucceedsIfAnyAddedClosureReturnsTrue()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedValues('foo', static fn () => false);
-        $this->resolver->addAllowedValues('foo', static fn () => true);
+        $this->resolver->setAllowedValues('foo', static fn (): bool => false);
+        $this->resolver->addAllowedValues('foo', static fn (): bool => true);
 
         $this->assertEquals(['foo' => 'bar'], $this->resolver->resolve());
     }
@@ -1357,8 +1357,8 @@ class OptionsResolverTest extends TestCase
     public function testResolveSucceedsIfAnyAddedClosureReturnsTrue2()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedValues('foo', static fn () => true);
-        $this->resolver->addAllowedValues('foo', static fn () => false);
+        $this->resolver->setAllowedValues('foo', static fn (): bool => true);
+        $this->resolver->addAllowedValues('foo', static fn (): bool => false);
 
         $this->assertEquals(['foo' => 'bar'], $this->resolver->resolve());
     }
@@ -2382,7 +2382,7 @@ class OptionsResolverTest extends TestCase
             ->setRequired('expires')
             ->setInfo('expires', 'A future date time')
             ->setAllowedTypes('expires', \DateTimeImmutable::class)
-            ->setAllowedValues('expires', static fn ($value) => $value >= new \DateTimeImmutable('now'))
+            ->setAllowedValues('expires', static fn ($value): bool => $value >= new \DateTimeImmutable('now'))
         ;
 
         $this->resolver->resolve(['expires' => new \DateTimeImmutable('-1 hour')]);

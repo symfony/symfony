@@ -281,7 +281,7 @@ class StepNodeTest extends TestCase
     public function testSkipPropagatesToChildren()
     {
         $stepB = new StepFlowBuilder('stepB')
-            ->setSkip(static fn () => true)
+            ->setSkip(static fn (): bool => true)
             ->addStep('stepB1')
             ->addStep('stepB2');
         $roots = StepFlowNode::fromConfig(['stepB' => $stepB->getStepConfig()]);
@@ -294,7 +294,7 @@ class StepNodeTest extends TestCase
     public function testSkipPropagatesAcrossMultipleLevels()
     {
         $stepA = new StepFlowBuilder('stepA')
-            ->setSkip(static fn () => true)
+            ->setSkip(static fn (): bool => true)
             ->addStep(
                 new StepFlowBuilder('stepA1')
                     ->addStep('stepA11')
@@ -312,7 +312,7 @@ class StepNodeTest extends TestCase
         $stepA = new StepFlowBuilder('stepA')
             ->addStep(
                 new StepFlowBuilder('stepA1')
-                    ->setSkip(static fn () => true)
+                    ->setSkip(static fn (): bool => true)
                     ->addStep('stepA11')
             )
             ->addStep('stepA2');
@@ -330,11 +330,11 @@ class StepNodeTest extends TestCase
     public function testChildSkipCannotCancelSkippedParent()
     {
         $stepB = new StepFlowBuilder('stepB')
-            ->setSkip(static fn () => true)
-            ->addStep(new StepFlowBuilder('stepB1')->setSkip(static fn () => false))
+            ->setSkip(static fn (): bool => true)
+            ->addStep(new StepFlowBuilder('stepB1')->setSkip(static fn (): bool => false))
             ->addStep(
                 new StepFlowBuilder('stepB2')
-                    ->setSkip(static fn () => false)
+                    ->setSkip(static fn (): bool => false)
                     ->addStep('stepB21')
             );
         $roots = StepFlowNode::fromConfig(['stepB' => $stepB->getStepConfig()]);
@@ -350,7 +350,7 @@ class StepNodeTest extends TestCase
     {
         $stepA = new StepFlowBuilder('stepA')
             ->setGroup(true)
-            ->setSkip(static fn () => true)
+            ->setSkip(static fn (): bool => true)
             ->addStep('stepA1')
             ->addStep('stepA2');
 

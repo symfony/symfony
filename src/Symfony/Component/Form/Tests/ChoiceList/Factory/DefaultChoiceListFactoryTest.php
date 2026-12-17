@@ -208,7 +208,7 @@ class DefaultChoiceListFactoryTest extends TestCase
         $list = $this->factory->createListFromChoices(
             ['A' => $this->obj1, 'B' => $this->obj2, 'C' => $this->obj3, 'D' => $this->obj4, 'E' => null, 'F' => null],
             null,
-            static fn ($choice) => null !== $choice
+            static fn ($choice): bool => null !== $choice
         );
 
         $this->assertObjectListWithGeneratedValues($list);
@@ -224,7 +224,7 @@ class DefaultChoiceListFactoryTest extends TestCase
                 'Group 4' => [/* empty group should be filtered */],
             ],
             null,
-            static fn ($choice) => null !== $choice
+            static fn ($choice): bool => null !== $choice
         );
 
         $this->assertObjectListWithGeneratedValues($list);
@@ -240,7 +240,7 @@ class DefaultChoiceListFactoryTest extends TestCase
                 'Group 4' => [/* empty group should be filtered */],
             ]),
             null,
-            static fn ($choice) => null !== $choice
+            static fn ($choice): bool => null !== $choice
         );
 
         $this->assertObjectListWithGeneratedValues($list);
@@ -409,7 +409,7 @@ class DefaultChoiceListFactoryTest extends TestCase
 
         $view = $this->factory->createView(
             $this->list,
-            static fn ($object) => $obj2 === $object || $obj3 === $object
+            static fn ($object): bool => $obj2 === $object || $obj3 === $object
         );
 
         $this->assertFlatView($view);
@@ -419,7 +419,7 @@ class DefaultChoiceListFactoryTest extends TestCase
     {
         $view = $this->factory->createView(
             $this->list,
-            static fn ($object, $key) => 'B' === $key || 'C' === $key
+            static fn ($object, $key): bool => 'B' === $key || 'C' === $key
         );
 
         $this->assertFlatView($view);
@@ -429,7 +429,7 @@ class DefaultChoiceListFactoryTest extends TestCase
     {
         $view = $this->factory->createView(
             $this->list,
-            static fn ($object, $key, $value) => '1' === $value || '2' === $value
+            static fn ($object, $key, $value): bool => '1' === $value || '2' === $value
         );
 
         $this->assertFlatView($view);

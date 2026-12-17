@@ -50,7 +50,7 @@ final class WhenValidatorTest extends ConstraintValidatorTestCase
         $this->expectValidateValue(0, 'Foo', $constraints);
 
         $this->validate('Foo', new When(
-            expression: static fn () => true,
+            expression: static fn (): bool => true,
             constraints: $constraints,
         ));
     }
@@ -109,7 +109,7 @@ final class WhenValidatorTest extends ConstraintValidatorTestCase
         $this->expectValidateValue(0, 'Foo', [$otherwise]);
 
         $this->validate('Foo', new When(
-            expression: static fn () => false,
+            expression: static fn (): bool => false,
             constraints: $constraint,
             otherwise: $otherwise,
         ));

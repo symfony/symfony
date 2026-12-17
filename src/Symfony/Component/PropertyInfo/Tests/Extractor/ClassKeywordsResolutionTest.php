@@ -45,7 +45,7 @@ class ClassKeywordsResolutionTest extends TestCase
             }
         }
 
-        $mismatches = array_keys(array_filter($actual, static fn ($type, $key) => $type != $expected[$key], \ARRAY_FILTER_USE_BOTH));
+        $mismatches = array_keys(array_filter($actual, static fn ($type, $key): bool => $type != $expected[$key], \ARRAY_FILTER_USE_BOTH));
 
         $this->assertEquals($expected, $actual, "Unexpected types:\n".implode("\n", $mismatches));
     }

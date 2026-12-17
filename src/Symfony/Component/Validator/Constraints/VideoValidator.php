@@ -84,7 +84,7 @@ class VideoValidator extends FileValidator
         $formats = explode(',', strtolower($meta['format']['format_name'] ?? 'unknown'));
 
         // An attached picture, like a cover art, is a still image, not a video
-        $streams = array_values(array_filter($meta['streams'] ?? [], static fn (array $stream) => !($stream['disposition']['attached_pic'] ?? false)));
+        $streams = array_values(array_filter($meta['streams'] ?? [], static fn (array $stream): bool => !($stream['disposition']['attached_pic'] ?? false)));
 
         if (!$streams && ($meta['streams'] ?? false)) {
             $this->context->buildViolation($constraint->thumbnailNotAllowedMessage)

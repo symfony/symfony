@@ -122,7 +122,7 @@ class MessengerDataCollector extends DataCollector implements LateDataCollectorI
             return $this->data['messages'];
         }
 
-        return array_filter($this->data['messages'], static fn ($message) => $bus === $message['bus']);
+        return array_filter($this->data['messages'], static fn ($message): bool => $bus === $message['bus']);
     }
 
     public function getBuses(): array

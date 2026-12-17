@@ -257,7 +257,7 @@ class TranslationBundleTest extends TestCase
             '{app_version}' => '1.2.3',
             '{url}' => ['message' => 'url', 'parameters' => ['scheme' => 'https://'], 'domain' => 'global'],
         ]])->getDefinition('translator.default')->getMethodCalls();
-        $calls = array_values(array_filter($calls, static fn ($call) => 'addGlobalParameter' === $call[0]));
+        $calls = array_values(array_filter($calls, static fn ($call): bool => 'addGlobalParameter' === $call[0]));
 
         $this->assertSame(['addGlobalParameter', ['%%app_name%%', 'My application']], $calls[0]);
         $this->assertSame(['addGlobalParameter', ['{app_version}', '1.2.3']], $calls[1]);

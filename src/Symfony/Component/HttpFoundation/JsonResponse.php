@@ -160,7 +160,7 @@ class JsonResponse extends Response
     {
         // A JSON integer outside the PHP range would be silently converted to a float.
         if (preg_match_all(8 === \PHP_INT_SIZE ? '/\d{19,}/' : '/\d{10,}/', $this->data, $matches)
-            && array_filter($matches[0], static fn (string $digits) => \is_float(+$digits))
+            && array_filter($matches[0], static fn (string $digits): bool => \is_float(+$digits))
             && json_decode($this->data, true) !== json_decode($this->data, true, 512, \JSON_BIGINT_AS_STRING)
         ) {
             throw new \InvalidArgumentException('Cannot re-encode JSON containing integers outside the PHP integer range.');

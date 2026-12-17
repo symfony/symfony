@@ -282,7 +282,7 @@ class TextDescriptor extends Descriptor
             }
 
             foreach ($namespaces as $namespace) {
-                $namespace['commands'] = array_filter($namespace['commands'], static fn ($name) => isset($commands[$name]));
+                $namespace['commands'] = array_filter($namespace['commands'], static fn ($name): bool => isset($commands[$name]));
 
                 if (!$namespace['commands']) {
                     continue;

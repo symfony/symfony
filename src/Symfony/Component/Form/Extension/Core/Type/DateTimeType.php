@@ -266,7 +266,7 @@ class DateTimeType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $compound = static fn (Options $options) => 'single_text' !== $options['widget'];
+        $compound = static fn (Options $options): bool => 'single_text' !== $options['widget'];
 
         $resolver->setDefaults([
             'input' => 'datetime',

@@ -276,7 +276,7 @@ final class JsonSchemaDumper
         // an empty array does not satisfy a minimum number of elements, nor the required children of a list item
         $rejectsEmptyArray = $node instanceof PrototypedArrayNode
             ? $node->getMinNumberOfElements() > 0
-            : $this->inListItem && array_any($node->getChildren(), static fn (NodeInterface $child) => $child->isRequired());
+            : $this->inListItem && array_any($node->getChildren(), static fn (NodeInterface $child): bool => $child->isRequired());
 
         if (!$acceptsBooleans && !$rejectsEmptyArray) {
             $acceptsTrue = $acceptsFalse = false;
@@ -385,7 +385,7 @@ final class JsonSchemaDumper
     {
         return array_values(array_filter(
             $node->getChildren(),
-            static fn (NodeInterface $child) => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'),
+            static fn (NodeInterface $child): bool => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'),
         ));
     }
 

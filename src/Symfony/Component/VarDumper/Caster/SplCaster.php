@@ -154,7 +154,7 @@ class SplCaster
         $prefix = Caster::PREFIX_VIRTUAL;
 
         if (\PHP_VERSION_ID < 90000) {
-            set_error_handler(static fn () => true, \E_DEPRECATED);
+            set_error_handler(static fn (): bool => true, \E_DEPRECATED);
             try {
                 $a[$prefix.'csvControl'] = $c->getCsvControl();
             } catch (\Exception) {

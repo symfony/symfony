@@ -58,7 +58,7 @@ class FormFlowType extends AbstractFlowType
     {
         $view->vars['cursor'] = $cursor = $form->getCursor();
         $view->vars['steps'] = $this->buildStepsVars($form->getConfig()->getSteps(), $cursor, $form->getViewData());
-        $view->vars['visible_steps'] = array_filter($view->vars['steps'], static fn ($step) => !$step['is_skipped']);
+        $view->vars['visible_steps'] = array_filter($view->vars['steps'], static fn ($step): bool => !$step['is_skipped']);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

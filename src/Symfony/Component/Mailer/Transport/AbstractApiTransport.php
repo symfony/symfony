@@ -53,6 +53,6 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
         $ccAndBccAddresses = array_diff(array_map($getAddress, $ccAndBcc), array_map($getAddress, $email->getTo()));
 
-        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
+        return array_values(array_filter($envelope->getRecipients(), static fn (Address $address): bool => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
     }
 }

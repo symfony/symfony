@@ -221,7 +221,7 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => self::$dbFile], $this->getDbalConfig());
 
         $adapter = new DoctrineDbalAdapter($connection);
-        $schema = $adapter->configureSchema(new Schema(), $connection, static fn () => true);
+        $schema = $adapter->configureSchema(new Schema(), $connection, static fn (): bool => true);
         $this->assertTrue($schema->hasTable('cache_items'));
     }
 
@@ -234,7 +234,7 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         $otherConnection = $this->createConnection();
 
         $adapter = $this->createCachePool();
-        $schema = $adapter->configureSchema(new Schema(), $otherConnection, static fn () => false);
+        $schema = $adapter->configureSchema(new Schema(), $otherConnection, static fn (): bool => false);
         $this->assertFalse($schema->hasTable('cache_items'));
     }
 
@@ -253,7 +253,7 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         }
 
         $adapter = new DoctrineDbalAdapter($connection);
-        $schema = $adapter->configureSchema($schema, $connection, static fn () => true);
+        $schema = $adapter->configureSchema($schema, $connection, static fn (): bool => true);
         $table = $schema->getTable('cache_items');
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
     }
@@ -493,7 +493,7 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         yield 'deleteItem' => [static fn (DoctrineDbalAdapter $pool) => $pool->deleteItem('key')];
         yield 'clear' => [static fn (DoctrineDbalAdapter $pool) => $pool->clear()];
         yield 'clear prefix' => [static fn (DoctrineDbalAdapter $pool) => $pool->clear('prefix')];
-        yield 'prune' => [static fn (DoctrineDbalAdapter $pool) => $pool->prune()];
+        yield 'prune' => [static fn (DoctrineDbalAdapter $pool): bool => $pool->prune()];
     }
 
     #[RequiresPhp('>=8.5.0')]

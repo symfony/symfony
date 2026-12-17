@@ -112,10 +112,10 @@ class AddScheduleMessengerPass implements CompilerPassInterface
 
                 $commandTags = $serviceDefinition->getTag('console.command');
                 $method = $tagAttributes['method'] ?? '__invoke';
-                $commandTag = array_find($commandTags, static fn ($tag) => $method === ($tag['method'] ?? '__invoke'));
+                $commandTag = array_find($commandTags, static fn ($tag): bool => $method === ($tag['method'] ?? '__invoke'));
 
                 // with no method-level #[AsCommand], the class-level command applies to all tasks
-                if (null === $commandTag && !array_any($commandTags, static fn ($tag) => isset($tag['method']))) {
+                if (null === $commandTag && !array_any($commandTags, static fn ($tag): bool => isset($tag['method']))) {
                     $commandTag = $commandTags[0] ?? null;
                 }
 
@@ -127,7 +127,7 @@ class AddScheduleMessengerPass implements CompilerPassInterface
 
                     // method-level names are relative to the class-level one, as in AddConsoleCommandPass
                     if ('__invoke' !== $commandMethod = $commandTag['method'] ?? '__invoke') {
-                        $prefix = array_find($commandTags, static fn ($tag) => '__invoke' === ($tag['method'] ?? '__invoke'))['command'] ?? $attribute?->name ?? '';
+                        $prefix = array_find($commandTags, static fn ($tag): bool => '__invoke' === ($tag['method'] ?? '__invoke'))['command'] ?? $attribute?->name ?? '';
                         $prefix = explode('|', ltrim($prefix, '|'))[0];
                         $attribute = $r->hasMethod($commandMethod) ? ($r->getMethod($commandMethod)->getAttributes(AsCommand::class)[0] ?? null)?->newInstance() : null;
                     }
@@ -183,7 +183,7 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                         '$expression' => $tagAttributes['expression'] ?? throw new InvalidArgumentException(\sprintf('Tag "scheduler.task" is missing attribute "expression" on service "%s".', $serviceId)),
                         '$timezone' => $tagAttributes['timezone'] ?? null,
                     ],
-                }, static fn ($value) => null !== $value);
+                }, static fn ($value): bool => null !== $value);
 
                 $tasksPerSchedule[$scheduleName][] = $taskDefinition = (new Definition(RecurringMessage::class))
                     ->setFactory([RecurringMessage::class, $tagAttributes['trigger']])

@@ -127,7 +127,7 @@ class RecorderHttpClientTest extends TestCase
         $this->assertStringNotContainsString('abc123', $entry['request']['url']);
         $this->assertStringContainsString('foo=bar', $entry['request']['url']);
 
-        $authHeader = current(array_filter($entry['request']['headers'], static fn ($h) => 'authorization' === $h['name']));
+        $authHeader = current(array_filter($entry['request']['headers'], static fn ($h): bool => 'authorization' === $h['name']));
         $this->assertNotFalse($authHeader);
         $this->assertStringNotContainsString('super-secret-token', $authHeader['value']);
 

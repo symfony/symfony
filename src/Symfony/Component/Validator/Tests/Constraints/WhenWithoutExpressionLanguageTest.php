@@ -38,7 +38,7 @@ final class WhenWithoutExpressionLanguageTest extends TestCase
     public function testClosureDoesNotRequireExpressionLanguage()
     {
         $when = new When(
-            expression: static fn () => true,
+            expression: static fn (): bool => true,
             constraints: [new NotNull()],
         );
 

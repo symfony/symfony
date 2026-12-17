@@ -1043,7 +1043,7 @@ class OptionsResolver implements Options
                 $fmtActualValue = $this->formatValue($value);
                 $fmtAllowedTypes = implode('" or "', $this->allowedTypes[$option]);
                 $fmtProvidedTypes = implode('|', array_keys($invalidTypes));
-                $allowedContainsArrayType = array_filter($this->allowedTypes[$option], static fn ($item) => str_ends_with($item, '[]'));
+                $allowedContainsArrayType = array_filter($this->allowedTypes[$option], static fn ($item): bool => str_ends_with($item, '[]'));
 
                 if (\is_array($value) && $allowedContainsArrayType) {
                     throw new InvalidOptionsException(\sprintf('The option "%s" with value ', $this->formatOptions([$option])).$fmtActualValue.\sprintf(' is expected to be of type "%s", but one of the elements is of type "%s".', $fmtAllowedTypes, $fmtProvidedTypes));

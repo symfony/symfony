@@ -94,7 +94,7 @@ class BatchHandlerTest extends TestCase
     {
         $handler = new BatchHandlerTestHandler(null, null, 0, 1);
         $first = new Acknowledger('handler', static function () {});
-        $second = new Acknowledger('handler', static function () {}, null, static fn () => false);
+        $second = new Acknowledger('handler', static function () {}, null, static fn (): bool => false);
 
         $this->assertSame(0, $handler(new \stdClass(), $first));
         $this->assertSame(0, $handler(new \stdClass(), $second));

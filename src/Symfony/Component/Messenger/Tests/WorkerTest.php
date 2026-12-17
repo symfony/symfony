@@ -165,7 +165,7 @@ class WorkerTest extends TestCase
         $bus->expects($this->once())
             ->method('dispatch')
             ->with($this->callback(
-                static fn (Envelope $e) => 1 === \count($e->all(BusNameStamp::class))
+                static fn (Envelope $e): bool => 1 === \count($e->all(BusNameStamp::class))
                     && 'forced.bus' === $e->last(BusNameStamp::class)->getBusName()
             ))
             ->willReturnArgument(0);
@@ -1166,7 +1166,7 @@ class WorkerTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')
-            ->with('Closing the transport "{transport}" failed: {error}', $this->callback(static fn (array $context) => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
+            ->with('Closing the transport "{transport}" failed: {error}', $this->callback(static fn (array $context): bool => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
@@ -1588,7 +1588,7 @@ class WorkerTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')
-            ->with('Releasing the messages of the transport "{transport}" failed: {error}', $this->callback(static fn (array $context) => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
+            ->with('Releasing the messages of the transport "{transport}" failed: {error}', $this->callback(static fn (array $context): bool => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
@@ -2470,7 +2470,7 @@ class WorkerTest extends TestCase
 
         $this->assertSame($expectedMessages, $handler->processedMessages);
         $this->assertSame(10, $receiver->getAcknowledgeCount());
-        $flushes = array_filter($bus->getDispatchedMessages(), static fn (array $dispatch) => array_filter($dispatch['stamps'], static fn (StampInterface $stamp) => $stamp instanceof FlushBatchHandlersStamp));
+        $flushes = array_filter($bus->getDispatchedMessages(), static fn (array $dispatch) => array_filter($dispatch['stamps'], static fn (StampInterface $stamp): bool => $stamp instanceof FlushBatchHandlersStamp));
         $this->assertCount(11, $bus->getDispatchedMessages());
         $this->assertSame([10], array_keys($flushes));
     }

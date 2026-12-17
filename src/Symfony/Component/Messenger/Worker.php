@@ -524,7 +524,7 @@ class Worker
                     if ($e instanceof HandlerFailedException) {
                         // a retry must run the batch handlers whose flush failed
                         $failed = $e->getWrappedExceptions();
-                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !isset($failed[$stamp->getHandlerName()])));
+                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp): bool => !isset($failed[$stamp->getHandlerName()])));
                         $e = new HandlerFailedException($envelope, $failed);
                     }
 

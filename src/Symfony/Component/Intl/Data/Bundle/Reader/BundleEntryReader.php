@@ -81,7 +81,7 @@ class BundleEntryReader implements BundleEntryReaderInterface
      */
     public function setLocaleParents(array $localeParents): void
     {
-        $this->localeParents = array_filter($localeParents, static fn ($parent) => 'root' !== $parent);
+        $this->localeParents = array_filter($localeParents, static fn ($parent): bool => 'root' !== $parent);
     }
 
     public function read(string $path, string $locale): mixed

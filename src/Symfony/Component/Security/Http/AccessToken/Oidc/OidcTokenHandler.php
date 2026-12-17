@@ -333,7 +333,7 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
         $headerCheckers = [new Checker\AlgorithmChecker($this->signatureAlgorithm->list())];
         $mandatoryHeaders = [];
         if ($this->enforceAtJwtType) {
-            $headerCheckers[] = new Checker\CallableChecker('typ', static fn ($value) => \is_string($value) && \in_array(strtolower($value), self::AT_JWT_TYPES, true));
+            $headerCheckers[] = new Checker\CallableChecker('typ', static fn ($value): bool => \is_string($value) && \in_array(strtolower($value), self::AT_JWT_TYPES, true));
             $mandatoryHeaders[] = 'typ';
         }
 
@@ -354,7 +354,7 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
             new Checker\IssuedAtChecker(clock: $clock, allowedTimeDrift: $this->allowedTimeDrift),
             new Checker\NotBeforeChecker(clock: $clock, allowedTimeDrift: $this->allowedTimeDrift),
             new Checker\ExpirationTimeChecker(clock: $clock, allowedTimeDrift: $this->allowedTimeDrift),
-            new Checker\CallableChecker('aud', fn ($value) => $this->matchesAudience($value)),
+            new Checker\CallableChecker('aud', fn ($value): bool => $this->matchesAudience($value)),
             new Checker\IssuerChecker($issuers),
         ];
         $claimCheckerManager = new ClaimCheckerManager($checkers);
@@ -389,8 +389,8 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
         $jweHeaderChecker = new Checker\HeaderCheckerManager(
             [
                 new Checker\AlgorithmChecker($this->decryptionAlgorithms->list()),
-                new Checker\CallableChecker('enc', fn ($value) => \in_array($value, $this->decryptionAlgorithms->list())),
-                new Checker\CallableChecker('cty', static fn ($value) => 'JWT' === $value),
+                new Checker\CallableChecker('enc', fn ($value): bool => \in_array($value, $this->decryptionAlgorithms->list())),
+                new Checker\CallableChecker('cty', static fn ($value): bool => 'JWT' === $value),
                 new Checker\IssuedAtChecker(clock: $clock, allowedTimeDrift: $this->allowedTimeDrift, protectedHeaderOnly: true),
                 new Checker\NotBeforeChecker(clock: $clock, allowedTimeDrift: $this->allowedTimeDrift, protectedHeaderOnly: true),
                 new Checker\ExpirationTimeChecker(clock: $clock, allowedTimeDrift: $this->allowedTimeDrift, protectedHeaderOnly: true),

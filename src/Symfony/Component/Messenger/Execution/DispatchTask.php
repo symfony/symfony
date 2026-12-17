@@ -206,7 +206,7 @@ final class DispatchTask implements Task
                     if ($e instanceof HandlerFailedException) {
                         // a retry must run the batch handlers whose flush failed
                         $failed = $e->getWrappedExceptions();
-                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !isset($failed[$stamp->getHandlerName()])));
+                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp): bool => !isset($failed[$stamp->getHandlerName()])));
                     }
 
                     if ($ackStamp) {
@@ -333,7 +333,7 @@ final class DispatchTask implements Task
         }
 
         $pending = array_map(static fn (NoAutoAckStamp $stamp) => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class));
-        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !\in_array($stamp->getHandlerName(), $pending, true));
+        $stamps = array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp): bool => !\in_array($stamp->getHandlerName(), $pending, true));
 
         foreach ($acks as [$ackEnvelope, $ackError]) {
             if (null === $ackError) {

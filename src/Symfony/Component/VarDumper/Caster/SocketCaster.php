@@ -52,7 +52,7 @@ final class SocketCaster
 
         if (!$errors) {
             $errors = get_defined_constants(true)['sockets'] ?? [];
-            $errors = array_flip(array_filter($errors, static fn ($k) => str_starts_with($k, 'SOCKET_E'), \ARRAY_FILTER_USE_KEY));
+            $errors = array_flip(array_filter($errors, static fn ($k): bool => str_starts_with($k, 'SOCKET_E'), \ARRAY_FILTER_USE_KEY));
         }
 
         $a[Caster::PREFIX_VIRTUAL.'last_error'] = new ConstStub($errors[$lastError], socket_strerror($lastError));

@@ -61,7 +61,7 @@ class DoctrineDbalOpenTransactionLoggerMiddleware extends AbstractDoctrineDbalMi
         } finally {
             $connectionsWithUnclosedTransactions = array_filter(
                 $connections,
-                static fn (Connection $connection, string $name) => $connection->getTransactionNestingLevel() > $initialTransactionLevels[$name],
+                static fn (Connection $connection, string $name): bool => $connection->getTransactionNestingLevel() > $initialTransactionLevels[$name],
                 \ARRAY_FILTER_USE_BOTH,
             );
             if ($connectionsWithUnclosedTransactions) {

@@ -683,8 +683,8 @@ class CacheAttributeListenerTest extends TestCase
         ];
 
         yield 'closure' => [
-            static fn (array $arguments, Request $request, ?object $controller) => $arguments['test']->getDate() <= new \DateTimeImmutable(),
-            static fn (array $arguments, Request $request, ?object $controller) => $arguments['test']->getDate() > new \DateTimeImmutable(),
+            static fn (array $arguments, Request $request, ?object $controller): bool => $arguments['test']->getDate() <= new \DateTimeImmutable(),
+            static fn (array $arguments, Request $request, ?object $controller): bool => $arguments['test']->getDate() > new \DateTimeImmutable(),
             true,
             true,
             false,
@@ -693,7 +693,7 @@ class CacheAttributeListenerTest extends TestCase
 
         yield 'closure accessing controller' => [
             static fn (array $arguments, Request $request, ?object $controller) => $controller->cache,
-            static fn (array $arguments, Request $request, ?object $controller) => !$controller->cache,
+            static fn (array $arguments, Request $request, ?object $controller): bool => !$controller->cache,
             true,
             true,
             false,

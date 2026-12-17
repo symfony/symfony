@@ -157,7 +157,7 @@ class BodyRendererTest extends TestCase
         $this->assertStringStartsWith('cid:', $html);
         $cid = substr($html, 4);
 
-        $inlineParts = array_filter($email->getAttachments(), static fn (DataPart $part) => $part->hasContentId());
+        $inlineParts = array_filter($email->getAttachments(), static fn (DataPart $part): bool => $part->hasContentId());
         $this->assertCount(1, $inlineParts);
 
         $inlinePart = reset($inlineParts);

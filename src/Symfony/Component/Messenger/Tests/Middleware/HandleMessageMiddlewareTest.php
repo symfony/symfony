@@ -990,7 +990,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         // the second message fills the batch: both pending batch outcomes are dispatched
         $middleware->handle(new Envelope(new DummyMessage('Bob'), [new AckStamp($ack)]), new StackMiddleware());
 
-        $outcomes = array_values(array_filter($dispatcher->events, static fn ($event) => $event instanceof HandlerSuccessEvent && $batchDescriptor === $event->handlerDescriptor));
+        $outcomes = array_values(array_filter($dispatcher->events, static fn ($event): bool => $event instanceof HandlerSuccessEvent && $batchDescriptor === $event->handlerDescriptor));
         $this->assertCount(2, $outcomes);
     }
 

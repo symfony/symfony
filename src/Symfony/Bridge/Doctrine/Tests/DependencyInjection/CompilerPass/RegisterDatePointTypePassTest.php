@@ -50,7 +50,7 @@ class RegisterDatePointTypePassTest extends TestCase
 
         (new RegisterDatePointTypePass())->process($container);
 
-        $calls = array_filter($definition->getMethodCalls(), static fn (array $call) => 'setTypedFieldMapper' === $call[0]);
+        $calls = array_filter($definition->getMethodCalls(), static fn (array $call): bool => 'setTypedFieldMapper' === $call[0]);
         $this->assertCount(1, $calls);
         $mapperDef = array_values($calls)[0][1][0];
         $this->assertSame(DefaultTypedFieldMapper::class, $mapperDef->getClass());
@@ -69,7 +69,7 @@ class RegisterDatePointTypePassTest extends TestCase
 
         (new RegisterDatePointTypePass())->process($container);
 
-        $calls = array_filter($definition->getMethodCalls(), static fn (array $call) => 'setTypedFieldMapper' === $call[0]);
+        $calls = array_filter($definition->getMethodCalls(), static fn (array $call): bool => 'setTypedFieldMapper' === $call[0]);
         $this->assertCount(1, $calls);
         $chainDef = array_values($calls)[0][1][0];
         $this->assertSame(ChainTypedFieldMapper::class, $chainDef->getClass());
@@ -89,7 +89,7 @@ class RegisterDatePointTypePassTest extends TestCase
         (new RegisterDatePointTypePass())->process($container);
 
         foreach ([$default, $other] as $definition) {
-            $calls = array_filter($definition->getMethodCalls(), static fn (array $call) => 'setTypedFieldMapper' === $call[0]);
+            $calls = array_filter($definition->getMethodCalls(), static fn (array $call): bool => 'setTypedFieldMapper' === $call[0]);
             $this->assertCount(1, $calls);
         }
         $this->assertSame([], $unrelated->getMethodCalls());

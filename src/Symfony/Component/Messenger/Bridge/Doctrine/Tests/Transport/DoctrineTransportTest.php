@@ -96,7 +96,7 @@ class DoctrineTransportTest extends TestCase
         $schema = new Schema();
         $dbalConnection = $this->createStub(DbalConnection::class);
 
-        $isSameDatabaseChecker = static fn () => true;
+        $isSameDatabaseChecker = static fn (): bool => true;
         $connection->expects($this->once())
             ->method('configureSchema')
             ->with($schema, $dbalConnection, $isSameDatabaseChecker);

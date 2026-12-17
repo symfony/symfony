@@ -125,7 +125,7 @@ class DoctrineOutboxIntegrationTest extends TestCase
     {
         (new BatchDispatcher($this->bus))->dispatch([new DummyMessage('a'), new DummyMessage('b'), new DummyMessage('c')]);
 
-        $this->assertCount(1, array_filter($this->statements, static fn (string $sql) => str_starts_with($sql, 'INSERT')));
+        $this->assertCount(1, array_filter($this->statements, static fn (string $sql): bool => str_starts_with($sql, 'INSERT')));
         $this->assertSame(3, $this->countStoredMessages());
         $this->assertSame(['orders', 'orders', 'orders'], array_map(static fn (Envelope $envelope) => $envelope->last(OutboxStamp::class)?->getTransportName(), iterator_to_array($this->outbox->all(), false)));
         $this->assertSame([], $this->target->getSent());

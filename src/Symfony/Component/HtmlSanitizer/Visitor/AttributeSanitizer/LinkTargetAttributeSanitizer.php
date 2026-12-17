@@ -42,7 +42,7 @@ final class LinkTargetAttributeSanitizer implements AttributeSanitizerInterface
         }
 
         $linkTypes = preg_split('/[ \t\n\f\r]+/', $value, -1, \PREG_SPLIT_NO_EMPTY);
-        $kept = array_filter($linkTypes, static fn (string $linkType) => 'opener' !== StringSanitizer::htmlLower($linkType));
+        $kept = array_filter($linkTypes, static fn (string $linkType): bool => 'opener' !== StringSanitizer::htmlLower($linkType));
 
         if (\count($kept) === \count($linkTypes)) {
             return $value;

@@ -154,7 +154,7 @@ class SignatureHasher
         $hmac = substr($hash, 0, 44);
         $payload = substr($hash, 44).':'.$expires.':'.$userIdentifier.self::squashParameters($parameters);
 
-        return array_any($this->secrets, fn ($secret) => hash_equals($this->generateHash($secret, $payload), $hmac));
+        return array_any($this->secrets, fn ($secret): bool => hash_equals($this->generateHash($secret, $payload), $hmac));
     }
 
     /**

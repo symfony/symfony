@@ -808,7 +808,7 @@ class JsonSchemaShortcutConfiguration implements ConfigurationInterface
                 ->scalarNode('name')->isRequired()->end()
                 ->arrayNode('dbal')
                     ->beforeNormalization()
-                        ->ifTrue(static fn ($v) => \is_array($v) && !isset($v['connections']))
+                        ->ifTrue(static fn ($v): bool => \is_array($v) && !isset($v['connections']))
                         ->then(static fn ($v) => ['connections' => ['default' => $v]])
                     ->end()
                     ->children()

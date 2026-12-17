@@ -70,7 +70,7 @@ class HelpCommand extends Command
             $application = $this->getApplication();
             $name = $input->getArgument('command_name');
             // only the commands below the path are resolved, unlike getNamespaces() which resolves them all
-            $isNamespace = static fn (string $path) => (bool) array_filter($application->all($path), static fn (Command $command) => !$command->isHidden());
+            $isNamespace = static fn (string $path): bool => (bool) array_filter($application->all($path), static fn (Command $command): bool => !$command->isHidden());
 
             if ($input instanceof ArgvInput || $input instanceof ArrayInput) {
                 // a spaced path names a command in a tree: "help docker compose"

@@ -107,7 +107,7 @@ final class CallResolver extends NodeVisitorAbstract
                 continue;
             }
 
-            $methodNode = $this->finder->findFirst(($this->parse)($file), static fn (Node $child) => $child instanceof Node\Stmt\ClassMethod
+            $methodNode = $this->finder->findFirst(($this->parse)($file), static fn (Node $child): bool => $child instanceof Node\Stmt\ClassMethod
                 && $child->getEndLine() === $method->getEndLine()
                 && $child->name->toLowerString() === strtolower($method->name)
             );

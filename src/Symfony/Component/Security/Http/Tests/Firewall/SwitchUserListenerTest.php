@@ -147,7 +147,7 @@ class SwitchUserListenerTest extends TestCase
             ->expects($this->once())
             ->method('dispatch')
             ->with(
-                $this->callback(static fn (SwitchUserEvent $event) => $event->getTargetUser() === $refreshedUser),
+                $this->callback(static fn (SwitchUserEvent $event): bool => $event->getTargetUser() === $refreshedUser),
                 SecurityEvents::SWITCH_USER
             )
         ;
@@ -206,12 +206,12 @@ class SwitchUserListenerTest extends TestCase
 
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager->expects($this->once())
-            ->method('decide')->with($token, ['ROLE_ALLOWED_TO_SWITCH'], $this->callback(static fn ($user) => 'kuba' === $user->getUserIdentifier()))
+            ->method('decide')->with($token, ['ROLE_ALLOWED_TO_SWITCH'], $this->callback(static fn ($user): bool => 'kuba' === $user->getUserIdentifier()))
             ->willReturn(true);
 
         $userChecker = $this->createMock(UserCheckerInterface::class);
         $userChecker->expects($this->once())
-            ->method('checkPostAuth')->with($this->callback(static fn ($user) => 'kuba' === $user->getUserIdentifier()));
+            ->method('checkPostAuth')->with($this->callback(static fn ($user): bool => 'kuba' === $user->getUserIdentifier()));
 
         $listener = new SwitchUserListener($this->tokenStorage, $this->userProvider, $userChecker, 'provider123', $accessDecisionManager);
         $this->assertTrue($listener->supports($this->event->getRequest()));
@@ -232,7 +232,7 @@ class SwitchUserListenerTest extends TestCase
 
         $this->request->query->set('_switch_user', 'kuba');
 
-        $targetsUser = $this->callback(static fn ($user) => 'kuba' === $user->getUserIdentifier());
+        $targetsUser = $this->callback(static fn ($user): bool => 'kuba' === $user->getUserIdentifier());
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager->expects($this->once())
             ->method('decide')->with(self::callback(static function (TokenInterface $token) use ($originalToken, $tokenStorage) {
@@ -294,7 +294,7 @@ class SwitchUserListenerTest extends TestCase
             'section' => 2,
         ]);
 
-        $targetsUser = $this->callback(static fn ($user) => 'kuba' === $user->getUserIdentifier());
+        $targetsUser = $this->callback(static fn ($user): bool => 'kuba' === $user->getUserIdentifier());
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager->expects($this->once())
             ->method('decide')->with($token, ['ROLE_ALLOWED_TO_SWITCH'], $targetsUser)
@@ -325,7 +325,7 @@ class SwitchUserListenerTest extends TestCase
 
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager->expects($this->once())
-            ->method('decide')->with($token, ['ROLE_ALLOWED_TO_SWITCH'], $this->callback(static fn ($user) => 'kuba' === $user->getUserIdentifier()))
+            ->method('decide')->with($token, ['ROLE_ALLOWED_TO_SWITCH'], $this->callback(static fn ($user): bool => 'kuba' === $user->getUserIdentifier()))
             ->willReturn(true);
 
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
@@ -370,7 +370,7 @@ class SwitchUserListenerTest extends TestCase
         $this->tokenStorage->setToken($token);
         $this->request->query->set('_switch_user', 'kuba');
 
-        $targetsUser = $this->callback(static fn ($user) => 'kuba' === $user->getUserIdentifier());
+        $targetsUser = $this->callback(static fn ($user): bool => 'kuba' === $user->getUserIdentifier());
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager->expects($this->once())
             ->method('decide')->with($token, ['ROLE_ALLOWED_TO_SWITCH'], $targetsUser)
@@ -407,7 +407,7 @@ class SwitchUserListenerTest extends TestCase
             ->expects($this->once())
             ->method('dispatch')
             ->with(
-                $this->callback(static fn (SwitchUserEvent $event) => $event->getToken()->getUser() === $refreshedOriginalUser),
+                $this->callback(static fn (SwitchUserEvent $event): bool => $event->getToken()->getUser() === $refreshedOriginalUser),
                 SecurityEvents::SWITCH_USER
             )
         ;

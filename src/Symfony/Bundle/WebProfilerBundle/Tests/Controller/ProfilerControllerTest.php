@@ -545,7 +545,7 @@ class ProfilerControllerTest extends WebTestCase
         $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
         $urlGenerator->expects($this->once())
             ->method('generate')
-            ->with('_profiler_search_results', $this->callback(static fn (array $parameters) => 'GET,POST' === $parameters['method']))
+            ->with('_profiler_search_results', $this->callback(static fn (array $parameters): bool => 'GET,POST' === $parameters['method']))
             ->willReturn('/_profiler/empty/search/results');
 
         $controller = new ProfilerController($urlGenerator, $profiler, new Environment(new ArrayLoader()), []);
@@ -573,7 +573,7 @@ class ProfilerControllerTest extends WebTestCase
         $twig = $this->createMock(Environment::class);
         $twig->expects($this->once())
             ->method('render')
-            ->with($this->stringEndsWith('results.html.twig'), $this->callback(static fn (array $variables) => 'GET,POST' === $variables['method']))
+            ->with($this->stringEndsWith('results.html.twig'), $this->callback(static fn (array $variables): bool => 'GET,POST' === $variables['method']))
             ->willReturn('');
 
         $controller = $this->createController($profiler, $twig, false);
@@ -607,7 +607,7 @@ class ProfilerControllerTest extends WebTestCase
         $twig = $this->createMock(Environment::class);
         $twig->expects($this->once())
             ->method('render')
-            ->with($this->stringEndsWith('search.html.twig'), $this->callback(static fn (array $variables) => $expected === $variables['method']))
+            ->with($this->stringEndsWith('search.html.twig'), $this->callback(static fn (array $variables): bool => $expected === $variables['method']))
             ->willReturn('');
 
         $controller = $this->createController($this->createStub(Profiler::class), $twig, false);

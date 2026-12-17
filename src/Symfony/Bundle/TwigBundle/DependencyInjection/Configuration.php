@@ -53,7 +53,7 @@ class Configuration implements ConfigurationInterface
                     ->prototype('scalar')->defaultValue('form_div_layout.html.twig')->end()
                     ->example(['@My/form.html.twig'])
                     ->validate()
-                        ->ifTrue(static fn ($v) => !\in_array('form_div_layout.html.twig', $v, true))
+                        ->ifTrue(static fn ($v): bool => !\in_array('form_div_layout.html.twig', $v, true))
                         ->then(static fn ($v) => array_merge(['form_div_layout.html.twig'], $v))
                     ->end()
                 ->end()
@@ -72,7 +72,7 @@ class Configuration implements ConfigurationInterface
                     ->prototype('array')
                         ->normalizeKeys(false)
                         ->beforeNormalization()
-                            ->ifTrue(static fn ($v) => \is_string($v) && str_starts_with($v, '@'))
+                            ->ifTrue(static fn ($v): bool => \is_string($v) && str_starts_with($v, '@'))
                             ->then(static function ($v) {
                                 if (str_starts_with($v, '@@')) {
                                     return substr($v, 1);

@@ -2387,7 +2387,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'choices' => $this->choices,
-            'choice_filter' => static fn ($choice) => \in_array($choice, range('a', 'c'), true),
+            'choice_filter' => static fn ($choice): bool => \in_array($choice, range('a', 'c'), true),
         ]);
 
         $this->assertEquals([
@@ -2401,7 +2401,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'choices' => $this->groupedChoices,
-            'choice_filter' => static fn ($choice) => \in_array($choice, range('a', 'c'), true),
+            'choice_filter' => static fn ($choice): bool => \in_array($choice, range('a', 'c'), true),
         ]);
 
         $this->assertEquals(['Symfony' => new ChoiceGroupView('Symfony', [
@@ -2415,7 +2415,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'choice_loader' => new CallbackChoiceLoader(fn () => $this->choices),
-            'choice_filter' => static fn ($choice) => \in_array($choice, range('a', 'c'), true),
+            'choice_filter' => static fn ($choice): bool => \in_array($choice, range('a', 'c'), true),
         ]);
 
         $this->assertEquals([

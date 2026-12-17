@@ -123,7 +123,7 @@ class AutowirePass extends AbstractRecursivePass
                 if ($attribute === $v = $this->processValue($attribute)) {
                     continue;
                 }
-                if ($v instanceof ServiceClosureArgument && ($r = $v->getValues()[0]) instanceof Reference && $target = array_values(array_filter($value->getAttributes(), static fn ($a) => $a instanceof Target))) {
+                if ($v instanceof ServiceClosureArgument && ($r = $v->getValues()[0]) instanceof Reference && $target = array_values(array_filter($value->getAttributes(), static fn ($a): bool => $a instanceof Target))) {
                     return new ServiceClosureArgument($this->getAutowiredReference(new TypedReference($r, $r, $r->getInvalidBehavior(), $value->getName(), $target), true) ?? $r);
                 }
                 if (!$attribute instanceof Autowire || !$v instanceof Reference) {
@@ -488,7 +488,7 @@ class AutowirePass extends AbstractRecursivePass
             $type = implode($glue, $types);
         }
 
-        $name = $target = (array_filter($reference->getAttributes(), static fn ($a) => $a instanceof Target)[0] ?? null)?->name;
+        $name = $target = (array_filter($reference->getAttributes(), static fn ($a): bool => $a instanceof Target)[0] ?? null)?->name;
 
         if (null !== $name ??= $reference->getName()) {
             if (null !== ($alias = $this->getCombinedAlias($type, $name, $target)) && $this->canDefinitionBeAutowired($alias)) {
@@ -646,7 +646,7 @@ class AutowirePass extends AbstractRecursivePass
         } else {
             $alternatives = $this->createTypeAlternatives($this->container, $reference);
 
-            if (null !== $target = (array_filter($reference->getAttributes(), static fn ($a) => $a instanceof Target)[0] ?? null)) {
+            if (null !== $target = (array_filter($reference->getAttributes(), static fn ($a): bool => $a instanceof Target)[0] ?? null)) {
                 $target = null !== $target->name ? "('{$target->name}')" : '';
                 $message = \sprintf('has "#[Target%s]" but no such target exists.%s', $target, $alternatives);
             } else {

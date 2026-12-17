@@ -3131,7 +3131,7 @@ final class ObjectMapperTest extends TestCase
         });
 
         $locator = $this->createStub(ContainerInterface::class);
-        $locator->method('has')->willReturnCallback(static fn ($id) => $id === $rule::class);
+        $locator->method('has')->willReturnCallback(static fn ($id): bool => $id === $rule::class);
         $locator->method('get')->willReturnCallback(static fn ($id) => $id === $rule::class ? $rule : null);
 
         (new ObjectMapper($factory, null, null, $locator))->map($source, $target);

@@ -36,7 +36,7 @@ final class JiraOptions implements MessageOptionsInterface
             'update' => $this->update,
         ];
 
-        return array_filter($options, static fn ($value) => (bool) $value);
+        return array_filter($options, static fn ($value): bool => (bool) $value);
     }
 
     public function getRecipientId(): ?string

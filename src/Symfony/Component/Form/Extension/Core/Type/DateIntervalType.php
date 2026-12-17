@@ -175,7 +175,7 @@ class DateIntervalType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $compound = static fn (Options $options) => 'single_text' !== $options['widget'];
+        $compound = static fn (Options $options): bool => 'single_text' !== $options['widget'];
         $emptyData = static fn (Options $options) => 'single_text' === $options['widget'] ? '' : [];
 
         $placeholderDefault = static fn (Options $options) => $options['required'] ? null : '';
@@ -199,7 +199,7 @@ class DateIntervalType extends AbstractType
             'minutes' => null,
             'seconds' => null,
             'invert' => 'Negative interval',
-        ], array_filter($labels, static fn ($label) => null !== $label));
+        ], array_filter($labels, static fn ($label): bool => null !== $label));
 
         $resolver->setDefaults([
             'with_years' => true,

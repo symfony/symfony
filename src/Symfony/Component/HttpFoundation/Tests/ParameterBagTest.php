@@ -487,7 +487,7 @@ class ParameterBagTest extends TestCase
         yield 'nested false boolean' => [[['false']], \FILTER_VALIDATE_BOOLEAN, \FILTER_REQUIRE_ARRAY, [[false]]];
         yield 'forced scalar false boolean' => ['false', \FILTER_VALIDATE_BOOLEAN, \FILTER_FORCE_ARRAY, [false]];
         yield 'empty array' => [[], \FILTER_VALIDATE_INT, \FILTER_REQUIRE_ARRAY, []];
-        yield 'false callback' => [['value'], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static fn () => false], [false]];
+        yield 'false callback' => [['value'], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static fn (): bool => false], [false]];
 
         $callback = static fn () => ['optional' => null];
         yield 'callback returning array' => [['value'], \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => $callback], [['optional' => null]]];

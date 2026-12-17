@@ -254,7 +254,7 @@ class ArrayNodeDefinitionTest extends TestCase
             ->children()
                 ->scalarNode('value')
                     ->beforeNormalization()
-                        ->ifTrue(static fn ($value) => !$value)
+                        ->ifTrue(static fn ($value): bool => !$value)
                         ->thenUnset()
                     ->end()
                 ->end()
@@ -598,7 +598,7 @@ class ArrayNodeDefinitionTest extends TestCase
         $node = (new ArrayNodeDefinition('root'))
             ->acceptAndWrap(['string'])
             ->beforeNormalization()->ifNull()->then(static fn () => ['null'])->end()
-            ->beforeNormalization()->ifTrue(static fn ($v) => \is_array($v) && isset($v['id']))->then(static fn ($v) => [$v])->end()
+            ->beforeNormalization()->ifTrue(static fn ($v): bool => \is_array($v) && isset($v['id']))->then(static fn ($v) => [$v])->end()
             ->variablePrototype()->end()
         ;
 

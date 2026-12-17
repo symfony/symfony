@@ -473,7 +473,7 @@ class PhpSerializer implements SerializerInterface, MessageTypeAwareSerializerIn
         try {
             $envelope = @unserialize($serializedEnvelope, ['allowed_classes' => [Envelope::class, BusNameStamp::class]]);
 
-            return $envelope instanceof Envelope ? array_values(array_filter($envelope->all(BusNameStamp::class), static fn ($stamp) => $stamp instanceof BusNameStamp)) : [];
+            return $envelope instanceof Envelope ? array_values(array_filter($envelope->all(BusNameStamp::class), static fn ($stamp): bool => $stamp instanceof BusNameStamp)) : [];
         } catch (\Throwable) {
             return [];
         }

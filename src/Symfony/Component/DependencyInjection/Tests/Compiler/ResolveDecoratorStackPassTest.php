@@ -212,7 +212,7 @@ class ResolveDecoratorStackPassTest extends TestCase
 
         // The innermost definition should not decorate any external service
         $resolved = $container->getDefinitions();
-        $stackDefs = array_filter($resolved, static fn ($v, $id) => str_starts_with($id, '.my_stack.'), \ARRAY_FILTER_USE_BOTH);
+        $stackDefs = array_filter($resolved, static fn ($v, $id): bool => str_starts_with($id, '.my_stack.'), \ARRAY_FILTER_USE_BOTH);
         $this->assertCount(2, $stackDefs);
 
         $innermost = reset($stackDefs);

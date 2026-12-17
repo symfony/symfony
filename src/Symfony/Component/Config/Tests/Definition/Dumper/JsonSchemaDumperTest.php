@@ -404,7 +404,7 @@ class JsonSchemaDumperTest extends TestCase
 
         $shortcut = (new ArrayNodeDefinition('node'))
             ->beforeNormalization()
-                ->ifTrue(static fn ($v) => \is_array($v) && !isset($v['connections']))
+                ->ifTrue(static fn ($v): bool => \is_array($v) && !isset($v['connections']))
                 ->then(static fn ($v) => ['connections' => [$v]])
             ->end()
             ->children()
@@ -423,7 +423,7 @@ class JsonSchemaDumperTest extends TestCase
             ->end();
         $elementsAtParentLevel = (new ArrayNodeDefinition('node'))
             ->beforeNormalization()
-                ->ifTrue(static fn ($v) => \is_array($v) && !isset($v['connections']))
+                ->ifTrue(static fn ($v): bool => \is_array($v) && !isset($v['connections']))
                 ->then(static fn ($v) => ['connections' => [$v]])
             ->end()
             ->children()
@@ -470,7 +470,7 @@ class JsonSchemaDumperTest extends TestCase
             ->end();
         $keyAttributeAtParentLevel = (new ArrayNodeDefinition('node'))
             ->beforeNormalization()
-                ->ifTrue(static fn ($v) => \is_array($v) && !isset($v['connections']))
+                ->ifTrue(static fn ($v): bool => \is_array($v) && !isset($v['connections']))
                 ->then(static fn ($v) => ['connections' => [$v]])
             ->end()
             ->children()

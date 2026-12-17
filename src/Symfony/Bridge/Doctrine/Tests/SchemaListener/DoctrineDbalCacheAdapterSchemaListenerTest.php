@@ -39,7 +39,7 @@ class DoctrineDbalCacheAdapterSchemaListenerTest extends TestCase
         $dbalAdapter = $this->createMock(DoctrineDbalAdapter::class);
         $dbalAdapter->expects($this->once())
             ->method('configureSchema')
-            ->with($schema, $dbalConnection, $this->callback(static fn () => true));
+            ->with($schema, $dbalConnection, $this->callback(static fn (): bool => true));
 
         $subscriber = new DoctrineDbalCacheAdapterSchemaListener([$dbalAdapter]);
         $subscriber->postGenerateSchema($event);
@@ -50,7 +50,7 @@ class DoctrineDbalCacheAdapterSchemaListenerTest extends TestCase
         $schema = new Schema();
 
         $configuration = new Configuration();
-        $configuration->setSchemaAssetsFilter(static fn (string $tableName) => 'cache_items' !== $tableName);
+        $configuration->setSchemaAssetsFilter(static fn (string $tableName): bool => 'cache_items' !== $tableName);
 
         $dbalConnection = $this->createStub(Connection::class);
         $dbalConnection->method('getConfiguration')->willReturn($configuration);

@@ -40,7 +40,7 @@ class PdoSessionHandlerSchemaListenerTest extends TestCase
         $pdoSessionHandler = $this->createMock(PdoSessionHandler::class);
         $pdoSessionHandler->expects($this->once())
             ->method('configureSchema')
-            ->with($schema, $this->callback(static fn () => true));
+            ->with($schema, $this->callback(static fn (): bool => true));
 
         $subscriber = new PdoSessionHandlerSchemaListener($pdoSessionHandler);
         $subscriber->postGenerateSchema($event);
@@ -51,7 +51,7 @@ class PdoSessionHandlerSchemaListenerTest extends TestCase
         $schema = new Schema();
 
         $configuration = new Configuration();
-        $configuration->setSchemaAssetsFilter(static fn (string $tableName) => 'sessions' !== $tableName);
+        $configuration->setSchemaAssetsFilter(static fn (string $tableName): bool => 'sessions' !== $tableName);
 
         $dbalConnection = $this->createStub(Connection::class);
         $dbalConnection->method('getConfiguration')->willReturn($configuration);

@@ -78,7 +78,7 @@ final class ImportMapOutdatedCommand extends Command
         $withheldColumn = 0 < $this->updateChecker->getMinimumReleaseAge();
         $packagesUpdateInfos = $this->updateChecker->getAvailableUpdates($packages);
         $availableUpdates = array_filter($packagesUpdateInfos, static fn ($packageUpdateInfo) => $packageUpdateInfo->hasUpdate());
-        $packagesUpdateInfos = array_filter($packagesUpdateInfos, static fn ($packageUpdateInfo) => $packageUpdateInfo->hasUpdate() || null !== $packageUpdateInfo->withheldVersion);
+        $packagesUpdateInfos = array_filter($packagesUpdateInfos, static fn ($packageUpdateInfo): bool => $packageUpdateInfo->hasUpdate() || null !== $packageUpdateInfo->withheldVersion);
         if (!$packagesUpdateInfos) {
             if ('json' === $input->getOption('format')) {
                 $io->writeln('[]');

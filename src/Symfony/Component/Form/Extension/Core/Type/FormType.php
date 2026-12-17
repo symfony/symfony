@@ -156,7 +156,7 @@ class FormType extends BaseType
 
         // For any form that is not represented by a single HTML control,
         // errors should bubble up by default
-        $errorBubbling = static fn (Options $options) => $options['compound'] && !$options['inherit_data'];
+        $errorBubbling = static fn (Options $options): bool => $options['compound'] && !$options['inherit_data'];
 
         // If data is given, the form is locked to that data
         // (independent of its value)

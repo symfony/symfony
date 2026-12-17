@@ -799,7 +799,7 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->once())->method('send')
-            ->with($this->callback(static fn (Envelope $envelope) => $message === $envelope->getMessage()))
+            ->with($this->callback(static fn (Envelope $envelope): bool => $message === $envelope->getMessage()))
             ->willReturnArgument(0);
 
         $dispatcher = new EventDispatcher();

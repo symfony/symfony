@@ -38,7 +38,7 @@ class LockStoreSchemaListenerTest extends TestCase
         $lockStore = $this->createMock(DoctrineDbalStore::class);
         $lockStore->expects($this->once())
             ->method('configureSchema')
-            ->with($schema, $this->callback(static fn () => true));
+            ->with($schema, $this->callback(static fn (): bool => true));
 
         $subscriber = new LockStoreSchemaListener((static fn () => yield $lockStore)());
         $subscriber->postGenerateSchema($event);
@@ -49,7 +49,7 @@ class LockStoreSchemaListenerTest extends TestCase
         $schema = new Schema();
 
         $configuration = new Configuration();
-        $configuration->setSchemaAssetsFilter(static fn (string $tableName) => 'lock_keys' !== $tableName);
+        $configuration->setSchemaAssetsFilter(static fn (string $tableName): bool => 'lock_keys' !== $tableName);
 
         $dbalConnection = $this->createStub(Connection::class);
         $dbalConnection->method('getConfiguration')->willReturn($configuration);

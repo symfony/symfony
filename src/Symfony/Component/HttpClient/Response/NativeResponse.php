@@ -78,7 +78,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
             }
         });
 
-        $this->initializer = static fn (self $response) => null === $response->remaining;
+        $this->initializer = static fn (self $response): bool => null === $response->remaining;
 
         $pauseExpiry = &$this->pauseExpiry;
         $info['pause_handler'] = static function (float $duration) use (&$pauseExpiry) {

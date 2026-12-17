@@ -130,7 +130,7 @@ final class TeneoPayloadConverter implements PayloadConverterInterface
             $value = preg_replace('/\r?\n(?=[ \t])/', '', $value);
 
             if (0 === strcasecmp($name, 'X-Tag')) {
-                $tags = array_values(array_filter(array_map('trim', explode(',', $this->decodeHeader($value))), static fn (string $tag) => '' !== $tag));
+                $tags = array_values(array_filter(array_map('trim', explode(',', $this->decodeHeader($value))), static fn (string $tag): bool => '' !== $tag));
                 unset($headers[$name]);
             } elseif (0 === strcasecmp($name, 'X-Metadata') && \is_object($decoded = json_decode($value)) && \is_array($decoded = json_decode($value, true))) {
                 $metadata = $decoded;

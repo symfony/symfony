@@ -567,7 +567,7 @@ class CurlHttpClientTest extends HttpClientTestCase
 
         $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getContent();
 
-        $ntlmLogs = array_filter($logger->logs, static fn ($msg) => str_contains($msg, 'NTLM'));
+        $ntlmLogs = array_filter($logger->logs, static fn ($msg): bool => str_contains($msg, 'NTLM'));
         self::assertSame([], $ntlmLogs);
     }
 

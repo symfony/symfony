@@ -94,7 +94,7 @@ final class VariableResolver extends NodeVisitorAbstract
 
         if (!$node instanceof Node\Expr\Assign) {
             $scope[$name] = $this->compoundAssign($scope[$name] ?? [], $node);
-        } elseif (!end($this->branchDepths) || $this->finder->findFirst($node->expr, static fn (Node $child) => $child instanceof Node\Expr\Variable && $name === $child->name)) {
+        } elseif (!end($this->branchDepths) || $this->finder->findFirst($node->expr, static fn (Node $child): bool => $child instanceof Node\Expr\Variable && $name === $child->name)) {
             // an assignment that always runs replaces the previous values; like ".=", one reusing the variable still reaches them through it
             $scope[$name] = [$node->expr];
         } else {

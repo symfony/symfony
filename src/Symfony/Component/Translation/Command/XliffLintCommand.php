@@ -254,7 +254,7 @@ class XliffLintCommand extends Command
 
     private function isReadable(string $fileOrDirectory): bool
     {
-        $default = static fn ($fileOrDirectory) => is_readable($fileOrDirectory);
+        $default = static fn ($fileOrDirectory): bool => is_readable($fileOrDirectory);
 
         if (null !== $this->isReadableProvider) {
             return ($this->isReadableProvider)($fileOrDirectory, $default);

@@ -39,7 +39,7 @@ class OidcFactory implements UserProviderFactoryInterface
 
         $builder
             ->beforeNormalization()
-                ->ifTrue(static fn ($v) => null === $v || (\is_array($v) && [] === $v))
+                ->ifTrue(static fn ($v): bool => null === $v || (\is_array($v) && [] === $v))
                 ->then(static fn () => ['enabled' => true])
             ->end()
         ;

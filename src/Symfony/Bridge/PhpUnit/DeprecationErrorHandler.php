@@ -393,7 +393,7 @@ class DeprecationErrorHandler
             }
         }
 
-        return static fn () => false;
+        return static fn (): bool => false;
     }
 
     /**

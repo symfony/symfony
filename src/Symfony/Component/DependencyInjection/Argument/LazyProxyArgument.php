@@ -56,7 +56,7 @@ class LazyProxyArgument implements ArgumentInterface
     {
         $isValid = \is_string($interfaces)
             ? '' !== $interfaces
-            : $interfaces === array_filter($interfaces, static fn ($interface) => \is_string($interface) && '' !== $interface);
+            : $interfaces === array_filter($interfaces, static fn ($interface): bool => \is_string($interface) && '' !== $interface);
 
         if (!$isValid) {
             throw new InvalidArgumentException('A lazy proxy argument expects $interfaces to be a non-empty string or an array of non-empty strings.');

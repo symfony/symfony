@@ -20,7 +20,7 @@ class FiberCasterTest extends TestCase
 
     public function testCastFiberNotStarted()
     {
-        $fiber = new \Fiber(static fn () => true);
+        $fiber = new \Fiber(static fn (): bool => true);
 
         $expected = <<<EODUMP
             Fiber {
@@ -33,7 +33,7 @@ class FiberCasterTest extends TestCase
 
     public function testCastFiberTerminated()
     {
-        $fiber = new \Fiber(static fn () => true);
+        $fiber = new \Fiber(static fn (): bool => true);
         $fiber->start();
 
         $expected = <<<EODUMP

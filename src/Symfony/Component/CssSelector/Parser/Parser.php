@@ -395,7 +395,7 @@ class Parser implements ParserInterface
         }
 
         // pseudo-elements are invalid in :is() and :where(), whose forgiving selector list ignores them
-        return array_values(array_filter($selectors, static fn (Node\SelectorNode $selector) => null === $selector->getPseudoElement()));
+        return array_values(array_filter($selectors, static fn (Node\SelectorNode $selector): bool => null === $selector->getPseudoElement()));
     }
 
     private function parseElementNode(TokenStream $stream): Node\ElementNode

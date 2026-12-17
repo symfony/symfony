@@ -43,7 +43,7 @@ class InteropSerializerTest extends TestCase
 
         $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello'), [new BusNameStamp('command.bus')]));
 
-        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name) => str_starts_with($name, 'X-Message-Stamp-')));
+        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name): bool => str_starts_with($name, 'X-Message-Stamp-')));
         $this->assertEquals(new Envelope(new DummyMessage('Hello')), $serializer->decode($encoded)->withoutAll(SerializedMessageStamp::class));
     }
 
@@ -75,7 +75,7 @@ class InteropSerializerTest extends TestCase
             'X-Message-Stamp-'.ErrorDetailsStamp::class,
             'X-Message-Stamp-'.SentToFailureTransportStamp::class,
             'X-Message-Stamp-'.RedeliveryStamp::class,
-        ], array_values(array_filter(array_keys($encoded['headers']), static fn ($name) => str_starts_with($name, 'X-Message-Stamp-'))));
+        ], array_values(array_filter(array_keys($encoded['headers']), static fn ($name): bool => str_starts_with($name, 'X-Message-Stamp-'))));
 
         $envelope = $serializer->decode($encoded);
 
@@ -128,7 +128,7 @@ class InteropSerializerTest extends TestCase
 
         $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello'), [new ReceivedStamp('outbox'), new BusNameStamp('command.bus')]));
 
-        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name) => str_starts_with($name, 'X-Message-Stamp-')));
+        $this->assertSame([], array_filter(array_keys($encoded['headers']), static fn ($name): bool => str_starts_with($name, 'X-Message-Stamp-')));
     }
 
     public function testDecodeIgnoresUnknownStamps()

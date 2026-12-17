@@ -120,7 +120,7 @@ final class ControllerEvent extends KernelEvent
         }
 
         if (null !== $className) {
-            return array_values(array_filter($attributes, static fn ($attr) => $attr instanceof $className));
+            return array_values(array_filter($attributes, static fn ($attr): bool => $attr instanceof $className));
         }
 
         $grouped = [];

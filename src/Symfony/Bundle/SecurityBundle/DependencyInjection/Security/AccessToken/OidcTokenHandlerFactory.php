@@ -146,11 +146,11 @@ class OidcTokenHandlerFactory implements TokenHandlerFactoryInterface
         $node
             ->arrayNode($this->getKey())
                 ->validate()
-                    ->ifTrue(static fn ($v) => !isset($v['discovery']) && !isset($v['keyset']))
+                    ->ifTrue(static fn ($v): bool => !isset($v['discovery']) && !isset($v['keyset']))
                     ->thenInvalid('You must set either "discovery" or "keyset".')
                 ->end()
                 ->validate()
-                    ->ifTrue(static fn ($v) => !isset($v['discovery']) && !$v['issuers'])
+                    ->ifTrue(static fn ($v): bool => !isset($v['discovery']) && !$v['issuers'])
                     ->thenInvalid('You must set "issuers" when "discovery" is not set.')
                 ->end()
                 ->children()

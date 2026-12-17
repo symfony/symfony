@@ -79,7 +79,7 @@ class Ask implements InteractiveAttributeInterface
             throw new LogicException(\sprintf('The "%s::$default" value is not supported for the array "$%s" of "%s", because an empty answer ends the collection.', self::class, $name, $reflection->getSourceName()));
         }
 
-        $self->closure = function (SymfonyStyle $io, InputInterface $input) use ($self, $reflection, $name, $type): void {
+        $self->closure = function (SymfonyStyle $io, InputInterface $input) use ($self, $reflection, $name, $type) {
             if ($reflection->isProperty() && isset($this->{$reflection->getName()})) {
                 return;
             }

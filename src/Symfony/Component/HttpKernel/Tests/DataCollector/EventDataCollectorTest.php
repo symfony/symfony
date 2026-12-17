@@ -116,7 +116,7 @@ class EventDataCollectorTest extends TestCase
         $dispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
         $dispatcher->addListener('foo', [new EventDataCollectorTestListener(), 'onFoo']);
         $dispatcher->addListener('bar', [new EventDataCollectorTestListener(), 'onBar']);
-        $dispatcher->addListener('baz', static function (): void {});
+        $dispatcher->addListener('baz', static function () {});
         $dispatcher->dispatch(new \stdClass(), 'foo');
         $dispatcher->dispatch(new \stdClass(), 'qux');
 

@@ -368,7 +368,7 @@ class VarExporterTest extends TestCase
     public function testSleepListingUninitializedTypedPropertyEmitsNoNotice()
     {
         $errors = [];
-        $previous = set_error_handler(static function (int $errno, string $errstr) use (&$errors) {
+        $previous = set_error_handler(static function (int $errno, string $errstr) use (&$errors): bool {
             $errors[] = $errstr;
 
             return true;

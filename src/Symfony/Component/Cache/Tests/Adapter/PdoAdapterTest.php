@@ -167,7 +167,7 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
                 [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
                 [\PDO::ATTR_DRIVER_NAME, $driver],
             ]);
-        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 0;

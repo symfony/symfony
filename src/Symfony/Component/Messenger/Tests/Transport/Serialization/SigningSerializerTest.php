@@ -599,27 +599,27 @@ class SigningSerializerTest extends TestCase
 
     public static function provideTamperedHeaders(): iterable
     {
-        yield 'changed' => [static function (array $encoded) {
+        yield 'changed' => [static function (array $encoded): array {
             $encoded['headers']['tenant'] = 'other';
 
             return $encoded;
         }];
-        yield 'removed' => [static function (array $encoded) {
+        yield 'removed' => [static function (array $encoded): array {
             unset($encoded['headers']['tenant']);
 
             return $encoded;
         }];
-        yield 'removed from the list of signed headers' => [static function (array $encoded) {
+        yield 'removed from the list of signed headers' => [static function (array $encoded): array {
             $encoded['headers']['Sign-Headers'] = json_encode(array_values(array_diff(json_decode($encoded['headers']['Sign-Headers'], true), ['tenant'])));
 
             return $encoded;
         }];
-        yield 'nested in the list of signed headers' => [static function (array $encoded) {
+        yield 'nested in the list of signed headers' => [static function (array $encoded): array {
             $encoded['headers']['Sign-Headers'] = '[["tenant"]]';
 
             return $encoded;
         }];
-        yield 'without the list of signed headers' => [static function (array $encoded) {
+        yield 'without the list of signed headers' => [static function (array $encoded): array {
             unset($encoded['headers']['Sign-Headers'], $encoded['headers']['tenant']);
 
             return $encoded;

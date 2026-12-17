@@ -436,7 +436,7 @@ class Route
             (\?[^\}]*+)?               # The default value
             \}
             /x',
-            function ($m) use (&$mapping) {
+            function ($m) use (&$mapping): string {
                 if (isset($m[7][0])) {
                     $this->setDefault($m[2], '?' !== $m[7] ? substr($m[7], 1) : null);
                 }

@@ -53,7 +53,7 @@ class TraceableMiddlewareTest extends MiddlewareTestCase
 
         $stopwatch->expects($this->exactly(2))
             ->method('start')
-            ->willReturnCallback(function (string $name, ?string $category = null) use (&$series) {
+            ->willReturnCallback(function (string $name, ?string $category = null) use (&$series): StopwatchEvent {
                 [$constraint, $expectedCategory] = array_shift($series);
 
                 $constraint->evaluate($name);
@@ -64,7 +64,7 @@ class TraceableMiddlewareTest extends MiddlewareTestCase
         ;
         $stopwatch->expects($this->exactly(2))
             ->method('stop')
-            ->willReturnCallback(function (string $name) {
+            ->willReturnCallback(function (string $name): StopwatchEvent {
                 static $stopSeries = [
                     '"Symfony\Component\Messenger\Middleware\MiddlewareInterface@anonymous" on "command_bus"',
                     'Tail on "command_bus"',
@@ -192,7 +192,7 @@ class TraceableMiddlewareTest extends MiddlewareTestCase
         ];
         $stopwatch->expects($this->exactly(4))
             ->method('start')
-            ->willReturnCallback(function (string $name, ?string $category = null) use (&$startSeries) {
+            ->willReturnCallback(function (string $name, ?string $category = null) use (&$startSeries): StopwatchEvent {
                 [$constraint, $expectedCategory] = array_shift($startSeries);
 
                 $constraint->evaluate($name);
@@ -208,7 +208,7 @@ class TraceableMiddlewareTest extends MiddlewareTestCase
         ];
         $stopwatch->expects($this->exactly(2))
             ->method('stop')
-            ->willReturnCallback(static function (string $name) use (&$stopSeries) {
+            ->willReturnCallback(static function (string $name) use (&$stopSeries): StopwatchEvent {
                 $constraint = array_shift($stopSeries);
                 $constraint->evaluate($name);
 

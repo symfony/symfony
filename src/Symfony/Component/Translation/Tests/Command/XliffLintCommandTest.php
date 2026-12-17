@@ -378,7 +378,7 @@ class XliffLintCommandTest extends TestCase
     public function testValidateDoesNotResolveExternalEntitiesByDefault()
     {
         $networkLoads = [];
-        libxml_set_external_entity_loader(static function (?string $public, string $system, array $context) use (&$networkLoads) {
+        libxml_set_external_entity_loader(static function (?string $public, string $system, array $context) use (&$networkLoads): null {
             if (preg_match('#^(?:https?|ftp)://#i', $system)) {
                 $networkLoads[] = $system;
             }

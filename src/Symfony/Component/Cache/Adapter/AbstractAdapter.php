@@ -58,7 +58,7 @@ abstract class AbstractAdapter implements AdapterInterface, CacheInterface, Name
             throw new InvalidArgumentException(\sprintf('Namespace must be %d chars max, %d given ("%s").', $this->maxIdLength - 24, \strlen($namespace), $namespace));
         }
         self::$createCacheItem ??= \Closure::bind(
-            static function ($key, $value, $isHit) {
+            static function ($key, $value, $isHit): CacheItem {
                 $item = new CacheItem();
                 $item->key = $key;
                 $item->value = $value;
@@ -71,7 +71,7 @@ abstract class AbstractAdapter implements AdapterInterface, CacheInterface, Name
             CacheItem::class
         );
         self::$mergeByLifetime ??= \Closure::bind(
-            static function ($deferred, $namespace, &$expiredIds, $getId, $defaultLifetime) {
+            static function ($deferred, $namespace, &$expiredIds, $getId, $defaultLifetime): array {
                 $byLifetime = [];
                 $now = microtime(true);
                 $expiredIds = [];

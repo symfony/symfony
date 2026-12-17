@@ -151,7 +151,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
     public function testConfirmsSubscription()
     {
         $requests = [];
-        $client = new MockHttpClient(static function (string $method, string $url) use (&$requests) {
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requests): MockResponse {
             $requests[] = [$method, $url];
 
             return new MockResponse(str_ends_with($url, '.pem') ? file_get_contents(__DIR__.'/Fixtures/signing.crt') : 'OK');
@@ -202,7 +202,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
     public function testCertificateIsCached()
     {
         $fetchCount = 0;
-        $client = new MockHttpClient(static function () use (&$fetchCount) {
+        $client = new MockHttpClient(static function () use (&$fetchCount): MockResponse {
             ++$fetchCount;
 
             return new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt'));

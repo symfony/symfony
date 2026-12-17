@@ -36,7 +36,7 @@ class ImportMapVersionCheckerTest extends TestCase
         $remoteDownloader = $this->createMock(RemotePackageDownloader::class);
         $remoteDownloader->expects($this->exactly(\count(array_filter($importMapEntries, static fn (ImportMapEntry $entry) => $entry->isRemotePackage()))))
             ->method('getDependencies')
-            ->with($this->callback(static function ($importName) use ($importMapEntries) {
+            ->with($this->callback(static function ($importName) use ($importMapEntries): bool {
                 foreach ($importMapEntries as $entry) {
                     if ($entry->importName === $importName) {
                         return true;
@@ -55,7 +55,7 @@ class ImportMapVersionCheckerTest extends TestCase
 
         $responses = [];
         foreach ($expectedRequests as $expectedRequest) {
-            $responses[] = function ($method, $url) use ($expectedRequest) {
+            $responses[] = function ($method, $url) use ($expectedRequest): MockResponse {
                 $this->assertStringEndsWith($expectedRequest['url'], $url);
 
                 return new MockResponse(json_encode($expectedRequest['response']));

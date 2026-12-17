@@ -390,7 +390,7 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatchedEnvelope) use ($message, $redeliveryStamp) {
+            ->with($this->callback(function (Envelope $dispatchedEnvelope) use ($message, $redeliveryStamp): bool {
                 $this->assertSame($message, $dispatchedEnvelope->getMessage());
                 $this->assertNull($dispatchedEnvelope->last(ReceivedStamp::class));
                 $this->assertNull($dispatchedEnvelope->last(ConsumedByWorkerStamp::class));
@@ -957,7 +957,7 @@ class FailedMessagesRetryCommandTest extends TestCase
         $worker = null;
 
         $bus = self::createStub(MessageBusInterface::class);
-        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use (&$command, &$worker, $onMessage) {
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use (&$command, &$worker, $onMessage): Envelope {
             $onMessage($command, $worker);
 
             return $envelope;

@@ -1223,7 +1223,7 @@ final class ObjectMapperTest extends TestCase
     public function testMapInitializesNativePhp84LazyObject()
     {
         $initialized = false;
-        $initializer = static function () use (&$initialized) {
+        $initializer = static function () use (&$initialized): MyProxy {
             $initialized = true;
 
             $p = new MyProxy();
@@ -3122,7 +3122,7 @@ final class ObjectMapperTest extends TestCase
         };
 
         $factory = $this->createStub(ObjectMapperMetadataFactoryInterface::class);
-        $factory->method('create')->willReturnCallback(static function (object $o, ?string $property = null) use ($rule, $source) {
+        $factory->method('create')->willReturnCallback(static function (object $o, ?string $property = null) use ($rule, $source): array {
             if ($o === $source && 'foo' === $property) {
                 return [new Mapping(target: 'foo', if: $rule::class)];
             }

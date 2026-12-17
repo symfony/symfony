@@ -73,7 +73,7 @@ final class SweegoTransportTest extends TransportTestCase
 
     public function testSendSmsMessage()
     {
-        $client = new MockHttpClient(function ($method, $url, $options) {
+        $client = new MockHttpClient(function ($method, $url, $options): JsonMockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('https://api.sweego.io/send', $url);
 
@@ -91,7 +91,7 @@ final class SweegoTransportTest extends TransportTestCase
 
     public function testSendSmsMessageWithOptions()
     {
-        $client = new MockHttpClient(function ($method, $url, $options) {
+        $client = new MockHttpClient(function ($method, $url, $options): JsonMockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('https://api.sweego.io/send', $url);
 

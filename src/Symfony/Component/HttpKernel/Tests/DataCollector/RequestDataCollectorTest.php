@@ -284,7 +284,7 @@ class RequestDataCollectorTest extends TestCase
         $collector->reset();
 
         $session = $this->createStub(SessionInterface::class);
-        $session->method('getMetadataBag')->willReturnCallback(static function () use ($collector) {
+        $session->method('getMetadataBag')->willReturnCallback(static function () use ($collector): MetadataBag {
             $collector->collectSessionUsage();
 
             return new MetadataBag();

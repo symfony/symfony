@@ -139,7 +139,7 @@ final class DebugCommand extends Command
             return null;
         }
 
-        $checkpoint = $state->get('scheduler_checkpoint_'.$name, static function (ItemInterface $item, bool &$save) {
+        $checkpoint = $state->get('scheduler_checkpoint_'.$name, static function (ItemInterface $item, bool &$save): null {
             $save = false;
 
             return null;

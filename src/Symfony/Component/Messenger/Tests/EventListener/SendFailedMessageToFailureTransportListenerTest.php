@@ -26,7 +26,7 @@ class SendFailedMessageToFailureTransportListenerTest extends TestCase
     {
         $receiverName = 'my_receiver';
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->with($this->callback(function ($envelope) use ($receiverName) {
+        $sender->expects($this->once())->method('send')->with($this->callback(function ($envelope) use ($receiverName): bool {
             $this->assertInstanceOf(Envelope::class, $envelope);
             $sentToFailureTransportStamp = $envelope->last(SentToFailureTransportStamp::class);
             $this->assertNotNull($sentToFailureTransportStamp);
@@ -85,7 +85,7 @@ class SendFailedMessageToFailureTransportListenerTest extends TestCase
         $chainedFailureTransportName = 'super_failed';
 
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->with($this->callback(function ($envelope) use ($receiverName) {
+        $sender->expects($this->once())->method('send')->with($this->callback(function ($envelope) use ($receiverName): bool {
             $this->assertInstanceOf(Envelope::class, $envelope);
             $sentToFailureTransportStamp = $envelope->last(SentToFailureTransportStamp::class);
             $this->assertNotNull($sentToFailureTransportStamp);
@@ -164,7 +164,7 @@ class SendFailedMessageToFailureTransportListenerTest extends TestCase
     {
         $receiverName = 'my_receiver';
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->with($this->callback(function ($envelope) use ($receiverName) {
+        $sender->expects($this->once())->method('send')->with($this->callback(function ($envelope) use ($receiverName): bool {
             $this->assertInstanceOf(Envelope::class, $envelope);
             $sentToFailureTransportStamp = $envelope->last(SentToFailureTransportStamp::class);
             $this->assertNotNull($sentToFailureTransportStamp);

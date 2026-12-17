@@ -133,7 +133,7 @@ class CacheDataCollectorTest extends TestCase
         $collector = new CacheDataCollector();
         $collector->addInstance(self::INSTANCE_NAME, $adapter);
 
-        $adapter->get('foo', static function () use ($collector) {
+        $adapter->get('foo', static function () use ($collector): int {
             $collector->collect(new Request(), new Response());
 
             return 123;
@@ -152,7 +152,7 @@ class CacheDataCollectorTest extends TestCase
         $collector = new CacheDataCollector();
         $collector->addInstance(self::INSTANCE_NAME, $adapter);
 
-        $adapter->get('foo', static function () use ($collector) {
+        $adapter->get('foo', static function () use ($collector): int {
             $collector->lateCollect();
 
             return 123;

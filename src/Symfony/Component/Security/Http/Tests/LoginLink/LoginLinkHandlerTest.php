@@ -335,7 +335,7 @@ class LoginLinkHandlerTest extends TestCase
             ->method('generate')
             ->with(
                 'app_check_login_link_route',
-                $this->callback(function ($parameters) {
+                $this->callback(function ($parameters): bool {
                     $signed = ['hash_parameters' => 'foo,ref', 'foo' => 'bar', 'ref' => '42'];
 
                     return 'weaverryan' === $parameters['user']

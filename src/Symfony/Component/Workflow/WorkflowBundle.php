@@ -73,7 +73,7 @@ class WorkflowBundle extends AbstractBundle
             ->acceptAndWrap(['array'], 'workflows')
             ->beforeNormalization()
                 ->ifArray()
-                ->then(static function ($v) {
+                ->then(static function ($v): array {
                     $v['enabled'] ??= true;
 
                     if (true === $v['enabled']) {
@@ -175,7 +175,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->defaultValue([])
                                 ->beforeNormalization()
                                     ->ifArray()
-                                    ->then(static function ($markings) {
+                                    ->then(static function ($markings): array {
                                         $normalizedMarkings = [];
                                         foreach ($markings as $marking) {
                                             $normalizedMarkings[] = $marking instanceof \BackedEnum ? $marking->value : $marking;
@@ -190,7 +190,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->defaultNull()
                                 ->stringPrototype()->end()
                                 ->validate()
-                                    ->ifTrue(static function ($v) {
+                                    ->ifTrue(static function ($v): bool {
                                         if (null === $v) {
                                             return false;
                                         }
@@ -207,7 +207,7 @@ class WorkflowBundle extends AbstractBundle
                                     ->thenInvalid('The value must be "null" or an array of workflow events (like ["workflow.enter"]). Prefix an event with "!" to disable it (e.g. ["!workflow.announce"]).')
                                 ->end()
                                 ->validate()
-                                    ->ifTrue(static function ($v) {
+                                    ->ifTrue(static function ($v): bool {
                                         if (!\is_array($v) || !$v) {
                                             return false;
                                         }
@@ -263,7 +263,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->end()
                                 ->beforeNormalization()
                                     ->ifArray()
-                                    ->then(static function ($places) {
+                                    ->then(static function ($places): array {
                                         $normalizedPlaces = [];
                                         foreach ($places as $key => $value) {
                                             if ($value instanceof \BackedEnum) {
@@ -302,7 +302,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->acceptAndWrap(['array'], 'name')
                                 ->beforeNormalization()
                                     ->ifArray()
-                                    ->then(static function ($transitions) {
+                                    ->then(static function ($transitions): array {
                                         $normalizedTransitions = [];
                                         foreach ($transitions as $key => $transition) {
                                             if (\is_array($transition)) {
@@ -340,7 +340,7 @@ class WorkflowBundle extends AbstractBundle
                                             ->acceptAndWrap(['backed-enum', 'string'])
                                             ->beforeNormalization()
                                                 ->ifArray()
-                                                ->then($workflowNormalizeArcs = static function ($arcs) {
+                                                ->then($workflowNormalizeArcs = static function ($arcs): array {
                                                     // Fix XML parsing, when only one arc is defined
                                                     if (\array_key_exists('value', $arcs) && \array_key_exists('weight', $arcs)) {
                                                         $arcs = [[

@@ -279,7 +279,7 @@ class LockAttributeListenerTest extends TestCase
         $kernel = $this->makeKernel();
         $lockedInFragment = $lockedAfterFragment = null;
         $fragment = Request::create('/fragment');
-        $fragment->attributes->set('_controller', #[Lock('bar')] function () use (&$lockedInFragment) {
+        $fragment->attributes->set('_controller', #[Lock('bar')] function () use (&$lockedInFragment): Response {
             $lockedInFragment = $this->isLocked('bar');
 
             return new Response();
@@ -359,7 +359,7 @@ class LockAttributeListenerTest extends TestCase
 
         $lockedInController = null;
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInController) {
+        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInController): Response {
             $lockedInController = $this->isLocked('foo');
 
             return new Response();
@@ -375,7 +375,7 @@ class LockAttributeListenerTest extends TestCase
     {
         $lockedInController = null;
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[ExtendedLock('import')] function () use (&$lockedInController) {
+        $request->attributes->set('_controller', #[ExtendedLock('import')] function () use (&$lockedInController): Response {
             $lockedInController = $this->isLocked('import');
 
             return new Response();
@@ -590,7 +590,7 @@ class LockAttributeListenerTest extends TestCase
         $kernel = $this->makeKernel();
         $lockedInFragment = null;
         $fragment = Request::create('/fragment');
-        $fragment->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInFragment) {
+        $fragment->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInFragment): Response {
             $lockedInFragment = $this->isLocked('foo');
 
             return new Response();
@@ -1054,7 +1054,7 @@ class LockAttributeListenerTest extends TestCase
 
         $locked = null;
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$locked) {
+        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$locked): Response {
             $locked = $this->isLocked('foo');
 
             return new Response();

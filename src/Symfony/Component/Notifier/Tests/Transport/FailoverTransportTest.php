@@ -140,7 +140,7 @@ class FailoverTransportTest extends TestCase
 
         $t2->expects($this->exactly(3))
             ->method('send')
-            ->willReturnCallback(function () use ($message) {
+            ->willReturnCallback(function () use ($message): SentMessage {
                 static $call = 0;
 
                 if (3 === ++$call) {
@@ -173,7 +173,7 @@ class FailoverTransportTest extends TestCase
         ]);
 
         $t1->expects($this->exactly(2))->method('send')
-            ->willReturnCallback(function () use ($message) {
+            ->willReturnCallback(function () use ($message): SentMessage {
                 static $call = 0;
 
                 if (1 === ++$call) {
@@ -187,7 +187,7 @@ class FailoverTransportTest extends TestCase
             [$message, true],
         ]);
 
-        $t2->expects($this->exactly(2))->method('send')->willReturnCallback(function () use ($message) {
+        $t2->expects($this->exactly(2))->method('send')->willReturnCallback(function () use ($message): SentMessage {
             static $call = 0;
 
             if (1 === ++$call) {

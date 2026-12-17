@@ -84,7 +84,7 @@ class SendgridApiTransport extends AbstractApiTransport implements RemoteTemplat
 
     private function getPayload(Email $email, Envelope $envelope): array
     {
-        $addressStringifier = static function (Address $address) {
+        $addressStringifier = static function (Address $address): array {
             $stringified = ['email' => $address->getAddress()];
 
             if ($address->getName()) {

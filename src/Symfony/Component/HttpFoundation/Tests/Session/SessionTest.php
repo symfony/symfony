@@ -331,7 +331,7 @@ class SessionTest extends TestCase
         }
 
         $deprecations = [];
-        set_error_handler(static function (int $type, string $message) use (&$deprecations) {
+        set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
             $deprecations[] = $message;
 
             return true;

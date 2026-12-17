@@ -31,7 +31,7 @@ class SemaphoreFactoryTest extends TestCase
         $store
             ->expects($this->exactly(2))
             ->method('save')
-            ->with($this->callback(static function ($key) use (&$keys) {
+            ->with($this->callback(static function ($key) use (&$keys): bool {
                 $keys[] = $key;
 
                 return true;
@@ -58,7 +58,7 @@ class SemaphoreFactoryTest extends TestCase
         $store
             ->expects($this->exactly(2))
             ->method('save')
-            ->with($this->callback(static function ($key) use (&$keys) {
+            ->with($this->callback(static function ($key) use (&$keys): bool {
                 $keys[] = $key;
 
                 return true;

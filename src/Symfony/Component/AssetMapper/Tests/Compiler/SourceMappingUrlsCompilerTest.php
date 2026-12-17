@@ -25,7 +25,7 @@ class SourceMappingUrlsCompilerTest extends TestCase
         $assetMapper = $this->createStub(AssetMapperInterface::class);
         $assetMapper
             ->method('getAssetFromSourcePath')
-            ->willReturnCallback(static function ($path) {
+            ->willReturnCallback(static function ($path): ?MappedAsset {
                 return match ($path) {
                     '/project/assets/foo.js.map' => new MappedAsset('foo.js.map',
                         publicPathWithoutDigest: '/assets/foo.js.map',

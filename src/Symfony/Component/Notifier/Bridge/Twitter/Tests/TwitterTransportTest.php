@@ -47,7 +47,7 @@ class TwitterTransportTest extends TransportTestCase
 
     public function testBasicTweet()
     {
-        $transport = $this->createTransport(new MockHttpClient(function (string $method, string $url, array $options) {
+        $transport = $this->createTransport(new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('https://api.twitter.com/2/tweets', $url);
             $this->assertSame('{"text":"Hello World!"}', $options['body']);
@@ -64,7 +64,7 @@ class TwitterTransportTest extends TransportTestCase
     public function testTweetImage()
     {
         $transport = $this->createTransport(new MockHttpClient((function () {
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json', $url);
                 $this->assertArrayHasKey('body', $options);
@@ -74,7 +74,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{"media_id_string":"gif123"}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json?command=APPEND&media_id=gif123&segment_index=0', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -82,7 +82,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse();
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json?command=FINALIZE&media_id=gif123', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -90,7 +90,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{"processing_info":{"state":"pending","check_after_secs": 0}}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json?command=STATUS&media_id=gif123', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -98,7 +98,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{"processing_info":{"state":"succeeded"}}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/metadata/create.json', $url);
                 $this->assertSame('{"media_id":"gif123","alt_text":{"text":"A fixture"}}', $options['body']);
@@ -107,7 +107,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{"processing_info":{"state":"succeeded"}}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://api.twitter.com/2/tweets', $url);
                 $this->assertSame('{"text":"Hello World!","media":{"media_ids":["gif123"]}}', $options['body']);
@@ -127,7 +127,7 @@ class TwitterTransportTest extends TransportTestCase
     public function testTweetVideo()
     {
         $transport = $this->createTransport(new MockHttpClient((function () {
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json', $url);
                 $this->assertArrayHasKey('body', $options);
@@ -137,7 +137,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{"media_id_string":"gif123"}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json', $url);
                 $this->assertArrayHasKey('body', $options);
@@ -147,7 +147,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{"media_id_string":"sub234"}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json?command=APPEND&media_id=gif123&segment_index=0', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -155,7 +155,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse();
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json?command=APPEND&media_id=sub234&segment_index=0', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -163,7 +163,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse();
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json?command=FINALIZE&media_id=gif123', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -171,7 +171,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/upload.json?command=FINALIZE&media_id=sub234', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -179,7 +179,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse('{}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://upload.twitter.com/1.1/media/subtitles/create.json', $url);
                 $this->assertSame('{"media_id":"gif123","media_category":"tweet_video","subtitle_info":{"subtitles":[{"media_id":"sub234","language_code":"en","display_name":"English"}]}}', $options['body']);
@@ -188,7 +188,7 @@ class TwitterTransportTest extends TransportTestCase
                 return new MockResponse();
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://api.twitter.com/2/tweets', $url);
                 $this->assertSame('{"text":"Hello World!","media":{"media_ids":["gif123"]}}', $options['body']);

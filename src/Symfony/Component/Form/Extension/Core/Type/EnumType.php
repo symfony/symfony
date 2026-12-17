@@ -30,7 +30,7 @@ final class EnumType extends AbstractType
             ->setAllowedTypes('class', 'string')
             ->setAllowedValues('class', enum_exists(...))
             ->setDefault('choices', static fn (Options $options): array => $options['class']::cases())
-            ->setDefault('choice_label', static function (Options $options) {
+            ->setDefault('choice_label', static function (Options $options): \Closure {
                 return static function (\UnitEnum $choice, int|string $key): string|TranslatableInterface {
                     if (\is_int($key)) {
                         // Key is an integer, use the enum's name (or translatable)

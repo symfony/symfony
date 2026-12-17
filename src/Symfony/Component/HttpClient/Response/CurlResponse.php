@@ -134,7 +134,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
         if ($onProgress = $options['on_progress']) {
             $url = isset($info['url']) ? ['url' => $info['url']] : [];
             curl_setopt($ch, \CURLOPT_NOPROGRESS, false);
-            curl_setopt($ch, \CURLOPT_PROGRESSFUNCTION, static function ($ch, $dlSize, $dlNow) use ($onProgress, &$info, $url, $multi, $debugBuffer) {
+            curl_setopt($ch, \CURLOPT_PROGRESSFUNCTION, static function ($ch, $dlSize, $dlNow) use ($onProgress, &$info, $url, $multi, $debugBuffer): ?int {
                 try {
                     $info['debug'] ??= '';
                     if (\is_resource($debugBuffer)) {
@@ -182,7 +182,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             return \strlen($data);
         });
 
-        $this->initializer = static function (self $response) {
+        $this->initializer = static function (self $response): bool {
             $waitFor = curl_getinfo($response->handle, \CURLINFO_PRIVATE);
 
             return 'H' === $waitFor[0];

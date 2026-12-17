@@ -118,7 +118,7 @@ trait CallbacksTestTrait
         return [
             'Change a string' => [
                 [
-                    'bar' => static function ($bar) {
+                    'bar' => static function ($bar): string {
                         static::assertEquals('baz', $bar);
 
                         return 'baz';
@@ -153,7 +153,7 @@ trait CallbacksTestTrait
             ],
             'Collect a property' => [
                 [
-                    'bar' => static function (array $bars) {
+                    'bar' => static function (array $bars): string {
                         $result = '';
                         foreach ($bars as $bar) {
                             $result .= $bar->bar;
@@ -215,7 +215,7 @@ trait CallbacksTestTrait
             ],
             'Collect a property' => [
                 [
-                    'bar' => static function (array $bars) {
+                    'bar' => static function (array $bars): string {
                         $result = '';
                         foreach ($bars as $bar) {
                             $result .= $bar->bar;

@@ -428,7 +428,7 @@ class ConnectionTest extends TestCase
 
         try {
             $collection = $this->createMock(Collection::class);
-            $collection->expects($this->once())->method('findOneAndUpdate')->willReturnCallback(function () use (&$received, $fails) {
+            $collection->expects($this->once())->method('findOneAndUpdate')->willReturnCallback(function () use (&$received, $fails): null {
                 posix_kill(posix_getpid(), \SIGUSR1);
 
                 $this->assertFalse($received);

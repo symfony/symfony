@@ -94,7 +94,7 @@ final class AzureApiTransport extends AbstractApiTransport
      */
     private function getPayload(Email $email, Envelope $envelope): array
     {
-        $addressStringifier = static function (Address $address) {
+        $addressStringifier = static function (Address $address): array {
             $stringified = ['address' => $address->getAddress()];
 
             if ($address->getName()) {

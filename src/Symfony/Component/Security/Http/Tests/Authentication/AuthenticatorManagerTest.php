@@ -254,7 +254,7 @@ class AuthenticatorManagerTest extends TestCase
 
         $authenticator
             ->method('createToken')
-            ->willReturnCallback(function (Passport $passport) use ($badge) {
+            ->willReturnCallback(function (Passport $passport) use ($badge): TokenInterface {
                 $this->assertSame(['attr' => 'foo', 'attr2' => 'bar'], $passport->getAttributes());
                 $this->assertSame([UserBadge::class => $badge], $passport->getBadges());
 

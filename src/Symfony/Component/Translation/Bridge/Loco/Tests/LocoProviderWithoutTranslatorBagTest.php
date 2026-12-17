@@ -19,6 +19,7 @@ use Symfony\Component\Translation\Bridge\Loco\LocoProvider;
 use Symfony\Component\Translation\Dumper\XliffFileDumper;
 use Symfony\Component\Translation\Loader\LoaderInterface;
 use Symfony\Component\Translation\Loader\XliffFileLoader;
+use Symfony\Component\Translation\MessageCatalogue;
 use Symfony\Component\Translation\Provider\ProviderInterface;
 use Symfony\Component\Translation\TranslatorBag;
 use Symfony\Component\Translation\TranslatorBagInterface;
@@ -62,7 +63,7 @@ class LocoProviderWithoutTranslatorBagTest extends LocoProviderTest
 
         $loader->expects($this->exactly(\count($responses) * 2))
             ->method('load')
-            ->willReturnCallback(function (string $resource, string $locale, string $domain) use ($responseContents) {
+            ->willReturnCallback(function (string $resource, string $locale, string $domain) use ($responseContents): MessageCatalogue {
                 $this->assertSame($responseContents[$locale][$domain], $resource);
 
                 return (new XliffFileLoader())->load($resource, $locale, $domain);

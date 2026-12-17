@@ -110,7 +110,7 @@ class InlineFragmentRendererTest extends TestCase
 
     public function testRenderExceptionIgnoreErrorsWithAlt()
     {
-        $strategy = new InlineFragmentRenderer($this->getKernel(static function () {
+        $strategy = new InlineFragmentRenderer($this->getKernel(static function (): Response {
             static $firstCall = true;
 
             if ($firstCall) {
@@ -338,7 +338,7 @@ class InlineFragmentRendererTest extends TestCase
         $kernel = $this->createMock(HttpKernelInterface::class);
         $kernel->expects($this->once())
             ->method('handle')
-            ->willReturnCallback(static function (Request $request) use (&$subRequest) {
+            ->willReturnCallback(static function (Request $request) use (&$subRequest): Response {
                 $subRequest = $request;
 
                 return new Response('foo');
@@ -368,7 +368,7 @@ class InlineFragmentRendererTest extends TestCase
         $renderer = new InlineFragmentRenderer($kernel);
 
         $request = Request::create('http://example.com/', 'GET', [], [], [], ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_HOST' => 'evil.example', 'HTTP_X_FORWARDED_PROTO' => 'https']);
-        $request->attributes->set('_controller', static function () use ($renderer, $request, $context) {
+        $request->attributes->set('_controller', static function () use ($renderer, $request, $context): Response {
             $renderer->render('/fragment', $request);
 
             return new Response($context->getScheme().'://'.$context->getHost());
@@ -395,7 +395,7 @@ class InlineFragmentRendererTest extends TestCase
         $renderer = new InlineFragmentRenderer($kernel);
 
         $request = Request::create('http://example.com/', 'GET', [], [], [], ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_HOST' => 'evil.example', 'HTTP_X_FORWARDED_PROTO' => 'https']);
-        $request->attributes->set('_controller', static function () use ($renderer, $request, $context) {
+        $request->attributes->set('_controller', static function () use ($renderer, $request, $context): Response {
             $renderer->render('/fragment', $request);
 
             return new Response($context->getScheme().'://'.$context->getHost());
@@ -489,7 +489,7 @@ class InlineFragmentRendererTest extends TestCase
         $kernel
             ->expects($this->once())
             ->method('handle')
-            ->with($this->callback(static function (Request $request) use ($expectedRequest) {
+            ->with($this->callback(static function (Request $request) use ($expectedRequest): bool {
                 $expectedRequest->server->remove('REQUEST_TIME_FLOAT');
                 $request->server->remove('REQUEST_TIME_FLOAT');
                 $expectedRequest->server->remove('REQUEST_TIME');

@@ -220,7 +220,7 @@ class Psr18ClientTest extends TestCase
     public function testResponseHeadersConversionTimeGrowsLinearly()
     {
         $time = static function (int $count): int {
-            $client = new Psr18Client(new MockHttpClient(static function () use ($count) {
+            $client = new Psr18Client(new MockHttpClient(static function () use ($count): MockResponse {
                 return new MockResponse('body', ['response_headers' => ['X-Foo' => array_fill(0, $count, 'bar')]]);
             }));
             $request = $client->createRequest('GET', 'http://localhost:8057');

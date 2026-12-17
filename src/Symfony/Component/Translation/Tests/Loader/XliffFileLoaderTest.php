@@ -791,7 +791,7 @@ class XliffFileLoaderTest extends TestCase
             XLIFF;
 
         $errors = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$errors) {
+        set_error_handler(static function (int $errno, string $errstr) use (&$errors): bool {
             $errors[] = $errstr;
 
             return true;

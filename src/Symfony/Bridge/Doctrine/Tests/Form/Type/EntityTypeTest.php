@@ -782,7 +782,7 @@ class EntityTypeTest extends BaseTypeTestCase
             'em' => 'default',
             'class' => self::ITEM_GROUP_CLASS,
             'choice_label' => 'name',
-            'choice_value' => static function (?GroupableEntity $entity = null) {
+            'choice_value' => static function (?GroupableEntity $entity = null): string {
                 if (null === $entity) {
                     return '';
                 }

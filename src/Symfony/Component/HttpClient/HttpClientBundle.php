@@ -563,7 +563,7 @@ class HttpClientBundle extends AbstractBundle
                         ->min(1)
                         ->beforeNormalization()
                             ->ifNull()
-                            ->then(static function () {
+                            ->then(static function (): int {
                                 trigger_deprecation('symfony/framework-bundle', '8.1', 'Setting "framework.http_client.default_options.caching.max_ttl" to "null" is deprecated, use a positive integer instead.');
 
                                 return 86400;
@@ -602,7 +602,7 @@ class HttpClientBundle extends AbstractBundle
                         ->acceptAndWrap(['int', 'string'])
                         ->beforeNormalization()
                             ->ifArray()
-                            ->then(static function ($v) {
+                            ->then(static function ($v): array {
                                 $isList = array_is_list($v);
                                 $list = [];
                                 foreach ($v as $key => $val) {

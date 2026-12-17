@@ -58,7 +58,7 @@ class AssetMapperBundle extends AbstractBundle
                     ->acceptAndWrap(['string'])
                     ->beforeNormalization()
                         ->ifArray()
-                        ->then(static function ($v) {
+                        ->then(static function ($v): array {
                             $result = [];
                             foreach ($v as $key => $item) {
                                 // "dir" => "namespace"

@@ -63,7 +63,7 @@ class Stub
             return $data;
         }
 
-        return \Closure::bind(function () use ($noDefault) {
+        return \Closure::bind(function () use ($noDefault): array {
             $data = [];
             foreach ($this as $k => $v) {
                 $default = self::$propertyDefaults[$this::class][$k] ??= ($p = new \ReflectionProperty($this, $k))->hasDefaultValue() ? $p->getDefaultValue() : ($p->hasType() ? $noDefault : null);

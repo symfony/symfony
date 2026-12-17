@@ -49,7 +49,7 @@ class TokenProcessorTest extends TestCase
         $processor = new TokenProcessor($tokenStorage);
 
         $tokenStorage->method('getToken')
-            ->willReturnCallback(static function () use ($processor, &$innerRecord) {
+            ->willReturnCallback(static function () use ($processor, &$innerRecord): null {
                 // Simulate a re-entrant log call triggered during token resolution
                 // (e.g. firewall initializer → EntityManager construction → deprecation warning)
                 $innerRecord = $processor($innerRecord);

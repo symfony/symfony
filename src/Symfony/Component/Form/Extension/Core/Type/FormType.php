@@ -134,7 +134,7 @@ class FormType extends BaseType
         $dataClass = static fn (Options $options) => isset($options['data']) && \is_object($options['data']) ? $options['data']::class : null;
 
         // Derive "empty_data" closure from "data_class" option
-        $emptyData = static function (Options $options) {
+        $emptyData = static function (Options $options): \Closure {
             $class = $options['data_class'];
 
             if (null !== $class) {
@@ -145,7 +145,7 @@ class FormType extends BaseType
         };
 
         // Wrap "post_max_size_message" in a closure to translate it lazily
-        $uploadMaxSizeMessage = static function (Options $options) {
+        $uploadMaxSizeMessage = static function (Options $options): \Closure {
             // Read the message here rather than in the returned closure: an arrow
             // function would capture $options and keep one Options instance alive
             // for every resolved form.

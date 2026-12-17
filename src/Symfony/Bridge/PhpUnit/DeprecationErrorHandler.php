@@ -364,7 +364,7 @@ class DeprecationErrorHandler
             } else {
                 // PHPUnit is not loadable in this process, so there is no handler to
                 // delegate to; leave the error to PHP
-                return static function () { return false; };
+                return static function (): bool { return false; };
             }
         }
 
@@ -385,7 +385,7 @@ class DeprecationErrorHandler
                     $frame['object']->getConvertWarningsToExceptions()
                 );
             } elseif (ErrorHandler::class === $eh && $frame['object'] instanceof TestCase) {
-                return static function (int $errorNumber, string $errorString, string $errorFile, int $errorLine) {
+                return static function (int $errorNumber, string $errorString, string $errorFile, int $errorLine): bool {
                     ErrorHandler::instance()($errorNumber, $errorString, $errorFile, $errorLine);
 
                     return true;

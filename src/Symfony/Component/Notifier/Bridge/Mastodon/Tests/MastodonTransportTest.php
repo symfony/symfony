@@ -50,7 +50,7 @@ class MastodonTransportTest extends TransportTestCase
 
     public function testBasicStatus()
     {
-        $transport = $this->createTransport(new MockHttpClient(function (string $method, string $url, array $options) {
+        $transport = $this->createTransport(new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('https://host.test/api/v1/statuses', $url);
             $this->assertSame('{"status":"Hello World!"}', $options['body']);
@@ -66,7 +66,7 @@ class MastodonTransportTest extends TransportTestCase
 
     public function testStatusWithPoll()
     {
-        $transport = $this->createTransport(new MockHttpClient(function (string $method, string $url, array $options) {
+        $transport = $this->createTransport(new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('https://host.test/api/v1/statuses', $url);
             $this->assertSame('{"poll":{"options":["choice1","choice2"],"expires_in":3600},"status":"Hello World!"}', $options['body']);
@@ -85,7 +85,7 @@ class MastodonTransportTest extends TransportTestCase
     public function testStatusWithMedia()
     {
         $transport = $this->createTransport(new MockHttpClient((function () {
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://host.test/api/v2/media', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -93,7 +93,7 @@ class MastodonTransportTest extends TransportTestCase
                 return new MockResponse('{"id":"256"}');
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://host.test/api/v1/statuses', $url);
                 $this->assertSame('{"status":"Hello World!","media_ids":["256"]}', $options['body']);

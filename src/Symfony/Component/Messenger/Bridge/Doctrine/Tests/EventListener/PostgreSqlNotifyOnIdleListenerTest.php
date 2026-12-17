@@ -209,7 +209,7 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
 
         // For getEarliestDelayedMessageTime(), applies "available_at > ?" to the values sent to the database
         $driverConnection->method('executeQuery')
-            ->willReturnCallback(function (string $sql, array $params, array $types) use ($driverConnection, $delayedAvailableAt) {
+            ->willReturnCallback(function (string $sql, array $params, array $types) use ($driverConnection, $delayedAvailableAt): Result {
                 $type = method_exists(Configuration::class, 'getTypeProvider') ? (new Configuration())->getTypeProvider()->get($types[1]) : Type::getType($types[1]);
                 $now = $type->convertToDatabaseValue($params[1], new PostgreSQLPlatform());
                 $delayedResult = $this->createStub(DriverResult::class);
@@ -526,7 +526,7 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
         $driverConnection = $this->createStub(Connection::class);
         $driverConnection->method('executeStatement')->willReturn(1);
         $driverConnection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
-        $driverConnection->method('executeQuery')->willReturnCallback(static function () use (&$down, $result, $driverConnection) {
+        $driverConnection->method('executeQuery')->willReturnCallback(static function () use (&$down, $result, $driverConnection): Result {
             if ($down) {
                 throw new ConnectionException(PDODriverException::new(new \PDOException('SQLSTATE[08006] [7] connection to server failed: Connection refused')), null);
             }
@@ -576,7 +576,7 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
         $driverConnection = $this->createStub(Connection::class);
         $driverConnection->method('executeStatement')->willReturn(1);
         $driverConnection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
-        $driverConnection->method('executeQuery')->willReturnCallback(function (string $sql) use ($driverConnection) {
+        $driverConnection->method('executeQuery')->willReturnCallback(function (string $sql) use ($driverConnection): Result {
             if ('SELECT 1' !== $sql) {
                 throw new DriverException(PDODriverException::new(new \PDOException('SQLSTATE[42703]: Undefined column: 7 ERROR:  column "available_at" does not exist')), null);
             }

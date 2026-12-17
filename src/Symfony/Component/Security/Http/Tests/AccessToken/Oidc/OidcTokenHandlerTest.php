@@ -616,7 +616,7 @@ class OidcTokenHandlerTest extends TestCase
     {
         $time = time();
 
-        $httpClient1 = new MockHttpClient(static function ($method, $url) {
+        $httpClient1 = new MockHttpClient(static function ($method, $url): JsonMockResponse {
             if (str_contains($url, 'openid-configuration')) {
                 return new JsonMockResponse(['issuer' => 'https://provider1.example.com', 'jwks_uri' => 'https://provider1.example.com/.well-known/jwks.json']);
             }
@@ -624,7 +624,7 @@ class OidcTokenHandlerTest extends TestCase
             return new JsonMockResponse(['keys' => [array_merge(self::getJWK()->all(), ['use' => 'sig'])]]);
         });
 
-        $httpClient2 = new MockHttpClient(static function ($method, $url) {
+        $httpClient2 = new MockHttpClient(static function ($method, $url): JsonMockResponse {
             if (str_contains($url, 'openid-configuration')) {
                 return new JsonMockResponse(['issuer' => 'https://provider2.example.com', 'jwks_uri' => 'https://provider2.example.com/.well-known/jwks.json']);
             }
@@ -1119,7 +1119,7 @@ class OidcTokenHandlerTest extends TestCase
         $token = self::buildJWS(json_encode($claims));
 
         $requestCount = 0;
-        $httpClient = new MockHttpClient(static function ($method, $url) use (&$requestCount) {
+        $httpClient = new MockHttpClient(static function ($method, $url) use (&$requestCount): JsonMockResponse {
             ++$requestCount;
             if (str_contains($url, 'openid-configuration')) {
                 return new JsonMockResponse(['jwks_uri' => 'https://www.example.com/jwks.json']);
@@ -1210,7 +1210,7 @@ class OidcTokenHandlerTest extends TestCase
         $token = self::buildJWS(json_encode($claims));
 
         $requestCount = 0;
-        $httpClient = new MockHttpClient(static function ($method, $url) use (&$requestCount) {
+        $httpClient = new MockHttpClient(static function ($method, $url) use (&$requestCount): JsonMockResponse {
             ++$requestCount;
             if (str_contains($url, 'openid-configuration')) {
                 return new JsonMockResponse(['jwks_uri' => 'https://www.example.com/jwks.json']);
@@ -1343,7 +1343,7 @@ class OidcTokenHandlerTest extends TestCase
 
     public function testDiscoveryDoesNotFollowRedirects()
     {
-        $httpClient = new MockHttpClient(function (string $method, string $url, array $options) {
+        $httpClient = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame(0, $options['max_redirects']);
 
             return new MockResponse('', ['http_code' => 301, 'response_headers' => ['location' => 'https://other.example.com/.well-known/openid-configuration']]);
@@ -1380,7 +1380,7 @@ class OidcTokenHandlerTest extends TestCase
         // the options are asserted after the call: the handler turns every exception the
         // response factory raises into a BadCredentialsException, a failed assertion included
         $jwksOptions = [];
-        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$jwksOptions) {
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$jwksOptions): JsonMockResponse|MockResponse {
             if (str_ends_with($url, '/.well-known/openid-configuration')) {
                 return new JsonMockResponse(['jwks_uri' => 'https://www.example.com/jwks.json']);
             }

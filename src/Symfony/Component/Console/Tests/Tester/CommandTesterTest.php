@@ -730,7 +730,7 @@ class CommandTesterTest extends TestCase
     public function testItCanTestTheExecutionResult()
     {
         $command = new Command('foo');
-        $command->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $command->setCode(static function (InputInterface $input, OutputInterface $output): int {
             $output->writeln('bar');
 
             return 0;
@@ -746,7 +746,7 @@ class CommandTesterTest extends TestCase
     public function testItCanTestACommandRenderingATable()
     {
         $command = new Command('foo');
-        $command->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $command->setCode(static function (InputInterface $input, OutputInterface $output): int {
             $io = new SymfonyStyle($input, $output);
             $io->table(['Name'], [['bar']]);
             $io->definitionList(['baz' => 'qux']);
@@ -764,7 +764,7 @@ class CommandTesterTest extends TestCase
     public function testItCanTestACommandOverwritingASection()
     {
         $command = new Command('foo');
-        $command->setCode(static function (OutputInterface $output) {
+        $command->setCode(static function (OutputInterface $output): int {
             $section = $output->section();
             $section->writeln('bar');
             $section->overwrite('baz');
@@ -781,7 +781,7 @@ class CommandTesterTest extends TestCase
     public function testItCanTestACommandOverwritingASectionAfterAQuestion()
     {
         $command = new Command('foo');
-        $command->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $command->setCode(static function (InputInterface $input, OutputInterface $output): int {
             $section = $output->section();
             $name = (new SymfonyStyle($input, $section))->ask('Name?');
             $section->overwrite('Hello '.$name);
@@ -797,7 +797,7 @@ class CommandTesterTest extends TestCase
     public function testItCanTestACommandWritingToASectionWhenQuiet()
     {
         $command = new Command('foo');
-        $command->setCode(static function (OutputInterface $output) {
+        $command->setCode(static function (OutputInterface $output): int {
             $output->section()->writeln('bar', OutputInterface::VERBOSITY_QUIET);
 
             return 0;
@@ -811,7 +811,7 @@ class CommandTesterTest extends TestCase
     public function testItCanTestACommandWritingAGenerator()
     {
         $command = new Command('foo');
-        $command->setCode(static function (InputInterface $input, OutputInterface $output) {
+        $command->setCode(static function (InputInterface $input, OutputInterface $output): int {
             $output->writeln((static function () {
                 yield 'bar';
                 yield 'baz';
@@ -910,7 +910,7 @@ class CommandTesterTest extends TestCase
     private static function createDisplayConfigurationCommand(array &$config): Command
     {
         $command = new Command('foo');
-        $command->setCode(static function (InputInterface $input, OutputInterface $output) use (&$config) {
+        $command->setCode(static function (InputInterface $input, OutputInterface $output) use (&$config): int {
             $config['interactive'] = $input->isInteractive();
             $config['verbosity'] = $output->getVerbosity();
             $config['decorated'] = $output->isDecorated();

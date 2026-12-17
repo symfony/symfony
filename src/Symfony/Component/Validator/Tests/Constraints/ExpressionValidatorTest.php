@@ -269,7 +269,7 @@ class ExpressionValidatorTest extends ConstraintValidatorTestCase
         $used = false;
 
         $expressionLanguage->method('evaluate')
-            ->willReturnCallback(static function () use (&$used) {
+            ->willReturnCallback(static function () use (&$used): bool {
                 $used = true;
 
                 return true;

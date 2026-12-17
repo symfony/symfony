@@ -244,7 +244,7 @@ class ChainAdapterTest extends AdapterTestCase
         $cache = new ChainAdapter([$adapter1, $adapter2], 100);
 
         // Save with an explicit 2-second TTL via get() callback
-        $cache->get('key', static function (ItemInterface $item) {
+        $cache->get('key', static function (ItemInterface $item): string {
             $item->expiresAfter(2);
 
             return 'value';
@@ -341,7 +341,7 @@ class ChainAdapterTest extends AdapterTestCase
 
         $cache = new TagAwareAdapter(new ChainAdapter([$adapter1, $adapter2], 2));
 
-        $cache->get('key', static function (ItemInterface $item) {
+        $cache->get('key', static function (ItemInterface $item): string {
             $item->tag('tag');
 
             return 'value';
@@ -363,7 +363,7 @@ class ChainAdapterTest extends AdapterTestCase
             $this->markTestSkipped($this->skippedTests[__FUNCTION__]);
         }
 
-        $itemValidator = function (CacheItem $item) {
+        $itemValidator = function (CacheItem $item): bool {
             $refl = new \ReflectionObject($item);
             $propExpiry = $refl->getProperty('expiry');
             $expiry = $propExpiry->getValue($item);
@@ -391,7 +391,7 @@ class ChainAdapterTest extends AdapterTestCase
             ->willReturn(true);
 
         $cache = new ChainAdapter([$adapter1, $adapter2], 6);
-        $cache->get('test_key', static function (ItemInterface $item) {
+        $cache->get('test_key', static function (ItemInterface $item): string {
             $item->expiresAfter(15);
 
             return 'chain';

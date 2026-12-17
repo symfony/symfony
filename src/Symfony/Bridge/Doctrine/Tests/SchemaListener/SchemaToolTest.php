@@ -109,7 +109,7 @@ class SchemaToolTest extends TestCase
         yield 'messenger' => [static fn (Connection $connection) => new MessengerTransportDoctrineSchemaListener([new DoctrineTransport(new MessengerConnection([], $connection), new PhpSerializer())]), 'messenger_messages'];
         yield 'inbox' => [static fn (Connection $connection) => new MessengerInboxDoctrineSchemaListener([new DoctrineInbox($connection)]), 'messenger_inbox'];
         yield 'session' => [static fn (Connection $connection) => new PdoSessionHandlerSchemaListener(new PdoSessionHandler($connection->getNativeConnection())), 'sessions'];
-        yield 'remember me' => [static function (Connection $connection) {
+        yield 'remember me' => [static function (Connection $connection): RememberMeTokenProviderDoctrineSchemaListener {
             if (!class_exists(PersistentRememberMeHandler::class)) {
                 self::markTestSkipped('This test requires symfony/security-http.');
             }

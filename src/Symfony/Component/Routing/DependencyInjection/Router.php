@@ -174,7 +174,7 @@ final class Router extends BaseRouter implements WarmableInterface, ServiceSubsc
             return $value;
         }
 
-        $escapedValue = preg_replace_callback('/%%|%([^%\s]++)%/', function ($match) use ($value) {
+        $escapedValue = preg_replace_callback('/%%|%([^%\s]++)%/', function ($match) use ($value): string {
             // skip %%
             if (!isset($match[1])) {
                 return '%%';

@@ -60,7 +60,7 @@ class ApplicationCommandTreeTest extends TestCase
         $up = new Command('docker:compose:up');
         $up->addArgument('service', InputArgument::OPTIONAL, '', null, ['web', 'db']);
         $up->addOption('detach', 'd', InputOption::VALUE_NONE);
-        $up->setCode(function (InputInterface $input) {
+        $up->setCode(function (InputInterface $input): int {
             $this->runs['docker:compose:up'] = $input;
 
             return 0;
@@ -68,14 +68,14 @@ class ApplicationCommandTreeTest extends TestCase
 
         $deploy = new Command('deploy');
         $deploy->addArgument('target', InputArgument::OPTIONAL, '', null, ['prod', 'staging']);
-        $deploy->setCode(function (InputInterface $input) {
+        $deploy->setCode(function (InputInterface $input): int {
             $this->runs['deploy'] = $input;
 
             return 0;
         });
 
         $rollback = new Command('deploy:rollback');
-        $rollback->setCode(function (InputInterface $input) {
+        $rollback->setCode(function (InputInterface $input): int {
             $this->runs['deploy:rollback'] = $input;
 
             return 0;
@@ -83,7 +83,7 @@ class ApplicationCommandTreeTest extends TestCase
 
         $leafB = new Command('tree:a:b');
         $leafB->addOption('fast', null, InputOption::VALUE_NONE);
-        $leafB->setCode(function (InputInterface $input) {
+        $leafB->setCode(function (InputInterface $input): int {
             $this->runs['tree:a:b'] = $input;
 
             return 0;
@@ -100,7 +100,7 @@ class ApplicationCommandTreeTest extends TestCase
         $nsLeaf = new Command('ns:sub');
         $nsLeaf->setDescription('A leaf without a registered root');
         $nsLeaf->addOption('fast', null, InputOption::VALUE_NONE);
-        $nsLeaf->setCode(function (InputInterface $input) {
+        $nsLeaf->setCode(function (InputInterface $input): int {
             $this->runs['ns:sub'] = $input;
 
             return 0;
@@ -255,7 +255,7 @@ class ApplicationCommandTreeTest extends TestCase
     public function testATokenNamingNoSubCommandBelowTheRootIsThatNodeArgument()
     {
         $application = $this->createTreeApplication();
-        $application->get('docker:compose')->setCode(function (InputInterface $input) {
+        $application->get('docker:compose')->setCode(function (InputInterface $input): int {
             $this->runs['docker:compose'] = $input;
 
             return 0;
@@ -593,7 +593,7 @@ class ApplicationCommandTreeTest extends TestCase
         $application->setCatchExceptions(false);
         $application->addCommand(new Command('docker'));
         $application->addCommand((new Command('docker:compose'))->setAliases(['docker:c']));
-        $application->addCommand((new Command('docker:compose:up'))->setCode(function (InputInterface $input) {
+        $application->addCommand((new Command('docker:compose:up'))->setCode(function (InputInterface $input): int {
             $this->runs['docker:compose:up'] = $input;
 
             return 0;
@@ -613,7 +613,7 @@ class ApplicationCommandTreeTest extends TestCase
         $deploy = new Command('deploy');
         $deploy->setAliases(['deploy:prod']);
         $deploy->addArgument('target', InputArgument::OPTIONAL);
-        $deploy->setCode(function (InputInterface $input) {
+        $deploy->setCode(function (InputInterface $input): int {
             $this->runs['deploy'] = $input;
 
             return 0;
@@ -844,7 +844,7 @@ class ApplicationCommandTreeTest extends TestCase
         $instantiated = [];
         $factories = [];
         foreach (['app:one', 'app:two', 'other:sub'] as $name) {
-            $factories[$name] = static function () use ($name, &$instantiated) {
+            $factories[$name] = static function () use ($name, &$instantiated): Command {
                 $instantiated[] = $name;
 
                 return (new Command($name))->setCode(static fn () => 0);
@@ -1038,16 +1038,16 @@ class ApplicationCommandTreeTest extends TestCase
 
         $docker = $application->get('docker');
         $docker->ignoreValidationErrors();
-        $docker->setCode(function (InputInterface $input) {
+        $docker->setCode(function (InputInterface $input): int {
             $this->runs['docker'] = $input;
 
             return 0;
         });
 
-        $application->addCommand(new LazyCommand('docker:image', [], '', false, function () {
+        $application->addCommand(new LazyCommand('docker:image', [], '', false, function (): Command {
             $image = new Command('docker:image');
             $image->ignoreValidationErrors();
-            $image->setCode(function (InputInterface $input) {
+            $image->setCode(function (InputInterface $input): int {
                 $this->runs['docker:image'] = $input;
 
                 return 0;
@@ -1057,7 +1057,7 @@ class ApplicationCommandTreeTest extends TestCase
         }));
 
         $prune = new Command('docker:image:prune');
-        $prune->setCode(function (InputInterface $input) {
+        $prune->setCode(function (InputInterface $input): int {
             $this->runs['docker:image:prune'] = $input;
 
             return 0;

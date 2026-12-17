@@ -56,7 +56,7 @@ class LazyProxyTraitTest extends TestCase
     public function testGetter()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter): TestClass {
             ++$initCounter;
 
             return new TestClass((object) ['hello' => 'world']);
@@ -81,7 +81,7 @@ class LazyProxyTraitTest extends TestCase
     public function testInitialize()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter): TestClass {
             ++$initCounter;
 
             return new TestClass((object) ['hello' => 'world']);
@@ -101,7 +101,7 @@ class LazyProxyTraitTest extends TestCase
     public function testClone()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter): TestClass {
             ++$initCounter;
 
             return new TestClass((object) ['hello' => 'world']);
@@ -122,7 +122,7 @@ class LazyProxyTraitTest extends TestCase
     public function testUnserialize()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(TestUnserializeClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestUnserializeClass::class, static function () use (&$initCounter): TestUnserializeClass {
             ++$initCounter;
 
             return new TestUnserializeClass((object) ['hello' => 'world']);
@@ -144,7 +144,7 @@ class LazyProxyTraitTest extends TestCase
     public function testWakeup()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(TestWakeupClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestWakeupClass::class, static function () use (&$initCounter): TestWakeupClass {
             ++$initCounter;
 
             return new TestWakeupClass((object) ['hello' => 'world']);
@@ -164,7 +164,7 @@ class LazyProxyTraitTest extends TestCase
     public function testDestruct()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter): TestClass {
             ++$initCounter;
 
             return new TestClass((object) ['hello' => 'world']);
@@ -173,7 +173,7 @@ class LazyProxyTraitTest extends TestCase
         unset($proxy);
         $this->assertSame(0, $initCounter);
 
-        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter): TestClass {
             ++$initCounter;
 
             return new TestClass((object) ['hello' => 'world']);
@@ -187,7 +187,7 @@ class LazyProxyTraitTest extends TestCase
     public function testDynamicProperty()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(TestClass::class, static function () use (&$initCounter): TestClass {
             ++$initCounter;
 
             return new TestClass((object) ['hello' => 'world']);
@@ -348,7 +348,7 @@ class LazyProxyTraitTest extends TestCase
     public function testConcretePropertyHooks()
     {
         $initialized = false;
-        $object = $this->createLazyProxy(Hooked::class, static function () use (&$initialized) {
+        $object = $this->createLazyProxy(Hooked::class, static function () use (&$initialized): Hooked {
             $initialized = true;
 
             return new Hooked();
@@ -360,7 +360,7 @@ class LazyProxyTraitTest extends TestCase
         $this->assertTrue($initialized);
 
         $initialized = false;
-        $object = $this->createLazyProxy(Hooked::class, static function () use (&$initialized) {
+        $object = $this->createLazyProxy(Hooked::class, static function () use (&$initialized): Hooked {
             $initialized = true;
 
             return new Hooked();
@@ -419,7 +419,7 @@ class LazyProxyTraitTest extends TestCase
     {
         $now = new \DateTimeImmutable();
         $initialized = false;
-        $object = $this->createLazyProxy(\DateTimeImmutable::class, static function () use ($now, &$initialized) {
+        $object = $this->createLazyProxy(\DateTimeImmutable::class, static function () use ($now, &$initialized): \DateTimeImmutable {
             $initialized = true;
 
             return $now;

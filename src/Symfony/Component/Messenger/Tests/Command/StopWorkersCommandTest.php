@@ -43,7 +43,7 @@ class StopWorkersCommandTest extends TestCase
 
             return $item;
         });
-        $cachePool->method('save')->willReturnCallback(static function (CacheItemInterface $item) use (&$savedKeys) {
+        $cachePool->method('save')->willReturnCallback(static function (CacheItemInterface $item) use (&$savedKeys): bool {
             $savedKeys[] = $item->getKey();
 
             return true;

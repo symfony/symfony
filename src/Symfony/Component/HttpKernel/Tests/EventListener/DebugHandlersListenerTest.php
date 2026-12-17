@@ -287,7 +287,7 @@ class DebugHandlersListenerTest extends TestCase
     public function testWebModeClosureIsOnlyCalledForConsoleEvents()
     {
         $calls = 0;
-        $listener = new DebugHandlersListener(null, static function () use (&$calls) {
+        $listener = new DebugHandlersListener(null, static function () use (&$calls): bool {
             ++$calls;
 
             return true;

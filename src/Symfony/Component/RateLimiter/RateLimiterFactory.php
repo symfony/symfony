@@ -95,7 +95,7 @@ final class RateLimiterFactory implements RateLimiterFactoryInterface
                         ->define('interval')->allowedTypes('string', \DateInterval::class)->normalize($intervalNormalizer)
                     ;
                 })
-                ->normalize(static function (Options $options, $value) {
+                ->normalize(static function (Options $options, $value): ?Rate {
                     if (!isset($value['interval'])) {
                         return null;
                     }

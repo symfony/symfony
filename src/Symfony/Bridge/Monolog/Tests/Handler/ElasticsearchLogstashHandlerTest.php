@@ -25,7 +25,7 @@ class ElasticsearchLogstashHandlerTest extends TestCase
     public function testHandle()
     {
         $callCount = 0;
-        $responseFactory = function ($method, $url, $options) use (&$callCount) {
+        $responseFactory = function ($method, $url, $options) use (&$callCount): MockResponse {
             $body = <<<EOBODY
                 {"index":{"_index":"log","_type":"_doc"}}
                 {"@timestamp":"2020-01-01T00:00:00.000000+01:00","@version":1,"host":"my hostname","message":"My info message","type":"application","channel":"app","level":"INFO","monolog_level":200}
@@ -61,7 +61,7 @@ class ElasticsearchLogstashHandlerTest extends TestCase
     public function testHandleWithElasticsearch8()
     {
         $callCount = 0;
-        $responseFactory = function ($method, $url, $options) use (&$callCount) {
+        $responseFactory = function ($method, $url, $options) use (&$callCount): MockResponse {
             $body = <<<EOBODY
                 {"index":{"_index":"log"}}
                 {"@timestamp":"2020-01-01T00:00:00.000000+01:00","@version":1,"host":"my hostname","message":"My info message","type":"application","channel":"app","level":"INFO","monolog_level":200}
@@ -97,7 +97,7 @@ class ElasticsearchLogstashHandlerTest extends TestCase
     public function testHandleBatch()
     {
         $callCount = 0;
-        $responseFactory = function ($method, $url, $options) use (&$callCount) {
+        $responseFactory = function ($method, $url, $options) use (&$callCount): MockResponse {
             $body = <<<EOBODY
                 {"index":{"_index":"log","_type":"_doc"}}
                 {"@timestamp":"2020-01-01T00:00:00.000000+01:00","@version":1,"host":"my hostname","message":"My info message","type":"application","channel":"app","level":"INFO","monolog_level":200}

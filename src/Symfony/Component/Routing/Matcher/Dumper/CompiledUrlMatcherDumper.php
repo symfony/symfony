@@ -70,7 +70,7 @@ class CompiledUrlMatcherDumper extends MatcherDumper
                 $host = '/'.strtr(strrev($host), '}.{', '(/)');
                 // routes are grouped and reordered only on variables that take a whole label and can't match a dot,
                 // as the label of a variable that is next to other characters may also be matched by a variable alone
-                $host = preg_replace_callback('#(?<=(.))\(([\w\x80-\xFF]++)!?\)(?=(.?))#', static function ($m) use ($route) {
+                $host = preg_replace_callback('#(?<=(.))\(([\w\x80-\xFF]++)!?\)(?=(.?))#', static function ($m) use ($route): string {
                     if ('/' !== $m[1] || '' !== $m[3] && '/' !== $m[3]) {
                         return '(.*)';
                     }
@@ -276,7 +276,7 @@ class CompiledUrlMatcherDumper extends MatcherDumper
             'hostVars' => [],
             'vars' => [],
         ];
-        $state->getVars = static function ($m) use ($state) {
+        $state->getVars = static function ($m) use ($state): string {
             $state->vars[] = $m[1];
 
             return '';

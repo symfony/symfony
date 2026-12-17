@@ -98,7 +98,7 @@ class SluggerTest extends TestCase
 
     public function testSlugClosure()
     {
-        $slugger = new AsciiSlugger(null, function ($s, $locale) {
+        $slugger = new AsciiSlugger(null, function ($s, $locale): array|string {
             $this->assertSame('foo', $locale);
 
             return str_replace(['❤️', '@'], ['love', ' àt '], $s);

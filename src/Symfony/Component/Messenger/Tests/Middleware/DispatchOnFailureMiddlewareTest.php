@@ -75,7 +75,7 @@ class DispatchOnFailureMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($failed, $failure, $exception) {
+            ->with($this->callback(function (Envelope $dispatched) use ($failed, $failure, $exception): bool {
                 $this->assertSame($failure, $dispatched->getMessage());
                 $this->assertSame($failed, $dispatched->last(FailedMessageStamp::class)->getMessage());
                 $this->assertEquals(ErrorDetailsStamp::create($exception), $dispatched->last(ErrorDetailsStamp::class));
@@ -104,7 +104,7 @@ class DispatchOnFailureMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($failure, $delayed, $handlerException) {
+            ->with($this->callback(function (Envelope $dispatched) use ($failure, $delayed, $handlerException): bool {
                 $this->assertSame($failure, $dispatched->getMessage());
                 $this->assertSame($delayed, $dispatched->last(FailedMessageStamp::class)->getMessage());
                 $this->assertEquals(ErrorDetailsStamp::create($handlerException), $dispatched->last(ErrorDetailsStamp::class));
@@ -131,7 +131,7 @@ class DispatchOnFailureMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($exception) {
+            ->with($this->callback(function (Envelope $dispatched) use ($exception): bool {
                 $this->assertEquals([ErrorDetailsStamp::create($exception)], $dispatched->all(ErrorDetailsStamp::class));
 
                 return true;
@@ -196,12 +196,12 @@ class DispatchOnFailureMiddlewareTest extends MiddlewareTestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())
             ->method('error')
-            ->with($this->callback(function (string $message) {
+            ->with($this->callback(function (string $message): bool {
                 $this->assertStringContainsString('{failure_class}', $message);
                 $this->assertStringContainsString('{class}', $message);
 
                 return true;
-            }), $this->callback(function (array $context) use ($dispatchException) {
+            }), $this->callback(function (array $context) use ($dispatchException): bool {
                 $this->assertSame(DummyMessage::class, $context['class']);
                 $this->assertSame(SecondMessage::class, $context['failure_class']);
                 $this->assertSame($dispatchException, $context['exception']);

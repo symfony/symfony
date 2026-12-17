@@ -340,7 +340,7 @@ class ChoiceType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $emptyData = static function (Options $options) {
+        $emptyData = static function (Options $options): array|string|null {
             if ($options['expanded'] && !$options['multiple']) {
                 return null;
             }
@@ -383,7 +383,7 @@ class ChoiceType extends AbstractType
             return $choiceTranslationDomain;
         };
 
-        $choiceLoaderNormalizer = static function (Options $options, ?ChoiceLoaderInterface $choiceLoader) {
+        $choiceLoaderNormalizer = static function (Options $options, ?ChoiceLoaderInterface $choiceLoader): ChoiceLoaderInterface|LazyChoiceLoader|null {
             if (!$options['choice_lazy']) {
                 return $choiceLoader;
             }
@@ -433,7 +433,7 @@ class ChoiceType extends AbstractType
         $resolver->setNormalizer('placeholder', $placeholderNormalizer);
         $resolver->setNormalizer('choice_translation_domain', $choiceTranslationDomainNormalizer);
         $resolver->setNormalizer('choice_loader', $choiceLoaderNormalizer);
-        $resolver->setNormalizer('sort_choices', static function (Options $options, bool $sortChoices) {
+        $resolver->setNormalizer('sort_choices', static function (Options $options, bool $sortChoices): bool {
             if ($sortChoices && !\extension_loaded('intl')) {
                 throw new LogicException('The "sort_choices" option requires the "intl" PHP extension.');
             }

@@ -993,7 +993,7 @@ class FormFlowTest extends TestCase
         $cursor = null;
 
         $flow = $this->factory->create(NestedStepsFlowType::class, null, [
-            'empty_data' => static function (FormFlowInterface $flow) use (&$cursor) {
+            'empty_data' => static function (FormFlowInterface $flow) use (&$cursor): array {
                 $cursor = $flow->getCursor();
 
                 return ['currentStep' => 'stepB2'];
@@ -1008,7 +1008,7 @@ class FormFlowTest extends TestCase
     public function testCreateWithoutInitialDataUsesEmptyDataClosure()
     {
         $flow = $this->factory->create(UserSignUpType::class, null, [
-            'empty_data' => static function (FormInterface $form) {
+            'empty_data' => static function (FormInterface $form): UserSignUp {
                 $data = new UserSignUp();
                 $data->worker = true;
 

@@ -25,6 +25,7 @@ use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\HttplugClient;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\NativeHttpClient;
+use Symfony\Component\HttpClient\Response\HttplugPromise;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Tests\Fixtures\ResettableClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ShutdownAwareClient;
@@ -64,7 +65,7 @@ class HttplugClientTest extends TestCase
         $promise = $client->sendAsyncRequest($client->createRequest('GET', 'http://localhost:'.self::port()));
         $successCallableCalled = false;
         $failureCallableCalled = false;
-        $promise->then(static function (ResponseInterface $response) use (&$successCallableCalled) {
+        $promise->then(static function (ResponseInterface $response) use (&$successCallableCalled): ResponseInterface {
             $successCallableCalled = true;
 
             return $response;
@@ -96,7 +97,7 @@ class HttplugClientTest extends TestCase
         $successCallableCalled = false;
         $failureCallableCalled = false;
         $client->sendAsyncRequest($client->createRequest('GET', 'http://localhost:'.self::port().'/timeout-body'))
-            ->then(static function (ResponseInterface $response) use (&$successCallableCalled) {
+            ->then(static function (ResponseInterface $response) use (&$successCallableCalled): ResponseInterface {
                 $successCallableCalled = true;
 
                 return $response;
@@ -195,7 +196,7 @@ class HttplugClientTest extends TestCase
         $promise = $client->sendAsyncRequest($client->createRequest('GET', 'http://localhost:'.self::port(8058)));
         $successCallableCalled = false;
         $failureCallableCalled = false;
-        $promise->then(static function (ResponseInterface $response) use (&$successCallableCalled) {
+        $promise->then(static function (ResponseInterface $response) use (&$successCallableCalled): ResponseInterface {
             $successCallableCalled = true;
 
             return $response;
@@ -232,7 +233,7 @@ class HttplugClientTest extends TestCase
         $promise = $client
             ->sendAsyncRequest($client->createRequest('GET', 'http://localhost:'.self::port().'/404'))
             ->then(
-                function (ResponseInterface $response) use (&$successCallableCalled, $client) {
+                function (ResponseInterface $response) use (&$successCallableCalled, $client): HttplugPromise {
                     $this->assertSame(404, $response->getStatusCode());
                     $successCallableCalled = true;
 
@@ -262,11 +263,11 @@ class HttplugClientTest extends TestCase
 
         $promise = $client
             ->sendAsyncRequest($client->createRequest('GET', 'http://localhost:'.self::port().'/chunked-broken'))
-            ->then(static function (ResponseInterface $response) use (&$successCallableCalled) {
+            ->then(static function (ResponseInterface $response) use (&$successCallableCalled): ResponseInterface {
                 $successCallableCalled = true;
 
                 return $response;
-            }, function (\Exception $exception) use (&$failureCallableCalled, $client) {
+            }, function (\Exception $exception) use (&$failureCallableCalled, $client): HttplugPromise {
                 $this->assertSame(NetworkException::class, $exception::class);
                 $this->assertSame(TransportException::class, $exception->getPrevious()::class);
                 $failureCallableCalled = true;
@@ -287,7 +288,7 @@ class HttplugClientTest extends TestCase
         $isFirstRequest = true;
         $errorMessage = 'Error occurred before making the actual request.';
 
-        $client = new HttplugClient(new MockHttpClient(static function () use (&$isFirstRequest, $errorMessage) {
+        $client = new HttplugClient(new MockHttpClient(static function () use (&$isFirstRequest, $errorMessage): MockResponse {
             if ($isFirstRequest) {
                 $isFirstRequest = false;
                 throw new TransportException($errorMessage);
@@ -304,7 +305,7 @@ class HttplugClientTest extends TestCase
         $promise = $client
             ->sendAsyncRequest($request)
             ->then(
-                static function (ResponseInterface $response) use (&$successCallableCalled) {
+                static function (ResponseInterface $response) use (&$successCallableCalled): ResponseInterface {
                     $successCallableCalled = true;
 
                     return $response;

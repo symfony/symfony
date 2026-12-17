@@ -486,7 +486,7 @@ class ResponseCacheStrategyTest extends TestCase
     public function testCacheControlMerging(array $expects, array $main, array $surrogates)
     {
         $cacheStrategy = new ResponseCacheStrategy();
-        $buildResponse = static function ($config) {
+        $buildResponse = static function ($config): Response {
             $response = new Response();
 
             foreach ($config as $key => $value) {

@@ -71,7 +71,7 @@ class StopwatchExtensionTest extends TestCase
         $stopwatch
             ->expects($this->exactly($expectedCalls))
             ->method('start')
-            ->willReturnCallback(function (string $name, string $category) use (&$expectedStartCalls) {
+            ->willReturnCallback(function (string $name, string $category) use (&$expectedStartCalls): StopwatchEvent {
                 [$expectedName, $expectedCategory] = array_shift($expectedStartCalls);
 
                 $expectedName->evaluate($name);
@@ -84,7 +84,7 @@ class StopwatchExtensionTest extends TestCase
         $stopwatch
             ->expects($this->exactly($expectedCalls))
             ->method('stop')
-            ->willReturnCallback(static function (string $name) use (&$expectedStopCalls) {
+            ->willReturnCallback(static function (string $name) use (&$expectedStopCalls): StopwatchEvent {
                 [$expectedName] = array_shift($expectedStopCalls);
                 $expectedName->evaluate($name);
 

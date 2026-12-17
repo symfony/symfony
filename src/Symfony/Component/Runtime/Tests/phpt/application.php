@@ -16,7 +16,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 require __DIR__.'/autoload.php';
 
-return static function (array $context) {
+return static function (array $context): Application {
     $command = new Command('go');
     $command->setCode(static function (InputInterface $input, OutputInterface $output) use ($context): int {
         $output->write('OK Application '.$context['SOME_VAR']);

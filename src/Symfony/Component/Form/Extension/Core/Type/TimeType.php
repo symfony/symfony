@@ -285,7 +285,7 @@ class TimeType extends AbstractType
 
         $placeholderDefault = static fn (Options $options) => $options['required'] ? null : '';
 
-        $placeholderNormalizer = static function (Options $options, $placeholder) use ($placeholderDefault) {
+        $placeholderNormalizer = static function (Options $options, $placeholder) use ($placeholderDefault): array {
             if (\is_array($placeholder)) {
                 $default = $placeholderDefault($options);
 
@@ -302,7 +302,7 @@ class TimeType extends AbstractType
             ];
         };
 
-        $choiceTranslationDomainNormalizer = static function (Options $options, $choiceTranslationDomain) {
+        $choiceTranslationDomainNormalizer = static function (Options $options, $choiceTranslationDomain): array {
             if (\is_array($choiceTranslationDomain)) {
                 return array_replace(
                     ['hour' => false, 'minute' => false, 'second' => false],

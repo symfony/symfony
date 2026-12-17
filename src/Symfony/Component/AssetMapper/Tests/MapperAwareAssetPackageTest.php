@@ -50,7 +50,7 @@ class MapperAwareAssetPackageTest extends TestCase
         $assetMapper = $this->createStub(AssetMapperInterface::class);
         $assetMapper
             ->method('getPublicPath')
-            ->willReturnCallback(static function ($path) {
+            ->willReturnCallback(static function ($path): ?string {
                 switch ($path) {
                     case 'images/foo.png':
                         return '/assets/images/foo.123456.png';

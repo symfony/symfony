@@ -66,7 +66,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
         $repository->method('findPublicKeyPathFor')->willReturn(\dirname(__DIR__).'/Fixtures/pgp_public_key.asc');
         $usedKeys = [];
-        $listener = new PgpMimeEncryptedMessageListener($repository, static function (Message $m, array $keys) use (&$usedKeys) {
+        $listener = new PgpMimeEncryptedMessageListener($repository, static function (Message $m, array $keys) use (&$usedKeys): Message {
             $usedKeys = $keys;
 
             return $m;
@@ -91,7 +91,7 @@ class PgpMimeEncryptedMessageListenerTest extends TestCase
         $repository = $this->createStub(PgpPublicKeyRepositoryInterface::class);
         $repository->method('findPublicKeyPathFor')->willReturn(\dirname(__DIR__).'/Fixtures/pgp_public_key.asc');
         $usedKeys = [];
-        $listener = new PgpMimeEncryptedMessageListener($repository, static function (Message $m, array $keys) use (&$usedKeys) {
+        $listener = new PgpMimeEncryptedMessageListener($repository, static function (Message $m, array $keys) use (&$usedKeys): Message {
             $usedKeys = $keys;
 
             return $m;

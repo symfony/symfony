@@ -626,7 +626,7 @@ class DoctrineReceiverTest extends TestCase
 
         try {
             $connection = $this->createMock(Connection::class);
-            $connection->expects($this->once())->method('get')->willReturnCallback(function () use (&$received) {
+            $connection->expects($this->once())->method('get')->willReturnCallback(function () use (&$received): null {
                 posix_kill(posix_getpid(), \SIGUSR1);
 
                 // the transport holds the signal back until it is done talking to the database

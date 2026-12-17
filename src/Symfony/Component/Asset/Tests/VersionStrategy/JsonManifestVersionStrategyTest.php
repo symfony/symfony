@@ -99,7 +99,7 @@ class JsonManifestVersionStrategyTest extends TestCase
 
     public static function provideStrategies(string $manifestPath, bool $strictMode = false): \Generator
     {
-        $httpClient = new MockHttpClient(static function ($method, $url, $options) {
+        $httpClient = new MockHttpClient(static function ($method, $url, $options): MockResponse {
             $filename = __DIR__.'/../Fixtures/'.basename($url);
 
             if (file_exists($filename)) {

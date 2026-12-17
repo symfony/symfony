@@ -243,7 +243,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         DnsMock::withMockedHosts(['example.com' => [['type' => 'A', 'ip' => '104.26.14.6']]]);
 
         $resolved = [];
-        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$resolved) {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$resolved): MockResponse {
             $resolved[] = $options['resolve'] ?? [];
 
             return new MockResponse('foo', ['primary_ip' => '104.26.14.6']);
@@ -372,7 +372,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testRedirectToAnotherOriginDropsDefaultCredentials()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
 
             switch (\count($requests) % 4) {
@@ -489,7 +489,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testRedirectTargetsAreNotExpandedAsUriTemplates()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
 
             switch (\count($requests)) {
@@ -548,7 +548,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testRedirectsOfStreamBodiesAreLeftToTheDecorator()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects'] ?? null];
 
             return new MockResponse('', ['http_code' => 307, 'redirect_url' => 'https://104.26.14.7/']);
@@ -573,7 +573,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         }
 
         $requests = [];
-        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects'] ?? null];
 
             return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://[2606:4700::6810:e07]/']);
@@ -639,7 +639,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testDecoratedClientAppliesItsDefaultMaxRedirects()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects']];
 
             return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
@@ -752,7 +752,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
 
     public function testRedirectsFollowedByTheClientAreReturnedAsIs()
     {
-        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options): MockResponse {
             // Like the transports that support "pre_connect", call it before connecting
             $options['extra']['pre_connect']('104.26.14.6', '104.26.14.6', 443, $url);
 

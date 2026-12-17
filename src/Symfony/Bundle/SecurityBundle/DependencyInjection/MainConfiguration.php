@@ -149,7 +149,7 @@ class MainConfiguration implements ConfigurationInterface
                     ->prototype('array')
                         ->beforeNormalization()
                             ->ifArray()
-                            ->then(static function (array $v) {
+                            ->then(static function (array $v): array {
                                 if (isset($v['roles'], $v['allow_if']) || isset($v['role'], $v['allow_if'])) {
                                     trigger_deprecation('symfony/security-bundle', '8.2', 'Configuring both an access control rule "allow_if" and "roles" is deprecated, update "allow_if" instead.');
                                 }
@@ -191,7 +191,7 @@ class MainConfiguration implements ConfigurationInterface
                                 ->prototype('scalar')->end()
                                 ->validate()
                                     ->ifTrue(static fn (array $v) => \count($v) > 1)
-                                    ->then(static function (array $v) {
+                                    ->then(static function (array $v): array {
                                         trigger_deprecation('symfony/security-bundle', '8.2', 'Configuring an access control rule with many "roles" is deprecated, use "allow_if" or role hierarchy instead.');
 
                                         return $v;
@@ -354,7 +354,7 @@ class MainConfiguration implements ConfigurationInterface
                 ->info('A list of badges that must be present on the authenticated passport.')
                 ->validate()
                     ->always()
-                    ->then(static function ($requiredBadges) {
+                    ->then(static function ($requiredBadges): array {
                         return array_map(static function ($requiredBadge) {
                             if (class_exists($requiredBadge)) {
                                 return $requiredBadge;

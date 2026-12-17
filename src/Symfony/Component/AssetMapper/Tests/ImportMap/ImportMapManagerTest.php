@@ -71,7 +71,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->assetMapper
             ->method('getAssetFromSourcePath')
-            ->willReturnCallback(static function (string $sourcePath) {
+            ->willReturnCallback(static function (string $sourcePath): ?MappedAsset {
                 if (str_ends_with($sourcePath, 'some_file.js')) {
                     // physical file we point to in one test
                     return new MappedAsset('some_file.js', $sourcePath);
@@ -83,7 +83,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->configReader
             ->method('convertPathToFilesystemPath')
-            ->willReturnCallback(static function ($path) {
+            ->willReturnCallback(static function ($path): string {
                 if (str_ends_with($path, 'some_file.js')) {
                     return '/path/to/assets/some_file.js';
                 }
@@ -92,7 +92,7 @@ class ImportMapManagerTest extends TestCase
             });
         $this->configReader
             ->method('convertFilesystemPathToPath')
-            ->willReturnCallback(static function ($path) {
+            ->willReturnCallback(static function ($path): string {
                 return match ($path) {
                     '/path/to/assets/some_file.js' => './assets/some_file.js',
                     default => throw new \Exception(\sprintf('Unexpected path "%s"', $path)),
@@ -105,7 +105,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->configReader->expects($this->once())
             ->method('writeEntries')
-            ->with($this->callback(function (ImportMapEntries $entries) use ($expectedImportMap) {
+            ->with($this->callback(function (ImportMapEntries $entries) use ($expectedImportMap): bool {
                 // assert the $entries look as expected
                 $this->assertCount(\count($expectedImportMap), $entries);
                 $simplifiedEntries = [];
@@ -231,7 +231,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->configReader->expects($this->once())
             ->method('writeEntries')
-            ->with($this->callback(function (ImportMapEntries $entries) {
+            ->with($this->callback(function (ImportMapEntries $entries): bool {
                 $this->assertCount(3, $entries);
                 $this->assertTrue($entries->has('lodash'));
                 $this->assertTrue($entries->has('chance'));
@@ -254,7 +254,7 @@ class ImportMapManagerTest extends TestCase
         $this->configReader->method('getEntries')->willReturn($entries);
         $this->assetMapper
             ->method('getAsset')
-            ->willReturnCallback(static function (string $path) use ($entries) {
+            ->willReturnCallback(static function (string $path) use ($entries): MappedAsset {
                 if ('./app.js' === $path && !$entries->has('sortable/sortable.min.css')) {
                     throw new RuntimeException('Unable to find asset "sortable/sortable.min.css" imported from "app.js".');
                 }
@@ -265,7 +265,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->configReader->expects($this->once())
             ->method('writeEntries')
-            ->with($this->callback(function (ImportMapEntries $entries) {
+            ->with($this->callback(function (ImportMapEntries $entries): bool {
                 $this->assertCount(0, $entries);
 
                 return true;
@@ -347,7 +347,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->packageResolver->expects($this->once())
             ->method('resolvePackages')
-            ->with($this->callback(function ($packages) {
+            ->with($this->callback(function ($packages): bool {
                 $this->assertInstanceOf(PackageRequireOptions::class, $packages[0]);
                 /* @var PackageRequireOptions[] $packages */
                 $this->assertCount(2, $packages);
@@ -365,7 +365,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->configReader->expects($this->once())
             ->method('writeEntries')
-            ->with($this->callback(function (ImportMapEntries $entries) {
+            ->with($this->callback(function (ImportMapEntries $entries): bool {
                 $this->assertCount(3, $entries);
                 $this->assertTrue($entries->has('lodash'));
                 $this->assertTrue($entries->has('bootstrap'));
@@ -436,7 +436,7 @@ class ImportMapManagerTest extends TestCase
             ->method('downloadPackages');
         $this->configReader->expects($this->once())
             ->method('writeEntries')
-            ->with($this->callback(function (ImportMapEntries $entries) {
+            ->with($this->callback(function (ImportMapEntries $entries): bool {
                 $this->assertCount(4, $entries);
 
                 $this->assertSame('1.2.3', $entries->get('lodash')->version);
@@ -469,7 +469,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->packageResolver->expects($this->once())
             ->method('resolvePackages')
-            ->with($this->callback(function (array $packages) {
+            ->with($this->callback(function (array $packages): bool {
                 $this->assertCount(1, $packages);
                 $this->assertSame('5.3.2', $packages[0]->versionConstraint);
 
@@ -510,7 +510,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->packageResolver->expects($this->once())
             ->method('resolvePackages')
-            ->with($this->callback(function (array $packages) {
+            ->with($this->callback(function (array $packages): bool {
                 $this->assertCount(1, $packages);
                 // The eligible version is older than the current one: keep the current
                 // version instead of downgrading (or jumping to the latest via null).
@@ -548,7 +548,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->packageResolver->expects($this->once())
             ->method('resolvePackages')
-            ->with($this->callback(function (array $packages) {
+            ->with($this->callback(function (array $packages): bool {
                 $this->assertCount(1, $packages);
                 // Feature off: fall back to the previous behavior (let the resolver pick the latest).
                 $this->assertNull($packages[0]->versionConstraint);
@@ -661,7 +661,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->configReader->expects($this->once())
             ->method('writeEntries')
-            ->with($this->callback(function (ImportMapEntries $entries) {
+            ->with($this->callback(function (ImportMapEntries $entries): bool {
                 $this->assertTrue($entries->get('my_entrypoint')->isEntrypoint, 'Entrypoint status lost!');
                 $this->assertFalse($entries->get('standard_lib')->isEntrypoint);
 
@@ -683,7 +683,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->packageResolver->expects($this->once())
             ->method('resolvePackages')
-            ->with($this->callback(function (array $packages) {
+            ->with($this->callback(function (array $packages): bool {
                 $useEsmByName = [];
                 foreach ($packages as $package) {
                     $useEsmByName[$package->importName] = $package->useEsm;
@@ -700,7 +700,7 @@ class ImportMapManagerTest extends TestCase
 
         $this->configReader->expects($this->once())
             ->method('writeEntries')
-            ->with($this->callback(function (ImportMapEntries $entries) {
+            ->with($this->callback(function (ImportMapEntries $entries): bool {
                 $this->assertTrue($entries->get('esm_lib')->useEsm);
                 $this->assertFalse($entries->get('raw_lib')->useEsm, 'useEsm=false lost when re-creating the entry during importmap:update');
 
@@ -720,7 +720,7 @@ class ImportMapManagerTest extends TestCase
         // mock this to behave like normal
         $this->configReader
             ->method('createRemoteEntry')
-            ->willReturnCallback(static function (string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint, bool $useEsm = true) {
+            ->willReturnCallback(static function (string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint, bool $useEsm = true): ImportMapEntry {
                 $path = '/path/to/vendor/'.$packageModuleSpecifier.'.js';
 
                 return ImportMapEntry::createRemote($importName, $type, $path, $version, $packageModuleSpecifier, $isEntrypoint, $useEsm);

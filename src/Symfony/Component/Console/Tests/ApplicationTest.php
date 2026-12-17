@@ -2168,12 +2168,12 @@ class ApplicationTest extends TestCase
         $loaded = [];
 
         $application->setCommandLoader(new FactoryCommandLoader([
-            'foo:bar' => static function () use (&$loaded) {
+            'foo:bar' => static function () use (&$loaded): Command {
                 $loaded['foo:bar'] = true;
 
                 return (new Command('foo:bar'))->setCode(static fn (): int => 0);
             },
-            'foo' => static function () use (&$loaded) {
+            'foo' => static function () use (&$loaded): Command {
                 $loaded['foo'] = true;
 
                 return (new Command('foo'))->setCode(static fn (): int => 0);
@@ -2380,7 +2380,7 @@ class ApplicationTest extends TestCase
         }, 'onSignal']);
 
         $command = new Command('signal');
-        $command->setCode(static function () use ($class, &$commandRunning) {
+        $command->setCode(static function () use ($class, &$commandRunning): int {
             $commandRunning = true;
             new $class();
             posix_kill(posix_getpid(), \SIGUSR1);
@@ -2433,7 +2433,7 @@ class ApplicationTest extends TestCase
         }, 'onAlarm']);
 
         $command = new Command('signal');
-        $command->setCode(static function () use ($class, &$commandRunning) {
+        $command->setCode(static function () use ($class, &$commandRunning): int {
             $commandRunning = true;
             new $class();
             posix_kill(posix_getpid(), \SIGALRM);

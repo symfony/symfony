@@ -101,7 +101,7 @@ class ProfilerListenerTest extends TestCase
     {
         $profiles = [];
         $storage = $this->createStub(ProfilerStorageInterface::class);
-        $storage->method('write')->willReturnCallback(static function (Profile $profile) use (&$profiles) {
+        $storage->method('write')->willReturnCallback(static function (Profile $profile) use (&$profiles): bool {
             $profiles[$profile->getToken()] = $profile;
 
             return true;

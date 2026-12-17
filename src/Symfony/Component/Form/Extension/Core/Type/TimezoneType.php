@@ -14,6 +14,7 @@ namespace Symfony\Component\Form\Extension\Core\Type;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\ChoiceList\ChoiceList;
 use Symfony\Component\Form\ChoiceList\ChoiceListInterface;
+use Symfony\Component\Form\ChoiceList\Factory\Cache\ChoiceLoader;
 use Symfony\Component\Form\ChoiceList\Loader\CallbackChoiceLoader;
 use Symfony\Component\Form\ChoiceList\Loader\ChoiceLoaderInterface;
 use Symfony\Component\Form\ChoiceList\Loader\IntlCallbackChoiceLoader;
@@ -41,7 +42,7 @@ class TimezoneType extends AbstractType
     {
         $resolver->setDefaults([
             'intl' => false,
-            'choice_loader' => function (Options $options) {
+            'choice_loader' => function (Options $options): ChoiceLoader {
                 $input = $options['input'];
 
                 if ($options['intl']) {

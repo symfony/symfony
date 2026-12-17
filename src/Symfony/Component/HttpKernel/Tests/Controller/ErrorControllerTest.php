@@ -71,7 +71,7 @@ class ErrorControllerTest extends TestCase
             ->expects($this->once())
             ->method('handle')
             ->with(
-                $this->callback(function (Request $request) use ($_controller, $code) {
+                $this->callback(function (Request $request) use ($_controller, $code): bool {
                     $exception = $request->attributes->get('exception');
 
                     $this->assertSame($_controller, $request->attributes->get('_controller'));

@@ -46,7 +46,7 @@ class CallbackChoiceLoaderTest extends TestCase
     public function testLoadChoicesOnlyOnce()
     {
         $calls = 0;
-        $loader = new CallbackChoiceLoader(static function () use (&$calls) {
+        $loader = new CallbackChoiceLoader(static function () use (&$calls): array {
             ++$calls;
 
             return [1];

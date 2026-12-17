@@ -31,7 +31,7 @@ class HttpBrowserTest extends AbstractBrowserTest
                 'Location: https://example.com/next',
                 'Set-Cookie: sid=value; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/',
             ]]),
-            function ($method, $url, $options) {
+            function ($method, $url, $options): MockResponse {
                 $this->assertArrayNotHasKey('cookie', $options['normalized_headers']);
 
                 return new MockResponse();
@@ -46,7 +46,7 @@ class HttpBrowserTest extends AbstractBrowserTest
     {
         $client = new MockHttpClient([
             new MockResponse('', ['response_headers' => ["Set-Cookie: sid=value; Domain=[x:\0y]"]]),
-            function ($method, $url, $options) {
+            function ($method, $url, $options): MockResponse {
                 $this->assertArrayNotHasKey('cookie', $options['normalized_headers']);
 
                 return new MockResponse();
@@ -64,7 +64,7 @@ class HttpBrowserTest extends AbstractBrowserTest
                 'Location: https://[::1]/next',
                 'Set-Cookie: sid=value; Path=/',
             ]]),
-            function ($method, $url, $options) {
+            function ($method, $url, $options): MockResponse {
                 $this->assertSame(['cookie: sid=value'], $options['normalized_headers']['cookie'] ?? []);
 
                 return new MockResponse();
@@ -158,7 +158,7 @@ class HttpBrowserTest extends AbstractBrowserTest
         $client
             ->expects($this->once())
             ->method('request')
-            ->with('POST', 'http://example.com/', $this->callback(function ($options) {
+            ->with('POST', 'http://example.com/', $this->callback(function ($options): bool {
                 $this->assertStringContainsString('Content-Type: multipart/form-data', implode('', $options['headers']));
                 $this->assertInstanceOf(\Generator::class, $options['body']);
                 $values = implode('', iterator_to_array($options['body'], false));
@@ -296,7 +296,7 @@ class HttpBrowserTest extends AbstractBrowserTest
 
     public function testEmptyUpload()
     {
-        $client = new MockHttpClient(function ($method, $url, $options) {
+        $client = new MockHttpClient(function ($method, $url, $options): MockResponse {
             $this->assertSame('POST', $method);
             $this->assertSame('http://localhost/', $url);
             $this->assertStringStartsWith('Content-Type: multipart/form-data; boundary=', $options['normalized_headers']['content-type'][0]);
@@ -336,7 +336,7 @@ class HttpBrowserTest extends AbstractBrowserTest
 
     public function testMultiPartRequestSendsContentLength()
     {
-        $client = new MockHttpClient(function ($method, $url, $options) {
+        $client = new MockHttpClient(function ($method, $url, $options): MockResponse {
             $body = '';
             while ('' !== $data = $options['body'](1024)) {
                 $body .= $data;
@@ -358,7 +358,7 @@ class HttpBrowserTest extends AbstractBrowserTest
     {
         $locations = ['http://example.org/a', '/b', 'http://example.com/c', null];
         $credentials = [];
-        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$locations, &$credentials, $header) {
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$locations, &$credentials, $header): MockResponse {
             $credentials[$url] = (bool) ($options['normalized_headers'][$header] ?? []);
             $location = array_shift($locations);
 
@@ -389,7 +389,7 @@ class HttpBrowserTest extends AbstractBrowserTest
     public function testRequestAfterAFailedRedirectGetsTheDefaultCredentialsOfTheClient()
     {
         $credentials = [];
-        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$credentials) {
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$credentials): MockResponse {
             $credentials[$url] = (bool) ($options['normalized_headers']['authorization'] ?? []);
 
             return new MockResponse('', 'http://example.org/' === $url ? [] : ['http_code' => 302, 'response_headers' => ['Location: /redirected']]);
@@ -414,7 +414,7 @@ class HttpBrowserTest extends AbstractBrowserTest
     {
         $locations = ['http://example.org/a', '/b', 'http://example.com/c', null];
         $credentials = [];
-        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$locations, &$credentials, $header) {
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$locations, &$credentials, $header): MockResponse {
             $credentials[$url] = (bool) ($options['normalized_headers'][$header] ?? []);
             $location = array_shift($locations);
 
@@ -444,7 +444,7 @@ class HttpBrowserTest extends AbstractBrowserTest
     public function testRedirectToAnotherOriginSendsTheCookiesOfTheJarForThatOrigin()
     {
         $cookies = [];
-        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$cookies) {
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$cookies): MockResponse {
             $cookies[$url] = $options['normalized_headers']['cookie'] ?? [];
 
             return new MockResponse('', 'http://example.com/' === $url ? ['http_code' => 302, 'response_headers' => ['Location: http://example.org/']] : []);
@@ -480,7 +480,7 @@ class HttpBrowserTest extends AbstractBrowserTest
         $client
             ->expects($this->once())
             ->method('request')
-            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents) {
+            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents): bool {
                 $this->assertStringContainsString('Content-Type: multipart/form-data', implode('', $options['headers']));
                 $this->assertInstanceOf(\Generator::class, $options['body']);
                 $body = implode('', iterator_to_array($options['body'], false));
@@ -498,7 +498,7 @@ class HttpBrowserTest extends AbstractBrowserTest
         $client
             ->expects($this->once())
             ->method('request')
-            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents) {
+            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents): bool {
                 $this->assertStringContainsString('Content-Type: multipart/form-data', implode('', $options['headers']));
                 $this->assertInstanceOf(\Generator::class, $options['body']);
                 $body = implode('', iterator_to_array($options['body'], false));

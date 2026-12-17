@@ -770,7 +770,7 @@ class Command implements SignalableCommandInterface
                     // the method commands of a hidden class-level command are hidden too
                     array_unshift($names, '');
                 }
-                $attribute->name = implode('|', array_map(static function (string $name) use ($prefix, $class, $reflection) {
+                $attribute->name = implode('|', array_map(static function (string $name) use ($prefix, $class, $reflection): string {
                     if ('' === $name) {
                         return $name;
                     }

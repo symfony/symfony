@@ -139,7 +139,7 @@ abstract class AdapterTestCase extends CachePoolTest
 
         $cache = $this->createCachePool(0, __FUNCTION__);
 
-        $v1 = $cache->get('some-key', static function ($item, &$save) {
+        $v1 = $cache->get('some-key', static function ($item, &$save): int {
             $save = false;
 
             return 1;
@@ -164,7 +164,7 @@ abstract class AdapterTestCase extends CachePoolTest
         $cache = $this->createCachePool(0, __FUNCTION__);
 
         $cache->deleteItem('foo');
-        $cache->get('foo', static function ($item) {
+        $cache->get('foo', static function ($item): string {
             $item->expiresAfter(10);
             usleep(999000);
 

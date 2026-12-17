@@ -687,7 +687,7 @@ class SimpleFormTest extends TestCase
     public function testEmptyDataFromClosure()
     {
         $form = $this->getBuilder()
-            ->setEmptyData(function ($form) {
+            ->setEmptyData(function ($form): string {
                 // the form instance is passed to the closure to allow use
                 // of form data when creating the empty value
                 $this->assertInstanceOf(FormInterface::class, $form);

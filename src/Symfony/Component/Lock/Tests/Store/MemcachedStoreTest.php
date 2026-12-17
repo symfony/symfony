@@ -91,7 +91,7 @@ class MemcachedStoreTest extends AbstractStoreTestCase
         $memcached->expects($this->once())
             ->method('add')
             ->with($this->anything(), $this->anything(), 2147483647)
-            ->willReturnCallback(static function (string $key, string $value) use (&$token) {
+            ->willReturnCallback(static function (string $key, string $value) use (&$token): bool {
                 $token = $value;
 
                 return true;

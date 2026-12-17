@@ -69,7 +69,7 @@ class FragmentHandlerTest extends TestCase
             new Response('foo'),
             [
                 '/',
-                $this->callback(static function (Request $request) use ($expectedRequest) {
+                $this->callback(static function (Request $request) use ($expectedRequest): bool {
                     $expectedRequest->server->remove('REQUEST_TIME_FLOAT');
                     $request->server->remove('REQUEST_TIME_FLOAT');
                     $expectedRequest->server->remove('REQUEST_TIME');

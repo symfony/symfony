@@ -927,7 +927,7 @@ class KernelTest extends TestCase
         $kernel = null;
         $startTimes = [];
         $httpKernel = $this->createStub(HttpKernelInterface::class);
-        $httpKernel->method('handle')->willReturnCallback(static function (Request $request, int $type) use (&$kernel, &$startTimes) {
+        $httpKernel->method('handle')->willReturnCallback(static function (Request $request, int $type) use (&$kernel, &$startTimes): Response {
             $startTimes[] = $kernel->getStartTime();
             if (HttpKernelInterface::MAIN_REQUEST === $type) {
                 sleep(10);
@@ -951,7 +951,7 @@ class KernelTest extends TestCase
     public function testStartTimeIncludesBootingForTheFirstRequestOfAKernelBootedByIt()
     {
         $httpKernel = $this->createStub(HttpKernelInterface::class);
-        $httpKernel->method('handle')->willReturnCallback(static function () {
+        $httpKernel->method('handle')->willReturnCallback(static function (): Response {
             sleep(10);
 
             return new Response();
@@ -969,7 +969,7 @@ class KernelTest extends TestCase
     {
         $isSecure = [];
         $httpKernel = $this->createStub(HttpKernelInterface::class);
-        $httpKernel->method('handle')->willReturnCallback(static function (Request $request) use (&$isSecure) {
+        $httpKernel->method('handle')->willReturnCallback(static function (Request $request) use (&$isSecure): Response {
             $isSecure[] = $request->isSecure();
 
             return new Response();
@@ -1007,7 +1007,7 @@ class KernelTest extends TestCase
     {
         $clientIp = null;
         $httpKernel = $this->createStub(HttpKernelInterface::class);
-        $httpKernel->method('handle')->willReturnCallback(static function (Request $request) use (&$clientIp) {
+        $httpKernel->method('handle')->willReturnCallback(static function (Request $request) use (&$clientIp): Response {
             $clientIp = $request->getClientIp();
 
             return new Response();

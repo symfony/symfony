@@ -62,7 +62,7 @@ class SortableIterator implements \IteratorAggregate
         } elseif (self::SORT_BY_NAME_NATURAL_CASE_INSENSITIVE === $sort) {
             $this->sort = static fn (\SplFileInfo $a, \SplFileInfo $b) => $order * strnatcasecmp($path($a), $path($b));
         } elseif (self::SORT_BY_TYPE === $sort) {
-            $this->sort = static function (\SplFileInfo $a, \SplFileInfo $b) use ($order, $path) {
+            $this->sort = static function (\SplFileInfo $a, \SplFileInfo $b) use ($order, $path): int {
                 if ($a->isDir() && $b->isFile()) {
                     return -$order;
                 } elseif ($a->isFile() && $b->isDir()) {

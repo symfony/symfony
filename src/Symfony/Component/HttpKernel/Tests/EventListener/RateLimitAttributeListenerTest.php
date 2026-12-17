@@ -482,7 +482,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $storeDir = sys_get_temp_dir().'/sf_ratelimit_cache_'.bin2hex(random_bytes(6));
         $cache = new HttpCache($kernel, new Store($storeDir));
 
-        $makeRequest = static function (string $ip) {
+        $makeRequest = static function (string $ip): Request {
             $r = Request::create('/', server: ['REMOTE_ADDR' => $ip]);
             $r->attributes->set('_controller', new PubliclyCacheableRateLimitedController());
 

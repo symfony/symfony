@@ -59,7 +59,7 @@ class UsageTrackingTokenStorageTest extends TestCase
     {
         $sessionAccess = 0;
         $session = $this->createStub(SessionInterface::class);
-        $session->method('getMetadataBag')->willReturnCallback(static function () use (&$sessionAccess) {
+        $session->method('getMetadataBag')->willReturnCallback(static function () use (&$sessionAccess): MetadataBag {
             ++$sessionAccess;
 
             return new MetadataBag();

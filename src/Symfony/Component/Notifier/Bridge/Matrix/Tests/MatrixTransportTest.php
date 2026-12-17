@@ -65,7 +65,7 @@ final class MatrixTransportTest extends TransportTestCase
     public function testSendPutsTheRoomIdInOnePathSegment(string $roomId, string $expectedUrlPrefix)
     {
         $requestedUrl = null;
-        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl) {
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl): JsonMockResponse {
             $requestedUrl = $url;
 
             return new JsonMockResponse(['event_id' => '$143273582443PhrSn:example.org']);

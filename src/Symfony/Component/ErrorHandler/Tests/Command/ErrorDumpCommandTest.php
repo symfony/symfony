@@ -109,7 +109,7 @@ class ErrorDumpCommandTest extends TestCase
         $errorRenderer = $this->createStub(ErrorRendererInterface::class);
         $errorRenderer
             ->method('render')
-            ->willReturnCallback(static function (HttpException $e) use (&$resets) {
+            ->willReturnCallback(static function (HttpException $e) use (&$resets): FlattenException {
                 $exception = FlattenException::createFromThrowable($e);
                 $exception->setAsString(\sprintf('<html><body>Error %s after %d resets</body></html>', $e->getStatusCode(), $resets));
 
@@ -133,7 +133,7 @@ class ErrorDumpCommandTest extends TestCase
         $errorRenderer = $this->createStub(ErrorRendererInterface::class);
         $errorRenderer
             ->method('render')
-            ->willReturnCallback(static function (HttpException $e) {
+            ->willReturnCallback(static function (HttpException $e): FlattenException {
                 $exception = FlattenException::createFromThrowable($e);
                 $exception->setAsString(\sprintf('<html><body>Error %s</body></html>', $e->getStatusCode()));
 

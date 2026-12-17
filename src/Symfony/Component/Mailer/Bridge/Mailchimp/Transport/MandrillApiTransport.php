@@ -182,7 +182,7 @@ class MandrillApiTransport extends AbstractApiTransport implements RemoteTemplat
 
     private function getRecipientsPayload(Email $email, Envelope $envelope): array
     {
-        $getAddress = static function (Address $address) {
+        $getAddress = static function (Address $address): string {
             return $address->getAddress();
         };
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses

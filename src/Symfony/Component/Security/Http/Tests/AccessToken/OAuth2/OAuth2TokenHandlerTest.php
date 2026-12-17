@@ -226,7 +226,7 @@ class OAuth2TokenHandlerTest extends TestCase
         // the options are asserted after the call: the handler turns every exception the
         // response factory raises into a BadCredentialsException, a failed assertion included
         $requestOptions = [];
-        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions): MockResponse {
             $requestOptions = $options;
 
             return new MockResponse('', ['http_code' => 307, 'response_headers' => ['location' => 'https://other.example.com/introspect']]);

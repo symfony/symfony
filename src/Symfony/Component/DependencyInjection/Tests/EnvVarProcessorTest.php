@@ -377,7 +377,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $result = $processor->getEnv('base64', 'foo', function ($name) {
+        $result = $processor->getEnv('base64', 'foo', function ($name): string {
             $this->assertSame('foo', $name);
 
             return base64_encode('hello');
@@ -396,7 +396,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $result = $processor->getEnv('trim', 'foo', function ($name) {
+        $result = $processor->getEnv('trim', 'foo', function ($name): string {
             $this->assertSame('foo', $name);
 
             return " hello\n";
@@ -435,7 +435,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Syntax error');
 
-        $processor->getEnv('json', 'foo', function ($name) {
+        $processor->getEnv('json', 'foo', function ($name): string {
             $this->assertSame('foo', $name);
 
             return 'invalid_json';
@@ -450,7 +450,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Invalid JSON env var');
 
-        $processor->getEnv('json', 'foo', function ($name) use ($value) {
+        $processor->getEnv('json', 'foo', function ($name) use ($value): string|false {
             $this->assertSame('foo', $name);
 
             return json_encode($value);
@@ -475,7 +475,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Unsupported env var prefix');
 
-        $processor->getEnv('unknown', 'foo', function ($name) {
+        $processor->getEnv('unknown', 'foo', function ($name): string {
             $this->assertSame('foo', $name);
 
             return 'foo';
@@ -574,7 +574,7 @@ class EnvVarProcessorTest extends TestCase
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $this->assertSame('password', $processor->getEnv('key', 'index:file:foo', function ($name) {
+        $this->assertSame('password', $processor->getEnv('key', 'index:file:foo', function ($name): array {
             $this->assertSame('file:foo', $name);
 
             return [
@@ -739,7 +739,7 @@ class EnvVarProcessorTest extends TestCase
             $this->assertSame('foo', $processor->getEnv('', 'DEFAULT_UNDEFINED', static fn () => null));
         }
 
-        $result = $processor->getEnv('default', ':DEFAULT_UNDEFINED', function ($name) {
+        $result = $processor->getEnv('default', ':DEFAULT_UNDEFINED', function ($name): string {
             $this->assertSame('DEFAULT_UNDEFINED', $name);
 
             return 'foo';
@@ -1140,7 +1140,7 @@ class EnvVarProcessorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Unsupported env var prefix');
 
-        $processor->getEnv('unknown', 'default::FAKE', function ($name) {
+        $processor->getEnv('unknown', 'default::FAKE', function ($name): null {
             $this->assertSame('default::FAKE', $name);
 
             return null;

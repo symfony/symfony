@@ -543,7 +543,7 @@ class RecorderHttpClientTest extends TestCase
         $recorder->request('GET', 'https://example.com/x', ['query' => ['token' => 'secret']])->getContent();
 
         $networkCalls = 0;
-        $counting = new MockHttpClient(static function () use (&$networkCalls) {
+        $counting = new MockHttpClient(static function () use (&$networkCalls): MockResponse {
             ++$networkCalls;
 
             return new MockResponse('live', ['http_code' => 200]);
@@ -712,7 +712,7 @@ class RecorderHttpClientTest extends TestCase
     public function testMissingModeRecordsEveryStepOfAPolling()
     {
         $networkCalls = 0;
-        $inner = new MockHttpClient(static function () use (&$networkCalls) {
+        $inner = new MockHttpClient(static function () use (&$networkCalls): MockResponse {
             $status = 2 === ++$networkCalls ? 200 : 202;
 
             return new MockResponse((string) $status, ['http_code' => $status]);
@@ -827,7 +827,7 @@ class RecorderHttpClientTest extends TestCase
 
     public function testRecordingAnUnchangedApiAgainLeavesTheFileUnchanged()
     {
-        $record = function (string $time, string $second) {
+        $record = function (string $time, string $second): string|false {
             Clock::set(new MockClock($time));
             $inner = new MockHttpClient([new MockResponse('first', ['response_headers' => ['date' => $time]]), new MockResponse($second, ['response_headers' => ['date' => $time]])]);
             $recorder = new RecorderHttpClient($inner, new RecorderConfiguration(RecorderMode::Record, $this->harFile));

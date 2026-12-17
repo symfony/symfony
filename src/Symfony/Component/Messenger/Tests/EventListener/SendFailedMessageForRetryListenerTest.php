@@ -78,7 +78,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
     public function testRecoverableStrategyCausesRetry()
     {
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) {
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope): Envelope {
             /** @var DelayStamp $delayStamp */
             $delayStamp = $envelope->last(DelayStamp::class);
             /** @var RedeliveryStamp $redeliveryStamp */
@@ -118,7 +118,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
     public function testRecoverableExceptionRetryDelayOverridesStrategy()
     {
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) {
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope): Envelope {
             $delayStamp = $envelope->last(DelayStamp::class);
             $redeliveryStamp = $envelope->last(RedeliveryStamp::class);
 
@@ -151,7 +151,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
     public function testWrappedRecoverableExceptionRetryDelayOverridesStrategy(array $retries, int $expectedDelay)
     {
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) use ($expectedDelay) {
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) use ($expectedDelay): Envelope {
             $delayStamp = $envelope->last(DelayStamp::class);
             $redeliveryStamp = $envelope->last(RedeliveryStamp::class);
 
@@ -231,7 +231,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
     public function testRecoverableExceptionWithoutForceRetryStillUsesItsRetryDelay()
     {
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) {
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope): Envelope {
             $delayStamp = $envelope->last(DelayStamp::class);
             $redeliveryStamp = $envelope->last(RedeliveryStamp::class);
 
@@ -293,7 +293,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
         $envelope = new Envelope(new \stdClass());
 
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) {
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope): Envelope {
             /** @var DelayStamp $delayStamp */
             $delayStamp = $envelope->last(DelayStamp::class);
             /** @var RedeliveryStamp $redeliveryStamp */
@@ -337,7 +337,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
         $envelope = new Envelope(new \stdClass());
 
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) {
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope): Envelope {
             /** @var DelayStamp $delayStamp */
             $delayStamp = $envelope->last(DelayStamp::class);
             /** @var RedeliveryStamp $redeliveryStamp */
@@ -382,7 +382,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
         $envelope = new Envelope(new \stdClass(), $stamps);
 
         $sender = $this->createMock(SenderInterface::class);
-        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) {
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope): Envelope {
             $delayStamps = $envelope->all(DelayStamp::class);
             $redeliveryStamps = $envelope->all(RedeliveryStamp::class);
 
@@ -422,7 +422,7 @@ class SendFailedMessageForRetryListenerTest extends TestCase
 
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher->expects($this->once())->method('dispatch')->willReturnCallback(
-            function (WorkerMessageRetriedEvent $retriedEvent) {
+            function (WorkerMessageRetriedEvent $retriedEvent): WorkerMessageRetriedEvent {
                 $envelope = $retriedEvent->getEnvelope();
 
                 $transportIdStamp = $envelope->last(TransportMessageIdStamp::class);

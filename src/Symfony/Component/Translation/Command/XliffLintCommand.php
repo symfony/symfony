@@ -179,7 +179,7 @@ class XliffLintCommand extends Command
             } elseif (!$info['valid']) {
                 ++$erroredFiles;
                 $io->text('<error> ERROR </error>'.($info['file'] ? \sprintf(' in %s', OutputFormatter::escape($info['file'])) : ''));
-                $io->listing(array_map(static function ($error) use ($info, $githubReporter) {
+                $io->listing(array_map(static function ($error) use ($info, $githubReporter): string {
                     // general document errors have a '-1' line number
                     $line = -1 === $error['line'] ? null : $error['line'];
 

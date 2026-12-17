@@ -134,7 +134,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $metadataFactory = $this->createStub(MetadataFactoryInterface::class);
         $metadataFactory
             ->method('getMetadataFor')
-            ->willReturnCallback(static function ($classOrObject) use ($formMetadata, $authorMetadata) {
+            ->willReturnCallback(static function ($classOrObject) use ($formMetadata, $authorMetadata): ClassMetadata {
                 if (Author::class === $classOrObject || $classOrObject instanceof Author) {
                     return $authorMetadata;
                 }
@@ -199,7 +199,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $metadataFactory = $this->createStub(MetadataFactoryInterface::class);
         $metadataFactory
             ->method('getMetadataFor')
-            ->willReturnCallback(static function ($classOrObject) use ($formMetadata, $authorMetadata, $organizationMetadata) {
+            ->willReturnCallback(static function ($classOrObject) use ($formMetadata, $authorMetadata, $organizationMetadata): ClassMetadata {
                 if (Author::class === $classOrObject || $classOrObject instanceof Author) {
                     return $authorMetadata;
                 }
@@ -382,7 +382,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $metadataFactory = $this->createStub(MetadataFactoryInterface::class);
         $metadataFactory
             ->method('getMetadataFor')
-            ->willReturnCallback(static function ($classOrObject) use ($formMetadata, $authorMetadata, $organizationMetadata) {
+            ->willReturnCallback(static function ($classOrObject) use ($formMetadata, $authorMetadata, $organizationMetadata): ClassMetadata {
                 if (Author::class === $classOrObject || $classOrObject instanceof Author) {
                     return $authorMetadata;
                 }

@@ -368,7 +368,7 @@ class PostgreSqlConnectionTest extends TestCase
     {
         $driverConnection = $this->createStub(Connection::class);
         $driverConnection->method('isConnected')->willReturn(true);
-        $driverConnection->method('executeStatement')->willReturnCallback(function (string $sql) {
+        $driverConnection->method('executeStatement')->willReturnCallback(function (string $sql): int {
             if (str_starts_with($sql, 'UNLISTEN')) {
                 throw $this->createStub(DBALException::class);
             }
@@ -388,7 +388,7 @@ class PostgreSqlConnectionTest extends TestCase
         $statements = [];
         $driverConnection = $this->createStub(Connection::class);
         $driverConnection->method('isConnected')->willReturn(false);
-        $driverConnection->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$statements) {
+        $driverConnection->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$statements): int {
             $statements[] = $sql;
 
             return 0;

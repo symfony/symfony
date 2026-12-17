@@ -185,7 +185,7 @@ class ChainAdapterEarlyExpirationTest extends TestCase
 
         $this->assertSame('value', $pool->get('key', static fn () => 'value'));
         $this->assertEqualsWithDelta(microtime(true) + 100, $fast->getItem('key')->getMetadata()[CacheItem::METADATA_EXPIRY], 1);
-        $this->assertSame('unsaved', $pool->get('other', static function (CacheItem $item, bool &$save) {
+        $this->assertSame('unsaved', $pool->get('other', static function (CacheItem $item, bool &$save): string {
             $save = false;
 
             return 'unsaved';
@@ -223,7 +223,7 @@ class ChainAdapterEarlyExpirationTest extends TestCase
         [, , $transport] = $this->createBus($pool, new EarlyExpirationComputation());
 
         $value = $pool->get('outer', function () use ($pool) {
-            $this->assertSame('unsaved', $pool->get('inner', static function (CacheItem $item, bool &$save) {
+            $this->assertSame('unsaved', $pool->get('inner', static function (CacheItem $item, bool &$save): string {
                 $save = false;
 
                 return 'unsaved';

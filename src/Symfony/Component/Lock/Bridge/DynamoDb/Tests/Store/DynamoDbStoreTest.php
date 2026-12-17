@@ -203,7 +203,7 @@ class DynamoDbStoreTest extends TestCase
     public function testDeleteIsScopedToTheOwnerToken()
     {
         $requests = [];
-        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = json_decode($options['body'], true);
 
             return new MockResponse('{}', ['response_headers' => ['content-type' => 'application/x-amz-json-1.0']]);
@@ -223,7 +223,7 @@ class DynamoDbStoreTest extends TestCase
 
     public function testDeleteOfALockHeldBySomeoneElseIsIgnored()
     {
-        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) {
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options): MockResponse {
             if (isset(json_decode($options['body'], true)['Item'])) {
                 return new MockResponse('{}', ['response_headers' => ['content-type' => 'application/x-amz-json-1.0']]);
             }

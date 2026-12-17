@@ -267,7 +267,7 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         $queries = [];
         $conn = $this->createStub(Connection::class);
         $conn->method('getDatabasePlatform')->willReturn(new $platform());
-        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 0;
@@ -565,7 +565,7 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
 
             return $result;
         });
-        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 1;

@@ -61,7 +61,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
         }
 
         self::$createCacheItem ??= \Closure::bind(
-            static function ($key, $value, $isHit, $tags, $expiry = null, $clock = null) {
+            static function ($key, $value, $isHit, $tags, $expiry = null, $clock = null): CacheItem {
                 $item = new CacheItem();
                 $item->key = $key;
                 $item->value = $value;

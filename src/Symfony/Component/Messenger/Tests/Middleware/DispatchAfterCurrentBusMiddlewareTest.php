@@ -120,7 +120,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
             ->with($this->callback(static function (Envelope $envelope) use (&$series) {
                 return $envelope->getMessage() === array_shift($series);
             }))
-            ->willReturnCallback(static function ($envelope, StackInterface $stack) {
+            ->willReturnCallback(static function ($envelope, StackInterface $stack): Envelope {
                 static $call = 0;
 
                 if (2 === ++$call) {
@@ -190,7 +190,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
             ->with($this->callback(static function (Envelope $envelope) use (&$series) {
                 return $envelope->getMessage() === array_shift($series);
             }))
-            ->willReturnCallback(static function ($envelope, StackInterface $stack) use ($eventBus, $eventL2a, $eventL2b, $eventL3a, $eventL3b) {
+            ->willReturnCallback(static function ($envelope, StackInterface $stack) use ($eventBus, $eventL2a, $eventL2b, $eventL3a, $eventL3b): Envelope {
                 static $call = 0;
 
                 switch (++$call) {
@@ -246,7 +246,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
         $fakePutMessageOnQueue
             ->expects($this->once())
             ->method('handle')
-            ->with($this->callback(static function ($envelope) use ($messageBusAfterQueue) {
+            ->with($this->callback(static function ($envelope) use ($messageBusAfterQueue): bool {
                 // Fake putting the message on the queue
                 // Fake reading the queue
                 // Now, we add the message back to a new bus.
@@ -340,7 +340,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
             ->with($this->callback(static function (Envelope $envelope) use (&$series) {
                 return $envelope->getMessage() === array_shift($series);
             }))
-            ->willReturnCallback(static function (Envelope $envelope, StackInterface $stack) use ($nestedMessage) {
+            ->willReturnCallback(static function (Envelope $envelope, StackInterface $stack) use ($nestedMessage): Envelope {
                 if ($envelope->getMessage() === $nestedMessage) {
                     throw new \RuntimeException('Some exception while handling the nested message');
                 }
@@ -408,7 +408,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
             ->with($this->callback(static function (Envelope $envelope) use (&$series) {
                 return $envelope->getMessage() === array_shift($series);
             }))
-            ->willReturnCallback(static function ($envelope, StackInterface $stack) {
+            ->willReturnCallback(static function ($envelope, StackInterface $stack): Envelope {
                 static $call = 0;
 
                 if (2 === ++$call) {

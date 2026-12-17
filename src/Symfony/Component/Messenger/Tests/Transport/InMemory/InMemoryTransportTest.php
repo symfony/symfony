@@ -69,7 +69,7 @@ class InMemoryTransportTest extends TestCase
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer
             ->method('encode')
-            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope) {
+            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope): array {
                 $this->assertEquals($envelope->with(new TransportMessageIdStamp(1)), $encodedEnvelope);
 
                 return ['foo' => 'ba'];
@@ -170,7 +170,7 @@ class InMemoryTransportTest extends TestCase
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer
             ->method('encode')
-            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope) {
+            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope): array {
                 $this->assertEquals($envelope->with(new TransportMessageIdStamp(1)), $encodedEnvelope);
 
                 return ['foo' => 'ba'];
@@ -201,7 +201,7 @@ class InMemoryTransportTest extends TestCase
         $decoded = 0;
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer->method('encode')->willReturn(['body' => 'foo']);
-        $serializer->method('decode')->willReturnCallback(static function () use (&$decoded) {
+        $serializer->method('decode')->willReturnCallback(static function () use (&$decoded): Envelope {
             ++$decoded;
 
             return new Envelope(new DummyMessage('Hello'));
@@ -244,7 +244,7 @@ class InMemoryTransportTest extends TestCase
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer
             ->method('encode')
-            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope) {
+            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope): array {
                 $this->assertEquals($envelope->with(new TransportMessageIdStamp(1)), $encodedEnvelope);
 
                 return ['foo' => 'ba'];
@@ -276,7 +276,7 @@ class InMemoryTransportTest extends TestCase
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer
             ->method('encode')
-            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope) {
+            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope): array {
                 $this->assertEquals($envelope->with(new TransportMessageIdStamp(1)), $encodedEnvelope);
 
                 return ['foo' => 'ba'];
@@ -400,7 +400,7 @@ class InMemoryTransportTest extends TestCase
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer
             ->method('encode')
-            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope) {
+            ->willReturnCallback(function (Envelope $encodedEnvelope) use ($envelope): array {
                 $this->assertEquals($envelope->with(new TransportMessageIdStamp(1)), $encodedEnvelope);
 
                 return ['foo' => 'ba'];

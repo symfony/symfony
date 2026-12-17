@@ -77,7 +77,7 @@ class ArrayAdapterTest extends AdapterTestCase
         $this->assertNull($cache->get('foo', static fn () => self::fail('Unexpected cache miss.'), null, $metadata));
         $this->assertSame([], $metadata);
 
-        $result = $cache->get('foo', static function ($item, &$save) {
+        $result = $cache->get('foo', static function ($item, &$save): int {
             self::assertTrue($item->isHit());
             self::assertNull($item->get());
             $save = false;

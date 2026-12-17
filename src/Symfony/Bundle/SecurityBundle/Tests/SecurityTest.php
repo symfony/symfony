@@ -103,7 +103,7 @@ class SecurityTest extends TestCase
         $authorizationChecker->expects($this->once())
             ->method('isGranted')
             ->with('SOME_ATTRIBUTE', 'SOME_SUBJECT', $this->isInstanceOf(AccessDecision::class))
-            ->willReturnCallback(static function ($attribute, $subject, $accessDecision) {
+            ->willReturnCallback(static function ($attribute, $subject, $accessDecision): bool {
                 $accessDecision->isGranted = true;
 
                 return true;
@@ -126,7 +126,7 @@ class SecurityTest extends TestCase
         $userAuthorizationChecker->expects($this->once())
             ->method('isGrantedForUser')
             ->with($user, 'SOME_ATTRIBUTE', 'SOME_SUBJECT', $this->isInstanceOf(AccessDecision::class))
-            ->willReturnCallback(static function ($user, $attribute, $subject, $accessDecision) {
+            ->willReturnCallback(static function ($user, $attribute, $subject, $accessDecision): bool {
                 $accessDecision->isGranted = false;
 
                 return false;
@@ -148,7 +148,7 @@ class SecurityTest extends TestCase
         $userAuthorizationChecker->expects($this->once())
             ->method('isGrantedForUser')
             ->with(null, 'SOME_ATTRIBUTE', 'SOME_SUBJECT', $this->isInstanceOf(AccessDecision::class))
-            ->willReturnCallback(static function ($user, $attribute, $subject, $accessDecision) {
+            ->willReturnCallback(static function ($user, $attribute, $subject, $accessDecision): bool {
                 $accessDecision->isGranted = false;
 
                 return false;
@@ -434,7 +434,7 @@ class SecurityTest extends TestCase
         $eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->willReturnCallback(function ($event) use ($request, $token) {
+            ->willReturnCallback(function ($event) use ($request, $token): LogoutEvent {
                 $this->assertInstanceOf(LogoutEvent::class, $event);
                 $this->assertEquals($request, $event->getRequest());
                 $this->assertEquals($token, $event->getToken());
@@ -479,7 +479,7 @@ class SecurityTest extends TestCase
         $eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->willReturnCallback(function ($event) use ($request, $token) {
+            ->willReturnCallback(function ($event) use ($request, $token): LogoutEvent {
                 $this->assertInstanceOf(LogoutEvent::class, $event);
                 $this->assertEquals($request, $event->getRequest());
                 $this->assertEquals($token, $event->getToken());

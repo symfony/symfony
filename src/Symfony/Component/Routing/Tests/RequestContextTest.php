@@ -257,7 +257,7 @@ class RequestContextTest extends TestCase
     {
         $context = self::createFullContext();
 
-        $returned = $context->runWith(function () use ($context) {
+        $returned = $context->runWith(function () use ($context): string {
             $this->assertSame('acme.example.com', $context->getHost());
             $this->assertSame('https', $context->getScheme());
             $this->assertSame('/other.php', $context->getBaseUrl());

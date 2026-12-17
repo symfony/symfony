@@ -447,7 +447,7 @@ class PdoSessionHandlerTest extends TestCase
     {
         $queries = [];
         $pdo = $this->createDriverStub($driver);
-        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 0;
@@ -536,7 +536,7 @@ class PdoSessionHandlerTest extends TestCase
         $selectStmt->method('fetchAll')->willReturn([]);
 
         $mergeStmt->method('bindParam')
-            ->willReturnCallback(static function ($param, $data, $type = null) use (&$boundData) {
+            ->willReturnCallback(static function ($param, $data, $type = null) use (&$boundData): bool {
                 $boundData[$param] = ['data' => $data, 'type' => $type];
 
                 return true;

@@ -79,7 +79,7 @@ final class DiscordBotTransportTest extends TransportTestCase
     public function testSendPutsTheRecipientIdInOnePathSegment(string $recipientId, string $expectedUrl)
     {
         $requestedUrl = null;
-        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl) {
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl): JsonMockResponse {
             $requestedUrl = $url;
 
             return new JsonMockResponse(['id' => '1']);

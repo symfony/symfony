@@ -16,7 +16,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 require __DIR__.'/autoload.php';
 
-return static function (Command $command, InputInterface $input, OutputInterface $output, array $context) {
+return static function (Command $command, InputInterface $input, OutputInterface $output, array $context): Command {
     $command->addOption('hello', 'e', InputOption::VALUE_REQUIRED, 'How should I greet?', 'OK');
 
     return $command->setCode(static function () use ($input, $output, $context): int {

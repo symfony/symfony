@@ -59,7 +59,7 @@ class MailerTest extends TestCase
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
         $dispatcher->expects($this->once())
             ->method('dispatch')
-            ->with(self::callback(static function (MessageEvent $event) use ($stamp) {
+            ->with(self::callback(static function (MessageEvent $event) use ($stamp): bool {
                 $event->addStamp($stamp);
 
                 return 'Time for Symfony Mailer!' === $event->getMessage()->getSubject();

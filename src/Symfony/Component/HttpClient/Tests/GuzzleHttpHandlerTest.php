@@ -339,7 +339,7 @@ class GuzzleHttpHandlerTest extends TestCase
     public function testAllowRedirectsSubOptionsAreHonored(bool $withStack)
     {
         $requests = [];
-        $handler = new GuzzleHttpHandler(new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+        $handler = new GuzzleHttpHandler(new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = [$method, $url, $options['max_redirects'], $options['normalized_headers']['referer'][0] ?? null];
 
             return match ($url) {
@@ -542,7 +542,7 @@ class GuzzleHttpHandlerTest extends TestCase
     public function testDefaultCredentialsAreSentOnlyToTheOriginOfTheFirstRequestOfRedirects()
     {
         $sent = [];
-        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent) {
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent): MockResponse {
             $sent[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
 
             return match ($url) {
@@ -623,7 +623,7 @@ class GuzzleHttpHandlerTest extends TestCase
     {
         $spy = new \stdClass();
         $spy->options = null;
-        $client = new MockHttpClient(static function (string $m, string $u, array $opts) use ($spy) {
+        $client = new MockHttpClient(static function (string $m, string $u, array $opts) use ($spy): MockResponse {
             $spy->options = $opts;
 
             return new MockResponse('');
@@ -1072,7 +1072,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $capturedBody = null;
 
         $promise = $handler(new Request('GET', 'https://example.com/'), [])
-            ->then(static function (ResponseInterface $response) use (&$thenCalled, &$capturedBody) {
+            ->then(static function (ResponseInterface $response) use (&$thenCalled, &$capturedBody): ResponseInterface {
                 $thenCalled = true;
                 $capturedBody = (string) $response->getBody();
 

@@ -25,7 +25,7 @@ class TestHttpClient extends HttpBrowser
 
     public function __construct(array $server = [], ?History $history = null, ?CookieJar $cookieJar = null)
     {
-        $client = new MockHttpClient(function (string $method, string $url, array $options) {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             if (null === $this->nextResponse) {
                 return new MockResponse();
             }

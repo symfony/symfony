@@ -113,7 +113,7 @@ class CompiledExpressionLanguageTest extends TestCase
         $file = $this->dumpCompiled(['lower(foo)']);
 
         $deprecations = [];
-        set_error_handler(static function (int $type, string $message) use (&$deprecations) {
+        set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
             $deprecations[] = $message;
 
             return true;
@@ -144,7 +144,7 @@ class CompiledExpressionLanguageTest extends TestCase
         };
 
         $warnings = [];
-        set_error_handler(static function (int $type, string $message) use (&$warnings) {
+        set_error_handler(static function (int $type, string $message) use (&$warnings): bool {
             $warnings[] = $message;
 
             return true;

@@ -1716,7 +1716,7 @@ class FailureIntegrationTest extends TestCase
         $transport = new InMemoryTransport(Serializer::create());
 
         $calls = ['a' => 0, 'b' => 0];
-        $handlerA = static function () use (&$calls) {
+        $handlerA = static function () use (&$calls): \stdClass {
             ++$calls['a'];
             $result = new \stdClass();
             $result->self = $result;

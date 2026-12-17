@@ -146,7 +146,7 @@ class OidcUserInfoTokenHandlerTest extends TestCase
 
     public function testDiscoveryDoesNotFollowRedirects()
     {
-        $httpClient = new MockHttpClient(function (string $method, string $url, array $options) {
+        $httpClient = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame(0, $options['max_redirects']);
 
             return new MockResponse('', ['http_code' => 301, 'response_headers' => ['location' => 'https://other.example.com/.well-known/openid-configuration']]);
@@ -186,7 +186,7 @@ class OidcUserInfoTokenHandlerTest extends TestCase
     public function testDiscoveryDoesNotCacheADowngradedUserInfoEndpoint()
     {
         $requestedUrls = [];
-        $httpClient = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrls) {
+        $httpClient = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrls): JsonMockResponse {
             $requestedUrls[] = $url;
 
             return new JsonMockResponse(['userinfo_endpoint' => 'http://169.254.169.254/latest/meta-data/']);

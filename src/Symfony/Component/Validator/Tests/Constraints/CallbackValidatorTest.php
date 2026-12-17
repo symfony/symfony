@@ -109,7 +109,7 @@ class CallbackValidatorTest extends ConstraintValidatorTestCase
     public function testClosure()
     {
         $object = new CallbackValidatorTest_Object();
-        $constraint = new Callback(static function ($object, ExecutionContextInterface $context) {
+        $constraint = new Callback(static function ($object, ExecutionContextInterface $context): bool {
             $context->addViolation('My message', ['{{ value }}' => 'foobar']);
 
             return false;
@@ -124,7 +124,7 @@ class CallbackValidatorTest extends ConstraintValidatorTestCase
 
     public function testClosureNullObject()
     {
-        $constraint = new Callback(static function ($object, ExecutionContextInterface $context) {
+        $constraint = new Callback(static function ($object, ExecutionContextInterface $context): bool {
             $context->addViolation('My message', ['{{ value }}' => 'foobar']);
 
             return false;
@@ -140,7 +140,7 @@ class CallbackValidatorTest extends ConstraintValidatorTestCase
     public function testClosureExplicitName()
     {
         $object = new CallbackValidatorTest_Object();
-        $constraint = new Callback(callback: static function ($object, ExecutionContextInterface $context) {
+        $constraint = new Callback(callback: static function ($object, ExecutionContextInterface $context): bool {
             $context->addViolation('My message', ['{{ value }}' => 'foobar']);
 
             return false;

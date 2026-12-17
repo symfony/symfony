@@ -429,7 +429,7 @@ class TranslatorTest extends TestCase
     public static function provideLongChains(): iterable
     {
         // the parser rejects selectors that are that long, so the trees are built by hand
-        yield 'a:is(.b .b ... c)' => [static function (int $classes) {
+        yield 'a:is(.b .b ... c)' => [static function (int $classes): MatchingNode {
             $tree = new ClassNode(new ElementNode(), 'b');
             for ($i = 1; $i < $classes; ++$i) {
                 $tree = new CombinedSelectorNode($tree, ' ', new ClassNode(new ElementNode(), 'b'));

@@ -68,7 +68,7 @@ class SyncTransportTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function ($arg) {
+            ->with($this->callback(function ($arg): bool {
                 $this->assertInstanceOf(Envelope::class, $arg);
 
                 return true;
@@ -497,7 +497,7 @@ class SyncTransportTest extends TestCase
     public function testTheMessageIsSentToTheFailureTransportWhenItsFailureMessageCannotBeDispatched()
     {
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('error')->with($this->stringContains('{failure_class}'), $this->callback(function (array $context) {
+        $logger->expects($this->once())->method('error')->with($this->stringContains('{failure_class}'), $this->callback(function (array $context): bool {
             $this->assertSame(DummyMessage::class, $context['class']);
             $this->assertSame(SecondMessage::class, $context['failure_class']);
             $this->assertInstanceOf(NoHandlerForMessageException::class, $context['exception']);
@@ -669,14 +669,14 @@ class SyncTransportTest extends TestCase
     public function testRetriesAndFailuresAreLogged()
     {
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('warning')->with($this->stringContains('Retrying'), $this->callback(function (array $context) {
+        $logger->expects($this->once())->method('warning')->with($this->stringContains('Retrying'), $this->callback(function (array $context): bool {
             $this->assertSame(DummyMessage::class, $context['class']);
             $this->assertSame(1, $context['retryCount']);
             $this->assertInstanceOf(HandlerFailedException::class, $context['exception']);
 
             return true;
         }));
-        $logger->expects($this->once())->method('critical')->with($this->stringContains('failure transport'), $this->callback(function (array $context) {
+        $logger->expects($this->once())->method('critical')->with($this->stringContains('failure transport'), $this->callback(function (array $context): bool {
             $this->assertSame(1, $context['retryCount']);
 
             return true;

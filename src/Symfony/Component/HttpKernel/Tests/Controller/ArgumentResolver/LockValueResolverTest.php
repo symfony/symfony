@@ -91,7 +91,7 @@ class LockValueResolverTest extends TestCase
         $kernel = $this->makeKernel();
         $lockedInController = null;
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] function (LockInterface $lock) use (&$lockedInController) {
+        $request->attributes->set('_controller', #[Lock('foo')] function (LockInterface $lock) use (&$lockedInController): Response {
             $lockedInController = $lock->isAcquired() && $this->isLocked('foo');
 
             return new Response();
@@ -108,7 +108,7 @@ class LockValueResolverTest extends TestCase
         $kernel = $this->makeKernel();
         $lockedAfterRelease = null;
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] function (SharedLockInterface $lock) use (&$lockedAfterRelease) {
+        $request->attributes->set('_controller', #[Lock('foo')] function (SharedLockInterface $lock) use (&$lockedAfterRelease): Response {
             $lock->release();
             $lockedAfterRelease = $this->isLocked('foo');
 
@@ -126,13 +126,13 @@ class LockValueResolverTest extends TestCase
         $kernel = $this->makeKernel();
         $lockedInFragment = $lockedAfterFragment = null;
         $fragment = Request::create('/fragment');
-        $fragment->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInFragment) {
+        $fragment->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInFragment): Response {
             $lockedInFragment = $this->isLocked('foo');
 
             return new Response();
         });
         $request = Request::create('/');
-        $request->attributes->set('_controller', #[Lock('foo')] function (LockInterface $lock) use ($kernel, $fragment, &$lockedAfterFragment) {
+        $request->attributes->set('_controller', #[Lock('foo')] function (LockInterface $lock) use ($kernel, $fragment, &$lockedAfterFragment): Response {
             $lock->release();
             $kernel->handle($fragment, HttpKernelInterface::SUB_REQUEST, false);
             $lockedAfterFragment = $this->isLocked('foo');
@@ -153,7 +153,7 @@ class LockValueResolverTest extends TestCase
         $lockedInController = null;
         $request = Request::create('/');
         $request->attributes->set('id', '42');
-        $request->attributes->set('_controller', #[Lock(new Expression('"order-" ~ args["id"]'))] function (string $id, LockInterface $lock) use (&$lockedInController) {
+        $request->attributes->set('_controller', #[Lock(new Expression('"order-" ~ args["id"]'))] function (string $id, LockInterface $lock) use (&$lockedInController): Response {
             $lockedInController = $lock->isAcquired() && $this->isLocked('order-42');
 
             return new Response();
@@ -170,7 +170,7 @@ class LockValueResolverTest extends TestCase
         $lockedInController = null;
         $request = Request::create('/');
         $request->attributes->set('id', 'bar');
-        $request->attributes->set('_controller', #[Lock('foo', methods: ['POST']), Lock(new Expression('args["id"]'))] function (string $id, LockInterface $lock) use (&$lockedInController) {
+        $request->attributes->set('_controller', #[Lock('foo', methods: ['POST']), Lock(new Expression('args["id"]'))] function (string $id, LockInterface $lock) use (&$lockedInController): Response {
             $lockedInController = $lock->isAcquired() && $this->isLocked('bar');
 
             return new Response();

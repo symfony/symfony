@@ -299,7 +299,7 @@ class ParameterBagTest extends TestCase
         $calls = 0;
         $bag = new ParameterBag(['foo' => $value]);
 
-        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls) {
+        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls): int {
             ++$calls;
 
             return (int) $value;
@@ -319,7 +319,7 @@ class ParameterBagTest extends TestCase
         $calls = 0;
         $bag = new ParameterBag(['foo' => ['first' => &$value, 'second' => &$value]]);
 
-        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls) {
+        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls): int {
             ++$calls;
 
             return (int) $value;

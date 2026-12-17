@@ -98,6 +98,7 @@ use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\Messenger\Worker;
+use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\RateLimiter\Reservation;
@@ -965,7 +966,7 @@ class WorkerTest extends TestCase
 
         $bus->expects($this->once())
             ->method('dispatch')
-            ->willReturnCallback(static function () use ($worker, $envelope) {
+            ->willReturnCallback(static function () use ($worker, $envelope): Envelope {
                 $worker->stop();
 
                 return $envelope;
@@ -1526,7 +1527,7 @@ class WorkerTest extends TestCase
         $receiver = $createReceiver([new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]);
         $limiter = (new RateLimiterFactory(['id' => 'transport', 'policy' => 'no_limit'], new InMemoryStorage()))->create();
         $rateLimiterFactory = $this->createStub(RateLimiterFactoryInterface::class);
-        $rateLimiterFactory->method('create')->willReturnCallback(static function () use ($limiter, &$created) {
+        $rateLimiterFactory->method('create')->willReturnCallback(static function () use ($limiter, &$created): LimiterInterface {
             if (1 < ++$created) {
                 throw new \LogicException('The storage of the rate limiter failed.');
             }
@@ -1812,7 +1813,7 @@ class WorkerTest extends TestCase
         ]);
 
         $bus = $this->createStub(MessageBusInterface::class);
-        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) {
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope): Envelope {
             if ('fails' === $envelope->getMessage()->getMessage()) {
                 throw new \RuntimeException('Failure.');
             }
@@ -1855,7 +1856,7 @@ class WorkerTest extends TestCase
 
         $exception = new \RuntimeException('Failure.');
         $bus = $this->createStub(MessageBusInterface::class);
-        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use ($exception) {
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use ($exception): Envelope {
             if ('fails' === $envelope->getMessage()->getMessage()) {
                 throw $exception;
             }
@@ -2722,7 +2723,7 @@ class WorkerTest extends TestCase
             DummyMessage::class => [
                 new HandlerDescriptor($first, ['alias' => 'first']),
                 new HandlerDescriptor($second, ['alias' => 'second']),
-                new HandlerDescriptor(static function (DummyMessage $message) {
+                new HandlerDescriptor(static function (DummyMessage $message): string {
                     if ('Bob' === $message->getMessage()) {
                         throw new \RuntimeException('Handler failed.');
                     }

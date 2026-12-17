@@ -253,7 +253,7 @@ class FormDataCollector extends DataCollector implements FormDataCollectorInterf
     protected function getCasters(): array
     {
         return parent::getCasters() + [
-            \Exception::class => static function (\Exception $e, array $a, Stub $s) {
+            \Exception::class => static function (\Exception $e, array $a, Stub $s): array {
                 foreach (["\0Exception\0previous", "\0Exception\0trace"] as $k) {
                     if (isset($a[$k])) {
                         unset($a[$k]);

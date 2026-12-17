@@ -149,7 +149,7 @@ class ContainerAwareEventManagerTest extends TestCase
         $listener2 = new MyListener();
         $listener3 = new MyListener();
         $evm = null;
-        $container = new ServiceLocator(['lazy2' => static function () use (&$evm, $listener2, $listener3) {
+        $container = new ServiceLocator(['lazy2' => static function () use (&$evm, $listener2, $listener3): MyListener {
             $evm->addEventListener('foo', $listener3);
 
             return $listener2;
@@ -173,7 +173,7 @@ class ContainerAwareEventManagerTest extends TestCase
         $fail = true;
         $container = new ServiceLocator([
             'lazy1' => static fn () => $listener1,
-            'lazy2' => static function () use (&$fail, $listener2) {
+            'lazy2' => static function () use (&$fail, $listener2): MyListener {
                 if ($fail) {
                     throw new \RuntimeException('Cannot build lazy2.');
                 }
@@ -241,7 +241,7 @@ class ContainerAwareEventManagerTest extends TestCase
 
                 return $listener;
             },
-            'lazy2' => static function () use (&$called) {
+            'lazy2' => static function () use (&$called): MyListener {
                 ++$called;
 
                 return new MyListener();

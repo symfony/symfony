@@ -52,7 +52,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $next) use ($second, $third) {
+            ->with($this->callback(function (Envelope $next) use ($second, $third): bool {
                 $this->assertSame($second, $next->getMessage());
                 $this->assertCount(1, $next->all(DispatchAfterCurrentBusStamp::class));
                 $this->assertSame([$third], $next->last(ChainStamp::class)->getMessages());
@@ -78,7 +78,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $next) use ($second) {
+            ->with($this->callback(function (Envelope $next) use ($second): bool {
                 $this->assertSame($second, $next->getMessage());
                 $this->assertCount(1, $next->all(DispatchAfterCurrentBusStamp::class));
                 $this->assertSame([], $next->all(ChainStamp::class));
@@ -114,7 +114,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $next) use ($second, $third, $delayStamp) {
+            ->with($this->callback(function (Envelope $next) use ($second, $third, $delayStamp): bool {
                 $this->assertSame($second, $next->getMessage());
                 $this->assertSame([$delayStamp], $next->all(DelayStamp::class));
                 $this->assertSame('other_bus', $next->last(BusNameStamp::class)->getBusName());
@@ -140,7 +140,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $next) use ($second, $third, $fourth) {
+            ->with($this->callback(function (Envelope $next) use ($second, $third, $fourth): bool {
                 $this->assertSame($second, $next->getMessage());
                 $this->assertSame([[$third], [$fourth]], array_map(static fn (ChainStamp $stamp) => $stamp->getMessages(), $next->all(ChainStamp::class)));
 
@@ -305,7 +305,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $next) use ($second, $failureStamp) {
+            ->with($this->callback(function (Envelope $next) use ($second, $failureStamp): bool {
                 $this->assertSame($second, $next->getMessage());
                 $this->assertSame([$failureStamp], $next->all(DispatchOnFailureStamp::class));
 
@@ -326,7 +326,7 @@ class ChainMiddlewareTest extends MiddlewareTestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $next) use ($second, $ownFailureStamp) {
+            ->with($this->callback(function (Envelope $next) use ($second, $ownFailureStamp): bool {
                 $this->assertSame($second, $next->getMessage());
                 $this->assertSame([$ownFailureStamp], $next->all(DispatchOnFailureStamp::class));
 

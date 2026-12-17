@@ -26,7 +26,7 @@ final class PingWebhookMessageHandlerTest extends TestCase
     public function testSuccessfulPing()
     {
         $client = new MockHttpClient([
-            function ($method, $url) {
+            function ($method, $url): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://endpoint.com/key', $url);
 
@@ -44,7 +44,7 @@ final class PingWebhookMessageHandlerTest extends TestCase
     public function testPingErrorThrowsException()
     {
         $client = new MockHttpClient([
-            function ($method, $url) {
+            function ($method, $url): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://endpoint.com/key', $url);
 
@@ -62,7 +62,7 @@ final class PingWebhookMessageHandlerTest extends TestCase
     public function testPingErrorDoesNotThrowException()
     {
         $client = new MockHttpClient([
-            function ($method, $url) {
+            function ($method, $url): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://endpoint.com/key', $url);
 

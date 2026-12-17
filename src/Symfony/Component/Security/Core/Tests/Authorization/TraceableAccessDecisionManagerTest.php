@@ -43,7 +43,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             ->expects($this->once())
             ->method('decide')
             ->with($token, $attributes, $object)
-            ->willReturnCallback(static function ($token, $attributes, $object) use ($voterVotes, $adm, $result) {
+            ->willReturnCallback(static function ($token, $attributes, $object) use ($voterVotes, $adm, $result): bool {
                 foreach ($voterVotes as $voterVote) {
                     [$voter, $vote] = $voterVote;
                     $adm->addVoterVote($voter, $attributes, $vote);

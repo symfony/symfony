@@ -1952,7 +1952,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $container->compile();
 
         $requestCount = 0;
-        $container->set('mock_response_factory', static function (string $method, string $url, array $options) use (&$requestCount) {
+        $container->set('mock_response_factory', static function (string $method, string $url, array $options) use (&$requestCount): MockResponse {
             ++$requestCount;
 
             return new MockResponse('invoices of '.($options['normalized_headers']['x-api-key'][0] ?? 'nobody'), [
@@ -2037,7 +2037,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $container->compile();
 
         $requests = [];
-        $container->set('mock_response_factory', static function (string $method, string $url, array $options) use (&$requests) {
+        $container->set('mock_response_factory', static function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $headers = $options['headers'];
             sort($headers);
             $requests[] = [$url, $headers];

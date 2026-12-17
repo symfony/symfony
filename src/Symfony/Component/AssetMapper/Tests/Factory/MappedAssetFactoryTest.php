@@ -262,7 +262,7 @@ class MappedAssetFactoryTest extends TestCase
         $this->assetMapper = $this->createStub(AssetMapperInterface::class);
         $this->assetMapper
             ->method('getAssetFromSourcePath')
-            ->willReturnCallback(static function (string $sourcePath) use ($factory) {
+            ->willReturnCallback(static function (string $sourcePath) use ($factory): ?MappedAsset {
                 if (str_contains($sourcePath, 'dir1')) {
                     $logicalPath = substr($sourcePath, strpos($sourcePath, 'dir1') + 5);
                 } elseif (str_contains($sourcePath, 'dir2')) {

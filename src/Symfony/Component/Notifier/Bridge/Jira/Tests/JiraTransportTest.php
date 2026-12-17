@@ -101,7 +101,7 @@ final class JiraTransportTest extends TransportTestCase
     #[DataProvider('messageWithoutAttachmentProvider')]
     public function testSend(ChatMessage $message, array $expected)
     {
-        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($message, $expected) {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($message, $expected): MockResponse {
             $this->assertSame('POST', $method);
 
             $query = $message->getOptions()?->getUpdateHistory() ? '?updateHistory=1' : '';
@@ -255,7 +255,7 @@ final class JiraTransportTest extends TransportTestCase
     #[DataProvider('partialTargetProvider')]
     public function testSendWithPartialTarget(array $defaults, ChatMessage $message, array $expectedFields)
     {
-        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedFields) {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedFields): MockResponse {
             $this->assertSame($expectedFields, json_decode($options['body'], true)['fields']);
 
             return new MockResponse('{"id":"30000"}', ['http_code' => 201]);
@@ -298,7 +298,7 @@ final class JiraTransportTest extends TransportTestCase
         $attachment = new File(__DIR__.'/attachment.txt', 'report.log');
 
         $client = new MockHttpClient((function () {
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://api.atlassian.com/ex/jira/cloud_id/rest/api/3/issue', $url);
 
@@ -308,7 +308,7 @@ final class JiraTransportTest extends TransportTestCase
                 return new MockResponse('{"id":"30000"}', ['http_code' => 201]);
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://api.atlassian.com/ex/jira/cloud_id/rest/api/3/issue/30000/attachments', $url);
 
@@ -341,14 +341,14 @@ final class JiraTransportTest extends TransportTestCase
     public function testSendWithAttachmentAndEmailUsesBasicAuth()
     {
         $client = new MockHttpClient((function () {
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('https://api.atlassian.com/ex/jira/cloud_id/rest/api/3/issue', $url);
                 $this->assertSame('Authorization: Basic '.base64_encode('me@example.com:token'), $options['normalized_headers']['authorization'][0]);
 
                 return new MockResponse('{"id":"30000"}', ['http_code' => 201]);
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('https://api.atlassian.com/ex/jira/cloud_id/rest/api/3/issue/30000/attachments', $url);
                 $this->assertSame('Authorization: Basic '.base64_encode('me@example.com:token'), $options['normalized_headers']['authorization'][0]);
 

@@ -361,7 +361,7 @@ class FooType extends AbstractType
         $resolver->setRequired('foo');
         $resolver->setDefined('bar');
         $resolver->setDeprecated('bar', 'vendor/package', '1.1');
-        $resolver->setDefault('empty_data', static function (Options $options) {
+        $resolver->setDefault('empty_data', static function (Options $options): \Closure {
             $foo = $options['foo'];
 
             return static fn (FormInterface $form) => $form->getConfig()->getCompound() ? [$foo] : $foo;

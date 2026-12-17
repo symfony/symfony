@@ -586,7 +586,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $queries = [];
         $conn = $this->createStub(Connection::class);
         $conn->method('getDatabasePlatform')->willReturn($this->createStub($platform));
-        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 1;
@@ -623,7 +623,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $queries = [];
         $conn = $this->createStub(Connection::class);
         $conn->method('getDatabasePlatform')->willReturn($this->createStub(PostgreSQLPlatform::class));
-        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 1;
@@ -633,7 +633,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
 
             return $result;
         });
-        $conn->method('fetchOne')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $conn->method('fetchOne')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 1;
@@ -675,7 +675,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $queries = [];
         $conn = $this->createStub(Connection::class);
         $conn->method('getDatabasePlatform')->willReturn(new $platform());
-        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries): int {
             $queries[] = $sql;
 
             return 0;

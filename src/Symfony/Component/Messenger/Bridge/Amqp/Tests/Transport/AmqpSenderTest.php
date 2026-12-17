@@ -267,7 +267,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['original_queue']);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp): bool {
                 $this->assertTrue($stamp->isRetryAttempt());
                 $this->assertSame('message-id', $stamp->getAttributes()['message_id']);
                 $this->assertSame('correlation-id', $stamp->getAttributes()['correlation_id']);
@@ -297,7 +297,7 @@ class AmqpSenderTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp): bool {
                 // The routing key must NOT be the original queue name
                 $this->assertNotSame('original_queue', $stamp->getRoutingKey());
                 $this->assertFalse($stamp->isRetryAttempt());
@@ -327,7 +327,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['other_queue', 'original_queue']);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 1000, $this->callback(function (AmqpStamp $stamp) {
+            ->with($encoded['body'], $encoded['headers'], 1000, $this->callback(function (AmqpStamp $stamp): bool {
                 $this->assertSame('original_queue', $stamp->getRoutingKey());
                 $this->assertTrue($stamp->isRetryAttempt());
 
@@ -359,7 +359,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['original_queue']);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) use ($encoded) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) use ($encoded): bool {
                 $headers = array_merge($stamp->getAttributes()['headers'], $encoded['headers']);
 
                 $this->assertArrayNotHasKey('X-Message-Stamp-Foo', $headers);
@@ -387,7 +387,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['original_queue']);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp): bool {
                 $this->assertSame('original_routing_key', $stamp->getRoutingKey());
                 $this->assertFalse($stamp->isRetryAttempt());
 
@@ -450,7 +450,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['original_queue']);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp): bool {
                 $this->assertSame('original_queue', $stamp->getRoutingKey());
                 $this->assertTrue($stamp->isRetryAttempt());
                 $this->assertArrayNotHasKey('priority', $stamp->getAttributes());
@@ -480,7 +480,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['original_queue']);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp): bool {
                 $this->assertTrue($stamp->isRetryAttempt());
                 $this->assertSame(0, $stamp->getAttributes()['priority']);
 
@@ -563,7 +563,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn(['other_queue']);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) use ($expectedRoutingKey) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) use ($expectedRoutingKey): bool {
                 $this->assertSame($expectedRoutingKey, $stamp->getRoutingKey());
                 $this->assertFalse($stamp->isRetryAttempt());
                 $this->assertSame('application/x-original', $stamp->getAttributes()['content_type']);
@@ -589,7 +589,7 @@ class AmqpSenderTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('getQueueNames')->willReturn($queueNames);
         $connection->expects($this->once())->method('publish')
-            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) use ($expectedExpiration) {
+            ->with($encoded['body'], $encoded['headers'], 0, $this->callback(function (AmqpStamp $stamp) use ($expectedExpiration): bool {
                 $this->assertSame($expectedExpiration, $stamp->getAttributes()['expiration'] ?? null);
 
                 return true;

@@ -359,7 +359,7 @@ class ConnectionTest extends TestCase
             );
 
             $amqpChannel->method('isConnected')->willReturn(true);
-            $amqpQueue->expects($this->once())->method('get')->willReturnCallback(function () use (&$received) {
+            $amqpQueue->expects($this->once())->method('get')->willReturnCallback(function () use (&$received): null {
                 posix_kill(posix_getpid(), \SIGUSR1);
 
                 // the transport holds the signal back until the extension is done
@@ -1023,7 +1023,7 @@ class ConnectionTest extends TestCase
         $delayExchange = $this->createMock(\AMQPExchange::class);
         $delayExchange->expects($this->once())
             ->method('publish')
-            ->with('{}', 'delay_messages__5000_retry', \AMQP_NOPARAM, $this->callback(function (array $attributes) {
+            ->with('{}', 'delay_messages__5000_retry', \AMQP_NOPARAM, $this->callback(function (array $attributes): bool {
                 $this->assertArrayNotHasKey('expiration', $attributes);
 
                 return true;

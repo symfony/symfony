@@ -66,7 +66,7 @@ class DebugAutoconfigurationCommandTest extends AbstractWebTestCase
         static::bootKernel(['test_case' => 'ContainerDebug', 'root_config' => 'autoconfiguration.php', 'debug' => true]);
 
         $deprecations = [];
-        set_error_handler(static function (int $type, string $message) use (&$deprecations) {
+        set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
             $deprecations[] = $message;
 
             return true;

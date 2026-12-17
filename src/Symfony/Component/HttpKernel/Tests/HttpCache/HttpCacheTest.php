@@ -143,7 +143,7 @@ class HttpCacheTest extends HttpCacheTestCase
         $eventDispatcher
             ->expects($this->atLeastOnce())
             ->method('dispatch')
-            ->with($this->callback(static function ($event) use (&$terminateEvents) {
+            ->with($this->callback(static function ($event) use (&$terminateEvents): bool {
                 if ($event instanceof TerminateEvent) {
                     $terminateEvents[] = $event;
                 }
@@ -2599,7 +2599,7 @@ class HttpCacheTest extends HttpCacheTestCase
         $kernel
             ->expects($this->exactly(2))
             ->method('handle')
-            ->willReturnCallback(function (Request $request) {
+            ->willReturnCallback(function (Request $request): Response {
                 $this->assertSame('127.0.0.1', $request->server->get('REMOTE_ADDR'));
 
                 return new Response();
@@ -2748,7 +2748,7 @@ class HttpCacheTest extends HttpCacheTestCase
             ->method('write')
             ->with(
                 $this->isInstanceOf(Request::class),
-                $this->callback(function (Response $response) {
+                $this->callback(function (Response $response): bool {
                     $this->assertFalse($response->headers->has('Set-Cookie'));
                     $this->assertFalse($response->headers->has('Another-One-To-Skip'));
                     $this->assertTrue($response->headers->has('Cache-Control'));
@@ -3026,7 +3026,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testQueryMethodIsCacheable()
     {
-        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], 'Query result', function (Request $request) {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], 'Query result', function (Request $request): bool {
             $this->assertSame('QUERY', $request->getMethod());
 
             return '{"query": "users"}' === $request->getContent();

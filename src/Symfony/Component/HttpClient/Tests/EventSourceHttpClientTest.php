@@ -121,7 +121,7 @@ class EventSourceHttpClientTest extends TestCase
             yield $response => new ErrorChunk(0, 'timeout');
         })());
 
-        $hasCorrectHeaders = function ($options) {
+        $hasCorrectHeaders = function ($options): bool {
             $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $options['headers']);
             $this->assertSame('mybody', $options['body']);
 
@@ -131,7 +131,7 @@ class EventSourceHttpClientTest extends TestCase
         $httpClient = $this->createStub(HttpClientInterface::class);
 
         $httpClient->method('request')
-            ->willReturnCallback(function (string $method, string $url, array $options = []) use ($hasCorrectHeaders, $response) {
+            ->willReturnCallback(function (string $method, string $url, array $options = []) use ($hasCorrectHeaders, $response): MockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('http://localhost:8080/events', $url);
                 $this->assertTrue($hasCorrectHeaders($options));
@@ -156,7 +156,7 @@ class EventSourceHttpClientTest extends TestCase
             yield $response => new ErrorChunk(0, 'timeout');
         })());
 
-        $hasCorrectHeaders = function ($options) {
+        $hasCorrectHeaders = function ($options): bool {
             $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $options['headers']);
 
             return true;
@@ -164,7 +164,7 @@ class EventSourceHttpClientTest extends TestCase
 
         $httpClient = $this->createStub(HttpClientInterface::class);
         $httpClient->method('request')
-            ->willReturnCallback(function (string $method, string $url, array $options = []) use ($hasCorrectHeaders, $response) {
+            ->willReturnCallback(function (string $method, string $url, array $options = []) use ($hasCorrectHeaders, $response): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertSame('http://localhost:8080/events', $url);
                 $this->assertTrue($hasCorrectHeaders($options));
@@ -328,7 +328,7 @@ class EventSourceHttpClientTest extends TestCase
     public function testConnectDoesNotLetTheDecoratedClientAddBackRemovedHeaders()
     {
         $requestHeaders = null;
-        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestHeaders) {
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestHeaders): MockResponse {
             $requestHeaders = $options['headers'];
 
             return new MockResponse('', ['response_headers' => ['content-type' => 'text/event-stream']]);

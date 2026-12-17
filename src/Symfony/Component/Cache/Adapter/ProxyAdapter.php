@@ -53,7 +53,7 @@ class ProxyAdapter implements AdapterInterface, NamespacedPoolInterface, CacheIn
         $this->namespaceLen = \strlen($namespace);
         $this->defaultLifetime = $defaultLifetime;
         self::$createCacheItem ??= \Closure::bind(
-            static function ($key, $innerItem, $poolHash) {
+            static function ($key, $innerItem, $poolHash): CacheItem {
                 $item = new CacheItem();
                 $item->key = $key;
 

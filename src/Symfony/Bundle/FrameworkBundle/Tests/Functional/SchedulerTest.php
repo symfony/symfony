@@ -39,7 +39,7 @@ class SchedulerTest extends AbstractWebTestCase
         $this->assertTrue($container->get('receivers')->has('scheduler_dummy'));
         $this->assertInstanceOf(SchedulerTransport::class, $cron = $container->get('receivers')->get('scheduler_dummy'));
 
-        $fetchMessages = static function (float $sleep) use ($clock, $cron) {
+        $fetchMessages = static function (float $sleep) use ($clock, $cron): array {
             if (0 < $sleep) {
                 $clock->sleep($sleep);
             }

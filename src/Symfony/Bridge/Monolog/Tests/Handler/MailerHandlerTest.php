@@ -96,7 +96,7 @@ class MailerHandlerTest extends TestCase
         $this->mailer
             ->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Email $email) {
+            ->with($this->callback(function (Email $email): bool {
                 $this->assertSame('Alert: '.str_repeat('a', 38).'[...]', $email->getSubject());
                 $this->assertSame(50, mb_strlen($email->getSubject()));
 
@@ -114,7 +114,7 @@ class MailerHandlerTest extends TestCase
         $this->mailer
             ->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Email $email) {
+            ->with($this->callback(function (Email $email): bool {
                 $this->assertSame('Alert: short', $email->getSubject());
 
                 return true;
@@ -133,7 +133,7 @@ class MailerHandlerTest extends TestCase
         $this->mailer
             ->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Email $email) {
+            ->with($this->callback(function (Email $email): bool {
                 $this->assertSame(200, mb_strlen($email->getSubject()));
                 $this->assertStringEndsWith('[...]', $email->getSubject());
 
@@ -153,7 +153,7 @@ class MailerHandlerTest extends TestCase
         $this->mailer
             ->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Email $email) {
+            ->with($this->callback(function (Email $email): bool {
                 $subject = $email->getSubject();
                 $this->assertSame(50, mb_strlen($subject));
                 $this->assertStringEndsWith('[...]', $subject);
@@ -176,7 +176,7 @@ class MailerHandlerTest extends TestCase
         $this->mailer
             ->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Email $email) use ($longMessage) {
+            ->with($this->callback(function (Email $email) use ($longMessage): bool {
                 $this->assertSame('Alert: '.$longMessage, $email->getSubject());
 
                 return true;
@@ -213,7 +213,7 @@ class MailerHandlerTest extends TestCase
         $this->mailer
             ->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Email $email) use ($message) {
+            ->with($this->callback(function (Email $email) use ($message): bool {
                 $this->assertSame($message, $email->getSubject());
 
                 return true;
@@ -232,7 +232,7 @@ class MailerHandlerTest extends TestCase
         $this->mailer
             ->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Email $email) {
+            ->with($this->callback(function (Email $email): bool {
                 $this->assertSame(str_repeat('a', 45).'[...]', $email->getSubject());
                 $this->assertSame(50, mb_strlen($email->getSubject()));
 

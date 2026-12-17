@@ -89,7 +89,7 @@ final class ImportMapOutdatedCommand extends Command
             return Command::SUCCESS;
         }
 
-        $displayData = array_map(static function (string $importName, PackageUpdateInfo $packageUpdateInfo) use ($withheldColumn) {
+        $displayData = array_map(static function (string $importName, PackageUpdateInfo $packageUpdateInfo) use ($withheldColumn): array {
             $datum = [
                 'name' => $importName,
                 'current' => $packageUpdateInfo->currentVersion,

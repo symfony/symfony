@@ -30,7 +30,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testResolverIsCalledOnRequest()
     {
         $resolvedHosts = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) {
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame('1.2.3.4', $options['resolve']['example.com'] ?? null);
 
             return new MockResponse('OK');
@@ -50,7 +50,7 @@ class DnsResolvingHttpClientTest extends TestCase
 
     public function testResolverReturningNullFallsBackToTransport()
     {
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) {
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertArrayNotHasKey('example.com', $options['resolve']);
 
             return new MockResponse('OK');
@@ -66,7 +66,7 @@ class DnsResolvingHttpClientTest extends TestCase
         $resolvedHosts = [];
         $responses = [
             new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://other.example.com/target']),
-            function (string $method, string $url, array $options) {
+            function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('http://other.example.com/target', $url);
                 $this->assertSame('10.0.0.2', $options['resolve']['other.example.com'] ?? null);
 
@@ -89,7 +89,7 @@ class DnsResolvingHttpClientTest extends TestCase
     {
         $responses = [
             new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://example.com/target']),
-            function (string $method, string $url, array $options) {
+            function (string $method, string $url, array $options): MockResponse {
                 $this->assertSame('GET', $method);
 
                 return new MockResponse('Redirected');
@@ -182,7 +182,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testDecoratedClientAppliesItsDefaultMaxRedirects()
     {
         $requests = 0;
-        $mockClient = new MockHttpClient(function () use (&$requests) {
+        $mockClient = new MockHttpClient(function () use (&$requests): MockResponse {
             ++$requests;
 
             return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
@@ -317,7 +317,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testExplicitResolveOptionIsNotOverridden()
     {
         $resolverCalled = false;
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) {
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame('5.5.5.5', $options['resolve']['example.com'] ?? null);
 
             return new MockResponse('OK');
@@ -335,7 +335,7 @@ class DnsResolvingHttpClientTest extends TestCase
 
     public function testWithOptions()
     {
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) {
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->assertSame('1.2.3.4', $options['resolve']['example.com'] ?? null);
             $this->assertContains('x-foo: bar', $options['headers']);
 

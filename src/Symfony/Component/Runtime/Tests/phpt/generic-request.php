@@ -18,7 +18,7 @@ use Symfony\Runtime\Symfony\Component\HttpFoundation\ResponseRuntime;
 $_SERVER['APP_RUNTIME'] = GenericRuntime::class;
 require __DIR__.'/autoload.php';
 
-return static function (Request $request, array $context) {
+return static function (Request $request, array $context): StreamedResponse {
     echo class_exists(RequestRuntime::class, false) ? 'OK request runtime' : 'KO request runtime', "\n";
 
     return new StreamedResponse(static function () use ($context) {

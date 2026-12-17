@@ -101,7 +101,7 @@ class RateLimiterBundle extends AbstractBundle
                                 ->acceptAndWrap(['string'])
                                 ->beforeNormalization()
                                     ->ifArray()
-                                    ->then(static function (array $v) {
+                                    ->then(static function (array $v): array {
                                         $limiters = [];
                                         foreach ($v as $name => $config) {
                                             if (\is_int($name) && \is_string($config)) {

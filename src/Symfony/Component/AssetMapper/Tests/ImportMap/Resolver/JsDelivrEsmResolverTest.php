@@ -28,7 +28,7 @@ class JsDelivrEsmResolverTest extends TestCase
     {
         $responses = [];
         foreach ($expectedRequests as $expectedRequest) {
-            $responses[] = function ($method, $url) use ($expectedRequest) {
+            $responses[] = function ($method, $url) use ($expectedRequest): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertStringEndsWith($expectedRequest['url'], $url);
 
@@ -335,7 +335,7 @@ class JsDelivrEsmResolverTest extends TestCase
     {
         $responses = [];
         foreach ($expectedRequests as $expectedRequest) {
-            $responses[] = function ($method, $url) use ($expectedRequest) {
+            $responses[] = function ($method, $url) use ($expectedRequest): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertStringEndsWith($expectedRequest['url'], $url);
 
@@ -372,7 +372,7 @@ class JsDelivrEsmResolverTest extends TestCase
     public function testDownloadPackageLicenseFiles(string $filename)
     {
         $requests = [];
-        $httpClient = new MockHttpClient(static function ($method, $url) use ($filename, &$requests) {
+        $httpClient = new MockHttpClient(static function ($method, $url) use ($filename, &$requests): MockResponse {
             $requests[] = $url;
 
             return match ($url) {
@@ -891,7 +891,7 @@ class JsDelivrEsmResolverTest extends TestCase
         ];
         $responses = [];
         foreach ($expectedRequests as $expectedRequest) {
-            $responses[] = function ($method, $url) use ($expectedRequest) {
+            $responses[] = function ($method, $url) use ($expectedRequest): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertStringEndsWith($expectedRequest['url'], $url);
 
@@ -937,7 +937,7 @@ class JsDelivrEsmResolverTest extends TestCase
         ];
         $responses = [];
         foreach ($expectedRequests as $expectedRequest) {
-            $responses[] = function ($method, $url) use ($expectedRequest) {
+            $responses[] = function ($method, $url) use ($expectedRequest): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertStringEndsWith($expectedRequest['url'], $url);
 
@@ -1009,7 +1009,7 @@ class JsDelivrEsmResolverTest extends TestCase
         ];
         $responses = [];
         foreach ($expectedRequests as $expectedRequest) {
-            $responses[] = function ($method, $url) use ($expectedRequest) {
+            $responses[] = function ($method, $url) use ($expectedRequest): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertStringEndsWith($expectedRequest['url'], $url);
 

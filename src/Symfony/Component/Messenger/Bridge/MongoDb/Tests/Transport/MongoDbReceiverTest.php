@@ -130,7 +130,7 @@ class MongoDbReceiverTest extends TestCase
         $claims = 0;
 
         $connection = $this->createStub(Connection::class);
-        $connection->method('get')->willReturnCallback(static function () use (&$claims, $document) {
+        $connection->method('get')->willReturnCallback(static function () use (&$claims, $document): BSONDocument {
             ++$claims;
 
             return $document;
@@ -154,7 +154,7 @@ class MongoDbReceiverTest extends TestCase
         $claims = 0;
 
         $connection = $this->createStub(Connection::class);
-        $connection->method('get')->willReturnCallback(static function () use (&$claims, $document) {
+        $connection->method('get')->willReturnCallback(static function () use (&$claims, $document): BSONDocument {
             ++$claims;
 
             return $document;

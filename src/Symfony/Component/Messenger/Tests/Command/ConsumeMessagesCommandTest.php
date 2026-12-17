@@ -179,7 +179,7 @@ class ConsumeMessagesCommandTest extends TestCase
 
         $handledMessages = 0;
         $bus = $this->createStub(RoutableMessageBus::class);
-        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use (&$handledMessages) {
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use (&$handledMessages): Envelope {
             ++$handledMessages;
 
             return $envelope;
@@ -420,7 +420,7 @@ class ConsumeMessagesCommandTest extends TestCase
 
         $getCalls = 0;
         $receiver = $this->createStub(ReceiverInterface::class);
-        $receiver->method('get')->willReturnCallback(static function () use ($envelope, &$getCalls) {
+        $receiver->method('get')->willReturnCallback(static function () use ($envelope, &$getCalls): array {
             ++$getCalls;
 
             return [$envelope];
@@ -975,7 +975,7 @@ class ConsumeMessagesCommandTest extends TestCase
         $worker = null;
 
         $bus = self::createStub(MessageBusInterface::class);
-        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use (&$command, &$worker, $onMessage) {
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use (&$command, &$worker, $onMessage): Envelope {
             $onMessage($command, $worker);
 
             return $envelope;

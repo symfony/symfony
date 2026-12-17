@@ -41,7 +41,7 @@ class VarClonerTest extends TestCase
                 return $array;
             },
             // Test we can override the default casters
-            \DateTimeInterface::class => static function (\DateTimeInterface $obj, $array, Stub $stub, bool $isNested, int $filter) {
+            \DateTimeInterface::class => static function (\DateTimeInterface $obj, $array, Stub $stub, bool $isNested, int $filter): array {
                 $array = DateCaster::castDateTime($obj, $array, $stub, $isNested, $filter);
                 $array['foo'] = 'bar';
 

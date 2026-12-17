@@ -178,7 +178,7 @@ class EarlyExpirationDispatcherTest extends TestCase
                 return !$this->failSave && parent::save($item);
             }
         };
-        $pool->get('null-sync', static function (CacheItem $item) {
+        $pool->get('null-sync', static function (CacheItem $item): int {
             $item->expiresAfter(3600);
             usleep(1000);
 

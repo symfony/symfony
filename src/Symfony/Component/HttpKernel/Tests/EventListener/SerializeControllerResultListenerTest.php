@@ -219,7 +219,7 @@ class SerializeControllerResultListenerTest extends TestCase
         $serializer = $this->createMock(SerializerInterface::class);
         $serializer->expects($this->once())
             ->method('serialize')
-            ->willReturnCallback(static function (mixed $data) use (&$started) {
+            ->willReturnCallback(static function (mixed $data) use (&$started): string {
                 self::assertFalse($started);
                 self::assertInstanceOf(\Generator::class, $data);
                 self::assertEquals(['a' => new ProductView(1), 'b' => new ProductView(2)], iterator_to_array($data));
@@ -511,7 +511,7 @@ class SerializeControllerResultListenerTest extends TestCase
     private static function getStreamedContent(Response $response): string
     {
         $content = '';
-        ob_start(static function (string $chunk) use (&$content) {
+        ob_start(static function (string $chunk) use (&$content): string {
             $content .= $chunk;
 
             return '';

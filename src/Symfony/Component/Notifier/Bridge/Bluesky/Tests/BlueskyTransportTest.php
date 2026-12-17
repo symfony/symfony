@@ -479,14 +479,14 @@ final class BlueskyTransportTest extends TransportTestCase
         $recordCid = 'bafyreibjifzpqj6o6wcq3hejh7y4z4z2vmiklkvykc57tw3pcbx3kxifpm';
 
         $transport = $this->createTransport(new MockHttpClient((function () use ($recordUri, $recordCid, $expectedJsonResponse) {
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): JsonMockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://bsky.social/xrpc/com.atproto.server.createSession', $url);
 
                 return new JsonMockResponse(['accessJwt' => 'foo']);
             };
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): JsonMockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -501,7 +501,7 @@ final class BlueskyTransportTest extends TransportTestCase
                 ]]);
             };
 
-            yield function (string $method, string $url, array $options) use ($recordUri, $recordCid, $expectedJsonResponse) {
+            yield function (string $method, string $url, array $options) use ($recordUri, $recordCid, $expectedJsonResponse): JsonMockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://bsky.social/xrpc/com.atproto.repo.createRecord', $url);
                 $this->assertArrayHasKey('authorization', $options['normalized_headers']);
@@ -539,7 +539,7 @@ final class BlueskyTransportTest extends TransportTestCase
         $client = new MockHttpClient((function () {
             yield static fn () => new JsonMockResponse(['accessJwt' => 'foo']);
 
-            yield function (string $method, string $url, array $options) {
+            yield function (string $method, string $url, array $options): JsonMockResponse {
                 $this->assertSame('https://bsky.social/xrpc/com.atproto.repo.createRecord', $url);
                 $this->assertSame('2024-01-01T11:00:00.000000Z', json_decode($options['body'], true)['record']['createdAt']);
 

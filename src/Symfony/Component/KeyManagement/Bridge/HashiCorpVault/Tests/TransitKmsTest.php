@@ -55,7 +55,7 @@ class TransitKmsTest extends TestCase
     public function testEncryptPrefixesAadBeforeEncodingTheContext()
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured) {
+        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured): MockResponse {
             if (str_contains($u, '/keys/')) {
                 return new MockResponse(json_encode(['data' => ['derived' => true]]));
             }
@@ -152,7 +152,7 @@ class TransitKmsTest extends TestCase
     public function testEmptyAadNeverTriggersTheKeyRead()
     {
         $urls = [];
-        $client = new MockHttpClient(static function ($m, $u) use (&$urls) {
+        $client = new MockHttpClient(static function ($m, $u) use (&$urls): MockResponse {
             $urls[] = $u;
 
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x']]));
@@ -311,7 +311,7 @@ class TransitKmsTest extends TestCase
     public function testGenerateDataKeyReturnsBothPlaintextAndWrapped()
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured) {
+        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured): MockResponse {
             $captured = [$u, json_decode($o['body'], true)];
 
             return new MockResponse(json_encode([
@@ -450,7 +450,7 @@ class TransitKmsTest extends TestCase
     public function testGenerateDataKeyAcceptsAllVaultSupportedLengths(int $byteLength, int $expectedBits)
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured, $byteLength) {
+        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured, $byteLength): MockResponse {
             $captured = json_decode($o['body'], true);
 
             return new MockResponse(json_encode([
@@ -469,7 +469,7 @@ class TransitKmsTest extends TestCase
     public function testWrapDataKeyRoutesThroughEncrypt()
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured) {
+        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured): MockResponse {
             $captured = [$u, json_decode($o['body'], true)];
 
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:wrapped']]));
@@ -485,7 +485,7 @@ class TransitKmsTest extends TestCase
     public function testUnwrapDataKeyRoutesThroughDecrypt()
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured) {
+        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured): MockResponse {
             $captured = $u;
 
             return new MockResponse(json_encode(['data' => ['plaintext' => base64_encode(str_repeat("\xCC", 32))]]));
@@ -501,7 +501,7 @@ class TransitKmsTest extends TestCase
     public function testCustomMountPointAndNamespace()
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured) {
+        $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured): MockResponse {
             $captured = [$u, $o['headers']];
 
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x']]));
@@ -518,7 +518,7 @@ class TransitKmsTest extends TestCase
     public function testNestedMountPointKeepsItsSlashes()
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u) use (&$captured) {
+        $client = new MockHttpClient(static function ($m, $u) use (&$captured): MockResponse {
             $captured = $u;
 
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x']]));
@@ -532,7 +532,7 @@ class TransitKmsTest extends TestCase
     public function testKeyIdIsUrlEncoded()
     {
         $captured = null;
-        $client = new MockHttpClient(static function ($m, $u) use (&$captured) {
+        $client = new MockHttpClient(static function ($m, $u) use (&$captured): MockResponse {
             $captured = $u;
 
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x']]));

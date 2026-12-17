@@ -266,7 +266,7 @@ class LocoProviderTest extends ProviderTestCase
         $this->loader = $this->createMock(LoaderInterface::class);
         $this->loader->expects($this->exactly(\count($responses)))
             ->method('load')
-            ->willReturnCallback(function (string $resource, string $locale, string $domain) use ($responseContents) {
+            ->willReturnCallback(function (string $resource, string $locale, string $domain) use ($responseContents): MessageCatalogue {
                 $this->assertSame($responseContents[$locale][$domain], $resource);
 
                 return (new XliffFileLoader())->load($resource, $locale, $domain);
@@ -381,7 +381,7 @@ class LocoProviderTest extends ProviderTestCase
         $this->loader = $this->createMock(LoaderInterface::class);
         $this->loader->expects($this->exactly(\count($responses)))
             ->method('load')
-            ->willReturnCallback(function (string $resource, string $locale, string $domain) use ($responseContents) {
+            ->willReturnCallback(function (string $resource, string $locale, string $domain) use ($responseContents): MessageCatalogue {
                 $this->assertSame($responseContents[$locale][$domain], $resource);
 
                 return (new XliffFileLoader())->load($resource, $locale, $domain);

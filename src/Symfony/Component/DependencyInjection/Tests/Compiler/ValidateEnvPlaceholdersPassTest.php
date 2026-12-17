@@ -534,7 +534,7 @@ class EnvConfiguration implements ConfigurationInterface
                     ->end()
                     ->beforeNormalization()
                         ->ifArray()
-                        ->then(static function (array $v) {
+                        ->then(static function (array $v): array {
                             if (isset($v['bool_force_cast'])) {
                                 $v['bool_force_cast'] = (bool) $v['bool_force_cast'];
                             }

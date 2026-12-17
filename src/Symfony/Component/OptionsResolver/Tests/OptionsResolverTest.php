@@ -215,7 +215,7 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('foo', 'bar');
 
         // defined by subclass
-        $this->resolver->setDefault('foo', static function (Options $options, $previousValue) {
+        $this->resolver->setDefault('foo', static function (Options $options, $previousValue): string {
             Assert::assertEquals('bar', $previousValue);
 
             return 'lazy';
@@ -230,7 +230,7 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('foo', static fn (Options $options) => 'bar');
 
         // defined by subclass
-        $this->resolver->setDefault('foo', static function (Options $options, $previousValue) {
+        $this->resolver->setDefault('foo', static function (Options $options, $previousValue): string {
             Assert::assertEquals('bar', $previousValue);
 
             return 'lazy';
@@ -574,7 +574,7 @@ class OptionsResolverTest extends TestCase
     {
         $count = 0;
         error_clear_last();
-        set_error_handler(function (int $type) use (&$count) {
+        set_error_handler(function (int $type) use (&$count): bool {
             $this->assertSame(\E_USER_DEPRECATED, $type);
 
             ++$count;
@@ -656,7 +656,7 @@ class OptionsResolverTest extends TestCase
                 $resolver
                     ->setDefault('foo', null)
                     ->setAllowedTypes('foo', ['null', 'string', \stdClass::class])
-                    ->setDeprecated('foo', 'vendor/package', '1.1', static function (Options $options, $value) {
+                    ->setDeprecated('foo', 'vendor/package', '1.1', static function (Options $options, $value): string {
                         if ($value instanceof \stdClass) {
                             return \sprintf('Passing an instance of "%s" to option "foo" is deprecated, pass its FQCN instead.', \stdClass::class);
                         }
@@ -678,7 +678,7 @@ class OptionsResolverTest extends TestCase
                 $resolver
                     ->setDefined('foo')
                     ->setAllowedTypes('foo', ['null', 'bool'])
-                    ->setDeprecated('foo', 'vendor/package', '1.1', static function (Options $options, $value) {
+                    ->setDeprecated('foo', 'vendor/package', '1.1', static function (Options $options, $value): string {
                         if (!\is_bool($value)) {
                             return 'Passing a value different than true or false is deprecated.';
                         }
@@ -687,7 +687,7 @@ class OptionsResolverTest extends TestCase
                     })
                     ->setDefault('baz', null)
                     ->setAllowedTypes('baz', ['null', 'int'])
-                    ->setDeprecated('baz', 'vendor/package', '1.1', static function (Options $options, $value) {
+                    ->setDeprecated('baz', 'vendor/package', '1.1', static function (Options $options, $value): string {
                         if (!\is_int($value)) {
                             return 'Not passing an integer is deprecated.';
                         }
@@ -726,7 +726,7 @@ class OptionsResolverTest extends TestCase
                 $resolver
                     ->setDefault('widget', null)
                     ->setDefault('date_format', null)
-                    ->setDeprecated('date_format', 'vendor/package', '1.1', static function (Options $options, $dateFormat) {
+                    ->setDeprecated('date_format', 'vendor/package', '1.1', static function (Options $options, $dateFormat): string {
                         if (null !== $dateFormat && 'single_text' === $options['widget']) {
                             return 'Using the "date_format" option when the "widget" option is set to "single_text" is deprecated.';
                         }
@@ -1204,7 +1204,7 @@ class OptionsResolverTest extends TestCase
     public function testResolveFailsIfClosureReturnsFalse()
     {
         $this->resolver->setDefault('foo', 42);
-        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue) {
+        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue): bool {
             $passedValue = $value;
 
             return false;
@@ -1222,7 +1222,7 @@ class OptionsResolverTest extends TestCase
     public function testResolveSucceedsIfClosureReturnsTrue()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue) {
+        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue): bool {
             $passedValue = $value;
 
             return true;
@@ -1448,7 +1448,7 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('default', 'bar');
         $this->resolver->setDefault('norm', 'baz');
 
-        $this->resolver->setNormalizer('norm', static function (Options $options) {
+        $this->resolver->setNormalizer('norm', static function (Options $options): string {
             Assert::assertSame('bar', $options['default']);
 
             return 'normalized';
@@ -1465,7 +1465,7 @@ class OptionsResolverTest extends TestCase
         $this->resolver->setDefault('lazy', static fn (Options $options) => 'bar');
         $this->resolver->setDefault('norm', 'baz');
 
-        $this->resolver->setNormalizer('norm', static function (Options $options) {
+        $this->resolver->setNormalizer('norm', static function (Options $options): string {
             Assert::assertSame('bar', $options['lazy']);
 
             return 'normalized';
@@ -1524,7 +1524,7 @@ class OptionsResolverTest extends TestCase
             }
         });
 
-        $this->resolver->setNormalizer('thrower', static function () use (&$throw) {
+        $this->resolver->setNormalizer('thrower', static function () use (&$throw): bool {
             if ($throw) {
                 $throw = false;
                 throw new \UnexpectedValueException('throwing');
@@ -1548,7 +1548,7 @@ class OptionsResolverTest extends TestCase
             }
         });
 
-        $this->resolver->setDefault('thrower', static function (Options $options) use (&$throw) {
+        $this->resolver->setDefault('thrower', static function (Options $options) use (&$throw): bool {
             if ($throw) {
                 $throw = false;
                 throw new \UnexpectedValueException('throwing');
@@ -2907,7 +2907,7 @@ class OptionsResolverTest extends TestCase
         $this->assertFalse($this->resolver->isDeprecated('foo'));
 
         $count = 0;
-        set_error_handler(static function (int $type) use (&$count) {
+        set_error_handler(static function (int $type) use (&$count): bool {
             if (\E_USER_DEPRECATED === $type) {
                 ++$count;
             }

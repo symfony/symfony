@@ -94,7 +94,7 @@ class UserCheckerListenerTest extends TestCase
     {
         yield 'no password credentials' => [static fn (UserBadge $userBadge) => new SelfValidatingPassport($userBadge)];
         yield 'empty password' => [static fn (UserBadge $userBadge) => new Passport($userBadge, new PasswordCredentials(''))];
-        yield 'resolved password' => [static function (UserBadge $userBadge) {
+        yield 'resolved password' => [static function (UserBadge $userBadge): Passport {
             $credentials = new PasswordCredentials('ThePa$$word');
             $credentials->markResolved();
 

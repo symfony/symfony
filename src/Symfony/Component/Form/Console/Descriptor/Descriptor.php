@@ -148,7 +148,7 @@ abstract class Descriptor implements DescriptorInterface
             }
         }
 
-        $filterByDeprecated = static function (array $options) use ($deprecatedOptions) {
+        $filterByDeprecated = static function (array $options) use ($deprecatedOptions): array {
             foreach ($options as $class => $opts) {
                 if ($deprecated = array_intersect($deprecatedOptions, $opts)) {
                     $options[$class] = $deprecated;

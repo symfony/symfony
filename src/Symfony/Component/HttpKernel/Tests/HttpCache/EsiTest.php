@@ -263,7 +263,7 @@ class EsiTest extends TestCase
             ->willReturn(Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"foo":"bar"}'));
         $cache->expects($this->once())
             ->method('handle')
-            ->willReturnCallback(function (Request $request) use (&$subRequest) {
+            ->willReturnCallback(function (Request $request) use (&$subRequest): Response {
                 $subRequest = $request;
 
                 return new Response('foo');

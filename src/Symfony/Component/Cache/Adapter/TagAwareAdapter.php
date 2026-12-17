@@ -62,7 +62,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
         $this->pool = $itemsPool;
         $this->tags = $tagsPool ?? $itemsPool;
         self::$setCacheItemTags ??= \Closure::bind(
-            static function (array $items, array $itemTags) {
+            static function (array $items, array $itemTags): array {
                 foreach ($items as $key => $item) {
                     $item->isTaggable = true;
 
@@ -91,7 +91,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
             CacheItem::class
         );
         self::$getTagsByKey ??= \Closure::bind(
-            static function ($deferred) {
+            static function ($deferred): array {
                 $tagsByKey = [];
                 foreach ($deferred as $key => $item) {
                     $tagsByKey[$key] = $item->newMetadata[CacheItem::METADATA_TAGS] ?? [];

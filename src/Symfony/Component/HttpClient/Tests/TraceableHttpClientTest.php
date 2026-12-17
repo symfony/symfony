@@ -43,7 +43,7 @@ class TraceableHttpClientTest extends TestCase
         $httpClient = $this->createStub(HttpClientInterface::class);
         $httpClient
             ->method('request')
-            ->willReturnCallback(function (string $method, string $url, array $options = []) {
+            ->willReturnCallback(function (string $method, string $url, array $options = []): MockResponse {
                 $this->assertSame('GET', $method);
                 $this->assertSame('/foo/bar', $url);
                 unset($options['on_progress'], $options['extra']);

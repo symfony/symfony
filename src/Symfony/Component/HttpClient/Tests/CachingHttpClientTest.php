@@ -3145,7 +3145,7 @@ class CachingHttpClientTest extends TestCase
     public function testOptionsFromWithOptionsReachTheDecoratedClient()
     {
         $requestOptions = null;
-        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions): MockResponse {
             $requestOptions = $options;
 
             return new MockResponse();
@@ -3170,7 +3170,7 @@ class CachingHttpClientTest extends TestCase
     public function testDefaultOptionsOfTheDecoratedClientApply()
     {
         $requestOptions = null;
-        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions): MockResponse {
             $requestOptions = $options;
 
             return new MockResponse();
@@ -3206,7 +3206,7 @@ class CachingHttpClientTest extends TestCase
     public function testOptionsGivenToTheConstructorOverrideTheOnesOfTheDecoratedClient()
     {
         $requestOptions = null;
-        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions): MockResponse {
             $requestOptions = $options;
 
             return new MockResponse();
@@ -3342,7 +3342,7 @@ class CachingHttpClientTest extends TestCase
     public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
     {
         $requests = [];
-        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
             $requests[] = [$options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
 
             return new MockResponse();
@@ -3505,7 +3505,7 @@ class CachingHttpClientTest extends TestCase
     public function testRevalidationForwardsExpectedConditionalHeaders()
     {
         $requestCount = 0;
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requestCount) {
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requestCount): MockResponse {
             ++$requestCount;
 
             if (1 === $requestCount) {

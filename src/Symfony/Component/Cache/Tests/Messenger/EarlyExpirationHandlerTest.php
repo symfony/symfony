@@ -125,7 +125,7 @@ class EarlyExpirationHandlerTest extends TestCase
             $currentRetry = 0;
             $callbackRetries = [];
             $whileComputing = null;
-            $callback = static function (CacheItemInterface $item) use (&$calls, &$currentRetry, &$callbackRetries, &$whileComputing, $failure) {
+            $callback = static function (CacheItemInterface $item) use (&$calls, &$currentRetry, &$callbackRetries, &$whileComputing, $failure): string {
                 if (3 < ++$calls) {
                     throw new \LogicException('Too many callback calls.');
                 }
@@ -186,7 +186,7 @@ class EarlyExpirationHandlerTest extends TestCase
             $handler = $replacement = null;
             $otherMessages = [];
             $failure = new \RuntimeException('Failed computation.');
-            $callback = static function () use (&$calls, &$handler, &$replacement, &$otherMessages, $failure) {
+            $callback = static function () use (&$calls, &$handler, &$replacement, &$otherMessages, $failure): string {
                 if (3 < ++$calls) {
                     throw new \LogicException('Too many callback calls.');
                 }
@@ -205,7 +205,7 @@ class EarlyExpirationHandlerTest extends TestCase
 
             if ($evictOriginal) {
                 $otherCalls = 0;
-                $otherCallback = static function () use (&$otherCalls) {
+                $otherCallback = static function () use (&$otherCalls): int {
                     if (102 < ++$otherCalls) {
                         throw new \LogicException('Too many callback calls.');
                     }
@@ -215,7 +215,7 @@ class EarlyExpirationHandlerTest extends TestCase
                 $container->set('other_callback', $otherCallback);
 
                 for ($i = 0; $i < 100; ++$i) {
-                    $pool->get('other-'.$i, static function (CacheItemInterface $item) {
+                    $pool->get('other-'.$i, static function (CacheItemInterface $item): int {
                         $item->expiresAfter(3600);
                         usleep(1000);
 
@@ -227,7 +227,7 @@ class EarlyExpirationHandlerTest extends TestCase
                 $replacement = EarlyExpirationMessage::create($reverseContainer, $callback, $message->getItem(), $pool);
             } else {
                 $pool->delete('foo');
-                $pool->get('foo', static function (CacheItemInterface $item) {
+                $pool->get('foo', static function (CacheItemInterface $item): int {
                     $item->expiresAfter(7200);
                     usleep(2000);
 
@@ -260,7 +260,7 @@ class EarlyExpirationHandlerTest extends TestCase
     public function testExpiredMessageIsSkippedAfterFailure()
     {
         $calls = 0;
-        $callback = static function () use (&$calls) {
+        $callback = static function () use (&$calls): string {
             if (1 === ++$calls) {
                 throw new \RuntimeException('Failed computation.');
             }
@@ -285,7 +285,7 @@ class EarlyExpirationHandlerTest extends TestCase
     public function testFailureWithoutMetadataCanBeRetried()
     {
         $calls = 0;
-        $callback = static function () use (&$calls) {
+        $callback = static function () use (&$calls): string {
             if (1 === ++$calls) {
                 throw new \RuntimeException('Failed computation.');
             }
@@ -311,7 +311,7 @@ class EarlyExpirationHandlerTest extends TestCase
     {
         $pool = new FilesystemAdapter();
         $pool->clear();
-        $pool->get('foo', static function (CacheItemInterface $item) use ($lifetime) {
+        $pool->get('foo', static function (CacheItemInterface $item) use ($lifetime): int {
             $item->expiresAfter($lifetime);
             usleep(1000);
 

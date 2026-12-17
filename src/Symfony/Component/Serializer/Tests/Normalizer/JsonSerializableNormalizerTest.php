@@ -44,7 +44,7 @@ class JsonSerializableNormalizerTest extends TestCase
         $serializer
             ->expects($this->once())
             ->method('normalize')
-            ->willReturnCallback(function ($data) {
+            ->willReturnCallback(function ($data): string {
                 $this->assertSame(['foo' => 'a', 'bar' => 'b', 'baz' => 'c'], array_diff_key($data, ['qux' => '']));
 
                 return 'string_object';
@@ -64,7 +64,7 @@ class JsonSerializableNormalizerTest extends TestCase
         $serializer
             ->expects($this->once())
             ->method('normalize')
-            ->willReturnCallback(static function ($data, $format, $context) use ($normalizer) {
+            ->willReturnCallback(static function ($data, $format, $context) use ($normalizer): string {
                 $normalizer->normalize($data['qux'], $format, $context);
 
                 return 'string_object';

@@ -87,7 +87,7 @@ class MessengerBundle extends AbstractBundle
                     ->useAttributeAsKey('message_class')
                     ->beforeNormalization()
                         ->ifArray()
-                        ->then(static function ($config) {
+                        ->then(static function ($config): array {
                             $newConfig = [];
                             foreach ($config as $k => $v) {
                                 if (isset($v['senders'])) {
@@ -258,7 +258,7 @@ class MessengerBundle extends AbstractBundle
                     ->acceptAndWrap(['int', 'string'])
                     ->beforeNormalization()
                         ->ifArray()
-                        ->then(static function ($signals) {
+                        ->then(static function ($signals): array {
                             return array_map(static function ($v) {
                                 if (\is_string($v) && str_starts_with($v, 'SIG') && \array_key_exists($v, get_defined_constants(true)['pcntl'])) {
                                     return \constant($v);

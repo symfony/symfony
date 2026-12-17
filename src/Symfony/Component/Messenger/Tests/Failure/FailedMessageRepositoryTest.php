@@ -314,7 +314,7 @@ class FailedMessageRepositoryTest extends TestCase
 
         $dispatched = null;
         $bus = $this->createMock(MessageBusInterface::class);
-        $bus->expects($this->once())->method('dispatch')->willReturnCallback(static function (Envelope $e) use (&$dispatched) {
+        $bus->expects($this->once())->method('dispatch')->willReturnCallback(static function (Envelope $e) use (&$dispatched): Envelope {
             $dispatched = $e;
 
             return $e;

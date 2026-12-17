@@ -39,7 +39,7 @@ class ProxyAdapterAndRedisAdapterTest extends AbstractRedisAdapterTestCase
     public function testSaveItemPermanently()
     {
         $setCacheItemExpiry = \Closure::bind(
-            static function (CacheItem $item, $expiry) {
+            static function (CacheItem $item, $expiry): CacheItem {
                 $item->expiry = $expiry;
 
                 return $item;

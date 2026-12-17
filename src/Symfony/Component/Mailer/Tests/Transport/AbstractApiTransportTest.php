@@ -54,7 +54,7 @@ class AbstractApiTransportTest extends TestCase
             ->cc('carol@example.com')
             ->bcc('dave@example.com', 'bob@example.com');
 
-        $envelope = null === $envelopeRecipients ? Envelope::create($email) : new Envelope(new Address('bounces@example.com'), array_map(static function (string $address) {
+        $envelope = null === $envelopeRecipients ? Envelope::create($email) : new Envelope(new Address('bounces@example.com'), array_map(static function (string $address): Address {
             return new Address($address);
         }, $envelopeRecipients));
 
@@ -75,7 +75,7 @@ class AbstractApiTransportTest extends TestCase
             }
         };
 
-        $this->assertSame($expected, array_map(static function (Address $address) {
+        $this->assertSame($expected, array_map(static function (Address $address): string {
             return $address->toString();
         }, $transport->getRecipients($email, $envelope)));
     }

@@ -69,7 +69,7 @@ class Parser implements ParserInterface
 
         $joined = strtolower(trim(implode('', array_map(static fn (Token $token) => $token->getValue(), $tokens))));
 
-        $int = static function ($string) {
+        $int = static function ($string): int {
             if (!is_numeric($string)) {
                 throw SyntaxErrorException::stringAsFunctionArgument();
             }

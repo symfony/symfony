@@ -713,7 +713,7 @@ final class ProgressBar
     private static function initPlaceholderFormatters(): array
     {
         return [
-            'bar' => static function (self $bar, OutputInterface $output) {
+            'bar' => static function (self $bar, OutputInterface $output): string {
                 $completeBars = $bar->getBarOffset();
                 $display = str_repeat($bar->getBarCharacter(), $completeBars);
                 if ($completeBars < $bar->getBarWidth()) {
@@ -724,14 +724,14 @@ final class ProgressBar
                 return $display;
             },
             'elapsed' => static fn (self $bar) => Helper::formatTime(time() - $bar->getStartTime(), 2),
-            'remaining' => static function (self $bar) {
+            'remaining' => static function (self $bar): string {
                 if (null === $bar->max) {
                     throw new LogicException('Unable to display the remaining time if the maximum number of steps is not set.');
                 }
 
                 return Helper::formatTime($bar->getRemaining(), 2);
             },
-            'estimated' => static function (self $bar) {
+            'estimated' => static function (self $bar): string {
                 if (null === $bar->max) {
                     throw new LogicException('Unable to display the estimated time if the maximum number of steps is not set.');
                 }

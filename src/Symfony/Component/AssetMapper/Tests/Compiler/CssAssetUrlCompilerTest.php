@@ -27,7 +27,7 @@ class CssAssetUrlCompilerTest extends TestCase
         $assetMapper = $this->createStub(AssetMapperInterface::class);
         $assetMapper
             ->method('getAssetFromSourcePath')
-            ->willReturnCallback(static function ($path) {
+            ->willReturnCallback(static function ($path): ?MappedAsset {
                 return match ($path) {
                     '/project/assets/images/foo.png' => new MappedAsset('images/foo.png',
                         publicPathWithoutDigest: '/assets/images/foo.png',
@@ -222,7 +222,7 @@ class CssAssetUrlCompilerTest extends TestCase
         $assetMapper = $this->createStub(AssetMapperInterface::class);
         $assetMapper
             ->method('getAssetFromSourcePath')
-            ->willReturnCallback(static function ($path) {
+            ->willReturnCallback(static function ($path): ?MappedAsset {
                 return match ($path) {
                     '/project/assets/images/foo.png' => new MappedAsset('images/foo.png',
                         publicPathWithoutDigest: '/assets/images/foo.png',

@@ -89,7 +89,7 @@ final class JiraTransportFactoryTest extends AbstractTransportFactoryTestCase
     #[DataProvider('authorizationProvider')]
     public function testCreatedTransportAuthenticates(string $dsn, string $expectedAuthorization)
     {
-        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedAuthorization) {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedAuthorization): MockResponse {
             $this->assertSame('https://api.atlassian.com/ex/jira/cloud_id/rest/api/3/issue', $url);
             $this->assertSame($expectedAuthorization, $options['normalized_headers']['authorization'][0]);
 

@@ -769,7 +769,7 @@ abstract class AbstractDivLayoutTestCase extends AbstractLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', '&a', [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b', 'Choice&C' => '&c'],
-            'choice_label' => static function ($choice, $label, $value) {
+            'choice_label' => static function ($choice, $label, $value): false|string {
                 if ('&b' === $choice) {
                     return false;
                 }
@@ -844,7 +844,7 @@ abstract class AbstractDivLayoutTestCase extends AbstractLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', ['&a'], [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b', 'Choice&C' => '&c'],
-            'choice_label' => static function ($choice, $label, $value) {
+            'choice_label' => static function ($choice, $label, $value): false|string {
                 if ('&b' === $choice) {
                     return false;
                 }

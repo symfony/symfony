@@ -999,7 +999,7 @@ final class ConnectionTest extends TestCase
 
         try {
             $client = $this->createMock(PheanstalkInterface::class);
-            $client->expects($this->once())->method('reserveWithTimeout')->willReturnCallback(static function () {
+            $client->expects($this->once())->method('reserveWithTimeout')->willReturnCallback(static function (): null {
                 posix_kill(posix_getpid(), \SIGUSR1);
 
                 return null;
@@ -1028,7 +1028,7 @@ final class ConnectionTest extends TestCase
 
         try {
             $client = $this->createMock(PheanstalkInterface::class);
-            $client->expects($this->once())->method('reserveWithTimeout')->willReturnCallback(function () use (&$received) {
+            $client->expects($this->once())->method('reserveWithTimeout')->willReturnCallback(function () use (&$received): null {
                 posix_kill(posix_getpid(), \SIGUSR1);
 
                 // the transport holds the signal back until the command has its response

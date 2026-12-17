@@ -423,7 +423,7 @@ class EventDispatcherTest extends TestCase
     {
         $dispatcher = new TestWithDispatcher();
         $called = 0;
-        $factory = static function () use (&$called, $dispatcher) {
+        $factory = static function () use (&$called, $dispatcher): TestWithDispatcher {
             ++$called;
 
             return $dispatcher;
@@ -462,7 +462,7 @@ class EventDispatcherTest extends TestCase
     public function testRemoveKeepsLazyListenersLazy()
     {
         $called = 0;
-        $factory = static function () use (&$called) {
+        $factory = static function () use (&$called): TestWithDispatcher {
             ++$called;
 
             return new TestWithDispatcher();
@@ -481,14 +481,14 @@ class EventDispatcherTest extends TestCase
     {
         $called = 0;
         $test = new TestWithDispatcher();
-        $factory = static function () use (&$called, $test) {
+        $factory = static function () use (&$called, $test): TestWithDispatcher {
             ++$called;
 
             return $test;
         };
 
         $this->dispatcher->addListener('foo', [$factory, 'foo']);
-        $this->dispatcher->addListener('foo', [static function () use (&$called) {
+        $this->dispatcher->addListener('foo', [static function () use (&$called): TestWithDispatcher {
             ++$called;
 
             return new TestWithDispatcher();
@@ -547,7 +547,7 @@ class EventDispatcherTest extends TestCase
     public function testPriorityKeepsLazyListenersLazy()
     {
         $called = 0;
-        $factory = static function () use (&$called) {
+        $factory = static function () use (&$called): TestWithDispatcher {
             ++$called;
 
             return new TestWithDispatcher();
@@ -597,7 +597,7 @@ class EventDispatcherTest extends TestCase
         $test3->name = '3';
         $test4->name = '4';
         $dispatcher = $this->dispatcher;
-        $factory = static function () use ($dispatcher, $test2, $test3, $test4) {
+        $factory = static function () use ($dispatcher, $test2, $test3, $test4): TestWithDispatcher {
             $dispatcher->addListener('foo', [$test3, 'foo'], 5);
             $dispatcher->addListener('foo', [$test4, 'foo']);
 
@@ -623,7 +623,7 @@ class EventDispatcherTest extends TestCase
         $testLoaded = false;
         $test = new TestEventListener();
         $this->dispatcher->addListener('foo', $test->postFoo(...));
-        $this->dispatcher->addListener('foo', [static function () use ($test, &$testLoaded) {
+        $this->dispatcher->addListener('foo', [static function () use ($test, &$testLoaded): TestEventListener {
             $testLoaded = true;
 
             return $test;

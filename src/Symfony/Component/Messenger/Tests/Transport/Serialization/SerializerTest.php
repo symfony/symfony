@@ -401,7 +401,7 @@ class SerializerTest extends TestCase
         $symfonySerializer
             ->expects($this->exactly(3))
             ->method('serialize')
-            ->willReturnCallback(function (...$args) use (&$series) {
+            ->willReturnCallback(function (...$args) use (&$series): string {
                 $expectedArgs = array_shift($series);
 
                 if ($expectedArgs[0] instanceof Constraint) {

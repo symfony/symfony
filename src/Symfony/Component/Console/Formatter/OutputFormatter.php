@@ -250,7 +250,7 @@ class OutputFormatter implements WrappableOutputFormatterInterface
         if ($currentLineLength >= $width) {
             // the current line is full: drop the whitespace that follows and break the line before the next character
             if (str_contains($text, "\e")) {
-                $text = preg_replace_callback('/^(?:[\\x00\\x09\\x0B\\x0D\\x20]|'.self::ANSI_PATTERN.')++/', static function ($match) {
+                $text = preg_replace_callback('/^(?:[\\x00\\x09\\x0B\\x0D\\x20]|'.self::ANSI_PATTERN.')++/', static function ($match): string {
                     preg_match_all(self::ANSI_REGEX, $match[0], $ansi);
 
                     return implode('', $ansi[0]);

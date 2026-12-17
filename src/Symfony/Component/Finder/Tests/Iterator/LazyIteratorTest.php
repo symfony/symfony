@@ -35,7 +35,7 @@ class LazyIteratorTest extends TestCase
     public function testInnerDestructedAtTheEnd()
     {
         $count = 0;
-        $iterator = new LazyIterator(static function () use (&$count) {
+        $iterator = new LazyIterator(static function () use (&$count): Iterator {
             ++$count;
 
             return new Iterator(['foo', 'bar']);

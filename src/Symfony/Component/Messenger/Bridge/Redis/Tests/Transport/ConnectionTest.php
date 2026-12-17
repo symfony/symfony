@@ -1194,7 +1194,7 @@ class ConnectionTest extends TestCase
         $redis->method('getLastError')->willReturnCallback(static function () use (&$groupExists) {
             return $groupExists ? null : "NOGROUP No such key 'queue' or consumer group 'symfony' in XREADGROUP with GROUP option";
         });
-        $redis->method('xreadgroup')->willReturnCallback(static function ($group, $consumer, $streams) use (&$groupExists) {
+        $redis->method('xreadgroup')->willReturnCallback(static function ($group, $consumer, $streams) use (&$groupExists): false|array {
             if (!$groupExists) {
                 return false;
             }
@@ -1688,7 +1688,7 @@ class ConnectionTest extends TestCase
 
         $calls = [];
         $redis->expects($this->once())->method('xRevRange')->with('queue', '+', '-', 1)->willReturn(\array_slice($entries, -1, 1, true));
-        $redis->method('xRange')->willReturnCallback(static function (string $stream, string $start, string $end, int $count) use ($entries, &$calls) {
+        $redis->method('xRange')->willReturnCallback(static function (string $stream, string $start, string $end, int $count) use ($entries, &$calls): array {
             $calls[] = [$stream, $start, $end, $count];
 
             return \array_slice($entries, '-' === $start ? 0 : (int) explode('-', $start)[1], $count);

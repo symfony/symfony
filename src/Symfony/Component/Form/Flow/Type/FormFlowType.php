@@ -68,7 +68,7 @@ class FormFlowType extends AbstractFlowType
             ->allowedTypes('null', DataStorageInterface::class);
 
         $resolver->define('step_accessor')
-            ->default(function (Options $options) {
+            ->default(function (Options $options): PropertyPathStepAccessor {
                 if (!isset($options['step_property_path'])) {
                     throw new MissingOptionsException('Option "step_property_path" is required.');
                 }

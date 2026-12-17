@@ -278,7 +278,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
                     $curlopts[\CURLOPT_SEEKFUNCTION] = static fn ($ch, $offset, $origin) => \SEEK_SET === $origin && 0 === fseek($body, $start + $offset) ? \CURL_SEEKFUNC_OK : \CURL_SEEKFUNC_CANTSEEK;
                 }
             } else {
-                $curlopts[\CURLOPT_READFUNCTION] = static function ($ch, $fd, $length) use ($body) {
+                $curlopts[\CURLOPT_READFUNCTION] = static function ($ch, $fd, $length) use ($body): string {
                     static $eof = false;
                     static $buffer = '';
 
@@ -472,7 +472,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             }
         }
 
-        return static function ($ch, string $location, bool $noContent) use (&$redirectHeaders, $options, $noProxy, $preConnect, $multi) {
+        return static function ($ch, string $location, bool $noContent) use (&$redirectHeaders, $options, $noProxy, $preConnect, $multi): ?string {
             try {
                 $location = self::parseUrl($location);
                 $url = self::parseUrl(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL));

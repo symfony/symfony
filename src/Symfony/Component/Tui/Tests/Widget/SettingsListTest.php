@@ -191,7 +191,7 @@ class SettingsListTest extends TestCase
                 id: 'model',
                 label: 'Model',
                 currentValue: 'gpt-4',
-                submenu: static function (string $currentValue, callable $onDone) use (&$submenuWidget) {
+                submenu: static function (string $currentValue, callable $onDone) use (&$submenuWidget): SelectListWidget {
                     $list = new SelectListWidget([
                         ['value' => 'gpt-4', 'label' => 'GPT-4'],
                         ['value' => 'claude', 'label' => 'Claude'],
@@ -248,7 +248,7 @@ class SettingsListTest extends TestCase
                 id: 'model',
                 label: 'Model',
                 currentValue: 'gpt-4',
-                submenu: static function (string $currentValue, callable $onDone) use (&$onDoneCallback) {
+                submenu: static function (string $currentValue, callable $onDone) use (&$onDoneCallback): SelectListWidget {
                     $onDoneCallback = $onDone;
 
                     $list = new SelectListWidget([
@@ -281,7 +281,7 @@ class SettingsListTest extends TestCase
                 id: 'model',
                 label: 'Model',
                 currentValue: 'gpt-4',
-                submenu: static function (string $currentValue, callable $onDone) {
+                submenu: static function (string $currentValue, callable $onDone): SelectListWidget {
                     $list = new SelectListWidget([
                         ['value' => 'gpt-4', 'label' => 'GPT-4'],
                         ['value' => 'claude', 'label' => 'Claude'],

@@ -436,7 +436,7 @@ class ImportMapGeneratorTest extends TestCase
         $this->mockAssetMapper($mappedAssets);
         $this->configReader
             ->method('convertPathToFilesystemPath')
-            ->willReturnCallback(static function (string $path) {
+            ->willReturnCallback(static function (string $path): string {
                 if (!str_starts_with($path, '.')) {
                     return $path;
                 }
@@ -1173,7 +1173,7 @@ class ImportMapGeneratorTest extends TestCase
         // mock this to behave like normal
         $this->configReader
             ->method('createRemoteEntry')
-            ->willReturnCallback(static function (string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint) {
+            ->willReturnCallback(static function (string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint): ImportMapEntry {
                 $path = '/path/to/vendor/'.$packageModuleSpecifier.'.js';
 
                 return ImportMapEntry::createRemote($importName, $type, $path, $version, $packageModuleSpecifier, $isEntrypoint);
@@ -1241,7 +1241,7 @@ class ImportMapGeneratorTest extends TestCase
             ->method('getAssetFromSourcePath')
             ->willReturnCallback(static function (string $sourcePath) use ($mappedAssets) {
                 // collapse ../ in paths and ./ in paths to mimic the realpath AssetMapper uses
-                $unCollapsePath = static function (string $path) {
+                $unCollapsePath = static function (string $path): string {
                     $parts = explode('/', $path);
                     $newParts = [];
                     foreach ($parts as $part) {

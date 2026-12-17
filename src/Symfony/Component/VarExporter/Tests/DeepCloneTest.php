@@ -996,7 +996,7 @@ class DeepCloneTest extends TestCase
     public function testDeepCloneOfLazyProxyMaterializesAndClones()
     {
         $initCounter = 0;
-        $proxy = $this->createLazyProxy(SimpleObject::class, static function () use (&$initCounter) {
+        $proxy = $this->createLazyProxy(SimpleObject::class, static function () use (&$initCounter): SimpleObject {
             ++$initCounter;
 
             return new SimpleObject();

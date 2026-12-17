@@ -235,7 +235,7 @@ class SwitchUserListenerTest extends TestCase
         $targetsUser = $this->callback(static fn ($user) => 'kuba' === $user->getUserIdentifier());
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager->expects($this->once())
-            ->method('decide')->with(self::callback(static function (TokenInterface $token) use ($originalToken, $tokenStorage) {
+            ->method('decide')->with(self::callback(static function (TokenInterface $token) use ($originalToken, $tokenStorage): bool {
                 // the token storage should also contain the original token for voters depending on it
                 return $token === $originalToken && $tokenStorage->getToken() === $originalToken;
             }), ['ROLE_ALLOWED_TO_SWITCH'], $targetsUser)
@@ -333,7 +333,7 @@ class SwitchUserListenerTest extends TestCase
             ->expects($this->once())
             ->method('dispatch')
             ->with(
-                $this->callback(static function (SwitchUserEvent $event) use ($replacedToken) {
+                $this->callback(static function (SwitchUserEvent $event) use ($replacedToken): bool {
                     if ('kuba' !== $event->getTargetUser()->getUserIdentifier()) {
                         return false;
                     }

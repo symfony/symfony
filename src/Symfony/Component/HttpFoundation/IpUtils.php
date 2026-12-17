@@ -269,7 +269,7 @@ class IpUtils
             $ip = substr($ip, 0, strpos($ip, '%'));
         }
 
-        $mappedIpV4MaskGenerator = static function (string $mask, int $bytesToAnonymize) {
+        $mappedIpV4MaskGenerator = static function (string $mask, int $bytesToAnonymize): string {
             $mask .= str_repeat('ff', 4 - $bytesToAnonymize);
             $mask .= str_repeat('00', $bytesToAnonymize);
 

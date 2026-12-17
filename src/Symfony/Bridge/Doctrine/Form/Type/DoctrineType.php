@@ -21,6 +21,9 @@ use Symfony\Bridge\Doctrine\Form\DataTransformer\CollectionToArrayTransformer;
 use Symfony\Bridge\Doctrine\Form\EventListener\MergeDoctrineCollectionListener;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\ChoiceList\ChoiceList;
+use Symfony\Component\Form\ChoiceList\Factory\Cache\ChoiceFieldName;
+use Symfony\Component\Form\ChoiceList\Factory\Cache\ChoiceLoader;
+use Symfony\Component\Form\ChoiceList\Factory\Cache\ChoiceValue;
 use Symfony\Component\Form\ChoiceList\Factory\CachingFactoryDecorator;
 use Symfony\Component\Form\Exception\RuntimeException;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -105,7 +108,7 @@ abstract class DoctrineType extends AbstractType implements ResetInterface
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $choiceLoader = function (Options $options) {
+        $choiceLoader = function (Options $options): ?ChoiceLoader {
             // Unless the choices are given explicitly, load them on demand
             if (null === $options['choices']) {
                 // If there is no QueryBuilder we can safely cache
@@ -133,7 +136,7 @@ abstract class DoctrineType extends AbstractType implements ResetInterface
             return null;
         };
 
-        $choiceName = function (Options $options) {
+        $choiceName = function (Options $options): ?ChoiceFieldName {
             // If the object has a single-column, numeric ID, use that ID as
             // field name. We can only use numeric IDs as names, as we cannot
             // guarantee that a non-numeric ID contains a valid form name
@@ -149,7 +152,7 @@ abstract class DoctrineType extends AbstractType implements ResetInterface
         // and DoctrineChoiceLoader), unless the ID is composite. Then they
         // are indexed by an incrementing integer.
         // Use the ID/incrementing integer as choice value.
-        $choiceValue = function (Options $options) {
+        $choiceValue = function (Options $options): ?ChoiceValue {
             // If the entity has a single-column ID, use that ID as value
             if ($options['id_reader'] instanceof IdReader && $options['id_reader']->isSingleId()) {
                 $idReader = $options['id_reader'];

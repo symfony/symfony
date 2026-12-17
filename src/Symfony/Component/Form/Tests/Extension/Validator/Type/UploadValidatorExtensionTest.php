@@ -34,7 +34,7 @@ class UploadValidatorExtensionTest extends TypeTestCase
 
         $resolver = new OptionsResolver();
         $resolver->setDefault('post_max_size_message', 'old max {{ max }}!');
-        $resolver->setDefault('upload_max_size_message', static function (Options $options) {
+        $resolver->setDefault('upload_max_size_message', static function (Options $options): \Closure {
             $postMaxSizeMessage = $options['post_max_size_message'];
 
             return static fn () => $postMaxSizeMessage;
@@ -53,7 +53,7 @@ class UploadValidatorExtensionTest extends TypeTestCase
 
         $resolver = new OptionsResolver();
         $resolver->setDefault('post_max_size_message', 'old max {{ max }}!');
-        $resolver->setDefault('upload_max_size_message', static function (Options $options) {
+        $resolver->setDefault('upload_max_size_message', static function (Options $options): \Closure {
             $postMaxSizeMessage = $options['post_max_size_message'];
 
             return static fn () => $postMaxSizeMessage;

@@ -212,7 +212,7 @@ class NotCompromisedPasswordValidatorTest extends ConstraintValidatorTestCase
 
     private function createHttpClientStubCustomEndpoint($expectedEndpoint): HttpClientInterface
     {
-        return new MockHttpClient(function ($method, $url) use ($expectedEndpoint) {
+        return new MockHttpClient(function ($method, $url) use ($expectedEndpoint): MockResponse {
             $this->assertSame('GET', $method);
             $this->assertSame($expectedEndpoint, $url);
 

@@ -569,7 +569,7 @@ class RedisReceiverTest extends TestCase
         $serializer = $this->createMock(SerializerInterface::class);
         $serializer->expects($this->once())
             ->method('decode')
-            ->willReturnCallback(static function (array $encodedEnvelope) use (&$decoded) {
+            ->willReturnCallback(static function (array $encodedEnvelope) use (&$decoded): Envelope {
                 $decoded = $encodedEnvelope;
 
                 return new Envelope(new DummyMessage('Hi'));

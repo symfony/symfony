@@ -51,7 +51,7 @@ final class SpotHitTransportTest extends TransportTestCase
     public function testShouldSendAMessageUsingTheSpotHitAPI()
     {
         $expectedRequest = [
-            function ($method, $url, $options) {
+            function ($method, $url, $options): JsonMockResponse {
                 $this->assertSame('POST', $method);
                 $this->assertSame('https://www.spot-hit.fr/api/envoyer/sms', $url);
                 $this->assertSame('key=&destinataires=0611223344&type=premium&message=Hello%21&expediteur=', $options['body']);
@@ -96,7 +96,7 @@ final class SpotHitTransportTest extends TransportTestCase
     public function testShouldForwardArgumentToRequest($setupTransport, $assertions)
     {
         $expectedRequest = [
-            static function ($method, $url, $options) use ($assertions) {
+            static function ($method, $url, $options) use ($assertions): JsonMockResponse {
                 $bodyFields = [];
                 parse_str($options['body'], $bodyFields);
                 $assertions($bodyFields);

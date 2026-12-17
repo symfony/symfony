@@ -451,7 +451,7 @@ class ErrorListenerTest extends TestCase
     {
         yield [static fn (FlattenException $exception) => new Response('OK: '.$exception->getMessage())];
 
-        yield [static function ($exception) {
+        yield [static function ($exception): Response {
             static::assertInstanceOf(FlattenException::class, $exception);
 
             return new Response('OK: '.$exception->getMessage());

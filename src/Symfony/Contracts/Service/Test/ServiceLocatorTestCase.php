@@ -57,7 +57,7 @@ abstract class ServiceLocatorTestCase extends TestCase
     {
         $i = 0;
         $locator = $this->getServiceLocator([
-            'foo' => static function () use (&$i) {
+            'foo' => static function () use (&$i): string {
                 ++$i;
 
                 return 'bar';

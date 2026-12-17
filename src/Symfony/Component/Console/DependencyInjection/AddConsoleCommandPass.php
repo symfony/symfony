@@ -146,7 +146,7 @@ class AddConsoleCommandPass implements CompilerPassInterface
                     array_unshift($names, '');
                 }
             }
-            $aliases = implode('|', array_map(static function (string $name) use ($prefix, $reflection) {
+            $aliases = implode('|', array_map(static function (string $name) use ($prefix, $reflection): string {
                 if ('' === $name) {
                     return $name;
                 }

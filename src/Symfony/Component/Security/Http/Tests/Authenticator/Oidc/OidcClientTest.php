@@ -83,7 +83,7 @@ class OidcClientTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('request')
-            ->with('POST', 'https://provider.example.com/token', $this->callback(function (array $options) {
+            ->with('POST', 'https://provider.example.com/token', $this->callback(function (array $options): bool {
                 $this->assertSame('authorization_code', $options['body']['grant_type']);
                 $this->assertSame('auth-code', $options['body']['code']);
                 $this->assertSame('https://app.example.com/callback', $options['body']['redirect_uri']);
@@ -107,7 +107,7 @@ class OidcClientTest extends TestCase
 
         $this->httpClient->expects($this->once())
             ->method('request')
-            ->with('POST', 'https://provider.example.com/token', $this->callback(function (array $options) {
+            ->with('POST', 'https://provider.example.com/token', $this->callback(function (array $options): bool {
                 $this->assertSame('my-code-verifier', $options['body']['code_verifier']);
 
                 return true;

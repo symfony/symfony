@@ -37,7 +37,7 @@ class RewindableGeneratorTest extends TestCase
         $called = 0;
         $generator = new RewindableGenerator(static function () {
             yield 1;
-        }, static function () use (&$called) {
+        }, static function () use (&$called): int {
             ++$called;
 
             return 3;

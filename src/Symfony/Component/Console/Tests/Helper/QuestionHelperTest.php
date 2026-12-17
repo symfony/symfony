@@ -350,7 +350,7 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         //
         // No effort is made to avoid irrelevant suggestions, as this is handled
         // by the autocomplete function.
-        $callback = static function ($input) {
+        $callback = static function ($input): array {
             $knownWords = ['Carrot', 'Creme', 'Curry', 'Parsnip', 'Pie', 'Potato', 'Tart'];
             $inputWords = explode(' ', $input);
             array_pop($inputWords);

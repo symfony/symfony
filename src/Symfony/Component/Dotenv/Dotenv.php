@@ -503,7 +503,7 @@ final class Dotenv
             return $value;
         }
 
-        return preg_replace_callback('/\\\\+\$/', static function ($m) {
+        return preg_replace_callback('/\\\\+\$/', static function ($m): string {
             $bs = substr($m[0], 0, -1);
             if (1 === \strlen($bs) % 2) {
                 return substr($bs, 0, -1)."\x00";
@@ -558,7 +558,7 @@ final class Dotenv
             )
         /x';
 
-        return preg_replace_callback($regex, function ($matches) use ($loadedVars) {
+        return preg_replace_callback($regex, function ($matches) use ($loadedVars): string {
             if ('\\' === $matches[1]) {
                 return substr($matches[0], 1);
             }
@@ -611,7 +611,7 @@ final class Dotenv
             (?P<closing_brace>\})?             # optional closing brace
         /x';
 
-        return preg_replace_callback($regex, function ($matches) use ($loadedVars) {
+        return preg_replace_callback($regex, function ($matches) use ($loadedVars): string {
             // odd number of backslashes means the $ character is escaped
             if (1 === \strlen($matches['backslashes']) % 2) {
                 return substr($matches[0], 1);

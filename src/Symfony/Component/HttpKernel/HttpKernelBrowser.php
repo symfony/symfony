@@ -65,7 +65,7 @@ class HttpKernelBrowser extends AbstractBrowser
 
         // the content must be sent before the kernel is terminated, as when serving a real request
         $content = '';
-        ob_start(static function ($chunk) use (&$content) {
+        ob_start(static function ($chunk) use (&$content): string {
             $content .= $chunk;
 
             return '';
@@ -204,7 +204,7 @@ class HttpKernelBrowser extends AbstractBrowser
             $this->sentContent = '';
         } else {
             $content = '';
-            ob_start(static function ($chunk) use (&$content) {
+            ob_start(static function ($chunk) use (&$content): string {
                 $content .= $chunk;
 
                 return '';

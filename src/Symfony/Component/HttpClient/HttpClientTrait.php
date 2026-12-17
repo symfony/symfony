@@ -386,7 +386,7 @@ trait HttpClientTrait
     {
         if (\is_array($body)) {
             $streams = [];
-            $onStream = static function ($stream) use (&$streams) {
+            $onStream = static function ($stream) use (&$streams): string {
                 $k = substr(strtr(base64_encode(random_bytes(16)), '+/', '-_'), 0, -2);
                 $streams[$k] = $stream;
 

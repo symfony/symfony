@@ -140,7 +140,7 @@ abstract class AbstractUnicodeString extends AbstractString
                 $previousLocale = setlocale(\LC_CTYPE, 0);
                 try {
                     setlocale(\LC_CTYPE, 'C');
-                    $s = @preg_replace_callback('/[^\x00-\x7F]/u', static function ($c) {
+                    $s = @preg_replace_callback('/[^\x00-\x7F]/u', static function ($c): string {
                         $c = (string) iconv('UTF-8', 'ASCII//TRANSLIT', $c[0]);
 
                         if ('' === $c && '' === iconv('UTF-8', 'ASCII//TRANSLIT', '²')) {

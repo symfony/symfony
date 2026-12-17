@@ -94,7 +94,7 @@ class FailoverTransportTest extends TestCase
 
         $t1
             ->method('send')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): null {
                 static $call = 0;
 
                 if (1 === ++$call) {
@@ -107,7 +107,7 @@ class FailoverTransportTest extends TestCase
         $t2 = $this->createMock(TransportInterface::class);
         $t2->expects($this->exactly(4))
             ->method('send')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): null {
                 static $call = 0;
 
                 if (4 === ++$call) {
@@ -144,7 +144,7 @@ class FailoverTransportTest extends TestCase
         $t2 = $this->createMock(TransportInterface::class);
         $t2->expects($this->exactly(3))
             ->method('send')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): null {
                 static $call = 0;
 
                 if (3 === ++$call) {
@@ -168,7 +168,7 @@ class FailoverTransportTest extends TestCase
         $clock = self::mockTime();
 
         $t1 = $this->createStub(TransportInterface::class);
-        $t1->method('send')->willReturnCallback(static function () {
+        $t1->method('send')->willReturnCallback(static function (): null {
             static $call = 0;
 
             if (1 === ++$call) {
@@ -181,7 +181,7 @@ class FailoverTransportTest extends TestCase
         $t2 = $this->createMock(TransportInterface::class);
         $t2->expects($this->exactly(3))
             ->method('send')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): null {
                 static $call = 0;
 
                 if (3 === ++$call) {

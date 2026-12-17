@@ -126,7 +126,7 @@ class InputBagTest extends TestCase
         $calls = 0;
         $bag = new InputBag(['foo' => $value]);
 
-        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls) {
+        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls): int {
             ++$calls;
 
             return (int) $value;
@@ -146,7 +146,7 @@ class InputBagTest extends TestCase
         $calls = 0;
         $bag = new InputBag(['foo' => ['first' => &$value, 'second' => &$value]]);
 
-        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls) {
+        $result = $bag->filter('foo', null, \FILTER_CALLBACK, ['flags' => \FILTER_REQUIRE_ARRAY, 'options' => static function ($value) use (&$calls): int {
             ++$calls;
 
             return (int) $value;

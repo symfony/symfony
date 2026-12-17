@@ -53,7 +53,7 @@ class StopWorkerOnRestartSignalListenerTest extends TestCase
         $cachePool->expects($this->once())
             ->method('getItems')
             ->with(['workers.restart_requested_timestamp', 'workers.restart_requested_timestamp.async', 'workers.restart_requested_timestamp.scheduler_default'])
-            ->willReturnCallback(function (array $keys) use ($restartTimeOffsets) {
+            ->willReturnCallback(function (array $keys) use ($restartTimeOffsets): array {
                 $items = [];
                 foreach ($keys as $key) {
                     $item = $this->createStub(CacheItemInterface::class);

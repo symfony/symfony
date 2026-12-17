@@ -104,7 +104,7 @@ final class Checkpoint implements CheckpointInterface
         $utc = new \DateTimeZone('UTC');
         $state = [$time, $index, $from, $time->setTimezone($utc), $from->setTimezone($utc)];
 
-        $this->cache->get($this->name, static function (CacheItemInterface $item) use ($state) {
+        $this->cache->get($this->name, static function (CacheItemInterface $item) use ($state): array {
             $item->expiresAfter(self::CACHE_EXPIRY);
 
             return $state;

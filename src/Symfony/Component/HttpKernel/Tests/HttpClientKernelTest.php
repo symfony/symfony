@@ -156,7 +156,7 @@ class HttpClientKernelTest extends TestCase
         $response = (new HttpClientKernel($client))->handle(Request::create('https://example.com/'));
 
         $output = '';
-        ob_start(static function (string $chunk) use (&$output) {
+        ob_start(static function (string $chunk) use (&$output): string {
             $output .= $chunk;
 
             return '';
@@ -202,7 +202,7 @@ class HttpClientKernelTest extends TestCase
     private function sendContent(Response $response): string
     {
         $output = '';
-        ob_start(static function (string $chunk) use (&$output) {
+        ob_start(static function (string $chunk) use (&$output): string {
             $output .= $chunk;
 
             return '';

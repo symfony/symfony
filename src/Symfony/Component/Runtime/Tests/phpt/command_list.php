@@ -15,7 +15,7 @@ use Symfony\Component\Runtime\RuntimeInterface;
 
 require __DIR__.'/autoload.php';
 
-return function (Application $app, Command $command, RuntimeInterface $runtime) {
+return function (Application $app, Command $command, RuntimeInterface $runtime): Application {
     $app->setVersion('1.2.3');
     $app->setName('Hello console');
 

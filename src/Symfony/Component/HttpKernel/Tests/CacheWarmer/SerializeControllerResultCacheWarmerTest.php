@@ -79,7 +79,7 @@ class SerializeControllerResultCacheWarmerTest extends TestCase
         $listener->onView(new ControllerAttributeEvent(new Serialize(stream: true), $viewEvent));
 
         $content = '';
-        ob_start(static function (string $chunk) use (&$content) {
+        ob_start(static function (string $chunk) use (&$content): string {
             $content .= $chunk;
 
             return '';

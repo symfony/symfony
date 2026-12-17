@@ -68,7 +68,7 @@ class PhraseProviderTest extends TestCase
         $item
             ->expects(self::once())
             ->method('set')
-            ->with(self::callback(function ($item) use ($responseContent) {
+            ->with(self::callback(function ($item) use ($responseContent): bool {
                 $this->assertSame('W/"625d11cf081b1697cbc216edf6ebb13c"', $item['etag']);
                 $this->assertSame('Wed, 28 Dec 2022 13:16:45 GMT', $item['modified']);
                 $this->assertSame($responseContent, $item['content']);
@@ -80,7 +80,7 @@ class PhraseProviderTest extends TestCase
         $this->getCache()
             ->expects($this->once())
             ->method('getItem')
-            ->with(self::callback(function ($v) use ($locale, $domain) {
+            ->with(self::callback(function ($v) use ($locale, $domain): bool {
                 $this->assertStringStartsWith($locale.'.'.$domain.'.', $v);
 
                 return true;
@@ -121,7 +121,7 @@ class PhraseProviderTest extends TestCase
         $item
             ->expects(self::once())
             ->method('set')
-            ->with(self::callback(function ($item) use ($responseContent) {
+            ->with(self::callback(function ($item) use ($responseContent): bool {
                 $this->assertSame('W/"625d11cf081b1697cbc216edf6ebb13c"', $item['etag']);
                 $this->assertSame('Wed, 28 Dec 2022 13:16:45 GMT', $item['modified']);
                 $this->assertSame($responseContent, $item['content']);
@@ -133,7 +133,7 @@ class PhraseProviderTest extends TestCase
         $this->getCache()
             ->expects(self::once())
             ->method('getItem')
-            ->with(self::callback(function ($v) use ($locale, $domain) {
+            ->with(self::callback(function ($v) use ($locale, $domain): bool {
                 $this->assertStringStartsWith($locale.'.'.$domain.'.', $v);
 
                 return true;
@@ -211,7 +211,7 @@ class PhraseProviderTest extends TestCase
         $this->getCache()
             ->expects(self::once())
             ->method('getItem')
-            ->with(self::callback(function ($v) use ($locale, $domain) {
+            ->with(self::callback(function ($v) use ($locale, $domain): bool {
                 $this->assertStringStartsWith($locale.'.'.$domain.'.', $v);
 
                 return true;
@@ -422,7 +422,7 @@ class PhraseProviderTest extends TestCase
 
         $responses = [
             'init locales' => $this->getInitLocaleResponseMock(),
-            'download locale' => function ($method, $url, $options) use ($hasMatchHeader) {
+            'download locale' => function ($method, $url, $options) use ($hasMatchHeader): MockResponse {
                 if ($hasMatchHeader) {
                     $this->assertArrayHasKey('if-none-match', $options['normalized_headers']);
                 } else {

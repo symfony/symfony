@@ -144,14 +144,14 @@ class ConsoleCommandProcessorTest extends TestCase
         }, -255);
 
         $nested = new Command('some:nested');
-        $nested->setCode(static function () use ($capture) {
+        $nested->setCode(static function () use ($capture): int {
             $capture('inside the nested command');
 
             return 0;
         });
 
         $outer = new Command(self::TEST_NAME);
-        $outer->setCode(static function () use ($application, $capture) {
+        $outer->setCode(static function () use ($application, $capture): int {
             $capture('before the nested command');
             $application->run(new ArrayInput(['command' => 'some:nested']), new NullOutput());
             $capture('after the nested command');

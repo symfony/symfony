@@ -73,7 +73,7 @@ class Configuration implements ConfigurationInterface
                         ->normalizeKeys(false)
                         ->beforeNormalization()
                             ->ifTrue(static fn ($v) => \is_string($v) && str_starts_with($v, '@'))
-                            ->then(static function ($v) {
+                            ->then(static function ($v): string|array {
                                 if (str_starts_with($v, '@@')) {
                                     return substr($v, 1);
                                 }
@@ -82,7 +82,7 @@ class Configuration implements ConfigurationInterface
                             })
                         ->end()
                         ->beforeNormalization()
-                            ->ifTrue(static function ($v) {
+                            ->ifTrue(static function ($v): bool {
                                 if (\is_array($v)) {
                                     $keys = array_keys($v);
                                     sort($keys);
@@ -140,7 +140,7 @@ class Configuration implements ConfigurationInterface
                     ->useAttributeAsKey('paths')
                     ->beforeNormalization()
                         ->ifArray()
-                        ->then(static function ($paths) {
+                        ->then(static function ($paths): array {
                             $normalized = [];
                             foreach ($paths as $path => $namespace) {
                                 if (\is_array($namespace)) {

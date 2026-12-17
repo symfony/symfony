@@ -105,7 +105,7 @@ trait MaxDepthTestTrait
         $level3->child = $level4;
 
         $handlerCalled = false;
-        $maxDepthHandler = function ($object, $parentObject, $attributeName, $format, $context) use (&$handlerCalled) {
+        $maxDepthHandler = function ($object, $parentObject, $attributeName, $format, $context) use (&$handlerCalled): ?string {
             if ('foo' === $attributeName) {
                 return null;
             }

@@ -87,7 +87,7 @@ class GenericRuntime implements RuntimeInterface
     {
         $callable = $callable(...);
         $parameters = ($reflector ?? new \ReflectionFunction($callable))->getParameters();
-        $arguments = function () use ($parameters) {
+        $arguments = function () use ($parameters): array {
             $arguments = [];
 
             try {

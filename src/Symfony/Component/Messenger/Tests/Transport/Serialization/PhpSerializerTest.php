@@ -369,7 +369,7 @@ class PhpSerializerTest extends TestCase
         $encoded = $serializer->encode($envelope);
 
         $errors = [];
-        set_error_handler(static function ($_, $msg) use (&$errors) {
+        set_error_handler(static function ($_, $msg) use (&$errors): bool {
             $errors[] = $msg;
 
             return true;
@@ -429,7 +429,7 @@ class PhpSerializerTest extends TestCase
             $enumClass,
         ];
 
-        yield 'stamp string value containing message-key bytes: rejected as PHP rejects the malformed stamps' => (static function () use ($stampsKey, $messageKey, $envelopePrefix) {
+        yield 'stamp string value containing message-key bytes: rejected as PHP rejects the malformed stamps' => (static function () use ($stampsKey, $messageKey, $envelopePrefix): array {
             $decoy = $messageKey.'O:5:"PWNED":0:{}';
             $stamps = 'a:1:{i:0;s:'.\strlen($decoy).':"'.$decoy.'";}';
 
@@ -439,7 +439,7 @@ class PhpSerializerTest extends TestCase
             ];
         })();
 
-        yield 'C: opaque payload containing message-key bytes: ignored' => (static function () use ($stampsKey, $messageKey, $envelopePrefix) {
+        yield 'C: opaque payload containing message-key bytes: ignored' => (static function () use ($stampsKey, $messageKey, $envelopePrefix): array {
             $opaque = $messageKey.'O:8:"PWNED999":0:{}';
             $stamps = 'a:1:{i:0;C:6:"FakeOp":'.\strlen($opaque).':{'.$opaque.'}}';
 

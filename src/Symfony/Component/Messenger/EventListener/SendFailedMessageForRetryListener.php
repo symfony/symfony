@@ -131,7 +131,6 @@ class SendFailedMessageForRetryListener implements EventSubscriberInterface
 
                 if (!$nestedException instanceof UnrecoverableExceptionInterface) {
                     $shouldNotRetry = false;
-                    break;
                 }
             }
             if ($shouldNotRetry) {

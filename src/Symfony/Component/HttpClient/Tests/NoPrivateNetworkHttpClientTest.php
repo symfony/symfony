@@ -467,6 +467,24 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         }
     }
 
+    public function testRedirectsAreLeftToTheDecoratorWhenOnlyIpv6SubnetsAreGiven()
+    {
+        if (!\defined('STREAM_PF_INET6')) {
+            $this->markTestSkipped('IPv6 is not supported.');
+        }
+
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects'] ?? null];
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://[2606:4700::6810:e07]/']);
+        });
+
+        $client = new NoPrivateNetworkHttpClient($mockClient, 'fc00::/7');
+        $this->assertSame(302, $client->request('GET', 'http://[2606:4700::6810:e06]/', ['max_redirects' => 2])->getStatusCode());
+        $this->assertSame([[0, null], [0, 0], [0, 0]], $requests);
+    }
+
     #[RequiresPhpExtension('openssl')]
     public function testDecoratedClientAppliesItsDefaultPeerFingerprint()
     {

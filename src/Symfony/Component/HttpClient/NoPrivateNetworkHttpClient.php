@@ -153,7 +153,11 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
         // Transports that support "pre_connect" follow redirects when they can check each connection, other clients return them to be followed here
         $options['max_redirects'] = 0;
-        $options['extra']['pre_connect_max_redirects'] = $maxRedirects;
+
+        if (\FILTER_FLAG_IPV6 !== $ipFlags) {
+            // Transports resolve hosts to IPv4 first, so redirects are followed here when only IPv6 subnets are given
+            $options['extra']['pre_connect_max_redirects'] = $maxRedirects;
+        }
 
         // $url already contains the query: it must not be added again to redirect targets
         unset($options['query']);

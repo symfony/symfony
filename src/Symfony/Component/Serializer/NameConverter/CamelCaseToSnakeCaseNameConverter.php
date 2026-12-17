@@ -67,19 +67,19 @@ class CamelCaseToSnakeCaseNameConverter implements NameConverterInterface
      */
     public function denormalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = []): string
     {
-        $class = 1 < \func_num_args() ? func_get_arg(1) : null;
-        $format = 2 < \func_num_args() ? func_get_arg(2) : null;
-        $context = 3 < \func_num_args() ? func_get_arg(3) : [];
-
         if (($context[self::REQUIRE_SNAKE_CASE_PROPERTIES] ?? false) && $propertyName !== $this->normalize($propertyName, $class, $format, $context)) {
             throw new UnexpectedPropertyException($propertyName);
         }
 
-        // (*SKIP) resumes after a run of separators that nothing follows, instead of scanning it again from each separator
-        $camelCasedName = preg_replace_callback('/(^|_|\.)++(*SKIP)(.)/', static fn ($match) => ('.' === $match[1] ? '_' : '').strtoupper($match[2]), $propertyName);
+        if (!str_contains($propertyName, '_') && !str_contains($propertyName, '.')) {
+            $camelCasedName = $this->lowerCamelCase ? lcfirst($propertyName) : ucfirst($propertyName);
+        } else {
+            // (*SKIP) resumes after a run of separators that nothing follows, instead of scanning it again from each separator
+            $camelCasedName = preg_replace_callback('/(^|_|\.)++(*SKIP)(.)/', static fn ($match) => ('.' === $match[1] ? '_' : '').strtoupper($match[2]), $propertyName);
 
-        if ($this->lowerCamelCase) {
-            $camelCasedName = lcfirst($camelCasedName);
+            if ($this->lowerCamelCase) {
+                $camelCasedName = lcfirst($camelCasedName);
+            }
         }
 
         if (null === $this->attributes || \in_array($camelCasedName, $this->attributes, true)) {

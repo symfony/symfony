@@ -207,15 +207,18 @@ Process
 SecurityBundle
 --------------
 
- * Deprecate route placeholders like `{_locale}` in the `path` of `access_control` rules and in the `pattern` of firewalls.
-   These options are regular expressions in which placeholders are not replaced, so such a rule or firewall only matches
-   URLs that contain the placeholder verbatim. Use a regular expression that covers every value of the placeholder instead:
+ * Deprecate route placeholders like `{_locale}` in the `path` and `host` of `access_control` rules and in the `pattern`
+   and `host` of firewalls. These options are regular expressions in which placeholders are not replaced, so such a rule
+   or firewall only matches values that contain the placeholder verbatim. Use a regular expression that covers every value
+   of the placeholder instead:
 
    ```diff
     security:
         access_control:
    -        - { path: '^/{_locale}/admin', roles: ROLE_ADMIN }
    +        - { path: '^/[^/]+/admin', roles: ROLE_ADMIN }
+   -        - { host: '{tenant}\.example\.com', roles: ROLE_USER }
+   +        - { host: '[^.]+\.example\.com', roles: ROLE_USER }
    ```
 
 Validator

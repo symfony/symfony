@@ -164,16 +164,12 @@ class MainConfiguration implements ConfigurationInterface
                                 ->defaultNull()
                                 ->info('Use the urldecoded format.')
                                 ->example('^/path to resource/')
-                                ->validate()
-                                    ->ifTrue(static fn ($v) => null !== self::findRoutePlaceholder($v))
-                                    ->then(static function (string $v) {
-                                        trigger_deprecation('symfony/security-bundle', '8.3', 'Using a route placeholder like "%1$s" in the "path" of an access control rule is deprecated: it is a regular expression in which placeholders are not replaced, so the rule only matches URLs containing "%1$s" verbatim. Use a regular expression instead, like "[^/]+" for a whole path segment.', self::findRoutePlaceholder($v));
-
-                                        return $v;
-                                    })
-                                ->end()
+                                ->validate()->always(self::deprecateRoutePlaceholder('path', 'an access control rule', '[^/]+'))->end()
                             ->end()
-                            ->scalarNode('host')->defaultNull()->end()
+                            ->scalarNode('host')
+                                ->defaultNull()
+                                ->validate()->always(self::deprecateRoutePlaceholder('host', 'an access control rule', '[^.]+'))->end()
+                            ->end()
                             ->integerNode('port')->resolvesAtCompileTime()->defaultNull()->end()
                             ->arrayNode('ips', 'ip')
                                 ->acceptAndWrap(['string'])
@@ -237,16 +233,11 @@ class MainConfiguration implements ConfigurationInterface
                     ->ifArray()
                     ->then(static fn ($v) => \sprintf('(?:%s)', implode('|', $v)))
                 ->end()
-                ->validate()
-                    ->ifTrue(static fn ($v) => null !== self::findRoutePlaceholder($v))
-                    ->then(static function (string $v) {
-                        trigger_deprecation('symfony/security-bundle', '8.3', 'Using a route placeholder like "%1$s" in the "pattern" of a firewall is deprecated: it is a regular expression in which placeholders are not replaced, so the firewall only matches URLs containing "%1$s" verbatim. Use a regular expression instead, like "[^/]+" for a whole path segment.', self::findRoutePlaceholder($v));
-
-                        return $v;
-                    })
-                ->end()
+                ->validate()->always(self::deprecateRoutePlaceholder('pattern', 'a firewall', '[^/]+'))->end()
             ->end()
-            ->scalarNode('host')->end()
+            ->scalarNode('host')
+                ->validate()->always(self::deprecateRoutePlaceholder('host', 'a firewall', '[^.]+'))->end()
+            ->end()
             ->arrayNode('methods')
                 ->resolvesAtCompileTime()
                 ->beforeNormalization()->ifString()->then(static fn ($v) => preg_split('/\s*,\s*/', $v))->end()
@@ -550,15 +541,39 @@ class MainConfiguration implements ConfigurationInterface
     }
 
     /**
-     * Returns the first route placeholder (e.g. "{_locale}") found in a regular expression, if any.
+     * Returns a validation closure deprecating route placeholders (e.g. "{_locale}") in a regular expression option.
      *
-     * PCRE treats such braces as literal characters, so a rule using them only matches URLs that contain
-     * them verbatim. Quantifiers ("{2,3}"), escaped braces and escape sequences ("\p{L}", "\x{263A}") are ignored;
-     * so is a placeholder that follows an escaped backslash ("\\{_locale}"), which is too rare to justify parsing the expression.
+     * PCRE treats such braces as literal characters, so the option only matches values that contain them verbatim.
+     */
+    private static function deprecateRoutePlaceholder(string $option, string $owner, string $example): \Closure
+    {
+        return static function (mixed $v) use ($option, $owner, $example): mixed {
+            if (null !== $placeholder = self::findRoutePlaceholder($v)) {
+                trigger_deprecation('symfony/security-bundle', '8.3', 'Using a route placeholder like "%1$s" in the "%2$s" of %3$s is deprecated: it is a regular expression in which placeholders are not replaced, so it only matches values containing "%1$s" verbatim. Use a regular expression instead, like "%4$s".', $placeholder, $option, $owner, $example);
+            }
+
+            return $v;
+        };
+    }
+
+    /**
+     * Returns the first route placeholder found in a regular expression, if any.
+     *
+     * Route syntaxes are detected ("{_locale}", "{_locale<en|fr>}", "{page?1}", "{!slug}"). Quantifiers ("{2,3}"),
+     * escaped braces, escape sequences ("\p{L}", "\x{263A}"), quoted sequences ("\Q{a}\E") and character classes
+     * ("[{a}]") are ignored; so is a placeholder that follows an escaped backslash ("\\{_locale}"), which is too rare
+     * to justify parsing the expression.
      */
     private static function findRoutePlaceholder(mixed $regexp): ?string
     {
-        if (!\is_string($regexp) || !preg_match('/(?<!\\\\)(?<!\\\\[pPxgkNo])\{[a-zA-Z_]\w*\}/', $regexp, $matches)) {
+        if (!\is_string($regexp)) {
+            return null;
+        }
+
+        // drop the parts that match literally: \Q...\E sequences and character classes
+        $regexp = preg_replace(['/\\\\Q.*?(?:\\\\E|$)/s', '/(?<!\\\\)\[(?:\\\\.|[^\]\\\\])*+\]/'], '', $regexp);
+
+        if (!preg_match('/(?<!\\\\)(?<!\\\\[pPxgkNo])\{!?[a-zA-Z_]\w*(?:<[^>]*>)?(?:\?[^}]*)?\}/', $regexp, $matches)) {
             return null;
         }
 

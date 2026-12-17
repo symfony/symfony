@@ -82,7 +82,7 @@ class Configuration implements ConfigurationInterface
                             })
                         ->end()
                         ->beforeNormalization()
-                            ->ifTrue(static function ($v) {
+                            ->ifTrue(static function ($v): bool {
                                 if (\is_array($v)) {
                                     $keys = array_keys($v);
                                     sort($keys);

@@ -393,7 +393,7 @@ class AbstractControllerTest extends TestCase
         $authorizationChecker
             ->expects($this->once())
             ->method('isGranted')
-            ->willReturnCallback(function ($attribute, $subject, ?AccessDecision $accessDecision = null) {
+            ->willReturnCallback(function ($attribute, $subject, ?AccessDecision $accessDecision = null): bool {
                 $this->assertInstanceOf(AccessDecision::class, $accessDecision);
                 $accessDecision->votes[] = $vote = new Vote();
                 $vote->result = VoterInterface::ACCESS_DENIED;

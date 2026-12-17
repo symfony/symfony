@@ -288,7 +288,7 @@ class ResourceCheckerConfigCacheTest extends TestCase
         file_put_contents("{$this->cacheFile}.meta", 'a:1:{i:0;O:4');
 
         $errors = [];
-        set_error_handler(static function (int $type, string $message) use (&$errors) {
+        set_error_handler(static function (int $type, string $message) use (&$errors): bool {
             $errors[] = $message;
 
             return true;

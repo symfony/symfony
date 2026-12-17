@@ -433,7 +433,7 @@ class ChoiceType extends AbstractType
         $resolver->setNormalizer('placeholder', $placeholderNormalizer);
         $resolver->setNormalizer('choice_translation_domain', $choiceTranslationDomainNormalizer);
         $resolver->setNormalizer('choice_loader', $choiceLoaderNormalizer);
-        $resolver->setNormalizer('sort_choices', static function (Options $options, bool $sortChoices) {
+        $resolver->setNormalizer('sort_choices', static function (Options $options, bool $sortChoices): bool {
             if ($sortChoices && !\extension_loaded('intl')) {
                 throw new LogicException('The "sort_choices" option requires the "intl" PHP extension.');
             }

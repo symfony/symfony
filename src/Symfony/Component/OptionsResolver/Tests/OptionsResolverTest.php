@@ -574,7 +574,7 @@ class OptionsResolverTest extends TestCase
     {
         $count = 0;
         error_clear_last();
-        set_error_handler(function (int $type) use (&$count) {
+        set_error_handler(function (int $type) use (&$count): bool {
             $this->assertSame(\E_USER_DEPRECATED, $type);
 
             ++$count;
@@ -1204,7 +1204,7 @@ class OptionsResolverTest extends TestCase
     public function testResolveFailsIfClosureReturnsFalse()
     {
         $this->resolver->setDefault('foo', 42);
-        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue) {
+        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue): bool {
             $passedValue = $value;
 
             return false;
@@ -1222,7 +1222,7 @@ class OptionsResolverTest extends TestCase
     public function testResolveSucceedsIfClosureReturnsTrue()
     {
         $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue) {
+        $this->resolver->setAllowedValues('foo', static function ($value) use (&$passedValue): bool {
             $passedValue = $value;
 
             return true;
@@ -1524,7 +1524,7 @@ class OptionsResolverTest extends TestCase
             }
         });
 
-        $this->resolver->setNormalizer('thrower', static function () use (&$throw) {
+        $this->resolver->setNormalizer('thrower', static function () use (&$throw): bool {
             if ($throw) {
                 $throw = false;
                 throw new \UnexpectedValueException('throwing');
@@ -1548,7 +1548,7 @@ class OptionsResolverTest extends TestCase
             }
         });
 
-        $this->resolver->setDefault('thrower', static function (Options $options) use (&$throw) {
+        $this->resolver->setDefault('thrower', static function (Options $options) use (&$throw): bool {
             if ($throw) {
                 $throw = false;
                 throw new \UnexpectedValueException('throwing');
@@ -2907,7 +2907,7 @@ class OptionsResolverTest extends TestCase
         $this->assertFalse($this->resolver->isDeprecated('foo'));
 
         $count = 0;
-        set_error_handler(static function (int $type) use (&$count) {
+        set_error_handler(static function (int $type) use (&$count): bool {
             if (\E_USER_DEPRECATED === $type) {
                 ++$count;
             }

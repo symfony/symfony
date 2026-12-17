@@ -216,7 +216,7 @@ class ImportMapRequireCommandTest extends KernelTestCase
         $importMapManager
             ->expects($this->once())
             ->method('requirePackages')
-            ->with($this->callback(function (array $packages) {
+            ->with($this->callback(function (array $packages): bool {
                 $this->assertCount(1, $packages);
                 $this->assertInstanceOf(PackageRequireOptions::class, $packages[0]);
                 $this->assertSame('fullcalendar/index.js', $packages[0]->packageModuleSpecifier);

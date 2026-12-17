@@ -123,7 +123,7 @@ class Configuration implements ConfigurationInterface
             ->end()
         ;
 
-        $willBeAvailable = static function (string $package, string $class, ?string $parentPackage = null) {
+        $willBeAvailable = static function (string $package, string $class, ?string $parentPackage = null): bool {
             $parentPackages = (array) $parentPackage;
             $parentPackages[] = 'symfony/framework-bundle';
 
@@ -486,7 +486,7 @@ class Configuration implements ConfigurationInterface
                         ->end()
                         ->scalarNode('name')
                             ->validate()
-                                ->ifTrue(static function ($v) {
+                                ->ifTrue(static function ($v): bool {
                                     parse_str($v, $parsed);
 
                                     return implode('&', array_keys($parsed)) !== (string) $v;

@@ -215,7 +215,7 @@ class CompiledEventDispatcherTest extends TestCase
             'removeSubscriber' => [$subscriber],
         ] as $method => $arguments) {
             $deprecations = [];
-            set_error_handler(static function (int $type, string $message) use (&$deprecations) {
+            set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
                 $deprecations[] = $message;
 
                 return true;

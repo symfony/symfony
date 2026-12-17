@@ -158,7 +158,7 @@ abstract class HttpClientTestCase extends TestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $response = $client->request('GET', 'http://localhost:'.self::port(), ['buffer' => static function () use (&$response) {
+        $response = $client->request('GET', 'http://localhost:'.self::port(), ['buffer' => static function () use (&$response): bool {
             $response->cancel();
 
             return true;

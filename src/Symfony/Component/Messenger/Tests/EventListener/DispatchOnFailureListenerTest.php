@@ -72,7 +72,7 @@ class DispatchOnFailureListenerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($failed, $failure, $exception) {
+            ->with($this->callback(function (Envelope $dispatched) use ($failed, $failure, $exception): bool {
                 $this->assertSame($failure, $dispatched->getMessage());
                 $this->assertSame($failed, $dispatched->last(FailedMessageStamp::class)->getMessage());
                 $this->assertEquals([ErrorDetailsStamp::create($exception)], $dispatched->all(ErrorDetailsStamp::class));
@@ -96,7 +96,7 @@ class DispatchOnFailureListenerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($exception) {
+            ->with($this->callback(function (Envelope $dispatched) use ($exception): bool {
                 $this->assertEquals(ErrorDetailsStamp::create($exception), $dispatched->last(ErrorDetailsStamp::class));
                 $this->assertNull($dispatched->last(BusNameStamp::class));
 
@@ -119,7 +119,7 @@ class DispatchOnFailureListenerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($failure, $delayStamp, $ownFailureStamp) {
+            ->with($this->callback(function (Envelope $dispatched) use ($failure, $delayStamp, $ownFailureStamp): bool {
                 $this->assertSame($failure, $dispatched->getMessage());
                 $this->assertSame([$delayStamp], $dispatched->all(DelayStamp::class));
                 $this->assertSame('other_bus', $dispatched->last(BusNameStamp::class)->getBusName());
@@ -184,12 +184,12 @@ class DispatchOnFailureListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())
             ->method('error')
-            ->with($this->callback(function (string $message) {
+            ->with($this->callback(function (string $message): bool {
                 $this->assertStringContainsString('{failure_class}', $message);
                 $this->assertStringContainsString('{class}', $message);
 
                 return true;
-            }), $this->callback(function (array $context) use ($dispatchException) {
+            }), $this->callback(function (array $context) use ($dispatchException): bool {
                 $this->assertSame(DummyMessage::class, $context['class']);
                 $this->assertSame(SecondMessage::class, $context['failure_class']);
                 $this->assertSame($dispatchException, $context['exception']);
@@ -299,7 +299,7 @@ class DispatchOnFailureListenerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($failure, $step) {
+            ->with($this->callback(function (Envelope $dispatched) use ($failure, $step): bool {
                 $this->assertSame($failure, $dispatched->getMessage());
                 $this->assertSame($step, $dispatched->last(FailedMessageStamp::class)->getMessage());
                 $this->assertSame(\RuntimeException::class, $dispatched->last(ErrorDetailsStamp::class)->getExceptionClass());
@@ -334,7 +334,7 @@ class DispatchOnFailureListenerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(function (Envelope $dispatched) use ($failure, $delayed) {
+            ->with($this->callback(function (Envelope $dispatched) use ($failure, $delayed): bool {
                 $this->assertSame($failure, $dispatched->getMessage());
                 $this->assertSame($delayed, $dispatched->last(FailedMessageStamp::class)->getMessage());
 

@@ -246,7 +246,7 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
         $fakePutMessageOnQueue
             ->expects($this->once())
             ->method('handle')
-            ->with($this->callback(static function ($envelope) use ($messageBusAfterQueue) {
+            ->with($this->callback(static function ($envelope) use ($messageBusAfterQueue): bool {
                 // Fake putting the message on the queue
                 // Fake reading the queue
                 // Now, we add the message back to a new bus.

@@ -363,7 +363,7 @@ class ChainAdapterTest extends AdapterTestCase
             $this->markTestSkipped($this->skippedTests[__FUNCTION__]);
         }
 
-        $itemValidator = function (CacheItem $item) {
+        $itemValidator = function (CacheItem $item): bool {
             $refl = new \ReflectionObject($item);
             $propExpiry = $refl->getProperty('expiry');
             $expiry = $propExpiry->getValue($item);

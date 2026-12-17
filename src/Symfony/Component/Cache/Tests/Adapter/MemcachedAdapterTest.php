@@ -362,7 +362,7 @@ class MemcachedAdapterTest extends AdapterTestCase
         $client->method('getOption')->willReturnMap([[\Memcached::OPT_SERIALIZER, \Memcached::SERIALIZER_PHP]]);
         $client->method('getResultCode')->willReturn(\Memcached::RES_SUCCESS);
         $client->method('getMulti')->willReturn([]);
-        $client->method('setMulti')->willReturnCallback(static function (array $items, int $expiration) use (&$expirations) {
+        $client->method('setMulti')->willReturnCallback(static function (array $items, int $expiration) use (&$expirations): bool {
             $expirations[] = $expiration;
 
             return true;

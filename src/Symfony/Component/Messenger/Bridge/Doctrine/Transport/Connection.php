@@ -428,7 +428,7 @@ class Connection implements ResetInterface
     {
         $configuration = $this->driverConnection->getConfiguration();
         $assetFilter = $configuration->getSchemaAssetsFilter();
-        $configuration->setSchemaAssetsFilter(function ($tableName) {
+        $configuration->setSchemaAssetsFilter(function ($tableName): bool {
             if ($tableName instanceof NamedObject) {
                 // DBAL 4.4+
                 $tableName = $tableName->getObjectName()->toString();

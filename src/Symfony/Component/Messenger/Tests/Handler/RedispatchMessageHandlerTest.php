@@ -54,7 +54,7 @@ class RedispatchMessageHandlerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with($message, $this->callback(function (array $stamps) {
+            ->with($message, $this->callback(function (array $stamps): bool {
                 $this->assertCount(1, $stamps);
                 $this->assertInstanceOf(TransportNamesStamp::class, $stamps[0]);
                 $this->assertSame(['async'], $stamps[0]->getTransportNames());

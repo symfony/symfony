@@ -158,7 +158,7 @@ class HttpBrowserTest extends AbstractBrowserTest
         $client
             ->expects($this->once())
             ->method('request')
-            ->with('POST', 'http://example.com/', $this->callback(function ($options) {
+            ->with('POST', 'http://example.com/', $this->callback(function ($options): bool {
                 $this->assertStringContainsString('Content-Type: multipart/form-data', implode('', $options['headers']));
                 $this->assertInstanceOf(\Generator::class, $options['body']);
                 $values = implode('', iterator_to_array($options['body'], false));
@@ -480,7 +480,7 @@ class HttpBrowserTest extends AbstractBrowserTest
         $client
             ->expects($this->once())
             ->method('request')
-            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents) {
+            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents): bool {
                 $this->assertStringContainsString('Content-Type: multipart/form-data', implode('', $options['headers']));
                 $this->assertInstanceOf(\Generator::class, $options['body']);
                 $body = implode('', iterator_to_array($options['body'], false));
@@ -498,7 +498,7 @@ class HttpBrowserTest extends AbstractBrowserTest
         $client
             ->expects($this->once())
             ->method('request')
-            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents) {
+            ->with('POST', 'http://example.com/', $this->callback(function ($options) use ($fileContents): bool {
                 $this->assertStringContainsString('Content-Type: multipart/form-data', implode('', $options['headers']));
                 $this->assertInstanceOf(\Generator::class, $options['body']);
                 $body = implode('', iterator_to_array($options['body'], false));

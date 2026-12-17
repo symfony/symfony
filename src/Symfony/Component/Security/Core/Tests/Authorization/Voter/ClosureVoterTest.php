@@ -81,7 +81,7 @@ class ClosureVoterTest extends TestCase
         $this->voter->vote(
             $token,
             $outerSubject,
-            [function (IsGrantedContext $context, \stdClass $subject) use ($outerSubject) {
+            [function (IsGrantedContext $context, \stdClass $subject) use ($outerSubject): bool {
                 $this->assertSame($outerSubject, $subject);
 
                 return true;

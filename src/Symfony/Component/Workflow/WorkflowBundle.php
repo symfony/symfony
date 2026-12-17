@@ -190,7 +190,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->defaultNull()
                                 ->stringPrototype()->end()
                                 ->validate()
-                                    ->ifTrue(static function ($v) {
+                                    ->ifTrue(static function ($v): bool {
                                         if (null === $v) {
                                             return false;
                                         }
@@ -207,7 +207,7 @@ class WorkflowBundle extends AbstractBundle
                                     ->thenInvalid('The value must be "null" or an array of workflow events (like ["workflow.enter"]). Prefix an event with "!" to disable it (e.g. ["!workflow.announce"]).')
                                 ->end()
                                 ->validate()
-                                    ->ifTrue(static function ($v) {
+                                    ->ifTrue(static function ($v): bool {
                                         if (!\is_array($v) || !$v) {
                                             return false;
                                         }

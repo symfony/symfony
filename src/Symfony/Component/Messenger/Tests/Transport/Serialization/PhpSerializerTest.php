@@ -369,7 +369,7 @@ class PhpSerializerTest extends TestCase
         $encoded = $serializer->encode($envelope);
 
         $errors = [];
-        set_error_handler(static function ($_, $msg) use (&$errors) {
+        set_error_handler(static function ($_, $msg) use (&$errors): bool {
             $errors[] = $msg;
 
             return true;

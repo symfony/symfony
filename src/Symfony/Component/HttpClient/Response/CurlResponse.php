@@ -182,7 +182,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             return \strlen($data);
         });
 
-        $this->initializer = static function (self $response) {
+        $this->initializer = static function (self $response): bool {
             $waitFor = curl_getinfo($response->handle, \CURLINFO_PRIVATE);
 
             return 'H' === $waitFor[0];

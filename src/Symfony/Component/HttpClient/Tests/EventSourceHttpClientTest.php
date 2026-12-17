@@ -121,7 +121,7 @@ class EventSourceHttpClientTest extends TestCase
             yield $response => new ErrorChunk(0, 'timeout');
         })());
 
-        $hasCorrectHeaders = function ($options) {
+        $hasCorrectHeaders = function ($options): bool {
             $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $options['headers']);
             $this->assertSame('mybody', $options['body']);
 
@@ -156,7 +156,7 @@ class EventSourceHttpClientTest extends TestCase
             yield $response => new ErrorChunk(0, 'timeout');
         })());
 
-        $hasCorrectHeaders = function ($options) {
+        $hasCorrectHeaders = function ($options): bool {
             $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $options['headers']);
 
             return true;

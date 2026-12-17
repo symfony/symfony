@@ -39,7 +39,7 @@ class EmailChannelTest extends TestCase
             ->expects($this->once())
             ->method('dispatch')
             ->with(
-                $this->callback(static function (SendEmailMessage $message) use (&$events) {
+                $this->callback(static function (SendEmailMessage $message) use (&$events): bool {
                     $email = $events[0]->getMessage();
 
                     return $message->getMessage() instanceof Email

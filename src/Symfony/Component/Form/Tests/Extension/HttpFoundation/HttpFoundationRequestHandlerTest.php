@@ -49,7 +49,7 @@ class HttpFoundationRequestHandlerTest extends AbstractRequestHandlerTestCase
             ->createNamed('collection', CollectionType::class, ['kept', '', 'original'], [
                 'method' => 'PATCH',
                 'allow_add' => true,
-                'delete_empty' => static function ($value) use (&$checked) {
+                'delete_empty' => static function ($value) use (&$checked): bool {
                     $checked[] = $value;
 
                     return null === $value;

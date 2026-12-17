@@ -1023,7 +1023,7 @@ class ConnectionTest extends TestCase
         $delayExchange = $this->createMock(\AMQPExchange::class);
         $delayExchange->expects($this->once())
             ->method('publish')
-            ->with('{}', 'delay_messages__5000_retry', \AMQP_NOPARAM, $this->callback(function (array $attributes) {
+            ->with('{}', 'delay_messages__5000_retry', \AMQP_NOPARAM, $this->callback(function (array $attributes): bool {
                 $this->assertArrayNotHasKey('expiration', $attributes);
 
                 return true;

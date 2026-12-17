@@ -489,7 +489,7 @@ class InlineFragmentRendererTest extends TestCase
         $kernel
             ->expects($this->once())
             ->method('handle')
-            ->with($this->callback(static function (Request $request) use ($expectedRequest) {
+            ->with($this->callback(static function (Request $request) use ($expectedRequest): bool {
                 $expectedRequest->server->remove('REQUEST_TIME_FLOAT');
                 $request->server->remove('REQUEST_TIME_FLOAT');
                 $expectedRequest->server->remove('REQUEST_TIME');

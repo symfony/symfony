@@ -197,7 +197,7 @@ class SecurityExtensionTest extends TestCase
             ->expects($this->once())
             ->method('isGranted')
             ->with('ROLE', 'object', $this->isInstanceOf(AccessDecision::class))
-            ->willReturnCallback(static function ($attribute, $subject, $accessDecision) {
+            ->willReturnCallback(static function ($attribute, $subject, $accessDecision): bool {
                 $accessDecision->isGranted = true;
 
                 return true;
@@ -221,7 +221,7 @@ class SecurityExtensionTest extends TestCase
             ->expects($this->once())
             ->method('isGranted')
             ->with('ROLE', $this->isInstanceOf(FieldVote::class), $this->isInstanceOf(AccessDecision::class))
-            ->willReturnCallback(static function ($attribute, $subject, $accessDecision) {
+            ->willReturnCallback(static function ($attribute, $subject, $accessDecision): bool {
                 $accessDecision->isGranted = false;
 
                 return false;

@@ -145,7 +145,7 @@ class ExpressionVoterTest extends TestCase
         $authorizationChecker = new AuthorizationChecker($tokenStorage, $accessDecisionManager);
         $checks = [];
         $decoratedAuthorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
-        $decoratedAuthorizationChecker->method('isGranted')->willReturnCallback(static function (...$args) use (&$checks, $authorizationChecker) {
+        $decoratedAuthorizationChecker->method('isGranted')->willReturnCallback(static function (...$args) use (&$checks, $authorizationChecker): bool {
             $checks[] = $args[0];
 
             return $authorizationChecker->isGranted(...$args);

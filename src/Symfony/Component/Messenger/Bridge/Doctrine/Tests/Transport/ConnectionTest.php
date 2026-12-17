@@ -470,7 +470,7 @@ class ConnectionTest extends TestCase
         $availableAt = null;
         $driverConnection->expects($this->once())
             ->method('executeStatement')
-            ->with('INSERT', $this->callback(static function (array $parameters) use (&$availableAt) {
+            ->with('INSERT', $this->callback(static function (array $parameters) use (&$availableAt): bool {
                 $availableAt = $parameters[4];
 
                 return true;

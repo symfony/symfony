@@ -39,7 +39,7 @@ class WorkerRestarterTest extends TestCase
 
             return $item;
         });
-        $cachePool->method('save')->willReturnCallback(static function (CacheItemInterface $item) use (&$savedKeys) {
+        $cachePool->method('save')->willReturnCallback(static function (CacheItemInterface $item) use (&$savedKeys): bool {
             $savedKeys[] = $item->getKey();
 
             return !str_ends_with($item->getKey(), '.failing');
@@ -67,7 +67,7 @@ class WorkerRestarterTest extends TestCase
 
             return $item;
         });
-        $cachePool->method('save')->willReturnCallback(static function (CacheItemInterface $item) use (&$savedKeys) {
+        $cachePool->method('save')->willReturnCallback(static function (CacheItemInterface $item) use (&$savedKeys): bool {
             $savedKeys[] = $item->getKey();
 
             return true;

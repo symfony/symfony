@@ -574,8 +574,8 @@ class Parser
                         if ('#' === ($trimmedLine[0] ?? '')) {
                             continue;
                         }
-                        // If the indentation is not consistent at offset 0, it is to be considered as a ParseError
-                        if (0 === $this->offset && isset($line[0]) && ' ' === $line[0]) {
+                        // at offset 0, an indented line can continue the string, but neither start it nor be a mapping key
+                        if (0 === $this->offset && isset($line[0]) && ' ' === $line[0] && ('' === $value || str_ends_with($trimmedLine, ':'))) {
                             throw new ParseException('Unable to parse.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
                         }
 

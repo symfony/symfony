@@ -2537,6 +2537,20 @@ class ParserTest extends TestCase
         $this->assertSame("foo bar\nbaz", $this->parser->parse("foo\nbar\n\nbaz"));
     }
 
+    #[DataProvider('multiLineStringWithIndentedLinesProvider')]
+    public function testParseMultiLineStringWithIndentedLines(mixed $expected, string $yaml)
+    {
+        $this->assertSameData($expected, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    public static function multiLineStringWithIndentedLinesProvider(): iterable
+    {
+        yield 'indented line' => ['foo bar baz', "foo\n  bar\nbaz"];
+        yield 'empty line' => ["foo\nbar baz", "foo\n\n bar \n  baz"];
+        yield 'dash' => ['foo - bar', "foo\n  - bar"];
+        yield 'tagged' => [new TaggedValue('foo', 'bar baz'), "!foo bar\n  baz"];
+    }
+
     #[DataProvider('multiLineStringWithFlagsProvider')]
     public function testParseMultiLineStringWithFlags($expected, string $yaml, int $flags)
     {

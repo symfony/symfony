@@ -538,6 +538,14 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         $this->assertSame("é\r\n", (string) $string->truncate(2));
     }
 
+    public function testSpacePaddingRespectsGraphemeClustersAndNormalization()
+    {
+        $this->assertSame(" 🇫🇷\r\n  ", (string) (new UnicodeString("🇫🇷\r\n"))->padBoth(5));
+
+        $decomposed = (new UnicodeString('é'))->normalize(UnicodeString::NFD);
+        $this->assertSame('é  ', (string) $decomposed->padEnd(3));
+    }
+
     public static function provideTrim(): array
     {
         return array_merge(

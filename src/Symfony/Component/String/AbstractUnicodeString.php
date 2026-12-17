@@ -301,38 +301,17 @@ abstract class AbstractUnicodeString extends AbstractString
 
     public function padBoth(int $length, string $padStr = ' '): static
     {
-        if ('' === $padStr || !preg_match('//u', $padStr)) {
-            throw new InvalidArgumentException('Invalid UTF-8 string.');
-        }
-
-        $pad = clone $this;
-        $pad->string = $padStr;
-
-        return $this->pad($length, $pad, \STR_PAD_BOTH);
+        return $this->pad($length, $padStr, \STR_PAD_BOTH);
     }
 
     public function padEnd(int $length, string $padStr = ' '): static
     {
-        if ('' === $padStr || !preg_match('//u', $padStr)) {
-            throw new InvalidArgumentException('Invalid UTF-8 string.');
-        }
-
-        $pad = clone $this;
-        $pad->string = $padStr;
-
-        return $this->pad($length, $pad, \STR_PAD_RIGHT);
+        return $this->pad($length, $padStr, \STR_PAD_RIGHT);
     }
 
     public function padStart(int $length, string $padStr = ' '): static
     {
-        if ('' === $padStr || !preg_match('//u', $padStr)) {
-            throw new InvalidArgumentException('Invalid UTF-8 string.');
-        }
-
-        $pad = clone $this;
-        $pad->string = $padStr;
-
-        return $this->pad($length, $pad, \STR_PAD_LEFT);
+        return $this->pad($length, $padStr, \STR_PAD_LEFT);
     }
 
     /**
@@ -660,14 +639,27 @@ abstract class AbstractUnicodeString extends AbstractString
         return $class;
     }
 
-    private function pad(int $len, self $pad, int $type): static
+    private function pad(int $len, string $padStr, int $type): static
     {
+        if ('' === $padStr || !preg_match('//u', $padStr)) {
+            throw new InvalidArgumentException('Invalid UTF-8 string.');
+        }
+
         $sLen = $this->length();
 
         if ($len <= $sLen) {
             return clone $this;
         }
 
+        $pad = clone $this;
+
+        if (' ' === $padStr) {
+            $pad->string = str_pad($pad->string, \strlen($pad->string) + ($len - $sLen), $padStr, $type);
+
+            return $pad;
+        }
+
+        $pad->string = $padStr;
         $padLen = $pad->length();
         $freeLen = $len - $sLen;
         $len = $freeLen % $padLen;

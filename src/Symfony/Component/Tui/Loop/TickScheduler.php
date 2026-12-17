@@ -48,7 +48,7 @@ final class TickScheduler
         $this->intervals[$id] = [
             'callback' => $callback,
             'interval' => $intervalSeconds,
-            'next_run_at' => microtime(true) + $intervalSeconds,
+            'next_run_at' => hrtime(true) / 1e9 + $intervalSeconds,
         ];
 
         return $id;
@@ -65,7 +65,7 @@ final class TickScheduler
             return;
         }
 
-        $now ??= microtime(true);
+        $now ??= hrtime(true) / 1e9;
         $intervals = $this->intervals;
 
         foreach ($intervals as $id => $interval) {
@@ -102,7 +102,7 @@ final class TickScheduler
             return null;
         }
 
-        $now ??= microtime(true);
+        $now ??= hrtime(true) / 1e9;
         $nextAt = null;
 
         foreach ($this->intervals as $interval) {

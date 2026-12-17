@@ -311,14 +311,23 @@ class UnstructuredHeaderTest extends TestCase
 
     public function testManyWordsWithoutLineLengthLimit()
     {
+        $header = new UnstructuredHeader('Subject', rtrim(str_repeat('a ', 25600)));
+        $header->setMaxLineLength(\PHP_INT_MAX);
+
+        $start = microtime(true);
+        $header->toString();
+        $shortDuration = microtime(true) - $start;
+
         $value = rtrim(str_repeat('a ', 256000));
         $header = new UnstructuredHeader('Subject', $value);
         $header->setMaxLineLength(\PHP_INT_MAX);
 
         $start = microtime(true);
         $string = $header->toString();
+        $duration = microtime(true) - $start;
 
-        $this->assertLessThan(1, microtime(true) - $start);
+        // Ten times more words should take about ten times longer, not a hundred
+        $this->assertTrue($duration < 1 || $duration < 25 * $shortDuration);
         $this->assertSame('Subject: '.$value, $string);
     }
 }

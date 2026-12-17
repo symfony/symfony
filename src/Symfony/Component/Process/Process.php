@@ -95,6 +95,8 @@ class Process implements \IteratorAggregate
     private bool $stdioInherited = false;
     private array $options = ['suppress_errors' => true, 'bypass_shell' => true];
     private array $ignoredSignals = [];
+    /** @var list<array{'out'|'err', string}> */
+    private array $startOutput = [];
 
     private WindowsPipes|UnixPipes $processPipes;
 
@@ -430,7 +432,22 @@ class Process implements \IteratorAggregate
             return;
         }
 
-        $this->updateStatus(false);
+        // updateStatus() can already read some output: keep it for the callback of waitUntil(), which is not known yet
+        $previousCallback = $this->callback;
+        $this->callback = $startCallback = function (string $type, string $data) use ($previousCallback): bool {
+            $this->startOutput[] = [$type, $data];
+
+            return $previousCallback($type, $data);
+        };
+
+        try {
+            $this->updateStatus(false);
+        } finally {
+            // close() unsets the callback once the process is terminated
+            if ($startCallback === $this->callback) {
+                $this->callback = $previousCallback;
+            }
+        }
         $this->checkTimeout();
     }
 
@@ -482,6 +499,7 @@ class Process implements \IteratorAggregate
     {
         $this->requireProcessIsStarted(__FUNCTION__);
 
+        $this->startOutput = [];
         $this->updateStatus(false);
 
         if (null !== $callback) {
@@ -548,13 +566,18 @@ class Process implements \IteratorAggregate
         };
 
         try {
+            $startOutput = $this->startOutput;
+            $this->startOutput = [];
+            foreach ($startOutput as [$type, $data]) {
+                $ready = $callback($type, $data) || $ready;
+            }
+
             $this->updateStatus(false);
 
             if (!$this->processPipes->haveReadSupport()) {
                 $this->stop(0);
                 throw new LogicException('Pass the callback to the "Process::start" method or call enableOutput to use a callback with "Process::waitUntil".');
             }
-            $callback = $this->buildCallback($callback);
 
             while (true) {
                 $this->checkTimeout();
@@ -563,7 +586,7 @@ class Process implements \IteratorAggregate
 
                 foreach ($output as $type => $data) {
                     if (3 !== $type) {
-                        $ready = $callback(self::STDOUT === $type ? self::OUT : self::ERR, $data) || $ready;
+                        $waitUntilCallback(self::STDOUT === $type ? self::OUT : self::ERR, $data);
                     } elseif (!isset($this->fallbackStatus['signaled'])) {
                         $this->fallbackStatus['exitcode'] = (int) $data;
                     }
@@ -1598,6 +1621,7 @@ class Process implements \IteratorAggregate
         $this->stderr = fopen('php://temp/maxmemory:'.(1024 * 1024), 'w+');
         $this->process = null;
         $this->latestSignal = null;
+        $this->startOutput = [];
         $this->status = self::STATUS_READY;
         $this->incrementalOutputOffset = 0;
         $this->incrementalErrorOutputOffset = 0;

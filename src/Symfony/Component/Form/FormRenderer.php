@@ -62,7 +62,7 @@ class FormRenderer implements FormRendererInterface
             throw new LogicException(\sprintf('No block "%s" found while rendering the form.', $blockName));
         }
 
-        $viewCacheKey = $view->vars[self::CACHE_KEY_VAR];
+        $viewCacheKey = spl_object_id($view);
 
         // The variables are cached globally for a view (instead of for the
         // current suffix)
@@ -120,8 +120,7 @@ class FormRenderer implements FormRendererInterface
         }
 
         // The cache key for storing the variables and types
-        $viewCacheKey = $view->vars[self::CACHE_KEY_VAR];
-        $viewAndSuffixCacheKey = $viewCacheKey.$blockNameSuffix;
+        $viewCacheKey = spl_object_id($view);
 
         // In templates, we have to deal with two kinds of block hierarchies:
         //
@@ -150,7 +149,7 @@ class FormRenderer implements FormRendererInterface
         // widget() function again to render the block for the parent type.
         //
         // The second kind is implemented in the following blocks.
-        if (!isset($this->blockNameHierarchyMap[$viewAndSuffixCacheKey])) {
+        if (!isset($this->blockNameHierarchyMap[$blockNameSuffix][$viewCacheKey])) {
             // INITIAL CALL
             // Calculate the hierarchy of template blocks and start on
             // the bottom level of the hierarchy (= "_<id>_<section>" block)
@@ -165,8 +164,8 @@ class FormRenderer implements FormRendererInterface
             // RECURSIVE CALL
             // If a block recursively calls searchAndRenderBlock() again, resume rendering
             // using the parent type in the hierarchy.
-            $blockNameHierarchy = $this->blockNameHierarchyMap[$viewAndSuffixCacheKey];
-            $previousHierarchyLevel = $this->hierarchyLevelMap[$viewAndSuffixCacheKey];
+            $blockNameHierarchy = $this->blockNameHierarchyMap[$blockNameSuffix][$viewCacheKey];
+            $previousHierarchyLevel = $this->hierarchyLevelMap[$blockNameSuffix][$viewCacheKey];
             $hierarchyLevel = $previousHierarchyLevel - 1;
 
             $hierarchyInit = false;
@@ -229,8 +228,8 @@ class FormRenderer implements FormRendererInterface
         // We need to store these values in maps (associative arrays) because within a
         // call to widget() another call to widget() can be made, but for a different view
         // object. These nested calls should not override each other.
-        $this->blockNameHierarchyMap[$viewAndSuffixCacheKey] = $blockNameHierarchy;
-        $this->hierarchyLevelMap[$viewAndSuffixCacheKey] = $hierarchyLevel;
+        $this->blockNameHierarchyMap[$blockNameSuffix][$viewCacheKey] = $blockNameHierarchy;
+        $this->hierarchyLevelMap[$blockNameSuffix][$viewCacheKey] = $hierarchyLevel;
 
         // We also need to store the variables for the view so that we can render other
         // blocks for the same view using the same variables as in the outer block.
@@ -246,10 +245,10 @@ class FormRenderer implements FormRendererInterface
             // Clear the caches if they were filled for the first time within
             // this function call
             if ($hierarchyInit) {
-                unset($this->blockNameHierarchyMap[$viewAndSuffixCacheKey], $this->hierarchyLevelMap[$viewAndSuffixCacheKey]);
+                unset($this->blockNameHierarchyMap[$blockNameSuffix][$viewCacheKey], $this->hierarchyLevelMap[$blockNameSuffix][$viewCacheKey]);
             } else {
                 // Let the calling block resume from its own level if it renders the same block again
-                $this->hierarchyLevelMap[$viewAndSuffixCacheKey] = $previousHierarchyLevel;
+                $this->hierarchyLevelMap[$blockNameSuffix][$viewCacheKey] = $previousHierarchyLevel;
             }
 
             if ($varInit) {

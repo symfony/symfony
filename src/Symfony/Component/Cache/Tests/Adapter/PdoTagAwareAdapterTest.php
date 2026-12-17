@@ -116,6 +116,67 @@ class PdoTagAwareAdapterTest extends AbstractPdoAdapterTestCase
         }
     }
 
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testInvalidateTagsWithMissingTablesDoesNotAbortPostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items, cache_tags');
+
+        try {
+            $pool = new PdoTagAwareAdapter($pdo);
+
+            $pdo->beginTransaction();
+            $this->assertTrue($pool->invalidateTags(['tag']));
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $this->assertTrue($pool->save($pool->getItem('key')->set('value')->tag('tag')));
+            $pdo->commit();
+
+            $this->assertSame('value', $pool->getItem('key')->get());
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items, cache_tags');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testDeleteItemWithMissingTagsTableDoesNotAbortPostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items, cache_tags');
+
+        try {
+            $pool = new PdoTagAwareAdapter($pdo);
+            $this->assertTrue($pool->save($pool->getItem('key')->set('value')->tag('tag')));
+            $pdo->exec('DROP TABLE cache_tags');
+
+            $pdo->beginTransaction();
+            $pool->deleteItem('key');
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $pdo->commit();
+
+            $this->assertFalse($pool->getItem('key')->isHit());
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items, cache_tags');
+        }
+    }
+
     public function testOptionsAreNotExposedInTrace()
     {
         $previous = ini_set('zend.exception_ignore_args', '0');

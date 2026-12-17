@@ -1964,6 +1964,23 @@ class CachingHttpClientTest extends TestCase
         }
     }
 
+    public function testRedirectsFollowedWithPreConnectAreCachedSeparately()
+    {
+        $client = new CachingHttpClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => match (true) {
+            isset($options['extra']['pre_connect']) && 0 < $options['extra']['pre_connect_max_redirects'] => new MockResponse('checked', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            0 < ($options['max_redirects'] ?? 20) => new MockResponse('final', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            default => new MockResponse('moved', ['http_code' => 301, 'response_headers' => ['Location' => '/final', 'Cache-Control' => 'max-age=300']]),
+        }), $this->cacheAdapter);
+
+        $preConnect = ['max_redirects' => 0, 'extra' => ['pre_connect' => static function () {}, 'pre_connect_max_redirects' => 20]];
+
+        foreach (['stored', 'cached'] as $state) {
+            $this->assertSame('moved', $client->request('GET', 'http://example.com/moved', ['max_redirects' => 0])->getContent(false), $state);
+            $this->assertSame('final', $client->request('GET', 'http://example.com/moved')->getContent(), $state);
+            $this->assertSame('checked', $client->request('GET', 'http://example.com/moved', $preConnect)->getContent(), $state);
+        }
+    }
+
     public function testExplicitFreshnessStandaloneStatusCode304IsNotStored()
     {
         $mockClient = new MockHttpClient([

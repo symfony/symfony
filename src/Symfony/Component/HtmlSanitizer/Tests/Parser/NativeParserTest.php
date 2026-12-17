@@ -56,6 +56,13 @@ class NativeParserTest extends TestCase
         $this->assertSame('<p><b class="a"><i title="<b>x</b>">y</i></b> <a href="/"><u>z</u></a><textarea>&lt;b&gt;</textarea></p>', $node->innerHTML);
     }
 
+    public function testParseKeepsFormattingEndTagsInScripts()
+    {
+        $node = (new NativeParser())->parse('<p>a<script>"</b>" "</strong>"</script></p>');
+
+        $this->assertSame('<p>a<script>"</b>" "</strong>"</script></p>', $node->innerHTML);
+    }
+
     public function testParseIgnoresMetaCharset()
     {
         $node = (new NativeParser())->parse('<meta charset="Windows-1252"><p>§ü</p>');

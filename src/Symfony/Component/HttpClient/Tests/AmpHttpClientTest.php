@@ -25,6 +25,7 @@ use Symfony\Component\HttpClient\AmpHttpClient;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\AmpClientState;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
@@ -203,6 +204,21 @@ class AmpHttpClientTest extends HttpClientTestCase
         $body = (new MockHttpClient(new MockResponse('foo=0123456789', ['response_headers' => ['Content-Length' => '10', 'Content-Encoding' => 'gzip']])))->request('GET', 'http://example.com/')->toStream();
 
         $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => $body]);
+
+        $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['skipped '])]
+    public function testRedirect307SendsTheResourceBodyAgain(string $skipped)
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $h = fopen('php://temp', 'w+');
+        fwrite($h, $skipped.'foo=0123456789');
+        fseek($h, \strlen($skipped));
+
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/307', ['body' => $h]);
 
         $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
     }
@@ -589,6 +605,106 @@ class AmpHttpClientTest extends HttpClientTestCase
     public function testProxyDoesNotReceiveTheFragment()
     {
         $this->markTestSkipped('A real proxy server would be needed.');
+    }
+
+    public function testNoPrivateNetworkWithResolveAndRedirect()
+    {
+        // amphp follows the redirect and resolves its host itself, so DnsMock doesn't apply
+        $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '10.0.0.1/32');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "symfony.com" is blocked');
+
+        $client->request('GET', 'http://localhost:'.self::port().'/302?location=https://symfony.com/', ['resolve' => ['symfony.com' => '10.0.0.1']])->getStatusCode();
+    }
+
+    public function testNoPrivateNetworkChecksRedirectsBehindAProxy()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test needs amphp/http-client 5.');
+        }
+
+        $proxy = listen('127.0.0.1:0');
+
+        async(static function () use ($proxy) {
+            while ($socket = $proxy->accept()) {
+                async(static function () use ($socket) {
+                    // Accept the CONNECT request, then answer the requests sent through the tunnel
+                    $response = "HTTP/1.1 200 Connection established\r\n\r\n";
+                    $request = '';
+
+                    while (null !== $data = $socket->read()) {
+                        for ($request .= $data; false !== $i = strpos($request, "\r\n\r\n"); $request = substr($request, $i + 4)) {
+                            $socket->write($response);
+                            $response = "HTTP/1.1 302 Found\r\nLocation: http://10.0.0.5/\r\nContent-Length: 0\r\n\r\n";
+                        }
+                    }
+                });
+            }
+        });
+
+        $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '10.0.0.0/8');
+        $response = $client->request('GET', 'http://104.26.14.6/', ['proxy' => 'http://'.$proxy->getAddress()]);
+
+        try {
+            $response->getStatusCode();
+            $this->fail(TransportException::class.' expected.');
+        } catch (TransportException $e) {
+            $this->assertSame('Host "10.0.0.5" is blocked for "http://10.0.0.5/".', $e->getMessage());
+        } finally {
+            $proxy->close();
+        }
+    }
+
+    public function testPreConnectIsCalledForPooledConnections()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test needs amphp/http-client 5.');
+        }
+
+        $server = listen('127.0.0.1:0');
+        $port = $server->getAddress()->getPort();
+
+        async(static function () use ($server, $port) {
+            while ($socket = $server->accept()) {
+                async(static function () use ($socket, $port) {
+                    // Keep the connection open, so that the next requests reuse it
+                    $request = '';
+
+                    while (null !== $data = $socket->read()) {
+                        for ($request .= $data; false !== $i = strpos($request, "\r\n\r\n"); $request = substr($request, $i + 4)) {
+                            if (str_starts_with($request, 'GET /redirect ')) {
+                                $socket->write("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{$port}/\r\nContent-Length: 0\r\n\r\n");
+                            } else {
+                                $socket->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK");
+                            }
+                        }
+                    }
+                });
+            }
+        });
+
+        $client = $this->getHttpClient(__FUNCTION__);
+        $this->assertSame('OK', $client->request('GET', 'http://127.0.0.1:'.$port.'/')->getContent());
+
+        $calls = [];
+        $response = $client->request('GET', 'http://localhost:'.$port.'/redirect', [
+            'resolve' => ['localhost' => '127.0.0.1'],
+            'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
+                $calls[] = [$ip, $host, $port, $url];
+            }],
+        ]);
+
+        try {
+            $this->assertSame('OK', $response->getContent());
+        } finally {
+            $server->close();
+        }
+
+        $this->assertSame([
+            ['127.0.0.1', 'localhost', $port, 'http://localhost:'.$port.'/redirect'],
+            ['127.0.0.1', '127.0.0.1', $port, 'http://127.0.0.1:'.$port.'/'],
+        ], $calls);
     }
 
     private function assertAmpPendingDataIsBounded(AmpClientState $state): void

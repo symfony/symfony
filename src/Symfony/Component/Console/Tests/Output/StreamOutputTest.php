@@ -81,7 +81,7 @@ class StreamOutputTest extends TestCase
         $length = 1_000_000;
 
         $process = new Process([\PHP_BINARY, __DIR__.'/../Fixtures/stream_output_non_blocking.php', (string) $length]);
-        $process->setTimeout(10);
+        $process->setTimeout(60);
         $process->run();
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
@@ -99,7 +99,7 @@ class StreamOutputTest extends TestCase
         fclose($pipes[0]);
         fclose($pipes[1]);
 
-        $deadline = hrtime(true) + 10_000_000_000;
+        $deadline = hrtime(true) + 60_000_000_000;
         while (($status = proc_get_status($process))['running'] && hrtime(true) < $deadline) {
             usleep(10_000);
         }

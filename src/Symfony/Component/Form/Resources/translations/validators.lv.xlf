@@ -126,7 +126,7 @@
                 <source>This value is not a valid option.</source>
                 <target>Šī vērtība nav derīga izvēle.</target>
             </trans-unit>
-            <trans-unit id="127" resname="Please select a valid range.">
+            <trans-unit id="127" resname="Please choose a valid range.">
                 <source>This value is not a valid range.</source>
                 <target>Šī vērtība nav derīgs diapazons.</target>
             </trans-unit>
@@ -141,6 +141,10 @@
             <trans-unit id="130">
                 <source>The lower bound must not be greater than the upper bound.</source>
                 <target>Apakšējā robeža nedrīkst būt lielāka par augšējo robežu.</target>
+            </trans-unit>
+            <trans-unit id="131" resname="Please enter a valid ULID.">
+                <source>This value is not a valid ULID.</source>
+                <target>Šī vērtība nav derīgs ULID.</target>
             </trans-unit>
         </body>
     </file>

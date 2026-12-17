@@ -126,7 +126,7 @@
                 <source>This value is not a valid option.</source>
                 <target>ئەم بەهایە بژاردەیەکی دروست نییە.</target>
             </trans-unit>
-            <trans-unit id="127" resname="Please select a valid range.">
+            <trans-unit id="127" resname="Please choose a valid range.">
                 <source>This value is not a valid range.</source>
                 <target>ئەم بەهایە مەودایەکی دروست نییە.</target>
             </trans-unit>
@@ -141,6 +141,10 @@
             <trans-unit id="130">
                 <source>The lower bound must not be greater than the upper bound.</source>
                 <target>سنووری خوارەوە نابێت لە سنووری سەرەوە گەورەتر بێت.</target>
+            </trans-unit>
+            <trans-unit id="131" resname="Please enter a valid ULID.">
+                <source>This value is not a valid ULID.</source>
+                <target>ئەم بەهایە ناسنامەیەکی دروستی ULID نییە.</target>
             </trans-unit>
         </body>
     </file>

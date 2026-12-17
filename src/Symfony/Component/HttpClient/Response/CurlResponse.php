@@ -504,7 +504,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
 
             try {
                 $info['redirect_url'] = $resolveRedirect($ch, $location, $noContent);
-            } catch (TransportException $e) {
+            } catch (\Throwable $e) {
                 // Exceptions must be reported through the response, they cannot escape a curl callback
                 $multi->handlesActivity[$id][] = null;
                 $multi->handlesActivity[$id][] = $e;

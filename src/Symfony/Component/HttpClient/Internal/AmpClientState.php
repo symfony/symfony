@@ -16,7 +16,11 @@ use Amp\Cancellation;
 use Amp\CancelledException;
 use Amp\DeferredCancellation;
 use Amp\DeferredFuture;
+use Amp\Dns\DnsException;
+use Amp\Dns\DnsRecord;
 use Amp\Future;
+use Amp\Http\Client\Connection\Connection;
+use Amp\Http\Client\Connection\ConnectionFactory;
 use Amp\Http\Client\Connection\ConnectionLimitingPool;
 use Amp\Http\Client\Connection\DefaultConnectionFactory;
 use Amp\Http\Client\InterceptedHttpClient;
@@ -29,6 +33,7 @@ use Amp\Http\Tunnel\Https1TunnelConnector;
 use Amp\Socket\Certificate;
 use Amp\Socket\ClientTlsContext;
 use Amp\Socket\ConnectContext;
+use Amp\Socket\ConnectException;
 use Amp\Socket\DnsSocketConnector;
 use Amp\Socket\InternetAddress;
 use Amp\Socket\Socket;
@@ -92,7 +97,15 @@ final class AmpClientState extends ClientState
             $info['peer_certificate_chain'] = [];
         }
 
-        $request->addEventListener(new AmpListener($info, $options['peer_fingerprint']['pin-sha256'] ?? [], $onProgress, $handle, $options['max_connect_duration'], $canceller));
+        if ($preConnect = $options['extra']['pre_connect'] ?? null) {
+            // Through a proxy, connections are made to the proxy, also the ones that come from the pool
+            $proxyHost = $options['proxy'] ? parse_url($options['proxy']['url'], \PHP_URL_HOST) : null;
+            $preConnect = static function (string $ip, int $port, string $host) use ($preConnect, $proxyHost, &$info): void {
+                $preConnect($ip, $proxyHost ?? $host, $port, $info['url']);
+            };
+        }
+
+        $request->addEventListener(new AmpListener($info, $options['peer_fingerprint']['pin-sha256'] ?? [], $onProgress, $handle, $options['max_connect_duration'], $canceller, $preConnect));
 
         if (0 < $this->maxPendingPushes) {
             $origin = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
@@ -140,13 +153,57 @@ final class AmpClientState extends ClientState
         $options['capture_peer_cert_chain'] && $context = $context->withPeerCapturing();
         $options['crypto_method'] && $context = $context->withMinimumVersion($options['crypto_method']);
 
-        $connector = $handleConnector = new class implements SocketConnector {
+        $handleConnector = new class implements SocketConnector {
             public DnsSocketConnector $connector;
             public string $uri;
             /** @var resource|null */
             public $handle;
+            public AmpResolver $resolver;
+            public ?\Closure $preConnect = null;
 
             public function connect(SocketAddress|string $uri, ?ConnectContext $context = null, ?Cancellation $cancellation = null): Socket
+            {
+                if (!$this->preConnect) {
+                    return $this->doConnect($uri, $context, $cancellation);
+                }
+
+                $context ??= new ConnectContext();
+                $uri = (string) $uri;
+                $url = parse_url(str_contains($uri, '://') ? $uri : 'tcp://'.$uri);
+
+                if (filter_var($ip = trim($url['host'], '[]'), \FILTER_VALIDATE_IP)) {
+                    $ips = [$ip];
+                } else {
+                    try {
+                        $records = $this->resolver->resolve($url['host'], $context->getDnsTypeRestriction(), $cancellation);
+                    } catch (DnsException $e) {
+                        throw new ConnectException(\sprintf('DNS resolution for %s failed: %s', $url['host'], $e->getMessage()), 0, $e);
+                    }
+
+                    usort($records, static fn (DnsRecord $a, DnsRecord $b) => $a->getType() - $b->getType());
+                    $ips = array_map(static fn (DnsRecord $record) => $record->getValue(), $records);
+                }
+
+                $rejection = $failure = null;
+
+                // Like DnsSocketConnector, try each IP in turn, but only the ones that "pre_connect" accepts
+                foreach ($ips as $ip) {
+                    try {
+                        ($this->preConnect)($ip, $url['port'], $url['host']);
+                    } catch (\Throwable $rejection) {
+                        continue;
+                    }
+
+                    try {
+                        return $this->doConnect('tcp://'.(str_contains($ip, ':') ? '['.$ip.']' : $ip).':'.$url['port'], $context, $cancellation);
+                    } catch (ConnectException $failure) {
+                    }
+                }
+
+                throw $rejection ?? $failure;
+            }
+
+            private function doConnect(SocketAddress|string $uri, ?ConnectContext $context, ?Cancellation $cancellation): Socket
             {
                 $socket = $this->connector->connect($this->uri ?? $uri, $context, $cancellation);
                 $this->handle = $socket instanceof ResourceStream ? $socket->getResource() : false;
@@ -154,7 +211,7 @@ final class AmpClientState extends ClientState
                 return $socket;
             }
         };
-        $connector->connector = new DnsSocketConnector(new AmpResolver($this->dnsCache));
+        $handleConnector->connector = new DnsSocketConnector($handleConnector->resolver = new AmpResolver($this->dnsCache));
 
         $context = (new ConnectContext())
             ->withTcpNoDelay()
@@ -162,26 +219,56 @@ final class AmpClientState extends ClientState
 
         if ($options['bindto']) {
             if (file_exists($options['bindto'])) {
-                $connector->uri = 'unix://'.$options['bindto'];
+                $handleConnector->uri = 'unix://'.$options['bindto'];
             } else {
                 $context = $context->withBindTo($options['bindto']);
             }
         }
 
-        if ($options['proxy']) {
+        $createConnector = static function (SocketConnector $connector) use ($options, $context): SocketConnector {
+            if (!$options['proxy']) {
+                return $connector;
+            }
+
             $proxyUrl = parse_url($options['proxy']['url']);
             $proxySocket = new InternetAddress($proxyUrl['host'], $proxyUrl['port']);
             $proxyHeaders = $options['proxy']['auth'] ? ['Proxy-Authorization' => $options['proxy']['auth']] : [];
 
             if ('ssl' === $proxyUrl['scheme']) {
-                $connector = new Https1TunnelConnector($proxySocket, $context->getTlsContext(), $proxyHeaders, $connector);
-            } else {
-                $connector = new Http1TunnelConnector($proxySocket, $proxyHeaders, $connector);
+                return new Https1TunnelConnector($proxySocket, $context->getTlsContext(), $proxyHeaders, $connector);
             }
-        }
+
+            return new Http1TunnelConnector($proxySocket, $proxyHeaders, $connector);
+        };
 
         $maxHostConnections = 0 < $this->maxHostConnections ? $this->maxHostConnections : \PHP_INT_MAX;
-        $pool = new DefaultConnectionFactory($connector, $context);
+        $pool = new class($createConnector, $handleConnector, $context) implements ConnectionFactory {
+            private DefaultConnectionFactory $factory;
+
+            public function __construct(
+                private \Closure $createConnector,
+                private SocketConnector $handleConnector,
+                private ConnectContext $context,
+            ) {
+                $this->factory = new DefaultConnectionFactory($createConnector($handleConnector), $context);
+            }
+
+            public function create(Request $request, Cancellation $cancellation): Connection
+            {
+                foreach ($request->getEventListeners() as $listener) {
+                    if ($listener instanceof AmpListener && $listener->preConnect) {
+                        // Connect through a connector that checks each IP with the "pre_connect" option of the request
+                        $connector = clone $this->handleConnector;
+                        $connector->handle = &$this->handleConnector->handle;
+                        $connector->preConnect = $listener->preConnect;
+
+                        return (new DefaultConnectionFactory(($this->createConnector)($connector), $this->context))->create($request, $cancellation);
+                    }
+                }
+
+                return $this->factory->create($request, $cancellation);
+            }
+        };
         $pool = ConnectionLimitingPool::byAuthority($maxHostConnections, $pool);
 
         return $this->clients[$key] = [($this->clientConfigurator)(new PooledHttpClient($pool)), $handleConnector];

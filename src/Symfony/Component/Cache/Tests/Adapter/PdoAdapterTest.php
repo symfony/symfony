@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\PdoAdapter;
@@ -44,6 +46,74 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
         $cache->reset(true);
 
         $this->assertSame($pdo, (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache));
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testClearInsidePostgreSQLTransactionDoesNotBlockOtherConnections()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $other = new \PDO($dsn, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+            $other->exec("SET statement_timeout = '1s'");
+            $otherPool = new PdoAdapter($other);
+
+            $pdo->beginTransaction();
+            $this->assertTrue($pool->clear());
+            $this->assertTrue($otherPool->hasItem('key'));
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_mysql')]
+    #[Group('integration')]
+    public function testClearKeepsTheMySQLTransactionOpen()
+    {
+        if (!$host = getenv('MYSQL_HOST')) {
+            $this->markTestSkipped('Missing MYSQL_HOST env variable');
+        }
+
+        $user = getenv('MYSQL_USERNAME') ?: 'root';
+        $password = getenv('MYSQL_PASSWORD') ?: '';
+        $root = new \PDO('mysql:host='.$host, $user, $password);
+        $root->exec('CREATE DATABASE IF NOT EXISTS symfony_cache_test');
+        $pdo = new \PDO('mysql:host='.$host.';dbname=symfony_cache_test', $user, $password, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+
+        try {
+            $pdo->exec('CREATE TABLE orders (id INT PRIMARY KEY) ENGINE = InnoDB');
+            $pool = new PdoAdapter($pdo);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $pdo->beginTransaction();
+            $pdo->exec('INSERT INTO orders VALUES (1)');
+            $this->assertTrue($pool->clear());
+            $this->assertFalse($pool->hasItem('key'));
+            $this->assertTrue($pdo->inTransaction());
+            $pdo->rollBack();
+
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn());
+            $this->assertTrue($pool->hasItem('key'));
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $root->exec('DROP DATABASE IF EXISTS symfony_cache_test');
+        }
     }
 
     #[RequiresPhpExtension('pdo_pgsql')]
@@ -129,6 +199,119 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
             $pdo->beginTransaction();
             $pdo->exec("SET LOCAL lock_timeout = '100ms'");
             $this->assertFalse($pool->save($pool->getItem('key')->set('value')));
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $pdo->commit();
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ($other->inTransaction()) {
+                $other->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    #[DataProvider('provideOperationsOnMissingTable')]
+    public function testMissingTableDoesNotAbortPostgreSQLTransaction(\Closure $operation)
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new PdoAdapter($pdo);
+
+            $pdo->beginTransaction();
+            $operation($pool);
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $this->assertTrue($pool->save($pool->getItem('key')->set('value')));
+            $pdo->commit();
+
+            $this->assertSame('value', $pool->getItem('key')->get());
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    public static function provideOperationsOnMissingTable(): iterable
+    {
+        yield 'getItem' => [static fn (PdoAdapter $pool) => $pool->getItem('key')];
+        yield 'getItems' => [static fn (PdoAdapter $pool) => iterator_to_array($pool->getItems(['key1', 'key2']))];
+        yield 'hasItem' => [static fn (PdoAdapter $pool) => $pool->hasItem('key')];
+        yield 'deleteItem' => [static fn (PdoAdapter $pool) => $pool->deleteItem('key')];
+        yield 'clear' => [static fn (PdoAdapter $pool) => $pool->clear()];
+        yield 'clear prefix' => [static fn (PdoAdapter $pool) => $pool->clear('prefix')];
+        yield 'prune' => [static fn (PdoAdapter $pool) => $pool->prune()];
+    }
+
+    #[RequiresPhp('>=8.5.0')]
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testGetItemsWithLazyFetchingInsidePostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->setAttribute(\PDO::ATTR_PREFETCH, 0);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $pool->save($pool->getItem('foo')->set('foo'));
+            $pool->save($pool->getItem('bar')->set('bar'));
+
+            $pdo->beginTransaction();
+            $values = array_map(static fn ($item) => $item->get(), iterator_to_array($pool->getItems(['foo', 'bar'])));
+            $pdo->commit();
+
+            $this->assertSame(['foo' => 'foo', 'bar' => 'bar'], $values);
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testFailedDeleteOfExpiredItemDoesNotAbortPostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $other = new \PDO($dsn);
+        $other->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $pool->createTable();
+            $pdo->exec("INSERT INTO cache_items (item_id, item_data, item_lifetime, item_time) VALUES ('key', 'value', 1, 0)");
+
+            $other->beginTransaction();
+            $other->exec("UPDATE cache_items SET item_time = 0 WHERE item_id = 'key'");
+
+            $pdo->beginTransaction();
+            $pdo->exec("SET LOCAL lock_timeout = '100ms'");
+            $this->assertFalse($pool->getItem('key')->isHit());
             $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
             $pdo->commit();
         } finally {

@@ -134,11 +134,8 @@ class ArrayChoiceList implements ChoiceListInterface
 
         // Otherwise compare choices by identity
         foreach ($choices as $i => $givenChoice) {
-            foreach ($this->choices as $value => $choice) {
-                if ($choice === $givenChoice) {
-                    $values[$i] = (string) $value;
-                    break;
-                }
+            if (false !== $value = array_search($givenChoice, $this->choices, true)) {
+                $values[$i] = (string) $value;
             }
         }
 

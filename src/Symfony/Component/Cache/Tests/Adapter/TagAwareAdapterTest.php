@@ -13,6 +13,7 @@ namespace Symfony\Component\Cache\Tests\Adapter;
 
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Cache\InvalidArgumentException;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
@@ -210,6 +211,27 @@ class TagAwareAdapterTest extends AdapterTestCase
     private function getNonPruneableMock(): AdapterInterface
     {
         return $this->createMock(AdapterInterface::class);
+    }
+
+    public function testKeysCannotOverwriteTagVersions()
+    {
+        $pool = new TagAwareAdapter($inner = new ArrayAdapter(), null, 0);
+        $pool->save($pool->getItem('foo')->set('Foo')->tag('bar'));
+        $version = $inner->getItem('bar'.TagAwareAdapter::TAGS_PREFIX)->get();
+
+        try {
+            $pool->save($pool->getItem('bar'.TagAwareAdapter::TAGS_PREFIX)->set('other'));
+        } catch (InvalidArgumentException $e) {
+        }
+        $this->assertTrue($pool->getItem('foo')->isHit());
+
+        $pool->invalidateTags(['bar']);
+
+        try {
+            $pool->save($pool->getItem('bar'.TagAwareAdapter::TAGS_PREFIX)->set($version));
+        } catch (InvalidArgumentException $e) {
+        }
+        $this->assertFalse($pool->getItem('foo')->isHit());
     }
 
     /**

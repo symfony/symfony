@@ -16,6 +16,7 @@ use Psr\Cache\InvalidArgumentException;
 use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\Cache\CacheItem;
+use Symfony\Component\Cache\Exception\InvalidArgumentException as CacheInvalidArgumentException;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Cache\ResettableInterface;
 use Symfony\Component\Cache\Traits\ContractsTrait;
@@ -133,6 +134,8 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
      */
     public function hasItem($key)
     {
+        self::validateItemKey($key);
+
         if (\is_string($key) && isset($this->deferred[$key])) {
             $this->commit();
         }
@@ -181,6 +184,8 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
         $commit = false;
 
         foreach ($keys as $key) {
+            self::validateItemKey($key);
+
             if ('' !== $key && \is_string($key)) {
                 $commit = $commit || isset($this->deferred[$key]);
                 $key = static::TAGS_PREFIX.$key;
@@ -245,6 +250,8 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
     public function deleteItems(array $keys)
     {
         foreach ($keys as $key) {
+            self::validateItemKey($key);
+
             if ('' !== $key && \is_string($key)) {
                 $keys[] = static::TAGS_PREFIX.$key;
             }
@@ -263,6 +270,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
         if (!$item instanceof CacheItem) {
             return false;
         }
+        self::validateItemKey($item->getKey());
         $this->deferred[$item->getKey()] = $item;
 
         return $this->commit();
@@ -278,6 +286,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
         if (!$item instanceof CacheItem) {
             return false;
         }
+        self::validateItemKey($item->getKey());
         $this->deferred[$item->getKey()] = $item;
 
         return true;
@@ -332,6 +341,13 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
     public function __destruct()
     {
         $this->commit();
+    }
+
+    private static function validateItemKey($key): void
+    {
+        if (\is_string($key) && (($key[0] ?? null) === static::TAGS_PREFIX[0] && str_starts_with($key, static::TAGS_PREFIX) || ($key[-1] ?? null) === static::TAGS_PREFIX[-1] && str_ends_with($key, static::TAGS_PREFIX))) {
+            throw new CacheInvalidArgumentException(sprintf('Cache key "%s" is reserved to store tags.', $key));
+        }
     }
 
     private function generateItems(iterable $items, array $tagKeys): \Generator

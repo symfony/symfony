@@ -32,7 +32,9 @@ use Symfony\Contracts\Cache\TagAwareCacheInterface;
  */
 abstract class AbstractTagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterface, LoggerAwareInterface, ResettableInterface
 {
-    use AbstractAdapterTrait;
+    use AbstractAdapterTrait {
+        getId as private doGetId;
+    }
     use ContractsTrait;
 
     private const TAGS_PREFIX = "\0tags\0";
@@ -172,7 +174,13 @@ abstract class AbstractTagAwareAdapter implements TagAwareAdapterInterface, TagA
     public function commit(): bool
     {
         $ok = true;
-        $byLifetime = (self::$mergeByLifetime)($this->deferred, $expiredIds, \Closure::fromCallable([$this, 'getId']), self::TAGS_PREFIX, $this->defaultLifetime);
+        foreach ($this->deferred as $key => $item) {
+            if (($key[0] ?? null) === self::TAGS_PREFIX[0] && str_starts_with($key, self::TAGS_PREFIX)) {
+                unset($this->deferred[$key]);
+                $ok = false;
+            }
+        }
+        $byLifetime = (self::$mergeByLifetime)($this->deferred, $expiredIds, \Closure::fromCallable([$this, 'doGetId']), self::TAGS_PREFIX, $this->defaultLifetime);
         $retry = $this->deferred = [];
 
         if ($expiredIds) {
@@ -251,7 +259,7 @@ abstract class AbstractTagAwareAdapter implements TagAwareAdapterInterface, TagA
         try {
             foreach ($this->doDeleteYieldTags(array_values($ids)) as $id => $tags) {
                 foreach ($tags as $tag) {
-                    $tagData[$this->getId(self::TAGS_PREFIX.$tag)][] = $id;
+                    $tagData[$this->doGetId(self::TAGS_PREFIX.$tag)][] = $id;
                 }
             }
         } catch (\Exception $e) {
@@ -293,7 +301,7 @@ abstract class AbstractTagAwareAdapter implements TagAwareAdapterInterface, TagA
 
         $tagIds = [];
         foreach (array_unique($tags) as $tag) {
-            $tagIds[] = $this->getId(self::TAGS_PREFIX.$tag);
+            $tagIds[] = $this->doGetId(self::TAGS_PREFIX.$tag);
         }
 
         try {
@@ -305,6 +313,18 @@ abstract class AbstractTagAwareAdapter implements TagAwareAdapterInterface, TagA
         }
 
         return false;
+    }
+
+    /**
+     * @internal
+     */
+    protected function getId($key)
+    {
+        if (\is_string($key) && ($key[0] ?? null) === self::TAGS_PREFIX[0] && str_starts_with($key, self::TAGS_PREFIX)) {
+            throw new InvalidArgumentException(sprintf('Cache key "%s" is reserved to store tags.', $key));
+        }
+
+        return $this->doGetId($key);
     }
 
     /**

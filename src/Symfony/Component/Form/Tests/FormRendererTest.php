@@ -79,6 +79,40 @@ class FormRendererTest extends TestCase
         $this->assertSame('[form_label][form_label]', $renderer->searchAndRenderBlock($view, 'label'));
     }
 
+    public function testViewSharingACacheKeyCanBeRenderedFromTheBlockOfAnotherOne()
+    {
+        $engine = new class extends AbstractRendererEngine {
+            public FormRenderer $renderer;
+            public ?FormView $sibling = null;
+
+            public function renderBlock(FormView $view, mixed $resource, string $blockName, array $variables = []): string
+            {
+                if ($sibling = $this->sibling) {
+                    $this->sibling = null;
+
+                    return $this->renderer->searchAndRenderBlock($sibling, 'label').$this->renderer->searchAndRenderBlock($sibling, 'widget').$this->renderer->renderBlock($sibling, 'form_rows');
+                }
+
+                return '['.$blockName.' '.$variables['value'].']';
+            }
+
+            protected function loadResourceForBlockName(string $cacheKey, FormView $view, string $blockName): bool
+            {
+                $this->resources[$cacheKey][$blockName] = true;
+
+                return true;
+            }
+        };
+        $engine->renderer = $renderer = new FormRenderer($engine);
+        $expected = '[_profile_email_label bob@example.com][_profile_email_widget bob@example.com][form_rows bob@example.com]';
+
+        $engine->sibling = $this->createFieldView('bob@example.com');
+        $this->assertSame($expected, $renderer->searchAndRenderBlock($this->createFieldView('alice@example.com'), 'widget'));
+
+        $engine->sibling = $this->createFieldView('bob@example.com');
+        $this->assertSame($expected, $renderer->renderBlock($this->createFieldView('alice@example.com'), 'form_rows'));
+    }
+
     public function testRenderARenderedField()
     {
         $this->expectException(BadMethodCallException::class);

@@ -649,9 +649,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     public function truncate(int $length, string $ellipsis = '', bool|TruncateMode $cut = TruncateMode::Char): static
     {
-        $stringLength = $this->length();
-
-        if ($stringLength <= $length) {
+        if (\strlen($this->string) <= $length || $this->length() <= $length) {
             return clone $this;
         }
 

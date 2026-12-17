@@ -527,6 +527,17 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         );
     }
 
+    public function testTruncateRespectsGraphemeBoundariesAndReturnsACopy()
+    {
+        $string = new UnicodeString("é\r\nZ");
+
+        $copy = $string->truncate(5, '…');
+        $this->assertNotSame($string, $copy);
+        $this->assertSame("é\r\nZ", (string) $copy);
+        $this->assertSame("é\r\nZ", (string) $string->truncate(3, '…'));
+        $this->assertSame("é\r\n", (string) $string->truncate(2));
+    }
+
     public static function provideTrim(): array
     {
         return array_merge(

@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target>Ֆայլը չի պարունակում աուդիո հոսք։</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">Այս արժեքը վավեր YAML չէ։</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

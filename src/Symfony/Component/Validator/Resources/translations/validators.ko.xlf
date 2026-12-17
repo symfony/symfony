@@ -646,6 +646,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target>파일에 오디오 스트림이 없습니다.</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">이 값은 유효한 YAML이 아닙니다.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

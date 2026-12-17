@@ -655,6 +655,10 @@
                 <source>The file does not contain any audio stream.</source>
                 <target>Skedari nuk përmban asnjë rrymë audio.</target>
             </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target state="needs-review-translation">Kjo vlerë nuk është YAML i vlefshëm.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

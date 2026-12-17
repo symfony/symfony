@@ -162,6 +162,17 @@ class OutputFormatterTest extends TestCase
         $this->assertEquals("\033[34;47msome \033[39;49m\033[34;47mcustom\033[39;49m\033[34;47m msg\033[39;49m", $formatter->format('<test>some <b>custom</b> msg</test>'));
     }
 
+    public function testInlineForegroundPreservesStylePrecedenceAndOptions()
+    {
+        $formatter = new OutputFormatter(true);
+
+        $this->assertSame("\e[32mOK\e[39m", $formatter->format('<FG=Green>OK</>'));
+        $this->assertSame("\e[32;1;4mOK\e[39;22;24m", $formatter->format('<fg=green;options=bold,underscore>OK</>'));
+
+        $formatter->setStyle('fg=green', new OutputFormatterStyle('blue'));
+        $this->assertSame("\e[34mOK\e[39m", $formatter->format('<FG=Green>OK</>'));
+    }
+
     public function testRedefineStyle()
     {
         $formatter = new OutputFormatter(true);

@@ -128,6 +128,7 @@ class OutputFormatterStyleTest extends TestCase
         $style = new OutputFormatterStyle();
 
         try {
+            $this->assertSame('plain', $style->apply('plain'));
             $style->setHref('idea://open/?file=/path/SomeFile.php&line=12');
             $this->assertSame("\e]8;;idea://open/?file=/path/SomeFile.php&line=12\e\\some URL\e]8;;\e\\", $style->apply('some URL'));
         } finally {

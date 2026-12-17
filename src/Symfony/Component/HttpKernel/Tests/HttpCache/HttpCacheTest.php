@@ -1411,7 +1411,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationDoesNotRefreshTheCachedEntryWithTheEtagsOfTheClient()
     {
         $version = 1;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version): void {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response) use (&$version): void {
             $response->headers->set('Cache-Control', 'public');
             $response->setEtag('v'.$version);
             if (!$response->isNotModified($request)) {
@@ -1438,7 +1438,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationDoesNotRefreshTheCachedEntryWithTheLastModifiedDateOfTheClient()
     {
         $lastModified = null;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$lastModified): void {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response) use (&$lastModified): void {
             if (!$lastModified) {
                 $response->headers->set('Cache-Control', 'public, s-maxage=60, no-cache');
                 $response->setStatusCode(404);
@@ -1642,7 +1642,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testInvalidatesLocationOfRequestWithHeadersOnlyInTheHeaderBag()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response): void {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response): void {
             if ('POST' === $request->getMethod()) {
                 $response->setStatusCode(303);
                 $response->headers->set('Location', '/');
@@ -1695,7 +1695,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testQueryWithMorePairsThanMaxInputVarsIsNotStoredForAnotherQuery()
     {
-        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=300'], '', function (Request $request, Response $response): void {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=300'], '', static function (Request $request, Response $response): void {
             $response->setContent('lang='.$request->query->get('lang'));
         });
 
@@ -1752,7 +1752,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testDoesNotServeResponsesThatVaryOnEverythingFromTheCache()
     {
-        $this->setNextResponse(200, [], '', function ($request, $response): void {
+        $this->setNextResponse(200, [], '', static function ($request, $response): void {
             $response->setSharedMaxAge(10);
             $response->setVary('*');
             $response->setContent($request->getClientIp());
@@ -2441,7 +2441,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testEsiFragmentVaryingOnCookieIsNotSharedWhenHeadersAreOnlyInTheHeaderBag()
     {
-        $this->setNextResponse(200, [], '', function ($request, $response): void {
+        $this->setNextResponse(200, [], '', static function ($request, $response): void {
             if ('/greeting' !== $request->getPathInfo()) {
                 $response->setContent('<esi:include src="/greeting" />');
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
@@ -2465,7 +2465,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationOfEsiFragmentsDoesNotRefreshThemWithTheEtagsOfTheClient()
     {
         $version = 1;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version): void {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response) use (&$version): void {
             if ('/' === $request->getPathInfo()) {
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
                 $response->setContent('main <esi:include src="/foo" />');
@@ -2493,7 +2493,7 @@ class HttpCacheTest extends HttpCacheTestCase
     #[DataProvider('provideConditionalHeaders')]
     public function testEsiFragmentsAreNotCheckedAgainstTheConditionalHeadersOfTheClient(array $server)
     {
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response): void {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response): void {
             if ('/' === $request->getPathInfo()) {
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
                 $response->setContent('main <esi:include src="/foo" />');

@@ -803,7 +803,7 @@ abstract class AbstractRequestHandlerTestCase extends TestCase
         $this->serverParams->postMaxSize = '1K';
 
         $form = $this->factory->createNamedBuilder('name', FormType::class, null, ['post_max_size_message' => 'Max {{ max }}!'])
-            ->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event): void {
+            ->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
                 $event->getForm()->addError(new FormError('Invalid CSRF token.'));
             })
             ->getForm();

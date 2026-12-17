@@ -1050,7 +1050,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->firstName = '';
 
         $this->metadata->addPropertyConstraint('firstName', new NotBlank());
-        $this->metadata->addConstraint(new Callback(function ($object, ExecutionContextInterface $context): void {
+        $this->metadata->addConstraint(new Callback(static function ($object, ExecutionContextInterface $context): void {
             $context->getValidator()->inContext($context)->validatePropertyValue($object, 'firstName', 'Bernhard');
         }));
 
@@ -1488,10 +1488,10 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
 
         $entityCallbackCalls = 0;
-        $entityCallback = function () use (&$entityCallbackCalls): void {
+        $entityCallback = static function () use (&$entityCallbackCalls): void {
             ++$entityCallbackCalls;
         };
-        $referenceCallback = function ($value, ExecutionContextInterface $context): void {
+        $referenceCallback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 1');
         };
 
@@ -1524,7 +1524,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference->value = new CascadedChild();
 
-        $callback = function ($value, ExecutionContextInterface $context): void {
+        $callback = static function ($value, ExecutionContextInterface $context): void {
             $context->addViolation('Violation in Group 1');
         };
 

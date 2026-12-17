@@ -104,7 +104,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testRedirectToAnotherOriginDropsDefaultCredentials()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
 
             return match (\count($requests) % 3) {
@@ -141,7 +141,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testDecoratedClientAppliesItsDefaultOptions()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['cafile'] ?? null, $options['proxy'] ?? null, $options['timeout'], $options['max_redirects'], $options['normalized_headers']['accept']];
 
             return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']) : new MockResponse('OK');
@@ -182,7 +182,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testDecoratedClientAppliesItsDefaultMaxRedirects()
     {
         $requests = 0;
-        $mockClient = new MockHttpClient(function () use (&$requests) {
+        $mockClient = new MockHttpClient(static function () use (&$requests) {
             ++$requests;
 
             return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
@@ -231,7 +231,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
 
             return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://other.example.com/']) : new MockResponse('OK');
@@ -260,7 +260,7 @@ class DnsResolvingHttpClientTest extends TestCase
     public function testRedirectTargetsAreNotExpandedAsUriTemplates()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url) use (&$requests) {
             $requests[] = $url;
 
             return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://other.example.com/{secret}']) : new MockResponse('OK');

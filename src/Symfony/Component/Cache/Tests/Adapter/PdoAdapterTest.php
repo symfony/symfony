@@ -149,6 +149,75 @@ class PdoAdapterTest extends AdapterTestCase
         }
     }
 
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testSaveCreatesTheTableInsidePostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $item = $pool->getItem('key');
+
+            $pdo->beginTransaction();
+            $this->assertTrue($pool->save($item->set('value')));
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $pdo->commit();
+
+            $this->assertSame('value', $pool->getItem('key')->get());
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testFailedSaveDoesNotAbortPostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $other = new \PDO($dsn);
+        $other->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $pool->createTable();
+            $otherPool = new PdoAdapter($other);
+
+            $other->beginTransaction();
+            $this->assertTrue($otherPool->save($otherPool->getItem('key')->set('other')));
+
+            $pdo->beginTransaction();
+            $pdo->exec("SET LOCAL lock_timeout = '100ms'");
+            $this->assertFalse($pool->save($pool->getItem('key')->set('value')));
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $pdo->commit();
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ($other->inTransaction()) {
+                $other->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
     public function testLifetimeIsNotAddedToTimeOnPostgreSQL()
     {
         $pdo = new class('sqlite::memory:') extends \PDO {

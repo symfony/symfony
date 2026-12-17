@@ -344,12 +344,12 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
                 $data = $dataStream;
             }
             try {
-                $stmt->execute();
+                $this->executeInSavepoint($stmt);
             } catch (\PDOException $e) {
                 if ($this->isTableMissing($e) && (!$conn->inTransaction() || \in_array($driver, ['pgsql', 'sqlite', 'sqlsrv'], true))) {
                     $this->createTable();
                 }
-                $stmt->execute();
+                $this->executeInSavepoint($stmt);
             }
             if (null === $driver && !$stmt->rowCount()) {
                 try {
@@ -424,5 +424,31 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
             'mysql' => 1146 === $code,
             default => false,
         };
+    }
+
+    /**
+     * Runs the statement in a savepoint when a transaction is active, since a failed statement aborts the whole transaction on PostgreSQL.
+     */
+    private function executeInSavepoint(\PDOStatement $stmt): void
+    {
+        $conn = $this->getConnection();
+
+        if ('pgsql' !== $this->getDriver() || !$conn->inTransaction()) {
+            $stmt->execute();
+
+            return;
+        }
+
+        $conn->exec('SAVEPOINT cache_save');
+
+        try {
+            $stmt->execute();
+        } catch (\PDOException $e) {
+            $conn->exec('ROLLBACK TO SAVEPOINT cache_save');
+
+            throw $e;
+        }
+
+        $conn->exec('RELEASE SAVEPOINT cache_save');
     }
 }

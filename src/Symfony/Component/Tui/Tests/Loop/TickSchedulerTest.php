@@ -29,7 +29,7 @@ class TickSchedulerTest extends TestCase
     {
         $scheduler = new TickScheduler();
         $calls = 0;
-        $start = microtime(true);
+        $start = hrtime(true) / 1e9;
 
         $scheduler->schedule(static function () use (&$calls): void {
             ++$calls;
@@ -57,7 +57,7 @@ class TickSchedulerTest extends TestCase
     {
         $scheduler = new TickScheduler();
         $calls = 0;
-        $start = microtime(true);
+        $start = hrtime(true) / 1e9;
 
         $scheduler->schedule(static function () use (&$calls): void {
             ++$calls;
@@ -79,7 +79,7 @@ class TickSchedulerTest extends TestCase
     {
         $scheduler = new TickScheduler();
         $calls = 0;
-        $start = microtime(true);
+        $start = hrtime(true) / 1e9;
 
         $scheduler->schedule(static function () use (&$calls): void {
             ++$calls;
@@ -103,7 +103,7 @@ class TickSchedulerTest extends TestCase
     {
         $scheduler = new TickScheduler();
         $calls = 0;
-        $start = microtime(true);
+        $start = hrtime(true) / 1e9;
 
         $id = $scheduler->schedule(static function () use (&$calls): void {
             ++$calls;
@@ -125,7 +125,7 @@ class TickSchedulerTest extends TestCase
     public function testGetNextDelayReturnsSmallestDelay()
     {
         $scheduler = new TickScheduler();
-        $start = microtime(true);
+        $start = hrtime(true) / 1e9;
 
         $scheduler->schedule(static function (): void {}, 0.5);
         $scheduler->schedule(static function (): void {}, 1.0);
@@ -135,5 +135,17 @@ class TickSchedulerTest extends TestCase
         $this->assertNotNull($delay);
         $this->assertGreaterThanOrEqual(0.001, $delay);
         $this->assertLessThan(0.5, $delay);
+    }
+
+    public function testIntervalsAreTimedOnTheMonotonicClock()
+    {
+        $scheduler = new TickScheduler();
+        $scheduler->schedule(static function (): void {}, 0.5);
+
+        $delay = $scheduler->getNextDelay(hrtime(true) / 1e9);
+
+        $this->assertNotNull($delay);
+        $this->assertGreaterThan(0.25, $delay);
+        $this->assertLessThanOrEqual(0.5, $delay);
     }
 }

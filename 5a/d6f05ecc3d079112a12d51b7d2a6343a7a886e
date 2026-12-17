@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by clfer at 2026-12-16T12:00:28Z
+
+The Fabbot failure is a false positive. Fabbot checks the whole content of the changed files, and the line it reports, in `DatePoint::createFromTimestamp()`, is not changed by this PR.
+Its message copies the native one of `DateTimeImmutable::createFromTimestamp()`, which has no quotes around the values, so I left it as is.
+Same case as in https://github.com/symfony/symfony/pull/69457#issuecomment-7732512280 ([failed job](https://github.com/symfony/symfony/actions/runs/49524054465)).

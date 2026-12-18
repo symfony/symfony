@@ -391,6 +391,9 @@ final class EnglishInflector implements InflectorInterface
         // news (news)
         ['swen', 4, true, true, 'news'],
 
+        // biases (bias), gases (gas), lenses (lens)
+        ['s', 1, true, true, 'ses'],
+
         // feet (foot)
         ['toof', 4, true, true, 'feet'],
 

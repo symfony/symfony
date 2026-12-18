@@ -422,7 +422,7 @@ abstract class AbstractBrowser
             $this->redirect = null;
         }
 
-        if ($this->followRedirects && $this->redirect) {
+        if ($this->followRedirects && '' !== ($this->redirect ?? '')) {
             $this->redirects[serialize($this->history->current())] = true;
 
             return $this->crawler = $this->followRedirect();
@@ -716,17 +716,15 @@ abstract class AbstractBrowser
             return parse_url($currentUri, \PHP_URL_SCHEME).':'.$uri;
         }
 
-        // anchor or query string parameters?
-        if (!$uri || '#' === $uri[0] || '?' === $uri[0]) {
-            return preg_replace('/[#?].*?$/', '', $currentUri).$uri;
+        // a path made of slashes only
+        if (str_starts_with($uri, '//')) {
+            return preg_replace('{^(.*?//[^/?#]+)[/?#].*$}', '$1', $currentUri).$uri;
         }
 
-        if ('/' !== $uri[0]) {
-            // Keep a colon in the first path segment from being interpreted as a scheme.
-            return UriResolver::resolve('./'.$uri, $currentUri);
-        }
+        // Escape colons so that UriResolver doesn't read them as a scheme or a port.
+        $escape = ['%' => '%25', ':' => '%3A'];
 
-        return preg_replace('{^(.*?//[^/?#]+)[/?#].*$}', '$1', $currentUri).$uri;
+        return strtr(UriResolver::resolve(strtr($uri, $escape), strtr($currentUri, $escape)), array_flip($escape));
     }
 
     /**

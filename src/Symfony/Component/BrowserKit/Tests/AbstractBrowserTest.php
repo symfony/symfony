@@ -178,8 +178,8 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame('www.example.com:8080', $headers['HTTP_HOST'], '->request() sets the HTTP_HOST header with port');
     }
 
-    #[DataProvider('provideRelativeUriWithDotSegments')]
-    public function testRequestURIConversionRemovesDotSegments(string $uri, string $expected)
+    #[DataProvider('provideRelativeUris')]
+    public function testRequestURIConversionResolvesRelativeUris(string $uri, string $expected)
     {
         $client = $this->getBrowser();
         $client->request('GET', 'http://www.example.com/foo/bar/baz?a=1#b');
@@ -188,8 +188,8 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame($expected, $client->getRequest()->getUri());
     }
 
-    #[DataProvider('provideRelativeUriWithDotSegments')]
-    public function testFollowRedirectRemovesDotSegments(string $uri, string $expected)
+    #[DataProvider('provideRelativeUris')]
+    public function testFollowRedirectResolvesRelativeUris(string $uri, string $expected)
     {
         $client = $this->getBrowser();
         $client->followRedirects(true);
@@ -199,7 +199,7 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame($expected, $client->getRequest()->getUri());
     }
 
-    public static function provideRelativeUriWithDotSegments(): iterable
+    public static function provideRelativeUris(): iterable
     {
         yield ['file:name', 'http://www.example.com/foo/bar/file:name'];
         yield ['../qux', 'http://www.example.com/foo/qux'];
@@ -213,6 +213,15 @@ class AbstractBrowserTest extends TestCase
         yield ['qux/..?c=2', 'http://www.example.com/foo/bar/?c=2'];
         yield ['qux.', 'http://www.example.com/foo/bar/qux.'];
         yield ['qux?c=/../d#/./e', 'http://www.example.com/foo/bar/qux?c=/../d#/./e'];
+        yield ['0', 'http://www.example.com/foo/bar/0'];
+        yield ['#c', 'http://www.example.com/foo/bar/baz?a=1#c'];
+        yield ['/qux/../quux', 'http://www.example.com/quux'];
+        yield ['/../qux/./', 'http://www.example.com/qux/'];
+        yield ['//', 'http://www.example.com//'];
+        yield ['/foo/bar:123/baz', 'http://www.example.com/foo/bar:123/baz'];
+        yield ['/foo:65536/x', 'http://www.example.com/foo:65536/x'];
+        yield ['qux/quux:65536/corge', 'http://www.example.com/foo/bar/qux/quux:65536/corge'];
+        yield ['qux%3Aquux:corge', 'http://www.example.com/foo/bar/qux%3Aquux:corge'];
     }
 
     public function testRequestURIConversion()
@@ -240,6 +249,11 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame('http://www.example.com/foo#foo', $client->getRequest()->getUri(), '->request() uses the previous request for #');
 
         $client = $this->getBrowser();
+        $client->request('GET', 'http://www.example.com/foo?bar=baz#qux');
+        $client->request('GET', '');
+        $this->assertSame('http://www.example.com/foo?bar=baz', $client->getRequest()->getUri(), '->request() uses the previous request without its fragment for an empty URI');
+
+        $client = $this->getBrowser();
         $client->request('GET', 'http://www.example.com/foo/');
         $client->request('GET', 'bar');
         $this->assertSame('http://www.example.com/foo/bar', $client->getRequest()->getUri(), '->request() uses the previous request for relative URLs');
@@ -248,6 +262,11 @@ class AbstractBrowserTest extends TestCase
         $client->request('GET', 'http://www.example.com/foo/foobar');
         $client->request('GET', 'bar');
         $this->assertSame('http://www.example.com/foo/bar', $client->getRequest()->getUri(), '->request() uses the previous request for relative URLs');
+
+        $client = $this->getBrowser();
+        $client->request('GET', 'http://www.example.com/foo/bar:123/baz');
+        $client->request('GET', 'qux');
+        $this->assertSame('http://www.example.com/foo/bar:123/qux', $client->getRequest()->getUri(), '->request() uses the previous request for relative URLs');
 
         $client = $this->getBrowser();
         $client->request('GET', 'http://www.example.com/foo/');

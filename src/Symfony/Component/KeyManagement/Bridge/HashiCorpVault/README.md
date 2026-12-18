@@ -107,16 +107,36 @@ AAD support
 
 The bridge passes the AAD as Vault's
 [`associated_data`](https://developer.hashicorp.com/vault/api-docs/secret/transit#associated_data)
-parameter, which requires Vault 1.13 or later and an AEAD key type. On other
-key types, like RSA keys, the bridge throws an `UnsupportedOperationException`.
-Older versions of Vault ignore the parameter. Vault 1.11 and 1.12 report it in
-a warning, and the bridge then throws an `UnsupportedOperationException`.
+parameter, which requires Vault 1.13 or later and an AEAD key type
+(`aes128-gcm96`, `aes256-gcm96`, `chacha20-poly1305` or a managed key). On
+other key types, like RSA keys, Vault refuses the request and the bridge throws
+an `UnsupportedOperationException`.
 
-**On Vault 1.10 and older, the AAD is not enforced**: Vault ignores
-`associated_data` without any warning, so the bridge cannot detect it and the
-AAD is not bound to the ciphertext. A ciphertext then decrypts whatever AAD is
-passed. These versions are end of life; upgrade to Vault 1.13 or later before
+How a nonempty AAD is handled depends on the Vault version:
+
+| Vault          | `associated_data`                | Bridge behavior                        |
+|----------------|----------------------------------|----------------------------------------|
+| 1.13 and later | bound to the ciphertext          | AAD enforced                           |
+| 1.11 and 1.12  | ignored, reported in a warning   | throws `UnsupportedOperationException` |
+| 1.10 and older | ignored, **without any warning** | **AAD silently not enforced**          |
+
+**On Vault 1.10 and older, the AAD is not enforced and the bridge cannot detect
+it.** Encryption succeeds, the ciphertext is not bound to the AAD, and it
+decrypts whatever AAD is passed, including none. This contradicts
+`EncrypterInterface`, which requires refusing an AAD that cannot be enforced.
+Before Symfony 8.3, the bridge refused a nonempty AAD on keys not created with
+`derived=true`, so upgrading Symfony without upgrading Vault turns that error
+into a silent loss of the AAD binding.
+
+The bridge does not check the version itself: that would take one more request
+to Vault, and Vault-compatible services do not all expose it (Clever Cloud's KMS
+refuses `sys/health`, OpenBao numbers its versions from 2.0). These versions are
+end of life since 2023: check the version of your Vault server with
+`vault status` or `GET /v1/sys/health`, and upgrade it to 1.13 or later before
 relying on AAD.
+Ciphertexts written on Vault 1.10 or older were encrypted without their AAD:
+once Vault is upgraded, decrypting them with their AAD fails. Decrypt them with
+an empty AAD and encrypt them again with their AAD.
 
 Vault ignores `associated_data` on its `datakey` endpoints. When an AAD is
 passed, `generateDataKey()` generates the data key locally with

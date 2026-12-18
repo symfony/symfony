@@ -182,7 +182,9 @@ KeyManagement
 
    If you create `TransitKms` yourself, for example with a `KubernetesAuthTokenProvider`, set its `$derivedKeys` argument instead.
  * The HashiCorp Vault bridge needs Vault 1.13 or later to enforce a non-empty AAD on keys not created with `derived=true`.
-   Vault 1.10 and older ignore `associated_data` without any warning, so the AAD is not bound to the ciphertext: upgrade Vault before or with Symfony.
+   Before, such an AAD was refused with an `UnsupportedOperationException`.
+   On Vault 1.11 and 1.12, the bridge still refuses it, but Vault 1.10 and older ignore `associated_data` without any warning: encryption succeeds, the ciphertext is not bound to the AAD and decrypts with any AAD.
+   The bridge cannot detect it, so upgrade Vault before or with Symfony.
 
 Lock
 ----

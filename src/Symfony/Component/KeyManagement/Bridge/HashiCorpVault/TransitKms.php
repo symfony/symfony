@@ -39,6 +39,8 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * Other 403s, like a policy that lacks a capability, are not retried since a new token would not fix them.
  *
  * AAD is passed as Vault's `associated_data` parameter, which needs Vault 1.13 or later.
+ * Vault 1.11 and 1.12 ignore it with a warning, and the AAD is then refused with an {@see UnsupportedOperationException}.
+ * Vault 1.10 and older ignore it without any warning, so the AAD is not enforced there: see {@see self::aadParameters()}.
  * No `context` is sent, so keys created with `derived=true` need the `$derivedKeys` argument.
  *
  * With `$derivedKeys`, AAD is prefixed with {@see self::CONTEXT_PREFIX} and passed as Vault's `context` parameter (HKDF input) instead.
@@ -167,6 +169,11 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
             return ['context' => base64_encode($this->contextFor($keyId, $aad, $treatClientErrorAsDecryptionFailure))];
         }
 
+        // Vault 1.10 and older ignore `associated_data` without any warning: the ciphertext is then not bound to
+        // the AAD and decrypts with any AAD, while EncrypterInterface requires refusing an AAD that cannot be enforced.
+        // Telling these versions apart would take one more request per process, and Vault-compatible services do
+        // not all expose the version (Clever Cloud's KMS refuses `sys/health`, OpenBao numbers its versions from 2.0).
+        // These versions are end of life since 2023, so the requirement on Vault 1.13 or later is documented instead.
         return '' === $aad ? [] : ['associated_data' => base64_encode($aad)];
     }
 
@@ -240,15 +247,27 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
         }
 
         if ($status >= 300) {
+            // the body is read once, since an unbuffered response cannot be read again
+            try {
+                $errors = self::errors($response);
+                $unreadableErrors = null;
+            } catch (RuntimeException $unreadableErrors) {
+                $errors = [];
+            }
+
             if ($associatedDataSent && 400 === $status) {
-                self::assertAssociatedDataIsSupported($response, $keyId);
+                self::assertAssociatedDataIsSupported($errors, $keyId);
             }
 
             if ($treatClientErrorAsDecryptionFailure && 400 === $status) {
                 throw new DecryptionFailedException();
             }
 
-            $message = implode('; ', self::errors($response));
+            if (null !== $unreadableErrors) {
+                throw $unreadableErrors;
+            }
+
+            $message = implode('; ', $errors);
 
             throw new RuntimeException(\sprintf('Vault request failed (HTTP %d): "%s".', $status, $message ?: 'unknown error'));
         }
@@ -275,15 +294,11 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
 
     /**
      * Vault refuses `associated_data` with HTTP 400 on keys of a non-AEAD type, like RSA keys.
+     *
+     * @param list<string> $errors
      */
-    private static function assertAssociatedDataIsSupported(ResponseInterface $response, string $keyId): void
+    private static function assertAssociatedDataIsSupported(array $errors, string $keyId): void
     {
-        try {
-            $errors = self::errors($response);
-        } catch (RuntimeException) {
-            return;
-        }
-
         foreach ($errors as $error) {
             if (str_contains($error, "associated_data' provided for non-AEAD")) {
                 throw new UnsupportedOperationException(\sprintf('Vault Transit key "%s" is not of an AEAD type, so AAD cannot be enforced: "%s".', $keyId, $error));

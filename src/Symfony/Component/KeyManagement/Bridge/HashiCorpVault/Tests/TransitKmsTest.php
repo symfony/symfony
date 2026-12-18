@@ -194,6 +194,17 @@ class TransitKmsTest extends TestCase
         yield 'unwrapDataKey' => [static fn (TransitKms $kms) => $kms->unwrapDataKey(new Ciphertext('vault:v1:x', 'app'), 'opaque-aad')];
     }
 
+    public function testAnotherErrorWithAadIsReportedByAnUnbufferedClient()
+    {
+        $client = (new MockHttpClient(static fn (): MockResponse => new MockResponse(json_encode([
+            'errors' => ['invalid request'],
+        ]), ['http_code' => 400]), 'https://vault.local/v1/'))->withOptions(['buffer' => false]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Vault request failed (HTTP 400): "invalid request".');
+        (new TransitKms($client, new StaticTokenProvider('t')))->encrypt('app', 'hello', 'opaque-aad');
+    }
+
     public function testAWarningAboutSomethingElseIsNotAnError()
     {
         $client = new MockHttpClient(new MockResponse(json_encode([

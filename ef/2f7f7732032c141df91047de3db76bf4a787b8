@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-18T08:04:22Z
+
+Thanks @phcorp. I reworked this to skip the bytes that cannot start a UTF-8 character before calling `grapheme_extract()`.
+
+Checking where the grapheme starts gives the right text, but each call then walks the whole run of such bytes. 100KB of `\x80` followed by `a` took 3.5s on PHP 8.6, vs 2ms before.
+
+Skipping first also fixes an escape sequence right after such a byte. Every PHP version wrote it as text.
+
+The branch now builds on #69673, and its tests run without the skip.

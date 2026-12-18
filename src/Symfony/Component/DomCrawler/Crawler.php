@@ -1436,13 +1436,13 @@ class Crawler implements \Countable, \IteratorAggregate
 
     private function copyFromHtml5ToDom(\Dom\Node $source, \DOMDocument $target, string $alias): void
     {
-        /** @var list<array{0: iterable<\Dom\Node>, 1: \DOMNode}> $stack */
-        $stack = [[[$source], $target]];
+        /** @var list<array{0: \Dom\Node, 1: \DOMNode}> $stack */
+        $stack = [[$source, $target]];
 
         while ($stack) {
-            [$children, $parent] = array_pop($stack);
+            [$first, $parent] = array_pop($stack);
 
-            foreach ($children as $source) {
+            for ($source = $first; null !== $source; $source = $parent === $target ? null : $source->nextSibling) {
                 if ($source instanceof \Dom\CharacterData) {
                     // The alias is also found where the input contained formatting tags in text
                     $data = str_replace($alias, '', $source->data);
@@ -1466,20 +1466,28 @@ class Crawler implements \Countable, \IteratorAggregate
                     continue;
                 }
 
-                foreach ($source->attributes as $attr) {
-                    try {
-                        $element->setAttribute($attr->name, str_replace($alias, '', $attr->value));
-                    } catch (\DOMException) {
-                        // ignore invalid attribute name
-                    }
-                    if ('id' === $attr->name) {
-                        $element->setIdAttribute('id', true);
+                if ($source->hasAttributes()) {
+                    foreach ($source->attributes as $attr) {
+                        try {
+                            $element->setAttribute($attr->name, str_replace($alias, '', $attr->value));
+                        } catch (\DOMException) {
+                            // ignore invalid attribute name
+                        }
+                        if ('id' === $attr->name) {
+                            $element->setIdAttribute('id', true);
+                        }
                     }
                 }
 
                 $parent->appendChild($element);
 
-                $stack[] = [$source->childNodes, $element];
+                if (null !== $child = $source->firstChild) {
+                    if ($child instanceof \Dom\Text && null === $child->nextSibling) {
+                        $element->textContent = str_replace($alias, '', $child->data);
+                    } else {
+                        $stack[] = [$child, $element];
+                    }
+                }
             }
         }
     }

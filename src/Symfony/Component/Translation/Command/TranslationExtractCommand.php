@@ -46,6 +46,8 @@ class TranslationExtractCommand extends Command
     private const FORMATS = [
         'xlf12' => ['xlf', '1.2'],
         'xlf20' => ['xlf', '2.0'],
+        'xlf21' => ['xlf', '2.1'],
+        'xlf22' => ['xlf', '2.2'],
     ];
     private const NO_FILL_PREFIX = "\0NoFill\0";
 
@@ -144,7 +146,7 @@ class TranslationExtractCommand extends Command
         // check format
         $supportedFormats = $this->getSupportedFormats();
         if (!\in_array($format, $supportedFormats, true)) {
-            $errorIo->error(['Wrong output format', 'Supported formats are: '.implode(', ', $supportedFormats).', xlf12 and xlf20.']);
+            $errorIo->error(['Wrong output format', 'Supported formats are: '.implode(', ', $supportedFormats).', xlf12, xlf20, xlf21 and xlf22.']);
 
             return 1;
         }

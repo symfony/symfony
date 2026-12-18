@@ -279,6 +279,12 @@ class Crawler implements \Countable, \IteratorAggregate
         $this->document ??= $node->ownerDocument;
 
         // Don't add duplicate nodes in the Crawler
+        if (!$this->nodeIds && $this->nodes) {
+            foreach ($this->nodes as $existing) {
+                $this->nodeIds[spl_object_id($existing)] = true;
+            }
+        }
+
         $id = spl_object_id($node);
         if (isset($this->nodeIds[$id])) {
             return;
@@ -769,7 +775,7 @@ class Crawler implements \Countable, \IteratorAggregate
         $converter = $this->createCssSelectorConverter();
 
         // The CssSelector already prefixes the selector with descendant-or-self::
-        return $this->filterRelativeXPath($converter->toXPath($selector));
+        return $this->filterRelativeXPath($converter->toXPath($selector), true);
     }
 
     /**
@@ -977,7 +983,7 @@ class Crawler implements \Countable, \IteratorAggregate
      *
      * The XPath expression should already be processed to apply it in the context of each node.
      */
-    private function filterRelativeXPath(string $xpath): static
+    private function filterRelativeXPath(string $xpath, bool $isCssSelector = false): static
     {
         $crawler = $this->createSubCrawler(null);
         if (null === $this->document) {
@@ -985,7 +991,14 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
-            $crawler->add($this->queryXPath($domxpath, $xpath, $node));
+            $matches = $this->queryXPath($domxpath, $xpath, $node);
+            if ($isCssSelector && self::class === static::class && 1 === \count($this->nodes) && false !== $matches) {
+                // A single CSS query returns distinct elements. Build the index only if addNode() is called later.
+                $crawler->nodes = iterator_to_array($matches, false);
+            } else {
+                $crawler->add($matches);
+                unset($matches);
+            }
         }
 
         return $crawler;

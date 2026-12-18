@@ -90,6 +90,7 @@ class RouterController
 
         $context = $this->matcher->getContext();
         $context->setMethod($method);
+        $context->setQueryString($traceRequest->server->get('QUERY_STRING', ''));
         $matcher = new TraceableUrlMatcher($this->routes, $context);
         foreach ($this->expressionLanguageProviders as $provider) {
             $matcher->addExpressionLanguageProvider($provider);

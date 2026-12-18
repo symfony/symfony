@@ -34,12 +34,13 @@ final class CrawlerSelectorExists extends Constraint
      */
     protected function matches($crawler): bool
     {
-        $selection = $crawler->filter($this->selector);
-        if ($this->keepSelection) {
-            $this->selection = $selection;
+        if (!$this->keepSelection) {
+            return 0 < $crawler->countSelector($this->selector);
         }
 
-        return 0 < \count($selection);
+        $this->selection = $crawler->filter($this->selector);
+
+        return 0 < \count($this->selection);
     }
 
     /**

@@ -773,6 +773,22 @@ class Crawler implements \Countable, \IteratorAggregate
     }
 
     /**
+     * @internal
+     */
+    public function countSelector(string $selector): int
+    {
+        // Overlapping contexts need filter() to remove duplicate nodes.
+        if (self::class === static::class && 1 === \count($this->nodes)) {
+            $xpath = 'count('.$this->createCssSelectorConverter()->toXPath($selector).')';
+            foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
+                return (int) $this->evaluateXPath($domxpath, $xpath, $node);
+            }
+        }
+
+        return \count($this->filter($selector));
+    }
+
+    /**
      * Selects links by name or alt value for clickable images.
      */
     public function selectLink(string $value): static

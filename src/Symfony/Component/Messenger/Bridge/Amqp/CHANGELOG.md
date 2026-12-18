@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add support for multiple AMQP hosts in the DSN using `host[hostname:port]` query parameters
+
 8.2
 ---
 

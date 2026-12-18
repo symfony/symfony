@@ -4,35 +4,35 @@
         <body>
             <trans-unit id="28">
                 <source>This form should not contain extra fields.</source>
-                <target>Bu formada əlavə sahə olmamalıdır.</target>
+                <target>Bu formada əlavə sahələr olmamalıdır.</target>
             </trans-unit>
             <trans-unit id="29">
                 <source>The uploaded file was too large. Please try to upload a smaller file.</source>
-                <target>Yüklənən fayl çox böyükdür. Lütfən daha kiçik fayl yükləyin.</target>
+                <target>Yüklənmiş fayl çox böyükdür. Zəhmət olmasa, daha kiçik fayl yükləməyə çalışın.</target>
             </trans-unit>
             <trans-unit id="30">
                 <source>The CSRF token is invalid. Please try to resubmit the form.</source>
-                <target>CSRF nişanı yanlışdır. Lütfen formanı yenidən göndərin.</target>
+                <target>CSRF token yanlışdır. Zəhmət olmasa, formu yenidən göndərin.</target>
             </trans-unit>
             <trans-unit id="99">
                 <source>This value is not a valid HTML5 color.</source>
-                <target>Bu dəyər doğru bir HTML5 rəngi deyil.</target>
+                <target>Bu dəyər düzgün bir HTML5 rəngi deyil.</target>
             </trans-unit>
             <trans-unit id="100" resname="Please enter a valid birthdate.">
                 <source>This value is not a valid birthdate.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir doğum günü deyil.</target>
+                <target>Bu dəyər düzgün bir doğum tarixi deyil.</target>
             </trans-unit>
             <trans-unit id="101">
                 <source>The selected choice is invalid.</source>
-                <target>Seçilmiş seçim doğru deyil.</target>
+                <target>Seçilmiş variant düzgün deyil.</target>
             </trans-unit>
             <trans-unit id="102">
                 <source>The collection is invalid.</source>
-                <target>Kolleksiya doğru deyil.</target>
+                <target>Kolleksiya düzgün deyil.</target>
             </trans-unit>
             <trans-unit id="103" resname="Please select a valid color.">
                 <source>This value is not a valid color.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir rəng deyil.</target>
+                <target>Bu dəyər düzgün bir rəng deyil.</target>
             </trans-unit>
             <trans-unit id="104" resname="Please select a valid country.">
                 <source>This value is not a valid country.</source>
@@ -40,15 +40,15 @@
             </trans-unit>
             <trans-unit id="105" resname="Please select a valid currency.">
                 <source>This value is not a valid currency.</source>
-                <target>Bu dəyər doğru bir valyuta deyil.</target>
+                <target>Bu dəyər düzgün bir valyuta deyil.</target>
             </trans-unit>
             <trans-unit id="106" resname="Please choose a valid date interval.">
                 <source>This value is not a valid date interval.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir tarix aralığı deyil.</target>
+                <target>Bu dəyər düzgün bir tarix intervalı deyil.</target>
             </trans-unit>
             <trans-unit id="107" resname="Please enter a valid date and time.">
                 <source>This value is not a valid date and time.</source>
-                <target>Bu dəyər düzgün bir tarixsaat deyil.</target>
+                <target>Bu dəyər düzgün bir tarix və saat deyil.</target>
             </trans-unit>
             <trans-unit id="108" resname="Please enter a valid date.">
                 <source>This value is not a valid date.</source>
@@ -56,15 +56,15 @@
             </trans-unit>
             <trans-unit id="109" resname="Please select a valid file.">
                 <source>This value is not a valid file.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir fayl deyil.</target>
+                <target>Bu dəyər düzgün bir fayl deyil.</target>
             </trans-unit>
             <trans-unit id="110">
                 <source>The hidden field is invalid.</source>
-                <target>Gizli sahə doğru deyil.</target>
+                <target>Gizli sahə düzgün deyil.</target>
             </trans-unit>
             <trans-unit id="111" resname="Please enter an integer.">
                 <source>This value is not a valid integer.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir tam ədəd deyil.</target>
+                <target>Bu dəyər düzgün bir tam ədəd deyil.</target>
             </trans-unit>
             <trans-unit id="112" resname="Please select a valid language.">
                 <source>This value is not a valid language.</source>
@@ -72,79 +72,79 @@
             </trans-unit>
             <trans-unit id="113" resname="Please select a valid locale.">
                 <source>This value is not a valid locale.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir yer deyil.</target>
+                <target>Bu dəyər düzgün bir regional parametr deyil.</target>
             </trans-unit>
             <trans-unit id="114" resname="Please enter a valid money amount.">
                 <source>This value is not a valid money amount.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir pul miqdarı deyil.</target>
+                <target>Bu dəyər düzgün bir pul məbləği deyil.</target>
             </trans-unit>
             <trans-unit id="115" resname="Please enter a number.">
                 <source>This value is not a valid number.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir rəqəm deyil.</target>
+                <target>Bu dəyər düzgün bir ədəd deyil.</target>
             </trans-unit>
             <trans-unit id="116">
                 <source>The password is invalid.</source>
-                <target>Parol doğru deyil.</target>
+                <target>Parol düzgün deyil.</target>
             </trans-unit>
             <trans-unit id="117" resname="Please enter a percentage value.">
                 <source>This value is not a valid percentage.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir faiz dəyəri deyil.</target>
+                <target>Bu dəyər düzgün bir faiz deyil.</target>
             </trans-unit>
             <trans-unit id="118">
                 <source>The values do not match.</source>
-                <target>Dəyərlər örtüşmür.</target>
+                <target>Dəyərlər uyğun gəlmir.</target>
             </trans-unit>
             <trans-unit id="119" resname="Please enter a valid time.">
                 <source>This value is not a valid time.</source>
-                <target>Bu dəyər doğru bir saat deyil.</target>
+                <target>Bu dəyər düzgün bir vaxt deyil.</target>
             </trans-unit>
             <trans-unit id="120" resname="Please select a valid timezone.">
                 <source>This value is not a valid timezone.</source>
-                <target>Bu dəyər doğru bir zaman zolağı deyil.</target>
+                <target>Bu dəyər düzgün bir saat qurşağı deyil.</target>
             </trans-unit>
             <trans-unit id="121" resname="Please enter a valid URL.">
                 <source>This value is not a valid URL.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir URL deyil.</target>
+                <target>Bu dəyər düzgün bir URL deyil.</target>
             </trans-unit>
             <trans-unit id="122" resname="Please enter a valid search term.">
                 <source>This value is not a valid search term.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir axtarış termini deyil.</target>
+                <target>Bu dəyər düzgün bir axtarış ifadəsi deyil.</target>
             </trans-unit>
             <trans-unit id="123" resname="Please provide a valid phone number.">
                 <source>This value is not a valid phone number.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir telefon nömrəsi deyil.</target>
+                <target>Bu dəyər düzgün bir telefon nömrəsi deyil.</target>
             </trans-unit>
             <trans-unit id="124">
                 <source>The checkbox has an invalid value.</source>
-                <target>Seçim qutusunda doğru olmayan dəyər var.</target>
+                <target>Seçim qutusunun dəyəri düzgün deyil.</target>
             </trans-unit>
             <trans-unit id="125" resname="Please enter a valid email address.">
                 <source>This value is not a valid email address.</source>
-                <target>Bu dəyər düzgün bir e-poçt adresi deyil.</target>
+                <target>Bu dəyər düzgün bir e-poçt ünvanı deyil.</target>
             </trans-unit>
             <trans-unit id="126" resname="Please select a valid option.">
                 <source>This value is not a valid option.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir variant deyil.</target>
+                <target>Bu dəyər düzgün bir variant deyil.</target>
             </trans-unit>
             <trans-unit id="127" resname="Please choose a valid range.">
                 <source>This value is not a valid range.</source>
-                <target state="needs-review-translation">Bu dəyər doğru bir aralıq deyil.</target>
+                <target>Bu dəyər düzgün bir aralıq deyil.</target>
             </trans-unit>
             <trans-unit id="128" resname="Please enter a valid week.">
                 <source>This value is not a valid week.</source>
-                <target>Bu dəyər etibarlı bir həftə deyil.</target>
+                <target>Bu dəyər düzgün bir həftə deyil.</target>
             </trans-unit>
             <trans-unit id="129" resname="Please enter a valid UUID.">
                 <source>This value is not a valid UUID.</source>
-                <target>Bu dəyər etibarlı bir UUID deyil.</target>
+                <target>Bu dəyər düzgün bir UUID deyil.</target>
             </trans-unit>
             <trans-unit id="130">
                 <source>The lower bound must not be greater than the upper bound.</source>
-                <target state="needs-review-translation">Aşağı hədd yuxarı həddən böyük olmamalıdır.</target>
+                <target>Aşağı hədd yuxarı həddən böyük olmamalıdır.</target>
             </trans-unit>
             <trans-unit id="131" resname="Please enter a valid ULID.">
                 <source>This value is not a valid ULID.</source>
-                <target state="needs-review-translation">Bu dəyər etibarlı bir ULID deyil.</target>
+                <target>Bu dəyər düzgün bir ULID deyil.</target>
             </trans-unit>
         </body>
     </file>

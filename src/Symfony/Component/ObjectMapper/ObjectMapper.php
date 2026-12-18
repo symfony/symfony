@@ -124,6 +124,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $objectMap[$source] = $mappedTarget;
         $ctorArguments = [];
+        $ctorParameters = [];
         $sourceArguments = [];
         $targetConstructor = $targetRefl->getConstructor();
         $propertyParameters = [];
@@ -145,6 +146,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     }
                 }
 
+                $ctorParameters[$parameterName] = $parameter;
                 if ($this->isReadable($source, $parameterName)) {
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName);
                     $sourceArguments[$parameterName] = $parameter;
@@ -219,7 +221,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     continue;
                 }
 
-                $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $mapping, $targetPropertyName);
+                $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $mapping, $targetPropertyName, $ctorParameters[$targetPropertyName] ?? null);
                 $explicitTargets[$targetPropertyName] = true;
                 $this->storeValue($targetPropertyName, $mapToProperties, $ctorArguments, $value);
             }
@@ -242,7 +244,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 // target property itself is never surfaced above, so honor its transform here
                 $sameNameMapping = $readMetadataFromTarget ? null : $this->getSameNameTargetMapping($mappedTarget, $propertyName);
 
-                $implicitValues[$propertyName] = $this->getSourceValue($source, $mappedTarget, $this->getRawValue($source, $propertyName), $objectMap, $sameNameMapping, $propertyName);
+                $implicitValues[$propertyName] = $this->getSourceValue($source, $mappedTarget, $this->getRawValue($source, $propertyName), $objectMap, $sameNameMapping, $propertyName, $ctorParameters[$propertyName] ?? null);
             }
         }
 
@@ -260,10 +262,19 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         }
 
         foreach ($sourceArguments as $propertyName => $parameter) {
-            if (!$map?->transform && \array_key_exists($propertyName, $ctorArguments) && !isset($explicitTargets[$propertyName]) && !isset($mappedProperties[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)
-                && ($parameter->isPromoted() || $this->hasPropertyOfTheSameType($targetRefl, $parameter))
+            if ($map?->transform || !\array_key_exists($propertyName, $ctorArguments) || isset($explicitTargets[$propertyName]) || isset($mappedProperties[$propertyName]) || \array_key_exists($propertyName, $implicitValues)) {
+                continue;
+            }
+
+            $value = $ctorArguments[$propertyName];
+            if ($parameter->isPromoted() || $this->hasPropertyOfTheSameType($targetRefl, $parameter)) {
+                $ctorArguments[$propertyName] = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $readMetadataFromTarget ? null : $this->getSameNameTargetMapping($mappedTarget, $propertyName), $propertyName);
+            } elseif (($targetProperty = $this->getPropertyFromHierarchy($targetRefl, $propertyName))
+                && array_filter([$this->getDeclaredClass($parameter), $this->getDeclaredClass($targetProperty)], static fn (?string $class): bool => null !== $class && !$value instanceof $class)
             ) {
-                $ctorArguments[$propertyName] = $this->getSourceValue($source, $mappedTarget, $ctorArguments[$propertyName], $objectMap, $readMetadataFromTarget ? null : $this->getSameNameTargetMapping($mappedTarget, $propertyName), $propertyName);
+                // only a value that the declared types reject is mapped
+                // the transform of the property is left out because it expects a value of the property's type
+                $ctorArguments[$propertyName] = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, null, $propertyName, $parameter);
             }
         }
 
@@ -395,7 +406,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         return null;
     }
 
-    private function getSourceValue(object $source, object $target, mixed $value, \WeakMap $objectMap, ?Mapping $mapping = null, ?string $targetPropertyName = null): mixed
+    private function getSourceValue(object $source, object $target, mixed $value, \WeakMap $objectMap, ?Mapping $mapping = null, ?string $targetPropertyName = null, ?\ReflectionParameter $parameter = null): mixed
     {
         if ($mapping?->transform) {
             $value = $this->applyTransforms($mapping, $value, $source, $target);
@@ -404,7 +415,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         if (
             \is_object($value)
             && ($innerMetadata = $this->metadataFactory->create($value))
-            && ($innerMetadata = $this->filterMetadataByPropertyType($innerMetadata, $target, $targetPropertyName))
+            && ($innerMetadata = $this->filterMetadataByPropertyType($innerMetadata, $target, $targetPropertyName, $parameter))
             && ($mapTo = $this->getMapTarget($innerMetadata, $value, $source, $target, true))
             && (\is_string($mapTo->target) && class_exists($mapTo->target))
         ) {
@@ -543,42 +554,46 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
     }
 
     /**
-     * Narrows the mappings of a nested object to the one matching the declared type of the property it is mapped into.
+     * Narrows the mappings of a nested object to the one matching the declared types of its destination.
      *
-     * A nested class declaring several #[Map] targets yields one Mapping per target. When the
-     * destination property is typed, only one of them can be assigned to it, so the mapping is not ambiguous.
-     * When none of them can be assigned to it, no mapping applies and the value is written as it is.
-     * Mappings carrying a transform are kept: what lands in the property is the transform's return value,
-     * not the declared target.
+     * The destination is the property the object is mapped into, and the constructor parameter it is passed to, if any.
+     * A nested class declaring several #[Map] targets yields one Mapping per target.
+     * When the destination is typed, the target that fits every declared type is picked.
+     * When none fits, no mapping applies and the value is passed as it is.
+     * Mappings carrying a transform are kept: what lands in the destination is the transform's return value, not the declared target.
      *
      * @param Mapping[] $metadata
      *
      * @return Mapping[]
      */
-    private function filterMetadataByPropertyType(array $metadata, object $target, ?string $targetPropertyName): array
+    private function filterMetadataByPropertyType(array $metadata, object $target, ?string $targetPropertyName, ?\ReflectionParameter $parameter = null): array
     {
         if (null === $targetPropertyName || !$metadata) {
             return $metadata;
         }
 
-        if (!$property = $this->getPropertyFromHierarchy(new \ReflectionClass($target), $targetPropertyName)) {
+        $property = $this->getPropertyFromHierarchy(new \ReflectionClass($target), $targetPropertyName);
+        if (!$expectedClasses = array_filter([$property ? $this->getDeclaredClass($property) : null, $parameter ? $this->getDeclaredClass($parameter) : null])) {
             return $metadata;
         }
 
-        $type = $property->getType();
-        if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
-            return $metadata;
-        }
+        $filtered = array_values(array_filter($metadata, static function (Mapping $m) use ($expectedClasses): bool {
+            if ($m->transform) {
+                return true;
+            }
 
-        $propertyClass = match (strtolower($type->getName())) {
-            'self' => $property->getDeclaringClass()->getName(),
-            'parent' => ($parent = $property->getDeclaringClass()->getParentClass()) ? $parent->getName() : $type->getName(),
-            default => $type->getName(),
-        };
-        $filtered = array_values(array_filter($metadata, static fn (Mapping $m): bool => $m->transform || (\is_string($m->target)
-            && class_exists($m->target)
-            && is_a($m->target, $propertyClass, true))
-        ));
+            if (!\is_string($m->target) || !class_exists($m->target)) {
+                return false;
+            }
+
+            foreach ($expectedClasses as $class) {
+                if (!is_a($m->target, $class, true)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
 
         return 1 < \count($filtered) ? $metadata : $filtered;
     }

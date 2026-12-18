@@ -31,6 +31,34 @@ class CrawlerSelectorExistsTest extends TestCase
         $constraint->evaluate(new Crawler('<html><head><title>'));
     }
 
+    public function testKeepsOnlyTheFirstMatch()
+    {
+        $crawler = new Crawler('<ul><li>One</li><li>Two</li></ul>');
+        $constraint = new CrawlerSelectorExists('li', true, true);
+        $constraint->evaluate($crawler);
+
+        $this->assertSame(['One'], $constraint->selection->extract(['_text']));
+    }
+
+    public function testKeepsOnlyTheFirstMatchInDocumentOrder()
+    {
+        $crawler = new Crawler('<ul><li>One</li><li>Two</li></ul><ul><li>Three</li></ul><p>Four</p>');
+        $constraint = new CrawlerSelectorExists('p, ul li', true, true);
+        $constraint->evaluate($crawler);
+
+        $this->assertSame(['One'], $constraint->selection->extract(['_text']));
+    }
+
+    public function testKeepsTheSelectionFromCustomCrawlers()
+    {
+        $crawler = new class('<ul><li>One</li><li>Two</li></ul>') extends Crawler {
+        };
+        $constraint = new CrawlerSelectorExists('li', true, true);
+        $constraint->evaluate($crawler);
+
+        $this->assertSame(['One', 'Two'], $constraint->selection->extract(['_text']));
+    }
+
     public function testKeepsTheSelectionOnlyWhenAsked()
     {
         $crawler = new Crawler('<ul><li>Foo</li><li>Bar</li></ul>');

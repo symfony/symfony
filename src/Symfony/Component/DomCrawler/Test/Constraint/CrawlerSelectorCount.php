@@ -32,7 +32,7 @@ final class CrawlerSelectorCount extends Constraint
      */
     protected function matches($crawler): bool
     {
-        return $this->count === \count($crawler->filter($this->selector));
+        return $this->count === $crawler->countSelector($this->selector);
     }
 
     /**
@@ -40,6 +40,6 @@ final class CrawlerSelectorCount extends Constraint
      */
     protected function failureDescription($crawler): string
     {
-        return \sprintf('the Crawler selector "%s" was expected to be found %d time(s) but was found %d time(s)', $this->selector, $this->count, \count($crawler->filter($this->selector)));
+        return \sprintf('the Crawler selector "%s" was expected to be found %d time(s) but was found %d time(s)', $this->selector, $this->count, $crawler->countSelector($this->selector));
     }
 }

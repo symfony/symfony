@@ -218,9 +218,14 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
         }
 
         $dataArg = $dataArg ? implode(' ', $dataArg) : null;
+        $inTunnel = false;
 
         foreach (explode("\n", $trace['info']['debug']) as $line) {
             $line = substr($line, 0, -1);
+
+            if ($inTunnel && !str_starts_with($line, '> ')) {
+                continue;
+            }
 
             if ('' === $line || str_starts_with($line, '< ')) {
                 // End of the request, beginning of the response. Stop parsing.
@@ -237,12 +242,20 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
             }
 
             if (preg_match('/^> ([A-Z]+)/', $line, $match)) {
+                if ($inTunnel = 'CONNECT' === $match[1]) {
+                    continue;
+                }
+
                 $command[] = \sprintf('--request %s', $match[1]);
                 $command[] = \sprintf('--url %s', $this->escapeArgument($url));
                 continue;
             }
 
             $command[] = '--header '.$this->escapeArgument($line);
+        }
+
+        if ($inTunnel) {
+            return null;
         }
 
         if (null !== $dataArg) {

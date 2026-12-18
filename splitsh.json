@@ -32,6 +32,7 @@
         "http-client": "src/Symfony/Component/HttpClient",
         "http-foundation": "src/Symfony/Component/HttpFoundation",
         "http-kernel": "src/Symfony/Component/HttpKernel",
+        "idempotency": "src/Symfony/Component/Idempotency",
         "intl": "src/Symfony/Component/Intl",
         "json-path": "src/Symfony/Component/JsonPath",
         "json-schema": "src/Symfony/Component/JsonSchema",

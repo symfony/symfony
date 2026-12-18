@@ -572,6 +572,20 @@ class ChoiceFormFieldTest extends FormFieldTestCase
         }
     }
 
+    public function testOptionWithScriptAncestorSkipsPlainText()
+    {
+        foreach ([
+            '<script><select name="name"><option>ignored</option></select></script>',
+            '<select name="name"><script><option>ignored</option></script></select>',
+        ] as $xml) {
+            $document = new \DOMDocument();
+            $document->loadXML($xml);
+            $field = new ChoiceFormField($document->getElementsByTagName('select')->item(0));
+
+            $this->assertSame('', $field->getValue(), $xml);
+        }
+    }
+
     public function testOptionWithNoValueSkipsNamespacedScriptText()
     {
         $document = new \DOMDocument();

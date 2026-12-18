@@ -46,6 +46,8 @@ class CamelCaseToSnakeCaseNameConverterTest extends TestCase
     public static function attributeProvider()
     {
         return [
+            ['name', 'name', true],
+            ['name', 'Name', false],
             ['coop_tilleuls', 'coopTilleuls', true],
             ['_kevin_dunglas', '_kevinDunglas', true],
             ['this_is_a_test', 'thisIsATest', true],
@@ -98,6 +100,14 @@ class CamelCaseToSnakeCaseNameConverterTest extends TestCase
         yield 'only separators' => [$separators, $separators];
         yield 'before a line feed' => ['a'.$separators."\nFooBar", 'a'.$separators."\n_foo_bar"];
         yield 'short' => ['foo_Bar_._', 'foo.bar_._'];
+    }
+
+    public function testDenormalizeSimpleNamesOnlyForGivenAttributes()
+    {
+        $converter = new CamelCaseToSnakeCaseNameConverter(['name']);
+
+        $this->assertSame('name', $converter->denormalize('Name'));
+        $this->assertSame('Email', $converter->denormalize('Email'));
     }
 
     public function testDenormalizeWithContext()

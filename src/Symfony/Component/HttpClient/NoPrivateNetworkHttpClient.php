@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpClient;
 
 use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\Exception\BlockedHostException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Response\AsyncContext;
 use Symfony\Component\HttpClient\Response\AsyncResponse;
@@ -41,7 +42,6 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
     private HttpClientInterface $client;
     private ?array $subnets;
     private int $ipFlags;
-    private \ArrayObject $dnsCache;
     private array $noAuthOptions = ['auth_basic' => null, 'auth_bearer' => null];
 
     /**
@@ -76,7 +76,6 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
         }
 
         $this->ipFlags = $ipFlags;
-        $this->dnsCache = new \ArrayObject();
 
         try {
             $client->withOptions(['auth_ntlm' => null]);
@@ -92,7 +91,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions, true);
 
         // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
-        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'resolve' => true, 'max_redirects' => true]);
+        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'max_redirects' => true]);
 
         // Credentials removed by the request must not be added back by the decorated client
         foreach (['auth_basic', 'auth_bearer'] as $name) {
@@ -119,15 +118,24 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
         $redirectHeaders['scheme'] = $url['scheme'];
         $host = $redirectHeaders['host'];
         $url = implode('', $url);
-        $dnsCache = $this->dnsCache;
 
-        $ip = self::dnsResolve($dnsCache, $host, $this->ipFlags, $options);
-        self::ipCheck($ip, $this->subnets, $this->ipFlags, $host, $url);
+        $subnets = $this->subnets;
+        $ipFlags = $this->ipFlags;
+
+        // Host names are checked when the decorated client calls "pre_connect"
+        $checkHost = static function (string $host, string $url) use ($subnets, $ipFlags): void {
+            // The zone identifier of an IPv6 literal isn't part of the address that transports connect to
+            $ip = '[' === ($host[0] ?? '') ? strstr(substr($host, 1, -1).'%', '%', true) : $host;
+
+            if (filter_var($ip, \FILTER_VALIDATE_IP)) {
+                self::ipCheck($ip, $subnets, $ipFlags, $host, $url);
+            }
+        };
+
+        $checkHost($host, $url);
 
         $onProgress = $options['on_progress'] ?? null;
         $preConnect = $options['extra']['pre_connect'] ?? null;
-        $subnets = $this->subnets;
-        $ipFlags = $this->ipFlags;
 
         $options['on_progress'] = static function (int $dlNow, int $dlSize, array $info) use ($onProgress, $subnets, $ipFlags): void {
             static $lastPrimaryIp = '';
@@ -140,7 +148,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
             null !== $onProgress && $onProgress($dlNow, $dlSize, $info);
         };
 
-        // Transports that support the "pre_connect" option call it before connecting to the IP of a host or of a proxy
+        // Clients that support the "pre_connect" option call it with the IP of the host, and with the IP of the proxy if any, before they connect
         $options['extra']['pre_connect'] = static function (string $ip, string $host, int $port, string $url) use ($preConnect, $subnets, $ipFlags): void {
             self::ipCheck($ip, $subnets, $ipFlags, $host, $url);
 
@@ -153,11 +161,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
         // Transports that support "pre_connect" follow redirects when they can check each connection, other clients return them to be followed here
         $options['max_redirects'] = 0;
-
-        if (\FILTER_FLAG_IPV6 !== $ipFlags) {
-            // Transports resolve hosts to IPv4 first, so redirects are followed here when only IPv6 subnets are given
-            $options['extra']['pre_connect_max_redirects'] = $maxRedirects;
-        }
+        $options['extra']['pre_connect_max_redirects'] = $maxRedirects;
 
         // $url already contains the query: it must not be added again to redirect targets
         unset($options['query']);
@@ -175,7 +179,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
         $noAuthOptions = $this->noAuthOptions;
 
-        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$redirectHeaders, $noAuthOptions, $subnets, $ipFlags, $dnsCache, $bodyOffset): \Generator {
+        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$redirectHeaders, $noAuthOptions, $checkHost, $bodyOffset): \Generator {
             if (null !== $chunk->getError() || $chunk->isTimeout() || !$chunk->isFirst()) {
                 yield $chunk;
 
@@ -198,8 +202,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
             // Redirect targets are not URI templates
             $url = strtr($url, ['{' => '%7B', '}' => '%7D']);
             $host = parse_url($url, \PHP_URL_HOST);
-            $ip = self::dnsResolve($dnsCache, $host, $ipFlags, $options);
-            self::ipCheck($ip, $subnets, $ipFlags, $host, $url);
+            $checkHost($host, $url);
 
             // Do like curl and browsers: turn POST to GET on 301, 302 and 303
             if (303 === $statusCode || 'POST' === $method && \in_array($statusCode, [301, 302], true)) {
@@ -267,49 +270,9 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
     public function reset(): void
     {
-        $this->dnsCache->exchangeArray([]);
-
         if ($this->client instanceof ResetInterface) {
             $this->client->reset();
         }
-    }
-
-    private static function dnsResolve(\ArrayObject $dnsCache, string $host, int $ipFlags, array &$options): string
-    {
-        // The zone identifier of an IPv6 literal isn't part of the address that transports connect to
-        $ip = '[' === ($host[0] ?? '') ? strstr(substr($host, 1, -1).'%', '%', true) : $host;
-
-        if ($ip = filter_var($ip, \FILTER_VALIDATE_IP) ?: $options['resolve'][$host] ?? false) {
-            return $ip;
-        }
-
-        if ($dnsCache->offsetExists($host)) {
-            return $options['resolve'][$host] = $dnsCache[$host];
-        }
-
-        if ((\FILTER_FLAG_IPV4 & $ipFlags) && $ip = gethostbynamel($host)) {
-            return $options['resolve'][$host] = $dnsCache[$host] = $ip[0];
-        }
-
-        if (!(\FILTER_FLAG_IPV6 & $ipFlags)) {
-            return $host;
-        }
-
-        if ($ip = @dns_get_record($host, \DNS_AAAA)) {
-            $ip = $ip[0]['ipv6'];
-        } elseif (\extension_loaded('sockets')) {
-            if (!$info = socket_addrinfo_lookup($host, 0, ['ai_socktype' => \SOCK_STREAM, 'ai_family' => \AF_INET6])) {
-                return $host;
-            }
-
-            $ip = socket_addrinfo_explain($info[0])['ai_addr']['sin6_addr'];
-        } elseif ('localhost' === $host || 'localhost.' === $host) {
-            $ip = '::1';
-        } else {
-            return $host;
-        }
-
-        return $options['resolve'][$host] = $dnsCache[$host] = $ip;
     }
 
     private static function ipCheck(string $ip, ?array $subnets, int $ipFlags, ?string $host, string $url): void
@@ -330,6 +293,6 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
             $type = 'IP';
         }
 
-        throw new TransportException($type.\sprintf(' "%s" is blocked for "%s".', $host, $url));
+        throw new BlockedHostException($type.\sprintf(' "%s" is blocked for "%s".', $host, $url));
     }
 }

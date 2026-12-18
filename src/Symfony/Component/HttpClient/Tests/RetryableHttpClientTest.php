@@ -19,6 +19,7 @@ use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\NativeHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpClient\Response\AsyncContext;
 use Symfony\Component\HttpClient\Response\AsyncResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -373,6 +374,62 @@ class RetryableHttpClientTest extends TestCase
         }
         $this->assertCount(2, $logger->logs);
         $this->assertSame('Try #1 after 0ms: Could not resolve host "does.not.exists".', $logger->logs[0]);
+    }
+
+    public function testBlockedHostIsNotRetried()
+    {
+        $logger = new TestLogger();
+        $strategy = new GenericRetryStrategy(GenericRetryStrategy::DEFAULT_RETRY_STATUS_CODES, 0);
+        $clients = [
+            'retry outside' => new RetryableHttpClient(new NoPrivateNetworkHttpClient(new NativeHttpClient()), $strategy, 2, $logger),
+            'retry inside' => new NoPrivateNetworkHttpClient(new RetryableHttpClient(new NativeHttpClient(), $strategy, 2, $logger)),
+        ];
+
+        foreach ($clients as $type => $client) {
+            $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => 'foo']);
+
+            try {
+                $response->getHeaders();
+                $this->fail(\sprintf('%s expected with %s.', TransportException::class, $type));
+            } catch (TransportException $e) {
+                $this->assertSame('Host "localhost" is blocked for "http://localhost:'.self::port().'/post".', $e->getMessage(), $type);
+            }
+
+            $this->assertSame([], $logger->logs, $type);
+        }
+    }
+
+    public function testBlockedRedirectTargetIsNotRetried()
+    {
+        TestHttpServer::start();
+
+        $transports = ['native' => new NativeHttpClient()];
+        if (\extension_loaded('curl')) {
+            $transports['curl'] = new CurlHttpClient();
+        }
+
+        $logger = new TestLogger();
+        $strategy = new GenericRetryStrategy(GenericRetryStrategy::DEFAULT_RETRY_STATUS_CODES, 0);
+
+        foreach ($transports as $name => $transport) {
+            $clients = [
+                "$name, retry outside" => new RetryableHttpClient(new NoPrivateNetworkHttpClient($transport, '127.0.0.2/32'), $strategy, 2, $logger),
+                "$name, retry inside" => new NoPrivateNetworkHttpClient(new RetryableHttpClient($transport, $strategy, 2, $logger), '127.0.0.2/32'),
+            ];
+
+            foreach ($clients as $type => $client) {
+                $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=http://127.0.0.2:'.self::port().'/');
+
+                try {
+                    $response->getHeaders();
+                    $this->fail(\sprintf('%s expected with %s.', TransportException::class, $type));
+                } catch (TransportException $e) {
+                    $this->assertSame('Host "127.0.0.2" is blocked for "http://127.0.0.2:'.self::port().'/".', $e->getMessage(), $type);
+                }
+
+                $this->assertSame([], $logger->logs, $type);
+            }
+        }
     }
 
     public function testCancelOnTimeout()

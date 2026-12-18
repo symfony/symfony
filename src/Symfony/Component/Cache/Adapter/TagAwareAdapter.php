@@ -236,15 +236,24 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
 
     public function deleteItems(array $keys): bool
     {
+        $deleted = [];
+
         foreach ($keys as $key) {
             self::validateItemKey($key);
 
             if ('' !== $key && \is_string($key)) {
+                $deleted[] = $key;
                 $keys[] = "\0tags\0".$key; // BC with pools populated before v6.1
             }
         }
 
-        return $this->pool->deleteItems($keys);
+        $result = $this->pool->deleteItems($keys);
+
+        foreach ($deleted as $key) {
+            unset($this->deferred[$key]);
+        }
+
+        return $result;
     }
 
     public function save(CacheItemInterface $item): bool

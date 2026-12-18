@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `ChoiceQuestion::setReturnKeys()` and the `returnKeys` option to `#[AskChoice]` to select whether answers return keys or values
  * Degrade hexadecimal colors to the 4-bit color with the closest hue in `Ansi4` mode
  * Allow customizing the displayed yes/no labels of `ConfirmationQuestion`
 

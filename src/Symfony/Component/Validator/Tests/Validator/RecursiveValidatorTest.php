@@ -1179,7 +1179,7 @@ class RecursiveValidatorTest extends TestCase
             groups: ['Group 1'],
         ));
 
-        $stringableGroup = new class() implements \Stringable {
+        $stringableGroup = new class implements \Stringable {
             public function __toString(): string
             {
                 return 'Group 1';

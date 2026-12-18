@@ -299,6 +299,13 @@ final class CellBuffer
                     continue;
                 }
 
+                // Bytes that cannot start a UTF-8 character, skip
+                // From such a byte, grapheme_extract() returns the next character, even a control one, and a wrong $nextPos before PHP 8.4.28
+                if (($ord >= 0x80 && $ord < 0xC2) || $ord > 0xF4) {
+                    ++$i;
+                    continue;
+                }
+
                 // Multi-byte / Unicode: use grapheme_extract for correctness
                 $grapheme = grapheme_extract($line, 1, \GRAPHEME_EXTR_COUNT, $i, $nextPos);
                 if (false === $grapheme || '' === $grapheme) {

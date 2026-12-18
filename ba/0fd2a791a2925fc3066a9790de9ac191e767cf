@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-18T11:29:21Z
+
+Thanks for the analysis. I kept the group for testTimeoutOnDestruct. Its bound comes from the Contracts test case, and the Amp version is already in the group. For testMaxDuration, I lowered the idle timeout to 0.2 s and max_duration to 0.35 s instead of skipping it. A 0.1 s stall after the first chunk broke it before. Now it passes with 0.6 s.

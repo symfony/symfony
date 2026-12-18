@@ -1051,26 +1051,29 @@ class Application implements ResetInterface
                     $alarmEvent = \SIGALRM === $signal ? new ConsoleAlarmEvent($command, $input, $output) : null;
 
                     $signalRegistry->register($signal, function ($signal) use ($signalEvent, $alarmEvent, $command, $commandSignals, $input, $output) {
-                        $this->dispatcher->dispatch($signalEvent, ConsoleEvents::SIGNAL);
-                        $exitCode = $signalEvent->getExitCode();
+                        try {
+                            $this->dispatcher->dispatch($signalEvent, ConsoleEvents::SIGNAL);
+                            $exitCode = $signalEvent->getExitCode();
 
-                        if (null !== $alarmEvent) {
-                            if (false !== $exitCode) {
-                                $alarmEvent->setExitCode($exitCode);
-                            } else {
-                                $alarmEvent->abortExit();
+                            if (null !== $alarmEvent) {
+                                if (false !== $exitCode) {
+                                    $alarmEvent->setExitCode($exitCode);
+                                } else {
+                                    $alarmEvent->abortExit();
+                                }
+                                $this->dispatcher->dispatch($alarmEvent);
+                                $exitCode = $alarmEvent->getExitCode();
                             }
-                            $this->dispatcher->dispatch($alarmEvent);
-                            $exitCode = $alarmEvent->getExitCode();
-                        }
 
-                        // If the command is signalable, we call the handleSignal() method
-                        if (\in_array($signal, $commandSignals, true)) {
-                            $exitCode = $command->handleSignal($signal, $exitCode);
-                        }
-
-                        if (\SIGALRM === $signal) {
-                            $this->scheduleAlarm();
+                            // If the command is signalable, we call the handleSignal() method
+                            if (\in_array($signal, $commandSignals, true)) {
+                                $exitCode = $command->handleSignal($signal, $exitCode);
+                            }
+                        } finally {
+                            // The next alarm is scheduled even when a listener or the command throws, or no alarm would follow
+                            if (\SIGALRM === $signal) {
+                                $this->scheduleAlarm();
+                            }
                         }
 
                         if (false !== $exitCode) {

@@ -1500,8 +1500,8 @@ class SerializerTest extends TestCase
         $this->assertInstanceOf(WithTypedConstructor::class, $object = $th->getData());
 
         $this->assertSame('some string', $object->string);
-        $this->assertTrue($object->bool);
-        $this->assertSame(1, $object->int);
+        $this->assertNull($object->bool);
+        $this->assertNull($object->int);
 
         $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
@@ -1533,6 +1533,32 @@ class SerializerTest extends TestCase
         ];
 
         $this->assertSame($expected, $exceptionsAsArray);
+    }
+
+    public function testCollectDenormalizationErrorsDoesNotPassInvalidArgumentsToTheConstructor()
+    {
+        $extractor = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        ConstructorCallsDummy::$constructed = 0;
+
+        try {
+            $serializer->deserialize('{"sortOrder": 1.5, "name": "foo"}', ConstructorCallsDummy::class, 'json', [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(0, ConstructorCallsDummy::$constructed);
+        $this->assertCount(1, $e->getErrors());
+        $this->assertSame('sortOrder', $e->getErrors()[0]->getPath());
+        $this->assertSame('float', $e->getErrors()[0]->getCurrentType());
+
+        $this->assertInstanceOf(ConstructorCallsDummy::class, $object = $e->getData());
+        $this->assertSame('foo', $object->name);
+        $this->assertFalse((new \ReflectionProperty($object, 'sortOrder'))->isInitialized($object));
     }
 
     public function testCollectDenormalizationErrorsWithUnionConstructorTypes()
@@ -2158,6 +2184,16 @@ class SerializerTest extends TestCase
             $paths[] = str_repeat('children.', $i).'name';
         }
         yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
+    }
+}
+
+class ConstructorCallsDummy
+{
+    public static int $constructed = 0;
+
+    public function __construct(public ?int $sortOrder = null, public string $name = 'default')
+    {
+        ++self::$constructed;
     }
 }
 

@@ -75,7 +75,8 @@ class SendFailedMessageForRetryListenerTest extends TestCase
         $this->assertFalse($sentForRetryStamp->isSent);
     }
 
-    public function testRecoverableStrategyCausesRetry()
+    #[DataProvider('provideRecoverableExceptions')]
+    public function testRecoverableStrategyCausesRetry(?array $wrapped)
     {
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) {
@@ -102,8 +103,8 @@ class SendFailedMessageForRetryListenerTest extends TestCase
 
         $listener = new SendFailedMessageForRetryListener($senderLocator, $retryStrategyLocator);
 
-        $exception = new RecoverableMessageHandlingException('retry');
         $envelope = new Envelope(new \stdClass());
+        $exception = null === $wrapped ? new RecoverableMessageHandlingException('retry') : new HandlerFailedException($envelope, $wrapped);
         $event = new WorkerMessageFailedEvent($envelope, 'my_receiver', $exception);
 
         $listener->onMessageFailed($event);
@@ -113,6 +114,13 @@ class SendFailedMessageForRetryListenerTest extends TestCase
 
         $this->assertInstanceOf(SentForRetryStamp::class, $sentForRetryStamp);
         $this->assertTrue($sentForRetryStamp->isSent);
+    }
+
+    public static function provideRecoverableExceptions(): iterable
+    {
+        yield 'direct' => [null];
+        yield 'recoverable first' => [[new RecoverableMessageHandlingException('retry'), new \RuntimeException('other')]];
+        yield 'recoverable last' => [[new \RuntimeException('other'), new RecoverableMessageHandlingException('retry')]];
     }
 
     public function testRecoverableExceptionRetryDelayOverridesStrategy()

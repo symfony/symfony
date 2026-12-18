@@ -1238,6 +1238,31 @@ class XmlEncoderTest extends TestCase
         $this->assertEquals($expected, $this->encoder->encode($data, 'xml', ['ignore_empty_attributes' => true]));
     }
 
+    public function testEncodeNullAttributeAsEmptyString()
+    {
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><foo bar="" baz="1">Test</foo></response>
+
+            XML;
+
+        $data = ['foo' => ['@bar' => null, '@baz' => 1, '#' => 'Test']];
+
+        $this->assertSame($expected, $this->encoder->encode($data, 'xml'));
+        $this->assertSame($expected, (new XmlEncoder())->encode($data, 'xml'));
+    }
+
+    public function testEncodeDecodedEmptyDefaultNamespace()
+    {
+        $data = $this->encoder->decode('<response xmlns=""><foo>1</foo></response>', 'xml');
+
+        $this->assertSame([
+            'foo' => '1',
+            '@xmlns' => null,
+        ], $data);
+        $this->assertSame('<?xml version="1.0"?>'."\n".'<response xmlns=""><foo>1</foo></response>'."\n", $this->encoder->encode($data, 'xml'));
+    }
+
     public function testEncodeArrayWithInvalidElementNameAsItem()
     {
         $source = [

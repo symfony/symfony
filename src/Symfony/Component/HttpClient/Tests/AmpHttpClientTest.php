@@ -129,6 +129,31 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
     }
 
+    #[TestWith(['closure'])]
+    #[TestWith(['stream'])]
+    public function testRedirect307FailsWhenTheBodyCannotBeReadAgain(string $type)
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        if ('stream' === $type) {
+            [$body, $h] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+            fwrite($h, 'foo=0123456789');
+            fclose($h);
+        } else {
+            $chunks = ['foo=0123456789'];
+            $body = static function () use (&$chunks) {
+                return array_shift($chunks) ?? '';
+            };
+        }
+
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/307', ['body' => $body]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Cannot follow the redirect to "http://localhost:'.self::port().'/post": the request body cannot be read again.');
+
+        $response->getStatusCode();
+    }
+
     protected function getHttpClient(string $testCase): HttpClientInterface
     {
         return new AmpHttpClient(['verify_peer' => false, 'verify_host' => false, 'timeout' => 30]);

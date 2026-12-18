@@ -138,17 +138,24 @@ class AmpBodyV5 implements HttpContent, ReadableStream, \IteratorAggregate
             return $body;
         }
 
+        $read = null !== $body->uploaded;
         $body->uploaded = null;
-
-        if ($body->body instanceof ReadableResourceStream && !$body->body->isClosed()) {
-            fseek($body->body->getResource(), $body->offset);
-        } elseif (\is_resource($body->resource) && 0 === fseek($body->resource, $body->offset)) {
-            // amphp closes its stream when it reaches the end of the resource, but it leaves the resource open
-            $body->body = new ReadableResourceStream($body->resource);
-        }
 
         if ($body->body instanceof ReadableBuffer) {
             return new $body($body->content, $body->info, $body->onProgress);
+        }
+
+        if (!$read) {
+            return $body;
+        }
+
+        if (!\is_resource($body->resource) || !stream_get_meta_data($body->resource)['seekable'] || 0 !== fseek($body->resource, $body->offset)) {
+            throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', $body->info['url']));
+        }
+
+        if ($body->body->isClosed()) {
+            // amphp closes its stream when it reaches the end of the resource, but it leaves the resource open
+            $body->body = new ReadableResourceStream($body->resource);
         }
 
         return $body;

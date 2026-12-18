@@ -446,6 +446,40 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         }
     }
 
+    public function testRedirectFailsWhenTheBodyCannotBeReadAgain()
+    {
+        [$stream, $h] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        fwrite($h, 'foo=bar');
+        fclose($h);
+
+        $chunks = ['foo=bar'];
+        $bodies = [
+            'stream' => $stream,
+            'closure' => static function () use (&$chunks) {
+                return array_shift($chunks) ?? '';
+            },
+        ];
+
+        foreach ($bodies as $type => $body) {
+            $requests = 0;
+            $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function () use (&$requests) {
+                ++$requests;
+
+                return new MockResponse('', ['http_code' => 307, 'redirect_url' => 'https://104.26.14.7/']);
+            }));
+            $response = $client->request('POST', 'https://104.26.14.6/', ['body' => $body]);
+
+            try {
+                $response->getStatusCode();
+                $this->fail(\sprintf('%s expected with a %s.', TransportException::class, $type));
+            } catch (TransportException $e) {
+                $this->assertSame('Cannot follow the redirect to "https://104.26.14.7/": the request body cannot be read again.', $e->getMessage(), $type);
+            }
+
+            $this->assertSame(1, $requests, $type);
+        }
+    }
+
     public function testRedirectsOfStreamBodiesAreLeftToTheDecorator()
     {
         $requests = [];

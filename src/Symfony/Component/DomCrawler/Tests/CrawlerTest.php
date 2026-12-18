@@ -687,6 +687,17 @@ class CrawlerTest extends TestCase
         $this->assertCount(6, $crawler, 'The crawler removes duplicates when filtering.');
     }
 
+    public function testAddingNodesAfterFiltering()
+    {
+        $crawler = $this->createCrawler('<main><a>One</a><a>Two</a><p>Three</p></main>');
+        $links = $crawler->filter('a');
+        $links->addNode($links->getNode(1));
+        $links->addNode($crawler->filter('p')->getNode(0));
+        $links->addNode($links->getNode(0));
+
+        $this->assertSame(['One', 'Two', 'Three'], $links->extract(['_text']));
+    }
+
     public function testFilterXPathWithDefaultNamespace()
     {
         $crawler = $this->createTestXmlCrawler()->filterXPath('//default:entry/default:id');

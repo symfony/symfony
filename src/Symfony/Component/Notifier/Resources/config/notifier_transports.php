@@ -138,6 +138,16 @@ return static function (ContainerConfigurator $container) {
             ->tag('texter.transport_factory')
             ->tag('chatter.transport_factory')
 
+        ->set('notifier.transport_factory.logger', Bridge\Logger\LoggerTransportFactory::class)
+            ->parent('notifier.transport_factory.abstract')
+            ->tag('texter.transport_factory')
+            ->tag('chatter.transport_factory')
+
+        ->set('notifier.transport_factory.mailer', Bridge\Mailer\MailerTransportFactory::class)
+            ->parent('notifier.transport_factory.abstract')
+            ->tag('texter.transport_factory')
+            ->tag('chatter.transport_factory')
+
         ->set('notifier.transport_factory.null', NullTransportFactory::class)
             ->parent('notifier.transport_factory.abstract')
             ->tag('chatter.transport_factory')

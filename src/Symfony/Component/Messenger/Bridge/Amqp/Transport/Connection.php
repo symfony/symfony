@@ -185,7 +185,9 @@ class Connection
      *       * binding_arguments: Additional binding arguments
      *   * delay:
      *     * queue_name_pattern: Pattern to use to create the queues (Default: "delay_%exchange_name%_%routing_key%_%delay%")
-     *     * exchange_name: Name of the exchange to be used for the delayed/retried messages (Default: "delays")
+     *     * exchange_name: Name of the exchange to be used for the delayed/retried messages (Default: "delays").
+     *       Set it to "" to publish them through the default exchange, which routes them to their delay queue by
+     *       name: the delay queue is then not bound before each delayed publish
      *     * arguments: array of extra delay queue arguments (for example:  ['x-queue-type' => 'classic', 'x-message-deduplication' => true,])
      *     * granularity: Delays are rounded up to a multiple of this many milliseconds before being used as the
      *       queue name and the "x-message-ttl" of the delay queue. Since one distinct delay means one delay queue,
@@ -518,7 +520,11 @@ class Connection
 
         $queue = $this->createDelayQueue($delay, $routingKey, $isRetryAttempt);
         $queue->declareQueue(); // the delay queue always need to be declared because the name is dynamic and cannot be declared in advance
-        $queue->bind($this->connectionOptions['delay']['exchange_name'], $this->getRoutingKeyForDelay($delay, $routingKey, $isRetryAttempt));
+
+        // the default exchange routes to every queue by its name, which is the routing key of delayed messages
+        if ('' !== $this->connectionOptions['delay']['exchange_name']) {
+            $queue->bind($this->connectionOptions['delay']['exchange_name'], $this->getRoutingKeyForDelay($delay, $routingKey, $isRetryAttempt));
+        }
     }
 
     private function getDelayExchange(): \AMQPExchange
@@ -795,7 +801,9 @@ class Connection
 
     private function setupDelayExchange(): void
     {
-        $this->getDelayExchange()->declareExchange();
+        if ('' !== $this->connectionOptions['delay']['exchange_name']) {
+            $this->getDelayExchange()->declareExchange();
+        }
         $this->autoSetupDelayExchange = false;
     }
 

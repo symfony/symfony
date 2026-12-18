@@ -869,6 +869,51 @@ class ConnectionTest extends TestCase
         $connection->publish('{}', ['x-some-headers' => 'foo'], 5000);
     }
 
+    public function testItDelaysTheMessageThroughTheDefaultExchangeWithoutBindingTheDelayQueue()
+    {
+        $factory = $this->createStub(AmqpFactory::class);
+        $factory->method('createConnection')->willReturn($this->createStub(\AMQPConnection::class));
+        $factory->method('createChannel')->willReturn($this->createStub(\AMQPChannel::class));
+
+        $delayQueue = $this->createMock(\AMQPQueue::class);
+        $delayQueue->expects($this->once())->method('setName')->with('delay_messages__5000_delay');
+        $delayQueue->expects($this->once())->method('declareQueue');
+        $delayQueue->expects($this->never())->method('bind');
+        $factory->method('createQueue')->willReturn($this->createStub(\AMQPQueue::class), $delayQueue);
+
+        $delayExchange = $this->createMock(\AMQPExchange::class);
+        $delayExchange->expects($this->once())->method('setName')->with('');
+        $delayExchange->expects($this->never())->method('declareExchange');
+        $delayExchange->expects($this->once())
+            ->method('publish')
+            ->with('{}', 'delay_messages__5000_delay', \AMQP_NOPARAM, [
+                'headers' => [],
+                'delivery_mode' => 2,
+                'timestamp' => time(),
+            ]);
+        $factory->method('createExchange')->willReturn($this->createStub(\AMQPExchange::class), $delayExchange);
+
+        $connection = Connection::fromDsn('amqp://localhost?delay[exchange_name]=', [], $factory);
+        $connection->publish('{}', [], 5000);
+    }
+
+    public function testSetupDoesNotDeclareTheDefaultExchangeUsedForDelays()
+    {
+        $factory = $this->createStub(AmqpFactory::class);
+        $factory->method('createConnection')->willReturn($this->createStub(\AMQPConnection::class));
+        $factory->method('createChannel')->willReturn($this->createStub(\AMQPChannel::class));
+        $factory->method('createQueue')->willReturn($this->createStub(\AMQPQueue::class));
+
+        $amqpExchange = $this->createMock(\AMQPExchange::class);
+        $amqpExchange->expects($this->once())->method('declareExchange');
+        $delayExchange = $this->createMock(\AMQPExchange::class);
+        $delayExchange->expects($this->never())->method('declareExchange');
+        $factory->method('createExchange')->willReturn($amqpExchange, $delayExchange);
+
+        $connection = Connection::fromDsn('amqp://localhost', ['delay' => ['exchange_name' => '']], $factory);
+        $connection->setup();
+    }
+
     public function testItRoundsTheDelayUpToTheConfiguredGranularity()
     {
         $delayExchange = $this->createMock(\AMQPExchange::class);

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow setting `delay[exchange_name]` to `''` to publish delayed messages through the default exchange, without binding the delay queue before each publish
+
 8.2
 ---
 

@@ -18,10 +18,14 @@ final class CrawlerSelectorExists extends Constraint
 {
     public private(set) ?Crawler $selection = null;
 
+    private ?bool $firstOnly;
+
     public function __construct(
         private string $selector,
-        private bool $keepSelection = false,
+        bool $keepSelection = false,
+        bool $firstOnly = false,
     ) {
+        $this->firstOnly = $keepSelection ? $firstOnly : null;
     }
 
     public function toString(): string
@@ -34,11 +38,13 @@ final class CrawlerSelectorExists extends Constraint
      */
     protected function matches($crawler): bool
     {
-        if (!$this->keepSelection) {
+        if (null === $this->firstOnly) {
             return 0 < $crawler->countSelector($this->selector);
         }
 
-        $this->selection = $crawler->filter($this->selector);
+        $this->selection = $this->firstOnly && Crawler::class === $crawler::class
+            ? $crawler->filterFirst($this->selector)
+            : $crawler->filter($this->selector);
 
         return 0 < \count($this->selection);
     }

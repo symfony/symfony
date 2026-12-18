@@ -41,7 +41,7 @@ trait DomCrawlerAssertionsTrait
     public static function assertSelectorTextContains(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true, true), $message);
         self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorTextContains($selector, $text, $exists->selection ?? null), $message);
     }
 
@@ -55,7 +55,7 @@ trait DomCrawlerAssertionsTrait
     public static function assertSelectorTextSame(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true, true), $message);
         self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorTextSame($selector, $text, $exists->selection ?? null), $message);
     }
 
@@ -69,7 +69,7 @@ trait DomCrawlerAssertionsTrait
     public static function assertSelectorTextNotContains(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true, true), $message);
         self::assertThat($crawler, new LogicalNot(new DomCrawlerConstraint\CrawlerSelectorTextContains($selector, $text, $exists->selection ?? null)), $message);
     }
 

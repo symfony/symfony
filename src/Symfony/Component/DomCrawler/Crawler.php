@@ -758,6 +758,27 @@ class Crawler implements \Countable, \IteratorAggregate
     }
 
     /**
+     * @internal
+     */
+    public function filterFirst(string $selector): static
+    {
+        if (self::class !== static::class || 1 !== \count($this->nodes) || null === $this->document) {
+            return $this->filter($selector)->first();
+        }
+
+        $xpath = $this->createCssSelectorConverter()->toXPath($selector);
+        if ($this->findNamespacePrefixes($xpath)) {
+            return $this->filter($selector)->first();
+        }
+
+        // A predicate on the last step of a path would select the first match per parent.
+        $xpath = str_contains($xpath, '/') || str_contains($xpath, '|') ? '('.$xpath.')[1]' : $xpath.'[1]';
+        $matches = $this->queryXPath(new \DOMXPath($this->document), $xpath, $this->nodes[0]);
+
+        return $this->createSubCrawler(false === $matches ? null : $matches->item(0));
+    }
+
+    /**
      * Filters the list of nodes with a CSS selector.
      *
      * This method only works if you have installed the CssSelector Symfony Component.

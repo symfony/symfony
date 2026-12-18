@@ -24,7 +24,7 @@ class FailoverTransport extends RoundRobinTransport
 
     protected function getNextTransport(MessageInterface $message): ?TransportInterface
     {
-        if (null === $this->currentTransport || $this->isTransportDead($this->currentTransport)) {
+        if (null === $this->currentTransport || $this->isTransportDead($this->currentTransport) || !$this->currentTransport->supports($message)) {
             $this->currentTransport = parent::getNextTransport($message);
         }
 

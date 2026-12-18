@@ -2244,7 +2244,7 @@ class ConstructorCallsDummy
 
 class NestedObjectDummy
 {
-    public function __construct(public int $value, public ?NestedObjectDummy $child = null)
+    public function __construct(public int $value, public ?self $child = null)
     {
     }
 }

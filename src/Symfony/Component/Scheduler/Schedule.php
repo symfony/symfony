@@ -16,6 +16,7 @@ use Symfony\Component\Lock\LockInterface;
 use Symfony\Component\Scheduler\Event\FailureEvent;
 use Symfony\Component\Scheduler\Event\PostRunEvent;
 use Symfony\Component\Scheduler\Event\PreRunEvent;
+use Symfony\Component\Scheduler\Exception\InvalidArgumentException;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -28,6 +29,7 @@ final class Schedule implements ScheduleProviderInterface
     private ?CacheInterface $state = null;
     private bool $shouldRestart = false;
     private bool $onlyLastMissed = false;
+    private ?\DateInterval $maxRunDelay = null;
     private ?EventDispatcher $listeners = null;
 
     /**
@@ -156,6 +158,39 @@ final class Schedule implements ScheduleProviderInterface
     public function shouldProcessOnlyLastMissedRun(): bool
     {
         return $this->onlyLastMissed;
+    }
+
+    /**
+     * Sets how late a run may start: a run that is due for longer than this delay is skipped instead of started.
+     *
+     * @param \DateInterval|string|int|null $delay A date interval, a relative date string like "30 minutes", a number of seconds, or null to never skip a run
+     *
+     * @return $this
+     */
+    public function maxRunDelay(\DateInterval|string|int|null $delay): static
+    {
+        if (\is_int($delay)) {
+            if (0 > $delay) {
+                throw new InvalidArgumentException(\sprintf('The maximum run delay must be a positive number of seconds, %d given.', $delay));
+            }
+
+            $delay = new \DateInterval('PT'.$delay.'S');
+        } elseif (\is_string($delay)) {
+            try {
+                $delay = \DateInterval::createFromDateString($delay);
+            } catch (\Exception $e) {
+                throw new InvalidArgumentException(\sprintf('Invalid maximum run delay "%s": a relative date string like "30 minutes" is expected.', $delay), 0, $e);
+            }
+        }
+
+        $this->maxRunDelay = $delay;
+
+        return $this;
+    }
+
+    public function getMaxRunDelay(): ?\DateInterval
+    {
+        return $this->maxRunDelay;
     }
 
     /**

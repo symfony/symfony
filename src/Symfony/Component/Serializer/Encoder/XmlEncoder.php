@@ -383,7 +383,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             foreach ($data as $key => $data) {
                 // Ah this is the magic @ attribute types.
                 if (str_starts_with($key, '@') && $this->isElementNameValid($attributeName = substr($key, 1))) {
-                    if (!\is_scalar($data)) {
+                    if (null !== $data && !\is_scalar($data)) {
                         $data = $this->serializer->normalize($data, $format, $context);
                     }
                     if (\is_bool($data)) {
@@ -396,7 +396,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
                         }
                     }
 
-                    $parentNode->setAttribute($attributeName, $data);
+                    $parentNode->setAttribute($attributeName, $data ?? '');
                 } elseif ('#' === $key) {
                     $append = $this->selectNodeType($parentNode, $data, $format, $context);
                 } elseif ('#comment' === $key) {

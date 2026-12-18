@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+
 8.2
 ---
 

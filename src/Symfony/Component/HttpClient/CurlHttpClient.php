@@ -299,6 +299,11 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             }
         } elseif ('' !== $body || 'POST' === $method) {
             $curlopts[\CURLOPT_POSTFIELDS] = $body;
+
+            if ('POST' !== $method) {
+                // Without this, curl keeps the custom method but drops the body on 301 and 302 redirects, while only POST must become GET
+                $curlopts[\CURLOPT_POSTREDIR] = \CURL_REDIR_POST_301 | \CURL_REDIR_POST_302;
+            }
         }
 
         if ($options['peer_fingerprint']) {

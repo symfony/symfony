@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Encoder\XmlEncoder;
+use Symfony\Component\Serializer\Exception\BadMethodCallException;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
 use Symfony\Component\Serializer\Exception\UnexpectedValueException;
 use Symfony\Component\Serializer\Normalizer\CustomNormalizer;
@@ -1060,6 +1061,22 @@ class XmlEncoderTest extends TestCase
         $this->expectExceptionMessage('An unexpected value could not be serialized: stream resource');
 
         (new XmlEncoder())->encode(tmpfile(), 'xml');
+    }
+
+    #[DataProvider('provideObjectDataWithoutSerializer')]
+    public function testEncodeObjectWithoutSerializer(array|object $data, string $method)
+    {
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage(\sprintf('The serializer needs to be set to allow "%s::%s()" to be used with object data.', XmlEncoder::class, $method));
+
+        (new XmlEncoder())->encode($data, 'xml');
+    }
+
+    public static function provideObjectDataWithoutSerializer(): iterable
+    {
+        yield 'root' => [new \stdClass(), 'buildXml'];
+        yield 'element' => [['foo' => new \stdClass()], 'selectNodeType'];
+        yield 'attribute' => [['foo' => ['@bar' => new \stdClass(), '#' => 'Test']], 'buildXml'];
     }
 
     public function testReentrantXmlEncoder()

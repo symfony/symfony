@@ -266,12 +266,12 @@ class UnstructuredHeaderTest extends TestCase
 
     public static function provideInvalidNames()
     {
-        yield [""];
+        yield [''];
         yield ["X-A\r\nX-Injected: value"];
         yield ["X-A\nX-Injected: value"];
         yield ["X-A\rX-Injected: value"];
         yield ["X-A: value\r\nX-Injected"];
-        yield ["X A"];
+        yield ['X A'];
         yield ["X-A\t"];
         yield ["X-\x00A"];
         yield ["X-\x7fA"];

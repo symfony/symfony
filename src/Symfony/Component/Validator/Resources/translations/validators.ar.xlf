@@ -648,7 +648,7 @@
             </trans-unit>
             <trans-unit id="166">
                 <source>This value is not valid YAML.</source>
-                <target state="needs-review-translation">هذه القيمة ليست YAML صالحًا.</target>
+                <target>هذه القيمة ليست YAML صالحًا.</target>
             </trans-unit>
         </body>
     </file>

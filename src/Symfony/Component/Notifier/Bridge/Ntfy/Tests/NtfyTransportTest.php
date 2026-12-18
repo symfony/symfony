@@ -103,7 +103,7 @@ final class NtfyTransportTest extends TransportTestCase
             $expectedBody = json_encode(['topic' => 'test', 'title' => 'Hello', 'message' => 'World']);
             $expectedAuthorization = 'Authorization: Bearer testtokentesttoken';
             $this->assertJsonStringEqualsJsonString($expectedBody, $options['body']);
-            $this->assertTrue(\in_array($expectedAuthorization, $options['headers'], true));
+            $this->assertContains($expectedAuthorization, $options['headers']);
 
             return new MockResponse(json_encode(['id' => '2BYIwRmvBKcv', 'event' => 'message']));
         });
@@ -121,7 +121,7 @@ final class NtfyTransportTest extends TransportTestCase
             $expectedBody = json_encode(['topic' => 'test', 'title' => 'Hello', 'message' => 'World']);
             $expectedAuthorization = 'Authorization: Basic dGVzdF91c2VyOnRlc3RfcGFzc3dvcmQ=';
             $this->assertJsonStringEqualsJsonString($expectedBody, $options['body']);
-            $this->assertTrue(\in_array($expectedAuthorization, $options['headers'], true));
+            $this->assertContains($expectedAuthorization, $options['headers']);
 
             return new MockResponse(json_encode(['id' => '2BYIwRmvBKcv', 'event' => 'message']));
         });

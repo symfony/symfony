@@ -54,7 +54,7 @@ abstract class CompleteConfigurationTestCase extends TestCase
 
         // login link
         $expiredStorage = $container->getDefinition($expiredStorageId = 'security.authenticator.expired_login_link_storage.main');
-        $this->assertEquals('cache.redis', (string) $expiredStorage->getArgument(0));
+        $this->assertSame('cache.redis', (string) $expiredStorage->getArgument(0));
         $this->assertEquals(3600, (string) $expiredStorage->getArgument(1));
 
         $linker = $container->getDefinition($linkerId = 'security.authenticator.login_link_handler.main');
@@ -77,7 +77,7 @@ abstract class CompleteConfigurationTestCase extends TestCase
 
         // login throttling
         $listener = $container->getDefinition('security.listener.login_throttling.main');
-        $this->assertEquals('app.rate_limiter', (string) $listener->getArgument(1));
+        $this->assertSame('app.rate_limiter', (string) $listener->getArgument(1));
         $this->assertSame('app.rate_limiter', $listener->getArgument(2));
     }
 

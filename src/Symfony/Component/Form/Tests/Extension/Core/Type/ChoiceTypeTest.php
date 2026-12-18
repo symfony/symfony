@@ -2012,7 +2012,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
         ]);
 
         $form->submit(['My invalid choice']);
-        $this->assertEquals("ERROR: You are not able to use value \"My invalid choice\"\n", (string) $form->getErrors(true));
+        $this->assertSame("ERROR: You are not able to use value \"My invalid choice\"\n", (string) $form->getErrors(true));
     }
 
     public function testInvalidMessageAwarenessForMultipleWithoutScalarOrArrayViewData()
@@ -2025,7 +2025,7 @@ class ChoiceTypeTest extends BaseTypeTestCase
         ]);
 
         $form->submit(new \stdClass());
-        $this->assertEquals("ERROR: You are not able to use value \"stdClass\"\n", (string) $form->getErrors(true));
+        $this->assertSame("ERROR: You are not able to use value \"stdClass\"\n", (string) $form->getErrors(true));
     }
 
     // https://github.com/symfony/symfony/issues/3298

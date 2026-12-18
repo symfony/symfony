@@ -238,10 +238,10 @@ class YamlFileLoaderTest extends TestCase
 
         $aliases = $container->getAliases();
         $this->assertArrayHasKey('alias_for_foo', $aliases, '->load() parses aliases');
-        $this->assertEquals('foo', (string) $aliases['alias_for_foo'], '->load() parses aliases');
+        $this->assertSame('foo', (string) $aliases['alias_for_foo'], '->load() parses aliases');
         $this->assertFalse($aliases['alias_for_foo']->isPublic());
         $this->assertArrayHasKey('another_alias_for_foo', $aliases);
-        $this->assertEquals('foo', (string) $aliases['another_alias_for_foo']);
+        $this->assertSame('foo', (string) $aliases['another_alias_for_foo']);
         $this->assertTrue($aliases['another_alias_for_foo']->isPublic());
 
         $this->assertEquals(['decorated', null, 0], $services['decorator_service']->getDecoratedService());

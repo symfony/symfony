@@ -315,7 +315,7 @@ class ContainerBuilderTest extends TestCase
         $builder = new ContainerBuilder();
         $builder->register('bar', 'stdClass');
 
-        $this->assertTrue($builder->get('bar') === $builder->get('bar'), '->get() always returns the same instance if the service is shared');
+        $this->assertSame($builder->get('bar'), $builder->get('bar'), '->get() always returns the same instance if the service is shared');
     }
 
     public function testGetCreatesServiceBasedOnDefinition()
@@ -571,7 +571,7 @@ class ContainerBuilderTest extends TestCase
         $builder->setAlias('bar', 'foo');
         $this->assertTrue($builder->hasAlias('bar'), '->hasAlias() returns true if the alias exists');
         $this->assertFalse($builder->hasAlias('foobar'), '->hasAlias() returns false if the alias does not exist');
-        $this->assertEquals('foo', (string) $builder->getAlias('bar'), '->getAlias() returns the aliased service');
+        $this->assertSame('foo', (string) $builder->getAlias('bar'), '->getAlias() returns the aliased service');
         $this->assertTrue($builder->has('bar'), '->setAlias() defines a new service');
         $this->assertSame($builder->get('bar'), $builder->get('foo'), '->setAlias() creates a service that is an alias to another one');
 
@@ -598,10 +598,10 @@ class ContainerBuilderTest extends TestCase
         $builder->setAlias('moo', new Alias('foo', false));
 
         $aliases = $builder->getAliases();
-        $this->assertEquals('foo', (string) $aliases['bar']);
+        $this->assertSame('foo', (string) $aliases['bar']);
         $this->assertTrue($aliases['bar']->isPublic());
-        $this->assertEquals('foo', (string) $aliases['foobar']);
-        $this->assertEquals('foo', (string) $aliases['moo']);
+        $this->assertSame('foo', (string) $aliases['foobar']);
+        $this->assertSame('foo', (string) $aliases['moo']);
         $this->assertFalse($aliases['moo']->isPublic());
 
         $builder->register('bar', 'stdClass');
@@ -666,7 +666,7 @@ class ContainerBuilderTest extends TestCase
         $passes = $builder->getCompiler()->getPassConfig()->getPasses();
         $this->assertCount(\count($passes) - 2, $defaultPasses);
         // Pass 1 is executed later
-        $this->assertTrue(array_search($pass1, $passes, true) > array_search($pass2, $passes, true));
+        $this->assertGreaterThan(array_search($pass2, $passes, true), array_search($pass1, $passes, true));
     }
 
     public function testCreateService()
@@ -858,14 +858,14 @@ class ContainerBuilderTest extends TestCase
         }
 
         // The second argument should have been ignored.
-        $this->assertEquals(1, $i);
+        $this->assertSame(1, $i);
 
         $i = 0;
         foreach ($lazyContext->lazyEmptyValues as $k => $v) {
             ++$i;
         }
 
-        $this->assertEquals(0, $i);
+        $this->assertSame(0, $i);
     }
 
     public function testCreateSyntheticService()
@@ -1065,7 +1065,7 @@ class ContainerBuilderTest extends TestCase
 
         $aliases = $container->getAliases();
         $this->assertArrayHasKey('alias_for_foo', $aliases);
-        $this->assertEquals('foo', (string) $aliases['alias_for_foo']);
+        $this->assertSame('foo', (string) $aliases['alias_for_foo']);
 
         $container = new ContainerBuilder();
         $container->setResourceTracking(false);

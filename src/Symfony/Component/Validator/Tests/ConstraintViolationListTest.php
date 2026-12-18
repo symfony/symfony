@@ -121,7 +121,7 @@ class ConstraintViolationListTest extends TestCase
 
             EOF;
 
-        $this->assertEquals($expected, (string) $this->list);
+        $this->assertSame($expected, (string) $this->list);
     }
 
     #[DataProvider('findByCodesProvider')]

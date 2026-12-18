@@ -97,7 +97,7 @@ class ResolveInvalidReferencesPassTest extends TestCase
         $this->process($container);
 
         $arguments = $def->getArguments();
-        $this->assertEquals('bar', (string) $arguments[0]);
+        $this->assertSame('bar', (string) $arguments[0]);
     }
 
     public function testProcessRemovesPropertiesOnInvalid()

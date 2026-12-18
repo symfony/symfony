@@ -70,7 +70,7 @@ class ImportMapRequireCommandTest extends KernelTestCase
         $commandTester->assertCommandIsSuccessful();
 
         $output = $commandTester->getDisplay();
-        $this->assertEquals($this->trimBeginEndOfEachLine($expected), $this->trimBeginEndOfEachLine($output));
+        $this->assertSame($this->trimBeginEndOfEachLine($expected), $this->trimBeginEndOfEachLine($output));
     }
 
     public static function getRequirePackageTests(): iterable

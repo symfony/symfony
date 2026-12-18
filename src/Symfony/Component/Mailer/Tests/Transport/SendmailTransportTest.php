@@ -50,7 +50,7 @@ class SendmailTransportTest extends TestCase
     public function testToString()
     {
         $t = new SendmailTransport();
-        $this->assertEquals('smtp://sendmail', (string) $t);
+        $this->assertSame('smtp://sendmail', (string) $t);
     }
 
     public function testToIsUsedWhenRecipientsAreNotSet()

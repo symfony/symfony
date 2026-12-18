@@ -56,7 +56,7 @@ class ChoiceTypeTranslationTest extends TypeTestCase
         ]);
 
         $form->submit(['My invalid choice']);
-        $this->assertEquals(
+        $this->assertSame(
             "ERROR: Translation of: You are not able to use value \"My invalid choice\"\n",
             (string) $form->getErrors(true)
         );
@@ -72,7 +72,7 @@ class ChoiceTypeTranslationTest extends TypeTestCase
         ]);
 
         $form->submit(new \stdClass());
-        $this->assertEquals(
+        $this->assertSame(
             "ERROR: Translation of: You are not able to use value \"stdClass\"\n",
             (string) $form->getErrors(true)
         );

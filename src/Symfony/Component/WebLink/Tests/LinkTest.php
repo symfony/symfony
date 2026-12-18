@@ -46,7 +46,7 @@ class LinkTest extends TestCase
             ->withoutRel('next');
 
         $this->assertSame('http://www.google.com', $link->getHref());
-        $this->assertFalse(\in_array('next', $link->getRels(), true));
+        $this->assertNotContains('next', $link->getRels());
         $this->assertArrayNotHasKey('me', $link->getAttributes());
     }
 

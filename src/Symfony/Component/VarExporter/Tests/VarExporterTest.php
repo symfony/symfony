@@ -198,7 +198,7 @@ class VarExporterTest extends TestCase
 
         $this->assertInstanceOf(\BcMath\Number::class, $copy);
         $this->assertSame((string) $value, (string) $copy);
-        $this->assertTrue($value == $copy);
+        $this->assertEquals($value, $copy);
     }
 
     #[DataProvider('provideExport')]

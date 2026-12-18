@@ -84,8 +84,8 @@ class CovertTest extends TestCase
             $this->assertEquals($request->getUploadedFiles(), $finalRequest->getUploadedFiles());
             $this->assertEquals($request->getMethod(), $finalRequest->getMethod());
             $this->assertEquals($request->getRequestTarget(), $finalRequest->getRequestTarget());
-            $this->assertEquals((string) $request->getUri(), (string) $finalRequest->getUri());
-            $this->assertEquals((string) $request->getBody(), (string) $finalRequest->getBody());
+            $this->assertSame((string) $request->getUri(), (string) $finalRequest->getUri());
+            $this->assertSame((string) $request->getBody(), (string) $finalRequest->getBody());
             $this->assertEquals($strToLower($request->getHeaders()), $strToLower($finalRequest->getHeaders()));
             $this->assertEquals($request->getProtocolVersion(), $finalRequest->getProtocolVersion());
         } else {
@@ -176,7 +176,7 @@ class CovertTest extends TestCase
             };
             $this->assertEquals($response->getStatusCode(), $finalResponse->getStatusCode());
             $this->assertEquals($response->getReasonPhrase(), $finalResponse->getReasonPhrase());
-            $this->assertEquals((string) $response->getBody(), (string) $finalResponse->getBody());
+            $this->assertSame((string) $response->getBody(), (string) $finalResponse->getBody());
             $this->assertEquals($strToLower($response->getHeaders()), $strToLower($finalResponse->getHeaders()));
             $this->assertEquals($response->getProtocolVersion(), $finalResponse->getProtocolVersion());
         } else {

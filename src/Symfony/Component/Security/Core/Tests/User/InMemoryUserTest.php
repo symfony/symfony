@@ -57,7 +57,7 @@ class InMemoryUserTest extends TestCase
     public function testToString()
     {
         $user = new InMemoryUser('fabien', 'superpass');
-        $this->assertEquals('fabien', (string) $user);
+        $this->assertSame('fabien', (string) $user);
     }
 
     /**

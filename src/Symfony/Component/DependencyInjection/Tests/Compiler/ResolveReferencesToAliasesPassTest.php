@@ -34,7 +34,7 @@ class ResolveReferencesToAliasesPassTest extends TestCase
         $this->process($container);
 
         $arguments = $def->getArguments();
-        $this->assertEquals('foo', (string) $arguments[0]);
+        $this->assertSame('foo', (string) $arguments[0]);
     }
 
     public function testProcessRecursively()
@@ -50,7 +50,7 @@ class ResolveReferencesToAliasesPassTest extends TestCase
         $this->process($container);
 
         $arguments = $def->getArguments();
-        $this->assertEquals('foo', (string) $arguments[0]);
+        $this->assertSame('foo', (string) $arguments[0]);
     }
 
     public function testAliasCircularReference()

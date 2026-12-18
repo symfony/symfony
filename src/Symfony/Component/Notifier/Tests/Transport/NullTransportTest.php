@@ -22,7 +22,7 @@ class NullTransportTest extends TestCase
 {
     public function testToString()
     {
-        $this->assertEquals('null', (string) (new NullTransport()));
+        $this->assertSame('null', (string) (new NullTransport()));
     }
 
     public function testSend()

@@ -787,9 +787,9 @@ class CountriesTest extends ResourceBundleTestCase
         $namesCount = \count(Countries::getNames());
 
         // we base all on Name count since it is the first to be generated
-        $this->assertEquals($namesCount, $alpha2Count, 'Alpha 2 count does not match');
-        $this->assertEquals($namesCount, $alpha3Count, 'Alpha 3 count does not match');
-        $this->assertEquals($namesCount, $numericCodesCount, 'Numeric codes count does not match');
+        $this->assertSame($namesCount, $alpha2Count, 'Alpha 2 count does not match');
+        $this->assertSame($namesCount, $alpha3Count, 'Alpha 3 count does not match');
+        $this->assertSame($namesCount, $numericCodesCount, 'Numeric codes count does not match');
     }
 
     public function testGetCountryCodes()

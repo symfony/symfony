@@ -48,6 +48,7 @@ final class Transport
         Bridge\GatewayApi\GatewayApiTransportFactory::class,
         Bridge\GoIp\GoIpTransportFactory::class,
         Bridge\GoogleChat\GoogleChatTransportFactory::class,
+        Bridge\GoSms\GoSmsTransportFactory::class,
         Bridge\Infobip\InfobipTransportFactory::class,
         Bridge\Instagram\InstagramTransportFactory::class,
         Bridge\Iqsms\IqsmsTransportFactory::class,

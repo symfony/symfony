@@ -138,6 +138,10 @@ return static function (ContainerConfigurator $container) {
             ->tag('texter.transport_factory')
             ->tag('chatter.transport_factory')
 
+        ->set('notifier.transport_factory.go-sms', Bridge\GoSms\GoSmsTransportFactory::class)
+            ->parent('notifier.transport_factory.abstract')
+            ->tag('texter.transport_factory')
+
         ->set('notifier.transport_factory.null', NullTransportFactory::class)
             ->parent('notifier.transport_factory.abstract')
             ->tag('chatter.transport_factory')

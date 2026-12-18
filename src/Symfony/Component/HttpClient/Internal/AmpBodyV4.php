@@ -105,20 +105,25 @@ class AmpBodyV4 implements RequestBody, InputStream
             return $body;
         }
 
+        $read = null !== $body->uploaded;
         $body->uploaded = null;
-
-        if (\is_resource($body->resource)) {
-            fseek($body->resource, $body->offset);
-
-            // amphp closes its stream when it reaches the end of the resource, so a new one is created
-            return new $body($body->resource, $body->info, $body->onProgress);
-        }
 
         if (\is_string($body->body)) {
             $body->offset = 0;
+
+            return $body;
         }
 
-        return $body;
+        if (!$read) {
+            return $body;
+        }
+
+        if (!\is_resource($body->resource) || !stream_get_meta_data($body->resource)['seekable'] || 0 !== fseek($body->resource, $body->offset)) {
+            throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', $body->info['url']));
+        }
+
+        // amphp closes its stream when it reaches the end of the resource, so a new one is created
+        return new $body($body->resource, $body->info, $body->onProgress);
     }
 
     private function doRead(): Promise

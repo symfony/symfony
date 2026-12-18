@@ -14,6 +14,7 @@ namespace Symfony\Component\HttpClient\Tests;
 use Amp\Cancellation;
 use Amp\CancelledException;
 use Amp\DeferredFuture;
+use Amp\Dns;
 use Amp\Future;
 use Amp\Http\Client\Request;
 use Amp\Http\Client\Response;
@@ -584,6 +585,40 @@ class AmpHttpClientTest extends HttpClientTestCase
             $this->assertSame('Host "10.0.0.5" is blocked for "http://10.0.0.5/".', $e->getMessage());
         } finally {
             $proxy->close();
+        }
+    }
+
+    public function testHostWithoutDnsRecordIsNotResolvedBehindAProxy()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test needs amphp/http-client 5.');
+        }
+
+        $resolver = Dns\dnsResolver();
+        Dns\dnsResolver(new class implements Dns\DnsResolver {
+            public function resolve(string $name, ?int $typeRestriction = null, ?Cancellation $cancellation = null): array
+            {
+                return [];
+            }
+
+            public function query(string $name, int $type, ?Cancellation $cancellation = null): array
+            {
+                return [];
+            }
+        });
+
+        try {
+            $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'http://no-record.test:'.self::port().'/', [
+                'proxy' => 'http://127.0.0.1:'.self::port(),
+                'extra' => ['pre_connect' => static function () {}],
+            ]);
+
+            $this->expectException(TransportException::class);
+            $this->expectExceptionMessage('Could not resolve host "no-record.test".');
+
+            $response->getStatusCode();
+        } finally {
+            Dns\dnsResolver($resolver);
         }
     }
 

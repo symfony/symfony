@@ -156,24 +156,74 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     }
 
     #[Group('dns-sensitive')]
-    public function testCachedHostIsResolvedToTheCheckedIp()
+    public function testFirstAddressThatIsNotBlockedIsUsed()
     {
-        DnsMock::withMockedHosts(['example.com' => [['type' => 'A', 'ip' => '104.26.14.6']]]);
+        TestHttpServer::start();
+        DnsMock::withMockedHosts(['example.com' => [['type' => 'A', 'ip' => '10.0.0.5'], ['type' => 'A', 'ip' => '127.0.0.1']]]);
 
-        $resolved = [];
-        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$resolved) {
-            $resolved[] = $options['resolve'] ?? [];
+        $clients = ['native' => new NativeHttpClient()];
+        if (\extension_loaded('curl')) {
+            $clients['curl'] = new CurlHttpClient();
+        }
 
-            return new MockResponse('foo', ['primary_ip' => '104.26.14.6']);
-        }));
+        foreach ($clients as $type => $client) {
+            $client = new NoPrivateNetworkHttpClient($client, '10.0.0.0/8');
 
-        $client->request('GET', 'http://example.com/')->getContent();
+            $this->assertSame(200, $client->request('GET', 'http://example.com:'.self::port().'/')->getStatusCode(), $type);
+        }
+    }
 
-        DnsMock::withMockedHosts(['example.com' => [['type' => 'A', 'ip' => '127.0.0.1']]]);
+    #[Group('dns-sensitive')]
+    public function testResolvedHostIsRememberedWhileAResponseIsOpen()
+    {
+        TestHttpServer::start();
 
-        $client->request('GET', 'http://example.com/')->getContent();
+        $clients = ['native' => new NativeHttpClient()];
+        if (\extension_loaded('curl')) {
+            $clients['curl'] = new CurlHttpClient();
+        }
 
-        $this->assertSame([['example.com' => '104.26.14.6'], ['example.com' => '104.26.14.6']], $resolved);
+        foreach ($clients as $type => $client) {
+            $client = new NoPrivateNetworkHttpClient($client, '10.0.0.0/8');
+
+            DnsMock::withMockedHosts(['example.com' => [['type' => 'A', 'ip' => '127.0.0.1']]]);
+            $response = $client->request('GET', 'http://example.com:'.self::port().'/');
+            $this->assertSame(200, $response->getStatusCode(), $type);
+
+            DnsMock::withMockedHosts(['example.com' => [['type' => 'A', 'ip' => '10.0.0.5']]]);
+            $this->assertSame(200, $client->request('GET', 'http://example.com:'.self::port().'/')->getStatusCode(), $type);
+        }
+    }
+
+    #[Group('dns-sensitive')]
+    public function testHostThatDoesNotResolve()
+    {
+        DnsMock::withMockedHosts([]);
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient());
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Could not resolve host "symfony.invalid".');
+
+        $client->request('GET', 'http://symfony.invalid/');
+    }
+
+    #[Group('dns-sensitive')]
+    public function testIpv6AddressIsUsedWhenOnlyIpv6SubnetsAreGiven()
+    {
+        if (!\defined('STREAM_PF_INET6')) {
+            $this->markTestSkipped('IPv6 is not supported.');
+        }
+
+        DnsMock::withMockedHosts(['example.com' => [['type' => 'A', 'ip' => '104.26.14.6'], ['type' => 'AAAA', 'ipv6' => '2606:4700::6810:e06']]]);
+
+        $ips = [];
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('foo')), 'fc00::/7');
+        $response = $client->request('GET', 'http://example.com/', ['extra' => ['pre_connect' => static function (string $ip) use (&$ips) {
+            $ips[] = $ip;
+        }]]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['2606:4700::6810:e06'], $ips);
     }
 
     #[DataProvider('getIpv4MappedRequestData')]
@@ -499,24 +549,6 @@ class NoPrivateNetworkHttpClientTest extends TestCase
             $this->assertSame(307, $client->request('POST', 'https://104.26.14.6/', $options)->getStatusCode());
             $this->assertSame([[0, null], [0, 0], [0, 0]], $requests);
         }
-    }
-
-    public function testRedirectsAreLeftToTheDecoratorWhenOnlyIpv6SubnetsAreGiven()
-    {
-        if (!\defined('STREAM_PF_INET6')) {
-            $this->markTestSkipped('IPv6 is not supported.');
-        }
-
-        $requests = [];
-        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
-            $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects'] ?? null];
-
-            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://[2606:4700::6810:e07]/']);
-        });
-
-        $client = new NoPrivateNetworkHttpClient($mockClient, 'fc00::/7');
-        $this->assertSame(302, $client->request('GET', 'http://[2606:4700::6810:e06]/', ['max_redirects' => 2])->getStatusCode());
-        $this->assertSame([[0, null], [0, 0], [0, 0]], $requests);
     }
 
     #[RequiresPhpExtension('openssl')]

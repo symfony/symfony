@@ -276,6 +276,8 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
                 $ip = self::dnsResolve($host, $multi, $info, $onProgress, $preConnect);
                 $url['authority'] = substr_replace($url['authority'], $ip, -\strlen($host) - \strlen($port), \strlen($host));
             } elseif ($preConnect) {
+                // A proxy resolves the host itself, so the IP that is checked is the one that the host has from here
+                self::dnsResolve($host, $multi, $info, null, $preConnect);
                 self::dnsResolve(parse_url($proxy['url'], \PHP_URL_HOST), $multi, $info, $onProgress, $preConnect, parse_url($proxy['url'], \PHP_URL_PORT));
             }
 
@@ -347,54 +349,34 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
      */
     private static function dnsResolve(string $host, NativeClientState $multi, array &$info, ?\Closure $onProgress, ?callable $preConnect = null, ?int $proxyPort = null): string
     {
-        $hostname = $host;
         $flag = '' !== $host && '[' === $host[0] && ']' === $host[-1] && str_contains($host, ':') ? \FILTER_FLAG_IPV6 : \FILTER_FLAG_IPV4;
         $ip = \FILTER_FLAG_IPV6 === $flag ? substr($host, 1, -1) : $host;
         $now = microtime(true);
+        $port = $proxyPort ?? (int) $info['primary_port'];
+        $url = implode('', $info['url']);
+        $accept = $preConnect ? static fn (string $ip) => $preConnect($ip, $host, $port, $url) : null;
 
         if (filter_var($ip, \FILTER_VALIDATE_IP, $flag)) {
             // The host is already an IP address
+            $accept && $accept($ip);
         } elseif (null === $ip = $multi->dnsCache[$host] ?? null) {
             $info['debug'] .= "* Hostname was NOT found in DNS cache\n";
-
-            if ($ip = gethostbynamel($host)) {
-                $ip = $ip[0];
-            } elseif (!\defined('STREAM_PF_INET6')) {
-                throw new TransportException(\sprintf('Could not resolve host "%s".', $host));
-            } elseif ($ip = dns_get_record($host, \DNS_AAAA)) {
-                $ip = $ip[0]['ipv6'];
-            } elseif (\extension_loaded('sockets')) {
-                if (!$addrInfo = socket_addrinfo_lookup($host, 0, ['ai_socktype' => \SOCK_STREAM, 'ai_family' => \AF_INET6])) {
-                    throw new TransportException(\sprintf('Could not resolve host "%s".', $host));
-                }
-
-                $ip = socket_addrinfo_explain($addrInfo[0])['ai_addr']['sin6_addr'];
-            } elseif ('localhost' === $host || 'localhost.' === $host) {
-                $ip = '::1';
-            } else {
-                throw new TransportException(\sprintf('Could not resolve host "%s".', $host));
-            }
-
-            $multi->dnsCache[$host] = $ip;
+            $multi->dnsCache[$host] = $ip = self::dnsLookup($host, $accept);
             $info['debug'] .= "* Added {$host}:0:{$ip} to DNS cache\n";
         } else {
             $info['debug'] .= "* Hostname was found in DNS cache\n";
+            $accept && $accept($ip);
         }
 
-        $host = str_contains($ip, ':') ? "[$ip]" : $ip;
         $info['namelookup_time'] = microtime(true) - ($info['start_time'] ?: $now);
         $info['primary_ip'] = $ip;
-
-        if ($preConnect) {
-            $preConnect($ip, $hostname, $proxyPort ?? (int) $info['primary_port'], implode('', $info['url']));
-        }
 
         if ($onProgress) {
             // Notify DNS resolution
             $onProgress();
         }
 
-        return $host;
+        return str_contains($ip, ':') ? "[$ip]" : $ip;
     }
 
     /**
@@ -476,6 +458,8 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
                 $ip = self::dnsResolve($host, $multi, $info, $onProgress, $preConnect);
                 $url['authority'] = substr_replace($url['authority'], $ip, -\strlen($host) - \strlen($port), \strlen($host));
             } elseif ($preConnect) {
+                // A proxy resolves the host itself, so the IP that is checked is the one that the host has from here
+                self::dnsResolve($host, $multi, $info, null, $preConnect);
                 self::dnsResolve(parse_url($proxy['url'], \PHP_URL_HOST), $multi, $info, $onProgress, $preConnect, parse_url($proxy['url'], \PHP_URL_PORT));
             }
 

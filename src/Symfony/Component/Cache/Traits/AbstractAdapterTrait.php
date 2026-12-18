@@ -155,8 +155,9 @@ trait AbstractAdapterTrait
 
         foreach ($keys as $key) {
             $ids[$key] = $this->getId($key);
-            unset($this->deferred[$key]);
         }
+
+        $this->deferred = array_diff_key($this->deferred, $ids);
 
         try {
             if ($this->doDelete($ids)) {

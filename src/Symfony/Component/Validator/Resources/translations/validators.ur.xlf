@@ -650,6 +650,10 @@
                 <source>This value is not valid YAML.</source>
                 <target state="needs-review-translation">یہ ویلیو درست YAML نہیں ہے۔</target>
             </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">ویڈیو اسٹریم ایک تھمب نیل ہے، ویڈیو نہیں۔</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

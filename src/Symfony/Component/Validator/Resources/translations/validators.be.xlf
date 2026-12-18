@@ -650,6 +650,10 @@
                 <source>This value is not valid YAML.</source>
                 <target state="needs-review-translation">Гэта значэнне не з'яўляецца сапраўдным YAML.</target>
             </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">Відэапаток з'яўляецца мініяцюрай, а не відэа.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

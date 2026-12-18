@@ -650,6 +650,10 @@
                 <source>This value is not valid YAML.</source>
                 <target state="needs-review-translation">Ин қимат YAML-и дуруст нест.</target>
             </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">Ҷараёни видео тасвири хурд аст, на видео.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

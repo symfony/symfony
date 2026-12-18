@@ -179,6 +179,31 @@ abstract class AdapterTestCase extends CachePoolTest
         $this->assertEqualsWithDelta(9 + time(), $metadata[CacheItem::METADATA_EXPIRY], 1);
     }
 
+    public function testDeleteItemsKeepsDeferredItemsWhenAKeyIsInvalid()
+    {
+        if (isset($this->skippedTests[__FUNCTION__]) || isset($this->skippedTests['testDeleteItemsInvalidKeys'])) {
+            $this->markTestSkipped($this->skippedTests[__FUNCTION__] ?? $this->skippedTests['testDeleteItemsInvalidKeys']);
+        }
+
+        $cache = $this->createCachePool();
+        $item = $cache->getItem('key0');
+        if (!$cache->save($item->set('value')) || !$cache->hasItem('key0')) {
+            $this->markTestSkipped('The pool does not store cache items.');
+        }
+
+        $cache->saveDeferred($cache->getItem('key1')->set('value'));
+
+        try {
+            $cache->deleteItems(['key1', 'invalid{key']);
+            $this->fail(InvalidArgumentException::class.' expected.');
+        } catch (InvalidArgumentException) {
+        }
+
+        $cache->commit();
+
+        $this->assertTrue($cache->hasItem('key1'));
+    }
+
     public function testDefaultLifeTime()
     {
         if (isset($this->skippedTests[__FUNCTION__])) {

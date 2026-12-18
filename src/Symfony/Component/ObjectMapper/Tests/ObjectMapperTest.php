@@ -91,6 +91,20 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalConstructorArgument
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalSourceMap\Address as ConditionalSourceMapAddress;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalSourceMap\User as ConditionalSourceMapUser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalSourceMap\UserDto as ConditionalSourceMapUserDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\Address as ConstructorParameterTypeAddress;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\AddressInput as ConstructorParameterTypeAddressInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\CoordinatesInput as ConstructorParameterTypeCoordinatesInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\DeliveryInput as ConstructorParameterTypeDeliveryInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\LocatableParcel as ConstructorParameterTypeLocatableParcel;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\ParcelInput as ConstructorParameterTypeParcelInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\PinInput as ConstructorParameterTypePinInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\Shipment as ConstructorParameterTypeShipment;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\ShipmentInput as ConstructorParameterTypeShipmentInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\ShipmentPlainInput as ConstructorParameterTypeShipmentPlainInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\ShipmentRenamedInput as ConstructorParameterTypeShipmentRenamedInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\ShipmentWithAddressTransform as ConstructorParameterTypeShipmentWithAddressTransform;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\ShipmentWithUntypedAddress as ConstructorParameterTypeShipmentWithUntypedAddress;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ConstructorParameterType\UntypedParcel as ConstructorParameterTypeUntypedParcel;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\D;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\DeeperRecursion\Recursive;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\DeeperRecursion\RecursiveDto;
@@ -2091,6 +2105,77 @@ final class ObjectMapperTest extends TestCase
         $this->expectExceptionMessage('of type ?parent');
 
         $mapper->map(new SelfTypedPropertyChildSource('child', new SelfTypedPropertyRelatedSource('related')), SelfTypedPropertyParentlessTarget::class);
+    }
+
+    #[DataProvider('provideSourcesOfANestedConstructorArgumentTypedWithItsOwnClass')]
+    public function testNestedConstructorArgumentIsLeftAloneWhenItsParameterIsTypedWithItsOwnClass(object $source, string $targetClass, ?PropertyAccessorInterface $accessor)
+    {
+        $shipment = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map($source, $targetClass);
+
+        $this->assertSame('PARIS', $shipment->address->city);
+    }
+
+    public static function provideSourcesOfANestedConstructorArgumentTypedWithItsOwnClass(): iterable
+    {
+        yield 'declared property' => [new ConstructorParameterTypeShipmentInput(), ConstructorParameterTypeShipment::class, null];
+        yield 'declared property, with a property accessor' => [new ConstructorParameterTypeShipmentInput(), ConstructorParameterTypeShipment::class, PropertyAccess::createPropertyAccessor()];
+        yield 'explicit mapping' => [new ConstructorParameterTypeShipmentRenamedInput(), ConstructorParameterTypeShipment::class, null];
+        yield 'metadata read from the target' => [new ConstructorParameterTypeShipmentPlainInput(), ConstructorParameterTypeShipment::class, null];
+        yield 'untyped property' => [new ConstructorParameterTypeShipmentInput(), ConstructorParameterTypeShipmentWithUntypedAddress::class, null];
+    }
+
+    public function testNestedConstructorArgumentWithoutASameNamePropertyIsLeftAloneWhenItsParameterIsTypedWithItsOwnClass()
+    {
+        $delivery = (new ObjectMapper())->map(new ConstructorParameterTypeDeliveryInput());
+
+        $this->assertSame('PARIS', $delivery->destination->city);
+    }
+
+    public function testNestedConstructorArgumentIsOnlyMappedToATargetThatFitsBothItsParameterAndItsProperty()
+    {
+        $pin = (new ObjectMapper())->map(new ConstructorParameterTypePinInput());
+
+        $this->assertInstanceOf(ConstructorParameterTypeCoordinatesInput::class, $pin->coordinates);
+    }
+
+    public function testNestedConstructorArgumentReadFromAGetterIsMappedToItsParameterType()
+    {
+        $parcel = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new ConstructorParameterTypeParcelInput());
+
+        $this->assertInstanceOf(ConstructorParameterTypeAddress::class, $parcel->address);
+        $this->assertSame('Paris', $parcel->address->city);
+    }
+
+    #[DataProvider('provideGetterSourcesOfANestedConstructorArgumentThatFitsItsDeclaredTypes')]
+    public function testNestedConstructorArgumentReadFromAGetterIsPassedAsIsWhenItFitsItsDeclaredTypes(object $source, string $targetClass, string $expectedClass)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map($source, $targetClass);
+
+        $this->assertInstanceOf($expectedClass, $target->address);
+    }
+
+    public static function provideGetterSourcesOfANestedConstructorArgumentThatFitsItsDeclaredTypes(): iterable
+    {
+        yield 'untyped, one target' => [new ConstructorParameterTypeParcelInput(), ConstructorParameterTypeUntypedParcel::class, ConstructorParameterTypeAddressInput::class];
+        yield 'untyped, two targets' => [new #[Map(target: ConstructorParameterTypeUntypedParcel::class)] class {
+            public function getAddress(): InnerSource
+            {
+                return new InnerSource();
+            }
+        }, ConstructorParameterTypeUntypedParcel::class, InnerSource::class];
+        yield 'interface implemented by the value' => [new #[Map(target: ConstructorParameterTypeLocatableParcel::class)] class {
+            public function getAddress(): ConstructorParameterTypeCoordinatesInput
+            {
+                return new ConstructorParameterTypeCoordinatesInput();
+            }
+        }, ConstructorParameterTypeLocatableParcel::class, ConstructorParameterTypeCoordinatesInput::class];
+    }
+
+    public function testNestedConstructorArgumentReadFromAGetterIgnoresTheTransformOfAPropertyOfAnotherType()
+    {
+        $shipment = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new ConstructorParameterTypeParcelInput(), ConstructorParameterTypeShipmentWithAddressTransform::class);
+
+        $this->assertSame('PARIS', $shipment->address->city);
     }
 
     public function testExplicitMappingTakesPriorityOverImplicitSameNameProperty()

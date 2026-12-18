@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
+use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\FailoverTransport;
 use Symfony\Component\Notifier\Transport\TransportInterface;
@@ -73,6 +74,25 @@ class FailoverTransportTest extends TestCase
         $t->send($message);
         $t->send($message);
         $t->send($message);
+    }
+
+    public function testSwitchesToATransportSupportingTheNextMessage()
+    {
+        $first = new DummyMessage();
+        $second = new DummyMessage();
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->method('supports')->willReturnCallback(static fn (MessageInterface $message) => $message === $first);
+        $t1->expects($this->once())->method('send')->with($first)->willReturn(new SentMessage($first, 't1'));
+
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->method('supports')->willReturnCallback(static fn (MessageInterface $message) => $message === $second);
+        $t2->expects($this->once())->method('send')->with($second)->willReturn(new SentMessage($second, 't2'));
+
+        $t = new FailoverTransport([$t1, $t2]);
+
+        $this->assertSame('t1', $t->send($first)->getTransport());
+        $this->assertSame('t2', $t->send($second)->getTransport());
     }
 
     public function testSendAllDead()

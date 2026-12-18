@@ -62,7 +62,20 @@ class MockHttpClient implements HttpClientInterface, ResetInterface
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
         [$url, $options] = $this->prepareRequest($method, $url, $options, $this->defaultOptions, true);
+        $host = parse_url($url['authority'], \PHP_URL_HOST);
+        $port = parse_url($url['authority'], \PHP_URL_PORT) ?: ('http:' === $url['scheme'] ? 80 : 443);
         $url = implode('', $url);
+
+        if ($preConnect = $options['extra']['pre_connect'] ?? null) {
+            // No connection is made, but the host is checked like transports do before they connect
+            $accept = static fn (string $ip) => $preConnect($ip, $host, $port, $url);
+
+            if (filter_var($ip = trim($host, '[]'), \FILTER_VALIDATE_IP) || null !== $ip = $options['resolve'][$host] ?? null) {
+                $accept($ip);
+            } else {
+                self::dnsLookup($host, $accept);
+            }
+        }
 
         if (null === $this->responseFactory) {
             $response = new MockResponse();

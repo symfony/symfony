@@ -41,6 +41,59 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertStringEqualsFile($targetFilePath, 'SOURCE FILE');
     }
 
+    public function testCopyOntoItselfKeepsTheContent()
+    {
+        $filePath = $this->workspace.\DIRECTORY_SEPARATOR.'copy_same_file';
+
+        file_put_contents($filePath, 'SOURCE FILE');
+
+        $this->filesystem->copy($filePath, $filePath, true);
+
+        $this->assertStringEqualsFile($filePath, 'SOURCE FILE');
+    }
+
+    public function testCopyOntoItselfThroughASymlinkKeepsTheContent()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+
+        $filePath = $this->workspace.\DIRECTORY_SEPARATOR.'copy_same_file';
+        $symlinkPath = $this->workspace.\DIRECTORY_SEPARATOR.'copy_same_file_symlink';
+
+        file_put_contents($filePath, 'SOURCE FILE');
+        $this->filesystem->symlink($filePath, $symlinkPath);
+
+        $this->filesystem->copy($filePath, $symlinkPath, true);
+        $this->filesystem->copy($symlinkPath, $filePath, true);
+
+        $this->assertStringEqualsFile($filePath, 'SOURCE FILE');
+    }
+
+    public function testCopyOntoItselfThroughAHardlinkKeepsTheContent()
+    {
+        $this->markAsSkippedIfLinkIsMissing();
+
+        $filePath = $this->workspace.\DIRECTORY_SEPARATOR.'copy_same_file';
+        $hardlinkPath = $this->workspace.\DIRECTORY_SEPARATOR.'copy_same_file_hardlink';
+
+        file_put_contents($filePath, 'SOURCE FILE');
+        $this->filesystem->hardlink($filePath, $hardlinkPath);
+
+        $this->filesystem->copy($filePath, $hardlinkPath, true);
+
+        $this->assertStringEqualsFile($filePath, 'SOURCE FILE');
+    }
+
+    public function testMirrorOntoItselfKeepsTheContent()
+    {
+        $directory = $this->workspace.\DIRECTORY_SEPARATOR.'mirror_same_directory';
+        mkdir($directory);
+        file_put_contents($directory.\DIRECTORY_SEPARATOR.'file.txt', 'SOURCE FILE');
+
+        $this->filesystem->mirror($directory, $directory, null, ['override' => true]);
+
+        $this->assertStringEqualsFile($directory.\DIRECTORY_SEPARATOR.'file.txt', 'SOURCE FILE');
+    }
+
     public function testCopyFails()
     {
         $this->expectException(IOException::class);

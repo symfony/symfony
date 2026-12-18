@@ -745,6 +745,44 @@ class CurlHttpClientTest extends HttpClientTestCase
         $this->assertArrayNotHasKey('HTTP_AUTHORIZATION', $body);
     }
 
+    public function testNoPrivateNetworkChecksHostNamesWithoutConnectTo()
+    {
+        $this->withoutConnectTo(function () {
+            $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '127.0.0.1/32');
+
+            $this->expectException(TransportException::class);
+            $this->expectExceptionMessage('Host "localhost" is blocked for "http://localhost:'.self::port().'/".');
+
+            $client->request('GET', 'http://localhost:'.self::port().'/')->getStatusCode();
+        });
+    }
+
+    public function testNoPrivateNetworkChecksRedirectsWithoutConnectTo()
+    {
+        $this->withoutConnectTo(function () {
+            $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '127.0.0.2/32');
+
+            $this->expectException(TransportException::class);
+            $this->expectExceptionMessage('Host "private.test" is blocked for "http://private.test:'.self::port().'/".');
+
+            $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=http://private.test:'.self::port().'/', [
+                'resolve' => ['private.test' => '127.0.0.2'],
+            ])->getStatusCode();
+        });
+    }
+
+    public function testNoPrivateNetworkFollowsRedirectsWithoutConnectTo()
+    {
+        $this->withoutConnectTo(function () {
+            $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '10.0.0.0/8');
+            $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/302');
+
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertSame('http://localhost:'.self::port().'/', $response->getInfo('url'));
+            $this->assertSame(1, $response->getInfo('redirect_count'));
+        });
+    }
+
     #[Group('integration')]
     public function testMaxConnections()
     {
@@ -812,6 +850,21 @@ class CurlHttpClientTest extends HttpClientTestCase
 
                 false === $envValue ? putenv($name) : putenv($name.'='.$envValue);
             }
+        }
+    }
+
+    /**
+     * Runs $test with a curl that pretends to be older than 7.49, which added CURLOPT_CONNECT_TO.
+     */
+    private function withoutConnectTo(\Closure $test): void
+    {
+        $curlVersion = CurlClientState::$curlVersion ?? curl_version();
+        CurlClientState::$curlVersion = ['version_number' => 0x073000] + $curlVersion;
+
+        try {
+            $test();
+        } finally {
+            CurlClientState::$curlVersion = $curlVersion;
         }
     }
 

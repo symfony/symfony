@@ -631,6 +631,35 @@ class MockHttpClientTest extends HttpClientTestCase
         $this->markTestSkipped('Not supported');
     }
 
+    public function testPreConnectIsCalled()
+    {
+        $calls = [];
+        $client = new MockHttpClient();
+        $options = ['extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
+            $calls[] = [$ip, $host, $port, $url];
+        }]];
+
+        $client->request('GET', 'https://104.26.14.6/foo', $options);
+        $client->request('GET', 'http://example.com:8080/', $options + ['resolve' => ['example.com' => '104.26.14.7']]);
+        $client->request('GET', 'http://[2606:4700::6810:e06]/', $options);
+
+        $this->assertSame([
+            ['104.26.14.6', '104.26.14.6', 443, 'https://104.26.14.6/foo'],
+            ['104.26.14.7', 'example.com', 8080, 'http://example.com:8080/'],
+            ['2606:4700::6810:e06', '[2606:4700::6810:e06]', 80, 'http://[2606:4700::6810:e06]/'],
+        ], $calls);
+    }
+
+    public function testPreConnectCanRefuseTheRequest()
+    {
+        $client = new MockHttpClient(static fn () => throw new \LogicException('The response factory must not be called.'));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Blocked.');
+
+        $client->request('GET', 'https://104.26.14.6/', ['extra' => ['pre_connect' => static fn () => throw new TransportException('Blocked.')]]);
+    }
+
     public function testMockStartTimeInfo()
     {
         $client = new MockHttpClient(new MockResponse('foobarccc', [

@@ -18,6 +18,7 @@ use Symfony\Component\BrowserKit\Exception\RuntimeException;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\DomCrawler\Link;
+use Symfony\Component\DomCrawler\UriResolver;
 use Symfony\Component\Process\PhpProcess;
 use Symfony\Component\Process\Process;
 
@@ -721,13 +722,8 @@ abstract class AbstractBrowser
         }
 
         if ('/' !== $uri[0]) {
-            $path = parse_url($currentUri, \PHP_URL_PATH) ?? '/';
-
-            if (!str_ends_with($path, '/')) {
-                $path = substr($path, 0, strrpos($path, '/') + 1);
-            }
-
-            $uri = $path.$uri;
+            // Keep a colon in the first path segment from being interpreted as a scheme.
+            return UriResolver::resolve('./'.$uri, $currentUri);
         }
 
         return preg_replace('{^(.*?//[^/?#]+)[/?#].*$}', '$1', $currentUri).$uri;

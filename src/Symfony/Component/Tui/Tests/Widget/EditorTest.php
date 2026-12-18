@@ -1469,6 +1469,45 @@ class EditorTest extends TestCase
         $this->assertSame(['cursor', 'frame'], $counter->calls);
     }
 
+    public function testPagingShowsEveryLineWhenTheirLengthsDiffer()
+    {
+        $lines = [];
+        for ($i = 0; $i < 30; ++$i) {
+            $lines[] = "<$i>".str_repeat(' word', $i * 7 % 13);
+        }
+        $editor = (new EditorWidget())->setText(implode("\n", $lines))->setMaxVisibleLines(5);
+        $context = new RenderContext(20, 24);
+        $down = implode('', $editor->render($context));
+        for ($i = 0; $i < 30; ++$i) {
+            $editor->handleInput("\x1b[6~");
+            $down .= implode('', $editor->render($context));
+        }
+        $up = implode('', $editor->render($context));
+        for ($i = 0; $i < 30; ++$i) {
+            $editor->handleInput("\x1b[5~");
+            $up .= implode('', $editor->render($context));
+        }
+
+        for ($i = 0; $i < 30; ++$i) {
+            $this->assertStringContainsString("<$i>", $down);
+            $this->assertStringContainsString("<$i>", $up);
+        }
+    }
+
+    public function testTheEditorKeepsItsHeightAndTheCursorWhileScrollingThroughWrappedLines()
+    {
+        $editor = (new EditorWidget())->setText("one\ntwo\naaaa bbbb cccc aaaa bbbb cccc\nthree\nfour\n".str_repeat('word ', 10))->setMaxVisibleLines(3);
+        $editor->setFocused(true);
+        $context = new RenderContext(16, 24);
+
+        for ($i = 0; $i < 10; ++$i) {
+            $lines = $editor->render($context);
+            $this->assertCount(5, $lines);
+            $this->assertStringContainsString(AnsiUtils::CURSOR_MARKER_PREFIX, implode('', $lines));
+            $editor->handleInput("\x1b[B");
+        }
+    }
+
     public function testPageScrollRespectsMaxVisibleLines()
     {
         $terminal = new VirtualTerminal(80, 24);

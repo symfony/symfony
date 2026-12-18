@@ -603,12 +603,14 @@ final class Dotenv
             \$
             (?!\()                             # no opening parenthesis
             (?P<opening_brace>\{)?             # optional brace
-            (?P<name>'.self::VARNAME_REGEX.')? # var name
-            (?P<default_value>:[-=](?:         # optional default value
-                (?P<nested>\$\{(?:(?&nested)|\$(?!\{)|[^\}$])*+\}) # with balanced braces around the variables in it
-                |[^\}]
-            )*+)?
-            (?P<closing_brace>\})?             # optional closing brace
+            (?:
+                (?P<name>'.self::VARNAME_REGEX.')  # var name
+                (?P<default_value>:[-=](?:         # optional default value
+                    (?P<nested>\$\{(?:(?&nested)|\$(?!\{)|[^\}$])*+\}) # with balanced braces around the variables in it
+                    |[^\}]
+                )*+)?
+                (?P<closing_brace>\})?             # optional closing brace
+            )?
         /x';
 
         return preg_replace_callback($regex, function ($matches) use ($loadedVars) {

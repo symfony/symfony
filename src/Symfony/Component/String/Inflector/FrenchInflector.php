@@ -47,7 +47,7 @@ final class FrenchInflector implements InflectorInterface
 
         // Words finishing with "al" are pluralized with a "aux" excepted
         // Les mots finissant en "al" se terminent en "aux" sauf
-        ['/^(bal|carnaval|caracal|chacal|choral|corral|étal|festival|récital|val)$/i', '\1s'],
+        ['/^(bal|carnaval|caracal|chacal|choral|corral|étal|festival|récital|régal|val)$/i', '\1s'],
         ['/al$/i', '\1aux'],
 
         // Aspirail, bail, corail, émail, fermail, soupirail, travail, vantail et vitrail font leur pluriel en -aux

@@ -40,6 +40,8 @@ use Amp\Socket\Socket;
 use Amp\Socket\SocketAddress;
 use Amp\Socket\SocketConnector;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
  * Internal representation of the Amp client's state.
@@ -100,6 +102,12 @@ final class AmpClientState extends ClientState
         if ($preConnect = $options['extra']['pre_connect'] ?? null) {
             // Through a proxy, connections are made to the proxy, also the ones that come from the pool
             $proxyHost = $options['proxy'] ? parse_url($options['proxy']['url'], \PHP_URL_HOST) : null;
+
+            if (null !== $proxyHost) {
+                // The proxy resolves the host itself, so the IP that is checked is the one that the host has from here
+                $this->preConnectHost($preConnect, $request, $info['url'], $canceller->getCancellation());
+            }
+
             $preConnect = static function (string $ip, int $port, string $host) use ($preConnect, $proxyHost, &$info): void {
                 $preConnect($ip, $proxyHost ?? $host, $port, $info['url']);
             };
@@ -121,6 +129,39 @@ final class AmpClientState extends ClientState
         $handle = $connector->handle;
 
         return $response;
+    }
+
+    private function preConnectHost(callable $preConnect, Request $request, string $url, Cancellation $cancellation): void
+    {
+        $host = $request->getUri()->getHost();
+        $port = $request->getUri()->getPort() ?? ('https' === $request->getUri()->getScheme() ? 443 : 80);
+
+        if (filter_var($ip = trim($host, '[]'), \FILTER_VALIDATE_IP)) {
+            $preConnect($ip, $host, $port, $url);
+
+            return;
+        }
+
+        try {
+            $records = (new AmpResolver($this->dnsCache))->resolve($host, null, $cancellation);
+        } catch (DnsException $e) {
+            throw new TransportException(\sprintf('Could not resolve host "%s".', $host), 0, $e);
+        }
+
+        usort($records, static fn (DnsRecord $a, DnsRecord $b) => $a->getType() - $b->getType());
+        $rejection = null;
+
+        foreach ($records as $record) {
+            try {
+                $preConnect($record->getValue(), $host, $port, $url);
+
+                return;
+            } catch (TransportExceptionInterface $e) {
+                $rejection ??= $e;
+            }
+        }
+
+        throw $rejection ?? new TransportException(\sprintf('Could not resolve host "%s".', $host));
     }
 
     private function getClient(array $options): array

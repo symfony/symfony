@@ -224,6 +224,31 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
     }
 
+    #[TestWith(['closure'])]
+    #[TestWith(['stream'])]
+    public function testRedirect307FailsWhenTheBodyCannotBeReadAgain(string $type)
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        if ('stream' === $type) {
+            [$body, $h] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+            fwrite($h, 'foo=0123456789');
+            fclose($h);
+        } else {
+            $chunks = ['foo=0123456789'];
+            $body = static function () use (&$chunks) {
+                return array_shift($chunks) ?? '';
+            };
+        }
+
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/307', ['body' => $body]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Cannot follow the redirect to "http://localhost:'.self::port().'/post": the request body cannot be read again.');
+
+        $response->getStatusCode();
+    }
+
     protected function getHttpClient(string $testCase): HttpClientInterface
     {
         return new AmpHttpClient(['verify_peer' => false, 'verify_host' => false, 'timeout' => 30]);
@@ -654,6 +679,40 @@ class AmpHttpClientTest extends HttpClientTestCase
             $this->assertSame('Host "10.0.0.5" is blocked for "http://10.0.0.5/".', $e->getMessage());
         } finally {
             $proxy->close();
+        }
+    }
+
+    public function testHostWithoutDnsRecordIsNotResolvedBehindAProxy()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test needs amphp/http-client 5.');
+        }
+
+        $resolver = Dns\dnsResolver();
+        Dns\dnsResolver(new class implements Dns\DnsResolver {
+            public function resolve(string $name, ?int $typeRestriction = null, ?Cancellation $cancellation = null): array
+            {
+                return [];
+            }
+
+            public function query(string $name, int $type, ?Cancellation $cancellation = null): array
+            {
+                return [];
+            }
+        });
+
+        try {
+            $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'http://no-record.test:'.self::port().'/', [
+                'proxy' => 'http://127.0.0.1:'.self::port(),
+                'extra' => ['pre_connect' => static function () {}],
+            ]);
+
+            $this->expectException(TransportException::class);
+            $this->expectExceptionMessage('Could not resolve host "no-record.test".');
+
+            $response->getStatusCode();
+        } finally {
+            Dns\dnsResolver($resolver);
         }
     }
 

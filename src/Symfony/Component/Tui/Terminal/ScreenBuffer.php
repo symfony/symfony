@@ -139,6 +139,13 @@ final class ScreenBuffer
                 continue;
             }
 
+            // Skip bytes that cannot start a UTF-8 character
+            // From such a byte, grapheme_extract() returns the next character, even a control one, and a wrong $next before PHP 8.4.28
+            if (("\x80" <= $char && "\xC2" > $char) || "\xF4" < $char) {
+                ++$i;
+                continue;
+            }
+
             // Regular character - extract full grapheme cluster
             $grapheme = grapheme_extract($data, 1, \GRAPHEME_EXTR_COUNT, $i, $next);
             if (false !== $grapheme && '' !== $grapheme) {

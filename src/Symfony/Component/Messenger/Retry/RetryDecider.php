@@ -49,7 +49,6 @@ final class RetryDecider
 
                 if (!$nestedException instanceof UnrecoverableExceptionInterface) {
                     $shouldNotRetry = false;
-                    break;
                 }
             }
             if ($shouldNotRetry) {

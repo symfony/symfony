@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -277,6 +278,61 @@ class TagAwareAdapterTest extends AdapterTestCase
         foreach ($pool->getItems([$itemKey1, $itemKey2]) as $item) {
             // run generator
         }
+    }
+
+    public function testDeleteItemDiscardsTheDeferredItem()
+    {
+        $pool = $this->createCachePool();
+
+        $item = $pool->getItem('foo')->set('bar')->tag('baz');
+        $pool->saveDeferred($item);
+        $pool->saveDeferred($pool->getItem('other')->set('value'));
+
+        $this->assertTrue($pool->deleteItem('foo'));
+        $this->assertFalse($pool->hasItem('foo'));
+        $this->assertTrue($pool->commit());
+        $this->assertFalse($pool->hasItem('foo'));
+        $this->assertFalse($pool->getItem('foo')->isHit());
+        $this->assertSame('value', $pool->getItem('other')->get());
+    }
+
+    public function testDeleteItemsDiscardsTheDeferredItems()
+    {
+        $pool = $this->createCachePool();
+
+        $pool->saveDeferred($pool->getItem('a')->set(1));
+        $pool->saveDeferred($pool->getItem('b')->set(2));
+        $pool->saveDeferred($pool->getItem('c')->set(3));
+
+        $this->assertTrue($pool->deleteItems(['a', 'b']));
+        $this->assertTrue($pool->commit());
+        $this->assertFalse($pool->hasItem('a'));
+        $this->assertFalse($pool->hasItem('b'));
+        $this->assertTrue($pool->hasItem('c'));
+    }
+
+    #[DataProvider('provideInvalidKeys')]
+    public function testDeleteItemsKeepsTheDeferredItemsWhenAKeyIsInvalid(string $invalidKey)
+    {
+        $pool = $this->createCachePool();
+
+        $pool->saveDeferred($pool->getItem('foo')->set('bar'));
+
+        try {
+            $pool->deleteItems(['foo', $invalidKey]);
+            $this->fail(InvalidArgumentException::class.' expected.');
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->assertTrue($pool->hasItem('foo'));
+        $this->assertTrue($pool->commit());
+        $this->assertSame('bar', $pool->getItem('foo')->get());
+    }
+
+    public static function provideInvalidKeys(): iterable
+    {
+        yield 'invalid for the pool' => ['invalid{key'];
+        yield 'reserved for tags' => ["\0tags\0reserved"];
     }
 
     public function testResetClearsInternalStateEvenOnCommitFailure()

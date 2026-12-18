@@ -18,6 +18,7 @@ use Symfony\Component\BrowserKit\Exception\RuntimeException;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\DomCrawler\Link;
+use Symfony\Component\DomCrawler\UriResolver;
 use Symfony\Component\Process\PhpProcess;
 use Symfony\Component\Process\Process;
 
@@ -401,7 +402,7 @@ abstract class AbstractBrowser
             $this->redirect = null;
         }
 
-        if ($this->followRedirects && $this->redirect) {
+        if ($this->followRedirects && '' !== ($this->redirect ?? '')) {
             $this->redirects[serialize($this->history->current())] = true;
 
             return $this->crawler = $this->followRedirect();
@@ -685,22 +686,15 @@ abstract class AbstractBrowser
             return parse_url($currentUri, \PHP_URL_SCHEME).':'.$uri;
         }
 
-        // anchor or query string parameters?
-        if (!$uri || '#' === $uri[0] || '?' === $uri[0]) {
-            return preg_replace('/[#?].*?$/', '', $currentUri).$uri;
+        // a path made of slashes only
+        if (str_starts_with($uri, '//')) {
+            return preg_replace('{^(.*?//[^/?#]+)[/?#].*$}', '$1', $currentUri).$uri;
         }
 
-        if ('/' !== $uri[0]) {
-            $path = parse_url($currentUri, \PHP_URL_PATH) ?? '/';
+        // Escape colons so that UriResolver doesn't read them as a scheme or a port.
+        $escape = ['%' => '%25', ':' => '%3A'];
 
-            if (!str_ends_with($path, '/')) {
-                $path = substr($path, 0, strrpos($path, '/') + 1);
-            }
-
-            $uri = $path.$uri;
-        }
-
-        return preg_replace('{^(.*?//[^/?#]+)[/?#].*$}', '$1', $currentUri).$uri;
+        return strtr(UriResolver::resolve(strtr($uri, $escape), strtr($currentUri, $escape)), array_flip($escape));
     }
 
     /**

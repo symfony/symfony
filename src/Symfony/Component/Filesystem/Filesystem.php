@@ -49,6 +49,11 @@ class Filesystem
         }
 
         if ($doCopy) {
+            // opening the target for writing would truncate the origin if both are the same file
+            if ($originIsLocal && (stream_is_local($targetFile) || 0 === stripos($targetFile, 'file://')) && self::isSameFile($originFile, $targetFile)) {
+                return;
+            }
+
             // https://bugs.php.net/64634
             if (!$source = self::box('fopen', $originFile, 'r')) {
                 throw new IOException(\sprintf('Failed to copy "%s" to "%s" because source file could not be opened for reading: ', $originFile, $targetFile).self::$lastError, 0, null, $originFile);
@@ -773,6 +778,25 @@ class Filesystem
         $components = explode('://', $filename, 2);
 
         return 2 === \count($components) ? [$components[0], $components[1]] : [null, $components[0]];
+    }
+
+    private static function isSameFile(string $file1, string $file2): bool
+    {
+        if (!$stat1 = self::box('stat', $file1)) {
+            return false;
+        }
+
+        if (!$stat2 = self::box('stat', $file2)) {
+            return false;
+        }
+
+        if ($stat1['ino'] && $stat2['ino']) {
+            return $stat1['ino'] === $stat2['ino'] && $stat1['dev'] === $stat2['dev'];
+        }
+
+        $realPath = realpath($file1);
+
+        return false !== $realPath && $realPath === realpath($file2);
     }
 
     private static function assertFunctionExists(string $func): void

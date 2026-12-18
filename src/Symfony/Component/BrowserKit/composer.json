@@ -17,7 +17,7 @@
     ],
     "require": {
         "php": ">=8.4.1",
-        "symfony/dom-crawler": "^7.4|^8.0"
+        "symfony/dom-crawler": "^7.4.22|^8.1.10"
     },
     "require-dev": {
         "symfony/css-selector": "^7.4|^8.0",

@@ -93,20 +93,16 @@ class RoundRobinTransport implements TransportInterface
         while (true) {
             $transport = $this->transports[$cursor];
 
-            if (!$transport->supports($message)) {
-                $cursor = $this->moveCursor($cursor);
+            if ($transport->supports($message)) {
+                if (!$this->isTransportDead($transport)) {
+                    break;
+                }
 
-                continue;
-            }
+                if (($this->now() - $this->deadTransports[$transport]) > $this->retryPeriod) {
+                    unset($this->deadTransports[$transport]);
 
-            if (!$this->isTransportDead($transport)) {
-                break;
-            }
-
-            if (($this->now() - $this->deadTransports[$transport]) > $this->retryPeriod) {
-                unset($this->deadTransports[$transport]);
-
-                break;
+                    break;
+                }
             }
 
             if ($this->cursor === $cursor = $this->moveCursor($cursor)) {

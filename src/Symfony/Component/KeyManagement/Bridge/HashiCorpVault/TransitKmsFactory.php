@@ -23,12 +23,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * Builds a {@see TransitKms} from a DSN of the form:
  *
- *     hashicorp-vault-transit://<token>@<host>[:<port>][/<path>]?[mount=...&namespace=...&scheme=http&timeout=...&max_duration=...]
+ *     hashicorp-vault-transit://<token>@<host>[:<port>][/<path>]?[mount=...&namespace=...&scheme=http&derived=1&timeout=...&max_duration=...]
  *
  * The HTTP base URI is built from `<host>:<port><path>`; if the path is
  * empty, it defaults to `/v1/`. The token is taken from the user component
  * (the password component is ignored). The `scheme` option defaults to
- * `https`; pass `http` to talk to a local Vault dev instance.
+ * `https`; pass `http` to talk to a local Vault dev instance. Set the `derived`
+ * option when the keys were created with `derived=true`.
  *
  * The HTTP client given to the factory is what the DSN's base URI is applied to, so that its timeout, retry policy or certificates reach Vault.
  * Without one, the factory builds a client with a 5-second idle timeout and a 10-second maximum duration.
@@ -64,7 +65,7 @@ final class TransitKmsFactory implements KmsFactoryInterface
             throw new UnsupportedSchemeException($dsn, [self::SCHEME]);
         }
 
-        self::validateOptions($dsn, ['mount', 'namespace', 'scheme', 'timeout', 'max_duration']);
+        self::validateOptions($dsn, ['mount', 'namespace', 'scheme', 'timeout', 'max_duration', 'derived']);
         $timeouts = self::timeoutOptions($dsn);
 
         if (null === $dsn->host || '' === $dsn->host) {
@@ -79,6 +80,10 @@ final class TransitKmsFactory implements KmsFactoryInterface
             throw new InvalidArgumentException(\sprintf('The "hashicorp-vault-transit://" DSN "scheme" option must be either "http" or "https", "%s" given.', $scheme));
         }
 
+        if (null === $derived = filter_var($dsn->getOption('derived', false), \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE)) {
+            throw new InvalidArgumentException('The "hashicorp-vault-transit://" DSN "derived" option must be a boolean.');
+        }
+
         $port = null !== $dsn->port ? ':'.$dsn->port : '';
         $path = '' !== $dsn->path ? rtrim($dsn->path, '/').'/' : '/v1/';
         $baseUri = $scheme.'://'.$dsn->host.$port.$path;
@@ -88,6 +93,7 @@ final class TransitKmsFactory implements KmsFactoryInterface
             new StaticTokenProvider($dsn->user),
             $dsn->getOption('mount', 'transit'),
             $dsn->getOption('namespace'),
+            $derived,
         );
     }
 

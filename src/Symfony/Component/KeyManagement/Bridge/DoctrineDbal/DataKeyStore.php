@@ -482,7 +482,7 @@ final class DataKeyStore implements RewrappableDataKeyStoreInterface
     /**
      * The context the backend authenticates the wrapping with, empty for a store that was not told to bind one.
      *
-     * It is asked for rather than always bound because a backend unable to authenticate data refuses to wrap at all when given some: the sealed box, Azure Key Vault under `RSA-OAEP-256` or the `A*KW` family, and every Vault Transit key not created with `derived=true`.
+     * It is asked for rather than always bound because a backend unable to authenticate data refuses to wrap at all when given some: the sealed box, Azure Key Vault under `RSA-OAEP-256` or the `A*KW` family, and Vault Transit keys of a type other than AES-GCM or ChaCha20-Poly1305.
      * {@see StoredDataKey::bindingFor()} states the same pair in a way every backend can carry, so the default leaves the choice of backend open.
      */
     private function wrappingContext(string $reference, string $scope): string

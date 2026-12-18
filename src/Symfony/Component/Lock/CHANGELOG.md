@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Make `DoctrineDbalStore` and `PdoStore` create the expiration column as a 64-bit integer, so that it can store timestamps after January 2038
+ * Make `DoctrineDbalStore` and `PdoStore` index the expiration column, so that pruning expired keys no longer scans the whole table, which locks every row on MySQL
 
 8.2
 ---

@@ -1367,6 +1367,14 @@ class Crawler implements \Countable, \IteratorAggregate
      */
     private function createSubCrawler(\DOMNodeList|\DOMNode|array|string|null $nodes): static
     {
+        if (self::class === static::class && $nodes instanceof \DOMElement) {
+            $crawler = clone $this;
+            $crawler->nodes = [$nodes];
+            $crawler->nodeIds = [spl_object_id($nodes) => true];
+
+            return $crawler;
+        }
+
         $crawler = new static($nodes, $this->uri, $this->baseHref);
         $crawler->isHtml = $this->isHtml;
         $crawler->document = $this->document;

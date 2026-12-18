@@ -87,6 +87,10 @@ class YamlFileLoader extends FileLoader
                     $attributeMetadata->setSerializedName($data['serialized_name']);
                 }
 
+                if (isset($data['unwrapped_prefix']) && $attributeMetadata instanceof AttributeMetadata) {
+                    $attributeMetadata->setUnwrappedPrefix((string) $data['unwrapped_prefix']);
+                }
+
                 if (isset($data['serialized_path'])) {
                     try {
                         $attributeMetadata->setSerializedPath(new PropertyPath((string) $data['serialized_path']));

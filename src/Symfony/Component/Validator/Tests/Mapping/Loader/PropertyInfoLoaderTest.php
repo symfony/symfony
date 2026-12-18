@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Validator\Tests\Mapping\Loader;
 
+use PHPStan\PhpDocParser\Parser\PhpDocParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\PropertyAccessExtractorInterface;
@@ -18,6 +19,8 @@ use Symfony\Component\PropertyInfo\PropertyListExtractorInterface;
 use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\IntRangeType;
+use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 use Symfony\Component\Validator\Constraints\All;
 use Symfony\Component\Validator\Constraints\Iban;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -459,6 +462,30 @@ class PropertyInfoLoaderTest extends TestCase
 
     #[DataProvider('unionTypeProvider')]
     public function testUnionType(Type $type, mixed $value, int $expectedViolationCount)
+    {
+        $this->assertUnionTypeViolations($type, $value, $expectedViolationCount);
+    }
+
+    #[DataProvider('refinedUnionTypeProvider')]
+    public function testRefinedUnionType(string $type, mixed $value, int $expectedViolationCount)
+    {
+        if (!class_exists(IntRangeType::class) || !class_exists(PhpDocParser::class)) {
+            $this->markTestSkipped('Refined types require symfony/type-info 8.3 or later, and phpstan/phpdoc-parser.');
+        }
+
+        $this->assertUnionTypeViolations((new StringTypeResolver(null, null, [], true))->resolve($type), $value, $expectedViolationCount);
+    }
+
+    public static function refinedUnionTypeProvider(): iterable
+    {
+        yield 'int ranges accept int' => ['non-zero-int', 5, 0];
+        yield 'int ranges reject string' => ['non-zero-int', 'abc', 1];
+        yield 'string literals accept string' => ["'a'|'b'", 'c', 0];
+        yield 'string literals reject int' => ["'a'|'b'", 1, 1];
+        yield 'int and string literals stay scalar' => ["1|'a'", true, 0];
+    }
+
+    private function assertUnionTypeViolations(Type $type, mixed $value, int $expectedViolationCount): void
     {
         $propertyListExtractor = $this->createStub(PropertyListExtractorInterface::class);
         $propertyListExtractor->method('getProperties')->willReturn(['scalar']);

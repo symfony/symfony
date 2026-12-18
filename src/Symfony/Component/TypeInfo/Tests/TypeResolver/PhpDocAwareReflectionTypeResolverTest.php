@@ -156,6 +156,28 @@ class PhpDocAwareReflectionTypeResolverTest extends TestCase
         yield 'property after a docblock on the use statement' => [$items, new \ReflectionProperty(PhpDocInheritance\AfterUseDocBlockProperty::class, 'typed')];
     }
 
+    #[DataProvider('readRefinedPhpDocDataProvider')]
+    public function testReadRefinedPhpDoc(Type $expected, \Reflector $reflector)
+    {
+        $stringTypeResolver = new StringTypeResolver(null, null, [], true);
+        $resolver = new PhpDocAwareReflectionTypeResolver(TypeResolver::create(), $stringTypeResolver, new TypeContextFactory($stringTypeResolver));
+
+        $this->assertEquals($expected, $resolver->resolve($reflector));
+    }
+
+    /**
+     * @return iterable<array{0: Type, 1: \Reflector}>
+     */
+    public static function readRefinedPhpDocDataProvider(): iterable
+    {
+        $reflection = new \ReflectionClass(DummyWithPhpDoc::class);
+
+        yield 'literal' => [Type::literal('literal'), $reflection->getProperty('literal')];
+        yield '@var with a description' => [Type::intRange(1), $reflection->getProperty('describedRefinement')];
+        yield '@param' => [Type::intRange(1), $reflection->getMethod('getRefinedCount')->getParameters()[0]];
+        yield '@return with a description' => [Type::intRange(1), $reflection->getMethod('getRefinedCount')];
+    }
+
     public function testConditionalReturnType()
     {
         $fixture = new class {

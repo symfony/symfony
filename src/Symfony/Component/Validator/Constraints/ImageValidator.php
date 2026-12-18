@@ -31,6 +31,9 @@ class ImageValidator extends FileValidator
     // followed by something unexpected is rejected without trying every split of its digits
     private const SVG_NUMBER = '-?(?:[0-9]*+\.)?[0-9]++(?:e[+-]?[0-9]++)?';
     private const SVG_LENGTH = self::SVG_NUMBER.'(?i:px|in|cm|mm|pt|pc|q)?';
+    // Skip complete attributes so that text inside their values cannot be read as a size.
+    private const SVG_ATTRIBUTE = '<svg(?::svg)?(?=[^<>]++>)(?:\s++[^\s=<>]++\s*+=\s*+(?:"[^"<>]*+"|\'[^\'<>]*+\'))*?\s++';
+    private const SVG_SEPARATOR = '(?:\s*+,\s*+|\s++)';
 
     public function validate(mixed $value, Constraint $constraint): void
     {
@@ -277,15 +280,15 @@ class ImageValidator extends FileValidator
         }
 
         // The lookaheads check once per tag that it is closed, instead of once per attribute found in it
-        if (preg_match('/<svg(?=[^<>]++>)[^<>]+width="(?<width>'.self::SVG_LENGTH.')"/', $content, $widthMatches)) {
+        if (preg_match('/'.self::SVG_ATTRIBUTE.'width\s*+=\s*+(?<quote>["\'])(?<width>'.self::SVG_LENGTH.')\k<quote>/', $content, $widthMatches)) {
             $width = self::convertSvgLengthToPixels($widthMatches['width']);
         }
 
-        if (preg_match('/<svg(?=[^<>]++>)[^<>]+height="(?<height>'.self::SVG_LENGTH.')"/', $content, $heightMatches)) {
+        if (preg_match('/'.self::SVG_ATTRIBUTE.'height\s*+=\s*+(?<quote>["\'])(?<height>'.self::SVG_LENGTH.')\k<quote>/', $content, $heightMatches)) {
             $height = self::convertSvgLengthToPixels($heightMatches['height']);
         }
 
-        if (preg_match('/<svg(?=[^<>]++>)[^<>]+viewBox="'.self::SVG_NUMBER.' '.self::SVG_NUMBER.' (?<width>'.self::SVG_NUMBER.') (?<height>'.self::SVG_NUMBER.')"/', $content, $viewBoxMatches)) {
+        if (preg_match('/'.self::SVG_ATTRIBUTE.'viewBox\s*+=\s*+(?<quote>["\'])\s*+'.self::SVG_NUMBER.self::SVG_SEPARATOR.self::SVG_NUMBER.self::SVG_SEPARATOR.'(?<width>'.self::SVG_NUMBER.')'.self::SVG_SEPARATOR.'(?<height>'.self::SVG_NUMBER.')\s*+\k<quote>/', $content, $viewBoxMatches)) {
             $width ??= self::convertSvgLengthToPixels($viewBoxMatches['width']);
             $height ??= self::convertSvgLengthToPixels($viewBoxMatches['height']);
         }

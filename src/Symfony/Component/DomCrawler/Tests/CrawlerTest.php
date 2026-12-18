@@ -101,6 +101,18 @@ class CrawlerTest extends TestCase
         $this->assertEquals('foo', $crawler->filterXPath('//div')->attr('class'), '->addHtmlContent() adds nodes from an HTML string');
     }
 
+    public function testHtmlCopyPreservesTextAndSiblingOrder()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent('<html><body><p id="a">A &amp; B &lt;x&gt;</p><p></p><p>one<!--two--><b>three</b>four</p></body></html><!--outside-->');
+
+        $this->assertSame(['A & B <x>', '', 'onethreefour'], $crawler->filterXPath('//p')->extract(['_text']));
+        $this->assertSame('one<!--two--><b>three</b>four', $crawler->filterXPath('//p')->last()->html());
+        $document = $crawler->getNode(0)->ownerDocument;
+        $this->assertSame('A & B <x>', $document->getElementById('a')->textContent);
+        $this->assertNull($document->documentElement->nextSibling);
+    }
+
     public function testAddHtmlContentWithBaseTag()
     {
         $crawler = $this->createCrawler();

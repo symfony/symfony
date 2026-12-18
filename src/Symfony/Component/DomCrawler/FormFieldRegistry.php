@@ -165,8 +165,12 @@ class FormFieldRegistry
      */
     private function getSegments(string $name): array
     {
-        if (!str_contains($name, '[')) {
+        if (false === $pos = strpos($name, '[')) {
             return [$name];
+        }
+
+        if (0 < $pos && str_ends_with($name, ']') && strpos($name, ']', $pos) === \strlen($name) - 1 && !str_contains($name, "\n")) {
+            return [substr($name, 0, $pos), substr($name, $pos + 1, -1)];
         }
 
         if (preg_match('/^(?P<base>[^[]+)(?P<extra>(\[.*)|$)/', $name, $m)) {

@@ -76,6 +76,10 @@ class AccessListener extends AbstractListener
         $accessDecision = new AccessDecision();
 
         if (!$accessDecision->isGranted = $this->accessDecisionManager->decide($token, $attributes, $request, $accessDecision, true)) {
+            if ([AuthenticatedVoter::PUBLIC_ACCESS] === $attributes) {
+                trigger_deprecation('symfony/security-http', '8.3', 'Denying access to a request that matches an access_control rule requiring only "PUBLIC_ACCESS" is deprecated, such requests will always be granted in 9.0; use a request listener to block them instead.');
+            }
+
             $e = new AccessDeniedException($accessDecision->getMessage());
             $e->setAttributes($attributes);
             $e->setSubject($request);

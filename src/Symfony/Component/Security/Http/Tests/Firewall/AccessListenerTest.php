@@ -11,16 +11,21 @@
 
 namespace Symfony\Component\Security\Http\Tests\Firewall;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\ChainRequestMatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
 use Symfony\Component\Security\Core\Authentication\Token\AbstractToken;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AccessDecision;
+use Symfony\Component\Security\Core\Authorization\AccessDecisionManager;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\AuthenticatedVoter;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
@@ -270,6 +275,42 @@ class AccessListenerTest extends TestCase
 
         $this->assertNull($listener->supports($request));
         $listener->authenticate(new LazyResponseEvent(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST)));
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testDenyingPublicAccessIsDeprecated()
+    {
+        $request = new Request();
+        $accessMap = new AccessMap();
+        $accessMap->add(new ChainRequestMatcher([]), [AuthenticatedVoter::PUBLIC_ACCESS]);
+
+        $accessDecisionManager = $this->createStub(AccessDecisionManagerInterface::class);
+        $accessDecisionManager->method('decide')->willReturn(false);
+
+        $listener = new AccessListener(new TokenStorage(), $accessDecisionManager, $accessMap);
+
+        $this->assertNull($listener->supports($request));
+
+        $this->expectUserDeprecationMessage('Since symfony/security-http 8.3: Denying access to a request that matches an access_control rule requiring only "PUBLIC_ACCESS" is deprecated, such requests will always be granted in 9.0; use a request listener to block them instead.');
+        $this->expectException(AccessDeniedException::class);
+
+        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+    }
+
+    public function testGrantedPublicAccessTriggersNoDeprecation()
+    {
+        $request = new Request();
+        $accessMap = new AccessMap();
+        $accessMap->add(new ChainRequestMatcher([]), [AuthenticatedVoter::PUBLIC_ACCESS]);
+
+        $accessDecisionManager = new AccessDecisionManager([new AuthenticatedVoter(new AuthenticationTrustResolver())]);
+        $listener = new AccessListener(new TokenStorage(), $accessDecisionManager, $accessMap);
+
+        $this->assertNull($listener->supports($request));
+        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+
+        $this->assertFalse($request->attributes->has('_access_control_attributes'));
     }
 
     public function testConstructWithTrueExceptionOnNoToken()

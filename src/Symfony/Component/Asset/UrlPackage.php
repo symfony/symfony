@@ -96,7 +96,7 @@ class UrlPackage extends Package
             return $this->baseUrls[0];
         }
 
-        return $this->baseUrls[$this->chooseBaseUrl($path)];
+        return $this->baseUrls[$this->chooseBaseUrl(explode('#', $path, 2)[0])];
     }
 
     /**

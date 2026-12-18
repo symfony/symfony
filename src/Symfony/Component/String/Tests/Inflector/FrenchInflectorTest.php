@@ -75,7 +75,7 @@ class FrenchInflectorTest extends TestCase
             ['radical', 'radicaux'],
             ['terminal', 'terminaux'],
 
-            // sauf bal, carnaval, caracal, chacal, choral, corral, étal, festival, récital et val
+            // sauf bal, carnaval, caracal, chacal, choral, corral, étal, festival, récital, régal et val
             ['bal', 'bals'],
             ['carnaval', 'carnavals'],
             ['caracal', 'caracals'],
@@ -85,6 +85,7 @@ class FrenchInflectorTest extends TestCase
             ['étal', 'étals'],
             ['festival', 'festivals'],
             ['récital', 'récitals'],
+            ['régal', 'régals'],
             ['val', 'vals'],
 
             // Les noms terminés en -ail prennent un s au pluriel.

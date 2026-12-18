@@ -103,6 +103,8 @@ final class GitlabTransport extends AbstractTransport
             $data = $response->toArray(false);
         } catch (DecodingExceptionInterface) {
             $data = [];
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote GitLab server.', $response, 0, $e);
         }
 
         if (201 !== $statusCode) {

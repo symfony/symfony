@@ -26,7 +26,7 @@ final class GitlabOptionsTest extends TestCase
             ->projectId('0')
             ->title('A')
             ->assigneeId(1)
-            ->assigneeIds(['C', 'D'])
+            ->assigneeIds([7, 8])
             ->confidential(true)
             ->createdAt('2026-12-24T00:00:00Z')
             ->description('E')
@@ -47,7 +47,7 @@ final class GitlabOptionsTest extends TestCase
             'id' => '0',
             'title' => 'A',
             'assignee_id' => 1,
-            'assignee_ids' => ['C', 'D'],
+            'assignee_ids' => [7, 8],
             'confidential' => true,
             'created_at' => '2026-12-24T00:00:00Z',
             'description' => 'E',
@@ -76,19 +76,12 @@ final class GitlabOptionsTest extends TestCase
         $this->assertEmpty($options->toArray());
     }
 
-    #[TestWith([0, 1])]
-    #[TestWith([['0'], '1'])]
-    public function testUnionTypeOptions(int|array $assigneeIds, int|string $iid)
+    #[TestWith([1])]
+    #[TestWith(['1'])]
+    public function testUnionTypeOptions(int|string $iid)
     {
-        $options = new GitlabOptions()
-            ->assigneeIds($assigneeIds)
-            ->iid($iid);
+        $options = new GitlabOptions()->iid($iid);
 
-        $expectedOptions = [
-            'assignee_ids' => $assigneeIds,
-            'iid' => $iid,
-        ];
-
-        $this->assertSame($expectedOptions, $options->toArray());
+        $this->assertSame(['iid' => $iid], $options->toArray());
     }
 }

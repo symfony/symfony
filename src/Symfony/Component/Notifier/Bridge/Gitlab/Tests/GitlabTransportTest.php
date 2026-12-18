@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Gitlab\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpClient\Exception\TransportException as HttpClientTransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Gitlab\GitlabOptions;
@@ -112,7 +113,7 @@ final class GitlabTransportTest extends TransportTestCase
                 ->projectId('0')
                 ->title('A')
                 ->assigneeId(1)
-                ->assigneeIds(['C', 'D'])
+                ->assigneeIds([7, 8])
                 ->confidential(true)
                 ->createdAt('2026-12-24T00:00:00Z')
                 ->description('E')
@@ -133,7 +134,7 @@ final class GitlabTransportTest extends TransportTestCase
                 'id' => '0',
                 'title' => 'A',
                 'assignee_id' => 1,
-                'assignee_ids' => ['C', 'D'],
+                'assignee_ids' => [7, 8],
                 'confidential' => true,
                 'created_at' => '2026-12-24T00:00:00Z',
                 'description' => 'E',
@@ -152,17 +153,17 @@ final class GitlabTransportTest extends TransportTestCase
             ],
         ];
 
-        yield 'Message: title. Message options: project URL-encoded path, assignee IDs as an integer, and internal ID as a string.' => [
+        yield 'Message: title. Message options: project path, assignee IDs, and internal ID as a string.' => [
             new ChatMessage('Qux', new GitlabOptions()
                 ->projectId('foo/bar')
-                ->assigneeIds(7)
-                ->iid('Three'),
+                ->assigneeIds([7])
+                ->iid('3'),
             ),
             [
                 'id' => 'foo/bar',
                 'title' => 'Qux',
-                'assignee_ids' => 7,
-                'iid' => 'Three',
+                'assignee_ids' => [7],
+                'iid' => '3',
             ],
         ];
 
@@ -256,15 +257,22 @@ final class GitlabTransportTest extends TransportTestCase
         yield [201, 'Unable to create the GitLab issue: the response contains no issue ID.', 'not json'];
     }
 
-    public function testSendWithUnreachableServerThrowsTransportException()
+    #[DataProvider('unreachableServerProvider')]
+    public function testSendWithUnreachableServerThrowsTransportException(MockResponse $response)
     {
-        $client = new MockHttpClient(new MockResponse('', ['error' => 'Connection refused']));
+        $client = new MockHttpClient($response);
         $transport = $this->createTransport($client, '0');
 
         $this->expectException(TransportException::class);
         $this->expectExceptionMessageIs('Could not reach the remote GitLab server.');
 
         $transport->send(new ChatMessage('Qux'));
+    }
+
+    public static function unreachableServerProvider(): iterable
+    {
+        yield [new MockResponse('', ['error' => 'Connection refused'])];
+        yield [new MockResponse(['{"id":', new HttpClientTransportException('Connection reset')], ['http_code' => 201])];
     }
 
     public function testSendWithForeignOptionsThrows()
@@ -289,14 +297,12 @@ final class GitlabTransportTest extends TransportTestCase
 
     public static function invalidMessageProvider(): iterable
     {
-        // No project ID.
         $errorMessage = \sprintf('The "%s" transport requires either the DSN "project_id" query parameter or the "%s" message options "projectId".', GitlabTransport::class, GitlabOptions::class);
         yield [$errorMessage, ['project_id' => null], new ChatMessage('Baz')];
         yield [$errorMessage, ['project_id' => null], new ChatMessage('Baz', new GitlabOptions())];
         yield [$errorMessage, ['project_id' => null], new ChatMessage('Baz', new GitlabOptions()->projectId(''))];
         yield [$errorMessage, ['project_id' => null], ChatMessage::fromNotification(new Notification('Foobar'))];
 
-        // No title.
         $errorMessage = \sprintf('The "%s" transport requires either the "%s" message "subject" or the "%s" message options "title" to be a non-empty string.', GitlabTransport::class, ChatMessage::class, GitlabOptions::class);
         yield [$errorMessage, ['project_id' => '0'], new ChatMessage('')];
         yield [$errorMessage, ['project_id' => '0'], new ChatMessage('', new GitlabOptions())];

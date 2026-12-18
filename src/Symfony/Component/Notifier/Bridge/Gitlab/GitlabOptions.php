@@ -23,7 +23,7 @@ final class GitlabOptions implements MessageOptionsInterface
     private ?string $projectId = null;
     private ?string $title = null;
     private ?int $assigneeId = null;
-    private int|array|null $assigneeIds = null;
+    private ?array $assigneeIds = null;
     private ?bool $confidential = null;
     private ?string $createdAt = null;
     private ?string $description = null;
@@ -86,7 +86,10 @@ final class GitlabOptions implements MessageOptionsInterface
         return $this;
     }
 
-    public function assigneeIds(array|int|null $assigneeIds): static
+    /**
+     * @param int[]|null $assigneeIds
+     */
+    public function assigneeIds(?array $assigneeIds): static
     {
         $this->assigneeIds = $assigneeIds;
 

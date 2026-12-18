@@ -118,6 +118,7 @@
         "gateway-api-notifier": "src/Symfony/Component/Notifier/Bridge/GatewayApi",
         "go-ip-notifier": "src/Symfony/Component/Notifier/Bridge/GoIp",
         "google-chat-notifier": "src/Symfony/Component/Notifier/Bridge/GoogleChat",
+        "gotify-notifier": "src/Symfony/Component/Notifier/Bridge/Gotify",
         "infobip-notifier": "src/Symfony/Component/Notifier/Bridge/Infobip",
         "instagram-notifier": "src/Symfony/Component/Notifier/Bridge/Instagram",
         "iqsms-notifier": "src/Symfony/Component/Notifier/Bridge/Iqsms",

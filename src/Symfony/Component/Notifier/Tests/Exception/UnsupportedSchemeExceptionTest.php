@@ -49,6 +49,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             Bridge\GatewayApi\GatewayApiTransportFactory::class => false,
             Bridge\GoIp\GoIpTransportFactory::class => false,
             Bridge\GoogleChat\GoogleChatTransportFactory::class => false,
+            Bridge\Gotify\GotifyTransportFactory::class => false,
             Bridge\Infobip\InfobipTransportFactory::class => false,
             Bridge\Iqsms\IqsmsTransportFactory::class => false,
             Bridge\Isendpro\IsendproTransportFactory::class => false,
@@ -195,6 +196,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['freemobile', 'symfony/free-mobile-notifier'];
         yield ['gatewayapi', 'symfony/gateway-api-notifier'];
         yield ['googlechat', 'symfony/google-chat-notifier'];
+        yield ['gotify', 'symfony/gotify-notifier'];
         yield ['infobip', 'symfony/infobip-notifier'];
         yield ['instagram', 'symfony/instagram-notifier'];
         yield ['iqsms', 'symfony/iqsms-notifier'];

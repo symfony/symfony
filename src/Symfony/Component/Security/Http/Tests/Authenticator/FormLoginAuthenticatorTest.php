@@ -115,6 +115,20 @@ class FormLoginAuthenticatorTest extends TestCase
     }
 
     #[DataProvider('postOnlyDataProvider')]
+    public function testHandleScalarInPlaceOfTheFormOfANestedUsernameParameter($postOnly)
+    {
+        $request = Request::create('/login_check', 'POST', ['login' => 'foo']);
+        $request->setSession(new Session(new MockArraySessionStorage()));
+
+        $this->setUpAuthenticator(['post_only' => $postOnly, 'username_parameter' => 'login[username]', 'password_parameter' => 'login[password]']);
+
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('The key "login[username]" must be a string, "NULL" given.');
+
+        $this->authenticator->authenticate($request);
+    }
+
+    #[DataProvider('postOnlyDataProvider')]
     public function testHandleNonStringUsernameWithInt($postOnly)
     {
         $request = Request::create('/login_check', 'POST', ['_username' => 42]);

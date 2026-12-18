@@ -11,7 +11,7 @@
 
 namespace Symfony\Component\HttpClient;
 
-use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\Exception\BlockedHostException;
 use Symfony\Component\HttpClient\Internal\FollowRedirectsTrait;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -40,7 +40,6 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
     private ?array $subnets;
     private array $allowList;
     private int $ipFlags;
-    private \ArrayObject $dnsCache;
 
     /**
      * @param string|array|null $subnets   String or array of subnets using CIDR notation that should be considered private.
@@ -79,7 +78,6 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
         }
 
         $this->ipFlags = $ipFlags;
-        $this->dnsCache = new \ArrayObject();
     }
 
     public function request(string $method, string $url, array $options = []): ResponseInterface
@@ -88,7 +86,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions, true);
 
         // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
-        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'resolve' => true, 'max_redirects' => true]);
+        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'max_redirects' => true]);
 
         // Credentials removed by the request must not be added back by the decorated client
         foreach (['auth_basic', 'auth_bearer'] as $name) {
@@ -105,17 +103,21 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
         $host = parse_url($url['authority'], \PHP_URL_HOST);
         $url = implode('', $url);
 
-        $dnsCache = $this->dnsCache;
         $subnets = $this->subnets;
         $allowList = $this->allowList;
         $ipFlags = $this->ipFlags;
 
-        $checkHost = static function (string $host, string $url, array &$options) use ($dnsCache, $subnets, $allowList, $ipFlags): void {
-            $ip = self::dnsResolve($dnsCache, $host, $ipFlags, $options);
-            self::ipCheck($ip, $subnets, $allowList, $ipFlags, $host, $url);
+        // Host names are checked when the decorated client calls "pre_connect"
+        $checkHost = static function (string $host, string $url) use ($subnets, $allowList, $ipFlags): void {
+            // The zone identifier of an IPv6 literal isn't part of the address that transports connect to
+            $ip = '[' === ($host[0] ?? '') ? strstr(substr($host, 1, -1).'%', '%', true) : $host;
+
+            if (filter_var($ip, \FILTER_VALIDATE_IP)) {
+                self::ipCheck($ip, $subnets, $allowList, $ipFlags, $host, $url);
+            }
         };
 
-        $checkHost($host, $url, $options);
+        $checkHost($host, $url);
 
         $onProgress = $options['on_progress'] ?? null;
         $options['on_progress'] = static function (int $dlNow, int $dlSize, array $info) use ($onProgress, $subnets, $allowList, $ipFlags): void {
@@ -129,7 +131,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
             null !== $onProgress && $onProgress($dlNow, $dlSize, $info);
         };
 
-        // Transports that support the "pre_connect" option call it before connecting to the IP of a host or of a proxy
+        // Clients that support the "pre_connect" option call it with the IP of the host, and with the IP of the proxy if any, before they connect
         $preConnect = $options['extra']['pre_connect'] ?? null;
         $options['extra']['pre_connect'] = static function (string $ip, string $host, int $port, string $url) use ($preConnect, $subnets, $allowList, $ipFlags): void {
             self::ipCheck($ip, $subnets, $allowList, $ipFlags, $host, $url);
@@ -137,8 +139,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
             null !== $preConnect && $preConnect($ip, $host, $port, $url);
         };
 
-        // Transports resolve hosts to IPv4 first, so redirects are followed here when only IPv6 subnets are given
-        if (0 < $options['max_redirects'] && \FILTER_FLAG_IPV6 !== $ipFlags) {
+        if (0 < $options['max_redirects']) {
             // Transports that support "pre_connect" follow redirects when they can check each connection, other clients return them to be followed here
             $options['extra']['pre_connect_max_redirects'] = $options['max_redirects'];
         }
@@ -159,51 +160,11 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
 
     public function reset(bool $shutdown = false): void
     {
-        $this->dnsCache->exchangeArray([]);
-
         if ($this->client instanceof ShutdownInterface) {
             $this->client->reset($shutdown);
         } elseif ($this->client instanceof ResetInterface) {
             $this->client->reset();
         }
-    }
-
-    private static function dnsResolve(\ArrayObject $dnsCache, string $host, int $ipFlags, array &$options): string
-    {
-        // The zone identifier of an IPv6 literal isn't part of the address that transports connect to
-        $ip = '[' === ($host[0] ?? '') ? strstr(substr($host, 1, -1).'%', '%', true) : $host;
-
-        if ($ip = filter_var($ip, \FILTER_VALIDATE_IP) ?: $options['resolve'][$host] ?? false) {
-            return $ip;
-        }
-
-        if ($dnsCache->offsetExists($host)) {
-            return $options['resolve'][$host] = $dnsCache[$host];
-        }
-
-        if ((\FILTER_FLAG_IPV4 & $ipFlags) && $ip = gethostbynamel($host)) {
-            return $options['resolve'][$host] = $dnsCache[$host] = $ip[0];
-        }
-
-        if (!(\FILTER_FLAG_IPV6 & $ipFlags)) {
-            return $host;
-        }
-
-        if ($ip = @dns_get_record($host, \DNS_AAAA)) {
-            $ip = $ip[0]['ipv6'];
-        } elseif (\extension_loaded('sockets')) {
-            if (!$info = socket_addrinfo_lookup($host, 0, ['ai_socktype' => \SOCK_STREAM, 'ai_family' => \AF_INET6])) {
-                return $host;
-            }
-
-            $ip = socket_addrinfo_explain($info[0])['ai_addr']['sin6_addr'];
-        } elseif ('localhost' === $host || 'localhost.' === $host) {
-            $ip = '::1';
-        } else {
-            return $host;
-        }
-
-        return $options['resolve'][$host] = $dnsCache[$host] = $ip;
     }
 
     private static function ipCheck(string $ip, ?array $subnets, array $allowList, int $ipFlags, ?string $host, string $url): void
@@ -228,6 +189,6 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
             $type = 'IP';
         }
 
-        throw new TransportException($type.\sprintf(' "%s" is blocked for "%s".', $host, $url));
+        throw new BlockedHostException($type.\sprintf(' "%s" is blocked for "%s".', $host, $url));
     }
 }

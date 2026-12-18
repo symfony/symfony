@@ -43,6 +43,27 @@ class ScreenBufferTest extends TestCase
         yield 'wide character multiline' => [40, 10, "你好\n世界", "你好\n世界"];
     }
 
+    #[DataProvider('illFormedUtf8Provider')]
+    public function testIllFormedUtf8KeepsTheTextAroundIt(string $input, string $expected)
+    {
+        $screen = new ScreenBuffer(40, 10);
+        $screen->write($input);
+
+        $this->assertSame($expected, $screen->getScreen());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function illFormedUtf8Provider(): iterable
+    {
+        yield 'after ASCII' => ["ab\xFFcd é", 'abcd é'];
+        yield 'after a non-ASCII character' => ["é\xFFx", 'éx'];
+        yield 'overlong sequence' => ["héllo \xC0\x80wörld", 'héllo wörld'];
+        yield 'at the end' => ["e\u{301} ok\xFF", "e\u{301} ok"];
+        yield 'before an escape sequence' => ["a\xFF\x1b[0mb", 'ab'];
+    }
+
     public function testCursorMovement()
     {
         $screen = new ScreenBuffer(40, 10);

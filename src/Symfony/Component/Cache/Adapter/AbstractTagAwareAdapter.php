@@ -275,8 +275,9 @@ abstract class AbstractTagAwareAdapter implements TagAwareAdapterInterface, TagA
 
         foreach ($keys as $key) {
             $ids[$key] = $this->getId($key);
-            unset($this->deferred[$key]);
         }
+
+        $this->deferred = array_diff_key($this->deferred, $ids);
 
         try {
             foreach ($this->doDeleteYieldTags(array_values($ids)) as $id => $tags) {

@@ -58,6 +58,7 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
                 'variadic' => $parameter->isVariadic(),
                 'promoted' => $parameter->isPromoted(),
                 'propertyOfTheSameType' => $this->hasPropertyOfTheSameType($targetRefl, $parameter),
+                'class' => $this->getDeclaredClass($parameter),
             ];
         }
 

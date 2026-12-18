@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\PropertyAccess\Exception\AccessException;
 use Symfony\Component\PropertyAccess\Exception\InvalidArgumentException;
+use Symfony\Component\PropertyAccess\Exception\UnexpectedTypeException;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 
@@ -44,13 +45,7 @@ final class ParameterBagUtils
             return null;
         }
 
-        self::$propertyAccessor ??= PropertyAccess::createPropertyAccessor();
-
-        try {
-            return self::$propertyAccessor->getValue($value, substr($path, $pos));
-        } catch (AccessException) {
-            return null;
-        }
+        return self::readPath($value, substr($path, $pos));
     }
 
     /**
@@ -74,17 +69,28 @@ final class ParameterBagUtils
             return null;
         }
 
+        $subPath = substr($path, $pos);
+        $value = self::readPath($value, $subPath);
+
+        if (null === $value && isset($parameters[$root]) && null !== $value = $get($root)) {
+            $value = self::readPath($value, $subPath);
+        }
+
+        return $value;
+    }
+
+    private static function readPath(mixed $value, string $path): mixed
+    {
+        // a scalar sent where the path expects a nested structure, e.g. "foo=1" for "foo[bar]"
+        if (!\is_array($value) && !\is_object($value)) {
+            return null;
+        }
+
         self::$propertyAccessor ??= PropertyAccess::createPropertyAccessor();
 
         try {
-            $value = self::$propertyAccessor->getValue($value, substr($path, $pos));
-
-            if (null === $value && isset($parameters[$root]) && null !== $value = $get($root)) {
-                $value = self::$propertyAccessor->getValue($value, substr($path, $pos));
-            }
-
-            return $value;
-        } catch (AccessException) {
+            return self::$propertyAccessor->getValue($value, $path);
+        } catch (AccessException|UnexpectedTypeException) {
             return null;
         }
     }

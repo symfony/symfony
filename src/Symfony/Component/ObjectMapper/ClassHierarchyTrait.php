@@ -59,16 +59,23 @@ trait ClassHierarchyTrait
      */
     private function getPropertyClass(\ReflectionClass $refl, string $propertyName): ?string
     {
-        $property = $this->getPropertyFromHierarchy($refl, $propertyName);
-        $type = $property?->getType();
+        return ($property = $this->getPropertyFromHierarchy($refl, $propertyName)) ? $this->getDeclaredClass($property) : null;
+    }
+
+    /**
+     * Returns the class named by the declared type of the property or parameter, with self and parent resolved.
+     */
+    private function getDeclaredClass(\ReflectionProperty|\ReflectionParameter $reflector): ?string
+    {
+        $type = $reflector->getType();
 
         if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
             return null;
         }
 
         return match (strtolower($type->getName())) {
-            'self' => $property->getDeclaringClass()->getName(),
-            'parent' => ($parent = $property->getDeclaringClass()->getParentClass()) ? $parent->getName() : $type->getName(),
+            'self' => $reflector->getDeclaringClass()->getName(),
+            'parent' => ($parent = $reflector->getDeclaringClass()->getParentClass()) ? $parent->getName() : $type->getName(),
             default => $type->getName(),
         };
     }

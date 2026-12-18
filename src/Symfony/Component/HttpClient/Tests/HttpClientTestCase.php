@@ -1241,6 +1241,16 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=http://127.0.0.2:'.self::port().'/')->getStatusCode();
     }
 
+    public function testNoPrivateNetworkChecksHostNamesBehindAProxy()
+    {
+        $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '127.0.0.1/32');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "localhost" is blocked for "http://localhost:'.self::port().'/".');
+
+        $client->request('GET', 'http://localhost:'.self::port().'/', ['proxy' => 'http://127.0.0.2:'.self::port()])->getStatusCode();
+    }
+
     public function testPreConnect()
     {
         $client = $this->getHttpClient(__FUNCTION__);
@@ -1285,10 +1295,13 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         try {
             $client->request('GET', 'http://example.com/', [
                 'proxy' => 'http://127.0.0.1:'.self::port(),
+                'resolve' => ['example.com' => '104.26.14.6'],
                 'extra' => ['pre_connect' => static function (string $ip, string $host, int $port, string $url) use (&$calls) {
                     $calls[] = [$ip, $host, $port, $url];
 
-                    throw new TransportException('Blocked.');
+                    if ('127.0.0.1' === $ip) {
+                        throw new TransportException('Blocked.');
+                    }
                 }],
             ])->getStatusCode();
 
@@ -1297,7 +1310,10 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
             $this->assertSame('Blocked.', $e->getMessage());
         }
 
-        $this->assertSame([['127.0.0.1', '127.0.0.1', self::port(), 'http://example.com/']], $calls);
+        $this->assertSame([
+            ['104.26.14.6', 'example.com', 80, 'http://example.com/'],
+            ['127.0.0.1', '127.0.0.1', self::port(), 'http://example.com/'],
+        ], $calls);
     }
 
     public function testPreConnectMaxRedirects()
@@ -1585,6 +1601,34 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
 
         $this->assertSame('GET', $body['REQUEST_METHOD']);
         $this->assertSame('/', $body['REQUEST_URI']);
+    }
+
+    #[TestWith(['PUT', 301])]
+    #[TestWith(['PUT', 302])]
+    #[TestWith(['PUT', 307])]
+    #[TestWith(['PUT', 308])]
+    #[TestWith(['PATCH', 301])]
+    #[TestWith(['PATCH', 302])]
+    #[TestWith(['DELETE', 301])]
+    #[TestWith(['DELETE', 302])]
+    public function testBodyIsKeptWhenRedirectingNonPostRequests(string $method, int $status)
+    {
+        $p = TestHttpServer::start(self::port(8067));
+
+        try {
+            $client = $this->getHttpClient(__FUNCTION__);
+
+            $response = $client->request($method, 'http://localhost:'.self::port().'/custom?status='.$status.'&headers[]=Location%3A%20%2Fpost', [
+                'json' => ['abc' => 'def'],
+            ]);
+            $body = $response->toArray();
+        } finally {
+            $p->stop();
+        }
+
+        $this->assertSame($method, $body['REQUEST_METHOD']);
+        $this->assertSame('def', $body['abc'] ?? null);
+        $this->assertSame('application/json', $body['content-type']);
     }
 
     public function testCrossOriginRedirectsCanBeDisabled()

@@ -476,6 +476,27 @@ class CellBufferTest extends TestCase
         $this->assertSame(AnsiUtils::visibleWidth("a\tb"), AnsiUtils::visibleWidth(rtrim($buf->toLines()[0])));
     }
 
+    #[DataProvider('illFormedUtf8Provider')]
+    public function testIllFormedUtf8KeepsTheTextAroundIt(string $input, string $expected)
+    {
+        $buf = new CellBuffer(20, 1);
+        $buf->writeAnsiLines([$input]);
+
+        $this->assertSame($expected, rtrim($buf->toLines()[0]));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function illFormedUtf8Provider(): iterable
+    {
+        yield 'after ASCII' => ["ab\xFFcd é", 'abcd é'];
+        yield 'after a non-ASCII character' => ["é\xFFx", 'éx'];
+        yield 'overlong sequence' => ["héllo \xC0\x80wörld", 'héllo wörld'];
+        yield 'at the end' => ["e\u{301} ok\xFF", "e\u{301} ok"];
+        yield 'before an escape sequence' => ["a\xFF\x1b[0mb", 'ab'];
+    }
+
     public function testWritingAWideCharAcrossTwoWideCharsKeepsTheLineWidth()
     {
         $buf = new CellBuffer(4, 1);

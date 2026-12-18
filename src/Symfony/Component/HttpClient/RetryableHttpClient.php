@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient;
 
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\Exception\BlockedHostException;
 use Symfony\Component\HttpClient\Internal\ArrayBodyCaster;
 use Symfony\Component\HttpClient\Internal\HttpDateTrait;
 use Symfony\Component\HttpClient\Response\AsyncContext;
@@ -102,6 +103,16 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
                 // catch TransportExceptionInterface to send it to the strategy
             }
             if (null !== $exception) {
+                for ($e = $exception; null !== $e && !$e instanceof BlockedHostException; $e = $e->getPrevious()) {
+                }
+
+                // a blocked host stays blocked
+                if (null !== $e) {
+                    yield from $this->passthru($context, $firstChunk, $content, $chunk);
+
+                    return;
+                }
+
                 // always retry request that fail to resolve DNS
                 if ('' !== $context->getInfo('primary_ip')) {
                     $shouldRetry = $this->strategy->shouldRetry($context, null, $exception);

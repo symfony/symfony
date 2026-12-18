@@ -18,6 +18,7 @@ use Symfony\Component\HttpClient\Internal\Dechunker;
 use Symfony\Component\HttpClient\Response\StreamableInterface;
 use Symfony\Component\HttpClient\Response\StreamWrapper;
 use Symfony\Component\Mime\MimeTypes;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -992,6 +993,43 @@ trait HttpClientTrait
         }
 
         return $proxy;
+    }
+
+    /**
+     * Resolves a host to the first of its IP addresses that $accept doesn't refuse.
+     *
+     * @param (\Closure(string $ip): void)|null $accept Throws a TransportExceptionInterface to refuse an IP address
+     */
+    private static function dnsLookup(string $host, ?\Closure $accept = null): string
+    {
+        $lookup = static function () use ($host): iterable {
+            yield from gethostbynamel($host) ?: [];
+
+            if (!\defined('STREAM_PF_INET6')) {
+                return;
+            }
+
+            if ($records = @dns_get_record($host, \DNS_AAAA)) {
+                yield from array_column($records, 'ipv6');
+            } elseif (\extension_loaded('sockets') && $info = @socket_addrinfo_lookup($host, null, ['ai_socktype' => \SOCK_STREAM, 'ai_family' => \AF_INET6])) {
+                yield socket_addrinfo_explain($info[0])['ai_addr']['sin6_addr'];
+            } elseif ('localhost' === $host || 'localhost.' === $host) {
+                yield '::1';
+            }
+        };
+        $rejection = null;
+
+        foreach ($lookup() as $ip) {
+            try {
+                null !== $accept && $accept($ip);
+
+                return $ip;
+            } catch (TransportExceptionInterface $e) {
+                $rejection ??= $e;
+            }
+        }
+
+        throw $rejection ?? new TransportException(\sprintf('Could not resolve host "%s".', $host));
     }
 
     private static function shouldBuffer(array $headers): bool

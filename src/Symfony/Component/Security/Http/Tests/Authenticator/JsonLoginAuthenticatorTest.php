@@ -92,6 +92,29 @@ class JsonLoginAuthenticatorTest extends TestCase
         $this->assertEquals('foo', $passport->getBadge(PasswordCredentials::class)->getPassword());
     }
 
+    #[DataProvider('provideScalarInPlaceOfNestedData')]
+    public function testAuthenticateWithCustomPathAndScalarInPlaceOfNestedData(string $content, string $errorMessage)
+    {
+        $this->setUpAuthenticator([
+            'username_path' => 'authentication.username',
+            'password_path' => 'secrets.password',
+        ]);
+
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage($errorMessage);
+
+        $this->authenticator->authenticate(new Request([], [], [], [], [], ['HTTP_CONTENT_TYPE' => 'application/json'], $content));
+    }
+
+    public static function provideScalarInPlaceOfNestedData(): iterable
+    {
+        yield 'string username parent' => ['{"authentication": "dunglas", "secrets": {"password": "foo"}}', 'The key "authentication.username" must be provided'];
+        yield 'int username parent' => ['{"authentication": 1, "secrets": {"password": "foo"}}', 'The key "authentication.username" must be provided'];
+        yield 'null username parent' => ['{"authentication": null, "secrets": {"password": "foo"}}', 'The key "authentication.username" must be provided'];
+        yield 'string password parent' => ['{"authentication": {"username": "dunglas"}, "secrets": "foo"}', 'The key "secrets.password" must be provided'];
+        yield 'null password parent' => ['{"authentication": {"username": "dunglas"}, "secrets": null}', 'The key "secrets.password" must be provided'];
+    }
+
     #[DataProvider('provideInvalidAuthenticateData')]
     public function testAuthenticateInvalid(Request $request, string $errorMessage, string $exceptionType = BadRequestHttpException::class)
     {

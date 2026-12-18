@@ -130,6 +130,49 @@ class ChoiceQuestionTest extends TestCase
         ];
     }
 
+    #[DataProvider('selectByDisplayedTextProvider')]
+    public function testSelectByDisplayedText(array $choices, string $answer, mixed $expected, bool $multiselect = false)
+    {
+        $question = new ChoiceQuestion('A question', $choices);
+        $question->setMultiselect($multiselect);
+
+        $this->assertSame($expected, $question->getValidator()($answer));
+    }
+
+    public static function selectByDisplayedTextProvider(): iterable
+    {
+        yield 'a longer number after an equal shorter one' => [['8.1', '8.10', '8.2'], '8.10', '8.10'];
+        yield 'a trailing zero' => [['3.2', '3.20'], '3.20', '3.20'];
+        yield 'an integer after an equal float' => [['1.0', '1'], '1', '1'];
+        yield 'associative choices' => [['a' => '8.1', 'b' => '8.10'], '8.10', 'b'];
+        yield 'multiselect' => [['8.1', '8.10', '8.2'], '8.10,8.1', ['8.10', '8.1'], true];
+        yield 'an integer by its text' => [[10, 20], '20', 20];
+        yield 'a float by its text' => [[1.5, 2.5], '2.5', 2.5];
+        yield 'a key before a false choice' => [['enabled', false], '0', 'enabled'];
+        yield 'a true choice by its text' => [['abc', true], '1', true];
+        yield 'a number with spaces' => [[' 1', '2'], ' 1', ' 1'];
+        yield 'a text with spaces' => [[' a', 'b'], 'a', ' a'];
+    }
+
+    #[DataProvider('answerMatchingNoChoiceProvider')]
+    public function testAnswerMatchingNoChoice(array $choices, string $answer)
+    {
+        $question = new ChoiceQuestion('A question', $choices);
+
+        $this->expectException(\Symfony\Component\Console\Exception\InvalidArgumentException::class);
+        $question->getValidator()($answer);
+    }
+
+    public static function answerMatchingNoChoiceProvider(): iterable
+    {
+        yield 'any text for a true choice' => [['abc', true], 'xyz'];
+        yield 'any text for an associative true choice' => [['yes' => true, 'no' => false], 'nonsense'];
+        yield 'another spelling of a number' => [['8.1', '8.2'], '8.10'];
+        yield 'scientific notation' => [['-1', '10'], '1e1'];
+        yield 'a leading zero' => [[1, 2], '01'];
+        yield 'choices without a text' => [[['x'], new \stdClass()], 'x'];
+    }
+
     public function testSelectFalseChoice()
     {
         $question = new ChoiceQuestion('A question', ['enabled', false]);

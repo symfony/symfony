@@ -384,6 +384,10 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
                 // Ah this is the magic @ attribute types.
                 if (str_starts_with($key, '@') && $this->isElementNameValid($attributeName = substr($key, 1))) {
                     if (null !== $data && !\is_scalar($data)) {
+                        if (null === $this->serializer) {
+                            throw new BadMethodCallException(\sprintf('The serializer needs to be set to allow "%s()" to be used with object data.', __METHOD__));
+                        }
+
                         $data = $this->serializer->normalize($data, $format, $context);
                     }
                     if (\is_bool($data)) {

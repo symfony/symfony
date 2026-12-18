@@ -37,7 +37,14 @@ class CombinationExtension extends AbstractExtension
 
     public function translateDescendant(XPathExpr $xpath, XPathExpr $combinedXpath): XPathExpr
     {
-        return $xpath->join('/descendant-or-self::*/', $combinedXpath);
+        $condition = $combinedXpath->getCondition();
+
+        // Positional predicates, such as the [1] of :scope, must count siblings within each parent.
+        if (is_numeric($condition) || preg_match('/\b(?:position|last)\(\)/', $condition)) {
+            return $xpath->join('/descendant-or-self::*/', $combinedXpath);
+        }
+
+        return $xpath->join('/descendant::', $combinedXpath);
     }
 
     public function translateChild(XPathExpr $xpath, XPathExpr $combinedXpath): XPathExpr

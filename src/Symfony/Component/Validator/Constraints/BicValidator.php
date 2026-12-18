@@ -135,7 +135,8 @@ class BicValidator extends ConstraintValidator
         if (!$iban) {
             return;
         }
-        $ibanCountryCode = substr($iban, 0, 2);
+        // Same canonical form as the Iban constraint: no spaces and uppercase
+        $ibanCountryCode = strtoupper(substr(str_replace([' ', "\xc2\xa0", "\xe2\x80\xaf"], '', $iban), 0, 2));
         if (ctype_alpha($ibanCountryCode) && !$this->bicAndIbanCountriesMatch($bicCountryCode, $ibanCountryCode)) {
             $this->context->buildViolation($constraint->ibanMessage)
                 ->setParameter('{{ value }}', $this->formatValue($value))

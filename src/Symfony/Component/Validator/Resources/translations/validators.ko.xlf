@@ -650,6 +650,10 @@
                 <source>This value is not valid YAML.</source>
                 <target state="needs-review-translation">이 값은 유효한 YAML이 아닙니다.</target>
             </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">동영상 스트림이 동영상이 아니라 썸네일입니다.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

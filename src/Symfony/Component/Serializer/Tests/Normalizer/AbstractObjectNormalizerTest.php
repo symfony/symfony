@@ -2099,7 +2099,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
     public function testAttributesCacheSizeLimit()
     {
-        $createTree = function (int $depth) use (&$createTree) {
+        $createTree = static function (int $depth) use (&$createTree) {
             $node = new Dummy();
 
             if ($depth) {

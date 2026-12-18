@@ -324,7 +324,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testRedirectToAnotherOriginDropsDefaultCredentials()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
 
             switch (\count($requests) % 4) {
@@ -370,7 +370,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
 
             return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/other-origin']) : new MockResponse('OK');
@@ -411,7 +411,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
 
             return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/same-origin']) : new MockResponse('OK');
@@ -440,7 +440,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testRedirectTargetsAreNotExpandedAsUriTemplates()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
 
             switch (\count($requests)) {
@@ -566,7 +566,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     public function testDecoratedClientAppliesItsDefaultOptions()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['cafile'] ?? null, $options['proxy'] ?? null, $options['timeout'], $options['max_redirects'], $options['normalized_headers']['accept']];
 
             return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']) : new MockResponse('OK');

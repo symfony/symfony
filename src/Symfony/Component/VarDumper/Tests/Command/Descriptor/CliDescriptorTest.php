@@ -71,7 +71,7 @@ class CliDescriptorTest extends TestCase
     public function testRemovingControlCharactersDoesNotCreateOthers()
     {
         $output = new BufferedOutput();
-        $descriptor = new CliDescriptor(new CliDumper(function ($s) {
+        $descriptor = new CliDescriptor(new CliDumper(static function ($s) {
             return $s;
         }));
 

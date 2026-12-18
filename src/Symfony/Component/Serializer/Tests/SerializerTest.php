@@ -2199,7 +2199,7 @@ class SerializerTest extends TestCase
         }
         $this->assertSame('leaf', $object->name);
 
-        $this->assertSame($expectedPaths, array_map(function (NotNormalizableValueException $e) {
+        $this->assertSame($expectedPaths, array_map(static function (NotNormalizableValueException $e) {
             return $e->getPath();
         }, $e->getErrors()));
     }
@@ -2244,7 +2244,7 @@ class ConstructorCallsDummy
 
 class NestedObjectDummy
 {
-    public function __construct(public int $value, public ?NestedObjectDummy $child = null)
+    public function __construct(public int $value, public ?self $child = null)
     {
     }
 }

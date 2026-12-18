@@ -170,7 +170,7 @@ class MainConfiguration implements ConfigurationInterface
                                 ->prototype('scalar')->end()
                             ->end()
                             ->scalarNode('allow_if')
-                                ->beforeNormalization()->ifTrue(function ($v) { return \is_bool($v); })->then(function ($v) { return $v ? 'true' : 'false'; })->end()
+                                ->beforeNormalization()->ifTrue(static function ($v) { return \is_bool($v); })->then(static function ($v) { return $v ? 'true' : 'false'; })->end()
                                 ->defaultNull()
                             ->end()
                         ->end()

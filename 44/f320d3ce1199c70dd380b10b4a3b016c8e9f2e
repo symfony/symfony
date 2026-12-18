@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-18T07:59:01Z
+
+Thanks @kremnyi. I pushed a version that raises the DomCrawler floor to `^6.4.49|^7.4.22|^8.1.10` and goes back to a plain `UriResolver::resolve('./'.$uri, $currentUri)` call. Older versions of `UriResolver` turn `qux.` into `qux./`, and they also remove dot segments in the query and the fragment. Splitting the query off fixed the low-deps job but not the trailing dot. The new floor fixes both, so the split isn't needed anymore.

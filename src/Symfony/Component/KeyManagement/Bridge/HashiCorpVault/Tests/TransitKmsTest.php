@@ -175,6 +175,25 @@ class TransitKmsTest extends TestCase
         yield 'generateDataKey' => [static fn (TransitKms $kms) => $kms->generateDataKey('app', 32, 'opaque-aad')];
     }
 
+    #[DataProvider('provideOperationsWithAad')]
+    #[DataProvider('provideWrappingWithAad')]
+    public function testAadOnANonAeadKeyIsRefused(\Closure $operation)
+    {
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse(json_encode([
+            'errors' => ["'[0].associated_data' provided for non-AEAD cipher suite rsa-2048"],
+        ]), ['http_code' => 400]), 'https://vault.local/v1/');
+
+        $this->expectException(UnsupportedOperationException::class);
+        $this->expectExceptionMessage('AEAD');
+        $operation(new TransitKms($client, new StaticTokenProvider('t')));
+    }
+
+    public static function provideWrappingWithAad(): iterable
+    {
+        yield 'wrapDataKey' => [static fn (TransitKms $kms) => $kms->wrapDataKey('app', str_repeat('k', 32), 'opaque-aad')];
+        yield 'unwrapDataKey' => [static fn (TransitKms $kms) => $kms->unwrapDataKey(new Ciphertext('vault:v1:x', 'app'), 'opaque-aad')];
+    }
+
     public function testAWarningAboutSomethingElseIsNotAnError()
     {
         $client = new MockHttpClient(new MockResponse(json_encode([

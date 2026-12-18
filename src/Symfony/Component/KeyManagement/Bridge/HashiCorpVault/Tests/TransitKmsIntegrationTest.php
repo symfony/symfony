@@ -46,6 +46,7 @@ final class TransitKmsIntegrationTest extends TestCase
     private const string FIXTURES = __DIR__.'/Fixtures/vault';
     private const string KEY = 'symfony-ci';
     private const string DERIVED_KEY = 'symfony-ci-derived';
+    private const string RSA_KEY = 'symfony-ci-rsa';
     private const string POLICY = 'symfony-kms';
     private const string POLICY_WITHOUT_KEY_READ = 'symfony-kms-without-key-read';
     private const string ROLE = 'symfony-app';
@@ -148,6 +149,29 @@ final class TransitKmsIntegrationTest extends TestCase
 
         $this->expectException(DecryptionFailedException::class);
         $kms->unwrapDataKey($dataKey->wrapped);
+    }
+
+    public function testAadIsRefusedOnANonAeadKey()
+    {
+        $kms = $this->transit($this->appToken(self::POLICY_WITHOUT_KEY_READ));
+        $ciphertext = $kms->encrypt(self::RSA_KEY, 'hello');
+
+        $this->assertSame('hello', $kms->decrypt($ciphertext));
+
+        try {
+            $kms->decrypt($ciphertext, 'tenant-a');
+            $this->fail('AAD should be refused on decryption.');
+        } catch (UnsupportedOperationException) {
+        }
+
+        try {
+            $kms->generateDataKey(self::RSA_KEY, 32, 'tenant-a');
+            $this->fail('AAD should be refused when wrapping a data key.');
+        } catch (UnsupportedOperationException) {
+        }
+
+        $this->expectException(UnsupportedOperationException::class);
+        $kms->encrypt(self::RSA_KEY, 'hello', 'tenant-a');
     }
 
     public function testADerivedKeyNeedsTheDerivedKeysArgument()

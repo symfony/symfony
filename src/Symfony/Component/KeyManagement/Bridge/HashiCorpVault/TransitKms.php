@@ -200,7 +200,7 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
      *
      * @return array<string, mixed> The `data` field of the Vault response
      */
-    private function request(string $method, string $path, array $body, string $keyId, bool $treatClientErrorAsDecryptionFailure = false, bool $refuseIgnoredParameters = false): array
+    private function request(string $method, string $path, array $body, string $keyId, bool $treatClientErrorAsDecryptionFailure = false, bool $associatedDataSent = false): array
     {
         $token = $this->getToken();
         $response = $this->send($method, $path, $body, $token);
@@ -240,6 +240,10 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
         }
 
         if ($status >= 300) {
+            if ($associatedDataSent && 400 === $status) {
+                self::assertAssociatedDataIsSupported($response, $keyId);
+            }
+
             if ($treatClientErrorAsDecryptionFailure && 400 === $status) {
                 throw new DecryptionFailedException();
             }
@@ -257,8 +261,8 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
             throw new RuntimeException(\sprintf('Failed to read the Vault response (HTTP %d) for "%s".', $status, $response->getInfo('url')), 0, $e);
         }
 
-        if ($refuseIgnoredParameters && \is_array($payload['warnings'] ?? null) && str_contains($warnings = implode('; ', array_filter($payload['warnings'], \is_string(...))), 'associated_data')) {
-            // Vault 1.12 ignores `associated_data` and reports it in a warning
+        if ($associatedDataSent && \is_array($payload['warnings'] ?? null) && str_contains($warnings = implode('; ', array_filter($payload['warnings'], \is_string(...))), 'associated_data')) {
+            // Vault 1.11 and 1.12 ignore `associated_data` and report it in a warning
             throw new UnsupportedOperationException(\sprintf('Vault ignored the "associated_data" parameter, so AAD cannot be enforced for key "%s": "%s".', $keyId, $warnings));
         }
 
@@ -267,6 +271,24 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
         }
 
         return $payload['data'];
+    }
+
+    /**
+     * Vault refuses `associated_data` with HTTP 400 on keys of a non-AEAD type, like RSA keys.
+     */
+    private static function assertAssociatedDataIsSupported(ResponseInterface $response, string $keyId): void
+    {
+        try {
+            $errors = self::errors($response);
+        } catch (RuntimeException) {
+            return;
+        }
+
+        foreach ($errors as $error) {
+            if (str_contains($error, "associated_data' provided for non-AEAD")) {
+                throw new UnsupportedOperationException(\sprintf('Vault Transit key "%s" is not of an AEAD type, so AAD cannot be enforced: "%s".', $keyId, $error));
+            }
+        }
     }
 
     private function getToken(): string

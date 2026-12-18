@@ -107,9 +107,10 @@ AAD support
 
 The bridge passes the AAD as Vault's
 [`associated_data`](https://developer.hashicorp.com/vault/api-docs/secret/transit#associated_data)
-parameter, which requires Vault 1.13 or later and an AEAD key type. Older
-versions ignore the parameter. Vault 1.11 and 1.12 report it in a warning, and
-the bridge then throws an `UnsupportedOperationException`.
+parameter, which requires Vault 1.13 or later and an AEAD key type. On other
+key types, like RSA keys, the bridge throws an `UnsupportedOperationException`.
+Older versions of Vault ignore the parameter. Vault 1.11 and 1.12 report it in
+a warning, and the bridge then throws an `UnsupportedOperationException`.
 
 **On Vault 1.10 and older, the AAD is not enforced**: Vault ignores
 `associated_data` without any warning, so the bridge cannot detect it and the

@@ -722,8 +722,25 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
+    public static function provideSvgWithAttributeSpellings(): iterable
+    {
+        yield 'attributes ending with width' => ['<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" stroke-width="2"></svg>'];
+        yield 'attributes ending with height' => ['<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" data-height="2"></svg>'];
+        yield 'attributes ending with viewBox' => ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" data-viewBox="0 0 1 1"></svg>'];
+        yield 'width in another attribute' => ['<svg width="100" height="50" data-label=\' width="2"\'></svg>'];
+        yield 'viewBox in another attribute' => ['<svg viewBox="0 0 100 50" data-label=\' viewBox="0 0 1 1"\'></svg>'];
+        yield 'single quotes' => ["<svg xmlns='http://www.w3.org/2000/svg' width='100' height='50'></svg>"];
+        yield 'single quotes in the viewBox' => ["<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50'></svg>"];
+        yield 'spaces around the equal sign' => ['<svg xmlns="http://www.w3.org/2000/svg" width = "100" height = "50"></svg>'];
+        yield 'commas in the viewBox' => ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0,0,100,50"></svg>'];
+        yield 'commas and spaces in the viewBox' => ['<svg xmlns="http://www.w3.org/2000/svg" viewBox=" 0 , 0 , 100 , 50 "></svg>'];
+        yield 'several spaces in the viewBox' => ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0  0   100 50"></svg>'];
+        yield 'prefixed root element' => ['<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="100" height="50"></svg:svg>'];
+    }
+
+    #[DataProvider('provideSvgWithAttributeSpellings')]
     #[DataProvider('provideSvgWithLongNumbers')]
-    public function testSvgSizeIsReadAfterLongNumbers(string $svg)
+    public function testSvgSizeIsRead(string $svg)
     {
         $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
         file_put_contents($path, $svg);

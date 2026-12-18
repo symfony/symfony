@@ -434,9 +434,30 @@ class RequestDataCollectorTest extends TestCase
             ['application/JSON', true],
             ['application/hal+json', true],
             ['application/xml+json', true],
+            ['application/json; charset=utf-8', true],
+            ['application/problem+json;charset=UTF-8', true],
+            ['application/vnd.api+json', true],
+            ['application/merge-patch+json', true],
             ['application/xml', false],
+            ['application/jsonp', false],
+            ['application/json-seq', false],
             ['', false],
         ];
+    }
+
+    public function testIsJsonWithoutContentType()
+    {
+        $request = Request::create('/', 'POST', [], [], [], [], '{"foo": "bar"}');
+        $request->headers->remove('Content-Type');
+
+        $c = new RequestDataCollector();
+        $c->collect($request, $this->createResponse());
+
+        $this->assertFalse($c->isJsonRequest());
+
+        $c->lateCollect();
+
+        $this->assertFalse($c->isJsonRequest());
     }
 
     #[DataProvider('providePrettyJson')]

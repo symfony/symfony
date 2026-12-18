@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\Container;
@@ -212,6 +213,79 @@ class TranslationDebugCommandTest extends TestCase
         yield 'explicit directory' => [true];
     }
 
+    public function testJsonFormat()
+    {
+        $message = "Bonjour <info>monde</info>, \"Symfony\"!\n".str_repeat('é', 50);
+        $tester = $this->createCommandTester(['missing' => 'missing', 'translated' => 'translated'], ['translated' => $message, 'unused' => 'Unused']);
+        $status = $tester->execute(['locale' => 'fr', '--format' => 'json'], ['decorated' => true]);
+
+        $this->assertSame(TranslationDebugCommand::EXIT_CODE_MISSING | TranslationDebugCommand::EXIT_CODE_UNUSED | TranslationDebugCommand::EXIT_CODE_FALLBACK, $status);
+        $this->assertSame([
+            ['state' => ['missing'], 'domain' => 'messages', 'id' => 'missing', 'message' => null, 'fallback' => ['en' => null]],
+            ['state' => ['fallback'], 'domain' => 'messages', 'id' => 'translated', 'message' => $message, 'fallback' => ['en' => $message]],
+            ['state' => ['unused', 'fallback'], 'domain' => 'messages', 'id' => 'unused', 'message' => 'Unused', 'fallback' => ['en' => 'Unused']],
+        ], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+        $this->assertStringContainsString('<info>monde</info>', $tester->getDisplay());
+    }
+
+    public function testJsonFormatSubstitutesInvalidUtf8AndPreservesNumericIds()
+    {
+        $tester = $this->createCommandTester([], [404 => "invalid \xE9"]);
+        $this->assertSame(TranslationDebugCommand::EXIT_CODE_UNUSED, $tester->execute(['locale' => 'en', '--format' => 'json']));
+
+        $entry = json_decode($tester->getDisplay(), false, 512, \JSON_THROW_ON_ERROR)[0];
+        $this->assertSame('404', $entry->id);
+        $this->assertSame("invalid \u{FFFD}", $entry->message);
+        $this->assertInstanceOf(\stdClass::class, $entry->fallback);
+        $this->assertSame([], (array) $entry->fallback);
+    }
+
+    public function testJsonFormatKeepsNumericDomainsAsStrings()
+    {
+        $extractor = $this->createStub(ExtractorInterface::class);
+        $extractor->method('extract')->willReturnCallback(static fn ($path, $catalogue) => $catalogue->add(['foo' => 'foo'], '500'));
+        $tester = new CommandTester($this->createCommand([], [], null, [], [], $extractor));
+        $tester->execute(['locale' => 'en', '--format' => 'json']);
+
+        $this->assertSame('500', json_decode($tester->getDisplay(), false, 512, \JSON_THROW_ON_ERROR)[0]->domain);
+    }
+
+    public function testJsonFormatWithNoMatchingMessages()
+    {
+        $tester = $this->createCommandTester([], ['foo' => 'foo']);
+        $this->assertSame(Command::SUCCESS, $tester->execute(['locale' => 'en', '--only-missing' => true, '--format' => 'json']));
+        $this->assertSame("[]\n", $tester->getDisplay(true));
+    }
+
+    public function testJsonFormatWithoutMessages()
+    {
+        $tester = $this->createCommandTester();
+        $status = $tester->execute(['locale' => 'en', '--format' => 'json'], ['capture_stderr_separately' => true]);
+
+        $this->assertSame(TranslationDebugCommand::EXIT_CODE_GENERAL_ERROR, $status);
+        $this->assertSame("[]\n", $tester->getDisplay(true));
+        $this->assertStringContainsString('No defined or extracted messages', $tester->getErrorOutput());
+    }
+
+    public function testJsonFormatFiltersMessages()
+    {
+        $tester = $this->createCommandTester(['missing' => 'missing'], ['unused' => 'Unused']);
+        $status = $tester->execute(['locale' => 'en', '--domain' => 'messages', '--only-unused' => true, '--format' => 'json']);
+
+        $this->assertSame(TranslationDebugCommand::EXIT_CODE_UNUSED, $status);
+        $this->assertSame([
+            ['state' => ['unused'], 'domain' => 'messages', 'id' => 'unused', 'message' => 'Unused', 'fallback' => []],
+        ], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testInvalidFormat()
+    {
+        $tester = $this->createCommandTester();
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported format "xml". Supported formats are "txt", "json".');
+        $tester->execute(['locale' => 'en', '--format' => 'xml']);
+    }
+
     protected function setUp(): void
     {
         $this->fs = new Filesystem();
@@ -353,6 +427,11 @@ class TranslationDebugCommandTest extends TestCase
         yield 'bundle' => [
             ['fr', '--domain', 'messages', ''],
             ['FooBundle', 'foo'],
+        ];
+
+        yield 'option --format' => [
+            ['en', '--format', ''],
+            ['txt', 'json'],
         ];
 
         yield 'option --domain' => [

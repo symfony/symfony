@@ -49,6 +49,8 @@ class TranslationDebugCommand extends Command
     public const MESSAGE_UNUSED = 1;
     public const MESSAGE_EQUALS_FALLBACK = 2;
 
+    private const FORMATS = ['txt', 'json'];
+
     /**
      * @param \Closure():KernelInterface|KernelInterface $kernel
      */
@@ -73,6 +75,7 @@ class TranslationDebugCommand extends Command
             ->setDefinition([
                 new InputArgument('locale', InputArgument::REQUIRED, 'The locale'),
                 new InputArgument('bundle', InputArgument::OPTIONAL, 'The bundle name or directory where to load the messages'),
+                new InputOption('format', null, InputOption::VALUE_REQUIRED, \sprintf('The output format ("%s")', implode('", "', self::FORMATS)), 'txt'),
                 new InputOption('domain', null, InputOption::VALUE_REQUIRED, 'The messages domain'),
                 new InputOption('only-missing', null, InputOption::VALUE_NONE, 'Display only missing messages'),
                 new InputOption('only-unused', null, InputOption::VALUE_NONE, 'Display only unused messages'),
@@ -91,6 +94,10 @@ class TranslationDebugCommand extends Command
                 You can also specify a translation domain for the search:
 
                   <info>%command.invocation% --domain=messages en AcmeDemoBundle</info>
+
+                You can export full messages as JSON:
+
+                  <info>%command.invocation% en --format=json</info>
 
                 You can only display missing messages:
 
@@ -115,6 +122,11 @@ class TranslationDebugCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $format = $input->getOption('format');
+        if (!\in_array($format, self::FORMATS, true)) {
+            throw new InvalidArgumentException(\sprintf('Unsupported format "%s". Supported formats are "%s".', $format, implode('", "', self::FORMATS)));
+        }
+
         $io = new SymfonyStyle($input, $output);
 
         $locale = $input->getArgument('locale');
@@ -187,7 +199,11 @@ class TranslationDebugCommand extends Command
 
             $io->getErrorStyle()->warning($outputMessage);
 
-            return self::EXIT_CODE_GENERAL_ERROR;
+            if ('txt' === $format) {
+                return self::EXIT_CODE_GENERAL_ERROR;
+            }
+
+            $exitCode = self::EXIT_CODE_GENERAL_ERROR;
         }
 
         // Load the fallback catalogues
@@ -237,22 +253,50 @@ class TranslationDebugCommand extends Command
                     }
                 }
 
-                $row = [$this->formatStates($states), OutputFormatter::escape($domain), $this->formatId($messageId), OutputFormatter::escape($this->sanitizeString($value))];
-                foreach ($fallbackCatalogues as $fallbackCatalogue) {
-                    $row[] = OutputFormatter::escape($this->sanitizeString($fallbackCatalogue->get($messageId, $domain)));
+                if ('txt' === $format) {
+                    $row = [$this->formatStates($states), OutputFormatter::escape($domain), $this->formatId($messageId), OutputFormatter::escape($this->sanitizeString($value))];
+                    foreach ($fallbackCatalogues as $fallbackCatalogue) {
+                        $row[] = OutputFormatter::escape($this->sanitizeString($fallbackCatalogue->get($messageId, $domain)));
+                    }
+                } else {
+                    $fallback = [];
+                    foreach ($fallbackCatalogues as $fallbackCatalogue) {
+                        $fallback[$fallbackCatalogue->getLocale()] = $fallbackCatalogue->defines($messageId, $domain) ? $fallbackCatalogue->get($messageId, $domain) : null;
+                    }
+                    $row = [
+                        'state' => array_map(static fn (int $state): string => match ($state) {
+                            self::MESSAGE_MISSING => 'missing',
+                            self::MESSAGE_UNUSED => 'unused',
+                            self::MESSAGE_EQUALS_FALLBACK => 'fallback',
+                        }, $states),
+                        'domain' => (string) $domain,
+                        'id' => (string) $messageId,
+                        'message' => $currentCatalogue->defines($messageId, $domain) ? $value : null,
+                        'fallback' => (object) $fallback,
+                    ];
                 }
 
                 $rows[] = $row;
             }
         }
 
-        $io->table($headers, $rows);
+        if ('json' === $format) {
+            $output->writeln(json_encode($rows, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
+        } else {
+            $io->table($headers, $rows);
+        }
 
         return $exitCode;
     }
 
     public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
     {
+        if ($input->mustSuggestOptionValuesFor('format')) {
+            $suggestions->suggestValues(self::FORMATS);
+
+            return;
+        }
+
         if ($input->mustSuggestArgumentValuesFor('locale')) {
             $suggestions->suggestValues($this->enabledLocales);
 

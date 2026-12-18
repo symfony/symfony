@@ -16,6 +16,22 @@ use Symfony\Component\DomCrawler\Field\InputFormField;
 
 class FormFieldTest extends FormFieldTestCase
 {
+    public function testXPathIsCreatedOnFirstAccess()
+    {
+        $node = $this->createNode('input', '', ['name' => 'name']);
+        $field = new class($node) extends InputFormField {
+            public function getXPath(): \DOMXPath
+            {
+                return $this->xpath;
+            }
+        };
+
+        $this->assertFalse((new \ReflectionProperty($field, 'xpath'))->isInitialized($field));
+        $xpath = $field->getXPath();
+        $this->assertSame($node->ownerDocument, $xpath->document);
+        $this->assertSame($xpath, $field->getXPath());
+    }
+
     public function testGetName()
     {
         $node = $this->createNode('input', '', ['type' => 'text', 'name' => 'name', 'value' => 'value']);

@@ -716,9 +716,20 @@ class Crawler implements \Countable, \IteratorAggregate
      */
     public function extract(array $attributes): array
     {
-        $count = \count($attributes);
-
         $data = [];
+        if (1 === \count($attributes)) {
+            $attribute = $attributes[array_key_first($attributes)];
+            foreach ($this->nodes as $node) {
+                $data[] = match ($attribute) {
+                    '_text' => $node->nodeValue,
+                    '_name' => $node->nodeName,
+                    default => $node->getAttribute($attribute),
+                };
+            }
+
+            return $data;
+        }
+
         foreach ($this->nodes as $node) {
             $elements = [];
             foreach ($attributes as $attribute) {
@@ -731,7 +742,7 @@ class Crawler implements \Countable, \IteratorAggregate
                 }
             }
 
-            $data[] = 1 === $count ? $elements[0] : $elements;
+            $data[] = $elements;
         }
 
         return $data;

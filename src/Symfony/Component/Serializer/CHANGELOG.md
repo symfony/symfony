@@ -6,6 +6,9 @@ CHANGELOG
 
  * Tag the default and named serializer services with `serializer`
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
+ * Add `ChainNormalizer` and `ChainDenormalizer` and delegate normalizer and denormalizer selection to them inside `Serializer`
+ * Add `NormalizerAwareInterface` and `DenormalizerAwareInterface` support to encoders
+ * Deprecate `SerializerAwareInterface`, use `NormalizerAwareInterface` or `DenormalizerAwareInterface` instead
 
 8.2
 ---

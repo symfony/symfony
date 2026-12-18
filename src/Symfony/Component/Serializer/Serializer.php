@@ -24,6 +24,8 @@ use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Exception\UnsupportedFormatException;
 use Symfony\Component\Serializer\Internal\WeakSerializer;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
+use Symfony\Component\Serializer\Normalizer\ChainDenormalizer;
+use Symfony\Component\Serializer\Normalizer\ChainNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerAwareInterface;
@@ -63,25 +65,9 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
 
     protected ChainDecoder $decoder;
 
-    /**
-     * @var array<string, array<string, array<string, array<bool>>>>
-     */
-    private static array $sharedDenormalizerCache = [];
+    private ChainNormalizer $normalizer;
 
-    /**
-     * @var array<string, array<string, array<string, array<bool>>>>
-     */
-    private static array $sharedNormalizerCache = [];
-
-    /**
-     * @var array<string, array<string, array<bool>>>
-     */
-    private array $denormalizerCache = [];
-
-    /**
-     * @var array<string, array<string, array<bool>>>
-     */
-    private array $normalizerCache = [];
+    private ChainDenormalizer $denormalizer;
 
     /**
      * @param array<NormalizerInterface|DenormalizerInterface> $normalizers
@@ -93,29 +79,32 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
         private array $normalizers = [],
         private array $encoders = [],
         private array $defaultContext = [],
-        private ?string $sharedCacheKey = null,
+        ?string $sharedCacheKey = null,
     ) {
+        $localNormalizers = [];
+        $localDenormalizers = [];
+
+        foreach ($normalizers as $normalizer) {
+            if (!($normalizer instanceof NormalizerInterface || $normalizer instanceof DenormalizerInterface)) {
+                throw new InvalidArgumentException(\sprintf('The class "%s" neither implements "%s" nor "%s".', get_debug_type($normalizer), NormalizerInterface::class, DenormalizerInterface::class));
+            }
+
+            if ($normalizer instanceof NormalizerInterface) {
+                $localNormalizers[] = $normalizer;
+            }
+
+            if ($normalizer instanceof DenormalizerInterface) {
+                $localDenormalizers[] = $normalizer;
+            }
+        }
+
+        $this->normalizer = new ChainNormalizer($localNormalizers, $defaultContext, $sharedCacheKey);
+        $this->denormalizer = new ChainDenormalizer($localDenormalizers, $defaultContext, $sharedCacheKey);
+
         foreach ($normalizers as $normalizer) {
             if ($normalizer instanceof SerializerAwareInterface) {
                 $normalizer->setSerializer($this);
             }
-
-            if ($normalizer instanceof DenormalizerAwareInterface) {
-                $normalizer->setDenormalizer($this);
-            }
-
-            if ($normalizer instanceof NormalizerAwareInterface) {
-                $normalizer->setNormalizer($this);
-            }
-
-            if (!($normalizer instanceof NormalizerInterface || $normalizer instanceof DenormalizerInterface)) {
-                throw new InvalidArgumentException(\sprintf('The class "%s" neither implements "%s" nor "%s".', get_debug_type($normalizer), NormalizerInterface::class, DenormalizerInterface::class));
-            }
-        }
-
-        if (null !== $sharedCacheKey) {
-            // a service can inherit the key from its parent definition and still use other normalizers
-            $this->sharedCacheKey .= ':'.hash('xxh128', serialize(array_map(get_class(...), $normalizers)));
         }
 
         $decoders = [];
@@ -123,6 +112,12 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
         foreach ($encoders as $encoder) {
             if ($encoder instanceof SerializerAwareInterface) {
                 $encoder->setSerializer($this);
+            }
+            if ($encoder instanceof NormalizerAwareInterface) {
+                $encoder->setNormalizer($this->normalizer);
+            }
+            if ($encoder instanceof DenormalizerAwareInterface) {
+                $encoder->setDenormalizer($this->denormalizer);
             }
             if ($encoder instanceof DecoderInterface) {
                 $decoders[] = $encoder;
@@ -165,9 +160,13 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
 
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
-        // If a normalizer supports the given data, use it
-        if ($normalizer = $this->getNormalizer($data, $format, $context)) {
-            return $normalizer->normalize($data, $format, $context);
+        if (self::class === static::class && $this->normalizers) {
+            return $this->normalizer->normalize($data, $format, $context);
+        }
+
+        // Keep calling the overridden normalize() method recursively when the serializer is extended or has no normalizers
+        if ($this->normalizer->supportsNormalization($data, $format, $context)) {
+            return $this->normalizer->normalize($data, $format, $context);
         }
 
         if (null === $data || \is_scalar($data)) {
@@ -184,13 +183,8 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
             }
 
             $normalized = [];
-            $direct = self::class === static::class;
             foreach ($data as $key => $val) {
-                if (\is_scalar($val) && $direct && [] === ($this->normalizerCache[$format ?? '']['native-'.\gettype($val)] ?? null)) {
-                    $normalized[$key] = $val;
-                } else {
-                    $normalized[$key] = $this->normalize($val, $format, $context);
-                }
+                $normalized[$key] = $this->normalize($val, $format, $context);
             }
 
             return $normalized;
@@ -221,63 +215,11 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
             throw new LogicException('Passing a value for "extra_attributes_exceptions" context key is not allowed.');
         }
 
-        $normalizer = $this->getDenormalizer($data, $type, $format, $context);
-
-        // Check for a denormalizer first, e.g. the data is wrapped
-        if (!$normalizer && isset(self::SCALAR_TYPES[$type])) {
-            if (!('is_'.$type)($data)) {
-                throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be of type "%s" ("%s" given).', $type, get_debug_type($data)), $data, [$type], $context['deserialization_path'] ?? null, true);
-            }
-
-            return $data;
-        }
-
-        if (!$this->normalizers) {
+        if (!$this->normalizers && !isset(self::SCALAR_TYPES[$type])) {
             throw new LogicException('You must register at least one normalizer to be able to denormalize objects.');
         }
 
-        if (!$normalizer) {
-            throw new NotNormalizableValueException(\sprintf('Could not denormalize object of type "%s", no supporting normalizer found.', $type));
-        }
-
-        $collectNotNormalizable = ($context[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS] ?? $this->defaultContext[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS] ?? false) && !isset($context['not_normalizable_value_exceptions']);
-        $collectExtraAttributes = ($context[DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS] ?? $this->defaultContext[DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS] ?? false) && !isset($context['extra_attributes_exceptions']);
-
-        $notNormalizableErrors = [];
-        $extraAttributesExceptions = [];
-
-        if ($collectNotNormalizable) {
-            unset($context[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS]);
-            $context['not_normalizable_value_exceptions'] = &$notNormalizableErrors;
-        }
-
-        if ($collectExtraAttributes) {
-            unset($context[DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS]);
-            $context['extra_attributes_exceptions'] = &$extraAttributesExceptions;
-        }
-
-        if ($collectNotNormalizable || $collectExtraAttributes) {
-            $context['_max_collected_denormalization_errors'] ??= 50;
-        }
-
-        $denormalized = $normalizer->denormalize($data, $type, $format, $context);
-
-        if ($notNormalizableErrors || $extraAttributesExceptions) {
-            // merge errors so that one path has only one error
-            $uniqueErrors = [];
-            foreach ($notNormalizableErrors as $error) {
-                if (null === $error->getPath()) {
-                    $uniqueErrors[] = $error;
-                    continue;
-                }
-
-                $uniqueErrors[$error->getPath()] ??= $error;
-            }
-
-            throw new PartialDenormalizationException($denormalized, array_values($uniqueErrors), $extraAttributesExceptions);
-        }
-
-        return $denormalized;
+        return $this->denormalizer->denormalize($data, $type, $format, $context);
     }
 
     public function getSupportedTypes(?string $format): array
@@ -287,151 +229,12 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
 
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return null !== $this->getNormalizer($data, $format, $context);
+        return $this->normalizer->supportsNormalization($data, $format, $context);
     }
 
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return isset(self::SCALAR_TYPES[$type]) || null !== $this->getDenormalizer($data, $type, $format, $context);
-    }
-
-    /**
-     * Returns a matching normalizer.
-     *
-     * @param mixed       $data    Data to get the serializer for
-     * @param string|null $format  Format name, present to give the option to normalizers to act differently based on formats
-     * @param array       $context Options available to the normalizer
-     */
-    private function getNormalizer(mixed $data, ?string $format, array $context): ?NormalizerInterface
-    {
-        if (\is_object($data)) {
-            $type = $data::class;
-            $genericType = 'object';
-        } else {
-            $type = 'native-'.\gettype($data);
-            $genericType = '*';
-        }
-
-        if (!isset($this->normalizerCache[$format ?? ''][$type])) {
-            if (null !== $this->sharedCacheKey && isset(self::$sharedNormalizerCache[$this->sharedCacheKey][$format ?? ''][$type])) {
-                $this->normalizerCache[$format ?? ''][$type] = self::$sharedNormalizerCache[$this->sharedCacheKey][$format ?? ''][$type];
-            } else {
-                $this->normalizerCache[$format ?? ''][$type] = [];
-
-                foreach ($this->normalizers as $k => $normalizer) {
-                    if (!$normalizer instanceof NormalizerInterface) {
-                        continue;
-                    }
-
-                    $supportedTypes = $normalizer->getSupportedTypes($format);
-
-                    foreach ($supportedTypes as $supportedType => $isCacheable) {
-                        if (\in_array($supportedType, ['*', 'object'], true)
-                            || $type !== $supportedType && ('object' !== $genericType || !is_subclass_of($type, $supportedType))
-                        ) {
-                            continue;
-                        }
-
-                        if (null === $isCacheable) {
-                            unset($supportedTypes['*'], $supportedTypes['object']);
-                        } elseif ($this->normalizerCache[$format ?? ''][$type][$k] = $isCacheable && $normalizer->supportsNormalization($data, $format, $context)) {
-                            break 2;
-                        }
-
-                        break;
-                    }
-
-                    if (null === $isCacheable = $supportedTypes[\array_key_exists($genericType, $supportedTypes) ? $genericType : '*'] ?? null) {
-                        continue;
-                    }
-
-                    if ($this->normalizerCache[$format ?? ''][$type][$k] ??= $isCacheable && $normalizer->supportsNormalization($data, $format, $context)) {
-                        break;
-                    }
-                }
-
-                if (null !== $this->sharedCacheKey) {
-                    self::$sharedNormalizerCache[$this->sharedCacheKey][$format ?? ''][$type] = $this->normalizerCache[$format ?? ''][$type];
-                }
-            }
-        }
-
-        foreach ($this->normalizerCache[$format ?? ''][$type] as $k => $cached) {
-            $normalizer = $this->normalizers[$k];
-            if ($cached || $normalizer->supportsNormalization($data, $format, $context)) {
-                return $normalizer;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Returns a matching denormalizer.
-     *
-     * @param mixed       $data    Data to restore
-     * @param string      $class   The expected class to instantiate
-     * @param string|null $format  Format name, present to give the option to normalizers to act differently based on formats
-     * @param array       $context Options available to the denormalizer
-     */
-    private function getDenormalizer(mixed $data, string $class, ?string $format, array $context): ?DenormalizerInterface
-    {
-        if (!isset($this->denormalizerCache[$format ?? ''][$class])) {
-            if (null !== $this->sharedCacheKey && isset(self::$sharedDenormalizerCache[$this->sharedCacheKey][$format ?? ''][$class])) {
-                $this->denormalizerCache[$format ?? ''][$class] = self::$sharedDenormalizerCache[$this->sharedCacheKey][$format ?? ''][$class];
-            } else {
-                $this->denormalizerCache[$format ?? ''][$class] = [];
-                $genericType = class_exists($class) || interface_exists($class, false) ? 'object' : '*';
-
-                foreach ($this->normalizers as $k => $normalizer) {
-                    if (!$normalizer instanceof DenormalizerInterface) {
-                        continue;
-                    }
-
-                    $supportedTypes = $normalizer->getSupportedTypes($format);
-
-                    $doesClassRepresentCollection = str_ends_with($class, '[]');
-
-                    foreach ($supportedTypes as $supportedType => $isCacheable) {
-                        if (\in_array($supportedType, ['*', 'object'], true)
-                            || $class !== $supportedType && ('object' !== $genericType || !is_a($class, $supportedType, true))
-                            && !($doesClassRepresentCollection && str_ends_with($supportedType, '[]') && is_subclass_of(strstr($class, '[]', true), strstr($supportedType, '[]', true)))
-                        ) {
-                            continue;
-                        }
-
-                        if (null === $isCacheable) {
-                            unset($supportedTypes['*'], $supportedTypes['object']);
-                        } elseif ($this->denormalizerCache[$format ?? ''][$class][$k] = $isCacheable && $normalizer->supportsDenormalization(null, $class, $format, $context)) {
-                            break 2;
-                        }
-
-                        break;
-                    }
-
-                    if (null === $isCacheable = $supportedTypes[\array_key_exists($genericType, $supportedTypes) ? $genericType : '*'] ?? null) {
-                        continue;
-                    }
-
-                    if ($this->denormalizerCache[$format ?? ''][$class][$k] ??= $isCacheable && $normalizer->supportsDenormalization(null, $class, $format, $context)) {
-                        break;
-                    }
-                }
-
-                if (null !== $this->sharedCacheKey) {
-                    self::$sharedDenormalizerCache[$this->sharedCacheKey][$format ?? ''][$class] = $this->denormalizerCache[$format ?? ''][$class];
-                }
-            }
-        }
-
-        foreach ($this->denormalizerCache[$format ?? ''][$class] as $k => $cached) {
-            $normalizer = $this->normalizers[$k];
-            if ($cached || $normalizer->supportsDenormalization($data, $class, $format, $context)) {
-                return $normalizer;
-            }
-        }
-
-        return null;
+        return $this->denormalizer->supportsDenormalization($data, $type, $format, $context);
     }
 
     final public function encode(mixed $data, string $format, array $context = []): string
@@ -480,6 +283,14 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
         foreach ($this->encoders as $encoder) {
             if ($encoder instanceof SerializerAwareInterface) {
                 $encoder->setSerializer($serializer);
+            }
+
+            if ($encoder instanceof DenormalizerAwareInterface) {
+                $encoder->setDenormalizer($serializer);
+            }
+
+            if ($encoder instanceof NormalizerAwareInterface) {
+                $encoder->setNormalizer($serializer);
             }
         }
     }

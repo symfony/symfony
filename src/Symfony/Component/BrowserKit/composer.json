@@ -18,7 +18,7 @@
     "require": {
         "php": ">=8.2",
         "symfony/deprecation-contracts": "^2.5|^3",
-        "symfony/dom-crawler": "^6.4|^7.0|^8.0"
+        "symfony/dom-crawler": "^6.4.49|^7.4.22|^8.1.10"
     },
     "require-dev": {
         "symfony/css-selector": "^6.4|^7.0|^8.0",

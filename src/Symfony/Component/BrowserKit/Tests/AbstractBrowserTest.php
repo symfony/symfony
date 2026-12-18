@@ -178,6 +178,43 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame('www.example.com:8080', $headers['HTTP_HOST'], '->request() sets the HTTP_HOST header with port');
     }
 
+    #[DataProvider('provideRelativeUriWithDotSegments')]
+    public function testRequestURIConversionRemovesDotSegments(string $uri, string $expected)
+    {
+        $client = $this->getBrowser();
+        $client->request('GET', 'http://www.example.com/foo/bar/baz?a=1#b');
+        $client->request('GET', $uri);
+
+        $this->assertSame($expected, $client->getRequest()->getUri());
+    }
+
+    #[DataProvider('provideRelativeUriWithDotSegments')]
+    public function testFollowRedirectRemovesDotSegments(string $uri, string $expected)
+    {
+        $client = $this->getBrowser();
+        $client->followRedirects(true);
+        $client->setNextResponse(new Response('', 302, ['Location' => $uri]));
+        $client->request('GET', 'http://www.example.com/foo/bar/baz?a=1#b');
+
+        $this->assertSame($expected, $client->getRequest()->getUri());
+    }
+
+    public static function provideRelativeUriWithDotSegments(): iterable
+    {
+        yield ['file:name', 'http://www.example.com/foo/bar/file:name'];
+        yield ['../qux', 'http://www.example.com/foo/qux'];
+        yield ['../../qux?c=2#d', 'http://www.example.com/qux?c=2#d'];
+        yield ['../../../../qux', 'http://www.example.com/qux'];
+        yield ['./qux', 'http://www.example.com/foo/bar/qux'];
+        yield ['qux/../quux', 'http://www.example.com/foo/bar/quux'];
+        yield ['.', 'http://www.example.com/foo/bar/'];
+        yield ['..', 'http://www.example.com/foo/'];
+        yield ['../', 'http://www.example.com/foo/'];
+        yield ['qux/..?c=2', 'http://www.example.com/foo/bar/?c=2'];
+        yield ['qux.', 'http://www.example.com/foo/bar/qux.'];
+        yield ['qux?c=/../d#/./e', 'http://www.example.com/foo/bar/qux?c=/../d#/./e'];
+    }
+
     public function testRequestURIConversion()
     {
         $client = $this->getBrowser();

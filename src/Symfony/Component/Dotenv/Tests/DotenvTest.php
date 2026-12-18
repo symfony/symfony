@@ -198,6 +198,13 @@ class DotenvTest extends TestCase
             ["FOO=\nBAR=\${FOO:=}", ['FOO' => '', 'BAR' => '']],
             ["FOO=\nBAR=\$FOO:=}", ['FOO' => '', 'BAR' => '}']],
             ["FOO=foo\nFOOBAR=\${FOO}\${BAR}", ['FOO' => 'foo', 'FOOBAR' => 'foo']],
+            ['FOO=pa$}ss', ['FOO' => 'pa$}ss']],
+            ['FOO="pa$}ss"', ['FOO' => 'pa$}ss']],
+            ['FOO=pa$:-ss', ['FOO' => 'pa$:-ss']],
+            ['FOO="pa$:=ss"', ['FOO' => 'pa$:=ss']],
+            ['FOO=pa${}ss', ['FOO' => 'pa${}ss']],
+            ["BAR=bar\nFOO=\$:-\${BAR}", ['BAR' => 'bar', 'FOO' => '$:-bar']],
+            ["BAR=bar\nFOO=\"x\$:-\${BAR}y\"", ['BAR' => 'bar', 'FOO' => 'x$:-bary']],
 
             // underscores
             ['_FOO=BAR', ['_FOO' => 'BAR']],

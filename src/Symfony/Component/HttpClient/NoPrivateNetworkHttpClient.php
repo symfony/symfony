@@ -110,7 +110,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
         if (!isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects'])) {
             // The decorated client tells which limit it sets by default, since it gets "max_redirects: 0"
             $options['extra']['on_default_max_redirects'] = static function (int $maxRedirects) use (&$defaultMaxRedirects): void {
-                $defaultMaxRedirects = $defaultMaxRedirects ?? $maxRedirects;
+                $defaultMaxRedirects ??= $maxRedirects;
             };
         }
 

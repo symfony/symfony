@@ -647,7 +647,7 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
             Image::LANDSCAPE_NOT_ALLOWED_ERROR,
             [
                 '{{ width }}' => 600,
-                '{{ height }}' => 200,
+                '{{ height }}' => 240,
             ],
         ];
 
@@ -656,7 +656,7 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
             new Image(allowLandscape: false, allowLandscapeMessage: 'myMessage'),
             Image::LANDSCAPE_NOT_ALLOWED_ERROR,
             [
-                '{{ width }}' => 500,
+                '{{ width }}' => 750,
                 '{{ height }}' => 300,
             ],
         ];
@@ -738,7 +738,33 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
         yield 'prefixed root element' => ['<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="100" height="50"></svg:svg>'];
     }
 
+    public static function provideSvgRootElements(): iterable
+    {
+        yield 'nested svg element' => ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><svg width="10" height="10"/></svg>'];
+        yield 'svg element in a comment' => ['<?xml version="1.0"?><!-- <svg width="10" height="10"> --><svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"></svg>'];
+        yield 'svg element in the doctype' => ['<!DOCTYPE svg [<!ENTITY icon "<svg width=\'10\' height=\'10\'/>">]><svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"></svg>'];
+        yield 'xml declaration, processing instruction, comment and doctype' => [<<<'SVG'
+            <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+            <?xml-stylesheet href="style.css" type="text/css"?>
+            <!-- Generator: Adobe Illustrator 16.0.0, SVG Export Plug-In -->
+            <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+                <!ENTITY ns_svg "http://www.w3.org/2000/svg">
+            ]>
+            <svg xmlns="&ns_svg;" width="100" height="50"></svg>
+            SVG,
+        ];
+    }
+
+    public static function provideSvgWithOneDimension(): iterable
+    {
+        yield 'width and viewBox' => ['<svg xmlns="http://www.w3.org/2000/svg" width="100" viewBox="0 0 10 5"></svg>'];
+        yield 'height and viewBox' => ['<svg xmlns="http://www.w3.org/2000/svg" height="50" viewBox="0 0 10 5"></svg>'];
+        yield 'percentage width' => ['<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="50" viewBox="0 0 10 5"></svg>'];
+    }
+
     #[DataProvider('provideSvgWithAttributeSpellings')]
+    #[DataProvider('provideSvgRootElements')]
+    #[DataProvider('provideSvgWithOneDimension')]
     #[DataProvider('provideSvgWithLongNumbers')]
     public function testSvgSizeIsRead(string $svg)
     {
@@ -769,10 +795,53 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
         $digits = str_repeat('1', 500);
         $decimal = str_repeat('1', 250).'.'.str_repeat('1', 250);
 
-        yield 'width' => ['<svg width="'.$digits.'x"><svg width="100" height="50"/></svg>'];
-        yield 'height' => ['<svg height="'.$digits.'x"><svg width="100" height="50"/></svg>'];
-        yield 'decimal width' => ['<svg width="'.$decimal.'x"><svg width="100" height="50"/></svg>'];
-        yield 'viewBox' => ['<svg viewBox="0 0 '.$digits.'x 1"><svg viewBox="0 0 100 50"/></svg>'];
+        yield 'width' => ['<svg width="'.$digits.'x" width="100" height="50"/>'];
+        yield 'height' => ['<svg height="'.$digits.'x" width="100" height="50"/>'];
+        yield 'decimal width' => ['<svg width="'.$decimal.'x" width="100" height="50"/>'];
+        yield 'viewBox' => ['<svg viewBox="0 0 '.$digits.'x 1" viewBox="0 0 100 50"/>'];
+    }
+
+    public function testSvgDimensionFromADecimalViewBoxIsRounded()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
+        file_put_contents($path, '<svg xmlns="http://www.w3.org/2000/svg" width="24" viewBox="0 0 0.1 0.1"></svg>');
+
+        try {
+            $this->validator->validate($path, new Image(allowSquare: false, allowSquareMessage: 'myMessage'));
+        } finally {
+            unlink($path);
+        }
+
+        $this->buildViolation('myMessage')
+            ->setParameters([
+                '{{ width }}' => 24,
+                '{{ height }}' => 24,
+            ])
+            ->setCode(Image::SQUARE_NOT_ALLOWED_ERROR)
+            ->assertRaised();
+    }
+
+    #[DataProvider('provideSvgWithInvalidViewBox')]
+    public function testSvgSizeIsNotDetected(string $svg)
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
+        file_put_contents($path, $svg);
+
+        try {
+            $this->validator->validate($path, new Image(allowLandscape: false, sizeNotDetectedMessage: 'myMessage'));
+        } finally {
+            unlink($path);
+        }
+
+        $this->buildViolation('myMessage')
+            ->setCode(Image::SIZE_NOT_DETECTED_ERROR)
+            ->assertRaised();
+    }
+
+    public static function provideSvgWithInvalidViewBox(): iterable
+    {
+        yield 'zero width' => ['<svg xmlns="http://www.w3.org/2000/svg" width="100" viewBox="0 0 0 5"></svg>'];
+        yield 'negative height' => ['<svg xmlns="http://www.w3.org/2000/svg" height="50" viewBox="0 0 10 -5"></svg>'];
     }
 
     #[DataProvider('provideSvgWithoutViolation')]
@@ -814,9 +883,9 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
     public function testSvgSizeIsReadAfterATagThatIsNotClosed()
     {
         $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
-        file_put_contents($path, '<svg'.str_repeat(' width="1" height="1" viewBox="0 0 1 1"', 500).'<svg width="100" height="50"/>');
+        file_put_contents($path, '<?xml version="1.0"?><!-- <svg'.str_repeat(' width="1" height="1" viewBox="0 0 1 1"', 500).' --><svg width="100" height="50"/>');
 
-        // a pattern that scans the rest of the tag once per attribute exceeds a low limit
+        // a pattern that scans the comment one character at a time exceeds a low limit
         $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
 
         try {

@@ -46,10 +46,6 @@ class ScreenBufferTest extends TestCase
     #[DataProvider('illFormedUtf8Provider')]
     public function testIllFormedUtf8KeepsTheTextAroundIt(string $input, string $expected)
     {
-        if (\extension_loaded('intl') && \PHP_VERSION_ID < 80428) {
-            $this->markTestSkipped('Before PHP 8.4.28, grapheme_extract() returns a wrong next offset from an ill-formed byte.');
-        }
-
         $screen = new ScreenBuffer(40, 10);
         $screen->write($input);
 
@@ -65,6 +61,7 @@ class ScreenBufferTest extends TestCase
         yield 'after a non-ASCII character' => ["é\xFFx", 'éx'];
         yield 'overlong sequence' => ["héllo \xC0\x80wörld", 'héllo wörld'];
         yield 'at the end' => ["e\u{301} ok\xFF", "e\u{301} ok"];
+        yield 'before an escape sequence' => ["a\xFF\x1b[0mb", 'ab'];
     }
 
     public function testCursorMovement()

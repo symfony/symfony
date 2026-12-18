@@ -1561,6 +1561,39 @@ class SerializerTest extends TestCase
         $this->assertFalse((new \ReflectionProperty($object, 'sortOrder'))->isInitialized($object));
     }
 
+    public function testCollectDenormalizationErrorsChecksVariadicArguments()
+    {
+        $extractor = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)]);
+
+        VariadicIntDummy::$constructed = 0;
+
+        try {
+            $serializer->denormalize(['ints' => [1, 1.5, 3, true]], VariadicIntDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(0, VariadicIntDummy::$constructed);
+        $this->assertSame([['ints', 'float']], array_map(static fn (NotNormalizableValueException $e) => [$e->getPath(), $e->getCurrentType()], $e->getErrors()));
+        $this->assertSame([0 => 1, 2 => 3], $e->getData()->ints);
+    }
+
+    public function testInvalidVariadicArgumentThrowsNotNormalizableValueException()
+    {
+        $extractor = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)]);
+
+        $this->assertSame([1, 2], $serializer->denormalize(['ints' => [1, 2]], VariadicIntDummy::class)->ints);
+
+        $this->expectException(NotNormalizableValueException::class);
+
+        $serializer->denormalize(['ints' => [1, 'foo']], VariadicIntDummy::class);
+    }
+
     public function testCollectDenormalizationErrorsWithUnionConstructorTypes()
     {
         $json = '{}';
@@ -2184,6 +2217,18 @@ class SerializerTest extends TestCase
             $paths[] = str_repeat('children.', $i).'name';
         }
         yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
+    }
+}
+
+class VariadicIntDummy
+{
+    public static int $constructed = 0;
+    public array $ints;
+
+    public function __construct(int ...$ints)
+    {
+        ++self::$constructed;
+        $this->ints = $ints;
     }
 }
 

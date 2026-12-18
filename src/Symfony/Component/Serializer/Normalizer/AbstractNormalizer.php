@@ -375,7 +375,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                                 }
 
                                 $context['not_normalizable_value_exceptions'][] = $exception;
-                                $params[$paramName] = $parameterData;
+                                $hasInvalidArgument = true;
                             }
                         }
 

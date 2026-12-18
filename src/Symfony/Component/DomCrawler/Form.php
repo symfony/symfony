@@ -100,11 +100,7 @@ class Form extends Link implements \ArrayAccess
         $files = [];
 
         foreach ($this->fields->all() as $name => $field) {
-            if ($field->isDisabled()) {
-                continue;
-            }
-
-            if ($field instanceof Field\FileFormField) {
+            if ($field instanceof Field\FileFormField && !$field->isDisabled()) {
                 $files[$name] = $field->getValue();
             }
         }

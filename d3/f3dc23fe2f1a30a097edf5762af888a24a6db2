@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by TomasVotruba at 2026-12-17T23:45:50Z
+
+Ready :+1:
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-18T09:09:03Z
+
+I kept `is_a()` in both `MovedClassesTest`. It doesn't autoload the legacy name, like a type declaration in an app, while `assertInstanceOf()` calls `class_exists()` first. When only the legacy file defines the alias, the test passes with `assertInstanceOf()` while apps get a `TypeError`.
+
+I also put the expected value first in `testHeadRequest()` and `testBcMathNumber()`.

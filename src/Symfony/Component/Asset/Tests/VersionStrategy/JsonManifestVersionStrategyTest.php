@@ -34,6 +34,25 @@ class JsonManifestVersionStrategyTest extends TestCase
     }
 
     #[DataProvider('provideValidStrategies')]
+    public function testApplyVersionKeepsTheFragment(JsonManifestVersionStrategy $strategy)
+    {
+        $this->assertSame('css/styles.555def.css#icon', $strategy->applyVersion('css/styles.css#icon'));
+        $this->assertSame('css/other.css#icon', $strategy->applyVersion('css/other.css#icon'));
+    }
+
+    #[DataProvider('provideValidStrictStrategies')]
+    public function testApplyVersionKeepsTheFragmentInStrictMode(JsonManifestVersionStrategy $strategy)
+    {
+        $this->assertSame('css/styles.555def.css#icon', $strategy->applyVersion('css/styles.css#icon'));
+    }
+
+    #[DataProvider('provideValidStrictStrategies')]
+    public function testApplyVersionPrefersAManifestKeyContainingAHash(JsonManifestVersionStrategy $strategy)
+    {
+        $this->assertSame('sprites/a%231.abc.svg', $strategy->applyVersion('sprites/a#1.svg'));
+    }
+
+    #[DataProvider('provideValidStrategies')]
     public function testApplyVersionWhenKeyDoesNotExistInManifest(JsonManifestVersionStrategy $strategy)
     {
         $this->assertSame('css/other.css', $strategy->applyVersion('css/other.css'));
@@ -80,6 +99,11 @@ class JsonManifestVersionStrategyTest extends TestCase
     public static function provideValidStrategies(): \Generator
     {
         yield from static::provideStrategies('manifest-valid.json');
+    }
+
+    public static function provideValidStrictStrategies(): \Generator
+    {
+        yield from static::provideStrategies('manifest-valid.json', true);
     }
 
     public static function provideInvalidStrategies(): \Generator

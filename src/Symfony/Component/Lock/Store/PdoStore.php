@@ -246,8 +246,18 @@ class PdoStore implements PersistingStoreInterface
     private function prune(): void
     {
         $sql = "DELETE FROM $this->table WHERE $this->expirationCol <= {$this->getCurrentTimestampStatement()}";
+        $conn = $this->getConnection();
+        // Read first, since a failed statement can end the transaction on SQLite
+        $inTransaction = $conn->inTransaction();
 
-        $this->getConnection()->exec($sql);
+        try {
+            $conn->exec($sql);
+        } catch (\PDOException $e) {
+            // The key is already committed, unless a transaction is open
+            if ($inTransaction) {
+                throw $e;
+            }
+        }
     }
 
     private function getDriver(): string

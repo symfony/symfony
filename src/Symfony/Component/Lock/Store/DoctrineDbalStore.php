@@ -310,8 +310,17 @@ class DoctrineDbalStore implements PersistingStoreInterface
     private function prune(): void
     {
         $sql = "DELETE FROM $this->table WHERE $this->expirationCol <= {$this->getCurrentTimestampStatement()}";
+        // Read first, since DBAL forgets the transaction when the connection is lost
+        $inTransaction = $this->conn->isTransactionActive();
 
-        $this->conn->executeStatement($sql);
+        try {
+            $this->conn->executeStatement($sql);
+        } catch (DBALException $e) {
+            // The key is already committed, unless a transaction is open
+            if ($inTransaction) {
+                throw $e;
+            }
+        }
     }
 
     /**

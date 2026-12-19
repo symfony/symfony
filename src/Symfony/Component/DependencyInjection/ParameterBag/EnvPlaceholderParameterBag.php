@@ -13,6 +13,7 @@ namespace Symfony\Component\DependencyInjection\ParameterBag;
 
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
+use Symfony\Component\VarExporter\DeepCloner;
 
 /**
  * @author Nicolas Grekas <p@tchwork.com>
@@ -64,7 +65,9 @@ class EnvPlaceholderParameterBag extends ParameterBag
     public function getEnvPlaceholderUniquePrefix(): string
     {
         if (!isset($this->envPlaceholderUniquePrefix)) {
-            $reproducibleEntropy = unserialize(serialize($this->parameters), ['allowed_classes' => true]);
+            $reproducibleEntropy = \extension_loaded('deepclone')
+                ? DeepCloner::deepClone($this->parameters)
+                : unserialize(serialize($this->parameters), ['allowed_classes' => true]);
             array_walk_recursive($reproducibleEntropy, static function (&$v) { $v = null; });
             $this->envPlaceholderUniquePrefix = 'env_'.substr(hash('xxh128', serialize($reproducibleEntropy)), -16);
         }

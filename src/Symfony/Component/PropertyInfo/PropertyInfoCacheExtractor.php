@@ -63,32 +63,7 @@ class PropertyInfoCacheExtractor implements PropertyInfoExtractorInterface, Prop
 
     public function getType(string $class, string $property, array $context = []): ?Type
     {
-        try {
-            $serializedArguments = serialize([$class, $property, $context]);
-        } catch (\Exception) {
-            // If arguments are not serializable, skip the cache
-            return $this->propertyInfoExtractor->getType($class, $property, $context);
-        }
-
-        // Calling rawurlencode escapes special characters not allowed in PSR-6's keys
-        $key = rawurlencode('getType.'.$serializedArguments);
-
-        if (\array_key_exists($key, $this->arrayCache)) {
-            return $this->arrayCache[$key];
-        }
-
-        $item = $this->cacheItemPool->getItem($key);
-
-        if ($item->isHit()) {
-            return $this->arrayCache[$key] = $item->get();
-        }
-
-        $value = $this->propertyInfoExtractor->getType($class, $property, $context);
-
-        $item->set($value);
-        $this->cacheItemPool->save($item);
-
-        return $this->arrayCache[$key] = $value;
+        return $this->extract('getType', [$class, $property, $context]);
     }
 
     public function isInitializable(string $class, string $property, array $context = []): ?bool
@@ -101,15 +76,20 @@ class PropertyInfoCacheExtractor implements PropertyInfoExtractorInterface, Prop
      */
     private function extract(string $method, array $arguments): mixed
     {
-        try {
-            $serializedArguments = serialize($arguments);
-        } catch (\Exception) {
-            // If arguments are not serializable, skip the cache
-            return $this->propertyInfoExtractor->{$method}(...$arguments);
-        }
+        if ([] === ($arguments[2] ?? $arguments[1])) {
+            $class = $arguments[0];
+            $property = isset($arguments[2]) ? $arguments[1] : '';
 
-        // Calling rawurlencode escapes special characters not allowed in PSR-6's keys
-        $key = rawurlencode($method.'.'.$serializedArguments);
+            // Prefix the class length to distinguish e.g. Foo::bar from Fo::obar.
+            $key = $method.'.'.\strlen($class).'.'.rawurlencode($class.$property);
+        } else {
+            try {
+                $key = rawurlencode($method.'.'.serialize($arguments));
+            } catch (\Exception) {
+                // If arguments are not serializable, skip the cache
+                return $this->propertyInfoExtractor->{$method}(...$arguments);
+            }
+        }
 
         if (\array_key_exists($key, $this->arrayCache)) {
             return $this->arrayCache[$key];

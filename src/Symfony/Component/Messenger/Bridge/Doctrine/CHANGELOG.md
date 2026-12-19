@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`
+ * Add `DoctrineHistoryStore` to store the history of the handled messages in a database table
 
 8.2
 ---

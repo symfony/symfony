@@ -36,6 +36,9 @@ class Base64Encoder implements EncoderInterface
             $encodedString = substr($encodedString, $maxLineLength - $firstLineOffset);
         }
 
-        return $firstLine.trim(chunk_split($encodedString, $maxLineLength, "\r\n"));
+        // Release the Base64 buffer before trimming the line breaks
+        $encodedString = chunk_split($encodedString, $maxLineLength, "\r\n");
+
+        return $firstLine.rtrim($encodedString);
     }
 }

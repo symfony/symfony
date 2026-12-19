@@ -926,7 +926,17 @@ class ContainerBuilder extends Container implements TaggedContainerInterface
 
     public function getServiceIds(): array
     {
-        return array_map('strval', array_unique(array_merge(array_keys($this->getDefinitions()), array_keys($this->aliasDefinitions), parent::getServiceIds())));
+        $ids = [];
+        foreach ($definitions = $this->getDefinitions() as $id => $definition) {
+            $ids[] = (string) $id;
+        }
+        foreach (array_merge(array_keys($this->aliasDefinitions), parent::getServiceIds()) as $i => $id) {
+            if (!isset($definitions[$id]) && ($i < \count($this->aliasDefinitions) || !isset($this->aliasDefinitions[$id]))) {
+                $ids[\count($definitions) + $i] = (string) $id;
+            }
+        }
+
+        return $ids;
     }
 
     /**

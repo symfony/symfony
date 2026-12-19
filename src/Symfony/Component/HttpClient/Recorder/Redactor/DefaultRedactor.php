@@ -25,7 +25,8 @@ namespace Symfony\Component\HttpClient\Recorder\Redactor;
  *   - OpenID Connect Back-Channel Logout 1.0: logout_token
  *   - OpenID Connect CIBA Core 1.0: auth_req_id
  *   - SAML 2.0 Bindings: SAMLRequest, SAMLResponse, SAMLart
- * plus common non-standard names (api_key, x-api-key, x-auth-token, secret, key).
+ * plus common non-standard names (api_key, x-api-key, x-auth-token, secret, key)
+ * and the query parameters OpenTelemetry redacts in url.full (signed AWS S3, Google Cloud Storage and Azure SAS URLs).
  * See https://www.iana.org/assignments/oauth-parameters/oauth-parameters.xhtml
  */
 final class DefaultRedactor implements RedactorInterface
@@ -58,6 +59,13 @@ final class DefaultRedactor implements RedactorInterface
         'samlrequest',
         'samlresponse',
         'samlart',
+        'x-amz-signature',
+        'x-amz-credential',
+        'x-amz-security-token',
+        'awsaccesskeyid',
+        'signature',
+        'sig',
+        'x-goog-signature',
     ];
 
     private const DEFAULT_BODY_FIELDS = [

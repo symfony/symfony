@@ -1154,6 +1154,27 @@ class HttpCacheTest extends HttpCacheTestCase
         yield [503];
     }
 
+    public function testKeepsDefaultTtlWhenARevalidationReturnsA304()
+    {
+        $this->cacheConfig['default_ttl'] = 1;
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'OK', 'headers' => ['ETag' => '"v1"']],
+            ['status' => 304, 'body' => '', 'headers' => ['ETag' => '"v1"']],
+        ]);
+
+        $this->request('GET', '/');
+        sleep(2);
+
+        $this->request('GET', '/');
+        $this->assertTraceContains('valid');
+        $this->assertTraceContains('store');
+        $this->assertSame('public, s-maxage=1', $this->response->headers->get('Cache-Control'));
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsNotCalled();
+        $this->assertTraceContains('fresh');
+    }
+
     public function testAssignsDefaultTtlWhenResponseHasNoFreshnessInformation()
     {
         $this->setNextResponse();

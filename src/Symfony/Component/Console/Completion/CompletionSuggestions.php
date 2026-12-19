@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Console\Completion;
 
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Input\InputOption;
 
 /**
@@ -23,6 +24,7 @@ final class CompletionSuggestions
     private array $valueSuggestions = [];
     private array $optionSuggestions = [];
     private ?string $pathSuggestion = null;
+    private array $pathExtensions = [];
 
     /**
      * Add a suggested value for an input option or argument.
@@ -85,13 +87,25 @@ final class CompletionSuggestions
     /**
      * Lets the shell complete file system paths, in addition to the suggested values.
      *
-     * Completion scripts installed by older versions of Symfony ignore it.
+     * Pass extensions such as "twig" or "html.twig" to let the shell filter files.
+     * Completion API version 2 suggests all paths and version 1 ignores path suggestions.
      *
      * @return $this
      */
-    public function suggestPaths(): static
+    public function suggestPaths(string ...$extensions): static
     {
+        foreach ($extensions as $extension) {
+            if (!preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.+-]*$/D', $extension)) {
+                throw new InvalidArgumentException(\sprintf('Invalid file extension "%s".', $extension));
+            }
+        }
+
+        if ('paths' === $this->pathSuggestion && !$this->pathExtensions) {
+            return $this;
+        }
+
         $this->pathSuggestion = 'paths';
+        $this->pathExtensions = $extensions ? array_values(array_unique(array_merge($this->pathExtensions, $extensions))) : [];
 
         return $this;
     }
@@ -134,5 +148,13 @@ final class CompletionSuggestions
     public function getPathSuggestion(): ?string
     {
         return $this->pathSuggestion;
+    }
+
+    /**
+     * @return list<string> The file extensions to suggest, or an empty list for unrestricted paths
+     */
+    public function getPathExtensions(): array
+    {
+        return $this->pathExtensions;
     }
 }

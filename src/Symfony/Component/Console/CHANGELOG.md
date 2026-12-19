@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Allow `CompletionSuggestions::suggestPaths()` to filter files by extensions such as `twig`
  * Degrade hexadecimal colors to the 4-bit color with the closest hue in `Ansi4` mode
  * Allow customizing the displayed yes/no labels of `ConfirmationQuestion`
 

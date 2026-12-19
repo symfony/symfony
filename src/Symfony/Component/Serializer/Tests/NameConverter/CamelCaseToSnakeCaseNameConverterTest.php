@@ -102,6 +102,29 @@ class CamelCaseToSnakeCaseNameConverterTest extends TestCase
         yield 'short' => ['foo_Bar_._', 'foo.bar_._'];
     }
 
+    public function testDenormalizeKeepsConvertingAfterManyNames()
+    {
+        $nameConverter = new CamelCaseToSnakeCaseNameConverter();
+
+        for ($i = 0; $i < 2000; ++$i) {
+            $this->assertSame('name'.$i.'Foo', $nameConverter->denormalize('name'.$i.'_foo'));
+        }
+
+        $cache = (new \ReflectionProperty($nameConverter, 'denormalizeCache'))->getValue($nameConverter);
+        $this->assertLessThanOrEqual(1001, \count($cache));
+        $this->assertSame('name1999Foo', $cache['name1999_foo']);
+        $this->assertSame('name1Foo', $nameConverter->denormalize('name1_foo'));
+    }
+
+    public function testDenormalizeDoesNotCacheLongNames()
+    {
+        $nameConverter = new CamelCaseToSnakeCaseNameConverter();
+        $name = str_repeat('a', 100000);
+
+        $this->assertSame($name.'Foo', $nameConverter->denormalize($name.'_foo'));
+        $this->assertSame([], (new \ReflectionProperty($nameConverter, 'denormalizeCache'))->getValue($nameConverter));
+    }
+
     public function testDenormalizeSimpleNamesOnlyForGivenAttributes()
     {
         $converter = new CamelCaseToSnakeCaseNameConverter(['name']);
@@ -121,6 +144,8 @@ class CamelCaseToSnakeCaseNameConverterTest extends TestCase
     public function testErrorDenormalizeWithContext()
     {
         $nameConverter = new CamelCaseToSnakeCaseNameConverter(null, true);
+
+        $this->assertSame('lastName', $nameConverter->denormalize('lastName'));
 
         $this->expectException(UnexpectedPropertyException::class);
         $nameConverter->denormalize('lastName', null, null, [CamelCaseToSnakeCaseNameConverter::REQUIRE_SNAKE_CASE_PROPERTIES => true]);

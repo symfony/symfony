@@ -110,12 +110,6 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             }
         }
 
-        for ($i = $firstRowToFlatten, $count = \count($data); $i < $count; ++$i) {
-            $flattened = [];
-            $this->flatten($data[$i], $flattened, $keySeparator, '', $escapeFormulas);
-            $data[$i] = $flattened;
-        }
-
         if ($headers && !array_is_list($headers)) {
             // Associative HEADERS_KEY: keys are the CSV column labels, values are the paths into the
             // flattened row. Only the listed columns are emitted, in the listed order, and no extra
@@ -123,6 +117,12 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             $paths = $headers;
             $headers = array_keys($headers);
         } else {
+            for ($i = $firstRowToFlatten, $count = \count($data); $i < $count; ++$i) {
+                $flattened = [];
+                $this->flatten($data[$i], $flattened, $keySeparator, '', $escapeFormulas);
+                $data[$i] = $flattened;
+            }
+
             $headers = array_merge(array_values($headers), array_diff($this->extractHeaders($data), $headers));
         }
         $endOfLine = $context[self::END_OF_LINE] ?? $this->defaultContext[self::END_OF_LINE];
@@ -140,7 +140,13 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         }
 
         if (isset($paths)) {
-            foreach ($data as $row) {
+            foreach ($data as $i => $row) {
+                if ($i >= $firstRowToFlatten) {
+                    $flattened = [];
+                    $this->flatten($row, $flattened, $keySeparator, '', $escapeFormulas);
+                    $row = $flattened;
+                }
+
                 $values = [];
                 foreach ($paths as $path) {
                     $values[] = $row[$path] ?? '';

@@ -74,8 +74,12 @@ class CamelCaseToSnakeCaseNameConverter implements NameConverterInterface
         if (!str_contains($propertyName, '_') && !str_contains($propertyName, '.')) {
             $camelCasedName = $this->lowerCamelCase ? lcfirst($propertyName) : ucfirst($propertyName);
         } else {
-            // (*SKIP) resumes after a run of separators that nothing follows, instead of scanning it again from each separator
-            $camelCasedName = preg_replace_callback('/(^|_|\.)++(*SKIP)(.)/', static fn ($match) => ('.' === $match[1] ? '_' : '').strtoupper($match[2]), $propertyName);
+            if (preg_match('/\A[a-zA-Z0-9]++(?:_[a-zA-Z0-9]++)++\z/', $propertyName)) {
+                $camelCasedName = str_replace('_', '', ucwords($propertyName, '_'));
+            } else {
+                // (*SKIP) resumes after a run of separators that nothing follows, instead of scanning it again from each separator
+                $camelCasedName = preg_replace_callback('/(^|_|\.)++(*SKIP)(.)/', static fn ($match) => ('.' === $match[1] ? '_' : '').strtoupper($match[2]), $propertyName);
+            }
 
             if ($this->lowerCamelCase) {
                 $camelCasedName = lcfirst($camelCasedName);

@@ -256,6 +256,41 @@ class HttpCacheTest extends HttpCacheTestCase
         }
     }
 
+    public function testDoesNotStoreTheResponseToARequestWithNoStore()
+    {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=60'], 'Hello World');
+
+        $this->request('GET', '/', ['HTTP_CACHE_CONTROL' => 'no-store']);
+        $this->assertEquals('Hello World', $this->response->getContent());
+        $this->assertTraceContains('miss');
+        $this->assertTraceNotContains('store');
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('miss');
+    }
+
+    public function testDoesNotUpdateTheStoredResponseWhenRevalidatingARequestWithNoStore()
+    {
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'v1', 'headers' => ['Cache-Control' => 'public, max-age=1', 'ETag' => '"v1"']],
+            ['status' => 200, 'body' => 'v2', 'headers' => ['Cache-Control' => 'public, max-age=60', 'ETag' => '"v2"']],
+            ['status' => 200, 'body' => 'v3', 'headers' => ['Cache-Control' => 'public, max-age=60', 'ETag' => '"v3"']],
+        ]);
+
+        $this->request('GET', '/');
+        sleep(2);
+
+        $this->request('GET', '/', ['HTTP_CACHE_CONTROL' => 'no-store']);
+        $this->assertEquals('v2', $this->response->getContent());
+        $this->assertTraceContains('stale');
+        $this->assertTraceNotContains('store');
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsCalled();
+        $this->assertEquals('v3', $this->response->getContent());
+    }
+
     public function testDoesNotCacheWithAuthorizationRequestHeaderAndNonPublicResponse()
     {
         $this->setNextResponse(200, ['ETag' => '"Foo"']);

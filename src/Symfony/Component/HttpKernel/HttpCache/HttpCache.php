@@ -449,7 +449,7 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
             $this->record($request, 'invalid');
         }
 
-        if ($response->isCacheable()) {
+        if ($response->isCacheable() && !$request->headers->hasCacheControlDirective('no-store')) {
             $this->store($request, $response);
         }
 
@@ -477,7 +477,8 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
 
         $response = $this->forward($subRequest, $catch);
 
-        if ($response->isCacheable()) {
+        // RFC 9111, section 5.2.1.5: nothing of a response to a request with "no-store" may be stored
+        if ($response->isCacheable() && !$request->headers->hasCacheControlDirective('no-store')) {
             $this->store($request, $response);
         }
 

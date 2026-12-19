@@ -46,6 +46,16 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->markTestSkipped('NativeHttpClient doesn\'t support opening concurrent requests.');
     }
 
+    public function testTimeoutOnStreamCountsTowardTheTimeoutOfBlockingCalls()
+    {
+        $this->markTestSkipped('NativeHttpClient doesn\'t yield timeout chunks before the headers.');
+    }
+
+    public function testTimeoutOnStreamCountsTowardTheTimeoutOfBlockingCallsAfterBreak()
+    {
+        $this->markTestSkipped('NativeHttpClient doesn\'t yield timeout chunks before the headers.');
+    }
+
     public function testHttp2PushVulcain()
     {
         $this->markTestSkipped('NativeHttpClient doesn\'t support HTTP/2.');

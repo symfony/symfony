@@ -120,14 +120,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             // Associative HEADERS_KEY: keys are the CSV column labels, values are the paths into the
             // flattened row. Only the listed columns are emitted, in the listed order, and no extra
             // column is appended.
-            foreach ($data as &$value) {
-                $remapped = [];
-                foreach ($headers as $label => $path) {
-                    $remapped[$label] = $value[$path] ?? '';
-                }
-                $value = $remapped;
-            }
-            unset($value);
+            $paths = $headers;
             $headers = array_keys($headers);
         } else {
             $headers = array_merge(array_values($headers), array_diff($this->extractHeaders($data), $headers));
@@ -146,9 +139,19 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             fputcsv($handle, $headerRow, $delimiter, $enclosure, '', $endOfLine);
         }
 
-        $headers = array_fill_keys($headers, '');
-        foreach ($data as $row) {
-            fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, '', $endOfLine);
+        if (isset($paths)) {
+            foreach ($data as $row) {
+                $values = [];
+                foreach ($paths as $path) {
+                    $values[] = $row[$path] ?? '';
+                }
+                fputcsv($handle, $values, $delimiter, $enclosure, '', $endOfLine);
+            }
+        } else {
+            $headers = array_fill_keys($headers, '');
+            foreach ($data as $row) {
+                fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, '', $endOfLine);
+            }
         }
 
         rewind($handle);

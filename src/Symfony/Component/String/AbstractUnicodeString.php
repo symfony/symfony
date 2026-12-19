@@ -547,10 +547,6 @@ abstract class AbstractUnicodeString extends AbstractString
             $s = str_replace(["\r\n", "\r"], "\n", $s);
         }
 
-        if (!$ignoreAnsiDecoration) {
-            $s = preg_replace('/[\p{Cc}\x7F]++/u', '', $s);
-        }
-
         foreach (explode("\n", $s) as $s) {
             if ($ignoreAnsiDecoration) {
                 $s = preg_replace('/(?:\x1B(?:
@@ -558,6 +554,8 @@ abstract class AbstractUnicodeString extends AbstractString
                     | [P\]X^_] .*? \x1B\\\\
                     | [\x20-\x2F]*+ [\x30-\x7E]?
                 )|[\p{Cc}\x7F]++)/xu', '', $s);
+            } else {
+                $s = preg_replace('/[\p{Cc}\x7F]++/u', '', $s);
             }
 
             $lineWidth = $this->wcswidth($s);

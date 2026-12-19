@@ -59,7 +59,7 @@ class OutputFormatterStyleStack implements ResetInterface
             return $this->emptyStyle;
         }
 
-        if (null === $style) {
+        if (null === $style || ($style === $this->styles[array_key_last($this->styles)] && OutputFormatterStyle::class === $style::class)) {
             return array_pop($this->styles);
         }
 

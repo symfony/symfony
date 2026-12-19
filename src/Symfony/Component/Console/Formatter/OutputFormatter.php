@@ -238,7 +238,9 @@ class OutputFormatter implements WrappableOutputFormatterInterface
         }
 
         if (!$width || str_contains($text, "\e") && '' === preg_replace(self::ANSI_REGEX, '', $text)) {
-            $text = str_replace(['\\<', '\\>'], ['<', '>'], $text);
+            if (str_contains($text, '\\')) {
+                $text = str_replace(['\\<', '\\>'], ['<', '>'], $text);
+            }
 
             return $this->isDecorated() ? $this->styleStack->getCurrent()->apply($text) : $text;
         }

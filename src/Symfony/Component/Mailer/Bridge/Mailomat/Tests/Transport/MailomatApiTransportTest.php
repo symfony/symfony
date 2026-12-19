@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Mailer\Bridge\Mailomat\Transport\MailomatApiTransport;
+use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -103,6 +104,37 @@ class MailomatApiTransportTest extends TestCase
         $message = $transport->send($mail);
 
         $this->assertSame('foobar', $message->getMessageId());
+    }
+
+    public function testSendToTheRecipientsOfTheEnvelope()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $body = json_decode($options['body'], true);
+            $this->assertSame([['email' => 'redirect@mailomat.swiss']], $body['to']);
+            $this->assertSame([['email' => 'cc@mailomat.swiss']], $body['cc']);
+            $this->assertSame([['email' => 'bcc@mailomat.swiss']], $body['bcc']);
+
+            return new JsonMockResponse(['messageUuid' => 'foobar'], [
+                'http_code' => 202,
+            ]);
+        });
+
+        $transport = new MailomatApiTransport(self::KEY, $client);
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->from('from@mailomat.swiss')
+            ->to('to@mailomat.swiss')
+            ->cc('cc@mailomat.swiss')
+            ->bcc('bcc@mailomat.swiss')
+            ->text('Hello There!');
+        $envelope = new Envelope(new Address('from@mailomat.swiss'), [
+            new Address('redirect@mailomat.swiss'),
+            new Address('cc@mailomat.swiss'),
+            new Address('bcc@mailomat.swiss'),
+        ]);
+
+        $transport->send($mail, $envelope);
     }
 
     public function testSendWithInlineAttachments()

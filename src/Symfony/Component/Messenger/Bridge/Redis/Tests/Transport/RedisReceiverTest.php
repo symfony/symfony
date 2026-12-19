@@ -23,6 +23,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
@@ -351,6 +352,16 @@ class RedisReceiverTest extends TestCase
             new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])
         ));
         $receiver->keepalive(new Envelope(new DummyMessage('foo'), [new RedisReceivedStamp('redisid-123')]));
+    }
+
+    public function testRelease()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('release')->with('redisid-123');
+
+        $receiver = new RedisReceiver($connection);
+        $this->assertInstanceOf(ReleasableReceiverInterface::class, $receiver);
+        $receiver->release(new Envelope(new DummyMessage('foo'), [new RedisReceivedStamp('redisid-123')]));
     }
 
     public function testAllReturnsAllMessages()

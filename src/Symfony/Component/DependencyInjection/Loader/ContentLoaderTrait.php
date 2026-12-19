@@ -275,6 +275,8 @@ trait ContentLoaderTrait
             foreach ($this->resolveServices($defaults['bind'], $file) as $argument => $value) {
                 $defaults['bind'][$argument] = new BoundArgument($value, true, BoundArgument::DEFAULTS_BINDING, $file);
             }
+
+            $defaults['bind'] = new DeepCloner($defaults['bind']);
         }
 
         return $defaults;
@@ -672,7 +674,7 @@ trait ContentLoaderTrait
         if (isset($defaults['bind']) || isset($service['bind'])) {
             // deep clone, to avoid multiple process of the same instance in the passes
             $bindings = $definition->getBindings();
-            $bindings += isset($defaults['bind']) ? DeepCloner::deepClone($defaults['bind']) : [];
+            $bindings += isset($defaults['bind']) ? $defaults['bind']->clone() : [];
 
             if (isset($service['bind'])) {
                 if (!\is_array($service['bind'])) {

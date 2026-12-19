@@ -1131,6 +1131,9 @@ class YamlFileLoaderTest extends TestCase
         $container = new ContainerBuilder();
         $loader = new YamlFileLoader($container, new FileLocator(self::$fixturesPath.'/yaml'));
         $loader->load('services_bindings.yml');
+
+        $this->assertNotSame($container->getDefinition('bar')->getBindings()['$quz'], $container->getDefinition(Bar::class)->getBindings()['$quz']);
+
         $container->compile();
 
         $definition = $container->getDefinition('bar');

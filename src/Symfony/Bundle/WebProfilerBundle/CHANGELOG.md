@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add a Rate Limiter panel
  * Show the type extensions applied to each form in the Form panel
  * Allow selecting multiple HTTP methods in the profiler search form
  * Add a Theme tab to the Form panel, listing the candidate blocks of each form part, the block rendered and the template defining it

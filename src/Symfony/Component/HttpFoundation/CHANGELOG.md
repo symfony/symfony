@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `ResponseHeaderBag::getRawCacheControlDirectives()` to get the `Cache-Control` directives that were set, without the computed defaults
  * Add `Response::HTTP_PERMANENT_REDIRECT`
  * Deprecate `Response::HTTP_PERMANENTLY_REDIRECT`, use `HTTP_PERMANENT_REDIRECT` instead
  * Add `UrlHelper::isLocalUrl()` to validate that a redirect target taken from the request is an absolute path on the current site

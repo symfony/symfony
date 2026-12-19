@@ -184,6 +184,16 @@ class ResponseHeaderBag extends HeaderBag
         return $this->computedCacheControl[$key] ?? null;
     }
 
+    /**
+     * Returns the Cache-Control directives that were set, without the ones that the bag computes.
+     *
+     * @return array<bool|string>
+     */
+    public function getRawCacheControlDirectives(): array
+    {
+        return $this->cacheControl;
+    }
+
     public function setCookie(Cookie $cookie): void
     {
         $this->cookies[$cookie->getDomain() ?? ''][$cookie->getPath()][$cookie->getName()] = $cookie;

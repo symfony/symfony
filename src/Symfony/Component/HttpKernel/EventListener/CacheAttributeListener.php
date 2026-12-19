@@ -15,7 +15,6 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\ExpressionLanguage\ConstantFunctionProvider;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
-use Symfony\Component\HttpFoundation\HeaderBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\TargetedCacheControl;
@@ -175,10 +174,8 @@ class CacheAttributeListener implements EventSubscriberInterface
             return;
         }
 
-        $hasCacheControlDirective = null;
-
         for ($i = \count($attributes) - 1; 0 <= $i; --$i) {
-            $this->processAttributeAfterController($attributes[$i], $response, $hasCacheControlDirective);
+            $this->processAttributeAfterController($attributes[$i], $response);
         }
     }
 
@@ -234,23 +231,13 @@ class CacheAttributeListener implements EventSubscriberInterface
         return $response?->isNotModified($request) ? $response : null;
     }
 
-    private function processAttributeAfterController(Cache $cache, Response $response, ?callable &$hasCacheControlDirective = null): void
+    private function processAttributeAfterController(Cache $cache, Response $response): void
     {
         if (!$cache->if) {
             return;
         }
 
-        // Check if cache-control directive was set manually in cacheControl (not auto computed)
-        $hasCacheControlDirective ??= new class($response->headers) extends HeaderBag {
-            public function __construct(private parent $headerBag)
-            {
-            }
-
-            public function __invoke(string $key): bool
-            {
-                return \array_key_exists($key, $this->headerBag->cacheControl);
-            }
-        };
+        $hasCacheControlDirective = static fn (string $key): bool => \array_key_exists($key, $response->headers->getRawCacheControlDirectives());
         // Checked before the attributes are applied, since setSharedMaxAge() makes the response public
         $this->hasPublicOrPrivateCacheControlDirective[$response] ??= $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
 

@@ -260,6 +260,7 @@ class EnglishInflectorTest extends TestCase
             ['dwarf', ['dwarfs', 'dwarves']],
             ['echo', 'echoes'],
             ['edge', 'edges'],
+            ['edgerman', 'edgermen'],
             ['elf', ['elfs', 'elves']],
             ['emphasis', 'emphases'],
             ['fax', ['faxes', 'faxxes']],

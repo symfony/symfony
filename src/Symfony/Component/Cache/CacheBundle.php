@@ -20,12 +20,14 @@ use Symfony\Component\Cache\DependencyInjection\CacheCollectorPass;
 use Symfony\Component\Cache\DependencyInjection\CachePoolClearerPass;
 use Symfony\Component\Cache\DependencyInjection\CachePoolPass;
 use Symfony\Component\Cache\DependencyInjection\CachePoolPrunerPass;
+use Symfony\Component\Cache\DependencyInjection\RemoveDefaultMarshallerSigningPass;
 use Symfony\Component\Cache\Messenger\EarlyExpirationDispatcher;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\ConsoleBundle;
 use Symfony\Component\DependencyInjection\Alias;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -58,6 +60,7 @@ class CacheBundle extends AbstractBundle
         $container->addCompilerPass(new CachePoolPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 32);
         $container->addCompilerPass(new CachePoolClearerPass(), PassConfig::TYPE_AFTER_REMOVING);
         $container->addCompilerPass(new CachePoolPrunerPass(), PassConfig::TYPE_AFTER_REMOVING);
+        $container->addCompilerPass(new RemoveDefaultMarshallerSigningPass());
 
         if ($container->getParameter('kernel.debug')) {
             $container->addCompilerPass(new CacheCollectorPass(), PassConfig::TYPE_BEFORE_REMOVING);
@@ -112,6 +115,16 @@ class CacheBundle extends AbstractBundle
                 ->scalarNode('default_doctrine_dbal_provider')->defaultValue('database_connection')->end()
                 ->scalarNode('default_pdo_provider')->defaultNull()->end()
                 ->scalarNode('default_mongodb_provider')->defaultValue('mongodb://localhost/app')->end()
+                ->arrayNode('signing_secret')
+                    ->info('Secret used to sign the values of "cache.default_marshaller", defaults to the "kernel.secret" parameter. List several to rotate it: the first one signs, all of them verify, and null means no signature.')
+                    ->acceptAndWrap(['string'])
+                    ->performNoDeepMerging()
+                    ->scalarPrototype()->end()
+                    ->validate()
+                        ->ifTrue(static fn ($v) => \in_array('', $v, true))
+                        ->thenInvalid('Signing secrets cannot be empty strings, use null to accept unsigned values: %s.')
+                    ->end()
+                ->end()
                 ->arrayNode('pools', 'pool')
                     ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
@@ -192,6 +205,15 @@ class CacheBundle extends AbstractBundle
         $container->getDefinition('cache.adapter.apcu')->replaceArgument(2, $version);
         $container->getDefinition('cache.adapter.system')->replaceArgument(2, $version);
         $container->getDefinition('cache.adapter.filesystem')->replaceArgument(2, $config['directory']);
+
+        if ($config['signing_secret']) {
+            $container->removeDefinition('.cache.default_marshaller.signing_key');
+            $container->register('.cache.default_marshaller.signing_keys', 'array')
+                ->setFactory([self::class, 'deriveSigningKeys'])
+                ->setArguments($config['signing_secret']);
+            $container->getDefinition('.cache.default_marshaller.signing')
+                ->replaceArgument(0, new ServiceClosureArgument(new Reference('.cache.default_marshaller.signing_keys')));
+        }
 
         if (isset($config['prefix_seed'])) {
             $container->setParameter('cache.prefix.seed', $config['prefix_seed']);
@@ -315,5 +337,24 @@ class CacheBundle extends AbstractBundle
                 ->setAbstract(true)
                 ->addArgument(array_combine($configuredPools, array_map($container->getDefinition(...), $configuredPools)));
         }
+    }
+
+    /**
+     * Derives the signing keys of "cache.default_marshaller", or returns null to not sign when the secrets are empty.
+     *
+     * @internal
+     */
+    public static function deriveSigningKeys(#[\SensitiveParameter] ?string ...$secrets): ?array
+    {
+        $signingKeys = [];
+        foreach ($secrets as $secret) {
+            if (null === $secret) {
+                $signingKeys[] = null;
+            } elseif ('' !== $secret) {
+                $signingKeys[] = hash_hkdf('sha256', $secret, 32, 'symfony.cache');
+            }
+        }
+
+        return $signingKeys ?: null;
     }
 }

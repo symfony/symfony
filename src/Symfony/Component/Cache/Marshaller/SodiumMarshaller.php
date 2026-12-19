@@ -60,16 +60,21 @@ class SodiumMarshaller implements MarshallerInterface
         return $encryptedValues;
     }
 
-    public function unmarshall(string $value): mixed
+    /**
+     * @param string|null $key
+     */
+    public function unmarshall(string $value/* , ?string $key = null */): mixed
     {
+        $key = 1 < \func_num_args() ? func_get_arg(1) : null;
+
         if ('' === $value) {
             // an empty value carries no payload and tells session handlers that no session exists
-            return $this->marshaller->unmarshall($value);
+            return $this->marshaller->unmarshall($value, $key);
         }
 
         foreach ($this->decryptionKeys as $k) {
             if (false !== $decryptedValue = @sodium_crypto_box_seal_open($value, $k)) {
-                return $this->marshaller->unmarshall($decryptedValue);
+                return $this->marshaller->unmarshall($decryptedValue, $key);
             }
         }
 

@@ -9,6 +9,10 @@ CHANGELOG
  * Make `DeflateMarshaller` skip compression for small values and keep uncompressed values when compression does not reduce their size
  * Add an optional `$compressionLevel` argument to `DeflateMarshaller`
  * Deprecate nesting `DeflateMarshaller` decorators
+ * Add argument `$key` to `MarshallerInterface::unmarshall()`
+ * Add `SigningMarshaller` to sign values with HMAC-SHA256, bound to their key, and accept a list of keys to rotate them
+ * Sign the values of `cache.default_marshaller` when `kernel.secret` is not empty
+ * Add the `cache.signing_secret` option
 
 8.2
 ---

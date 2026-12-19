@@ -9,6 +9,28 @@ It also provides a [PSR-16](https://www.php-fig.org/psr/psr-16/) adapter,
 and implementations for [symfony/cache-contracts](https://github.com/symfony/cache-contracts)'
 `CacheInterface` and `TagAwareCacheInterface`.
 
+`CacheBundle` configures `cache.default_marshaller` to sign values with HMAC-SHA256 when
+`kernel.secret` is not empty. The signing key is derived from that secret. Use the
+`cache.signing_secret` option to sign with another secret. To rotate secrets, list the new
+secret first. The first secret signs new values, and all the listed secrets verify existing ones.
+List `null` to also accept unsigned values, for example while you enable signing. Values are not
+protected while `null` is listed. The signing decorates the other decorators of
+`cache.default_marshaller`, so values are verified before they are decrypted or decompressed.
+
+`SigningMarshaller` signs the values of the marshaller that it decorates, with a key of at least
+32 bytes:
+
+```php
+$marshaller = new SigningMarshaller($signingKey, new DefaultMarshaller());
+
+// the first key signs, all keys verify
+$marshaller = new SigningMarshaller([$newKey, $oldKey], new DefaultMarshaller());
+```
+
+Each signature is bound to the key of the cache item. The marshaller verifies it before the
+decorated marshaller decodes values. Unsigned entries, entries signed with another key and
+entries copied from another cache item are cache misses.
+
 Sponsor
 -------
 

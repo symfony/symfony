@@ -203,7 +203,7 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
                 }
 
                 try {
-                    yield $id => '' === $meta ? [] : $this->marshaller->unmarshall($meta);
+                    yield $id => '' === $meta ? [] : $this->marshaller->unmarshall($meta, $id);
                 } catch (\Exception) {
                     yield $id => [];
                 }

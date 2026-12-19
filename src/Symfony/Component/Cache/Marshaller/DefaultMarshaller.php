@@ -54,7 +54,10 @@ class DefaultMarshaller implements MarshallerInterface
         return $serialized;
     }
 
-    public function unmarshall(string $value): mixed
+    /**
+     * @param string|null $key
+     */
+    public function unmarshall(string $value/* , ?string $key = null */): mixed
     {
         if ('b:0;' === $value) {
             return false;

@@ -59,7 +59,7 @@ class ApcuAdapter extends AbstractAdapter
             $values = [];
             foreach (apcu_fetch($ids, $ok) ?: [] as $k => $v) {
                 if (null !== $v || $ok) {
-                    $values[$k] = null !== $this->marshaller ? $this->marshaller->unmarshall($v) : $v;
+                    $values[$k] = null !== $this->marshaller ? $this->marshaller->unmarshall($v, $k) : $v;
                 }
             }
 

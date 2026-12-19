@@ -142,7 +142,7 @@ class CouchbaseCollectionAdapter extends AbstractAdapter
 
             $content = $resultCouchbase->value ?? $resultCouchbase->content();
 
-            $results[$id] = $this->marshaller->unmarshall($content);
+            $results[$id] = $this->marshaller->unmarshall($content, $id);
         }
 
         return $results;

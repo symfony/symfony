@@ -65,7 +65,7 @@ trait FilesystemTrait
                 $value = stream_get_contents($h);
                 fclose($h);
                 if ($i === $id) {
-                    $values[$id] = $this->marshaller->unmarshall($value);
+                    $values[$id] = $this->marshaller->unmarshall($value, $id);
                 }
             }
         }

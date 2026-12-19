@@ -172,7 +172,7 @@ trait MongoDbTrait
 
         /** @var \MongoDB\BSON\Document $document */
         foreach ($cursor as $document) {
-            yield (string) $document['_id'] => $this->marshaller->unmarshall($document['data']->getData());
+            yield (string) $document['_id'] => $this->marshaller->unmarshall($document['data']->getData(), (string) $document['_id']);
         }
     }
 

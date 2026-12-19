@@ -64,12 +64,15 @@ class DeflateMarshaller implements MarshallerInterface
         return $values;
     }
 
-    public function unmarshall(string $value): mixed
+    /**
+     * @param string|null $key
+     */
+    public function unmarshall(string $value/* , ?string $key = null */): mixed
     {
         if (false !== $inflatedValue = @gzinflate($value)) {
             $value = $inflatedValue;
         }
 
-        return $this->marshaller->unmarshall($value);
+        return $this->marshaller->unmarshall($value, 1 < \func_num_args() ? func_get_arg(1) : null);
     }
 }

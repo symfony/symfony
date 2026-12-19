@@ -34,17 +34,15 @@ class TagAwareMarshaller implements MarshallerInterface
                 // if the value is an array with keys "tags", "value" and "meta", use a compact serialization format
                 // magic numbers in the form 9D-..-..-..-..-00-..-..-..-5F allow detecting this format quickly in unmarshall()
 
-                $v = $this->marshaller->marshall($value, $f);
+                // the value and the tags are marshalled under the id of the item, so that signing marshallers bind them to it
+                $v = $this->marshaller->marshall([$id => $value['value']], $f);
+                $tags = $value['tags'] && !$f ? $this->marshaller->marshall([$id => $value['tags']], $f) : [$id => ''];
 
                 if ($f) {
                     $f = [];
                     $failed[] = $id;
                 } else {
-                    if (!$value['tags']) {
-                        $v['tags'] = '';
-                    }
-
-                    $serialized[$id] = "\x9D".($value['meta'] ?? "\0\0\0\0\0\0\0\0").pack('N', \strlen($v['tags'])).$v['tags'].$v['value'];
+                    $serialized[$id] = "\x9D".($value['meta'] ?? "\0\0\0\0\0\0\0\0").pack('N', \strlen($tags[$id])).$tags[$id].$v[$id];
                     $serialized[$id][9] = "\x5F";
                 }
             } else {
@@ -61,11 +59,16 @@ class TagAwareMarshaller implements MarshallerInterface
         return $serialized;
     }
 
-    public function unmarshall(string $value): mixed
+    /**
+     * @param string|null $key
+     */
+    public function unmarshall(string $value/* , ?string $key = null */): mixed
     {
+        $key = 1 < \func_num_args() ? func_get_arg(1) : null;
+
         // detect the compact format used in marshall() using magic numbers in the form 9D-..-..-..-..-00-..-..-..-5F
         if (13 >= \strlen($value) || "\x9D" !== $value[0] || "\0" !== $value[5] || "\x5F" !== $value[9]) {
-            return $this->marshaller->unmarshall($value);
+            return $this->marshaller->unmarshall($value, $key);
         }
 
         // data consists of value, tags and metadata which we need to unpack
@@ -75,8 +78,8 @@ class TagAwareMarshaller implements MarshallerInterface
         $meta = substr($meta, 0, 8);
 
         return [
-            'value' => $this->marshaller->unmarshall(substr($value, 13 + $tagLen)),
-            'tags' => $tagLen ? $this->marshaller->unmarshall(substr($value, 13, $tagLen)) : [],
+            'value' => $this->marshaller->unmarshall(substr($value, 13 + $tagLen), $key),
+            'tags' => $tagLen ? $this->marshaller->unmarshall(substr($value, 13, $tagLen), $key) : [],
             'meta' => "\0\0\0\0\0\0\0\0" === $meta ? null : $meta,
         ];
     }

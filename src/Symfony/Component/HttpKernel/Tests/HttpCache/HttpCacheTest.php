@@ -1669,6 +1669,88 @@ class HttpCacheTest extends HttpCacheTestCase
         }
     }
 
+    #[DataProvider('provideLocationsOfAnotherOrigin')]
+    public function testDoesNotInvalidateLocationOfAnotherOrigin(string $location)
+    {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) use ($location) {
+            if ('POST' === $request->getMethod()) {
+                $response->setStatusCode(201);
+                $response->headers->set('Location', $location);
+                $response->headers->set('Content-Location', $location);
+            } else {
+                $response->headers->set('Cache-Control', 'public, max-age=500');
+            }
+        });
+
+        $this->request('GET', 'http://example.com/');
+        $this->request('GET', $location);
+
+        $this->request('POST', 'http://example.com/items');
+        $this->assertTraceContains('invalidate');
+
+        foreach (['http://example.com/', $location] as $uri) {
+            $this->request('GET', $uri);
+            $this->assertHttpKernelIsNotCalled();
+            $this->assertTraceContains('fresh');
+        }
+    }
+
+    public static function provideLocationsOfAnotherOrigin(): iterable
+    {
+        yield 'host' => ['http://other.example.com/'];
+        yield 'scheme' => ['https://example.com/'];
+        yield 'port' => ['http://example.com:8080/'];
+    }
+
+    public function testDoesNotInvalidateLocationOfAnotherHostWhenTheHostIsNotForwarded()
+    {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+            if ('POST' === $request->getMethod()) {
+                $response->setStatusCode(201);
+                $response->headers->set('Location', 'http://other.example.com/');
+            } else {
+                $response->headers->set('Cache-Control', 'public, max-age=500');
+            }
+        });
+
+        Request::setTrustedProxies(['10.0.0.1'], Request::HEADER_X_FORWARDED_FOR);
+
+        try {
+            $this->request('GET', 'http://other.example.com/');
+
+            $this->request('POST', 'http://example.com/items');
+            $this->assertTraceContains('invalidate');
+
+            $this->request('GET', 'http://other.example.com/');
+            $this->assertHttpKernelIsNotCalled();
+            $this->assertTraceContains('fresh');
+        } finally {
+            Request::setTrustedProxies([], -1);
+        }
+    }
+
+    public function testInvalidatesAbsoluteLocationOfTheSameOrigin()
+    {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+            if ('POST' === $request->getMethod()) {
+                $response->setStatusCode(201);
+                $response->headers->set('Location', 'http://EXAMPLE.com:80/');
+            } else {
+                $response->headers->set('Cache-Control', 'public, max-age=500');
+            }
+        });
+
+        $this->request('GET', 'http://example.com/');
+        $this->assertTraceContains('store');
+
+        $this->request('POST', 'http://example.com/items');
+        $this->assertTraceContains('invalidate');
+
+        $this->request('GET', 'http://example.com/');
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('stale');
+    }
+
     public function testServesFromCacheWhenHeadersMatch()
     {
         $count = 0;

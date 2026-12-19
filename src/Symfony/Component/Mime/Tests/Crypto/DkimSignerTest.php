@@ -265,6 +265,20 @@ class DkimSignerTest extends TestCase
         yield 'relaxed_basic_with_length' => [
             DkimSigner::CANON_RELAXED, 'Some b', "Some body\r\n", 6,
         ];
+
+        yield 'simple_without_ending_CLRF_with_length' => [
+            DkimSigner::CANON_SIMPLE, 'Some b', 'Some body', 6,
+        ];
+        yield 'relaxed_without_ending_CLRF_with_length' => [
+            DkimSigner::CANON_RELAXED, 'Some b', 'Some body', 6,
+        ];
+
+        yield 'simple_length_in_the_ending_CLRF' => [
+            DkimSigner::CANON_SIMPLE, "Some body\r", 'Some body', 10,
+        ];
+        yield 'relaxed_length_in_the_ending_CLRF' => [
+            DkimSigner::CANON_RELAXED, "Some body\r", 'Some body', 10,
+        ];
     }
 
     /**

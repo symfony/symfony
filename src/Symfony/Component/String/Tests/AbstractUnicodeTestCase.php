@@ -823,6 +823,9 @@ END'],
             parent::provideCamel(),
             [
                 ['symfonyIstÄußerstCool', 'symfony_ist_äußerst_cool'],
+                ['écOLE', 'ÉcOLE'],
+                ['symfonyÉCOLE', 'symfony ÉCOLE'],
+                ['symfonyǅungla', 'symfony ǆungla'],
             ]
         );
     }

@@ -299,7 +299,17 @@ class LintCommand extends Command
         if ($input->mustSuggestOptionValuesFor('format')) {
             $suggestions->suggestValues($this->getAvailableFormatOptions());
         } elseif ($input->mustSuggestArgumentValuesFor('filename') && method_exists($suggestions, 'suggestPaths')) {
-            $suggestions->suggestPaths();
+            $extensions = [];
+            foreach ($this->namePatterns as $pattern) {
+                // Finder also accepts arbitrary globs and regular expressions.
+                if (!preg_match('/^\*\.([a-zA-Z0-9][a-zA-Z0-9_.+-]*)$/D', $pattern, $matches)) {
+                    $suggestions->suggestPaths();
+
+                    return;
+                }
+                $extensions[] = $matches[1];
+            }
+            $suggestions->suggestPaths(...$extensions);
         }
     }
 

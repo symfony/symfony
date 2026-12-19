@@ -25,6 +25,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
@@ -310,6 +311,28 @@ class MongoDbReceiverTest extends TestCase
         $this->expectExceptionMessage('No MongoDbReceivedStamp found on the Envelope.');
 
         $receiver->keepalive(new Envelope(new DummyMessage('Hi')));
+    }
+
+    public function testRelease()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('release')->with('some_id');
+
+        $receiver = new MongoDbReceiver($connection, $this->createStub(SerializerInterface::class));
+
+        $this->assertInstanceOf(ReleasableReceiverInterface::class, $receiver);
+
+        $receiver->release(new Envelope(new DummyMessage('Hi'), [new MongoDbReceivedStamp('some_id')]));
+    }
+
+    public function testReleaseThrowsWithoutStamp()
+    {
+        $receiver = new MongoDbReceiver($this->createStub(Connection::class), $this->createStub(SerializerInterface::class));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('No MongoDbReceivedStamp found on the Envelope.');
+
+        $receiver->release(new Envelope(new DummyMessage('Hi')));
     }
 
     public function testAll()

@@ -21,12 +21,13 @@ use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
 /**
  * @author Alessandro Lai <alessandro.lai85@gmail.com>
  */
-class MongoDbReceiver implements MessageCountAwareInterface, ListableReceiverInterface, QueueReceiverInterface, KeepaliveReceiverInterface
+class MongoDbReceiver implements MessageCountAwareInterface, ListableReceiverInterface, QueueReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
 {
     public function __construct(
         private Connection $connection,
@@ -35,7 +36,7 @@ class MongoDbReceiver implements MessageCountAwareInterface, ListableReceiverInt
     }
 
     /**
-     * Fetches one message at a time, so a batch of $fetchSize messages is claimed as the worker consumes it, not before.
+     * Fetches one message at a time, with a single server request per claimed message.
      *
      * @return iterable<Envelope>
      */
@@ -76,6 +77,11 @@ class MongoDbReceiver implements MessageCountAwareInterface, ListableReceiverInt
     public function keepalive(Envelope $envelope, ?int $seconds = null): void
     {
         $this->connection->keepalive($this->findReceivedStamp($envelope)->getId(), $seconds);
+    }
+
+    public function release(Envelope $envelope): void
+    {
+        $this->connection->release($this->findReceivedStamp($envelope)->getId());
     }
 
     /**

@@ -326,6 +326,24 @@ class Connection
     }
 
     /**
+     * Makes a message available again if it is still claimed by this connection.
+     *
+     * @throws TransportException
+     */
+    public function release(string $id): void
+    {
+        try {
+            $this->collection->updateOne(
+                ['_id' => new ObjectId($id), 'deliveredTo' => $this->uniqueId],
+                ['$unset' => ['deliveredTo' => '', 'deliveredAt' => '']],
+                $this->getWriteOptions(),
+            );
+        } catch (MongoDriverException $exception) {
+            throw new TransportException($exception->getMessage(), 0, $exception);
+        }
+    }
+
+    /**
      * @throws TransportException
      */
     public function getMessageCount(): int

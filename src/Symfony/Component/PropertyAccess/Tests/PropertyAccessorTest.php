@@ -21,6 +21,7 @@ use Symfony\Component\PropertyAccess\Exception\InvalidArgumentException;
 use Symfony\Component\PropertyAccess\Exception\InvalidPropertyPathException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchIndexException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
+use Symfony\Component\PropertyAccess\Exception\UnexpectedTypeException;
 use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
@@ -284,6 +285,24 @@ class PropertyAccessorTest extends TestCase
     {
         $this->expectException(NoSuchIndexException::class);
         $this->propertyAccessor->getValue(new \stdClass(), '[index]');
+    }
+
+    public function testGetValueThrowsExceptionIfNestedValueIsNotArrayAccess()
+    {
+        $this->expectException(NoSuchIndexException::class);
+        $this->propertyAccessor->getValue(['product' => new \stdClass()], '[product][name]');
+    }
+
+    public function testGetValueThrowsExceptionIfPropertyIsReadFromNestedArray()
+    {
+        $this->expectException(NoSuchPropertyException::class);
+        $this->propertyAccessor->getValue(['product' => ['name' => 'Symfony']], '[product].name');
+    }
+
+    public function testGetValueThrowsExceptionIfIndexIsReadFromNestedString()
+    {
+        $this->expectException(UnexpectedTypeException::class);
+        $this->propertyAccessor->getValue(['product' => ['name' => 'Symfony']], '[product][name][0]');
     }
 
     public function testGetValueReadsMagicGet()

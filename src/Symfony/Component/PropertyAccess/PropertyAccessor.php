@@ -105,20 +105,42 @@ class PropertyAccessor implements PropertyAccessorInterface
 
         $propertyPath = $this->getPropertyPath($propertyPath);
 
-        if (\is_array($objectOrArray) && PropertyPath::class === $propertyPath::class && 1 === $propertyPath->getLength() && $propertyPath->isIndex(0)) {
-            $index = $propertyPath->getElement(0);
-            if (!$this->wildcardReads || '*' !== $index) {
-                if ($this->wildcardReads) {
-                    $index = $this->unescapeWildcard($index);
-                }
+        $start = 0;
+        if (\is_array($objectOrArray) && PropertyPath::class === $propertyPath::class && $propertyPath->isIndex(0)) {
+            $indices = $propertyPath->getElements();
+            if (!isset($indices[1])) {
+                $index = $indices[0];
+                if (!$this->wildcardReads || '*' !== $index) {
+                    if ($this->wildcardReads) {
+                        $index = $this->unescapeWildcard($index);
+                    }
 
-                if ($this->ignoreInvalidIndices || isset($objectOrArray[$index])) {
-                    return $objectOrArray[$index] ?? null;
+                    if ($this->ignoreInvalidIndices || isset($objectOrArray[$index])) {
+                        return $objectOrArray[$index] ?? null;
+                    }
+                }
+            } elseif (!$this->wildcardReads) {
+                // Walk nested arrays directly and resume the regular traversal at the first other step
+                foreach ($indices as $i => $index) {
+                    if (($i && !$propertyPath->isIndex($i)) || !isset($objectOrArray[$index])) {
+                        break;
+                    }
+                    if (!isset($indices[$i + 1])) {
+                        return $objectOrArray[$index];
+                    }
+                    if (!\is_array($objectOrArray[$index]) && !\is_object($objectOrArray[$index])) {
+                        break;
+                    }
+                    $objectOrArray = $objectOrArray[$index];
+                    ++$start;
+                    if (\is_object($objectOrArray)) {
+                        break;
+                    }
                 }
             }
         }
 
-        $propertyValues = $this->readPropertiesUntil([self::VALUE => $objectOrArray], $propertyPath, $propertyPath->getLength(), $this->ignoreInvalidIndices, true);
+        $propertyValues = $this->readPropertiesUntil([self::VALUE => $objectOrArray], $propertyPath, $propertyPath->getLength(), $this->ignoreInvalidIndices, true, $start);
 
         return $propertyValues[\count($propertyValues) - 1][self::VALUE];
     }

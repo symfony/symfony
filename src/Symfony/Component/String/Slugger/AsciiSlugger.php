@@ -145,6 +145,10 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
             }
         }
 
+        if ('-' === $separator && null !== $slug = preg_replace('/[^A-Za-z0-9]++/u', '-', (string) $unicodeString)) {
+            return new UnicodeString(trim($slug, '-'));
+        }
+
         return $unicodeString
             ->replaceMatches('/[^A-Za-z0-9]++/', $separator)
             ->trim($separator)

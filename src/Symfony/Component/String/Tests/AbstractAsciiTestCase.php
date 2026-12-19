@@ -1717,6 +1717,8 @@ abstract class AbstractAsciiTestCase extends TestCase
             [6, "foo\u{001b}[0mbar"],
             [6, "foo\u{0001}bar"],
             [6, "foo\u{0001}bar", false],
+            [2, "ab\ncd", false],
+            [2, "ab\r\ncd", false],
             [4, "\u{001b}]8;;http://x.y\u{001b}\\link\u{001b}]8;;\u{001b}\\"],
             [4, "\u{001b}]8;;http://x.y\u{0007}link\u{001b}]8;;\u{0007}"],
             [4, "\u{001b}]8;;http://x.y\u{0007}link\u{001b}]8;;\u{001b}\\"],

@@ -86,7 +86,14 @@ trait FilesystemTrait
         $values = $this->marshaller->marshall($values, $failed);
 
         foreach ($values as $id => $value) {
-            if (!$this->write($this->getFile($id, true), $expiresAt."\n".rawurlencode($id)."\n".$value, $expiresAt)) {
+            $header = $expiresAt."\n".rawurlencode($id)."\n";
+            // Keep a single write for small entries and avoid copying large values.
+            if (1048576 > \strlen($value)) {
+                $value = $header.$value;
+                $header = '';
+            }
+
+            if (!$this->write($this->getFile($id, true), $value, $expiresAt, $header)) {
                 $failed[] = $id;
             }
         }

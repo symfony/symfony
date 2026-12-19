@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Util;
 
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
@@ -38,6 +39,21 @@ class FormUtil
         // This method is used in occurrences where arrays are
         // not considered to be empty, ever.
         return null === $data || '' === $data;
+    }
+
+    /**
+     * Returns the locale the error messages of the given form are translated in.
+     *
+     * The "translation_locale" option is inherited: the closest form of the
+     * hierarchy that sets it wins. Null means the locale of the translator.
+     */
+    public static function getTranslationLocale(FormInterface $form): ?string
+    {
+        do {
+            $locale = $form->getConfig()->getOption('translation_locale');
+        } while (null === $locale && null !== $form = $form->getParent());
+
+        return $locale;
     }
 
     /**

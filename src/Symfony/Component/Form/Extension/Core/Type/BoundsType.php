@@ -17,6 +17,7 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
+use Symfony\Component\Form\Util\FormUtil;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -103,7 +104,7 @@ class BoundsType extends AbstractType
                     return;
                 }
 
-                $message = $translator?->trans($messageTemplate, [], 'validators') ?? $messageTemplate;
+                $message = $translator?->trans($messageTemplate, [], 'validators', FormUtil::getTranslationLocale($event->getForm())) ?? $messageTemplate;
 
                 // report it on the lower bound, the one that has to move to make the range valid
                 $from->addError(new FormError($message, $messageTemplate));

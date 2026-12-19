@@ -198,6 +198,29 @@ class KeyManagementBundleExtensionTest extends TestCase
         $this->assertSame('key_management.legacy', (string) $container->getAlias(EncrypterInterface::class), 'the only client registered is the default one, wherever it comes from.');
     }
 
+    public function testAllowedKeyIdsArePassedToTheEnvelopeEncrypters()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('key_management', [
+                'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
+                'allowed_key_ids' => ['arn:aws:kms:eu-west-1:111122223333:key/1234'],
+            ]);
+        });
+
+        $this->assertSame(['arn:aws:kms:eu-west-1:111122223333:key/1234'], $container->getDefinition('key_management.envelope_encrypter.app')->getArgument(1));
+    }
+
+    public function testAllowedKeyIdsAreOptional()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('key_management', [
+                'clients' => ['app' => 'sodium://?keys[app]=AAAA'],
+            ]);
+        });
+
+        $this->assertCount(1, $container->getDefinition('key_management.envelope_encrypter.app')->getArguments());
+    }
+
     public function testClientAsAServiceRequiresAServiceId()
     {
         $this->expectException(InvalidArgumentException::class);

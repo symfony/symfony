@@ -27,6 +27,7 @@ class ConfigurationTest extends TestCase
         $this->assertSame([
             'enabled' => true,
             'default_client' => null,
+            'allowed_key_ids' => [],
             'clients' => [],
         ], $this->process([]));
     }

@@ -207,7 +207,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
                 return true;
             }
         }
-        if ($this->deepClone) {
+        if ($this->deepClone && (!\is_scalar($value) || (\is_string($value) && str_contains($value, ':')))) {
             try {
                 $cloner = new DeepCloner($value, null, true);
             } catch (\Exception $e) {
@@ -224,7 +224,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
             // keep static values unwrapped for performance, except null (which must
             // stay distinguishable from a cache miss) and strings holding a colon
             // (which getValues() consumers must not confuse with a serialized value)
-            if (!$cloner->isStaticValue() || null === $value || (\is_string($value) && str_contains($value, ':'))) {
+            if (!$cloner->isStaticValue() || null === $value || \is_string($value)) {
                 $value = $cloner;
             }
         }

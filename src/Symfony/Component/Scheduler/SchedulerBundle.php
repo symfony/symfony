@@ -23,6 +23,7 @@ use Symfony\Component\DependencyInjection\Kernel\RequiredBundle;
 use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Scheduler\Attribute\AsCronTask;
+use Symfony\Component\Scheduler\Attribute\AsOneTimeTask;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
 use Symfony\Component\Scheduler\DependencyInjection\AddScheduleMessengerPass;
@@ -85,6 +86,35 @@ class SchedulerBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('one_time_tasks')
+                    ->info('The tasks that run once per environment, declared with #[AsOneTimeTask] and run by the "scheduler:run-one-time-tasks" command.')
+                    ->canBeEnabled()
+                    ->children()
+                        ->scalarNode('store')
+                            ->resolvesAtCompileTime()
+                            ->info('The service ID of the store that remembers the tasks that ran. When not set, they are stored in a table of the Doctrine DBAL connection.')
+                            ->defaultNull()
+                        ->end()
+                        ->scalarNode('connection')
+                            ->resolvesAtCompileTime()
+                            ->info('The name of the Doctrine DBAL connection of that table, the default connection when not set.')
+                            ->defaultNull()
+                        ->end()
+                        ->scalarNode('table_name')
+                            ->defaultValue('scheduler_one_time_tasks')
+                            ->cannotBeEmpty()
+                        ->end()
+                        ->arrayNode('transports')
+                            ->info('The Messenger transports the tasks are sent to, unless a task names its own. When empty, each task follows the routing of Messenger and runs in the command itself when no transport is configured for its message.')
+                            ->beforeNormalization()->castToArray()->end()
+                            ->scalarPrototype()->cannotBeEmpty()->end()
+                        ->end()
+                    ->end()
+                    ->validate()
+                        ->ifTrue(static fn (array $v): bool => null !== $v['store'] && null !== $v['connection'])
+                        ->thenInvalid('The "store" and "connection" options cannot be used together: "connection" configures the default store.')
+                    ->end()
+                ->end()
             ->end()
         ;
     }
@@ -112,6 +142,30 @@ class SchedulerBundle extends AbstractBundle
         if (!interface_exists(DenormalizerInterface::class)) {
             $container->removeDefinition('serializer.normalizer.scheduler_trigger');
         }
+
+        if ($config['one_time_tasks']['enabled']) {
+            // the store is chosen by AddScheduleMessengerPass, once the Doctrine DBAL connections are known
+            $container->setParameter('.scheduler.one_time_tasks', $config['one_time_tasks']);
+
+            $configurator->import('Resources/config/one_time_tasks.php');
+
+            if (!class_exists(Command::class)) {
+                $container->removeDefinition('console.command.scheduler_run_one_time_tasks');
+                $container->removeDefinition('console.command.scheduler_debug_one_time_tasks');
+            }
+        }
+
+        // registered even when one-time tasks are not enabled, so that declaring one then fails with a message telling how to enable them
+        $container->registerAttributeForAutoconfiguration(AsOneTimeTask::class, static function (ChildDefinition $definition, AsOneTimeTask $attribute, \ReflectionClass|\ReflectionMethod $reflector): void {
+            $tagAttributes = get_object_vars($attribute);
+            if ($reflector instanceof \ReflectionMethod) {
+                if (isset($tagAttributes['method'])) {
+                    throw new LogicException(\sprintf('"%s" attribute cannot declare a method on "%s::%s()".', $attribute::class, $reflector->class, $reflector->name));
+                }
+                $tagAttributes['method'] = $reflector->getName();
+            }
+            $definition->addTag('scheduler.one_time_task', $tagAttributes);
+        });
 
         $container->registerAttributeForAutoconfiguration(AsSchedule::class, static function (ChildDefinition $definition, AsSchedule $attribute): void {
             $definition->addTag('scheduler.schedule_provider', ['name' => $attribute->name]);

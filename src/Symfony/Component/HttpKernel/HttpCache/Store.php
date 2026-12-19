@@ -274,7 +274,13 @@ class Store implements StoreInterface
         foreach ($this->getMetadata($key) as $entry) {
             $response = $this->restoreResponse($entry[1]);
             if ($response->isFresh()) {
-                $response->expire();
+                // Move the date back instead of calling Response::expire(): write() doesn't keep the Age header
+                // of a stored response, its age is computed from the date, but an Age header kept here would never grow
+                $now = time();
+                $response->setDate(\DateTimeImmutable::createFromFormat('U', (string) ($now - $response->getMaxAge())));
+                if ($response->headers->has('Expires')) {
+                    $response->setExpires(\DateTimeImmutable::createFromFormat('U', (string) $now));
+                }
                 $modified = true;
                 $entries[] = [$entry[0], $this->persistResponse($response)];
             } else {

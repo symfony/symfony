@@ -260,6 +260,7 @@ class EnglishInflectorTest extends TestCase
             ['dwarf', ['dwarfs', 'dwarves']],
             ['echo', 'echoes'],
             ['edge', 'edges'],
+            ['edgerman', 'edgermen'],
             ['elf', ['elfs', 'elves']],
             ['emphasis', 'emphases'],
             ['fax', ['faxes', 'faxxes']],
@@ -280,6 +281,7 @@ class EnglishInflectorTest extends TestCase
             ['hoax', 'hoaxes'],
             ['hoof', ['hoofs', 'hooves']],
             ['house', 'houses'],
+            ['human', 'humans'],
             ['icon', 'icons'],
             ['index', ['indices', 'indexes']],
             ['insigne', ['insignia', 'insignias']],
@@ -307,6 +309,7 @@ class EnglishInflectorTest extends TestCase
             ['node', 'nodes'],
             ['oasis', 'oases'],
             ['objective', 'objectives'],
+            ['ottoman', 'ottomans'],
             ['ox', 'oxen'],
             ['party', 'parties'],
             ['passerby', 'passersby'],
@@ -331,6 +334,7 @@ class EnglishInflectorTest extends TestCase
             ['selfie', 'selfies'],
             ['series', 'series'],
             ['service', 'services'],
+            ['shaman', 'shamans'],
             ['sheriff', 'sheriffs'],
             ['shoe', 'shoes'],
             ['species', 'species'],
@@ -343,6 +347,7 @@ class EnglishInflectorTest extends TestCase
             ['suitcase', 'suitcases'],
             ['syllabus', 'syllabi'],
             ['tag', 'tags'],
+            ['talisman', 'talismans'],
             ['thief', ['thiefs', 'thieves']],
             ['tooth', 'teeth'],
             ['trace', 'traces'],
@@ -358,6 +363,8 @@ class EnglishInflectorTest extends TestCase
 
             // test casing: if the first letter was uppercase, it should remain so
             ['Man', 'Men'],
+            ['German', 'Germans'],
+            ['Roman', 'Romans'],
             ['GrandChild', 'GrandChildren'],
             ['SubTree', 'SubTrees'],
         ];

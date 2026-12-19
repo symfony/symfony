@@ -326,6 +326,16 @@ final class EnglishInflector implements InflectorInterface
         // bacteria (bacterium), curricula (curriculum), media (medium), memoranda (memorandum), phenomena (phenomenon), strata (stratum)
         ['mu', 2, true, true, 'a'],
 
+        // Germans (German), but not edgermen (edgerman)
+        ['namreg', 6, false, false, 'germans'],
+
+        // humans (human), ottomans (ottoman), Romans (Roman), shamans (shaman), talismans (talisman)
+        ['namuh', 5, true, true, 'humans'],
+        ['namotto', 7, true, true, 'ottomans'],
+        ['namor', 5, true, true, 'romans'],
+        ['namahs', 6, true, true, 'shamans'],
+        ['namsilat', 8, true, true, 'talismans'],
+
         // men (man), women (woman)
         ['nam', 3, true, true, 'men'],
 

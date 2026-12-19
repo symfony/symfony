@@ -1130,6 +1130,30 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals('Hello World', $this->response->getContent());
     }
 
+    #[DataProvider('provideStatusCodesThatNeedExplicitFreshness')]
+    public function testDoesNotAssignDefaultTtlToStatusCodesThatNeedExplicitFreshness(int $statusCode)
+    {
+        $this->cacheConfig['default_ttl'] = 10;
+        $this->setNextResponse($statusCode, 3 === intdiv($statusCode, 100) ? ['Location' => '/login'] : [], 'Hello World');
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceNotContains('store');
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('s-maxage'));
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsCalled();
+    }
+
+    public static function provideStatusCodesThatNeedExplicitFreshness(): iterable
+    {
+        yield [302];
+        yield [303];
+        yield [307];
+        yield [500];
+        yield [503];
+    }
+
     public function testAssignsDefaultTtlWhenResponseHasNoFreshnessInformation()
     {
         $this->setNextResponse();

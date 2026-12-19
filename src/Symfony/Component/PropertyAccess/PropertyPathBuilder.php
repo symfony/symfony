@@ -47,7 +47,7 @@ class PropertyPathBuilder
         }
 
         for (; $offset < $end; ++$offset) {
-            $this->elements[] = $path->getElement($offset);
+            $this->elements[] = $path->getElement($offset).($path->isNullSafe($offset) ? '?' : '');
             $this->isIndex[] = $path->isIndex($offset);
         }
     }
@@ -111,7 +111,7 @@ class PropertyPathBuilder
         $this->resize($offset, $length, $pathLength);
 
         for ($i = 0; $i < $pathLength; ++$i) {
-            $this->elements[$offset + $i] = $path->getElement($pathOffset + $i);
+            $this->elements[$offset + $i] = $path->getElement($pathOffset + $i).($path->isNullSafe($pathOffset + $i) ? '?' : '');
             $this->isIndex[$offset + $i] = $path->isIndex($pathOffset + $i);
         }
         ksort($this->elements);

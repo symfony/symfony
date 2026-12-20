@@ -12,6 +12,8 @@
 namespace Symfony\Component\Notifier\Bridge\Expo\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\Notifier\Bridge\Expo\ExpoOptions;
 use Symfony\Component\Notifier\Bridge\Expo\ExpoTransport;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
@@ -43,5 +45,22 @@ final class ExpoTransportTest extends TransportTestCase
     {
         yield [new SmsMessage('0670802161', 'Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendKeepsZeroValuedOptions()
+    {
+        $requestBody = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestBody) {
+            $requestBody = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['data' => ['status' => 'ok', 'id' => 'abc']]);
+        });
+
+        $options = (new ExpoOptions('ExponentPushToken[xxx]'))->badge(0)->ttl(0);
+
+        self::createTransport($client)->send(new PushMessage('Hello!', 'Symfony Notifier', $options));
+
+        $this->assertSame(0, $requestBody['badge']);
+        $this->assertSame(0, $requestBody['ttl']);
     }
 }

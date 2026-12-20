@@ -81,7 +81,7 @@ final class HttpClientKernel implements HttpKernelInterface
             throw new \LogicException('You cannot pass non-empty bodies as the Mime component is not installed. Try running "composer require symfony/mime".');
         }
 
-        if ($content = $request->getContent()) {
+        if ('' !== $content = $request->getContent()) {
             return new TextPart($content, 'utf-8', 'plain', '8bit');
         }
 

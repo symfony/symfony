@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\Serializer\Attribute\NotDenormalizable;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -25,6 +26,7 @@ use Symfony\Component\Serializer\Mapping\ClassMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\GetSetMethodNormalizer;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\PropertyNormalizer;
@@ -453,5 +455,100 @@ class AbstractNormalizerTest extends TestCase
         } finally {
             unlink($file);
         }
+    }
+
+    #[DataProvider('provideNotDenormalizableClasses')]
+    public function testDenormalizeNotDenormalizableClassFromData(AbstractNormalizer $normalizer, string $type)
+    {
+        $serializer = new Serializer([$normalizer]);
+
+        try {
+            $serializer->denormalize(['path' => __FILE__], $type, null, ['deserialization_path' => 'handle']);
+            $this->fail('A class that has the NotDenormalizable attribute must not be built from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame(\sprintf('Data expected to be an instance of "%s" ("array" given).', $type), $e->getMessage());
+            $this->assertSame([$type], $e->getExpectedTypes());
+            $this->assertSame('handle', $e->getPath());
+            $this->assertTrue($e->canUseMessageForUser());
+        }
+    }
+
+    public static function provideNotDenormalizableClasses(): iterable
+    {
+        foreach ([new ObjectNormalizer(), new GetSetMethodNormalizer(), new PropertyNormalizer()] as $normalizer) {
+            $name = $normalizer::class;
+            yield $name.' class' => [$normalizer, NotDenormalizableDummy::class];
+            yield $name.' child class' => [$normalizer, NotDenormalizableChildDummy::class];
+            yield $name.' interface' => [$normalizer, NotDenormalizableInterfaceDummy::class];
+            yield $name.' child attribute' => [$normalizer, ResourceHandleDummy::class];
+        }
+    }
+
+    public function testDenormalizeNestedNotDenormalizableClassFromData()
+    {
+        $serializer = new Serializer([new ObjectNormalizer()]);
+
+        $this->expectException(NotNormalizableValueException::class);
+        $this->expectExceptionMessage(\sprintf('Data expected to be an instance of "%s" ("array" given).', NotDenormalizableDummy::class));
+
+        $serializer->denormalize(['handle' => ['path' => __FILE__]], DummyWithNotDenormalizable::class);
+    }
+
+    public function testDenormalizeNotDenormalizableClassIntoExistingObject()
+    {
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+        $dummy = new DummyWithNotDenormalizable(new NotDenormalizableDummy(__FILE__));
+
+        try {
+            $serializer->denormalize(['handle' => ['path' => 'other.txt']], DummyWithNotDenormalizable::class, null, [AbstractNormalizer::OBJECT_TO_POPULATE => $dummy, AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true]);
+            $this->fail('An object whose class has the NotDenormalizable attribute must not be populated from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame([NotDenormalizableDummy::class], $e->getExpectedTypes());
+            $this->assertSame(__FILE__, $dummy->handle->path);
+        }
+    }
+}
+
+#[NotDenormalizable]
+class NotDenormalizableDummy
+{
+    public function __construct(public string $path)
+    {
+    }
+}
+
+class NotDenormalizableChildDummy extends NotDenormalizableDummy
+{
+}
+
+#[NotDenormalizable]
+interface NotDenormalizableDummyInterface
+{
+}
+
+class NotDenormalizableInterfaceDummy implements NotDenormalizableDummyInterface
+{
+    public function __construct(public string $path)
+    {
+    }
+}
+
+#[\Attribute(\Attribute::TARGET_CLASS)]
+class ResourceHandle extends NotDenormalizable
+{
+}
+
+#[ResourceHandle]
+class ResourceHandleDummy
+{
+    public function __construct(public string $path)
+    {
+    }
+}
+
+class DummyWithNotDenormalizable
+{
+    public function __construct(public ?NotDenormalizableDummy $handle = null)
+    {
     }
 }

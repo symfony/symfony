@@ -12,6 +12,7 @@
 namespace Symfony\Component\Serializer\Normalizer;
 
 use Symfony\Component\PropertyAccess\PropertyPath;
+use Symfony\Component\Serializer\Attribute\NotDenormalizable;
 use Symfony\Component\Serializer\Exception\CircularReferenceException;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\LogicException;
@@ -368,6 +369,13 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
      */
     protected function instantiateObject(array &$data, string $class, array &$context, \ReflectionClass $reflectionClass, array|bool $allowedAttributes, ?string $format = null): object
     {
+        static $notDenormalizable = [];
+
+        if ($notDenormalizable[$class] ??= self::hasNotDenormalizableAttribute($class)) {
+            // data must not choose the resource the object points at, not even by populating an existing object
+            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
+        }
+
         if (null !== $object = $this->extractObjectToPopulate($class, $context, self::OBJECT_TO_POPULATE)) {
             unset($context[self::OBJECT_TO_POPULATE]);
 
@@ -705,5 +713,16 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         }
 
         return $this->classMetadataFactory->getMetadataFor($objectOrClass)->getAttributesMetadata()[$attribute] ?? null;
+    }
+
+    private static function hasNotDenormalizableAttribute(string $class): bool
+    {
+        foreach ([$class, ...class_parents($class), ...class_implements($class)] as $type) {
+            if ((new \ReflectionClass($type))->getAttributes(NotDenormalizable::class, \ReflectionAttribute::IS_INSTANCEOF)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

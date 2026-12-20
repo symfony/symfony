@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `#[NotDenormalizable]` to `File` so that the serializer doesn't create or populate it from data
+
 8.2
 ---
 

@@ -684,7 +684,7 @@ class Filesystem
         $dir = \dirname($filename);
 
         if (is_link($filename) && $linkTarget = $this->readlink($filename)) {
-            $this->dumpFile(Path::makeAbsolute($linkTarget, $dir), $content);
+            $this->dumpFile(Path::makeAbsolute($linkTarget, Path::makeAbsolute($dir, getcwd())), $content);
 
             return;
         }

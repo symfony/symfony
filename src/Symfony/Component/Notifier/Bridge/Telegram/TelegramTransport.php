@@ -117,7 +117,7 @@ final class TelegramTransport extends AbstractTransport
         $endpoint = \sprintf('https://%s/bot%s/%s', $this->getEndpoint(), $this->token, $method);
 
         $response = $this->client->request('POST', $endpoint, [
-            $optionsContainer => array_filter($options),
+            $optionsContainer => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

@@ -925,6 +925,103 @@ final class TelegramTransportTest extends TransportTestCase
         $this->assertSame('telegram://api.telegram.org?channel=testChannel', $sentMessage->getTransport());
     }
 
+    public function testSendLocationOnTheZeroMeridianAndTheEquator()
+    {
+        $expectedBody = [
+            'latitude' => 0.0,
+            'longitude' => 0.0,
+            'chat_id' => 'testChannel',
+            'parse_mode' => 'MarkdownV2',
+        ];
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []) use ($expectedBody): ResponseInterface {
+            $this->assertStringEndsWith('/sendLocation', $url);
+            $this->assertEquals($expectedBody, json_decode($options['body'], true));
+
+            return new JsonMockResponse(['ok' => true, 'result' => ['message_id' => 1]]);
+        });
+
+        $transport = self::createTransport($client, 'testChannel');
+
+        $sentMessage = $transport->send(new ChatMessage('', (new TelegramOptions())->location(0.0, 0.0)));
+
+        $this->assertEquals(1, $sentMessage->getMessageId());
+    }
+
+    public function testSendVenueOnTheZeroMeridian()
+    {
+        $expectedBody = [
+            'latitude' => 51.4769,
+            'longitude' => 0.0,
+            'title' => 'Royal Observatory',
+            'address' => 'Greenwich',
+            'chat_id' => 'testChannel',
+            'parse_mode' => 'MarkdownV2',
+        ];
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []) use ($expectedBody): ResponseInterface {
+            $this->assertStringEndsWith('/sendVenue', $url);
+            $this->assertEquals($expectedBody, json_decode($options['body'], true));
+
+            return new JsonMockResponse(['ok' => true, 'result' => ['message_id' => 1]]);
+        });
+
+        $transport = self::createTransport($client, 'testChannel');
+
+        $sentMessage = $transport->send(new ChatMessage('', (new TelegramOptions())->venue(51.4769, 0.0, 'Royal Observatory', 'Greenwich')));
+
+        $this->assertEquals(1, $sentMessage->getMessageId());
+    }
+
+    public function testSendMessageWithZeroAsText()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            $this->assertStringEndsWith('/sendMessage', $url);
+            $this->assertSame('0', json_decode($options['body'], true)['text'] ?? null);
+
+            return new JsonMockResponse(['ok' => true, 'result' => ['message_id' => 1]]);
+        });
+
+        $transport = self::createTransport($client, 'testChannel');
+
+        $sentMessage = $transport->send(new ChatMessage('0'));
+
+        $this->assertEquals(1, $sentMessage->getMessageId());
+    }
+
+    public function testSendPhotoWithZeroAsCaption()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            $this->assertStringEndsWith('/sendPhoto', $url);
+            $this->assertSame('0', json_decode($options['body'], true)['caption'] ?? null);
+
+            return new JsonMockResponse(['ok' => true, 'result' => ['message_id' => 1]]);
+        });
+
+        $transport = self::createTransport($client, 'testChannel');
+
+        $sentMessage = $transport->send(new ChatMessage('0', (new TelegramOptions())->photo('https://example.com/photo.png')));
+
+        $this->assertEquals(1, $sentMessage->getMessageId());
+    }
+
+    public function testSendMessageKeepsZeroAndFalseOptions()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            $body = json_decode($options['body'], true);
+            $this->assertSame(0, $body['message_thread_id'] ?? null);
+            $this->assertFalse($body['disable_notification'] ?? null);
+
+            return new JsonMockResponse(['ok' => true, 'result' => ['message_id' => 1]]);
+        });
+
+        $transport = self::createTransport($client, 'testChannel');
+
+        $sentMessage = $transport->send(new ChatMessage('hello', (new TelegramOptions())->messageThreadId(0)->disableNotification(false)));
+
+        $this->assertEquals(1, $sentMessage->getMessageId());
+    }
+
     public function testSendVenueWithOptions()
     {
         $response = new JsonMockResponse([

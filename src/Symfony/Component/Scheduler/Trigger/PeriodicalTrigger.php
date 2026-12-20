@@ -143,22 +143,55 @@ class PeriodicalTrigger implements StatefulTriggerInterface
             return $this->until > $nextRun ? $nextRun : null;
         }
 
-        $this->period ??= new \DatePeriod($this->from, $this->interval, $this->until);
-        $iterator = $this->period->getIterator();
+        // iterate on the wall clock time of the "from" date, so that a run moved by a clock change does not shift the following ones;
+        // the end date is loose (one more day), the real time comparison with "until" is done on the result
+        $utc = new \DateTimeZone('UTC');
+        $from = $this->from;
+        $timezone = $from->getTimezone();
+        $fromWallClock = $from->format('Y-m-d H:i:s.u');
+        $this->period ??= new \DatePeriod(new \DateTimeImmutable($fromWallClock, $utc), $this->interval, (new \DateTimeImmutable($this->until->setTimezone($timezone)->format('Y-m-d H:i:s.u'), $utc))->modify('+1 day'));
+        // whatever the UTC offsets, a wall clock time two days before $run is before $run: such runs are skipped without converting them
+        $skipUntil = (new \DateTimeImmutable($run->setTimezone($timezone)->format('Y-m-d H:i:s.u'), $utc))->modify('-2 days');
         $previous = null;
-        while ($run >= $next = $iterator->current()) {
-            if (null !== $previous && $next <= $previous) {
+
+        foreach ($this->period as $wallClock) {
+            if (null !== $previous && $wallClock <= $previous) {
                 throw new InvalidArgumentException(\sprintf('The interval of the "%s" trigger does not move the run date forward. Consider using a cron expression instead.', $this->description));
             }
+            $previous = $wallClock;
 
-            $previous = $next;
-            $iterator->next();
-            if (!$iterator->valid()) {
-                return null;
+            // a day skipped by the timezone (e.g. Pacific/Apia on 2011-12-30) maps two elements to the same instant: such a run is skipped
+            if ($wallClock > $skipUntil && $run < $next = $this->toTimezone($wallClock, $fromWallClock, $from)) {
+                // a run moved out of a nonexistent time can end up after the end date
+                return $this->until > $next ? $next : null;
             }
         }
 
-        return $next;
+        return null;
+    }
+
+    private function toTimezone(\DateTimeInterface $wallClock, string $fromWallClock, \DateTimeImmutable $from): \DateTimeImmutable
+    {
+        $formatted = $wallClock->format('Y-m-d H:i:s.u');
+
+        // keep the exact start date, it can be the second occurrence of a repeated time
+        if ($formatted === $fromWallClock) {
+            return $from;
+        }
+
+        $date = new \DateTimeImmutable($formatted, $from->getTimezone());
+
+        // PHP can resolve a repeated time to its second occurrence, use the first one
+        $offset = $date->getOffset();
+        $previousOffset = $date->modify('-1 day')->getOffset();
+        if ($previousOffset > $offset) {
+            $first = $date->setTimestamp($date->getTimestamp() + $offset - $previousOffset);
+            if ($first->format('Y-m-d H:i:s.u') === $formatted && $first->getOffset() === $previousOffset) {
+                return $first;
+            }
+        }
+
+        return $date;
     }
 
     private function canBeConvertedToSeconds(\DateInterval $interval): bool

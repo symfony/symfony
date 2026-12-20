@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Webhook\Tests\Server;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\HttpOptions;
 use Symfony\Component\RemoteEvent\RemoteEvent;
@@ -28,6 +30,23 @@ class HeaderSignatureConfiguratorTest extends TestCase
         $options = (new HttpOptions())->setBody(self::BODY);
 
         (new HeaderSignatureConfigurator())
+            ->configure(new RemoteEvent('event-name', 'event-id', []), self::SECRET, $options);
+
+        $this->assertSame(
+            'sha256='.hash_hmac('sha256', 'event-nameevent-id'.self::BODY, self::SECRET),
+            $options->toArray()['headers']['Webhook-Signature']
+        );
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testNullFormatIsDeprecatedAndSignsWithTheLegacyFormat()
+    {
+        $options = (new HttpOptions())->setBody(self::BODY);
+
+        $this->expectUserDeprecationMessage('Since symfony/webhook 8.3: Not setting the "webhook.signature_format" configuration option is deprecated, it will default to "standard" in version 9.0.');
+
+        (new HeaderSignatureConfigurator('sha256', 'Webhook-Signature', null))
             ->configure(new RemoteEvent('event-name', 'event-id', []), self::SECRET, $options);
 
         $this->assertSame(

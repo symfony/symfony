@@ -74,9 +74,9 @@ class WebhookBundle extends AbstractBundle
                 ->scalarNode('signing_algorithm')->defaultValue('sha256')->end()
                 ->enumNode('signature_format')
                     ->resolvesAtCompileTime()
-                    ->info('The signature scheme to emit and to require: "legacy" (default) for Symfony\'s historical "<algo>=<hex>" over the event name, the id and the body; "standard" for the Standard Webhooks "v1,<base64>" over the id, the timestamp and the body, which moves the event name from the "Webhook-Event" header to the payload\'s "type" key; "transitional" for both at once, during a migration.')
+                    ->info('The signature scheme to emit and to require: "legacy" for Symfony\'s historical "<algo>=<hex>" over the event name, the id and the body; "standard" for the Standard Webhooks "v1,<base64>" over the id, the timestamp and the body, which moves the event name from the "Webhook-Event" header to the payload\'s "type" key; "transitional" for both at once, during a migration. Defaults to "legacy", and to "standard" as of 9.0.')
                     ->values(['legacy', 'standard', 'transitional'])
-                    ->defaultValue('legacy')
+                    ->defaultNull()
                 ->end()
                 ->integerNode('timestamp_tolerance')
                     ->info('How far, in seconds, an incoming Standard Webhooks timestamp may be from the current time before the request is rejected as a replay. Set to 0 to accept any timestamp. Legacy signatures carry no timestamp and are never bounded.')
@@ -130,17 +130,18 @@ class WebhookBundle extends AbstractBundle
         $controller->replaceArgument(0, $parsers);
         $controller->replaceArgument(1, new Reference($config['message_bus']));
 
-        $signatureFormat = SignatureFormat::from($config['signature_format']);
+        // when the format is not set, the signer and the request parser get null, so that they trigger the deprecation only when they are used
+        $signatureFormat = null !== $config['signature_format'] ? SignatureFormat::from($config['signature_format']) : null;
 
         $container->getDefinition('webhook.body_configurator.json')
             ->replaceArgument(0, new Reference('webhook.payload_serializer.serializer'))
-            ->replaceArgument(1, $signatureFormat);
+            ->replaceArgument(1, $signatureFormat ?? SignatureFormat::Legacy);
 
         $container->getDefinition('webhook.headers_configurator')
             ->replaceArgument(0, $config['event_header_name'])
             ->replaceArgument(1, $config['id_header_name'])
             ->replaceArgument(2, $config['timestamp_header_name'])
-            ->replaceArgument(4, $signatureFormat);
+            ->replaceArgument(4, $signatureFormat ?? SignatureFormat::Legacy);
 
         $container->getDefinition('webhook.signer')
             ->replaceArgument(0, $config['signing_algorithm'])
@@ -164,7 +165,7 @@ class WebhookBundle extends AbstractBundle
             ->replaceArgument(3, $config['event_header_name'])
             ->replaceArgument(4, $config['id_header_name'])
             ->replaceArgument(5, $config['timestamp_header_name'])
-            ->replaceArgument(6, $signatureFormat);
+            ->replaceArgument(6, $signatureFormat ?? SignatureFormat::Legacy);
 
         $clientId = $config['http_client'];
 

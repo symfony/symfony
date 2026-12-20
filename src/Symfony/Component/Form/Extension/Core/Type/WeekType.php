@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Extension\Core\Type;
 
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Exception\LogicException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\WeekToArrayTransformer;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -87,6 +88,21 @@ class WeekType extends AbstractType
 
             $builder->add('year', self::WIDGETS[$options['widget']], $yearOptions);
             $builder->add('week', self::WIDGETS[$options['widget']], $weekOptions);
+
+            if ('array' === $options['input']) {
+                // the "string" input and the "single_text" widget already reject weeks that don't exist in the given year;
+                // partial submissions (year or week missing) are left to the existing handling
+                $builder->addViewTransformer(new CallbackTransformer(
+                    static fn (mixed $value): mixed => $value,
+                    static function (mixed $value): mixed {
+                        if (\is_array($value) && null !== ($value['year'] ?? null) && null !== ($value['week'] ?? null)) {
+                            (new WeekToArrayTransformer())->reverseTransform(['year' => $value['year'], 'week' => $value['week']]);
+                        }
+
+                        return $value;
+                    }
+                ));
+            }
         }
     }
 

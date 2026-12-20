@@ -44,6 +44,9 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
     private static array $constructorParametersCache = [];
     private static array $acceptsArrayCache = [];
 
+    /** @var array<string, PropertyWriteInfo|false> */
+    private array $adderWriteInfoCache = [];
+
     protected PropertyAccessorInterface $propertyAccessor;
     protected $propertyInfoExtractor;
     private $writeInfoExtractor;
@@ -170,7 +173,8 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
 
         if ($context['_read_attributes'] ?? true) {
             $context = array_intersect_key($context, ['enable_getter_setter_extraction' => true, 'enable_magic_methods_extraction' => true]);
-            $cacheKey = $class.'::'.$attribute.hash('xxh128', serialize($context));
+            // with an empty context, the key ends with "::" so that an attribute name ending like a hash cannot match the key of another context
+            $cacheKey = $class.'::'.$attribute.'::'.($context ? hash('xxh128', serialize($context)) : '');
 
             return self::$isReadableCache[$cacheKey] ??= $this->isPropertyPath($attribute) || $this->propertyInfoExtractor->isReadable($class, $attribute, $context) || $this->hasAttributeAccessorMethod($class, $attribute) || (\is_object($classOrObject) && $this->propertyAccessor->isReadable($classOrObject, $attribute));
         }
@@ -190,7 +194,7 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
         }
 
         $context = array_intersect_key($context, ['enable_getter_setter_extraction' => true, 'enable_magic_methods_extraction' => true, 'enable_constructor_extraction' => true, 'enable_adder_remover_extraction' => true]);
-        $cacheKey = $class.'::'.$attribute.hash('xxh128', serialize($context));
+        $cacheKey = $class.'::'.$attribute.'::'.($context ? hash('xxh128', serialize($context)) : '');
 
         if (isset(self::$isWritableCache[$cacheKey])) {
             return self::$isWritableCache[$cacheKey];
@@ -241,9 +245,17 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
      */
     private function isAdderOfExcludedCollection(string $class, string $attribute, ?string $format, array $context): bool
     {
-        $writeInfo = $this->writeInfoExtractor->getWriteInfo($class, $attribute, ['enable_constructor_extraction' => false]);
+        if (null === $writeInfo = $this->adderWriteInfoCache[$cacheKey = $class.'::'.$attribute] ?? null) {
+            if (1000 < \count($this->adderWriteInfoCache)) {
+                // stop memory leak if there are many keys
+                $this->adderWriteInfoCache = \array_slice($this->adderWriteInfoCache, 500, null, true);
+            }
 
-        if (!$writeInfo || PropertyWriteInfo::TYPE_ADDER_AND_REMOVER !== $writeInfo->getType()) {
+            $writeInfo = $this->writeInfoExtractor->getWriteInfo($class, $attribute, ['enable_constructor_extraction' => false]);
+            $writeInfo = $this->adderWriteInfoCache[$cacheKey] = $writeInfo && PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $writeInfo->getType() ? $writeInfo : false;
+        }
+
+        if (!$writeInfo) {
             return false;
         }
 

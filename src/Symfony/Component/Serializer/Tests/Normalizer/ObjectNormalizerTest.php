@@ -2341,6 +2341,31 @@ class ObjectNormalizerTest extends TestCase
         $this->assertSame(['ROLE_USER', 'ROLE_ADMIN'], $object->getCollection());
     }
 
+    public function testExclusionOfACollectionFollowsTheContextOnTheSameNormalizer()
+    {
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        foreach ([false, true, false, true] as $excluded) {
+            $object = $normalizer->denormalize(['role' => ['ROLE_ADMIN']], ObjectWithGroupedCollection::class, null, ['groups' => $excluded ? ['user'] : ['user', 'admin']]);
+
+            $this->assertSame($excluded ? ['ROLE_USER'] : ['ROLE_USER', 'ROLE_ADMIN'], $object->getCollection());
+        }
+
+        $object = $normalizer->denormalize(['role' => ['ROLE_ADMIN']], ObjectWithGroupedCollection::class, null, ['ignored_attributes' => ['roles']]);
+        $this->assertSame(['ROLE_USER'], $object->getCollection());
+    }
+
+    public function testAttributeNamedLikeACacheKeyDoesNotChangeWhatIsWritable()
+    {
+        $context = ['enable_getter_setter_extraction' => true];
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        // the name ends with the hash of the context, the way the cache keys of the writable attributes do
+        $normalizer->denormalize(['email'.hash('xxh128', serialize($context)) => 'mallory@example.com'], ObjectWithEmail::class);
+
+        $this->assertSame('alice@example.com', $normalizer->denormalize(['email' => 'alice@example.com'], ObjectWithEmail::class, null, $context)->getEmail());
+    }
+
     public function testMetadataIsAppliedToTheRightValue()
     {
         $obj = new ObjectWithMetadata();
@@ -3733,5 +3758,20 @@ class ObjectWithRoleAndRoles
     public function getCollection(): array
     {
         return $this->roles;
+    }
+}
+
+class ObjectWithEmail
+{
+    private ?string $email = null;
+
+    public function getEmail(): ?string
+    {
+        return $this->email;
+    }
+
+    public function setEmail(string $email): void
+    {
+        $this->email = $email;
     }
 }

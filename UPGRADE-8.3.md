@@ -300,3 +300,12 @@ Validator
    #[Assert\Cascade(exclude: ['comments'])]
    ```
  * Deprecate not implementing `inLocale()` in classes implementing `ContextualValidatorInterface`; the method will be added to the interface in 9.0
+
+Webhook
+-------
+
+ * Deprecate not setting the `webhook.signature_format` config option; it will default to `standard` in 9.0.
+   Set it to `legacy` to keep the current signatures.
+   If your app receives webhooks, set it to `transitional` to accept both formats, until all the senders use `standard`.
+   If your app sends webhooks, set it to `standard` once all the receivers accept this format. Receivers older than Symfony 8.2 only accept `legacy`.
+   With `standard`, the `Webhook-Event` header isn't sent anymore, and the `type` key of the payload contains the event name, even if your payload already has a `type` key.

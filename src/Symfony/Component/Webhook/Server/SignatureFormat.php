@@ -19,7 +19,9 @@ enum SignatureFormat: string
     /**
      * Symfony's historical "<algo>=<hex>" signature, over the event name, the id and the body.
      *
-     * The event name travels in the "Webhook-Event" header, which the signature covers.
+     * The event name is sent in the "Webhook-Event" header.
+     * The signature covers the event name and the id joined without a separator, so the split between them isn't authenticated.
+     * It contains no timestamp either, so a captured request can be replayed.
      */
     case Legacy = 'legacy';
 

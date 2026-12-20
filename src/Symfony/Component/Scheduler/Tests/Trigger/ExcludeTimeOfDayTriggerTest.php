@@ -99,6 +99,16 @@ class ExcludeTimeOfDayTriggerTest extends TestCase
         $this->assertEquals(new \DateTimeImmutable('2026-10-25T02:15:00Z'), $trigger->getNextRunDate(new \DateTimeImmutable('2026-10-25T01:15:00Z')));
     }
 
+    public function testARunAtTheInstantTheClocksChangeInsideTheWindowIsExcluded()
+    {
+        $trigger = new ExcludeTimeOfDayTrigger(new PeriodicalTrigger(3600, new \DateTimeImmutable('2026-03-01T00:00:00Z')), '00:00', '06:00', new \DateTimeZone('Europe/Paris'));
+
+        // on 2026-03-29 the clocks in Paris go from 02:00 to 03:00 at 01:00 UTC, and 06:00 is 04:00 UTC
+        $this->assertEquals(new \DateTimeImmutable('2026-03-29T05:00:00Z'), $trigger->getNextRunDate(new \DateTimeImmutable('2026-03-29T00:30:00Z')));
+        // on 2026-10-25 the clocks in Paris go back from 03:00 to 02:00 at 01:00 UTC, and 06:00 is 05:00 UTC
+        $this->assertEquals(new \DateTimeImmutable('2026-10-25T06:00:00Z'), $trigger->getNextRunDate(new \DateTimeImmutable('2026-10-25T00:30:00Z')));
+    }
+
     public function testARunMicrosecondsAfterTheEndOfTheWindowIsKept()
     {
         $trigger = new ExcludeTimeOfDayTrigger(new PeriodicalTrigger(60, new \DateTimeImmutable('2024-01-01T00:00:00.25Z')), '01:00', '04:00');

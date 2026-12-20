@@ -25,7 +25,7 @@ final class HeaderSignatureConfigurator implements RequestConfiguratorInterface
     public function __construct(
         private readonly string $algo = 'sha256',
         private readonly string $signatureHeaderName = 'Webhook-Signature',
-        private readonly SignatureFormat $format = SignatureFormat::Legacy,
+        private readonly ?SignatureFormat $format = SignatureFormat::Legacy,
         private readonly string $timestampHeaderName = 'Webhook-Timestamp',
     ) {
     }
@@ -43,11 +43,17 @@ final class HeaderSignatureConfigurator implements RequestConfiguratorInterface
         }
         $body = $opts['body'];
 
+        if (null === $format = $this->format) {
+            trigger_deprecation('symfony/webhook', '8.3', 'Not setting the "webhook.signature_format" configuration option is deprecated, it will default to "standard" in version 9.0.');
+
+            $format = SignatureFormat::Legacy;
+        }
+
         $signatures = [];
-        if (SignatureFormat::Standard !== $this->format) {
+        if (SignatureFormat::Standard !== $format) {
             $signatures[] = $this->algo.'='.hash_hmac($this->algo, $event->getName().$event->getId().$body, $secret);
         }
-        if (SignatureFormat::Legacy !== $this->format) {
+        if (SignatureFormat::Legacy !== $format) {
             if (!isset($headers[$this->timestampHeaderName])) {
                 throw new LogicException(\sprintf('The "%s" header must be set when emitting a Standard Webhooks signature; ensure "HeadersConfigurator" runs before this configurator.', $this->timestampHeaderName));
             }

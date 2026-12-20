@@ -216,3 +216,10 @@ Validator
    ```php
    #[Assert\Cascade(exclude: ['comments'])]
    ```
+
+Webhook
+-------
+
+ * Deprecate not setting the `webhook.signature_format` config option; it will default to `standard` in 9.0.
+   Set it to `legacy` to keep the current signatures. Receivers older than Symfony 8.2 only accept `legacy`.
+   To move to `standard` without downtime, switch the receivers to `transitional`, then the senders to `standard`, then the receivers to `standard`.

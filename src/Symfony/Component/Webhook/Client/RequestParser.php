@@ -35,7 +35,7 @@ class RequestParser extends AbstractRequestParser
         private readonly string $eventHeaderName = 'Webhook-Event',
         private readonly string $idHeaderName = 'Webhook-Id',
         private readonly string $timestampHeaderName = 'Webhook-Timestamp',
-        private readonly SignatureFormat $format = SignatureFormat::Legacy,
+        private readonly ?SignatureFormat $format = SignatureFormat::Legacy,
         private readonly int $timestampTolerance = 300,
         private readonly ?ClockInterface $clock = null,
     ) {
@@ -55,10 +55,16 @@ class RequestParser extends AbstractRequestParser
             throw new InvalidArgumentException('A non-empty secret is required.');
         }
 
+        if (null === $format = $this->format) {
+            trigger_deprecation('symfony/webhook', '8.3', 'Not setting the "webhook.signature_format" configuration option is deprecated, it will default to "standard" in version 9.0.');
+
+            $format = SignatureFormat::Legacy;
+        }
+
         $required = [$this->signatureHeaderName, $this->idHeaderName];
-        if (SignatureFormat::Legacy === $this->format) {
+        if (SignatureFormat::Legacy === $format) {
             $required[] = $this->eventHeaderName;
-        } elseif (SignatureFormat::Standard === $this->format) {
+        } elseif (SignatureFormat::Standard === $format) {
             $required[] = $this->timestampHeaderName;
         }
 
@@ -68,7 +74,7 @@ class RequestParser extends AbstractRequestParser
             }
         }
 
-        $verified = $this->verifySignature($request->headers, $request->getContent(), $secret);
+        $verified = $this->verifySignature($request->headers, $request->getContent(), $secret, $format);
         $payload = $request->toArray();
 
         return new RemoteEvent(
@@ -81,7 +87,7 @@ class RequestParser extends AbstractRequestParser
     /**
      * @return SignatureFormat The scheme of the entry that authenticated the request
      */
-    private function verifySignature(HeaderBag $headers, string $body, #[\SensitiveParameter] string $secret): SignatureFormat
+    private function verifySignature(HeaderBag $headers, string $body, #[\SensitiveParameter] string $secret, SignatureFormat $format): SignatureFormat
     {
         // the header may carry several whitespace-separated entries, one per secret during a
         // rotation; each expectation is computed once so that the number of entries a request
@@ -90,7 +96,7 @@ class RequestParser extends AbstractRequestParser
         $id = $headers->get($this->idHeaderName);
 
         // the Standard Webhooks entry comes first, so that a request carrying both is replay-bounded
-        if (SignatureFormat::Legacy !== $this->format && null !== $timestamp = $headers->get($this->timestampHeaderName)) {
+        if (SignatureFormat::Legacy !== $format && null !== $timestamp = $headers->get($this->timestampHeaderName)) {
             $expected = StandardWebhooksSignature::sign($id, $timestamp, $body, $secret);
 
             foreach ($candidates as $candidate) {
@@ -102,7 +108,7 @@ class RequestParser extends AbstractRequestParser
             }
         }
 
-        if (SignatureFormat::Standard !== $this->format && null !== $event = $headers->get($this->eventHeaderName)) {
+        if (SignatureFormat::Standard !== $format && null !== $event = $headers->get($this->eventHeaderName)) {
             $expected = $this->algo.'='.hash_hmac($this->algo, $event.$id.$body, $secret);
 
             foreach ($candidates as $candidate) {

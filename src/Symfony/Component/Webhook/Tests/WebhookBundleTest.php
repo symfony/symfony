@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Webhook\Tests;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
@@ -108,6 +110,35 @@ class WebhookBundleTest extends TestCase
         $this->assertSame('the-id', $headers['webhook-id']);
         $this->assertSame('{"foo":"bar"}', $options['body']);
         $this->assertSame('sha256='.hash_hmac('sha256', 'the-eventthe-id{"foo":"bar"}', 'the-secret'), $headers['webhook-signature']);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testSigningWithoutASignatureFormatIsDeprecated()
+    {
+        $kernel = new TestWebhookKernel('implicit_format', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+
+        $this->expectUserDeprecationMessage('Since symfony/webhook 8.3: Not setting the "webhook.signature_format" configuration option is deprecated, it will default to "standard" in version 9.0.');
+
+        $container->get('test.webhook.transport')->send(new Subscriber('https://example.com/hook', 'the-secret'), new RemoteEvent('the-event', 'the-id', ['foo' => 'bar']));
+
+        $this->assertContains('Webhook-Signature: sha256='.hash_hmac('sha256', 'the-eventthe-id{"foo":"bar"}', 'the-secret'), $container->get('test.mock_response')->getRequestOptions()['headers']);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testVerifyingWithoutASignatureFormatIsDeprecated()
+    {
+        $kernel = new TestWebhookKernel('implicit_format', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+        $request = $container->get('webhook.test.request_factory')->createRequest('/webhook/test', 'test', 'order.paid', ['order' => 42]);
+
+        $this->expectUserDeprecationMessage('Since symfony/webhook 8.3: Not setting the "webhook.signature_format" configuration option is deprecated, it will default to "standard" in version 9.0.');
+
+        $this->assertSame(202, $container->get('webhook.controller')->handle('test', $request)->getStatusCode());
     }
 
     public function testNothingIsRegisteredWhenDisabled()
@@ -210,7 +241,11 @@ class TestWebhookKernel extends AbstractKernel
 
     private function configureContainer(ContainerConfigurator $container): void
     {
-        if ('test_services' === $this->environment) {
+        if ('implicit_format' !== $this->environment) {
+            $container->extension('webhook', ['signature_format' => 'legacy']);
+        }
+
+        if (\in_array($this->environment, ['test_services', 'implicit_format'], true)) {
             $container->extension('webhook', [
                 'routing' => [
                     'test' => ['secret' => 'the-secret'],

@@ -35,7 +35,7 @@ class ConfigurationTest extends TestCase
             'timestamp_header_name' => 'Webhook-Timestamp',
             'signature_header_name' => 'Webhook-Signature',
             'signing_algorithm' => 'sha256',
-            'signature_format' => 'legacy',
+            'signature_format' => null,
             'timestamp_tolerance' => 300,
             'routing' => [],
         ], $this->process([]));

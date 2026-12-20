@@ -55,6 +55,7 @@ final class Transport
         Bridge\Jira\JiraTransportFactory::class,
         Bridge\JoliNotif\JoliNotifTransportFactory::class,
         Bridge\KazInfoTeh\KazInfoTehTransportFactory::class,
+        Bridge\Kudosity\KudosityTransportFactory::class,
         Bridge\LightSms\LightSmsTransportFactory::class,
         Bridge\LineBot\LineBotTransportFactory::class,
         Bridge\LineNotify\LineNotifyTransportFactory::class,

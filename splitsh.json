@@ -125,6 +125,7 @@
         "jira-notifier": "src/Symfony/Component/Notifier/Bridge/Jira",
         "joli-notif-notifier": "src/Symfony/Component/Notifier/Bridge/JoliNotif",
         "kaz-info-teh-notifier": "src/Symfony/Component/Notifier/Bridge/KazInfoTeh",
+        "kudosity-notifier": "src/Symfony/Component/Notifier/Bridge/Kudosity",
         "light-sms-notifier": "src/Symfony/Component/Notifier/Bridge/LightSms",
         "line-bot-notifier": "src/Symfony/Component/Notifier/Bridge/LineBot",
         "line-notify-notifier": "src/Symfony/Component/Notifier/Bridge/LineNotify",

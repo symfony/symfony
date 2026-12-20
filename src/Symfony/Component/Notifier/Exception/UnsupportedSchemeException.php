@@ -132,6 +132,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\KazInfoTeh\KazInfoTehTransportFactory::class,
             'package' => 'symfony/kaz-info-teh-notifier',
         ],
+        'kudosity' => [
+            'class' => Bridge\Kudosity\KudosityTransportFactory::class,
+            'package' => 'symfony/kudosity-notifier',
+        ],
         'lightsms' => [
             'class' => Bridge\LightSms\LightSmsTransportFactory::class,
             'package' => 'symfony/light-sms-notifier',

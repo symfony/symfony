@@ -1,0 +1,18 @@
+---------------------------------------------------------------------------
+
+by lyrixx at 2026-12-21T09:54:52Z
+
+About the comment in `apply()`, I would replace the last sentence with something like:
+
+```php
+// Transitions with the same name never share a "from" place (see
+// WorkflowValidator), so many of them can be enabled at the same time
+```
+
+Thanks
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-21T10:15:13Z
+
+done, updated the comment in `apply()` (and fixed the `blocker` typo). thanks!

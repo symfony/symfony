@@ -79,9 +79,11 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
 
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
+        $defaultCredentials = [];
+
         if ($this->configuredOptions) {
             // The options given to withOptions() are defaults too, but they take precedence over the ones of the scopes
-            $options = self::mergeDefaultOptions($options, $this->configuredOptions, true);
+            $options = self::mergeDefaultOptions($options, $this->configuredOptions, true, $defaultCredentials);
 
             // Headers given as empty must keep removing the ones of the scopes
             $options['headers'] += array_filter($options['normalized_headers'], static fn ($h) => !$h);
@@ -131,6 +133,14 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
                 }
                 break;
             }
+        }
+
+        if ($options['normalized_headers']['authorization'] ?? false) {
+            unset($defaultCredentials['auth_basic'], $defaultCredentials['auth_bearer']);
+        }
+
+        if ($defaultCredentials) {
+            self::checkDefaultCredentials($defaultCredentials, self::parseUrl($url), $this->configuredOptions['base_uri'] ?? (null !== $this->defaultRegexp ? $this->defaultOptionsByRegexp[$this->defaultRegexp]['base_uri'] ?? null : null));
         }
 
         return $this->client->request($method, $url, $options);

@@ -12,6 +12,8 @@
 namespace Symfony\Component\BrowserKit\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\History;
@@ -353,6 +355,8 @@ class HttpBrowserTest extends AbstractBrowserTest
         $browser->request('POST', '/', ['foo' => 'bar'], ['file1' => $this->getUploadedFile('file1')]);
     }
 
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
     #[DataProvider('provideDefaultCredentials')]
     public function testRedirectToAnotherOriginDropsTheDefaultCredentialsOfTheClient(array $defaultOptions, string $header)
     {
@@ -386,6 +390,8 @@ class HttpBrowserTest extends AbstractBrowserTest
         yield 'Cookie header' => [['headers' => ['Cookie' => 'foo=bar']], 'cookie'];
     }
 
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
     public function testRequestAfterAFailedRedirectGetsTheDefaultCredentialsOfTheClient()
     {
         $credentials = [];

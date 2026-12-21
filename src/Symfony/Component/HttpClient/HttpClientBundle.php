@@ -124,6 +124,17 @@ class HttpClientBundle extends AbstractBundle
                     ->end()
                 ->end()
                 ->arrayNode('default_options')
+                    ->validate()
+                        ->always(static function ($v) {
+                            foreach ($v['headers'] ?? [] as $name => $value) {
+                                if (\in_array(strtolower($name), ['authorization', 'cookie'], true)) {
+                                    trigger_deprecation('symfony/http-client', '8.3', 'Setting the "%s" header in "framework.http_client.default_options" is deprecated, as it is sent to every host. Define a scoped client with a "base_uri" or a "scope" option instead.', $name);
+                                }
+                            }
+
+                            return $v;
+                        })
+                    ->end()
                     ->children()
                         ->arrayNode('vars', 'var')
                             ->info('Associative array: the default vars used to expand the templated URI.')

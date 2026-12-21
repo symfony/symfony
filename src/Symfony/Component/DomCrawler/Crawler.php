@@ -997,7 +997,6 @@ class Crawler implements \Countable, \IteratorAggregate
                 $crawler->nodes = iterator_to_array($matches, false);
             } else {
                 $crawler->add($matches);
-                unset($matches);
             }
         }
 

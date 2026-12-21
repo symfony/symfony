@@ -25,8 +25,6 @@ use Symfony\Contracts\HttpClient\ChunkInterface;
  */
 trait FollowRedirectsTrait
 {
-    private array $noAuthOptions;
-
     /**
      * @param string                                                     $url                      An already prepared, absolute URL
      * @param string                                                     $host                     The host name found in $url
@@ -60,18 +58,6 @@ trait FollowRedirectsTrait
             $redirectHeaders['no_auth'] = array_filter($redirectHeaders['no_auth'], static fn ($h) => 0 !== stripos($h, 'Host:') && 0 !== stripos($h, 'Authorization:') && 0 !== stripos($h, 'Cookie:'));
         }
 
-        if (!isset($this->noAuthOptions)) {
-            $this->noAuthOptions = ['auth_basic' => null, 'auth_bearer' => null];
-
-            try {
-                $this->client->withOptions(['auth_ntlm' => null]);
-                $this->noAuthOptions['auth_ntlm'] = null;
-            } catch (\InvalidArgumentException) {
-                // The decorated client doesn't support NTLM
-            }
-        }
-
-        $noAuthOptions = $this->noAuthOptions;
         $defaultMaxRedirects = null;
 
         if ($useDecoratedMaxRedirects) {
@@ -81,7 +67,7 @@ trait FollowRedirectsTrait
             };
         }
 
-        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$redirectHeaders, $noAuthOptions, $onRedirect, $bodyOffset): \Generator {
+        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$redirectHeaders, $onRedirect, $bodyOffset): \Generator {
             if (null !== $chunk->getError() || $chunk->isTimeout() || !$chunk->isFirst()) {
                 yield $chunk;
 
@@ -134,11 +120,15 @@ trait FollowRedirectsTrait
             static $redirectCount = 0;
             $context->setInfo('redirect_count', ++$redirectCount);
 
-            // The decorated client must not add its default credentials either
-            $context->replaceRequest($method, $url, $sameOrigin ? $options : [
-                'headers' => $options['headers'] + ['Authorization' => [], 'Cookie' => []],
-                'extra' => ['skip_default_credentials' => true] + ($options['extra'] ?? []),
-            ] + $noAuthOptions + $options);
+            $redirectOptions = $options;
+
+            if (!$sameOrigin) {
+                // The decorated client must not add its default credentials either
+                unset($redirectOptions['auth_basic'], $redirectOptions['auth_bearer'], $redirectOptions['auth_ntlm'], $redirectOptions['normalized_headers']['authorization'], $redirectOptions['normalized_headers']['cookie']);
+                $redirectOptions['extra']['skip_default_credentials'] = true;
+            }
+
+            $context->replaceRequest($method, $url, $redirectOptions);
 
             if ($redirectCount >= $maxRedirects) {
                 $context->passthru();

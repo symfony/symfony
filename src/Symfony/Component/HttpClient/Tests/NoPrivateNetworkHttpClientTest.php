@@ -20,6 +20,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\CurlHttpClient;
+use Symfony\Component\HttpClient\DecoratorTrait;
 use Symfony\Component\HttpClient\DnsResolvingHttpClient;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -32,6 +33,8 @@ use Symfony\Component\HttpClient\TraceableHttpClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ResettableClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ShutdownAwareClient;
 use Symfony\Component\HttpClient\UriTemplateHttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 class NoPrivateNetworkHttpClientTest extends TestCase
@@ -463,6 +466,48 @@ class NoPrivateNetworkHttpClientTest extends TestCase
             ['https://104.26.14.7/other-origin', null, null, null],
             ['https://104.26.14.6/back', 'Authorization: Bearer foo', null, 'foo:bar'],
         ], $requests);
+    }
+
+    public function testRedirectToAnotherOriginOnlyFlagsTheOptionsOfTheDecoratedClient()
+    {
+        $client = new class(new MockHttpClient([new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']), new MockResponse('OK')])) implements HttpClientInterface {
+            use DecoratorTrait;
+
+            public array $requests = [];
+            public int $withOptionsCalls = 0;
+
+            public function request(string $method, string $url, array $options = []): ResponseInterface
+            {
+                $this->requests[] = $options;
+
+                return $this->client->request($method, $url, $options);
+            }
+
+            public function withOptions(array $options): static
+            {
+                ++$this->withOptionsCalls;
+
+                return $this;
+            }
+        };
+
+        (new NoPrivateNetworkHttpClient($client))->request('GET', 'https://104.26.14.6/', ['auth_bearer' => 'foo', 'auth_ntlm' => 'foo:bar', 'headers' => ['Cookie' => 'a=b']])->getContent();
+
+        $this->assertSame(0, $client->withOptionsCalls);
+        $this->assertCount(2, $client->requests);
+
+        $options = $client->requests[1];
+        $this->assertTrue($options['extra']['skip_default_credentials'] ?? false);
+        $this->assertArrayNotHasKey('auth_basic', $options);
+        $this->assertArrayNotHasKey('auth_bearer', $options);
+        $this->assertArrayNotHasKey('auth_ntlm', $options);
+        $this->assertArrayNotHasKey('authorization', $options['normalized_headers'] ?? []);
+        $this->assertArrayNotHasKey('cookie', $options['normalized_headers'] ?? []);
+
+        foreach ($options['headers'] as $name => $header) {
+            $this->assertIsInt($name);
+            $this->assertDoesNotMatchRegularExpression('/^(?:authorization|cookie):/i', $header);
+        }
     }
 
     public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()

@@ -95,6 +95,9 @@ class DotenvTest extends TestCase
             ['FOO=foo\\\\bar', ['FOO' => 'foo\\bar']],
             ["FOO='foo\\\\bar'", ['FOO' => 'foo\\\\bar']],
             ['FOO="foo\\\\bar"', ['FOO' => 'foo\\bar']],
+            ['FOO="foo\\\\nbar"', ['FOO' => 'foo\\nbar']],
+            ['FOO="foo\\\\rbar"', ['FOO' => 'foo\\rbar']],
+            ['FOO="foo\\\\\\nbar"', ['FOO' => "foo\\\nbar"]],
 
             // escaped backslash in front of variable
             ["BAR=bar\nFOO=foo\\\\\$BAR", ['BAR' => 'bar', 'FOO' => 'foo\\bar']],

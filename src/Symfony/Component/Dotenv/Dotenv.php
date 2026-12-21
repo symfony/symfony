@@ -445,7 +445,7 @@ final class Dotenv
                 }
                 ++$this->cursor;
                 $this->lineno += substr_count($value, "\n");
-                $value = str_replace(['\\"', '\r', '\n'], ['"', "\r", "\n"], $value);
+                $value = strtr($value, ['\\\\' => '\\\\', '\\"' => '"', '\r' => "\r", '\n' => "\n"]);
                 // Mark escaped $ (\$) as \x00 so it's treated as literal
                 $v .= $this->protectEscapedDollars($value);
             } else {

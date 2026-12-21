@@ -102,6 +102,33 @@ class MethodMarkingStoreTest extends TestCase
         $this->assertSame(TestEnum::Bar, $subject->getMarking());
     }
 
+    public function testSetMarkingWithOptionalBackedEnumParameter()
+    {
+        $subject = new class(TestEnum::Foo) {
+            public function __construct(private ?TestEnum $marking = null)
+            {
+            }
+
+            public function getMarking(): ?TestEnum
+            {
+                return $this->marking;
+            }
+
+            public function setMarking(TestEnum $marking = TestEnum::Foo, array $context = []): void
+            {
+                $this->marking = $marking;
+            }
+        };
+
+        $markingStore = new MethodMarkingStore(true);
+        $marking = $markingStore->getMarking($subject);
+        $marking->mark('bar');
+        $marking->unmark('foo');
+        $markingStore->setMarking($subject, $marking);
+
+        $this->assertSame(TestEnum::Bar, $subject->getMarking());
+    }
+
     public function testGetMarkingWithUninitializedProperty()
     {
         $subject = new SubjectWithType();

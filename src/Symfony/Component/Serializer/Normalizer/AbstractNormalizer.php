@@ -165,6 +165,8 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         self::IGNORED_ATTRIBUTES => [],
     ];
 
+    private static array $notDenormalizable = [];
+
     /**
      * Sets the {@link ClassMetadataFactoryInterface} to use.
      */
@@ -369,9 +371,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
      */
     protected function instantiateObject(array &$data, string $class, array &$context, \ReflectionClass $reflectionClass, array|bool $allowedAttributes, ?string $format = null): object
     {
-        static $notDenormalizable = [];
-
-        if ($notDenormalizable[$class] ??= self::hasNotDenormalizableAttribute($class)) {
+        if (self::$notDenormalizable[$class] ??= (bool) $reflectionClass->getAttributes(NotDenormalizable::class, \ReflectionAttribute::IS_INSTANCEOF)) {
             // data must not choose the resource the object points at, not even by populating an existing object
             throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
         }
@@ -713,16 +713,5 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         }
 
         return $this->classMetadataFactory->getMetadataFor($objectOrClass)->getAttributesMetadata()[$attribute] ?? null;
-    }
-
-    private static function hasNotDenormalizableAttribute(string $class): bool
-    {
-        foreach ([$class, ...class_parents($class), ...class_implements($class)] as $type) {
-            if ((new \ReflectionClass($type))->getAttributes(NotDenormalizable::class, \ReflectionAttribute::IS_INSTANCEOF)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

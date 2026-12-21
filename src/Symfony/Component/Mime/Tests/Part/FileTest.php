@@ -13,6 +13,7 @@ namespace Symfony\Component\Mime\Tests\Part;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Part\File;
+use Symfony\Component\Serializer\Attribute\NotDenormalizable;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
@@ -21,6 +22,10 @@ class FileTest extends TestCase
 {
     public function testSerializerDoesNotCreateFileFromData()
     {
+        if (!class_exists(NotDenormalizable::class)) {
+            $this->markTestSkipped('The NotDenormalizable attribute requires symfony/serializer 8.3.');
+        }
+
         $serializer = new Serializer([new ObjectNormalizer()]);
 
         $this->expectException(NotNormalizableValueException::class);

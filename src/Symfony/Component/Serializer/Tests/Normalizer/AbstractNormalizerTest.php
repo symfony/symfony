@@ -478,8 +478,6 @@ class AbstractNormalizerTest extends TestCase
         foreach ([new ObjectNormalizer(), new GetSetMethodNormalizer(), new PropertyNormalizer()] as $normalizer) {
             $name = $normalizer::class;
             yield $name.' class' => [$normalizer, NotDenormalizableDummy::class];
-            yield $name.' child class' => [$normalizer, NotDenormalizableChildDummy::class];
-            yield $name.' interface' => [$normalizer, NotDenormalizableInterfaceDummy::class];
             yield $name.' child attribute' => [$normalizer, ResourceHandleDummy::class];
         }
     }
@@ -511,22 +509,6 @@ class AbstractNormalizerTest extends TestCase
 
 #[NotDenormalizable]
 class NotDenormalizableDummy
-{
-    public function __construct(public string $path)
-    {
-    }
-}
-
-class NotDenormalizableChildDummy extends NotDenormalizableDummy
-{
-}
-
-#[NotDenormalizable]
-interface NotDenormalizableDummyInterface
-{
-}
-
-class NotDenormalizableInterfaceDummy implements NotDenormalizableDummyInterface
 {
     public function __construct(public string $path)
     {

@@ -238,12 +238,21 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
         $placeholders = implode(',', array_fill(0, \count($tagIds), '?'));
 
         try {
-            $stmt = $this->getConnection()->prepare("DELETE FROM $this->table WHERE $this->idCol IN (SELECT $this->idCol FROM $this->tagsTable WHERE $this->tagCol IN ($placeholders))");
+            $statements = [
+                "DELETE FROM $this->table WHERE $this->idCol IN (SELECT $this->idCol FROM $this->tagsTable WHERE $this->tagCol IN ($placeholders))",
+                // otherwise the tags would delete the items that are saved again under the same keys,
+                // except the ones saved meanwhile, as an item is written before its tags
+                "DELETE FROM $this->tagsTable WHERE $this->tagCol IN ($placeholders) AND NOT EXISTS (SELECT 1 FROM $this->table WHERE $this->table.$this->idCol = $this->tagsTable.$this->idCol)",
+            ];
 
-            foreach ($tagIds as $index => $value) {
-                $stmt->bindValue($index + 1, $value, \PDO::PARAM_STR);
+            foreach ($statements as $sql) {
+                $stmt = $this->getConnection()->prepare($sql);
+
+                foreach ($tagIds as $index => $value) {
+                    $stmt->bindValue($index + 1, $value, \PDO::PARAM_STR);
+                }
+                $this->executeInSavepoint($stmt->execute(...));
             }
-            $this->executeInSavepoint($stmt->execute(...));
         } catch (\PDOException $e) {
             if (!$this->isTableMissing($e)) {
                 throw $e;

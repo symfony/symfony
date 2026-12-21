@@ -12,6 +12,7 @@
 namespace Symfony\Component\Cache\Adapter;
 
 use Psr\SimpleCache\CacheInterface;
+use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Cache\ResettableInterface;
 use Symfony\Component\Cache\Traits\ProxyTrait;
@@ -38,6 +39,12 @@ class Psr16Adapter extends AbstractAdapter implements PruneableInterface, Resett
 
         $this->pool = $pool;
         $this->miss = new \stdClass();
+    }
+
+    public function withSubNamespace(string $namespace): static
+    {
+        // Keys can contain the separator, so sub-namespaces are prefixed with a dot and their length
+        return parent::withSubNamespace('.'.\strlen(CacheItem::validateKey($namespace)).'.'.$namespace);
     }
 
     protected function doFetch(array $ids): iterable
@@ -67,5 +74,18 @@ class Psr16Adapter extends AbstractAdapter implements PruneableInterface, Resett
     protected function doSave(array $values, int $lifetime): array|bool
     {
         return $this->pool->setMultiple($values, 0 === $lifetime ? null : $lifetime);
+    }
+
+    /**
+     * @internal
+     */
+    protected function getId(mixed $key, ?string $namespace = null): string
+    {
+        // Keys that start like a sub-namespace get one more dot
+        if (\is_string($key) && '.' === ($key[0] ?? null) && preg_match('/^\.[.\d]/', $key)) {
+            $key = '.'.$key;
+        }
+
+        return parent::getId($key, $namespace);
     }
 }

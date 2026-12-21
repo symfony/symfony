@@ -74,10 +74,6 @@ class DefinitionBuilder
      */
     public function addPlace(string $place): static
     {
-        if (!$this->places) {
-            $this->initialPlaces = $place;
-        }
-
         $this->places[$place] = $place;
 
         return $this;

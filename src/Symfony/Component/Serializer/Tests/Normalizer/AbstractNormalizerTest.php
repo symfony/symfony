@@ -478,7 +478,6 @@ class AbstractNormalizerTest extends TestCase
         foreach ([new ObjectNormalizer(), new GetSetMethodNormalizer(), new PropertyNormalizer()] as $normalizer) {
             $name = $normalizer::class;
             yield $name.' class' => [$normalizer, NotDenormalizableDummy::class];
-            yield $name.' child attribute' => [$normalizer, ResourceHandleDummy::class];
         }
     }
 
@@ -509,19 +508,6 @@ class AbstractNormalizerTest extends TestCase
 
 #[NotDenormalizable]
 class NotDenormalizableDummy
-{
-    public function __construct(public string $path)
-    {
-    }
-}
-
-#[\Attribute(\Attribute::TARGET_CLASS)]
-class ResourceHandle extends NotDenormalizable
-{
-}
-
-#[ResourceHandle]
-class ResourceHandleDummy
 {
     public function __construct(public string $path)
     {

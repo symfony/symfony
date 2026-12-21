@@ -20,6 +20,6 @@ namespace Symfony\Component\Serializer\Attribute;
  * @author Nicolas Grekas <p@tchwork.com>
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
-class NotDenormalizable
+final class NotDenormalizable
 {
 }

@@ -371,7 +371,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
      */
     protected function instantiateObject(array &$data, string $class, array &$context, \ReflectionClass $reflectionClass, array|bool $allowedAttributes, ?string $format = null): object
     {
-        if (self::$notDenormalizable[$class] ??= (bool) $reflectionClass->getAttributes(NotDenormalizable::class, \ReflectionAttribute::IS_INSTANCEOF)) {
+        if (self::$notDenormalizable[$class] ??= (bool) $reflectionClass->getAttributes(NotDenormalizable::class)) {
             // data must not choose the resource the object points at, not even by populating an existing object
             throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
         }

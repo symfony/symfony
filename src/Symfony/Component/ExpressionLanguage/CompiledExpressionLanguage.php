@@ -18,6 +18,8 @@ namespace Symfony\Component\ExpressionLanguage;
  */
 final class CompiledExpressionLanguage extends ExpressionLanguage
 {
+    private const RESERVED_VARIABLES = ['this', 'GLOBALS', '_GET', '_POST', '_SERVER', '_COOKIE', '_ENV', '_FILES', '_REQUEST', '_SESSION'];
+
     /**
      * @var array<string, array{callable(array<string, mixed>, array<string, array>=): mixed, array<string, int|null>, bool, bool}>
      */
@@ -157,14 +159,17 @@ final class CompiledExpressionLanguage extends ExpressionLanguage
                 $nodes = $parser->parse($lexer->tokenize($expression), [], Parser::IGNORE_UNKNOWN_VARIABLES);
                 $variables = $parser->getVariables();
                 uasort($variables, static fn (?int $a, ?int $b) => ($a ?? \PHP_INT_MAX) <=> ($b ?? \PHP_INT_MAX));
-                $thisVariable = null;
+                $renamedVariables = [];
 
-                if (\array_key_exists('this', $variables)) {
-                    $thisVariable = 'this_';
-                    while (\array_key_exists($thisVariable, $variables)) {
-                        $thisVariable .= '_';
+                foreach (self::RESERVED_VARIABLES as $reserved) {
+                    if (\array_key_exists($reserved, $variables)) {
+                        $safe = $reserved.'_';
+                        while (\array_key_exists($safe, $variables) || isset($renamedVariables[$safe])) {
+                            $safe .= '_';
+                        }
+                        self::renameVariable($nodes, $reserved, $safe);
+                        $renamedVariables[$safe] = $reserved;
                     }
-                    self::renameVariable($nodes, 'this', $thisVariable);
                 }
 
                 $source = $compiler->reset()->compile($nodes)->getSource();
@@ -179,8 +184,10 @@ final class CompiledExpressionLanguage extends ExpressionLanguage
                 }
             }
 
-            if (isset($phpVariables['this'])) {
-                continue;
+            foreach (self::RESERVED_VARIABLES as $reserved) {
+                if (isset($phpVariables[$reserved])) {
+                    continue 2;
+                }
             }
 
             $usesFunctions = isset($phpVariables[$functionsPlaceholder]);
@@ -205,7 +212,7 @@ final class CompiledExpressionLanguage extends ExpressionLanguage
             $method = 'e'.\count($methods);
             $code = '';
             foreach ($phpVariables as $name => $_) {
-                $code .= \sprintf("            \$%s = \$%s[%s] ?? null;\n", $name, $param, var_export($thisVariable === $name ? 'this' : $name, true));
+                $code .= \sprintf("            \$%s = \$%s[%s] ?? null;\n", $name, $param, var_export($renamedVariables[$name] ?? $name, true));
             }
 
             $methods[$method] = \sprintf("        public static function %s(%s): mixed\n        {\n%s            return %s;\n        }\n", $method, $params, $code ? $code."\n" : '', $source);

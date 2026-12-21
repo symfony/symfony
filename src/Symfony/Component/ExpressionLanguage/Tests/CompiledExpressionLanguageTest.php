@@ -61,6 +61,59 @@ class CompiledExpressionLanguageTest extends TestCase
         yield ['twice(arg("a")) ~ values ~ functions', ['a' => 2, 'values' => 'b', 'functions' => 'c'], '4bc'];
         yield ['decrement(a) * 2', ['a' => 5], 8];
         yield ['not decrement(a)', ['a' => 1], true];
+        yield ['GLOBALS + 1', ['GLOBALS' => 41], 42];
+        yield ['GLOBALS + GLOBALS_', ['GLOBALS' => 2, 'GLOBALS_' => 3], 5];
+    }
+
+    public function testEvaluateCompiledExpressionDoesNotOverwriteSuperglobals()
+    {
+        $expressions = ['_GET', '_POST', '_SERVER', '_COOKIE', '_ENV', '_FILES', '_REQUEST', '_SESSION'];
+        $file = $this->dumpCompiled($expressions);
+        $language = self::createLanguage($file);
+
+        $originals = [
+            '_GET' => $_GET,
+            '_POST' => $_POST,
+            '_SERVER' => $_SERVER,
+            '_COOKIE' => $_COOKIE,
+            '_ENV' => $_ENV,
+            '_FILES' => $_FILES,
+            '_REQUEST' => $_REQUEST,
+        ];
+        $hadSession = isset($_SESSION);
+        $originalSession = $hadSession ? $_SESSION : null;
+
+        try {
+            foreach ($expressions as $name) {
+                $value = ['compiled_probe' => $name];
+                $this->assertSame($value, $language->evaluate($name, [$name => $value]));
+            }
+
+            $this->assertSame($originals['_GET'], $_GET);
+            $this->assertSame($originals['_POST'], $_POST);
+            $this->assertSame($originals['_SERVER'], $_SERVER);
+            $this->assertSame($originals['_COOKIE'], $_COOKIE);
+            $this->assertSame($originals['_ENV'], $_ENV);
+            $this->assertSame($originals['_FILES'], $_FILES);
+            $this->assertSame($originals['_REQUEST'], $_REQUEST);
+            $this->assertSame($hadSession, isset($_SESSION));
+            if ($hadSession) {
+                $this->assertSame($originalSession, $_SESSION);
+            }
+        } finally {
+            $_GET = $originals['_GET'];
+            $_POST = $originals['_POST'];
+            $_SERVER = $originals['_SERVER'];
+            $_COOKIE = $originals['_COOKIE'];
+            $_ENV = $originals['_ENV'];
+            $_FILES = $originals['_FILES'];
+            $_REQUEST = $originals['_REQUEST'];
+            if ($hadSession) {
+                $_SESSION = $originalSession;
+            } else {
+                unset($_SESSION);
+            }
+        }
     }
 
     public function testEvaluateCompiledExpressionFailsLikeTheEvaluatedOne()
@@ -227,16 +280,18 @@ class CompiledExpressionLanguageTest extends TestCase
 
     public function testDumpCompiledSkipsExpressionsThatCannotBeCompiled()
     {
-        $file = $this->dumpCompiled(['twice(', 'evaluated()', 'self()', 'twice(1)']);
+        $file = $this->dumpCompiled(['twice(', 'evaluated()', 'self()', 'server()', 'twice(1)']);
         $code = file_get_contents($file);
 
         $this->assertStringContainsString("'evaluated()'", $code);
         $this->assertStringNotContainsString("'self()'", $code);
+        $this->assertStringNotContainsString("'server()'", $code);
         $this->assertStringContainsString("'twice(1)'", $code);
 
         $expressionLanguage = self::createLanguage($file);
         $this->assertSame('evaluated', $expressionLanguage->evaluate('evaluated()'));
         $this->assertSame('evaluated', $expressionLanguage->evaluate('self()'));
+        $this->assertSame('evaluated', $expressionLanguage->evaluate('server()'));
         $this->assertSame(2, $expressionLanguage->evaluate('twice(1)'));
 
         $this->expectException(SyntaxError::class);
@@ -321,6 +376,7 @@ class CompiledExpressionLanguageTest extends TestCase
         $expressionLanguage->addFunction(new ExpressionFunction('decrement', static fn ($value) => \sprintf('%s - 1', $value), static fn () => throw new \LogicException('The expression was not compiled.')));
         $expressionLanguage->addFunction(new ExpressionFunction('evaluated', static fn () => throw new \LogicException('Cannot be compiled.'), static fn () => 'evaluated'));
         $expressionLanguage->addFunction(new ExpressionFunction('self', static fn () => '$this', static fn () => 'evaluated'));
+        $expressionLanguage->addFunction(new ExpressionFunction('server', static fn () => '$_SERVER', static fn () => 'evaluated'));
         $expressionLanguage->addFunction(new ExpressionFunction('arg', static fn () => throw new \LogicException('Cannot be compiled.'), static fn (array $values, string $name) => $values[$name]));
         $expressionLanguage->addFunction(ExpressionFunction::fromPhp('strtolower', 'lower'));
 

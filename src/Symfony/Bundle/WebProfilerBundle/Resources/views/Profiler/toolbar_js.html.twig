@@ -752,12 +752,16 @@
                 var triesCounter = document.querySelector('.sf-toolbar [id^="sfLoadCounter-"]:empty');
 
                 if (triesCounter) {
-                    Sfjs.loadToolbar(triesCounter.id.replace(/^sfLoadCounter-/, ''));
+                    var token = triesCounter.id.replace(/^sfLoadCounter-/, '');
+                    Sfjs.loadToolbar(token);
+                    Sfjs.showToolbar(token);
                 }
             });
         }
 
         Sfjs.loadToolbar('{{ token }}');
+        /* Apply the stored opened/closed state before the toolbar is painted, not after it has loaded */
+        Sfjs.showToolbar('{{ token }}');
     /*]]>*/</script>
 </div>
 <!-- END of Symfony Web Debug Toolbar -->

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Validator\Tests\Mapping;
 
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Cascade;
@@ -250,6 +251,27 @@ class ClassMetadataTest extends TestCase
         $metadata = unserialize(serialize($this->metadata));
 
         $this->assertEquals($this->metadata, $metadata);
+    }
+
+    #[RequiresPhpExtension('igbinary')]
+    public function testIgbinarySerialize()
+    {
+        $this->metadata->addConstraint(new ConstraintA('A'));
+        $this->metadata->addPropertyConstraint('firstName', new ConstraintA());
+        $this->metadata->addGetterConstraint('lastName', new ConstraintB());
+
+        $metadata = igbinary_unserialize(igbinary_serialize($this->metadata));
+
+        $this->assertEquals($this->metadata, $metadata);
+        $this->assertSame(self::CLASSNAME, $metadata->getClassName());
+    }
+
+    public function testUnserializeBareKeysOfPreviousReleases()
+    {
+        $class = ClassMetadata::class;
+        $metadata = unserialize(\sprintf('O:%d:"%s":2:{%s%s%s%s}', \strlen($class), $class, serialize('name'), serialize(self::CLASSNAME), serialize('defaultGroup'), serialize('Entity')));
+
+        $this->assertEquals(new ClassMetadata(self::CLASSNAME), $metadata);
     }
 
     public function testGroupSequencesWorkIfContainingDefaultGroup()

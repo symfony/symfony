@@ -62,10 +62,12 @@ abstract class MemberMetadata extends GenericMetadata implements PropertyMetadat
     public function __serialize(): array
     {
         if (self::class === (new \ReflectionMethod($this, '__sleep'))->class || self::class !== (new \ReflectionMethod($this, '__serialize'))->class) {
+            $p = "\0".self::class."\0";
+
             return parent::__serialize() + [
-                'class' => $this->class,
-                'name' => $this->name,
-                'property' => $this->property,
+                $p.'class' => $this->class,
+                $p.'name' => $this->name,
+                $p.'property' => $this->property,
             ];
         }
 

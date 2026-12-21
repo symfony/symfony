@@ -87,18 +87,20 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
     public function __serialize(): array
     {
         if (self::class === (new \ReflectionMethod($this, '__sleep'))->class || self::class !== (new \ReflectionMethod($this, '__serialize'))->class) {
+            $p = "\0".self::class."\0";
+
             return array_filter([
-                'cascadingStrategy' => CascadingStrategy::NONE !== $this->cascadingStrategy ? $this->cascadingStrategy : null,
-                'traversalStrategy' => TraversalStrategy::IMPLICIT !== $this->traversalStrategy ? $this->traversalStrategy : null,
+                $p.'cascadingStrategy' => CascadingStrategy::NONE !== $this->cascadingStrategy ? $this->cascadingStrategy : null,
+                $p.'traversalStrategy' => TraversalStrategy::IMPLICIT !== $this->traversalStrategy ? $this->traversalStrategy : null,
             ] + parent::__serialize() + [
-                'getters' => $this->getters,
-                'groupSequence' => $this->groupSequence,
-                'groupSequenceProvider' => $this->groupSequenceProvider,
-                'groupProvider' => $this->groupProvider,
-                'members' => $this->members,
-                'name' => $this->name,
-                'properties' => $this->properties,
-                'defaultGroup' => $this->defaultGroup,
+                $p.'getters' => $this->getters,
+                $p.'groupSequence' => $this->groupSequence,
+                $p.'groupSequenceProvider' => $this->groupSequenceProvider,
+                $p.'groupProvider' => $this->groupProvider,
+                $p.'members' => $this->members,
+                $p.'name' => $this->name,
+                $p.'properties' => $this->properties,
+                $p.'defaultGroup' => $this->defaultGroup,
             ]);
         }
 

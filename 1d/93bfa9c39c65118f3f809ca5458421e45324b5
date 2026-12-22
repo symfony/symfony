@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:54Z
+
+I removed the 1 MiB threshold. Reassigning the buffer saves memory at every size, and I couldn't measure any slowdown at 64 KiB. Peak memory of `Email::toString()` goes from 4.1x to 2.8x the attachment size, for 64 KiB as for 16 MiB.

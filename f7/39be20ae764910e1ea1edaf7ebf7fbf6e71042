@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:54:54Z
+
+I pushed a small change. The check now passes only the year and the week to the transformer. Initial data with other keys, like `['year' => 2020, 'week' => 5, 'label' => 'sprint']`, made every submission fail with "Expected only keys...". That worked before.

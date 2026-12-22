@@ -650,6 +650,10 @@
                 <source>This value is not valid YAML.</source>
                 <target state="needs-review-translation">Bu değer geçerli bir YAML değildir.</target>
             </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">Video akışı bir küçük resimdir, video değildir.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

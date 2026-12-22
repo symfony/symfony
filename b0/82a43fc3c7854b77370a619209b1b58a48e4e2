@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-18T08:02:21Z
+
+I pushed a fixture that checks that ciphertexts written by 8.2 on a derived key still decrypt with `derived=1`. UPGRADE now also says that keys created by Vault on their first `encrypt` call are derived, and what apps get without the option.
+
+On Vault 1.10 and older, `associated_data` is ignored without a warning, so the AAD isn't bound to the ciphertext. That version is EOL since 2023, but what about saying it plainly in the README?

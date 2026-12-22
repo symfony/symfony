@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by stof at 2026-12-07T11:51:57Z
+
+Note that 8.2 has added a TraceableTransport, but has not added a profiler data collector on top of it.
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-10T10:51:36Z
+
+@stof thanks for the pointer. I kept this PR to inbound deliveries; with the panel named `inbound_webhook`, an `outbound_webhook` collector on top of `TraceableTransport` can come next to it in a follow-up PR. Both of your inline points are addressed: the panel is renamed, and the `require` section of the component is unchanged now.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T15:29:07Z
+
+Thanks @OskarStark. I pushed a one-line fix. A delivery without remote events, like a Twilio "sent" callback, still showed the "Consumer results" hint. That hint is about the worker and the Exception panel, so it now shows only when a delivery has remote events.

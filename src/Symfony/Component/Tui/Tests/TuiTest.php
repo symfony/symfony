@@ -22,6 +22,7 @@ use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
+use Symfony\Component\Tui\Style\Direction;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\ScreenBuffer;
@@ -111,6 +112,74 @@ class TuiTest extends TestCase
         $this->assertStringNotContainsString('Two', $output);
 
         $tui->stop();
+    }
+
+    #[DataProvider('provideDirections')]
+    public function testDescendantsChangedWhileDetachedAreRenderedOnceAttachedAgain(Direction $direction)
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($parent = new ContainerWidget()->setStyle(new Style(direction: $direction)));
+        $parent->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add($text = new TextWidget('Before'));
+
+        $tui->start();
+        $tui->processRender();
+        $this->assertStringContainsString('Before', $terminal->getOutput());
+
+        $parent->remove($outer);
+        $text->setText('After');
+        $terminal->clearOutput();
+        $parent->add($outer);
+        $tui->requestRender(true);
+        $tui->processRender();
+
+        $this->assertStringContainsString('After', $terminal->getOutput());
+        $this->assertStringNotContainsString('Before', $terminal->getOutput());
+    }
+
+    #[DataProvider('provideDirections')]
+    public function testUnchangedWidgetsAreNotRenderedAgainOnceAttachedAgain(Direction $direction)
+    {
+        $widget = new class extends AbstractWidget {
+            public int $renders = 0;
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+
+                return ['Unchanged'];
+            }
+        };
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($parent = new ContainerWidget()->setStyle(new Style(direction: $direction)));
+        $parent->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add($widget);
+
+        $tui->start();
+        $tui->processRender();
+        $renders = $widget->renders;
+
+        $parent->remove($outer);
+        $terminal->clearOutput();
+        $parent->add($outer);
+        $tui->requestRender(true);
+        $tui->processRender();
+
+        $this->assertStringContainsString('Unchanged', $terminal->getOutput());
+        $this->assertSame($renders, $widget->renders);
+    }
+
+    /**
+     * @return iterable<string, array{Direction}>
+     */
+    public static function provideDirections(): iterable
+    {
+        yield 'vertical' => [Direction::Vertical];
+        yield 'horizontal' => [Direction::Horizontal];
     }
 
     public function testFocus()

@@ -586,7 +586,7 @@ final class Dotenv
         }, $value);
     }
 
-    private function resolveVariables(string $value, array $loadedVars): string
+    private function resolveVariables(string $value, array $loadedVars, array $rawVars = []): string
     {
         if (!str_contains($value, '$')) {
             return $value;
@@ -608,7 +608,7 @@ final class Dotenv
             )?
         /x';
 
-        return preg_replace_callback($regex, function ($matches) use ($loadedVars) {
+        return preg_replace_callback($regex, function ($matches) use ($loadedVars, $rawVars) {
             // odd number of backslashes means the $ character is escaped
             if (1 === \strlen($matches['backslashes']) % 2) {
                 return substr($matches[0], 1);
@@ -637,7 +637,7 @@ final class Dotenv
                 $isExternal = true;
             }
 
-            if ('' !== $value && !isset($loadedVars[$name])) {
+            if ('' !== $value && ($isExternal ? !isset($rawVars[$name]) : !isset($loadedVars[$name]))) {
                 if ($isExternal) {
                     // unlike values parsed from a .env file, external ones are not escaped yet
                     $value = str_replace('\\', '\\\\', $value);
@@ -798,7 +798,7 @@ final class Dotenv
         $this->end = 0;
 
         $resolved = $this->resolveCommands($value, $loadedVars);
-        $resolved = $this->resolveVariables($resolved, $loadedVars);
+        $resolved = $this->resolveVariables($resolved, $loadedVars, $this->loadedRawVars);
         $resolved = str_replace(["\x00", '\\\\'], ['$', '\\'], $resolved);
 
         if (null !== $envBackup) {
@@ -869,7 +869,7 @@ final class Dotenv
                     }
 
                     $resolvedValue = $this->resolveCommands($value, $loadedVars);
-                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars);
+                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars, $rawVars);
 
                     if (isset($selfReferencingVars[$name])) {
                         if (null !== $envBackup) {

@@ -1355,6 +1355,44 @@ class ProcessTest extends TestCase
     }
 
     #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    public function testInterruptedPollWithHighFileDescriptors()
+    {
+        if (!class_exists(\Io\Poll\Context::class, false)) {
+            $this->markTestSkipped('Native polling requires PHP 8.6 or later.');
+        }
+
+        $files = [];
+        for ($i = 0; $i < 1100; ++$i) {
+            if (false === $file = @fopen('/dev/null', 'r')) {
+                unset($files);
+                $this->markTestSkipped('The open file limit is too low to allocate high file descriptors.');
+            }
+            $files[] = $file;
+        }
+        array_splice($files, 1024);
+
+        $process = $this->getProcessForCode(\sprintf('usleep(100000); posix_kill(%d, SIGUSR1); usleep(50000); @fwrite(STDOUT, "after");', getmypid()));
+        $previousSignalHandler = pcntl_signal_get_handler(\SIGUSR1);
+        $previousAsync = pcntl_async_signals(true);
+        $signaled = false;
+        pcntl_signal(\SIGUSR1, static function () use (&$signaled) {
+            $signaled = true;
+        });
+        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+
+        try {
+            $this->assertSame(0, $process->run());
+            $this->assertTrue($signaled);
+            $this->assertSame('after', $process->getOutput());
+        } finally {
+            restore_error_handler();
+            pcntl_async_signals($previousAsync);
+            pcntl_signal(\SIGUSR1, $previousSignalHandler);
+        }
+    }
+
+    #[RequiresPhpExtension('pcntl')]
     public function testExitCodeIsAvailableAfterSignal()
     {
         $process = $this->getProcess('sleep 4');

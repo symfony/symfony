@@ -332,7 +332,7 @@
             </trans-unit>
             <trans-unit id="86">
                 <source>This value should be valid JSON.</source>
-                <target>Bu değer için geçerli olmalıdır JSON.</target>
+                <target>Bu değer geçerli bir JSON olmalıdır.</target>
             </trans-unit>
             <trans-unit id="87">
                 <source>This collection should contain only unique elements.</source>
@@ -440,7 +440,7 @@
             </trans-unit>
             <trans-unit id="113">
                 <source>This URL is missing a top-level domain.</source>
-                <target>Bu URL bir üst seviye alan adı eksik.</target>
+                <target>Bu URL'de üst düzey alan adı eksik.</target>
             </trans-unit>
             <trans-unit id="114">
                 <source>This value is too short. It should contain at least one word.|This value is too short. It should contain at least {{ min }} words.</source>
@@ -452,7 +452,7 @@
             </trans-unit>
             <trans-unit id="116">
                 <source>This value does not represent a valid week in the ISO 8601 format.</source>
-                <target>Bu değer ISO 8601 formatında geçerli bir haftayı temsil etmezdir.</target>
+                <target>Bu değer ISO 8601 biçiminde geçerli bir haftayı temsil etmiyor.</target>
             </trans-unit>
             <trans-unit id="117">
                 <source>This value is not a valid week.</source>
@@ -648,7 +648,11 @@
             </trans-unit>
             <trans-unit id="166">
                 <source>This value is not valid YAML.</source>
-                <target state="needs-review-translation">Bu değer geçerli bir YAML değildir.</target>
+                <target>Bu değer geçerli bir YAML değildir.</target>
+            </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">Video akışı bir küçük resimdir, video değildir.</target>
             </trans-unit>
         </body>
     </file>

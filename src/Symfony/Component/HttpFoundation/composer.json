@@ -23,7 +23,7 @@
     },
     "require-dev": {
         "doctrine/dbal": "^4.3",
-        "predis/predis": "^1.1|^2.0",
+        "predis/predis": "^1.1|^2.0|^3.0",
         "symfony/cache": "^7.4|^8.0",
         "symfony/clock": "^7.4|^8.0",
         "symfony/dependency-injection": "^7.4|^8.0",

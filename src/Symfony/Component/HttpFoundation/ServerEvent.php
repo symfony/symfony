@@ -116,16 +116,16 @@ class ServerEvent implements \IteratorAggregate
     public function getIterator(): \Traversable
     {
         $head = '';
-        if ($this->comment) {
+        if ('' !== ($this->comment ?? '')) {
             $head .= self::field(': ', $this->comment);
         }
-        if ($this->id) {
+        if ('' !== ($this->id ?? '')) {
             $head .= \sprintf('id: %s', self::singleLine($this->id))."\n";
         }
         if ($this->retry > 0) {
             $head .= \sprintf('retry: %s', $this->retry)."\n";
         }
-        if ($this->type) {
+        if ('' !== ($this->type ?? '')) {
             $head .= \sprintf('event: %s', self::singleLine($this->type))."\n";
         }
         yield $head;

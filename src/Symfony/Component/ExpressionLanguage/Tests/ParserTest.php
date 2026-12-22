@@ -309,6 +309,22 @@ class ParserTest extends TestCase
                 'foo?.[]',
                 ['foo'],
             ],
+            [
+                'foo. not in [0]',
+                ['foo'],
+            ],
+            [
+                'foo?. not in [0]',
+                ['foo'],
+            ],
+            [
+                'foo. starts with()',
+                ['foo'],
+            ],
+            [
+                'foo. ends with()',
+                ['foo'],
+            ],
         ];
     }
 

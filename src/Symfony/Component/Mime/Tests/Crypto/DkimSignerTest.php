@@ -191,6 +191,18 @@ class DkimSignerTest extends TestCase
         yield 'Reply-To' => ["Reply-To: attacker@example.com\r\n"];
     }
 
+    public function testSignHeaderWithASingleTab()
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->subject("New\tcomment")
+            ->text('Some body');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $this->assertTrue(self::isSignatureValid($signer->sign($message)->toString()));
+    }
+
     public function testSignHeadersOfAMultipartBody()
     {
         $message = (new Email())
@@ -302,6 +314,20 @@ class DkimSignerTest extends TestCase
         ];
         yield 'relaxed_basic_with_length' => [
             DkimSigner::CANON_RELAXED, 'Some b', "Some body\r\n", 6,
+        ];
+
+        yield 'simple_without_ending_CLRF_with_length' => [
+            DkimSigner::CANON_SIMPLE, 'Some b', 'Some body', 6,
+        ];
+        yield 'relaxed_without_ending_CLRF_with_length' => [
+            DkimSigner::CANON_RELAXED, 'Some b', 'Some body', 6,
+        ];
+
+        yield 'simple_length_in_the_ending_CLRF' => [
+            DkimSigner::CANON_SIMPLE, "Some body\r", 'Some body', 10,
+        ];
+        yield 'relaxed_length_in_the_ending_CLRF' => [
+            DkimSigner::CANON_RELAXED, "Some body\r", 'Some body', 10,
         ];
     }
 

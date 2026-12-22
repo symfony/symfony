@@ -22,6 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\HttpClientKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Mime\Part\AbstractPart;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -215,5 +216,32 @@ class HttpClientKernelTest extends TestCase
         }
 
         return $output;
+    }
+
+    public function testHandleForwardsABodyMadeOfZero()
+    {
+        if (!class_exists(AbstractPart::class)) {
+            $this->markTestSkipped('The Mime component is required.');
+        }
+
+        $response = $this->createMock(ResponseInterface::class);
+        $response->expects($this->once())->method('getStatusCode')->willReturn(200);
+
+        $body = null;
+        $client = $this->createMock(HttpClientInterface::class);
+        $client
+            ->expects($this->once())
+            ->method('request')
+            ->willReturnCallback(static function (string $method, string $uri, array $options) use (&$body, $response) {
+                $body = implode('', iterator_to_array($options['body'], false));
+
+                return $response;
+            });
+
+        $request = Request::create('http://localhost/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '0');
+
+        (new HttpClientKernel($client))->handle($request);
+
+        $this->assertSame('0', $body);
     }
 }

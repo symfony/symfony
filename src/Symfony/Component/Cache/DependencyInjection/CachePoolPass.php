@@ -21,14 +21,17 @@ use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Cache\Adapter\ParameterNormalizer;
 use Symfony\Component\Cache\Adapter\PhpFilesAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
+use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 use Symfony\Component\Cache\Messenger\EarlyExpirationDispatcher;
 use Symfony\Component\Cache\PruneableInterface;
+use Symfony\Component\DependencyInjection\Alias;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 /**
  * @author Nicolas Grekas <p@tchwork.com>
@@ -56,6 +59,7 @@ class CachePoolPass implements CompilerPassInterface
         $needsMessageHandler = false;
         $allPools = [];
         $clearers = [];
+        $tagAwarePools = [];
         $attributes = [
             'provider',
             'name',
@@ -238,7 +242,13 @@ class CachePoolPass implements CompilerPassInterface
             $pool->setTags($poolTags);
 
             $allPools[$name] = new Reference($id, $container::IGNORE_ON_UNINITIALIZED_REFERENCE);
+
+            if (is_subclass_of($class, TagAwareAdapterInterface::class) && is_subclass_of($class, TagAwareCacheInterface::class)) {
+                $tagAwarePools[$id] = true;
+            }
         }
+
+        $this->unwrapTagAwarePools($container, $tagAwarePools);
 
         if (!$needsMessageHandler) {
             $container->removeDefinition('cache.early_expiration_handler');
@@ -321,5 +331,37 @@ class CachePoolPass implements CompilerPassInterface
         }
 
         return null;
+    }
+
+    /**
+     * Pools that support tags natively must not be wrapped in a TagAwareAdapter: they'd read the tag versions it generates as tags.
+     *
+     * @param array<string, true> $tagAwarePools
+     */
+    private function unwrapTagAwarePools(ContainerBuilder $container, array $tagAwarePools): void
+    {
+        foreach ($container->findTaggedServiceIds('cache.taggable') as $id => $tags) {
+            $wrapper = $container->getDefinition($id);
+            $pool = $wrapper->getArguments()[0] ?? null;
+
+            if (TagAwareAdapter::class !== $wrapper->getClass() || !$pool instanceof Reference) {
+                continue;
+            }
+
+            $poolId = (string) $pool;
+            while ($container->hasAlias($poolId)) {
+                $poolId = (string) $container->getAlias($poolId);
+            }
+
+            if ($poolId === $id || !isset($tagAwarePools[$poolId])) {
+                continue;
+            }
+
+            $poolDefinition = $container->getDefinition($poolId);
+            if (!$poolDefinition->hasTag('cache.taggable')) {
+                $poolDefinition->addTag('cache.taggable', $tags[0]);
+            }
+            $container->setAlias($id, new Alias($poolId, $wrapper->isPublic()));
+        }
     }
 }

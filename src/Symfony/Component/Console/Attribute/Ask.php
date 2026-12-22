@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Console\Attribute;
 
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\DateTimeValueResolver;
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\UidValueResolver;
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
@@ -21,6 +23,7 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
 use Symfony\Component\Console\Question\FileQuestion;
 use Symfony\Component\Console\Question\Question;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Uid\AbstractUid;
 use Symfony\Component\Validator\Constraint;
 
 #[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]
@@ -129,16 +132,34 @@ class Ask implements InteractiveAttributeInterface
             $question->setTrimmable($self->trimmable);
             $question->setTimeout($self->timeout);
 
+            $resolver = match (true) {
+                !$reflection->isProperty() => null,
+                is_subclass_of($typeName, AbstractUid::class) => new UidValueResolver(),
+                is_a($typeName, \DateTimeInterface::class, true) => new DateTimeValueResolver(),
+                default => null,
+            };
+            $resolve = static function (mixed $value) use ($resolver, $input, $name, $reflection): mixed {
+                if (null === $value || !$resolver) {
+                    return $value;
+                }
+
+                // resolve from a copy so that a rejected answer is not left in the input
+                $input = clone $input;
+                $input->setArgument($name, $value);
+
+                return [...$resolver->resolve($reflection->getName(), $input, $reflection)][0];
+            };
+
             $validator = $self->validator;
 
             if (!$validator && $reflection->isProperty() && 'array' !== $typeName) {
-                $validator = function (mixed $value) use ($reflection, $name, $typeName): mixed {
+                $validator = function (mixed $value) use ($reflection, $name, $typeName, $resolve): mixed {
                     if ('int' === $typeName && \is_string($value) && null === Argument::toInt($value)) {
                         throw InvalidArgumentException::fromInvalidType($name, $value, 'int');
                     }
 
                     try {
-                        return $this->{$reflection->getName()} = $value;
+                        return $this->{$reflection->getName()} = $resolve($value);
                     } catch (\TypeError $e) {
                         throw match (true) {
                             null === $value => new InvalidArgumentException(\sprintf('The "%s" argument requires a value.', $name)),
@@ -187,7 +208,7 @@ class Ask implements InteractiveAttributeInterface
             }
 
             if ($reflection->isProperty()) {
-                $this->{$reflection->getName()} ??= $value;
+                $this->{$reflection->getName()} ??= $resolve($value);
             } else {
                 $input->setArgument($name, $value);
             }

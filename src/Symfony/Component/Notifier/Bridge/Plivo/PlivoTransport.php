@@ -68,7 +68,7 @@ final class PlivoTransport extends AbstractTransport
         $endpoint = \sprintf('%s://%s/v1/Account/%s/Message/', $this->getHttpScheme(), $this->getEndpoint(), $this->authId);
         $response = $this->client->request('POST', $endpoint, [
             'auth_basic' => [$this->authId, $this->authToken],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

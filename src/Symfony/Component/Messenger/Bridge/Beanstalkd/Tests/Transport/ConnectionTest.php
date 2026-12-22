@@ -1071,13 +1071,16 @@ final class ConnectionTest extends TestCase
         }
     }
 
-    public function testSendWithRoundedDelay()
+    #[TestWith([0, 0])]
+    #[TestWith([1, 1])]
+    #[TestWith([920, 1])]
+    #[TestWith([1000, 1])]
+    #[TestWith([1001, 2])]
+    public function testSendRoundsDelayUpToTheNextSecond(int $delay, int $expectedDelay)
     {
         $tube = 'xyz';
         $body = 'foo';
         $headers = ['test' => 'bar'];
-        $delay = 920;
-        $expectedDelay = 0;
 
         $client = $this->createMock(PheanstalkInterface::class);
         $client->expects($this->once())->method('useTube')->with(new TubeName($tube));

@@ -177,7 +177,7 @@ class Workflow implements WorkflowInterface
     {
         $transitions = $this->definition->getTransitions();
         $marking = $this->getMarking($subject);
-        $transitionBlockerList = null;
+        $bestTransitionBlockerList = null;
 
         foreach ($transitions as $transition) {
             if ($transition->getName() !== $transitionName) {
@@ -190,20 +190,22 @@ class Workflow implements WorkflowInterface
                 return $transitionBlockerList;
             }
 
-            // We prefer to return transitions blocker by something else than
-            // marking. Because it means the marking was OK. Transitions are
-            // deterministic: it's not possible to have many transitions enabled
-            // at the same time that match the same marking with the same name
+            if (!$bestTransitionBlockerList) {
+                $bestTransitionBlockerList = $transitionBlockerList;
+                continue;
+            }
+
+            // Prefer transitions blocked by something other than marking, matching apply()
             if (!$transitionBlockerList->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
-                return $transitionBlockerList;
+                $bestTransitionBlockerList = $transitionBlockerList;
             }
         }
 
-        if (!$transitionBlockerList) {
+        if (!$bestTransitionBlockerList) {
             throw new UndefinedTransitionException($subject, $transitionName, $this);
         }
 
-        return $transitionBlockerList;
+        return $bestTransitionBlockerList;
     }
 
     public function apply(object $subject, string $transitionName, array $context = []): Marking
@@ -233,10 +235,10 @@ class Workflow implements WorkflowInterface
                 continue;
             }
 
-            // We prefer to return transitions blocker by something else than
-            // marking. Because it means the marking was OK. Transitions are
-            // deterministic: it's not possible to have many transitions enabled
-            // at the same time that match the same marking with the same name
+            // We prefer to return transitions blocked by something else than
+            // marking. Because it means the marking was OK. Transitions with
+            // the same name never share a "from" place (see
+            // WorkflowValidator), so many of them can be enabled at the same time.
             if (!$tmpTransitionBlockerList->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
                 $bestTransitionBlockerList = $tmpTransitionBlockerList;
             }

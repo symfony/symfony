@@ -114,4 +114,20 @@ final class PlivoTransportTest extends TransportTestCase
         yield ['+11234567891234'];
         yield ['+112345678912345'];
     }
+
+    public function testSendKeepsFalseOptionValues()
+    {
+        $requestBody = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestBody): ResponseInterface {
+            $requestBody = json_decode($options['body'], true);
+
+            return new MockResponse(json_encode(['message_uuid' => ['uuid']]), ['http_code' => 202]);
+        });
+
+        $options = (new PlivoOptions())->log(false);
+
+        self::createTransport($client)->send(new SmsMessage('+33611223344', 'Hello!', 'from', $options));
+
+        $this->assertFalse($requestBody['log']);
+    }
 }

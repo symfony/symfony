@@ -82,6 +82,36 @@ class CssAssetUrlCompilerTest extends TestCase
             'expectedDependencies' => ['images/foo.png'],
         ];
 
+        yield 'fragment_is_kept' => [
+            'input' => 'body { background: url(images/foo.png#sprite); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png#sprite"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'query_and_fragment_are_kept' => [
+            'input' => 'body { background: url(\'images/foo.png?v=2#sprite\'); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png?v=2#sprite"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'whitespace_after_suffix_is_trimmed' => [
+            'input' => 'body { background: url(images/foo.png#sprite ); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png#sprite"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'legacy_font_hack_is_kept' => [
+            'input' => 'body { background: url( "images/foo.png?#iefix" ); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png?#iefix"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'import_other_css_file_with_query' => [
+            'input' => '@import "more-styles.css?v=1";',
+            'expectedOutput' => '@import "more-styles.abcd123.css?v=1";',
+            'expectedDependencies' => ['more-styles.css'],
+        ];
+
         yield 'import_other_css_file' => [
             'input' => '@import url(more-styles.css)',
             'expectedOutput' => '@import url("more-styles.abcd123.css")',

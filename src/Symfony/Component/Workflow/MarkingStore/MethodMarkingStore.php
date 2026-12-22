@@ -112,7 +112,7 @@ final class MethodMarkingStore implements MarkingStoreInterface
     {
         try {
             if (method_exists($subject, $method) && ($r = new \ReflectionMethod($subject, $method))->isPublic()) {
-                $type = 0 < $r->getNumberOfRequiredParameters() ? $r->getParameters()[0]->getType() : null;
+                $type = 0 < $r->getNumberOfParameters() ? $r->getParameters()[0]->getType() : null;
 
                 return MarkingStoreMethod::METHOD;
             }

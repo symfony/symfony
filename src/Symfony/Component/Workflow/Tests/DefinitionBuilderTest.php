@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Workflow\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Workflow\DefinitionBuilder;
 use Symfony\Component\Workflow\Metadata\InMemoryMetadataStore;
@@ -25,6 +26,17 @@ class DefinitionBuilderTest extends TestCase
         $definition = $builder->build();
 
         $this->assertEquals(['b'], $definition->getInitialPlaces());
+    }
+
+    #[TestWith(['draft'])]
+    #[TestWith([['draft', 'copyedit']])]
+    public function testSetInitialPlacesBeforeAddingPlaces(string|array $initialPlaces)
+    {
+        $builder = new DefinitionBuilder();
+        $builder->setInitialPlaces($initialPlaces);
+        $builder->addPlaces(['review', 'draft', 'copyedit']);
+
+        $this->assertSame((array) $initialPlaces, $builder->build()->getInitialPlaces());
     }
 
     public function testAddTransition()

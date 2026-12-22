@@ -648,7 +648,11 @@
             </trans-unit>
             <trans-unit id="166">
                 <source>This value is not valid YAML.</source>
-                <target state="needs-review-translation">Nilai ini bukan YAML yang valid.</target>
+                <target>Nilai ini bukan YAML yang valid.</target>
+            </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">Aliran video adalah gambar mini, bukan video.</target>
             </trans-unit>
         </body>
     </file>

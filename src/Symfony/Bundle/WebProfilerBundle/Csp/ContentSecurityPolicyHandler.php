@@ -144,7 +144,7 @@ class ContentSecurityPolicyHandler
                         continue;
                     }
 
-                    if (['\'none\''] === $fallback) {
+                    if (1 === \count($fallback) && self::hasSource($fallback, '\'none\'')) {
                         // Fallback came from "default-src: 'none'"
                         // 'none' is invalid if it's not the only expression in the source list, so we leave it out
                         $fallback = [];
@@ -153,7 +153,7 @@ class ContentSecurityPolicyHandler
                     $headers[$header][$type] = $fallback;
                 }
                 $ruleIsSet = true;
-                if (!\in_array('\'unsafe-inline\'', $headers[$header][$type], true)) {
+                if (!self::hasSource($headers[$header][$type], '\'unsafe-inline\'')) {
                     $headers[$header][$type][] = '\'unsafe-inline\'';
                 }
                 $headers[$header][$type][] = \sprintf('\'nonce-%s\'', $nonces[$tokenName]);
@@ -216,7 +216,7 @@ class ContentSecurityPolicyHandler
             return false;
         }
 
-        return \in_array('\'unsafe-inline\'', $directives, true) && !$this->hasHashOrNonce($directives);
+        return self::hasSource($directives, '\'unsafe-inline\'') && !$this->hasHashOrNonce($directives);
     }
 
     private function hasHashOrNonce(array $directives): bool
@@ -225,10 +225,26 @@ class ContentSecurityPolicyHandler
             if (!str_ends_with($directive, '\'')) {
                 continue;
             }
+            // Keywords and hash algorithms are case-insensitive
+            $directive = strtolower($directive);
             if (str_starts_with($directive, '\'nonce-')) {
                 return true;
             }
             if (\in_array(substr($directive, 0, 8), ['\'sha256-', '\'sha384-', '\'sha512-'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks for a keyword source such as 'unsafe-inline', which is case-insensitive.
+     */
+    private static function hasSource(array $sources, string $keyword): bool
+    {
+        foreach ($sources as $source) {
+            if (0 === strcasecmp($source, $keyword)) {
                 return true;
             }
         }

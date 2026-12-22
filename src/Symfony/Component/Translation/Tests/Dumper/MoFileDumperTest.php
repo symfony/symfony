@@ -33,4 +33,17 @@ class MoFileDumperTest extends TestCase
 
         $this->assertStringEndsWith("First\0\0", (new MoFileDumper())->formatCatalogue($catalogue, 'messages'));
     }
+
+    public function testMessagesAreSortedBySource()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => [
+            'b' => 'lower b',
+            '9' => 'nine',
+            'a' => 'lower a',
+            'B' => 'upper b',
+            '10' => 'ten',
+        ]]);
+
+        $this->assertStringEndsWith("\x0010\x009\x00B\x00a\x00b\x00ten\x00nine\x00upper b\x00lower a\x00lower b\x00", (new MoFileDumper())->formatCatalogue($catalogue, 'messages'));
+    }
 }

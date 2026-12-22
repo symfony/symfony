@@ -62,4 +62,39 @@ class RoundRobinTransportTest extends TestCase
 
         $t->send($sms);
     }
+
+    public function testSendKeepsSkippingDeadTransportsThatDoNotSupportTheMessage()
+    {
+        $sms = new DummyMessage();
+        $chat = new DummyMessage();
+
+        $smsTransport = $this->createMock(TransportInterface::class);
+        $smsTransport->method('supports')->willReturnCallback(static fn (MessageInterface $message) => $message === $sms);
+        $smsTransport->expects($this->exactly(2))->method('send')->willThrowException($this->createStub(TransportExceptionInterface::class));
+
+        $deadChatTransport = $this->createMock(TransportInterface::class);
+        $deadChatTransport->method('supports')->willReturnCallback(static fn (MessageInterface $message) => $message === $chat);
+        $deadChatTransport->expects($this->once())->method('send')->willThrowException($this->createStub(TransportExceptionInterface::class));
+
+        $chatTransport = $this->createMock(TransportInterface::class);
+        $chatTransport->method('supports')->willReturnCallback(static fn (MessageInterface $message) => $message === $chat);
+        $chatTransport->expects($this->exactly(2))->method('send')->willReturn(new SentMessage($chat, 'chat'));
+
+        $t = new RoundRobinTransport([$smsTransport, $deadChatTransport, $chatTransport]);
+        $p = new \ReflectionProperty($t, 'cursor');
+        $p->setValue($t, 0);
+
+        $t->send($chat);
+
+        for ($i = 0; $i < 2; ++$i) {
+            try {
+                $t->send($sms);
+                $this->fail('The SMS transport is down.');
+            } catch (RuntimeException $e) {
+                $this->assertSame('All transports failed.', $e->getMessage());
+            }
+        }
+
+        $t->send($chat);
+    }
 }

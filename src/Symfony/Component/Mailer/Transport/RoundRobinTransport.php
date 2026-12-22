@@ -51,7 +51,12 @@ class RoundRobinTransport implements TransportInterface
     {
         $exception = null;
 
-        while ($transport = $this->getNextTransport()) {
+        if (!$transport = $this->getNextTransport()) {
+            $this->deadTransports = new \SplObjectStorage();
+            $transport = $this->getNextTransport();
+        }
+
+        for (; $transport; $transport = $this->getNextTransport()) {
             try {
                 return $transport->send(clone $message, $envelope);
             } catch (TransportExceptionInterface $e) {

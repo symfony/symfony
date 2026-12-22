@@ -68,7 +68,16 @@ class RoundRobinTransport implements TransportInterface
             throw new LogicException(\sprintf('None of the configured Transports of "%s" supports the given message.', static::class));
         }
 
-        while ($transport = $this->getNextTransport($message)) {
+        if (!$transport = $this->getNextTransport($message)) {
+            foreach ($this->transports as $deadTransport) {
+                if ($deadTransport->supports($message)) {
+                    unset($this->deadTransports[$deadTransport]);
+                }
+            }
+            $transport = $this->getNextTransport($message);
+        }
+
+        for (; $transport; $transport = $this->getNextTransport($message)) {
             try {
                 return $transport->send($message);
             } catch (TransportExceptionInterface) {

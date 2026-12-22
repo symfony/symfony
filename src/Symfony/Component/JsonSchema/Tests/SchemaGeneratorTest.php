@@ -808,7 +808,7 @@ class SchemaGeneratorTest extends TestCase
 
         $definition = $generator->generate(Type::object(RepeatedConstraints::class))->getDefinitions()['RepeatedConstraints'];
 
-        $this->assertSameSchema(['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8], ['pattern' => '^(\\d{2}:\\d{2}:\\d{2})?$'], ['pattern' => '^(0.*)?$']], 'default' => ''], $definition['properties']['openingTime']);
+        $this->assertSameSchema(['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8], ['pattern' => '^(([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d)?$'], ['pattern' => '^(0.*)?$']], 'default' => ''], $definition['properties']['openingTime']);
     }
 
     public function testUnsupportedNullSyntaxDropsNullability()

@@ -64,14 +64,14 @@
                         "string",
                         "null"
                     ],
-                    "pattern": "^(\\d{2}:\\d{2}:\\d{2})?$"
+                    "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d)?$"
                 },
                 "alarm": {
                     "type": [
                         "string",
                         "null"
                     ],
-                    "pattern": "^(\\d{2}:\\d{2})?$"
+                    "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d)?$"
                 },
                 "uuid": {
                     "type": [
@@ -85,7 +85,22 @@
                         "string",
                         "null"
                     ],
-                    "format": "ulid"
+                    "format": "ulid",
+                    "pattern": "^([0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25})?$"
+                },
+                "base58Ulid": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^([1-9A-HJ-NP-Za-km-z]{22})?$"
+                },
+                "rfc4122Ulid": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "uuid"
                 },
                 "channels": {
                     "type": "array",

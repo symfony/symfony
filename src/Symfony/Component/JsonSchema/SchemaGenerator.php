@@ -220,7 +220,7 @@ final class SchemaGenerator implements SchemaGeneratorInterface
                 $required = $constraint->required ?? $required;
             }
 
-            $schema['properties'][$parameter->name] = self::wrapReferenceSiblings($parameterSchema, $config->dialect);
+            $schema['properties'][$parameter->name] = $config->dialect->wrapReferenceSiblings($parameterSchema);
 
             if ($required) {
                 $schema['required'][] = $parameter->name;
@@ -499,7 +499,7 @@ final class SchemaGenerator implements SchemaGeneratorInterface
             $schema = $this->buildObjectSchema($mappedClass === $class ? $type : Type::object($mappedClass), $config, $parent, $document, $mappedClass !== $class);
 
             if (Direction::Output === $config->direction || !\in_array($mapping->getDefaultType(), $types, true)) {
-                $schema = self::wrapReferenceSiblings([...$schema, 'required' => [...$schema['required'] ?? [], $typeProperty]], $config->dialect);
+                $schema = $config->dialect->wrapReferenceSiblings([...$schema, 'required' => [...$schema['required'] ?? [], $typeProperty]]);
             }
 
             $schemas[] = $schema;
@@ -582,7 +582,7 @@ final class SchemaGenerator implements SchemaGeneratorInterface
             }
 
             $path = $this->getSerializedPath($class, $property, $config) ?? [$this->getSerializedName($property, $class, $config)];
-            self::setPropertySchema($definition, $path, self::wrapReferenceSiblings($propertySchema->schema, $config->dialect), $propertySchema->required, $config->allowExtraAttributes);
+            self::setPropertySchema($definition, $path, $config->dialect->wrapReferenceSiblings($propertySchema->schema), $propertySchema->required, $config->allowExtraAttributes);
         }
 
         $typeProperties = [];
@@ -700,20 +700,6 @@ final class SchemaGenerator implements SchemaGeneratorInterface
         if ($required && !\in_array($key, $object['required'] ?? [], true)) {
             $object['required'][] = $key;
         }
-    }
-
-    /**
-     * @param array<string, mixed> $schema
-     *
-     * @return array<string, mixed>
-     */
-    private static function wrapReferenceSiblings(array $schema, Dialect $dialect): array
-    {
-        if ($dialect->supportsRefSiblings || !isset($schema['$ref']) || 1 === \count($schema)) {
-            return $schema;
-        }
-
-        return ['allOf' => [['$ref' => $schema['$ref']]], ...array_diff_key($schema, ['$ref' => true])];
     }
 
     /**

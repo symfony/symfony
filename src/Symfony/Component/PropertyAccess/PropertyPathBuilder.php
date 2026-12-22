@@ -47,7 +47,7 @@ class PropertyPathBuilder
         }
 
         for (; $offset < $end; ++$offset) {
-            $this->elements[] = $path->getElement($offset).($path->isNullSafe($offset) ? '?' : '');
+            $this->elements[] = $this->getElement($path, $offset);
             $this->isIndex[] = $path->isIndex($offset);
         }
     }
@@ -111,7 +111,7 @@ class PropertyPathBuilder
         $this->resize($offset, $length, $pathLength);
 
         for ($i = 0; $i < $pathLength; ++$i) {
-            $this->elements[$offset + $i] = $path->getElement($pathOffset + $i).($path->isNullSafe($pathOffset + $i) ? '?' : '');
+            $this->elements[$offset + $i] = $this->getElement($path, $pathOffset + $i);
             $this->isIndex[$offset + $i] = $path->isIndex($pathOffset + $i);
         }
         ksort($this->elements);
@@ -189,6 +189,21 @@ class PropertyPathBuilder
         }
 
         return $string;
+    }
+
+    private function getElement(PropertyPathInterface $path, int $offset): string
+    {
+        $element = $path->getElement($offset);
+
+        if (!$path->isIndex($offset)) {
+            $element = addcslashes($element, '.[');
+
+            if (str_ends_with($element, '\\')) {
+                $element .= '\\';
+            }
+        }
+
+        return $element.($path->isNullSafe($offset) ? '?' : '');
     }
 
     /**

@@ -80,4 +80,20 @@ final class Dialect
     {
         return $this->supportsExamples ? ['examples' => [$value]] : ['example' => $value];
     }
+
+    /**
+     * Moves the $ref of a schema into allOf when the dialect ignores the keywords next to it.
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
+    public function wrapReferenceSiblings(array $schema): array
+    {
+        if ($this->supportsRefSiblings || !isset($schema['$ref']) || 1 === \count($schema)) {
+            return $schema;
+        }
+
+        return ['allOf' => [['$ref' => $schema['$ref']]], ...array_diff_key($schema, ['$ref' => true])];
+    }
 }

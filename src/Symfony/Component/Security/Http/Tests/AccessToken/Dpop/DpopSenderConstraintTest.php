@@ -81,6 +81,22 @@ class DpopSenderConstraintTest extends TestCase
         $this->clock = new MockClock('2026-09-22 10:00:00');
         // the pool reads the real time and not the clock, as the pools of the framework do
         $this->cache = new ArrayAdapter();
+        Request::setTrustedHosts(['^api\.example\.com$']);
+    }
+
+    protected function tearDown(): void
+    {
+        Request::setTrustedHosts([]);
+    }
+
+    public function testItRequiresTrustedHosts()
+    {
+        Request::setTrustedHosts([]);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('DPoP authentication requires trusted hosts to be configured');
+
+        $this->createConstraint()->check($this->createRequest($this->createProof()), self::ACCESS_TOKEN, $this->claimsBoundTo(self::PRIVATE_JWK));
     }
 
     public function testItAcceptsAProofMadeForTheRequestThatCarriesIt()

@@ -676,6 +676,10 @@ function ciGate(array $state, string $sha): array
         $checks[$context] ??= ['pending', null];
     }
 
+    if (!$checks) {
+        return ['PENDING', 'no checks on this commit yet'];
+    }
+
     ksort($checks);
     $passed = $skipped = 0;
     $failed = $pending = [];

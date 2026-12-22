@@ -176,6 +176,11 @@ class CrawlerTest extends TestCase
         $crawler->addHtmlContent('<p><a href="1">x<a href="2">y</a>');
 
         $this->assertSame('<a href="1">x</a><a href="2">y</a>', $crawler->filterXPath('//p')->html());
+
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent('<p><b c</strong></p>');
+
+        $this->assertSame('<b strong=""></b>', $crawler->filterXPath('//p')->html());
     }
 
     public function testAddXmlContent()

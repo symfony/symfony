@@ -119,6 +119,36 @@ class FailoverTransportTest extends TestCase
         $t->send($message);
     }
 
+    public function testSendAfterAllTransportsFailed()
+    {
+        $rejected = new DummyMessage();
+        $accepted = new DummyMessage();
+        $send = function (MessageInterface $message) use ($rejected) {
+            if ($message === $rejected) {
+                throw $this->createStub(TransportExceptionInterface::class);
+            }
+
+            return new SentMessage($message, 'test');
+        };
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->method('supports')->willReturn(true);
+        $t1->expects($this->exactly(2))->method('send')->willReturnCallback($send);
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->method('supports')->willReturn(true);
+        $t2->expects($this->once())->method('send')->willReturnCallback($send);
+        $t = new FailoverTransport([$t1, $t2]);
+
+        try {
+            $t->send($rejected);
+            $this->fail('The expected exception was not thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('All transports failed.', $e->getMessage());
+        }
+
+        $this->assertSame($accepted, $t->send($accepted)->getOriginalMessage());
+    }
+
     public function testSendOneDead()
     {
         $message = new DummyMessage();

@@ -2279,9 +2279,8 @@ class Request
         $isClientHidden = false;
 
         foreach ($clientIps as $key => $clientIp) {
-            if (str_starts_with($clientIp, '[')) {
+            if (str_starts_with($clientIp, '[') && false !== $i = strpos($clientIp, ']', 1)) {
                 // Strip brackets and :port from IPv6 addresses.
-                $i = strpos($clientIp, ']', 1);
                 $clientIps[$key] = $clientIp = substr($clientIp, 1, $i - 1);
             } elseif (strpos($clientIp, '.') && 1 === substr_count($clientIp, ':')) {
                 // Strip :port from IPv4 addresses. This is allowed in Forwarded

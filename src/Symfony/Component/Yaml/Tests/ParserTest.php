@@ -3703,6 +3703,17 @@ class ParserTest extends TestCase
         ));
     }
 
+    public function testParseAnchoredMergeKeyAfterQuotedMergeKey()
+    {
+        $this->assertSame(['<<' => 'foo', 'a' => 'bar', 'b' => 'baz'], $this->parser->parse(<<<'EOF'
+            '<<': foo
+            <<: &anchor
+                a: bar
+            b: baz
+            EOF
+        ));
+    }
+
     public function testParseMergeKeyAliasFollowedByAComment()
     {
         $this->assertSame([
@@ -4544,6 +4555,95 @@ class ParserTest extends TestCase
         $this->assertLessThan(10 * 1024 * 1024, MemoryUsageRecorder::$memoryUsage - $memoryUsage);
     }
 
+    public function testParseDeeplyNestedCompactSequenceAndMappings()
+    {
+        $yaml = "root:\n";
+        for ($i = 0; $i < 60; ++$i) {
+            $indent = str_repeat('  ', $i + 1);
+            $yaml .= $indent."-\n".$indent."  level: $i\n".$indent."  child:\n";
+        }
+        $leafIndent = str_repeat('  ', 62);
+        for ($i = 0; $i < 1000; ++$i) {
+            $yaml .= $leafIndent."item_$i: value_$i\n";
+        }
+
+        $data = (new Parser(128))->parse($yaml);
+        $cursor = $data['root'];
+        for ($i = 0; $i < 60; ++$i) {
+            $this->assertSame($i, $cursor[0]['level']);
+            $cursor = $cursor[0]['child'];
+        }
+
+        $this->assertSame('value_999', $cursor['item_999']);
+    }
+
+    public function testCommentAtAncestorIndentationDoesNotLeakIntoNestedBlockScalar()
+    {
+        $yaml = <<<'YAML'
+            root:
+              - nested:
+                  - item:
+                      scalar: |
+                          line1
+                          line2
+                # comment at ancestor indent
+                      next_key: ok
+            YAML;
+
+        $this->assertSame([
+            'root' => [
+                [
+                    'nested' => [
+                        [
+                            'item' => [
+                                'scalar' => "line1\nline2\n",
+                                'next_key' => 'ok',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ], $this->parser->parse($yaml));
+    }
+
+    public function testDedentToIntermediateAncestorAndTrailingSiblings()
+    {
+        $yaml = <<<'YAML'
+            a:
+              b:
+                - k1: 1
+                  k2:
+                    c: 2
+                - k1: 3
+              sibling: 4
+            YAML;
+
+        $this->assertSame([
+            'a' => [
+                'b' => [
+                    ['k1' => 1, 'k2' => ['c' => 2]],
+                    ['k1' => 3],
+                ],
+                'sibling' => 4,
+            ],
+        ], $this->parser->parse($yaml));
+    }
+
+    public function testInvalidIntermediateDedentThrowsIndentationProblem()
+    {
+        $yaml = <<<'YAML'
+            a:
+                b:
+                    c: 1
+                  bad: 2
+            YAML;
+
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Indentation problem at line 4 (near "  bad: 2").');
+
+        $this->parser->parse($yaml);
+    }
+
     public function testParseHandlesTrailingNewlinesAfterDocumentEndMarker()
     {
         $yaml = "---\nfoo: bar\n...\n\n";
@@ -4720,12 +4820,16 @@ class ParserTest extends TestCase
 
     public static function provideErrorsAfterTheFirstLine(): iterable
     {
+        yield 'duplicate key' => ["k:\nk:\n ''", 'Duplicate key "k" detected at line 2 (near "k:").'];
         yield 'mapping item after a sequence and a document start' => ["---\n- x\na:", 'You cannot define a mapping item when in a sequence at line 3 (near "a:").'];
         yield 'mapping item after a nested sequence' => ["-\n - c\n k:", 'You cannot define a mapping item when in a sequence at line 3 (near "k:").'];
         yield 'missing reference in a nested mapping' => ["x: 1\ns:\n d: *foo", 'Reference "foo" does not exist at line 3 (near "d: *foo").'];
+        yield 'missing empty reference in a nested mapping' => ["s:\n d: *", 'Reference "" does not exist at line 2 (near "d: *").'];
         yield 'missing reference in a nested sequence' => ["x: 1\ns:\n - *foo", 'Reference "foo" does not exist at line 3 (near "- *foo").'];
         yield 'circular reference' => ["x: 1\na: &a\n  b: *a", 'Circular reference [a, a] detected for reference "a" at line 3 (near "b: *a").'];
         yield 'circular reference in a merge key' => ["x: 1\na: &a\n  <<: *a", 'Circular reference [a, a] detected for reference "a" at line 3 (near "<<: *a").'];
+        yield 'merge key without value' => ["x: 1\n<<:\n\n", 'YAML merge keys used with a scalar value instead of an array at line 2 (near "<<:").'];
+        yield 'anchored merge key with a scalar block' => ["x: 1\n<<: &a\n  foo", 'YAML merge keys used with a scalar value instead of an array at line 2 (near "<<: &a").'];
     }
 
     #[DataProvider('provideMergeKeysWithMultiLineFlowCollections')]
@@ -4775,6 +4879,91 @@ class ParserTest extends TestCase
         yield 'nested sequence item' => [['a' => ['foo']], "a:\n  -\n\n    foo"];
         yield 'mapping' => [['a' => ['b' => 1]], "a:\n\n  b: 1"];
         yield 'merge key' => [['d' => 1], "<<:\n\n  d: 1"];
+    }
+
+    #[DataProvider('getUnterminatedFlowCollectionBeforeDedent')]
+    public function testUnterminatedFlowCollectionBeforeDedentThrows(string $yaml, string $message)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function getUnterminatedFlowCollectionBeforeDedent(): array
+    {
+        return [
+            'sequence in mapping' => [
+                "a:\n  b: 1\n  c: [x,\n   \nd: 2",
+                'Malformed inline YAML string at line 4 (near " ").',
+            ],
+            'sequence as mapping value block' => [
+                "m:\n [\n  \nt",
+                'Malformed inline YAML string at line 3 (near " ").',
+            ],
+            'sequence in sequence' => [
+                "-\n [\n -\n-",
+                'Malformed inline YAML string at line 3 (near "-").',
+            ],
+            'mapping in sequence' => [
+                "-\n {\n-",
+                'Malformed inline YAML string at line 2 (near "{").',
+            ],
+        ];
+    }
+
+    #[DataProvider('getWhitespaceOnlyLineContainingTab')]
+    public function testWhitespaceOnlyLineContainingTabIsIgnored(string $yaml, mixed $expected)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function getWhitespaceOnlyLineContainingTab(): array
+    {
+        return [
+            'after a key without value' => ["a:\n  \t\n", ['a' => null]],
+            'after a key without value, spaces after the tab' => ["a:\n   \t  \n", ['a' => null]],
+            'after a top-level scalar' => ["x\n \t", 'x'],
+            'after an empty nested sequence item' => ["- -\n \t\n- x", [[null], 'x']],
+            'after empty nested sequence items' => ["- - -\n   \t\n  -\n- x", [[[null], null], 'x']],
+        ];
+    }
+
+    #[DataProvider('getPlainScalarsAfterATagLine')]
+    public function testPlainScalarAfterATagLineThrows(string $yaml, string $message)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS);
+    }
+
+    public static function getPlainScalarsAfterATagLine(): array
+    {
+        return [
+            'top-level' => ["!foo\nbar", 'Unable to parse at line 2 (near "bar").'],
+            'nested' => ["a:\n  !foo\n  bar", 'Unable to parse at line 3 (near "bar").'],
+            'tagged scalar' => ["!foo\n!bar x", 'Unable to parse at line 2 (near "!bar x").'],
+            'tag line and sequence' => ["!foo\n!foo\n- 1", 'Unable to parse at line 2 (near "!foo").'],
+        ];
+    }
+
+    #[DataProvider('getUnindentedSequenceEndingWithEmptyItem')]
+    public function testUnindentedSequenceEndingWithEmptyItemBeforeSiblingKey(string $yaml, array $expected)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function getUnindentedSequenceEndingWithEmptyItem(): array
+    {
+        return [
+            'empty item' => ["c:\n-\nx: 1", ['c' => [null], 'x' => 1]],
+            'empty item after another item' => ["c:\n- a\n-\nx: 1", ['c' => ['a', null], 'x' => 1]],
+            'empty item followed by a blank line' => ["c:\n-\n\nx: 1", ['c' => [null], 'x' => 1]],
+            'empty item with a comment' => ["c:\n- # comment\nx: 1", ['c' => [null], 'x' => 1]],
+            'empty item with an anchor' => ["c:\n- &a\nx: 1", ['c' => [null], 'x' => 1]],
+            'nested' => ["a:\n  c:\n  - b\n  -\n  x: 1\ny: 2", ['a' => ['c' => ['b', null], 'x' => 1], 'y' => 2]],
+        ];
     }
 
     private function assertSameData($expected, $actual)

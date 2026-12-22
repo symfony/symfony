@@ -60,6 +60,7 @@ abstract class AbstractBrowser
     private ?string $mainRequestOrigin = null;
     private bool $isCrossOriginRedirect = false;
     private bool $isMetaRefresh = false;
+    private bool $isRefererSetByUser = false;
 
     /**
      * @param array $server The server parameters (equivalent of $_SERVER)
@@ -357,6 +358,10 @@ abstract class AbstractBrowser
             $uri = preg_replace('{^'.parse_url($uri, \PHP_URL_SCHEME).'}', $server['HTTPS'] ? 'https' : 'http', $uri);
         }
 
+        if ($this->isMainRequest) {
+            $this->isRefererSetByUser = isset($server['HTTP_REFERER']);
+        }
+
         if (!isset($server['HTTP_REFERER']) && !$this->history->isEmpty()) {
             // RFC 9110 forbids the userinfo and the fragment in the Referer header
             $server['HTTP_REFERER'] = preg_replace(['{^([^:/?#]++://)[^/?#]*@}', '{#.*}s'], ['$1', ''], $this->history->current()->getUri());
@@ -375,6 +380,18 @@ abstract class AbstractBrowser
         }
 
         $this->isCrossOriginRedirect = $origin !== $this->mainRequestOrigin;
+
+        if (!$this->isMainRequest && !$this->isRefererSetByUser && isset($server['HTTP_REFERER'])) {
+            // Follow the default referrer policy of browsers on redirects: strict-origin-when-cross-origin
+            $refererScheme = parse_url($server['HTTP_REFERER'], \PHP_URL_SCHEME);
+            $refererOrigin = $refererScheme.'://'.$this->extractHost($server['HTTP_REFERER']);
+
+            if ('https' === $refererScheme && !$server['HTTPS']) {
+                unset($server['HTTP_REFERER']);
+            } elseif ($origin !== $refererOrigin) {
+                $server['HTTP_REFERER'] = $refererOrigin.'/';
+            }
+        }
 
         $this->internalRequest = new Request($uri, $method, $parameters, $files, $this->cookieJar->allValues($uri), $server, $content);
 

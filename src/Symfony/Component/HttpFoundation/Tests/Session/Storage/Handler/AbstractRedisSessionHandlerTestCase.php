@@ -130,6 +130,17 @@ abstract class AbstractRedisSessionHandlerTestCase extends TestCase
         $this->assertGreaterThan($lowTtl, $this->redisClient->ttl(self::PREFIX.'id'));
     }
 
+    public function testUpdateTimestampSucceedsForSessionDestroyedSinceRead()
+    {
+        $this->redisClient->set(self::PREFIX.'id', 'data');
+        $this->assertSame('data', $this->storage->read('id'));
+
+        $this->redisClient->del(self::PREFIX.'id');
+
+        $this->assertTrue($this->storage->updateTimestamp('id', 'data'));
+        $this->assertFalse((bool) $this->redisClient->exists(self::PREFIX.'id'));
+    }
+
     public function testUpdateTimestampWithEmptyDataDestroysSession()
     {
         $this->redisClient->del(self::PREFIX.'id');

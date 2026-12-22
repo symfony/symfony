@@ -40,6 +40,116 @@ class PeriodicalTriggerTest extends TestCase
         $this->assertSame('2026-03-01 09:00:00+01:00', (new PeriodicalTrigger('P1M', $from))->getNextRunDate($from)->format('Y-m-d H:i:sP'));
     }
 
+    #[DataProvider('provideCalendarIntervals')]
+    public function testCalendarIntervalKeepsTheWallClockTimeAfterANonexistentTime(string|\DateInterval $interval)
+    {
+        $from = new \DateTimeImmutable('2026-03-27 02:30:00', new \DateTimeZone('Europe/Paris'));
+        $trigger = new PeriodicalTrigger($interval, $from);
+
+        $runs = [];
+        $run = $from;
+        for ($i = 0; $i < 5; ++$i) {
+            $runs[] = ($run = $trigger->getNextRunDate($run))->format('Y-m-d H:i:sP');
+        }
+
+        // 2026-03-29 02:30 does not exist in Europe/Paris: that run is moved to 03:30, the next ones are not
+        $this->assertSame([
+            '2026-03-28 02:30:00+01:00',
+            '2026-03-29 03:30:00+02:00',
+            '2026-03-30 02:30:00+02:00',
+            '2026-03-31 02:30:00+02:00',
+            '2026-04-01 02:30:00+02:00',
+        ], $runs);
+    }
+
+    public static function provideCalendarIntervals(): iterable
+    {
+        yield ['P1D'];
+        yield ['1 day'];
+        yield [new \DateInterval('P1D')];
+    }
+
+    #[DataProvider('provideCalendarIntervalsAcrossClockChanges')]
+    public function testCalendarIntervalAcrossClockChanges(string $interval, string $from, ?string $until, array $expected)
+    {
+        $timezone = new \DateTimeZone('Europe/Paris');
+        $from = new \DateTimeImmutable($from, $timezone);
+        $trigger = new PeriodicalTrigger($interval, $from, null === $until ? new \DateTimeImmutable('3000-01-01') : new \DateTimeImmutable($until, $timezone));
+
+        $runs = [];
+        $run = $from;
+        for ($i = 0; $i < \count($expected); ++$i) {
+            $runs[] = ($run = $trigger->getNextRunDate($run))?->format('Y-m-d H:i:sP');
+            if (null === $run) {
+                break;
+            }
+        }
+
+        $this->assertSame($expected, $runs);
+    }
+
+    public static function provideCalendarIntervalsAcrossClockChanges(): iterable
+    {
+        yield 'week, nonexistent time' => ['P1W', '2026-03-22 02:30:00', null, [
+            '2026-03-29 03:30:00+02:00',
+            '2026-04-05 02:30:00+02:00',
+            '2026-04-12 02:30:00+02:00',
+        ]];
+
+        yield 'months, nonexistent time' => ['P3M', '2025-12-29 02:30:00', null, [
+            '2026-03-29 03:30:00+02:00',
+            '2026-06-29 02:30:00+02:00',
+            '2026-09-29 02:30:00+02:00',
+        ]];
+
+        yield 'day, repeated time keeps the first occurrence' => ['P1D', '2026-10-24 02:30:00', null, [
+            '2026-10-25 02:30:00+02:00',
+            '2026-10-26 02:30:00+01:00',
+        ]];
+
+        yield 'week, repeated time keeps the first occurrence' => ['P1W', '2026-10-18 02:30:00', null, [
+            '2026-10-25 02:30:00+02:00',
+            '2026-11-01 02:30:00+01:00',
+        ]];
+
+        yield 'until before the moved run' => ['P1D', '2026-03-27 02:30:00', '2026-03-29 03:00:00', [
+            '2026-03-28 02:30:00+01:00',
+            null,
+        ]];
+
+        yield 'until inside the repeated hour, after the first occurrence' => ['P1D', '2026-10-24 02:30:00', '2026-10-25 02:15:00+01:00', [
+            '2026-10-25 02:30:00+02:00',
+            null,
+        ]];
+
+        yield 'until after the moved run' => ['P1D', '2026-03-27 02:30:00', '2026-03-29 03:31:00', [
+            '2026-03-28 02:30:00+01:00',
+            '2026-03-29 03:30:00+02:00',
+            null,
+        ]];
+    }
+
+    public function testCalendarIntervalWhenAWholeLocalDayDoesNotExist()
+    {
+        // Pacific/Apia skipped 2011-12-30: the runs of 12-30 and 12-31 are the same instant
+        $from = new \DateTimeImmutable('2011-12-29 10:00:00', new \DateTimeZone('Pacific/Apia'));
+        $trigger = new PeriodicalTrigger('P1D', $from);
+
+        $this->assertSame('2011-12-31 10:00:00+14:00', $trigger->getNextRunDate($from)->format('Y-m-d H:i:sP'));
+        $this->assertSame('2011-12-31 10:00:00+14:00', $trigger->getNextRunDate($from->modify('+23 hours'))->format('Y-m-d H:i:sP'));
+        $this->assertSame('2012-01-01 10:00:00+14:00', $trigger->getNextRunDate(new \DateTimeImmutable('2011-12-31 10:00:00+14:00'))->format('Y-m-d H:i:sP'));
+        $this->assertSame('2026-01-02 10:00:00+13:00', (new PeriodicalTrigger('P1D', new \DateTimeImmutable('2011-01-01 10:00:00', new \DateTimeZone('Pacific/Apia'))))->getNextRunDate(new \DateTimeImmutable('2026-01-01 10:00:00', new \DateTimeZone('Pacific/Apia')))->format('Y-m-d H:i:sP'));
+    }
+
+    public function testNoRunWhenTheEndDateIsNotAfterTheStartDate()
+    {
+        $from = new \DateTimeImmutable('2026-03-27 02:30:00', new \DateTimeZone('Europe/Paris'));
+        $run = $from->modify('-3 days');
+
+        $this->assertNull((new PeriodicalTrigger('P1D', $from, $from))->getNextRunDate($run));
+        $this->assertNull((new PeriodicalTrigger('P1D', $from, $from->modify('-1 day')))->getNextRunDate($run));
+    }
+
     public function testMultiUnitIntervalDoesNotDriftAcrossDstChange()
     {
         $from = new \DateTimeImmutable('2026-10-25 00:00:00', new \DateTimeZone('Europe/Paris'));

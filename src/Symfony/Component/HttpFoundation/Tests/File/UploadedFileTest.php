@@ -348,4 +348,23 @@ class UploadedFileTest extends TestCase
             $this->assertSame(\PHP_INT_MAX, $size);
         }
     }
+
+    /**
+     * @dataProvider provideUnlimitedSizes
+     */
+    public function testGetMaxFilesizeWithUnlimitedSettings(string $postMaxSize, string $uploadMaxFilesize, int $expected)
+    {
+        // these settings cannot be changed at run time
+        $output = shell_exec(\sprintf('%s -d %s -d %s %s', escapeshellarg(\PHP_BINARY), escapeshellarg('post_max_size='.$postMaxSize), escapeshellarg('upload_max_filesize='.$uploadMaxFilesize), escapeshellarg(__DIR__.'/Fixtures/max_filesize.php')));
+
+        $this->assertSame($expected, unserialize($output));
+    }
+
+    public static function provideUnlimitedSizes(): iterable
+    {
+        yield 'unlimited post size' => ['-1', '2M', 2 * 1024 * 1024];
+        yield 'unlimited upload size' => ['1M', '-1', 1024 * 1024];
+        yield 'both unlimited' => ['-1', '-1', \PHP_INT_MAX];
+        yield 'both disabled' => ['0', '0', \PHP_INT_MAX];
+    }
 }

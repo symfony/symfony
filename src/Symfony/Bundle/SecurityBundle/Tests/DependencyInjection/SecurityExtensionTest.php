@@ -342,6 +342,23 @@ class SecurityExtensionTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testRememberMeTokenVerifierUsesTheAppCache()
+    {
+        $container = $this->getRawContainer();
+        $container->register('cache.app', \stdClass::class);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => ['default' => ['id' => 'foo']],
+            'firewalls' => [
+                'main' => ['form_login' => null, 'remember_me' => ['secret' => 'baz']],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame(\stdClass::class, $container->getDefinition('cache.security_token_verifier')->getClass());
+    }
+
     /**
      * @dataProvider provideRememberMeProviderConfigs
      */

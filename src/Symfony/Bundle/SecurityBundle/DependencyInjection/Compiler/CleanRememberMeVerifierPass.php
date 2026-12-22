@@ -26,7 +26,7 @@ class CleanRememberMeVerifierPass implements CompilerPassInterface
      */
     public function process(ContainerBuilder $container)
     {
-        if (!$container->hasDefinition('cache.system')) {
+        if (!$container->hasDefinition('cache.app')) {
             $container->removeDefinition('cache.security_token_verifier');
         }
     }

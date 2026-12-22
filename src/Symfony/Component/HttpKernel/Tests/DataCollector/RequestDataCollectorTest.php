@@ -331,6 +331,17 @@ class RequestDataCollectorTest extends TestCase
         $this->assertArrayHasKey('Created', $collector->getSessionMetadata());
     }
 
+    public function testItDoesNotCreateTheSessionOfARequestThatDoesNotUseIt()
+    {
+        $collector = new RequestDataCollector();
+        $request = $this->createRequest();
+        $request->setSessionFactory(static fn () => new Session(new MockArraySessionStorage()));
+
+        $collector->onKernelResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $this->createResponse()));
+
+        $this->assertFalse($request->hasSession(true));
+    }
+
     public function testItDoesNotReportItsOwnSessionReadsAsUsages()
     {
         $collector = new RequestDataCollector();

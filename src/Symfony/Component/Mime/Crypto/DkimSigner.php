@@ -146,7 +146,7 @@ final class DkimSigner
         $exploded = explode(':', $header, 2);
         $name = strtolower(trim($exploded[0]));
         $value = str_replace("\r\n", '', $exploded[1]);
-        $value = trim(preg_replace("/[ \t][ \t]+/", ' ', $value));
+        $value = trim(preg_replace("/[ \t]+/", ' ', $value));
 
         return $name.':'.$value."\r\n";
     }

@@ -153,6 +153,18 @@ class DkimSignerTest extends TestCase
         yield 'Reply-To' => ["Reply-To: attacker@example.com\r\n"];
     }
 
+    public function testSignHeaderWithASingleTab()
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->subject("New\tcomment")
+            ->text('Some body');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $this->assertTrue(self::isSignatureValid($signer->sign($message)->toString()));
+    }
+
     public function testSignHeadersOfAMultipartBody()
     {
         $message = (new Email())

@@ -12,9 +12,13 @@
     </head>
     <body>
         <script>
-            document.body.classList.add(
-                localStorage.getItem('symfony/profiler/theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'theme-dark' : 'theme-light')
-            );
+            (function () {
+                var stored = function () { try { return localStorage.getItem('symfony/profiler/theme'); } catch (e) { return null; } };
+
+                document.body.classList.add(
+                    stored() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'theme-dark' : 'theme-light')
+                );
+            })();
         </script>
 
         <?php if (class_exists(\Composer\InstalledVersions::class) && \Composer\InstalledVersions::isInstalled('symfony/http-kernel')) { ?>

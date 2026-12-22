@@ -85,7 +85,7 @@ class HtmlExtension extends AbstractExtension
             '('
                 .'@disabled and'
                 .'('
-                    ."(name(.) = 'input' and @type != 'hidden')"
+                    ."(name(.) = 'input' and not(@type = 'hidden'))"
                     ." or name(.) = 'button'"
                     ." or name(.) = 'select'"
                     ." or name(.) = 'textarea'"
@@ -95,7 +95,7 @@ class HtmlExtension extends AbstractExtension
                     ." or name(.) = 'option'"
                 .')'
             .') or ('
-                ."(name(.) = 'input' and @type != 'hidden')"
+                ."(name(.) = 'input' and not(@type = 'hidden'))"
                 ." or name(.) = 'button'"
                 ." or name(.) = 'select'"
                 ." or name(.) = 'textarea'"
@@ -122,7 +122,7 @@ class HtmlExtension extends AbstractExtension
                 .' and not(@disabled)'
             .') or ('
                 .'('
-                    ."(name(.) = 'input' and @type != 'hidden')"
+                    ."(name(.) = 'input' and not(@type = 'hidden'))"
                     ." or name(.) = 'button'"
                     ." or name(.) = 'select'"
                     ." or name(.) = 'textarea'"

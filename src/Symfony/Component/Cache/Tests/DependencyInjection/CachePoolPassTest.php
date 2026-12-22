@@ -403,4 +403,54 @@ class CachePoolPassTest extends TestCase
         $this->assertTrue($definition->hasTag('cache.pool.clearer'));
         $this->assertEquals(['app.cache_pool' => new Reference('app.cache_pool', ContainerInterface::IGNORE_ON_UNINITIALIZED_REFERENCE)], $definition->getArgument(0));
     }
+
+    #[DataProvider('provideNativelyTagAwarePools')]
+    public function testNativelyTagAwarePoolIsNotWrapped(string $wrapperId, string $poolId, bool $public)
+    {
+        $container = $this->createTaggableContainer(FilesystemTagAwareAdapter::class, $wrapperId, $poolId, $public);
+
+        $this->cachePoolPass->process($container);
+
+        $this->assertTrue($container->hasAlias($wrapperId));
+        $this->assertSame($poolId, (string) $container->getAlias($wrapperId));
+        $this->assertSame($public, $container->getAlias($wrapperId)->isPublic());
+        $this->assertSame([['pool' => 'app.pool']], $container->getDefinition($poolId)->getTag('cache.taggable'));
+    }
+
+    public static function provideNativelyTagAwarePools(): iterable
+    {
+        yield 'pool without tags' => ['.app.pool.taggable', 'app.pool', false];
+        yield 'pool with tags' => ['app.pool', '.app.pool.inner', true];
+    }
+
+    public function testOtherPoolsAreStillWrapped()
+    {
+        $container = $this->createTaggableContainer(FilesystemAdapter::class, '.app.pool.taggable', 'app.pool', false);
+
+        $this->cachePoolPass->process($container);
+
+        $this->assertFalse($container->hasAlias('.app.pool.taggable'));
+        $this->assertSame(TagAwareAdapter::class, $container->getDefinition('.app.pool.taggable')->getClass());
+        $this->assertFalse($container->getDefinition('app.pool')->hasTag('cache.taggable'));
+    }
+
+    private function createTaggableContainer(string $adapterClass, string $wrapperId, string $poolId, bool $public): ContainerBuilder
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.container_class', 'app');
+        $container->setParameter('kernel.project_dir', 'foo');
+
+        $container->register('app.adapter', $adapterClass)
+            ->setArguments(['', 0]);
+
+        $container->setDefinition($poolId, new ChildDefinition('app.adapter'))
+            ->addTag('cache.pool', ['name' => 'app.pool']);
+
+        $container->register($wrapperId, TagAwareAdapter::class)
+            ->setPublic($public)
+            ->addArgument(new Reference($poolId))
+            ->addTag('cache.taggable', ['pool' => 'app.pool']);
+
+        return $container;
+    }
 }

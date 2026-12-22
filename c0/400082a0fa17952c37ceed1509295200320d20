@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:35:40Z
+
+I pushed a change to keep `default_ttl` for responses that are explicitly `public`, whatever their status code. RFC 9111 (section 4.2.2) allows a heuristic freshness for them, and 7.4 already gives them `default_ttl`, eg a `302` with `Cache-Control: public`.

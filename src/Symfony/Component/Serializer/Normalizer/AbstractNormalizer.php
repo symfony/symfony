@@ -353,6 +353,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
             $unsetKeys = [];
             $collectedErrorCountBeforeConstructor = \count($context['not_normalizable_value_exceptions'] ?? []);
             $denormalizedArguments = [];
+            $failedArguments = [];
 
             foreach ($constructorParameters as $constructorParameter) {
                 if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
@@ -412,6 +413,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                         $context['not_normalizable_value_exceptions'][] = $exception;
                         $params[$paramName] = $parameterData;
+                        $failedArguments[] = $key;
                     }
 
                     $unsetKeys[] = $key;
@@ -499,6 +501,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                 // the object normalizer sets these values without denormalizing them again
                 $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
+
+                // the errors of these values are collected already
+                foreach ($failedArguments as $key) {
+                    unset($data[$key]);
+                }
 
                 return $reflectionClass->newInstanceWithoutConstructor();
             }

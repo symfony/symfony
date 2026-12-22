@@ -97,7 +97,7 @@ return static function (ContainerConfigurator $container) {
 
         // Cache
         ->set('cache.security_token_verifier')
-            ->parent('cache.system')
+            ->parent('cache.app')
             ->private()
             ->tag('cache.pool')
     ;

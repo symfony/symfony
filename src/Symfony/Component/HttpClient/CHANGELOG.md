@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate sending credentials from the default options to an origin other than the one of the default `base_uri` option
+ * Deprecate setting the `Authorization` and `Cookie` headers in the `http_client.default_options` configuration
+
 8.2
 ---
 

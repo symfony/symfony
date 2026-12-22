@@ -1100,6 +1100,7 @@ class CachingHttpClientTest extends TestCase
                 new MockResponse('bar'),
             ],
             [
+                'base_uri' => 'http://example.com',
                 'headers' => [
                     'Authorization' => 'foo',
                 ],
@@ -1128,6 +1129,7 @@ class CachingHttpClientTest extends TestCase
                 new MockResponse('should not be served'),
             ],
             [
+                'base_uri' => 'http://example.com',
                 'headers' => [
                     'Authorization' => 'foo',
                 ],
@@ -1157,6 +1159,7 @@ class CachingHttpClientTest extends TestCase
                 new MockResponse('should not be served'),
             ],
             [
+                'base_uri' => 'http://example.com',
                 'headers' => [
                     'Authorization' => 'foo',
                 ],
@@ -1188,7 +1191,7 @@ class CachingHttpClientTest extends TestCase
         $client = new CachingHttpClient(
             $mockClient,
             $this->cacheAdapter,
-            ['headers' => ['Authorization' => 'foo']],
+            ['base_uri' => 'http://example.com', 'headers' => ['Authorization' => 'foo']],
             sharedCache: true,
         );
 
@@ -1384,7 +1387,7 @@ class CachingHttpClientTest extends TestCase
         $client = new CachingHttpClient(
             $mockClient,
             $this->cacheAdapter,
-            ['headers' => ['Authorization' => 'foo']],
+            ['base_uri' => 'http://example.com', 'headers' => ['Authorization' => 'foo']],
             sharedCache: true,
         );
 
@@ -1410,7 +1413,7 @@ class CachingHttpClientTest extends TestCase
         $client = new CachingHttpClient(
             $mockClient,
             $this->cacheAdapter,
-            ['headers' => ['Authorization' => 'foo']],
+            ['base_uri' => 'http://example.com', 'headers' => ['Authorization' => 'foo']],
             sharedCache: true,
         );
 
@@ -3098,7 +3101,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('response for anonymous', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
         ]);
 
-        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, sharedCache: false);
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, ['base_uri' => 'http://example.com'], false);
         $alice = $client->withOptions($aliceOptions);
 
         $this->assertSame('response for alice', $alice->request('GET', 'http://example.com/foo-bar')->getContent());
@@ -3128,7 +3131,7 @@ class CachingHttpClientTest extends TestCase
             new MockResponse('bar'),
         ]);
 
-        $client = (new CachingHttpClient($mockClient, $this->cacheAdapter))->withOptions($options);
+        $client = (new CachingHttpClient($mockClient, $this->cacheAdapter, ['base_uri' => 'http://example.com']))->withOptions($options);
 
         $this->assertSame('foo', $client->request('GET', 'http://example.com/foo-bar')->getContent());
         $this->assertSame('bar', $client->request('GET', 'http://example.com/foo-bar')->getContent());

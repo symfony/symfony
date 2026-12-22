@@ -1205,9 +1205,9 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
 
     public function testNoPrivateNetworkLetsTheClientDropCredentialsOnRedirects()
     {
-        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['headers' => ['Cookie' => 'a=b']]);
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['base_uri' => 'http://127.0.0.1:'.self::port().'/', 'headers' => ['Cookie' => 'a=b']]);
         $client = new ScopingHttpClient($client, ['http://localhost:'.self::port().'/' => []]);
-        $client = (new NoPrivateNetworkHttpClient($client, '10.0.0.0/8'))->withOptions(['auth_bearer' => 'SECRET']);
+        $client = (new NoPrivateNetworkHttpClient($client, '10.0.0.0/8'))->withOptions(['base_uri' => 'http://127.0.0.1:'.self::port().'/', 'auth_bearer' => 'SECRET']);
 
         $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/301/proxy');
         $body = $response->toArray();

@@ -123,6 +123,7 @@ class DnsResolvingHttpClientTest extends TestCase
         $client->request('GET', 'https://example.com/')->getContent();
 
         $client = (new DnsResolvingHttpClient($mockClient, $resolver))->withOptions([
+            'base_uri' => 'https://example.com/',
             'auth_bearer' => 'foo',
             'headers' => ['Cookie' => 'a=b'],
         ]);

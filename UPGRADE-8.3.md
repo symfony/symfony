@@ -126,6 +126,28 @@ Form
  * The normalized data of `NumberType` and `MoneyType` is now a numeric string instead of a float when the `input` option is `string`, except for a `MoneyType` with a `divisor` other than 1. Listeners of the `SUBMIT` event must set a numeric string too
  * Deprecate not implementing `collectRenderingTrace()` in classes implementing `FormDataCollectorInterface`; the method will be added to the interface in 9.0
 
+HttpClient
+----------
+
+ * Deprecate sending credentials from the default options to an origin other than the one of the default `base_uri` option.
+   This covers the `auth_basic`, `auth_bearer` and `auth_ntlm` options and the `Authorization` and `Cookie` headers given to `HttpClient::create()`, to `withOptions()` or in the `http_client.default_options` configuration.
+   Such credentials are sent to every URL the client requests, even when an absolute URL points to another host.
+   In 9.0, they will only be sent to the origin of the default `base_uri` option.
+   Set `base_uri` to the origin they belong to (absolute URLs keep working), pass them as options of the request, or use `ScopingHttpClient::forBaseUris()`.
+   In the `http_client` configuration, move them to a scoped client that has a `base_uri`.
+
+   *Before*
+   ```php
+   $client = HttpClient::create(['auth_bearer' => $token]);
+   ```
+
+   *After*
+   ```php
+   $client = HttpClient::create(['base_uri' => 'https://api.example.com/', 'auth_bearer' => $token]);
+   ```
+
+ * Deprecate setting the `Authorization` and `Cookie` headers in the `http_client.default_options` configuration, define a scoped client with a `base_uri` or a `scope` option instead
+
 HttpFoundation
 --------------
 

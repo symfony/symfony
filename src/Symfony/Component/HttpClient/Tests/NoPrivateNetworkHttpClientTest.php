@@ -403,6 +403,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     {
         TestSocketServer::start('tls/redirect-server.php', self::port(8059));
         $client = new NoPrivateNetworkHttpClient(new NativeHttpClient([
+            'base_uri' => 'http://127.0.0.1:'.self::port(8059).'/',
             'auth_bearer' => 'foo',
             'headers' => ['Cookie' => 'a=b', 'X-Custom' => 'kept'],
         ]), '10.0.0.0/8');
@@ -434,6 +435,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         });
 
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions([
+            'base_uri' => 'https://104.26.14.6/',
             'auth_basic' => 'foo:bar',
             'headers' => ['Cookie' => 'a=b'],
             'auth_ntlm' => 'foo:bar',
@@ -441,12 +443,13 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $client->request('GET', 'https://104.26.14.6/')->getContent();
 
         $client = (new NoPrivateNetworkHttpClient($mockClient))->withOptions([
+            'base_uri' => 'https://104.26.14.6/',
             'auth_bearer' => 'foo',
             'headers' => ['Cookie' => 'a=b'],
         ]);
         $client->request('GET', 'https://104.26.14.6/')->getContent();
 
-        $client = new NoPrivateNetworkHttpClient(new TraceableHttpClient($mockClient->withOptions(['headers' => ['Authorization' => 'Bearer foo']])));
+        $client = new NoPrivateNetworkHttpClient(new TraceableHttpClient($mockClient->withOptions(['base_uri' => 'https://104.26.14.6/', 'headers' => ['Authorization' => 'Bearer foo']])));
         $client->request('GET', 'https://104.26.14.6/', ['auth_ntlm' => 'foo:bar'])->getContent();
 
         $this->assertSame([
@@ -474,6 +477,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
             return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/other-origin']) : new MockResponse('OK');
         });
         $mockClient = $mockClient->withOptions([
+            'base_uri' => 'https://104.26.14.6/',
             'auth_bearer' => 'foo',
             'headers' => ['Cookie' => 'a=b'],
             'auth_ntlm' => 'foo:bar',

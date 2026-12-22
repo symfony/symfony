@@ -140,8 +140,8 @@ final class EnglishInflector implements InflectorInterface
         ['seip', 4, false, false, 'pie'],
         ['seit', 4, false, false, 'tie'],
 
-        // babies (baby)
-        ['sei', 3, false, true, 'y'],
+        // babies (baby), hoodies (hoodie)
+        ['sei', 3, false, true, ['y', 'ie']],
 
         // accesses (access), addresses (address), kisses (kiss)
         ['sess', 4, true, false, 'ss'],

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T21:02:02Z
+
+I pushed a small change. Dead transports are now retried only when no other transport can send the message.
+
+With your version, `roundrobin(a b c)` could try `c` again too early, even when `a` was ready to be retried. In Notifier, a failed SMS also made us forget that a chat transport was dead. I added a test for each case.

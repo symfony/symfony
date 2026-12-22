@@ -648,7 +648,7 @@
             </trans-unit>
             <trans-unit id="166">
                 <source>This value is not valid YAML.</source>
-                <target state="needs-review-translation">هذه القيمة ليست YAML صالحًا.</target>
+                <target>هذه القيمة ليست YAML صالحة.</target>
             </trans-unit>
             <trans-unit id="167">
                 <source>The video stream is a thumbnail, not a video.</source>

@@ -30,7 +30,7 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
     public const ASSET_URL_PATTERN = <<<'REGEX'
         {
             (?|
-            (url\()\s*+(?!["']?(?:/|\#|%23|data|http|//))(?|
+            (url\()\s*+(?!["']?(?:/|\#|%23|data:|https?:|//))(?|
                 "([^"\s?#]++)([?#][^"]*+)?"
                 |
                 '([^"'\s?#]++)([?#][^"']*+)?'
@@ -38,7 +38,7 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
                 ((?:[^"'()\s?#]++|(?<!url)\()++)([?#](?:[^"'()]++|(?<!url)\()*+)?
             )\s*+(\))
             |
-            (@import\s++)(?!["']?(?:/|\#|%23|data|http|//))(?|
+            (@import\s++)(?!["']?(?:/|\#|%23|data:|https?:|//))(?|
                 "([^"\s?#]++)([?#][^"]*+)?"
                 |
                 '([^"'\s?#]++)([?#][^"']*+)?'

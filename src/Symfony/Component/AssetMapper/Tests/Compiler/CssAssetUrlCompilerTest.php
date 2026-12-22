@@ -37,6 +37,18 @@ class CssAssetUrlCompilerTest extends TestCase
                         publicPathWithoutDigest: '/assets/images/foo(1).png',
                         publicPath: '/assets/images/foo(1).123456.png',
                     ),
+                    '/project/assets/data/foo.png' => new MappedAsset('data/foo.png',
+                        publicPathWithoutDigest: '/assets/data/foo.png',
+                        publicPath: '/assets/data/foo.123456.png',
+                    ),
+                    '/project/assets/http/foo.png' => new MappedAsset('http/foo.png',
+                        publicPathWithoutDigest: '/assets/http/foo.png',
+                        publicPath: '/assets/http/foo.123456.png',
+                    ),
+                    '/project/assets/datatables.css' => new MappedAsset('datatables.css',
+                        publicPathWithoutDigest: '/assets/datatables.css',
+                        publicPath: '/assets/datatables.abcd123.css',
+                    ),
                     '/project/assets/more-styles.css' => new MappedAsset('more-styles.css',
                         publicPathWithoutDigest: '/assets/more-styles.css',
                         publicPath: '/assets/more-styles.abcd123.css',
@@ -218,6 +230,12 @@ class CssAssetUrlCompilerTest extends TestCase
             'expectedDependencies' => [],
         ];
 
+        yield 'relative_paths_starting_with_data_or_http' => [
+            'input' => '@import "datatables.css"; @import url(datatables.css); body { background: url("data/foo.png"), url(http/foo.png); }',
+            'expectedOutput' => '@import "datatables.abcd123.css"; @import url("datatables.abcd123.css"); body { background: url("data/foo.123456.png"), url("http/foo.123456.png"); }',
+            'expectedDependencies' => ['datatables.css', 'datatables.css', 'data/foo.png', 'http/foo.png'],
+        ];
+
         yield 'ignore_comments' => [
             'input' => 'body { background: url("images/foo.png"); /* background: url("images/bar.png"); */ }',
             'expectedOutput' => 'body { background: url("images/foo.123456.png"); /* background: url("images/bar.png"); */ }',
@@ -397,6 +415,12 @@ class CssAssetUrlCompilerTest extends TestCase
             'sourceLogicalName' => 'styles.css',
             'input' => '@import url(non-existent.css)',
             'expectedExceptionMessage' => 'Unable to find asset "non-existent.css" referenced in "/path/to/styles.css".',
+        ];
+
+        yield 'importing_non_existent_file_starting_with_data_throws_exception' => [
+            'sourceLogicalName' => 'styles.css',
+            'input' => '@import url(data/non-existent.css)',
+            'expectedExceptionMessage' => 'Unable to find asset "data/non-existent.css" referenced in "/path/to/styles.css".',
         ];
 
         yield 'importing_absolute_file_path_is_ignored' => [

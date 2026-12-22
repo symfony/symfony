@@ -712,6 +712,30 @@ class CrawlerTest extends TestCase
         $this->assertSame('tag:youtube.com,2008:video:kgZRZmEc9j4', $crawler->text());
     }
 
+    public function testFilterXPathWithCustomDefaultNamespaceInSubCrawler()
+    {
+        $crawler = $this->createTestXmlCrawler();
+        $crawler->setDefaultNamespacePrefix('x');
+
+        $this->assertSame('tag:youtube.com,2008:video:kgZRZmEc9j4', $crawler->children()->filterXPath('//x:id')->text());
+        $this->assertCount(1, $crawler->filterXPath('//x:entry'));
+    }
+
+    public function testFilterXPathWithCustomDefaultNamespaceSetAfterAQuery()
+    {
+        $crawler = $this->createTestXmlCrawler();
+
+        try {
+            $crawler->filterXPath('//x:entry');
+            $this->fail('->filterXPath() throws an \InvalidArgumentException when the prefix has no namespace');
+        } catch (\InvalidArgumentException) {
+        }
+
+        $crawler->setDefaultNamespacePrefix('x');
+
+        $this->assertCount(1, $crawler->filterXPath('//x:entry'));
+    }
+
     public function testFilterXPathWithNamespace()
     {
         $crawler = $this->createTestXmlCrawler()->filterXPath('//yt:accessControl');

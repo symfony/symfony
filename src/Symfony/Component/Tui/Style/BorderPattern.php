@@ -33,6 +33,9 @@ final class BorderPattern
     public const NORMAL = 'normal';
     public const ROUNDED = 'rounded';
     public const DOUBLE = 'double';
+    public const HEAVY = 'heavy';
+    public const DASHED = 'dashed';
+    public const DOTTED = 'dotted';
     public const TALL = 'tall';
     public const WIDE = 'wide';
     public const TALL_MEDIUM = 'tall-medium';
@@ -225,6 +228,9 @@ final class BorderPattern
             self::NORMAL => self::normal(),
             self::ROUNDED => self::rounded(),
             self::DOUBLE => self::double(),
+            self::HEAVY => self::heavy(),
+            self::DASHED => self::dashed(),
+            self::DOTTED => self::dotted(),
             self::TALL => self::tall(),
             self::WIDE => self::wide(),
             self::TALL_MEDIUM => self::tallMedium(),
@@ -264,6 +270,39 @@ final class BorderPattern
                 ['╔', '═', '╗'],
                 ['║', ' ', '║'],
                 ['╚', '═', '╝'],
+            ],
+        );
+    }
+
+    public static function heavy(): self
+    {
+        return new self(
+            [
+                ['┏', '━', '┓'],
+                ['┃', ' ', '┃'],
+                ['┗', '━', '┛'],
+            ],
+        );
+    }
+
+    public static function dashed(): self
+    {
+        return new self(
+            [
+                ['┌', '╌', '┐'],
+                ['╎', ' ', '╎'],
+                ['└', '╌', '┘'],
+            ],
+        );
+    }
+
+    public static function dotted(): self
+    {
+        return new self(
+            [
+                ['┌', '┈', '┐'],
+                ['┊', ' ', '┊'],
+                ['└', '┈', '┘'],
             ],
         );
     }

@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Style\Align;
+use Symfony\Component\Tui\Style\BorderPattern;
 use Symfony\Component\Tui\Style\Color;
 use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Style\Direction;
@@ -657,6 +658,7 @@ class TailwindStylesheetTest extends TestCase
         $resolved = $stylesheet->resolve($widget);
 
         $this->assertSame(1, $resolved->getBorder()->top);
+        $this->assertEquals(BorderPattern::fromName(substr($utilityClass, 7)), $resolved->getBorder()->pattern);
     }
 
     /**
@@ -667,6 +669,9 @@ class TailwindStylesheetTest extends TestCase
         yield 'normal' => ['border-normal'];
         yield 'rounded' => ['border-rounded'];
         yield 'double' => ['border-double'];
+        yield 'heavy' => ['border-heavy'];
+        yield 'dashed' => ['border-dashed'];
+        yield 'dotted' => ['border-dotted'];
         yield 'tall' => ['border-tall'];
         yield 'wide' => ['border-wide'];
         yield 'tall-medium' => ['border-tall-medium'];

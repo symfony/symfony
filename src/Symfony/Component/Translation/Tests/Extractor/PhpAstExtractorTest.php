@@ -361,7 +361,7 @@ final class PhpAstExtractorTest extends TestCase
     }
 
     #[DataProvider('emptyMessageBranchesProvider')]
-    public function testExtractionSkipsEmptyMessageBranches(string $fixture, array $expectedCatalogue): void
+    public function testExtractionSkipsEmptyMessageBranches(string $fixture, array $expectedCatalogue)
     {
         $extractor = new PhpAstExtractor([new TransMethodVisitor()]);
         $extractor->setPrefix('prefix: ');

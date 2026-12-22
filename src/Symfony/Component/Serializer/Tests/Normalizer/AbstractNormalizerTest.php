@@ -421,7 +421,7 @@ class AbstractNormalizerTest extends TestCase
         $uploadedFile = ['path' => __FILE__, 'originalName' => 'test.gif', 'test' => true];
 
         foreach ([new ObjectNormalizer(), new GetSetMethodNormalizer()] as $normalizer) {
-            $name = \get_class($normalizer);
+            $name = $normalizer::class;
             yield $name.' UploadedFile' => [$normalizer, UploadedFile::class, $uploadedFile];
             yield $name.' File' => [$normalizer, File::class, ['path' => __FILE__]];
             yield $name.' SplFileInfo' => [$normalizer, \SplFileInfo::class, ['filename' => __FILE__]];

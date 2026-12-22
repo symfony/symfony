@@ -1,0 +1,14 @@
+---------------------------------------------------------------------------
+
+by stof at 2026-12-18T16:47:57Z
+
+The CI reports some php-cs-fixer errors on files you modified. So there might be more issues needing to be fixed.
+
+---------------------------------------------------------------------------
+
+by keradus at 2026-12-18T17:08:38Z
+
+There are more issues,
+I work based on rules instead of based on files - so cognitive load to understand the diff is smaller.
+
+I can upload whole diff in one PR, but outcome could not be readable (353 files of misc changes)

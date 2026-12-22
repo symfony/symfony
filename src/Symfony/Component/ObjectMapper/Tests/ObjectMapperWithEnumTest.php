@@ -41,7 +41,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusLabelTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StringStatus;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\UntypedEnumGetterStatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\UntypedGetterStatusSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\UntypedScalarGetterStatusSource;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 
 final class ObjectMapperWithEnumTest extends TestCase
@@ -466,6 +468,32 @@ final class ObjectMapperWithEnumTest extends TestCase
 
         $this->assertSame('active', $mapper->map(new UntypedGetterStatusSource(), StatusTarget::class)->status);
         $this->assertSame('active', $mapper->map(new MixedGetterStatusSource(), StatusTarget::class)->status);
+    }
+
+    public function testKeepsTheScalarAnUntypedGetterReturnsForABackedEnumProperty()
+    {
+        $propertyAccessor = PropertyAccess::createPropertyAccessor();
+        $mappers = [
+            new ObjectMapper(propertyAccessor: $propertyAccessor),
+            new ObjectMapper(new EnumMappingMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $propertyAccessor), $propertyAccessor),
+        ];
+
+        foreach ($mappers as $mapper) {
+            $this->assertSame('active', $mapper->map(new UntypedScalarGetterStatusSource(), StatusTarget::class)->status);
+        }
+    }
+
+    public function testKeepsTheBackedEnumAnUntypedGetterReturnsForAScalarProperty()
+    {
+        $propertyAccessor = PropertyAccess::createPropertyAccessor();
+        $mappers = [
+            new ObjectMapper(propertyAccessor: $propertyAccessor),
+            new ObjectMapper(new EnumMappingMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $propertyAccessor), $propertyAccessor),
+        ];
+
+        foreach ($mappers as $mapper) {
+            $this->assertSame(StringStatus::Active, $mapper->map(new UntypedEnumGetterStatusSource(), ImplicitEnum::class)->status);
+        }
     }
 
     private function createMapper(): ObjectMapper

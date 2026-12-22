@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:53:07Z
+
+Thanks for the detailed description. I pushed a change to the loop. It doesn't convert the runs that are more than two days before the current one anymore. Converting every run made the loop 6 to 8 times slower when the start date is far in the past. Now it's as fast as before.

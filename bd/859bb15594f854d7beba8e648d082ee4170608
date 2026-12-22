@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T10:51:55Z
+
+This is a regression from #63496, and the `dotenv_extra_paths` option of the runtime component triggers it. With `DB_PASSWORD='pa$word'` in `.env`, an extra file that references `${DB_PASSWORD}` gets `pa` only. I pushed a test for the env key part of the patch.

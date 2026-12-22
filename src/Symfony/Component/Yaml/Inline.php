@@ -114,6 +114,10 @@ class Inline
      */
     public static function dump(mixed $value, int $flags = 0, bool $rootLevel = false): string
     {
+        if (\is_string($value) && !($flags & Yaml::DUMP_FORCE_DOUBLE_QUOTES_ON_VALUES) && preg_match('/\A[a-zA-Z_][a-zA-Z0-9_.-]*+\z/', $value)) {
+            return Escaper::requiresSingleQuoting($value) ? Escaper::escapeWithSingleQuotes($value) : $value;
+        }
+
         switch (true) {
             case \is_resource($value):
                 if (Yaml::DUMP_EXCEPTION_ON_INVALID_TYPE & $flags) {

@@ -82,7 +82,7 @@ final class MailtrapApiTransport extends AbstractApiTransport
     {
         $payload = [
             'from' => self::encodeEmail($envelope->getSender()),
-            'to' => array_map(self::encodeEmail(...), $email->getTo()),
+            'to' => array_map(self::encodeEmail(...), $this->getRecipients($email, $envelope)),
             'cc' => array_map(self::encodeEmail(...), $email->getCc()),
             'bcc' => array_map(self::encodeEmail(...), $email->getBcc()),
             'subject' => $email->getSubject(),

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:53:08Z
+
+I removed the `?? $content` fallback. It was there only for Psalm. On a PCRE error, it would silently ship CSS with urls that point to files that don't exist. A failure is better there, and a red Psalm job on this line is fine.

@@ -252,6 +252,48 @@ class XliffLintCommandTest extends TestCase
         self::assertStringMatchesFormat('%A::error file=%s,line=6,col=47::Opening and ending tag mismatch: target line 6 and source%A', trim($tester->getDisplay()));
     }
 
+    public function testLintIncorrectFileWithGitlabFormat()
+    {
+        $filename = $this->createFile('note <target>');
+        $tester = $this->createCommandTester();
+        $tester->execute(['filename' => [$filename], '--format' => 'gitlab'], ['decorated' => false]);
+
+        self::assertSame(1, $tester->getStatusCode(), 'Returns 1 in case of error');
+
+        $report = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertNotEmpty($report);
+        self::assertSame('xliff-lint', $report[0]['check_name']);
+        self::assertSame('major', $report[0]['severity']);
+        self::assertStringContainsString('Opening and ending tag mismatch: target line 6 and source', $report[0]['description']);
+        self::assertSame($filename, $report[0]['location']['path']);
+        self::assertSame(6, $report[0]['location']['lines']['begin']);
+        self::assertNotEmpty($report[0]['fingerprint']);
+    }
+
+    public function testLintTargetLanguageMismatchWithGitlabFormat()
+    {
+        $filename = $this->createFile('note', 'es');
+        $tester = $this->createCommandTester();
+        $tester->execute(['filename' => [$filename], '--format' => 'gitlab'], ['decorated' => false]);
+
+        self::assertSame(1, $tester->getStatusCode(), 'Returns 1 in case of error');
+
+        $report = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertCount(1, $report);
+        self::assertStringContainsString('There is a mismatch between the language included in the file name ("messages.en.xlf") and the "es" value used in the "target-language" attribute of the file.', $report[0]['description']);
+        self::assertSame(1, $report[0]['location']['lines']['begin']);
+    }
+
+    public function testLintCorrectFileWithGitlabFormat()
+    {
+        $filename = $this->createFile();
+        $tester = $this->createCommandTester();
+        $tester->execute(['filename' => [$filename], '--format' => 'gitlab'], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+
+        $tester->assertCommandIsSuccessful('Returns 0 in case of success');
+        self::assertSame([], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
     public function testLintAutodetectsGithubActionEnvironment()
     {
         $prev = getenv('GITHUB_ACTIONS');
@@ -372,7 +414,7 @@ class XliffLintCommandTest extends TestCase
 
     public static function provideCompletionSuggestions()
     {
-        yield 'option' => [['--format', ''], ['txt', 'json', 'github']];
+        yield 'option' => [['--format', ''], ['txt', 'json', 'github', 'gitlab']];
     }
 
     public function testValidateDoesNotResolveExternalEntitiesByDefault()

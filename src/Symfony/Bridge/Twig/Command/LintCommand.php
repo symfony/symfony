@@ -13,6 +13,7 @@ namespace Symfony\Bridge\Twig\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\CI\GithubActionReporter;
+use Symfony\Component\Console\CI\GitlabCiReporter;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
@@ -181,6 +182,7 @@ class LintCommand extends Command
             'txt' => $this->displayTxt($output, $io, $files),
             'json' => $this->displayJson($output, $files),
             'github' => $this->displayTxt($output, $io, $files, true),
+            'gitlab' => $this->displayGitlab($output, $files),
             default => throw new InvalidArgumentException(\sprintf('Supported formats are "%s".', implode('", "', $this->getAvailableFormatOptions()))),
         };
     }
@@ -209,6 +211,29 @@ class LintCommand extends Command
         } else {
             $io->warning(\sprintf('%d Twig files have valid syntax and %d contain errors.', \count($filesInfo) - $errors, $errors));
         }
+
+        return !$deprecations && !$errors ? 0 : 1;
+    }
+
+    private function displayGitlab(OutputInterface $output, array $filesInfo): int
+    {
+        $reporter = new GitlabCiReporter($output, 'twig-lint');
+        $deprecations = array_merge(...array_column($filesInfo, 'deprecations'));
+        $errors = 0;
+
+        foreach ($deprecations as $deprecation) {
+            $reporter->error($deprecation['message'], $deprecation['file'], $deprecation['line'] <= 0 ? null : (int) $deprecation['line']);
+        }
+
+        foreach ($filesInfo as $info) {
+            if (!$info['valid']) {
+                ++$errors;
+                $line = $info['exception']->getTemplateLine();
+                $reporter->error($info['exception']->getRawMessage(), $info['file'], $line <= 0 ? null : $line);
+            }
+        }
+
+        $reporter->write();
 
         return !$deprecations && !$errors ? 0 : 1;
     }
@@ -306,6 +331,6 @@ class LintCommand extends Command
     /** @return string[] */
     private function getAvailableFormatOptions(): array
     {
-        return ['txt', 'json', 'github'];
+        return ['txt', 'json', 'github', 'gitlab'];
     }
 }

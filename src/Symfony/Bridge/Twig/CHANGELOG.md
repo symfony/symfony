@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add the `csrf_input_field()` function to render a hidden CSRF field without the Form component
  * Add `TraceableTwigRendererEngine` to record the form theme blocks rendered for each form view
+ * Add a `gitlab` output format to the `lint:twig` command
 
 8.2
 ---

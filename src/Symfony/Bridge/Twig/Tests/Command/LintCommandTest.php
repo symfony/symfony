@@ -196,6 +196,50 @@ class LintCommandTest extends TestCase
         self::assertStringMatchesFormat('%A::error file=%s,line=1,col=0::Unexpected token "end of template" ("end of print statement" expected).%A', trim($tester->getDisplay()));
     }
 
+    public function testLintIncorrectFileWithGitlabFormat()
+    {
+        $filename = $this->createFile("{{ foo }}\n{{ bar");
+        $tester = $this->createCommandTester();
+        $tester->execute(['filename' => [$filename], '--format' => 'gitlab'], ['decorated' => false]);
+
+        self::assertSame(1, $tester->getStatusCode(), 'Returns 1 in case of error');
+
+        $report = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertCount(1, $report);
+        self::assertSame('twig-lint', $report[0]['check_name']);
+        self::assertSame('major', $report[0]['severity']);
+        self::assertSame('Unexpected token "end of template" ("end of print statement" expected).', $report[0]['description']);
+        self::assertSame($filename, $report[0]['location']['path']);
+        self::assertSame(2, $report[0]['location']['lines']['begin']);
+        self::assertNotEmpty($report[0]['fingerprint']);
+    }
+
+    public function testLintCorrectFileWithGitlabFormat()
+    {
+        $filename = $this->createFile('{{ foo }}');
+        $tester = $this->createCommandTester();
+        $tester->execute(['filename' => [$filename], '--format' => 'gitlab'], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+
+        self::assertSame(0, $tester->getStatusCode(), 'Returns 0 in case of success');
+        self::assertSame([], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testLintFileWithReportedDeprecationWithGitlabFormat()
+    {
+        $filename = $this->createFile("{{ foo }}\n{{ foo|deprecated_filter }}");
+        $tester = $this->createCommandTester();
+        $tester->execute(['filename' => [$filename], '--format' => 'gitlab', '--show-deprecations' => true], ['decorated' => false]);
+
+        self::assertSame(1, $tester->getStatusCode(), 'Returns 1 in case of deprecation');
+
+        $report = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertCount(1, $report);
+        self::assertSame('major', $report[0]['severity']);
+        self::assertStringContainsString('Filter "deprecated_filter" is deprecated', $report[0]['description']);
+        self::assertSame($filename, $report[0]['location']['path']);
+        self::assertSame(2, $report[0]['location']['lines']['begin']);
+    }
+
     public function testLintAutodetectsGithubActionEnvironment()
     {
         $prev = getenv('GITHUB_ACTIONS');
@@ -224,7 +268,7 @@ class LintCommandTest extends TestCase
 
     public static function provideCompletionSuggestions(): iterable
     {
-        yield 'option' => [['--format', ''], ['txt', 'json', 'github']];
+        yield 'option' => [['--format', ''], ['txt', 'json', 'github', 'gitlab']];
     }
 
     #[RequiresMethod(CompletionSuggestions::class, 'suggestPaths')]

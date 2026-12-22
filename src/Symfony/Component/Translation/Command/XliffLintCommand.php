@@ -13,6 +13,7 @@ namespace Symfony\Component\Translation\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\CI\GithubActionReporter;
+use Symfony\Component\Console\CI\GitlabCiReporter;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
@@ -163,6 +164,7 @@ class XliffLintCommand extends Command
             'txt' => $this->displayTxt($io, $files),
             'json' => $this->displayJson($io, $files),
             'github' => $this->displayTxt($io, $files, true),
+            'gitlab' => $this->displayGitlab($io, $files),
             default => throw new InvalidArgumentException(\sprintf('Supported formats are "%s".', implode('", "', $this->getAvailableFormatOptions()))),
         };
     }
@@ -195,6 +197,29 @@ class XliffLintCommand extends Command
         } else {
             $io->warning(\sprintf('%d XLIFF files have valid syntax and %d contain errors.', $countFiles - $erroredFiles, $erroredFiles));
         }
+
+        return min($erroredFiles, 1);
+    }
+
+    private function displayGitlab(SymfonyStyle $io, array $filesInfo): int
+    {
+        $reporter = new GitlabCiReporter($io, 'xliff-lint');
+        $erroredFiles = 0;
+
+        foreach ($filesInfo as $info) {
+            if ($info['valid']) {
+                continue;
+            }
+
+            ++$erroredFiles;
+
+            foreach ($info['messages'] as $error) {
+                // general document errors have a '-1' line number
+                $reporter->error($error['message'], $info['file'] ?? 'php://stdin', -1 === $error['line'] ? null : $error['line']);
+            }
+        }
+
+        $reporter->write();
 
         return min($erroredFiles, 1);
     }
@@ -287,6 +312,6 @@ class XliffLintCommand extends Command
     /** @return string[] */
     private function getAvailableFormatOptions(): array
     {
-        return ['txt', 'json', 'github'];
+        return ['txt', 'json', 'github', 'gitlab'];
     }
 }

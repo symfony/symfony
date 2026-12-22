@@ -394,6 +394,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
             $collectedErrorCountBeforeConstructor = \count($context['not_normalizable_value_exceptions'] ?? []);
             $skipInvalidAttributes = $context[self::SKIP_INVALID_ATTRIBUTES] ?? $this->defaultContext[self::SKIP_INVALID_ATTRIBUTES] ?? false;
             $denormalizedArguments = [];
+            $failedArguments = [];
             $hasInvalidArgument = false;
 
             foreach ($constructorParameters as $constructorParameter) {
@@ -461,6 +462,8 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                     try {
                         $denormalizedArguments[$key] = $params[$paramName] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $attributeContext, $format);
                     } catch (NotNormalizableValueException $exception) {
+                        $failedArguments[] = $key;
+
                         if ($skipInvalidAttributes) {
                             $skipped = true;
                         } elseif (!isset($context['not_normalizable_value_exceptions'])) {
@@ -522,6 +525,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                 // the object normalizer sets the valid arguments without denormalizing them again
                 $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
 
+                // the errors of these values are collected already
+                foreach ($failedArguments as $key) {
+                    unset($data[$key]);
+                }
+
                 return $reflectionClass->newInstanceWithoutConstructor();
             }
 
@@ -568,6 +576,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                 // the object normalizer sets these values without denormalizing them again
                 $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
+
+                // the errors of these values are collected already
+                foreach ($failedArguments as $key) {
+                    unset($data[$key]);
+                }
 
                 return $reflectionClass->newInstanceWithoutConstructor();
             }

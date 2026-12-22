@@ -771,9 +771,7 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
      */
     private function isExplicitlyPrivate(Response $response): bool
     {
-        return \Closure::bind(function (): bool {
-            return isset($this->cacheControl['private']);
-        }, $response->headers, HeaderBag::class)();
+        return \Closure::bind(fn (): bool => isset($this->cacheControl['private']), $response->headers, HeaderBag::class)();
     }
 
     /**

@@ -19,9 +19,7 @@ class AbstractSurrogateTest extends TestCase
 {
     public function testBodyEvalBoundaryIsNotDerivedFromThePreviousOne()
     {
-        $generate = \Closure::bind(static function () {
-            return self::generateBodyEvalBoundary();
-        }, null, AbstractSurrogate::class);
+        $generate = \Closure::bind(static fn () => self::generateBodyEvalBoundary(), null, AbstractSurrogate::class);
 
         $first = $generate();
         $second = $generate();

@@ -76,8 +76,9 @@ final class JsonSchemaDumper
     {
         $defs = array_merge(self::STRUCTURAL_DEFS, $this->typeDefs);
 
-        // array nodes turn true, and false with treatFalseLike([]), into an empty array before checking their type
+        // Array nodes can turn booleans into an empty array or accept false to unset the node.
         foreach (['array', 'array_null', 'object', 'object_null'] as $type) {
+            $defs[$type.'_or_false'] = ['anyOf' => [$defs[$type], ['const' => false]]];
             $defs[$type.'_or_true'] = ['anyOf' => [$defs[$type], ['const' => true]]];
             $defs[$type.'_or_boolean'] = ['anyOf' => [$defs[$type], ['type' => 'boolean']]];
         }
@@ -216,7 +217,7 @@ final class JsonSchemaDumper
             $normalizedTypes = array_diff([
                 ...$node->getNormalizedTypes(),
                 ...$acceptedTypes,
-            ], [ExprBuilder::TYPE_ANY, ExprBuilder::TYPE_ARRAY]);
+            ], $node instanceof ScalarNode ? [ExprBuilder::TYPE_ANY] : [ExprBuilder::TYPE_ANY, ExprBuilder::TYPE_ARRAY]);
 
             if (isset($schema['type']) && $node->hasDefaultValue() && null === $node->getDefaultValue()) {
                 $normalizedTypes[] = 'null';
@@ -263,7 +264,7 @@ final class JsonSchemaDumper
     }
 
     /**
-     * Returns the type of the array shape of a node, accepting the booleans that the node turns into an empty array.
+     * Returns the type of the array shape of a node, including the booleans accepted by the node.
      */
     private function arrayShapeTypeRef(ArrayNode $node, string $type): string
     {
@@ -273,13 +274,18 @@ final class JsonSchemaDumper
             ...($node->getAttribute('_json_schema_accepted_types') ?? []),
         ], true);
 
+        if ($acceptsBooleans) {
+            return '#/$defs/types/'.$type;
+        }
+
         // an empty array does not satisfy a minimum number of elements, nor the required children of a list item
         $rejectsEmptyArray = $node instanceof PrototypedArrayNode
             ? $node->getMinNumberOfElements() > 0
             : $this->inListItem && array_any($node->getChildren(), static fn (NodeInterface $child) => $child->isRequired());
 
-        if (!$acceptsBooleans && !$rejectsEmptyArray) {
-            $acceptsTrue = $acceptsFalse = false;
+        $acceptsFalse = $node->getAttribute('can_be_unset', false);
+        if (!$rejectsEmptyArray) {
+            $acceptsTrue = false;
             foreach ($node->getEquivalentValues() as [$from, $to]) {
                 if ([] === $to) {
                     if (true === $from) {
@@ -290,16 +296,12 @@ final class JsonSchemaDumper
                 }
             }
 
-            if ($acceptsTrue && $acceptsFalse) {
-                return '#/$defs/types/'.$type.'_or_boolean';
-            }
-
             if ($acceptsTrue) {
-                return '#/$defs/types/'.$type.'_or_true';
+                return '#/$defs/types/'.$type.($acceptsFalse ? '_or_boolean' : '_or_true');
             }
         }
 
-        return '#/$defs/types/'.$type;
+        return '#/$defs/types/'.$type.($acceptsFalse ? '_or_false' : '');
     }
 
     /**

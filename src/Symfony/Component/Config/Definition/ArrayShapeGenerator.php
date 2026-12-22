@@ -49,6 +49,10 @@ final class ArrayShapeGenerator
                 return $typeString;
             }
 
+            if ($node instanceof BaseNode && \in_array(ExprBuilder::TYPE_ARRAY, $node->getNormalizedTypes(), true)) {
+                $typeString = 'array|'.$typeString;
+            }
+
             if ($node instanceof StringNode && $node->hasDefaultValue() && null === $node->getDefaultValue()) {
                 $typeString .= '|null';
             }
@@ -60,15 +64,17 @@ final class ArrayShapeGenerator
             return $typeString.'|\\'.ParamConfigurator::class;
         }
 
+        $prefix = $node->getAttribute('can_be_unset') && !\in_array(ExprBuilder::TYPE_BOOL, $node->getNormalizedTypes(), true) ? 'false|' : '';
+
         if ($node instanceof PrototypedArrayNode) {
             $isHashmap = (bool) $node->getKeyAttribute();
             $arrayShape = ($isHashmap ? 'array<' : 'list<').self::doGeneratePhpDoc($node->getPrototype(), $nestingLevel, $resolveAlias).'>';
 
-            return implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
+            return $prefix.implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
         }
 
         if (!($children = $node->getChildren()) && !$node->getParent() instanceof PrototypedArrayNode) {
-            return $node->hasDefaultValue() && null === $node->getDefaultValue() ? 'array<mixed>|null' : 'array<mixed>';
+            return $prefix.($node->hasDefaultValue() && null === $node->getDefaultValue() ? 'array<mixed>|null' : 'array<mixed>');
         }
 
         $elementsAtParentLevel = array_filter($children, static fn (NodeInterface $child) => $child instanceof PrototypedArrayNode && null !== $child->getAttribute('elements_at_parent_level'));
@@ -103,7 +109,7 @@ final class ArrayShapeGenerator
             );
         }
 
-        return implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
+        return $prefix.implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
     }
 
     /**

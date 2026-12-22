@@ -39,8 +39,10 @@ use Symfony\Component\Security\Http\AccessToken\SenderConstraintInterface;
  * sent a second time (Section 11.1).
  *
  * The URL the "htu" claim is compared with is the one this resource server answers on, as the framework
- * resolves it: a deployment behind a reverse proxy therefore declares its trusted proxies and hosts, or the
- * scheme and host it compares are the ones of the internal request rather than the ones the client called.
+ * resolves it from the Host header of the request. Trusted hosts are therefore required, or a proof made for
+ * another origin would be accepted here when sent with the Host header of that origin. A deployment behind a
+ * reverse proxy also declares its trusted proxies, or the scheme and host it compares are the ones of the
+ * internal request rather than the ones the client called.
  *
  * This resource server issues no nonce (Section 8), so a request is never answered with "use_dpop_nonce":
  * the freshness of a proof is what its "iat" and the replay cache make of it.
@@ -129,6 +131,10 @@ final class DpopSenderConstraint implements SenderConstraintInterface
 
     public function check(Request $request, #[\SensitiveParameter] string $accessToken, array $claims): void
     {
+        if (!Request::getTrustedHosts()) {
+            throw new \LogicException('DPoP authentication requires trusted hosts to be configured to prevent host header injection; configure the "framework.trusted_hosts" option or call "Request::setTrustedHosts()".');
+        }
+
         if (!class_exists(JWSVerifier::class)) {
             throw new \LogicException('You cannot use DPoP since "web-token/jwt-library" is not installed. Try running "composer require web-token/jwt-library".');
         }

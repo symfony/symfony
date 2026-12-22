@@ -460,4 +460,12 @@ class TextWrapperTest extends TestCase
         $this->assertSame(["\e[38:2::255:0:0maaa", "\e[38:2::255:0:0mbbb\e[0m"], TextWrapper::wrapTextWithAnsi("\e[38:2::255:0:0maaa bbb\e[0m", 3));
         $this->assertSame(["\e[48:5:1maaa\e[49m", "\e[48:5:1mbbb\e[0m"], TextWrapper::wrapTextWithAnsi("\e[48:5:1maaa bbb\e[0m", 3));
     }
+
+    public function testNoBlankLineBeforeALongWordInAStyle()
+    {
+        $this->assertSame(["\e[1mfoo", "\e[1mabc", "\e[1mde\e[0m"], TextWrapper::wrapTextWithAnsi("\e[1mfoo abcde\e[0m", 3));
+        $this->assertSame(["\e]8;;https://x.org\x07foo\e]8;;\x07", "\e]8;;https://x.org\x07abc\e]8;;\x07", "\e]8;;https://x.org\x07de\e]8;;\x07"], TextWrapper::wrapTextWithAnsi("\e]8;;https://x.org\x07foo abcde\e]8;;\x07", 3));
+        // The end of a style before a character without width is kept
+        $this->assertSame(["\e[1mfoo", "\e[1m\e[22m\u{2060}", 'abc', 'de'], TextWrapper::wrapTextWithAnsi("\e[1mfoo \e[22m\u{2060} abcde", 3));
+    }
 }

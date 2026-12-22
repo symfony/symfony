@@ -217,16 +217,21 @@ final class TextWrapper
 
             // Token itself is too long - break it character by character
             if ($tokenVisibleLength > $width && !$isWhitespace) {
-                if ('' !== $currentLine) {
+                $lineStart = '';
+                if ($currentVisibleLength > 0) {
                     // Trim before adding the reset, which would keep the trailing spaces from being trimmed
                     $wrapped[] = rtrim($currentLine).$tracker->getLineEndReset();
                     $currentLine = '';
                     $currentVisibleLength = 0;
+                } elseif ($currentLine !== $tracker->getActiveCodes()) {
+                    // Nothing is visible yet: the word starts on this line, after the codes that it does not repeat
+                    $lineStart = $currentLine;
                 }
 
                 // Break long token
                 $broken = self::breakLongWord($tokenText, $width, $tracker);
                 $brokenLines = $broken['lines'];
+                $brokenLines[0] = $lineStart.($brokenLines[0] ?? '');
                 $lastIndex = \count($brokenLines) - 1;
                 for ($i = 0; $i < $lastIndex; ++$i) {
                     $wrapped[] = rtrim($brokenLines[$i]);

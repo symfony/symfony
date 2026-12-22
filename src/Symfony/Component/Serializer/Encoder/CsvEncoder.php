@@ -98,6 +98,10 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
 
         [$delimiter, $enclosure, $keySeparator, $headers, $escapeFormulas, $outputBom] = $this->getCsvOptions($context);
 
+        if ($outputBom) {
+            fwrite($handle, self::UTF8_BOM);
+        }
+
         $firstRowToFlatten = 0;
         if (!$escapeFormulas) {
             foreach ($data as $row) {
@@ -155,12 +159,8 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         $value = stream_get_contents($handle);
         fclose($handle);
 
-        if ($outputBom) {
-            if (!preg_match('//u', $value)) {
-                throw new UnexpectedValueException('You are trying to add a UTF-8 BOM to a non UTF-8 text.');
-            }
-
-            $value = self::UTF8_BOM.$value;
+        if ($outputBom && !preg_match('//u', $value)) {
+            throw new UnexpectedValueException('You are trying to add a UTF-8 BOM to a non UTF-8 text.');
         }
 
         return $value;

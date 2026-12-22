@@ -1,0 +1,4 @@
+{
+    "description": "Where to ship.",
+    "enum": [{"street": "Main Street"}]
+}

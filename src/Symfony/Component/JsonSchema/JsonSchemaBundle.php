@@ -23,6 +23,7 @@ use Symfony\Component\JsonSchema\DependencyInjection\SerializerDefaultContextPas
 use Symfony\Component\JsonSchema\ParameterSchemaEnricher\ParameterSchemaEnricherInterface;
 use Symfony\Component\JsonSchema\PropertySchemaEnricher\PropertySchemaEnricherInterface;
 use Symfony\Component\JsonSchema\PropertySchemaProvider\PropertySchemaProviderInterface;
+use Symfony\Component\JsonSchema\SchemaFragmentProvider\SchemaFragmentProviderInterface;
 use Symfony\Component\PropertyInfo\PropertyInfoBundle;
 use Symfony\Component\TypeInfo\TypeInfoBundle;
 
@@ -61,5 +62,7 @@ class JsonSchemaBundle extends AbstractBundle
             ->addTag('json_schema.definition_processor');
         $container->registerForAutoconfiguration(ParameterSchemaEnricherInterface::class)
             ->addTag('json_schema.parameter_schema_enricher');
+        $container->registerForAutoconfiguration(SchemaFragmentProviderInterface::class)
+            ->addTag('json_schema.schema_fragment_provider');
     }
 }

@@ -11,28 +11,32 @@
 
 namespace Symfony\Component\JsonSchema\ParameterSchemaEnricher;
 
-use Symfony\Component\JsonSchema\Attribute\JsonSchemaConstraint;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\JsonSchema\Configuration;
 use Symfony\Component\JsonSchema\PropertySchemaEnricher\AttributePropertySchemaEnricher;
 use Symfony\Component\JsonSchema\SchemaDocument;
+use Symfony\Component\JsonSchema\SchemaFragmentProvider\SchemaFragmentProviderInterface;
 
 /**
+ * Applies the #[JsonSchemaConstraint], #[JsonSchemaFile] and #[JsonSchemaFragment] attributes, the same way as {@see AttributePropertySchemaEnricher}.
+ *
  * @experimental
  */
 final class AttributeParameterSchemaEnricher implements ParameterSchemaEnricherInterface
 {
+    /**
+     * @param array<string, SchemaFragmentProviderInterface>|ContainerInterface $schemaFragmentProviders Indexed by the name used in #[JsonSchemaFragment]
+     */
+    public function __construct(
+        private readonly array|ContainerInterface $schemaFragmentProviders = [],
+    ) {
+    }
+
     public function enrich(ParameterSchema $parameter, Configuration $config, SchemaDocument $document): ParameterSchema
     {
-        foreach ($parameter->parameter->getAttributes(JsonSchemaConstraint::class) as $attribute) {
-            $constraint = $attribute->newInstance();
+        $required = $parameter->required;
+        $schema = AttributePropertySchemaEnricher::applyAttributes($parameter->parameter, $parameter->schema, $required, $config->dialect, $this->schemaFragmentProviders);
 
-            $parameter = $parameter->withSchema(AttributePropertySchemaEnricher::applyConstraint($constraint, $parameter->schema, $config->dialect));
-
-            if (null !== $constraint->required) {
-                $parameter = $parameter->withRequired($constraint->required);
-            }
-        }
-
-        return $parameter;
+        return $parameter->withSchema($schema)->withRequired($required);
     }
 }

@@ -41,6 +41,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\Bundle\ObjectToBeMapped;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Bundle\ParentEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Bundle\ParentEntityResource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Bundle\TransformCallable;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ComputedStatusSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusTarget;
 use Symfony\Component\ObjectMapper\Transform\MapCollection;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
@@ -123,6 +125,14 @@ class ObjectMapperBundleTest extends TestCase
         $this->assertSame('Laptop', $mapped->name);
         $this->assertInstanceOf(NestedEntityResource::class, $mapped->nested);
         $this->assertSame('Electronics', $mapped->nested->name);
+    }
+
+    public function testConvertsBackedEnumReturnedByAGetter()
+    {
+        $kernel = new TestObjectMapperKernel('test', true, $this->varDir);
+        $kernel->boot();
+
+        $this->assertSame('active', $kernel->getContainer()->get('test.object_mapper')->map(new ComputedStatusSource(), StatusTarget::class)->status);
     }
 
     public function testMapNestedObjectWhenNoClassMapIsBuilt()

@@ -61,7 +61,7 @@ final class MessageBirdTransport extends AbstractTransport
         $endpoint = \sprintf('https://%s/messages', $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
             'auth_basic' => ['AccessKey', $this->token],
-            'body' => array_filter($options),
+            'body' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

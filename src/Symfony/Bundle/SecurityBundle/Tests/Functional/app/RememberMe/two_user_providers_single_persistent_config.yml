@@ -29,5 +29,5 @@ security:
                 token_provider: app.static_token_provider
 
     access_control:
-        - { path: ^/admin, roles: ROLE_ADMIN }
-        - { path: ^/profile, roles: ROLE_USER }
+        - { path: ^/admin, is_granted: ROLE_ADMIN }
+        - { path: ^/profile, is_granted: ROLE_USER }

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T13:59:55Z
+
+Thanks for the report. #69126 went to 5.4 as a hardening, so the fix of its regression goes there too.

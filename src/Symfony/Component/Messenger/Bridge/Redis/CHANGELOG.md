@@ -6,6 +6,7 @@ CHANGELOG
 
  * Ignore the `serializer` option when it is set to `1` (`\Redis::SERIALIZER_PHP`)
  * Deprecate setting the `serializer` option to another value than `0` (`\Redis::SERIALIZER_NONE`)
+ * Make `RedisReceiver` and `RedisTransport` implement `ReleasableReceiverInterface`
 
 8.2
 ---

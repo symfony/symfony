@@ -11,11 +11,14 @@
 
 namespace Symfony\Component\Console\Attribute;
 
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\DateTimeValueResolver;
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\UidValueResolver;
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Question\ChoiceQuestion;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Uid\AbstractUid;
 
 #[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]
 class AskChoice implements InteractiveAttributeInterface
@@ -114,6 +117,19 @@ class AskChoice implements InteractiveAttributeInterface
                 } else {
                     $value = $enumClass::from($value);
                 }
+            }
+
+            $resolver = match (true) {
+                !$reflection->isProperty() => null,
+                is_subclass_of($type->getName(), AbstractUid::class) => new UidValueResolver(),
+                is_a($type->getName(), \DateTimeInterface::class, true) => new DateTimeValueResolver(),
+                default => null,
+            };
+
+            if ($resolver) {
+                $copy = clone $input;
+                $copy->setArgument($name, $value);
+                $value = [...$resolver->resolve($reflection->getName(), $copy, $reflection)][0];
             }
 
             if ($reflection->isProperty()) {

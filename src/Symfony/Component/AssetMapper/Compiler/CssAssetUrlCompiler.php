@@ -25,12 +25,24 @@ use Symfony\Component\Filesystem\Path;
 final class CssAssetUrlCompiler implements AssetCompilerInterface
 {
     // https://regex101.com/r/BOJ3vG/2
+    // "(?<!url)\(" stops an unclosed url() at the next one; without this, matching takes quadratic time
+    // A single-quoted url that contains double quotes doesn't match, because compile() always writes double quotes
     public const ASSET_URL_PATTERN = <<<'REGEX'
         {
             (?|
-            (url\()\s*+["']?(?!(?:/|\#|%23|data|http|//))([^"')\s?#]++)([?#][^"')]++)?["']?\s*+(\))
+            (url\()\s*+(?!["']?(?:/|\#|%23|data|http|//))(?|
+                "([^"\s?#]++)([?#][^"]*+)?"
+                |
+                '([^"'\s?#]++)([?#][^"']*+)?'
+                |
+                ((?:[^"'()\s?#]++|(?<!url)\()++)([?#](?:[^"'()]++|(?<!url)\()*+)?
+            )\s*+(\))
             |
-            (@import\s++)["'](?!(?:/|\#|%23|data|http|//))([^"')\s?#]++)([?#][^"')]++)?["']
+            (@import\s++)(?!["']?(?:/|\#|%23|data|http|//))(?|
+                "([^"\s?#]++)([?#][^"]*+)?"
+                |
+                '([^"'\s?#]++)([?#][^"']*+)?'
+            )
             )
         }x
         REGEX;
@@ -50,23 +62,23 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
         foreach ($commentMatches[0] as $match) {
             if ('/*' === $match[0]) {
                 $start = $match[1];
-            } elseif ($start) {
+            } elseif (null !== $start) {
                 $commentBlocks[] = [$start, $match[1]];
                 $start = null;
             }
         }
 
-        return preg_replace_callback(self::ASSET_URL_PATTERN, function ($matches) use ($asset, $assetMapper, $commentBlocks) {
+        $commentIndex = 0;
+
+        return preg_replace_callback(self::ASSET_URL_PATTERN, function ($matches) use ($asset, $assetMapper, $commentBlocks, &$commentIndex) {
             $matchPos = $matches[0][1];
 
             // Ignore matches inside comments
-            foreach ($commentBlocks as $block) {
-                if ($matchPos > $block[0]) {
-                    if ($matchPos < $block[1]) {
-                        return $matches[0][0];
-                    }
-                    break;
-                }
+            while ($matchPos > ($commentBlocks[$commentIndex][1] ?? \PHP_INT_MAX)) {
+                ++$commentIndex;
+            }
+            if ($matchPos > ($commentBlocks[$commentIndex][0] ?? \PHP_INT_MAX)) {
+                return $matches[0][0];
             }
 
             try {

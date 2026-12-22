@@ -20,6 +20,7 @@ use Symfony\Component\Console\ArgumentResolver\ValueResolver\ServiceValueResolve
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\Ask;
+use Symfony\Component\Console\Attribute\AskChoice;
 use Symfony\Component\Console\Attribute\Interact;
 use Symfony\Component\Console\Attribute\MapDateTime;
 use Symfony\Component\Console\Attribute\MapInput;
@@ -499,7 +500,7 @@ class InvokableCommandTest extends TestCase
         $display = preg_replace('/\s+/', ' ', $tester->getDisplay());
         self::assertStringContainsString('The uid for the "id" argument is invalid.', $display);
         self::assertStringContainsString('The "created-at" argument requires a value.', $display);
-        self::assertStringContainsString('Invalid date given for parameter "$updatedAt".', $display);
+        self::assertStringContainsString('Invalid date given for property "$updatedAt".', $display);
     }
 
     public function testAskUidOnMapInputWithCustomValidator()
@@ -522,6 +523,29 @@ class InvokableCommandTest extends TestCase
         $tester->execute([], ['interactive' => true]);
 
         self::assertSame('019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e', (string) $invokable->received->id);
+    }
+
+    public function testAskChoiceUidAndDateOnMapInput()
+    {
+        $invokable = new class {
+            public ?UidAndDateAskChoiceInputDto $received = null;
+
+            public function __invoke(#[MapInput] UidAndDateAskChoiceInputDto $input): int
+            {
+                $this->received = $input;
+
+                return Command::SUCCESS;
+            }
+        };
+        $command = new Command('foo');
+        $command->setCode($invokable);
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['1', '2026-01-03']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertEquals(new UuidV7('019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4f'), $invokable->received->id);
+        self::assertEquals(new \DateTimeImmutable('2026-01-03'), $invokable->received->createdAt);
     }
 
     public function testAskIntOnMapInputRepromptsOnInvalidInput()
@@ -677,7 +701,7 @@ class InvokableCommandTest extends TestCase
         $command->setCode(static fn (#[MapInput] DateInteractInputDto $input): int => Command::SUCCESS);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Invalid date given for parameter "$since".');
+        $this->expectExceptionMessageMatches('/^Invalid date given for property "\$since"\.$/');
 
         (new CommandTester($command))->execute(['--since' => 'garbage'], ['interactive' => true]);
     }
@@ -1640,4 +1664,15 @@ final class UidWithValidatorAskInputDto
     #[Argument]
     #[Ask('Id?', validator: 'strtolower')]
     public UuidV7 $id;
+}
+
+final class UidAndDateAskChoiceInputDto
+{
+    #[Argument]
+    #[AskChoice('Id?', ['019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e', '019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4f'])]
+    public UuidV7 $id;
+
+    #[Argument]
+    #[AskChoice('Created at?', ['2026-01-02', '2026-01-03'])]
+    public \DateTimeImmutable $createdAt;
 }

@@ -63,14 +63,28 @@
                         "string",
                         "null"
                     ],
-                    "format": "ipv4"
+                    "anyOf": [
+                        {
+                            "format": "ipv4"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "publicIpv6": {
                     "type": [
                         "string",
                         "null"
                     ],
-                    "format": "ipv6"
+                    "anyOf": [
+                        {
+                            "format": "ipv6"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "couponCode": {
                     "type": "string",
@@ -87,7 +101,14 @@
                 "noTldEmail": {
                     "type": "string",
                     "default": "",
-                    "format": "email"
+                    "anyOf": [
+                        {
+                            "format": "email"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "website": {
                     "type": "string",
@@ -96,7 +117,14 @@
                 "relativeWebsite": {
                     "type": "string",
                     "default": "",
-                    "format": "uri-reference"
+                    "anyOf": [
+                        {
+                            "format": "uri-reference"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "ip": {
                     "type": "string",

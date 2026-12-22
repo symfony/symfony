@@ -133,6 +133,14 @@ class RedisSessionHandler extends AbstractSessionHandler
 
         $ttl = ($this->ttl instanceof \Closure ? ($this->ttl)() : $this->ttl) ?? \ini_get('session.gc_maxlifetime');
 
-        return $this->redis->expire($this->prefix.$sessionId, (int) $ttl);
+        $key = $this->prefix.$sessionId;
+        $result = $this->redis->expire($key, (int) $ttl);
+
+        if ($result instanceof ErrorInterface) {
+            return false;
+        }
+
+        // A concurrent logout may have removed the session since it was read.
+        return $result || ($sessionId === $this->existingSessionId && 0 === $this->redis->exists($key));
     }
 }

@@ -43,6 +43,6 @@ trait ComparableValuesTrait
 
     private static function isNumber(mixed $value): bool
     {
-        return \is_int($value) || \is_float($value) || $value instanceof \GMP || $value instanceof \BcMath\Number;
+        return \is_int($value) || \is_float($value) || $value instanceof \GMP || $value instanceof \BcMath\Number || $value instanceof \Decimal\Decimal;
     }
 }

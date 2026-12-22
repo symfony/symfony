@@ -72,22 +72,35 @@ class XliffUpdateSourcesCommandTest extends TestCase
         $this->assertFileContainsSource('Hello there', $frFile);
     }
 
-    public function testCommandUpdatesXliff2Files()
+    #[DataProvider('provideXliff2Formats')]
+    public function testCommandUpdatesXliff2Files(string $format, string $version, string $namespaceVersion)
     {
-        $originalEnContent = $this->createXliff2('en', 'hello', 'hello', 'Hello there');
+        $originalEnContent = $this->createXliff2('en', 'hello', 'hello', 'Hello there', 'messages', $version, $namespaceVersion);
         $enFile = $this->createFile($originalEnContent, 'messages.en.xlf');
 
-        $originalFrContent = $this->createXliff2('fr', 'hello', 'hello', 'Bonjour !');
+        $originalFrContent = $this->createXliff2('fr', 'hello', 'hello', 'Bonjour !', 'messages', $version, $namespaceVersion);
         $frFile = $this->createFile($originalFrContent, 'messages.fr.xlf');
 
         $tester = new CommandTester($this->createCommand(enabledLocales: ['en', 'fr']));
-        $tester->execute(['--format' => 'xlf20']);
+        $tester->execute(['--format' => $format]);
 
         $tester->assertCommandIsSuccessful();
 
         // All locales should be updated
         $this->assertFileContainsSource('Hello there', $enFile);
         $this->assertFileContainsSource('Hello there', $frFile);
+
+        foreach ([$enFile, $frFile] as $file) {
+            $this->assertStringContainsString('xmlns="urn:oasis:names:tc:xliff:document:'.$namespaceVersion.'" version="'.$version.'"', file_get_contents($file));
+        }
+        $this->assertStringContainsString('<target>Bonjour !</target>', file_get_contents($frFile));
+    }
+
+    public static function provideXliff2Formats(): iterable
+    {
+        yield ['xlf20', '2.0', '2.0'];
+        yield ['xlf21', '2.1', '2.0'];
+        yield ['xlf22', '2.2', '2.2'];
     }
 
     public function testCommandUpdatesOnlyProvidedLocales()
@@ -288,6 +301,11 @@ class XliffUpdateSourcesCommandTest extends TestCase
             ['--locales', 'fr', '--locales', 'it', '--domains'],
             ['messages', 'validators'],
         ];
+
+        yield '--format' => [
+            ['--format'],
+            ['xlf12', 'xlf20', 'xlf21', 'xlf22'],
+        ];
     }
 
     #[RequiresMethod(CompletionSuggestions::class, 'suggestDirectories')]
@@ -338,11 +356,11 @@ class XliffUpdateSourcesCommandTest extends TestCase
             XLIFF;
     }
 
-    private function createXliff2(string $locale, string $name, string $source, string $target, string $domain = 'messages'): string
+    private function createXliff2(string $locale, string $name, string $source, string $target, string $domain = 'messages', string $version = '2.0', string $namespaceVersion = '2.0'): string
     {
         return <<<XLIFF
             <?xml version="1.0" encoding="utf-8"?>
-            <xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" trgLang="{$locale}">
+            <xliff xmlns="urn:oasis:names:tc:xliff:document:{$namespaceVersion}" version="{$version}" srcLang="en" trgLang="{$locale}">
               <file id="{$domain}.{$locale}">
                 <unit id="some-id" name="{$name}">
                   <segment>

@@ -8,6 +8,8 @@ CHANGELOG
  * Include container-discovered PHP translation calls when passing a bundle or directory to `translation:extract` or `debug:translation`
  * Add `TranslatableMoney` to format an amount in a given currency with the locale of the translation
  * Add a `gitlab` output format to the `lint:xliff` command
+ * Add support for dumping XLIFF 2.1 and 2.2 files
+ * Add `xlf21` and `xlf22` formats to `translation:extract`, `translation:pull` and `translation:update-xliff-sources`
 
 8.2
 ---

@@ -256,6 +256,10 @@ trait TransportResponseTrait
                             }
                         } elseif ($chunk instanceof ErrorChunk) {
                             unset($responses[$j]);
+
+                            if (!$multi->handlesActivity[$j]) {
+                                unset($multi->handlesActivity[$j]);
+                            }
                         } elseif ($chunk instanceof FirstChunk) {
                             if ($response->logger) {
                                 $info = $response->getInfo();

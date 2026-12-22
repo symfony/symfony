@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\MessageBird\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\MessageBird\MessageBirdOptions;
 use Symfony\Component\Notifier\Bridge\MessageBird\MessageBirdTransport;
 use Symfony\Component\Notifier\Message\ChatMessage;
@@ -42,5 +43,21 @@ final class MessageBirdTransportTest extends TransportTestCase
     {
         yield [new ChatMessage('Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendKeepsZeroOptionValues()
+    {
+        $requestBody = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestBody) {
+            parse_str($options['body'], $requestBody);
+
+            return new JsonMockResponse(['id' => 'abc'], ['http_code' => 201]);
+        });
+
+        $options = (new MessageBirdOptions())->mClass(0);
+
+        self::createTransport($client)->send(new SmsMessage('0611223344', 'Hello!', 'from', $options));
+
+        $this->assertSame('0', $requestBody['mClass']);
     }
 }

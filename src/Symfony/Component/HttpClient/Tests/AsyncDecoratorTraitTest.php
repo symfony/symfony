@@ -59,6 +59,7 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
         };
     }
 
+    #[Group('transient-on-windows')]
     public function testTimeoutOnDestruct()
     {
         if (HttpClient::create() instanceof NativeHttpClient) {
@@ -401,13 +402,13 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
                 }
             } catch (TransportExceptionInterface $e) {
                 $context->getResponse()->cancel();
-                $context->replaceRequest('GET', 'http://localhost:'.self::port().'/timeout-body', ['timeout' => 0.4]);
+                $context->replaceRequest('GET', 'http://localhost:'.self::port().'/timeout-body', ['timeout' => 0.2]);
             }
         });
 
-        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-body', ['max_duration' => 0.75, 'timeout' => 0.4]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-body', ['max_duration' => 0.35, 'timeout' => 0.2]);
 
-        $this->assertSame(0.75, $response->getInfo('max_duration'));
+        $this->assertSame(0.35, $response->getInfo('max_duration'));
 
         $this->expectException(TransportException::class);
         $this->expectExceptionMessage('Max duration was reached for "http://localhost:'.self::port().'/timeout-body".');

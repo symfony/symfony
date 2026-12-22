@@ -319,9 +319,9 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
                     }
                 }
 
-                // As per the RFC, invalidate Location and Content-Location URLs if present
+                // As per the RFC, invalidate Location and Content-Location URLs if present and of the same origin
                 foreach (['Location', 'Content-Location'] as $header) {
-                    if ($uri = $response->headers->get($header)) {
+                    if (($uri = $response->headers->get($header)) && $this->isSameOrigin($request, $uri)) {
                         $subRequest = Request::create($uri, 'get', [], [], [], $server);
 
                         $this->store->invalidate($subRequest);
@@ -559,7 +559,11 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
 
         if ($this->isPrivateRequest($request) && !$response->headers->hasCacheControlDirective('public')) {
             $response->setPrivate();
-        } elseif ($this->options['default_ttl'] > 0 && null === $response->getTtl() && !$response->headers->getCacheControlDirective('must-revalidate') && !$this->isExplicitlyPrivate($response)) {
+        } elseif ($this->options['default_ttl'] > 0 && null === $response->getTtl() && !$response->headers->getCacheControlDirective('must-revalidate') && !$this->isExplicitlyPrivate($response)
+            // RFC 9111, section 4.2.2: only explicitly public responses and the status codes of RFC 9110, section 15.1 may get a heuristic freshness
+            // A 304 freshens the stored response, so the status code of that response is the one that counts
+            && ($response->headers->hasCacheControlDirective('public') || \in_array(null !== $entry && 304 === $response->getStatusCode() ? $entry->getStatusCode() : $response->getStatusCode(), [200, 203, 204, 206, 300, 301, 308, 404, 405, 410, 414, 501], true))
+        ) {
             $response->setTtl($this->options['default_ttl']);
         }
 
@@ -815,5 +819,20 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
         }
 
         return $wait < 100;
+    }
+
+    /**
+     * RFC 9111, section 4.4: a URI of another origin than the request must not be invalidated.
+     */
+    private function isSameOrigin(Request $request, string $uri): bool
+    {
+        if (!\is_string($host = parse_url($uri, \PHP_URL_HOST))) {
+            return true;
+        }
+
+        $scheme = strtolower(parse_url($uri, \PHP_URL_SCHEME) ?? $request->getScheme());
+        $port = parse_url($uri, \PHP_URL_PORT) ?? ('https' === $scheme ? 443 : 80);
+
+        return strtolower($host) === $request->getHost() && $scheme === $request->getScheme() && $port === (int) $request->getPort();
     }
 }

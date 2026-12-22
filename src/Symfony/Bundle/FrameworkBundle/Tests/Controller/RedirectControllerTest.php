@@ -571,9 +571,7 @@ class RedirectControllerTest extends TestCase
     public function testKeptQueryParamsCannotChooseTheHostWithBytesParseUrlReplaces()
     {
         $generator = $this->createStub(UrlGeneratorInterface::class);
-        $generator->method('generate')->willReturnCallback(function (string $name, array $parameters) {
-            return 'http://m.'.($parameters['domain'] ?? 'example.com').'/';
-        });
+        $generator->method('generate')->willReturnCallback(static fn (string $name, array $parameters) => 'http://m.'.($parameters['domain'] ?? 'example.com').'/');
 
         // parse_url() replaces control characters with "_", and more bytes depending on the locale
         $request = $this->createRequestObject('http', 'www.example.com', 80, '', 'domain=attacker.test%09');

@@ -51,6 +51,22 @@ class PropertyPathBuilderTest extends TestCase
         $this->assertEquals($path, $this->builder->getPropertyPath());
     }
 
+    public function testAppendNullSafeElements()
+    {
+        $builder = new PropertyPathBuilder('customer?.orders');
+        $builder->append('[first?].address?.city');
+
+        $this->assertEquals(new PropertyPath('customer?.orders[first?].address?.city'), $builder->getPropertyPath());
+    }
+
+    public function testReplaceWithNullSafeElements()
+    {
+        $builder = new PropertyPathBuilder('order.item.name');
+        $builder->replace(1, 1, 'root.items?[first?].id', 1, 2);
+
+        $this->assertEquals(new PropertyPath('order.items?[first?].name'), $builder->getPropertyPath());
+    }
+
     public function testAppendProperty()
     {
         $this->builder->appendProperty('new1');

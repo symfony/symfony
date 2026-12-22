@@ -29,13 +29,13 @@ trait PrefixTrait
             }
             $aliases = [];
             foreach ($routes->getAliases() as $name => $alias) {
-                $aliases[$alias->getId()][] = $name;
+                $aliases[$alias->getId()][$name] = $alias;
             }
             foreach ($routes->all() as $name => $route) {
                 if (null === $locale = $route->getDefault('_locale')) {
                     $priority = $routes->getPriority($name) ?? 0;
                     $routes->remove($name);
-                    foreach ($aliases[$name] ?? [] as $aliasName) {
+                    foreach ($aliases[$name] ?? [] as $aliasName => $alias) {
                         $routes->remove($aliasName);
                     }
                     foreach ($prefix as $locale => $localePrefix) {
@@ -45,8 +45,13 @@ trait PrefixTrait
                         $localizedRoute->setDefault('_canonical_route', $name);
                         $localizedRoute->setPath($localePrefix.(!$trailingSlashOnRoot && '/' === $route->getPath() ? '' : $route->getPath()));
                         $routes->add($name.'.'.$locale, $localizedRoute, $priority);
-                        foreach ($aliases[$name] ?? [] as $aliasName) {
-                            $routes->addAlias($aliasName.'.'.$locale, $name.'.'.$locale);
+                        foreach ($aliases[$name] ?? [] as $aliasName => $alias) {
+                            $localizedAlias = $routes->addAlias($aliasName.'.'.$locale, $name.'.'.$locale);
+
+                            if ($alias->isDeprecated()) {
+                                $deprecation = $alias->getDeprecation('%alias_id%');
+                                $localizedAlias->setDeprecated($deprecation['package'], $deprecation['version'], $deprecation['message']);
+                            }
                         }
                     }
                 } elseif (!isset($prefix[$locale])) {

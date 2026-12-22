@@ -26,6 +26,11 @@ trait HostTrait
             return;
         }
 
+        $aliases = [];
+        foreach ($routes->getAliases() as $name => $alias) {
+            $aliases[$alias->getId()][$name] = $alias;
+        }
+
         foreach ($routes->all() as $name => $route) {
             if (null === $locale = $route->getDefault('_locale')) {
                 $priority = $routes->getPriority($name) ?? 0;
@@ -37,6 +42,14 @@ trait HostTrait
                     $localizedRoute->setDefault('_canonical_route', $name);
                     $localizedRoute->setHost($host);
                     $routes->add($name.'.'.$locale, $localizedRoute, $priority);
+                    foreach ($aliases[$name] ?? [] as $aliasName => $alias) {
+                        $localizedAlias = $routes->addAlias($aliasName.'.'.$locale, $name.'.'.$locale);
+
+                        if ($alias->isDeprecated()) {
+                            $deprecation = $alias->getDeprecation('%alias_id%');
+                            $localizedAlias->setDeprecated($deprecation['package'], $deprecation['version'], $deprecation['message']);
+                        }
+                    }
                 }
             } elseif (!isset($hosts[$locale])) {
                 throw new \InvalidArgumentException(\sprintf('Route "%s" with locale "%s" is missing a corresponding host in its parent collection.', $name, $locale));

@@ -71,6 +71,34 @@ final class SmsboxTransportTest extends TransportTestCase
         $this->assertSame('12345678', $sentMessage->getMessageId());
     }
 
+    public function testExpertModeSendsSender()
+    {
+        $message = new SmsMessage('+33612345678', 'Hello!');
+
+        $client = new MockHttpClient(function (string $method, string $url, $request): ResponseInterface {
+            $this->assertSame('dest=%2B33612345678&msg=Hello%21&id=1&usage=symfony&mode=Expert&strategy=4&origine=SENDER', $request['body']);
+
+            return new MockResponse('OK 12345678');
+        });
+
+        $transport = new SmsboxTransport('apikey', Mode::Expert, Strategy::Marketing, 'SENDER', $client);
+        $transport->send($message);
+    }
+
+    public function testExpertModeFromOptionsSendsSender()
+    {
+        $message = new SmsMessage('+33612345678', 'Hello!');
+        $message->options((new SmsboxOptions())->mode(Mode::Expert)->sender('OPTSENDER'));
+
+        $client = new MockHttpClient(function (string $method, string $url, $request): ResponseInterface {
+            $this->assertSame('mode=Expert&dest=%2B33612345678&msg=Hello%21&id=1&usage=symfony&strategy=4&origine=OPTSENDER', $request['body']);
+
+            return new MockResponse('OK 12345678');
+        });
+
+        $this->createTransport($client)->send($message);
+    }
+
     public function testBasicQueryFailed()
     {
         $this->expectException(TransportException::class);

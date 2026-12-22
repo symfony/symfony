@@ -30,6 +30,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException as SerializerInvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Exception\UnexpectedPropertyException;
 use Symfony\Component\Serializer\Exception\UnsupportedFormatException;
@@ -290,6 +291,12 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
             throw new BadRequestHttpException(\sprintf('Request payload contains invalid "%s" data.', $format), $e);
         } catch (UnexpectedPropertyException $e) {
             throw new BadRequestHttpException(\sprintf('Request payload contains invalid "%s" property.', $e->property), $e);
+        } catch (NotNormalizableValueException $e) {
+            if (!str_ends_with($type, '[]') || !$this->serializer instanceof DecoderInterface || \is_array($data = $this->serializer->decode($data, $format, self::CONTEXT_DESERIALIZE + $attribute->serializationContext))) {
+                throw $e;
+            }
+
+            throw new PartialDenormalizationException(null, [NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be of type "array" ("%s" given).', get_debug_type($data)), $data, ['array'], null, true, 0, $e)]);
         }
     }
 

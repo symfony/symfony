@@ -49,11 +49,8 @@ class PredisAdapterTest extends AbstractRedisAdapterTestCase
             'database' => '1',
         ];
 
-        if (isset($connectionParameters['conn_uid'])) {
-            $params['conn_uid'] = $connectionParameters['conn_uid']; // if present, the value cannot be predicted
-        }
-
-        $this->assertSame($params, $connectionParameters);
+        // Predis adds its own default connection parameters, which vary by version.
+        $this->assertSame($params, array_intersect_key($connectionParameters, $params));
     }
 
     public function testCreateConnectionWithAuthFromQueryString()
@@ -110,11 +107,8 @@ class PredisAdapterTest extends AbstractRedisAdapterTestCase
             'database' => '1',
         ];
 
-        if (isset($connectionParameters['conn_uid'])) {
-            $params['conn_uid'] = $connectionParameters['conn_uid']; // if present, the value cannot be predicted
-        }
-
-        $this->assertSame($params, $connectionParameters);
+        // Predis adds its own default connection parameters, which vary by version.
+        $this->assertSame($params, array_intersect_key($connectionParameters, $params));
     }
 
     public function testAclUserPasswordAuth()

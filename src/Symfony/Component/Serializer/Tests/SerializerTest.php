@@ -924,9 +924,7 @@ class SerializerTest extends TestCase
 
     public static function provideDeeplyNestedUnionTypes(): iterable
     {
-        $nest = static function (string $end): string {
-            return str_repeat('{"child":', 14).'null'.str_repeat($end, 14);
-        };
+        $nest = static fn (string $end): string => str_repeat('{"child":', 14).'null'.str_repeat($end, 14);
         $extraMessage = 'Extra attributes are not allowed ("'.str_repeat('child.', 13).'extra" is unknown).';
 
         yield 'no type accepts the values' => [$nest(',"v":[]}'), [], NotNormalizableValueException::class, \sprintf('The type of the "v" attribute for class "%s" must be one of "string" ("array" given).', DummyNestedUnionB::class)];
@@ -1659,8 +1657,8 @@ class SerializerTest extends TestCase
         $this->assertInstanceOf(WithTypedConstructor::class, $object = $th->getData());
 
         $this->assertSame('some string', $object->string);
-        $this->assertTrue($object->bool);
-        $this->assertSame(1, $object->int);
+        $this->assertNull($object->bool);
+        $this->assertNull($object->int);
 
         $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
@@ -1692,6 +1690,65 @@ class SerializerTest extends TestCase
         ];
 
         $this->assertSame($expected, $exceptionsAsArray);
+    }
+
+    public function testCollectDenormalizationErrorsDoesNotPassInvalidArgumentsToTheConstructor()
+    {
+        $extractor = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        ConstructorCallsDummy::$constructed = 0;
+
+        try {
+            $serializer->deserialize('{"sortOrder": 1.5, "name": "foo"}', ConstructorCallsDummy::class, 'json', [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(0, ConstructorCallsDummy::$constructed);
+        $this->assertCount(1, $e->getNotNormalizableValueErrors());
+        $this->assertSame('sortOrder', $e->getNotNormalizableValueErrors()[0]->getPath());
+        $this->assertSame('float', $e->getNotNormalizableValueErrors()[0]->getCurrentType());
+
+        $this->assertInstanceOf(ConstructorCallsDummy::class, $object = $e->getData());
+        $this->assertSame('foo', $object->name);
+        $this->assertFalse((new \ReflectionProperty($object, 'sortOrder'))->isInitialized($object));
+    }
+
+    public function testCollectDenormalizationErrorsChecksVariadicArguments()
+    {
+        $extractor = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)]);
+
+        VariadicIntDummy::$constructed = 0;
+
+        try {
+            $serializer->denormalize(['ints' => [1, 1.5, 3, true]], VariadicIntDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(0, VariadicIntDummy::$constructed);
+        $this->assertSame([['ints', 'float']], array_map(static fn (NotNormalizableValueException $e) => [$e->getPath(), $e->getCurrentType()], $e->getNotNormalizableValueErrors()));
+        $this->assertSame([0 => 1, 2 => 3], $e->getData()->ints);
+    }
+
+    public function testInvalidVariadicArgumentThrowsNotNormalizableValueException()
+    {
+        $extractor = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)]);
+
+        $this->assertSame([1, 2], $serializer->denormalize(['ints' => [1, 2]], VariadicIntDummy::class)->ints);
+
+        $this->expectException(NotNormalizableValueException::class);
+
+        $serializer->denormalize(['ints' => [1, 'foo']], VariadicIntDummy::class);
     }
 
     public function testCollectDenormalizationErrorsWithUnionConstructorTypes()
@@ -2387,9 +2444,7 @@ class SerializerTest extends TestCase
         }
         $this->assertSame('leaf', $object->name);
 
-        $this->assertSame($expectedPaths, array_map(function (NotNormalizableValueException $e) {
-            return $e->getPath();
-        }, $e->getNotNormalizableValueErrors()));
+        $this->assertSame($expectedPaths, array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
     }
 
     public static function provideRecursiveConstructorClasses(): iterable
@@ -2408,9 +2463,31 @@ class SerializerTest extends TestCase
     }
 }
 
+class VariadicIntDummy
+{
+    public static int $constructed = 0;
+    public array $ints;
+
+    public function __construct(int ...$ints)
+    {
+        ++self::$constructed;
+        $this->ints = $ints;
+    }
+}
+
+class ConstructorCallsDummy
+{
+    public static int $constructed = 0;
+
+    public function __construct(public ?int $sortOrder = null, public string $name = 'default')
+    {
+        ++self::$constructed;
+    }
+}
+
 class NestedObjectDummy
 {
-    public function __construct(public int $value, public ?NestedObjectDummy $child = null)
+    public function __construct(public int $value, public ?self $child = null)
     {
     }
 }

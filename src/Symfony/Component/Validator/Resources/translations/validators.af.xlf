@@ -448,7 +448,7 @@
             </trans-unit>
             <trans-unit id="115">
                 <source>This value is too long. It should contain one word.|This value is too long. It should contain {{ max }} words or less.</source>
-                <target>Hierdie waarde is te lank. Dit moet een woord bevat.,Hierdie waarde is te lank. Dit moet {{ max }} woorde of minder bevat.</target>
+                <target>Hierdie waarde is te lank. Dit moet een woord bevat.|Hierdie waarde is te lank. Dit moet {{ max }} woorde of minder bevat.</target>
             </trans-unit>
             <trans-unit id="116">
                 <source>This value does not represent a valid week in the ISO 8601 format.</source>
@@ -649,6 +649,10 @@
             <trans-unit id="166">
                 <source>This value is not valid YAML.</source>
                 <target state="needs-review-translation">Hierdie waarde is nie geldige YAML nie.</target>
+            </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target state="needs-review-translation">Die videostroom is 'n duimnaelskets, nie 'n video nie.</target>
             </trans-unit>
         </body>
     </file>

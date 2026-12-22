@@ -766,7 +766,7 @@ class Parser
             return '';
         }
 
-        $nextContentLine = $nextContentLine ?? $data[0];
+        $nextContentLine ??= $data[0];
 
         if ($inSequence && $oldLineIndentation === $newIndent && isset($nextContentLine[0]) && '-' === $nextContentLine[0]) {
             // the previous line contained a dash but no item content, this line is a sequence item with the same indentation

@@ -405,7 +405,9 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
                     $append = $this->selectNodeType($parentNode, $data, $format, $context);
                 } elseif ('#comment' === $key) {
                     if (!\in_array(\XML_COMMENT_NODE, $encoderIgnoredNodeTypes, true)) {
-                        $append = $this->appendComment($parentNode, $data);
+                        foreach (\is_array($data) ? $data : [$data] as $comment) {
+                            $append = $this->appendComment($parentNode, $comment);
+                        }
                     }
                 } elseif (\is_array($data) && !is_numeric($key) && ($this->isElementNameValid($key) || $this->canCreateElement($parentNode->ownerDocument, $key))) {
                     // Is this array fully numeric keys?

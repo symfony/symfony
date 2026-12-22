@@ -998,7 +998,14 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
      */
     protected function denormalizeParameter(\ReflectionClass $class, \ReflectionParameter $parameter, string $parameterName, mixed $parameterData, array $context, ?string $format = null): mixed
     {
-        if ($parameter->isVariadic() || null === $this->propertyTypeExtractor || null === $type = $this->getType($class->getName(), $parameterName)) {
+        if ($parameter->isVariadic()) {
+            // the type of the property describes the whole list, each item is checked against the type of the parameter below
+            $type = null !== $this->propertyTypeExtractor && $parameter->hasType() && class_exists(Type::class) ? Type::mixed() : null;
+        } else {
+            $type = $this->getType($class->getName(), $parameterName);
+        }
+
+        if (null === $type) {
             return parent::denormalizeParameter($class, $parameter, $parameterName, $parameterData, $context, $format);
         }
 

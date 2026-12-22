@@ -28,9 +28,9 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
     public const ASSET_URL_PATTERN = <<<'REGEX'
         {
             (?|
-            (url\()\s*+["']?(?!(?:/|\#|%23|data|http|//))([^"')\s?#]++)(?:[?#][^"')]++)?["']?\s*+(\))
+            (url\()\s*+["']?(?!(?:/|\#|%23|data|http|//))([^"')\s?#]++)([?#][^"')]++)?["']?\s*+(\))
             |
-            (@import\s++)["'](?!(?:/|\#|%23|data|http|//))([^"')\s?#]++)(?:[?#][^"')]++)?["']
+            (@import\s++)["'](?!(?:/|\#|%23|data|http|//))([^"')\s?#]++)([?#][^"')]++)?["']
             )
         }x
         REGEX;
@@ -94,7 +94,8 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
             $asset->addDependency($dependentAsset);
             $relativePath = Path::makeRelative($dependentAsset->publicPath, \dirname($asset->publicPathWithoutDigest));
 
-            return $matches[1][0].'"'.$relativePath.'"'.($matches[3][0] ?? '');
+            // keep the query string and the fragment, e.g. "sprite.svg#icon" selects a part of the file
+            return $matches[1][0].'"'.$relativePath.rtrim($matches[3][0] ?? '').'"'.($matches[4][0] ?? '');
         }, $content, -1, $count, \PREG_OFFSET_CAPTURE);
     }
 

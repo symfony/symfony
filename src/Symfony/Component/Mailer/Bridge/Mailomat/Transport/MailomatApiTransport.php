@@ -83,7 +83,7 @@ final class MailomatApiTransport extends AbstractApiTransport
     {
         $payload = [
             'from' => $this->addressToPayload($envelope->getSender()),
-            'to' => array_map([$this, 'addressToPayload'], $email->getTo()),
+            'to' => array_map([$this, 'addressToPayload'], $this->getRecipients($email, $envelope)),
             'subject' => $email->getSubject(),
             'text' => $email->getTextBody(),
             'html' => $email->getHtmlBody(),

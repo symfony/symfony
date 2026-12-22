@@ -148,7 +148,20 @@ class ChoiceQuestion extends Question
                     throw new InvalidArgumentException(\sprintf('The provided answer is ambiguous. Value should be one of "%s".', implode('" or "', $results)));
                 }
 
-                $result = array_search($value, $choices);
+                if (!$results) {
+                    foreach ($choices as $key => $choice) {
+                        if (\is_array($choice) || (\is_object($choice) && !$choice instanceof \Stringable)) {
+                            continue;
+                        }
+
+                        if ((string) $choice === (string) $value) {
+                            $results[] = $key;
+                            break;
+                        }
+                    }
+                }
+
+                $result = $results ? $results[0] : false;
 
                 if (false === $result && isset($choices[$value])) {
                     $result = $value;

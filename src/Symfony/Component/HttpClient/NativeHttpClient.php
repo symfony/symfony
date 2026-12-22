@@ -496,7 +496,7 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
 
         foreach ($requestHeaders as $i => $h) {
             if (0 === stripos($h, 'Proxy-Authorization:')) {
-                $proxyAuth = $proxyAuth ?? $h;
+                $proxyAuth ??= $h;
                 unset($requestHeaders[$i]);
             }
         }

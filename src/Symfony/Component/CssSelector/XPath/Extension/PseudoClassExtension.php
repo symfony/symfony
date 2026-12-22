@@ -72,13 +72,11 @@ class PseudoClassExtension extends AbstractExtension
      */
     public function translateFirstOfType(XPathExpr $xpath): XPathExpr
     {
-        if ('*' === $xpath->getElement()) {
+        if ('*' === $xpath->getElementType()) {
             throw new ExpressionErrorException('"*:first-of-type" is not implemented.');
         }
 
-        return $xpath
-            ->addStarPrefix()
-            ->addCondition('position() = 1');
+        return $xpath->addConditionOfType('position() = 1');
     }
 
     /**
@@ -86,13 +84,11 @@ class PseudoClassExtension extends AbstractExtension
      */
     public function translateLastOfType(XPathExpr $xpath): XPathExpr
     {
-        if ('*' === $xpath->getElement()) {
+        if ('*' === $xpath->getElementType()) {
             throw new ExpressionErrorException('"*:last-of-type" is not implemented.');
         }
 
-        return $xpath
-            ->addStarPrefix()
-            ->addCondition('position() = last()');
+        return $xpath->addConditionOfType('position() = last()');
     }
 
     public function translateOnlyChild(XPathExpr $xpath): XPathExpr
@@ -105,7 +101,7 @@ class PseudoClassExtension extends AbstractExtension
 
     public function translateOnlyOfType(XPathExpr $xpath): XPathExpr
     {
-        $element = $xpath->getElement();
+        $element = $xpath->getElementType();
 
         return $xpath->addCondition(\sprintf('count(preceding-sibling::%s)=0 and count(following-sibling::%s)=0', $element, $element));
     }

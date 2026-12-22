@@ -1341,6 +1341,42 @@ class RendererTest extends TestCase
         $this->assertSame(18, $renderer->getWidgetRect($leaf)->col);
     }
 
+    #[DataProvider('provideTextAlignStyles')]
+    public function testWidgetPositionTrackingInATextAlignedContainer(Style $style)
+    {
+        $renderer = new Renderer();
+        $root = new ContainerWidget();
+        $root->add($box = new ContainerWidget()->setStyle($style));
+        $box->add($text = new TextWidget('a'));
+        $box->add($nested = new ContainerWidget());
+        $nested->add($nestedText = new TextWidget('xyz'));
+
+        // The nested container is cached after the first frame
+        foreach (['a', 'b', 'abcdef'] as $content) {
+            $text->setText($content);
+            $lines = array_map(AnsiUtils::stripAnsiCodes(...), $renderer->renderFrame($root, 16, 10)->toArray());
+
+            $rect = $renderer->getWidgetRect($text);
+            $this->assertSame($content, mb_substr($lines[$rect->row], $rect->col, \strlen($content)));
+            $rect = $renderer->getWidgetRect($nestedText);
+            $this->assertSame('xyz', mb_substr($lines[$rect->row], $rect->col, 3));
+            $this->assertSame($rect->col, $renderer->getWidgetRect($nested)->col);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Style}>
+     */
+    public static function provideTextAlignStyles(): iterable
+    {
+        yield 'left' => [new Style(textAlign: TextAlign::Left)];
+        yield 'center' => [new Style(textAlign: TextAlign::Center)];
+        yield 'right' => [new Style(textAlign: TextAlign::Right)];
+        yield 'center in a box' => [new Style(padding: new Padding(1, 2, 0, 1), border: Border::all(1), textAlign: TextAlign::Center)];
+        yield 'with align' => [new Style(align: Align::Center, textAlign: TextAlign::Center)];
+        yield 'horizontal' => [new Style(direction: Direction::Horizontal, textAlign: TextAlign::Right)];
+    }
+
     public function testAlignmentAccountsForTextAroundImageSequences()
     {
         $renderer = new Renderer();

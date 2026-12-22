@@ -146,10 +146,13 @@ final class ScreenBufferHtmlRenderer
 
         $params = [];
         foreach ('' !== $matches[1] ? explode(';', $matches[1]) : ['0'] as $param) {
-            // A styled underline, like 4:3 (curly), is drawn as a plain one, other colon forms are skipped
+            // A styled underline, like 4:3 (curly), is drawn as a plain one, colors are read like the ones with semicolons, other colon forms are skipped
             if (str_contains($param, ':')) {
                 if (str_starts_with($param, '4:') && '4:0' !== $param) {
                     $params[] = 4;
+                } elseif (preg_match('/^([345]8):(?|(5):(\d*)|(2):(?:\d*:)?(\d*):(\d*):(\d*))/', $param, $match)) {
+                    // 38:5:N, 38:2:R:G:B or 38:2:ID:R:G:B (48 and 58 too)
+                    array_push($params, ...array_map(intval(...), \array_slice($match, 1)));
                 }
                 continue;
             }

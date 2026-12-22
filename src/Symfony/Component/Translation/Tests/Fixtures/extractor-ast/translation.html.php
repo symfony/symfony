@@ -174,3 +174,6 @@ echo $view['translator']->trans($reusedLabel);
 $reusedLabel = 'variable-reused-second';
 echo $view['translator']->trans($reusedLabel);
 ?>
+
+<?php echo $view['translator']->trans($customTitle ?? ''); ?>
+<?php echo $view['translator']->trans($amended ? 'ternary-with-empty-else' : ''); ?>

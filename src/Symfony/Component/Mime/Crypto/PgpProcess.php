@@ -198,7 +198,8 @@ final class PgpProcess
 
     private function storeKey(string $filePath, ?string $passphraseFile, string $gnupgHome): void
     {
-        $command = [];
+        // Without --batch, gpg-agent re-encrypts the key on import and, in rare cases, saves it unreadable ("Corrupted protection")
+        $command = ['--batch'];
 
         if (null !== $passphraseFile) {
             $command[] = '--pinentry-mode';

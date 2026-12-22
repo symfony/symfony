@@ -63,6 +63,16 @@ class Connection
         return message
         LUA;
 
+    // claims a pending message only if the consumer still owns it
+    // replicate_commands() allows the write after XPENDING on Redis < 7.0 with "lua-replicate-commands no"
+    private const CLAIM_HELD_MESSAGE_SCRIPT = <<<'LUA'
+        redis.replicate_commands()
+        if redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[3], ARGV[3], 1, ARGV[2])[1] then
+            return redis.call('XCLAIM', KEYS[1], ARGV[1], ARGV[2], 0, ARGV[3], unpack(ARGV, 4))
+        end
+        return {}
+        LUA;
+
     private \Redis|Relay|\RedisCluster|null $redis = null;
     private \Closure $redisInitializer;
     private string $stream;
@@ -764,20 +774,8 @@ class Connection
             throw new TransportException(\sprintf('Redis redeliver_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $this->redeliverTimeout / 1000, $seconds));
         }
 
-        try {
-            $this->getRedis()->xclaim(
-                $this->stream,
-                $this->group,
-                $this->consumer,
-                0,
-                [$id],
-                ['JUSTID']
-            );
-        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
-            $this->redis = null;
-
-            throw new TransportException($e->getMessage(), 0, $e);
-        }
+        // a late keepalive must not take back a message that another consumer claimed after the redeliver timeout
+        $this->claimHeldMessage($id, 'JUSTID');
     }
 
     public function cleanup(): void
@@ -889,5 +887,25 @@ class Connection
         $this->redis = null;
         $this->lastPendingMessageId = '0';
         $this->inflightIds = [];
+    }
+
+    private function claimHeldMessage(string $id, string ...$options): void
+    {
+        try {
+            $redis = $this->getRedis();
+            $claimed = $redis->eval(self::CLAIM_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id, ...$options], 1);
+        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
+            $this->redis = null;
+
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+
+        // an empty array means that there is nothing left to claim
+        if (false === $claimed) {
+            if ($error = $redis->getLastError() ?: null) {
+                $redis->clearLastError();
+            }
+            throw new TransportException($error ?? \sprintf('Could not claim redis message "%s".', $id));
+        }
     }
 }

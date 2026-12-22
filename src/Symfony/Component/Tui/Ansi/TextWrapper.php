@@ -24,6 +24,10 @@ final class TextWrapper
     private const CJK_PATTERN = '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}]/u';
     // SGR codes that only turn attributes off, like \e[0m, \e[24m or \e[39;49m
     private const SGR_OFF_PATTERN = '/^(?:\e\[(?:0|2[2-57-9]|[345]9|4:0)?(?:;(?:0|2[2-57-9]|[345]9|4:0)?)*m)+/';
+    // Soft hyphens outside string sequences, like the target of a hyperlink
+    private const SOFT_HYPHEN_PATTERN = '/\e[P\]_\^X][^\x07\e]*+(*SKIP)(*FAIL)|\xC2\xAD/';
+    // The same, and the positions after a zero-width space
+    private const BREAK_PATTERN = '/\e[P\]_\^X][^\x07\e]*+(*SKIP)(*FAIL)|\xC2\xAD|(?<=\xE2\x80\x8B)/';
 
     /**
      * Wrap a single line into chunks with position tracking.
@@ -199,35 +203,49 @@ final class TextWrapper
             return [''];
         }
 
-        $visibleLength = AnsiUtils::visibleWidth($line);
-        if ($visibleLength <= $width) {
-            return [$line];
+        // A soft hyphen is only drawn where the line breaks. It is removed elsewhere, as terminals do not agree on its width
+        $hasSoftHyphen = str_contains($line, "\u{AD}");
+        $unbrokenLine = $hasSoftHyphen ? preg_replace(self::SOFT_HYPHEN_PATTERN, '', $line) ?? $line : $line;
+        if (AnsiUtils::visibleWidth($unbrokenLine) <= $width) {
+            return [$unbrokenLine];
         }
 
         $wrapped = [];
         $tracker = new AnsiCodeTracker();
         $tokens = self::splitIntoTokensWithAnsi($line);
+        if ($hasSoftHyphen || str_contains($line, "\u{200B}")) {
+            $tokens = self::splitAtBreakOpportunities($tokens);
+        }
 
         $currentLine = '';
         $currentVisibleLength = 0;
+        $afterSoftHyphen = false;
 
         foreach ($tokens as $token) {
             $tokenText = $token['text'];
             $tokenVisibleLength = $token['width'];
             $isWhitespace = $token['is_whitespace'];
+            // What to add to the current line if it breaks before this token
+            $hyphen = $afterSoftHyphen && $currentVisibleLength < $width ? '-' : '';
+            $afterSoftHyphen = $token['before_soft_hyphen'] ?? false;
 
             // Token itself is too long - break it character by character
             if ($tokenVisibleLength > $width && !$isWhitespace) {
-                if ('' !== $currentLine) {
+                $lineStart = '';
+                if ($currentVisibleLength > 0) {
                     // Trim before adding the reset, which would keep the trailing spaces from being trimmed
-                    $wrapped[] = rtrim($currentLine).$tracker->getLineEndReset();
+                    $wrapped[] = self::trimLineEnd($currentLine).$hyphen.$tracker->getLineEndReset();
                     $currentLine = '';
                     $currentVisibleLength = 0;
+                } elseif ($currentLine !== $tracker->getActiveCodes()) {
+                    // Only zero-width spaces and codes so far: the word starts on this line
+                    $lineStart = $currentLine;
                 }
 
                 // Break long token
                 $broken = self::breakLongWord($tokenText, $width, $tracker);
                 $brokenLines = $broken['lines'];
+                $brokenLines[0] = $lineStart.($brokenLines[0] ?? '');
                 $lastIndex = \count($brokenLines) - 1;
                 for ($i = 0; $i < $lastIndex; ++$i) {
                     $wrapped[] = rtrim($brokenLines[$i]);
@@ -237,8 +255,8 @@ final class TextWrapper
                 continue;
             }
 
-            // Check if adding this token would exceed width
-            $totalNeeded = $currentVisibleLength + $tokenVisibleLength;
+            // Check if adding this token, and the hyphen it may need, would exceed width
+            $totalNeeded = $currentVisibleLength + $tokenVisibleLength + ($afterSoftHyphen ? 1 : 0);
 
             if ($totalNeeded > $width && $currentVisibleLength > 0) {
                 // The codes of this whitespace can end the style of the previous word, so they end this line
@@ -250,7 +268,7 @@ final class TextWrapper
                 }
 
                 // Trim trailing whitespace, then add the line end reset
-                $lineToWrap = rtrim($currentLine).$ending;
+                $lineToWrap = self::trimLineEnd($currentLine).$hyphen.$ending;
                 if ('' !== $lineEndReset = $tracker->getLineEndReset()) {
                     $lineToWrap .= $lineEndReset;
                 }
@@ -282,6 +300,45 @@ final class TextWrapper
         // Trailing whitespace kept before an ANSI reset (e.g. from a highlighted
         // blank line) can push a line past the requested width; clamp each line.
         return $wrapped ? array_map(static fn (string $line): string => AnsiUtils::truncateToWidth($line, $width, ''), $wrapped) : [''];
+    }
+
+    /**
+     * Remove the whitespace and the zero-width spaces a line would end with at a break.
+     */
+    private static function trimLineEnd(string $line): string
+    {
+        return str_contains($line, "\u{200B}") ? preg_replace('/(?<![ \t])(?<!\xE2\x80\x8B)(?:[ \t]|\xE2\x80\x8B)++$/D', '', $line) ?? $line : rtrim($line);
+    }
+
+    /**
+     * Split the words after each zero-width space and at each soft hyphen, removing the latter.
+     *
+     * @param array<int, array{text: string, width: int, is_whitespace: bool, has_ansi: bool}> $tokens
+     *
+     * @return list<array{text: string, width: int, is_whitespace: bool, has_ansi: bool, before_soft_hyphen?: bool}>
+     */
+    private static function splitAtBreakOpportunities(array $tokens): array
+    {
+        $splitTokens = [];
+        foreach ($tokens as $token) {
+            if ($token['is_whitespace'] || !preg_match(self::BREAK_PATTERN, $token['text'])) {
+                $splitTokens[] = $token;
+                continue;
+            }
+
+            $previous = null;
+            foreach (preg_split(self::BREAK_PATTERN, $token['text'], -1, \PREG_SPLIT_NO_EMPTY) ?: [] as $piece) {
+                $width = AnsiUtils::visibleWidth($piece);
+                // A hyphen only shows between two parts of a word
+                if (null !== $previous && $width > 0 && $splitTokens[$previous]['width'] > 0 && !str_ends_with($splitTokens[$previous]['text'], "\u{200B}")) {
+                    $splitTokens[$previous]['before_soft_hyphen'] = true;
+                }
+                $previous = \count($splitTokens);
+                $splitTokens[] = ['text' => $piece, 'width' => $width, 'is_whitespace' => false, 'has_ansi' => str_contains($piece, "\x1b")];
+            }
+        }
+
+        return $splitTokens;
     }
 
     /**

@@ -489,4 +489,52 @@ class TextWrapperTest extends TestCase
         yield 'space at the end' => ["\e[31mabc abc ", ["\e[31mabc", "\e[31mabc"]];
         yield 'space before a newline' => ["\e[31mabc \nabc", ["\e[31mabc", "\e[31mabc"]];
     }
+
+    /**
+     * @param string[] $expected
+     */
+    #[DataProvider('provideBreakOpportunities')]
+    public function testWordsBreakAtZeroWidthSpacesAndSoftHyphens(string $input, int $width, array $expected)
+    {
+        $this->assertSame($expected, TextWrapper::wrapTextWithAnsi($input, $width));
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string[]}>
+     */
+    public static function provideBreakOpportunities(): iterable
+    {
+        yield 'zero-width space' => ["foo\u{200B}barbaz", 6, ['foo', 'barbaz']];
+        yield 'zero-width space where the line does not break' => ["foo\u{200B}bar", 6, ["foo\u{200B}bar"]];
+        yield 'only the last zero-width space that fits' => ["a\u{200B}b\u{200B}c", 2, ["a\u{200B}b", 'c']];
+        yield 'zero-width space after a space' => ["foo \u{200B}bar", 5, ['foo', 'bar']];
+        yield 'zero-width space after a word' => ["ab foo\u{200B} bar", 6, ['ab foo', 'bar']];
+        yield 'zero-width space before a long word' => ["a\u{200B}bcdefg", 4, ['a', 'bcde', 'fg']];
+        yield 'zero-width space at the start, before a long word' => ["\u{200B}abcdef", 4, ["\u{200B}abcd", 'ef']];
+        yield 'zero-width space between a space and a long word' => ["foo \u{200B}abcde", 3, ['foo', "\u{200B}abc", 'de']];
+        yield 'soft hyphen between the start of a style and a long word' => ["\e[1m\u{AD}abcdef\e[22m", 4, ["\e[1mabcd", "\e[1mef\e[22m"]];
+        yield 'zero-width space between wide characters' => ["中\u{200B}文", 2, ['中', '文']];
+        yield 'soft hyphens' => ["hy\u{AD}phen\u{AD}ation", 8, ['hyphen-', 'ation']];
+        yield 'each soft hyphen' => ["hy\u{AD}phen\u{AD}ation", 5, ['hy-', 'phen-', 'ation']];
+        yield 'soft hyphens of a line that fits' => ["hy\u{AD}phen\u{AD}ation", 11, ['hyphenation']];
+        yield 'soft hyphen after another word' => ["ab hy\u{AD}phen", 6, ['ab hy-', 'phen']];
+        yield 'soft hyphens of a word that fits on the next line' => ["ab hy\u{AD}phen", 5, ['ab', 'hy-', 'phen']];
+        yield 'soft hyphen without room for its hyphen' => ["a hyphen\u{AD}ation", 8, ['a', 'hyphen-', 'ation']];
+        yield 'soft hyphen after a word as wide as the line' => ["hyphen\u{AD}ation", 6, ['hyphen', 'ation']];
+        yield 'soft hyphen before a long word' => ["co\u{AD}abcdefgh", 6, ['co-', 'abcdef', 'gh']];
+        yield 'soft hyphen after a long word' => ["abcdefgh\u{AD}ijklm", 6, ['abcdef', 'gh-', 'ijklm']];
+        yield 'soft hyphen at the end of a word' => ["foo\u{AD} bar", 3, ['foo', 'bar']];
+        yield 'soft hyphen next to a zero-width space' => ["foo\u{AD}\u{200B}bar", 4, ['foo', 'bar']];
+        yield 'only soft hyphens' => ["\u{AD}\u{AD}", 1, ['']];
+        yield 'one column' => ["a\u{AD}b\u{200B}c", 1, ['a', 'b', 'c']];
+        yield 'two columns' => ["a\u{AD}b\u{AD}cd", 2, ['a-', 'b-', 'cd']];
+        yield 'soft hyphens on each line' => ["ab\u{AD}cd\nef\u{AD}gh", 3, ['ab-', 'cd', 'ef-', 'gh']];
+        yield 'the hyphen has the style of the word' => ["\e[4mhy\u{AD}phen\e[24m", 4, ["\e[4mhy-\e[24m", "\e[4mphen\e[24m"]];
+        yield 'style after a word as wide as the line' => ["\e[4mhyphen\u{AD}ation\e[24m", 6, ["\e[4mhyphen\e[24m", "\e[4mation\e[24m"]];
+        yield 'soft hyphen before the end of a style' => ["first \e[1mab foo\u{AD}\e[22m", 6, ['first', "\e[1mab foo\e[22m"]];
+        yield 'soft hyphen after the start of a style' => ["ab \e[1m\u{AD}foo\e[22m", 5, ["ab \e[1m", "\e[1mfoo\e[22m"]];
+        yield 'zero-width space in a style' => ["\e[4mfoo\u{200B}bar\e[24m", 4, ["\e[4mfoo\e[24m", "\e[4mbar\e[24m"]];
+        yield 'not in a hyperlink target' => ["\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07foo\u{AD}bar\e]8;;\x07", 4, ["\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07foo-\e]8;;\x07", "\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07bar\e]8;;\x07"]];
+        yield 'not in the hyperlink target of a line that fits' => ["\e]8;;https://x.org/a\u{AD}b\x07foo\u{AD}bar\e]8;;\x07", 6, ["\e]8;;https://x.org/a\u{AD}b\x07foobar\e]8;;\x07"]];
+    }
 }

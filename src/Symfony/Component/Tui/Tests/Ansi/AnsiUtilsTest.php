@@ -978,7 +978,7 @@ class AnsiUtilsTest extends TestCase
     {
         $this->assertSame(["\u{2068}Alice\u{2069} \u{2068}Bob\u{2069}"], TextWrapper::wrapTextWithAnsi("\u{2068}Alice\u{2069} \u{2068}Bob\u{2069}", 9));
         $this->assertSame(["\u{2068}Alice\u{2069}", "\u{2068}Bob\u{2069}"], TextWrapper::wrapTextWithAnsi("\u{2068}Alice\u{2069} \u{2068}Bob\u{2069}", 5));
-        $this->assertSame(["ab\u{200B}c", "d\u{200B}ef"], TextWrapper::wrapTextWithAnsi("ab\u{200B}cd\u{200B}ef", 3));
+        $this->assertSame(["ab\u{200B}c", 'def'], TextWrapper::wrapTextWithAnsi("ab\u{200B}c def", 3));
         $this->assertSame(["abcde\u{0301}", 'fgh'], array_map(AnsiUtils::stripAnsiCodes(...), TextWrapper::wrapTextWithAnsi("abcde\x1b[1m\u{0301}\x1b[0mfgh", 5)));
     }
 

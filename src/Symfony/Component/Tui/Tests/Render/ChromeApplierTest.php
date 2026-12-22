@@ -69,7 +69,7 @@ final class ChromeApplierTest extends TestCase
     {
         $applier = $this->createApplier();
 
-        $this->assertSame($expected, $applier->computeChromeOffset($style));
+        $this->assertSame($expected, $applier->computeChromeOffset($style, 10));
     }
 
     /**

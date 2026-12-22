@@ -286,7 +286,7 @@ final class Renderer implements WidgetRendererInterface
 
         if ($this->positionTracker->isActive()) {
             [$parentRow, $parentCol] = $this->positionTracker->currentOffset();
-            [$chromeTop, $chromeLeft] = $this->chromeApplier->computeChromeOffset($resolvedStyle);
+            [$chromeTop, $chromeLeft] = $this->chromeApplier->computeChromeOffset($resolvedStyle, $columns);
             $this->positionTracker->push($parentRow + $chromeTop, $parentCol + $chromeLeft);
         }
 

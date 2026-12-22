@@ -229,41 +229,21 @@ Process
 SecurityBundle
 --------------
 
- * Deprecate the `roles` option of access control rules:
-   - a rule with a single role or attribute uses `is_granted` instead
-   - a rule with many roles, in a list or comma-separated, uses `allow_if` or role hierarchy instead
-   - a rule with both `roles` and `allow_if` checks its roles in the `allow_if` expression instead
+ * Deprecate the `roles` and `attributes` options of `access_control` rules.
+   Use `is_granted` for a single role or security attribute and `request_attributes` to match request attributes.
+   For multiple roles, use `allow_if` or the role hierarchy.
+   If a rule already uses `allow_if`, move the role check into the expression.
 
-   ```yaml
-   # config/packages/security.yaml
-
-   # before
-   security:
-       access_control:
-           - { path: ^/admin, roles: ROLE_ADMIN }
-           - { path: ^/reports, roles: [ROLE_ACCOUNTANT, ROLE_AUDITOR] }
-
-   # after
-   security:
-       access_control:
-           - { path: ^/admin, is_granted: ROLE_ADMIN }
-           - { path: ^/reports, allow_if: "is_granted('ROLE_ACCOUNTANT') or is_granted('ROLE_AUDITOR')" }
-   ```
-
- * Deprecate the `attributes` option of access control rules, use `request_attributes` instead
-
-   ```yaml
-   # config/packages/security.yaml
-
-   # before
-   security:
-       access_control:
-           - { route: export, attributes: { _format: csv }, is_granted: ROLE_EXPORT }
-
-   # after
-   security:
-       access_control:
-           - { route: export, request_attributes: { _format: csv }, is_granted: ROLE_EXPORT }
+   ```diff
+    # config/packages/security.yaml
+    security:
+        access_control:
+   -        - { path: ^/admin, roles: ROLE_ADMIN }
+   -        - { path: ^/reports, roles: [ROLE_ACCOUNTANT, ROLE_AUDITOR] }
+   -        - { route: export, attributes: { _format: csv }, roles: ROLE_EXPORT }
+   +        - { path: ^/admin, is_granted: ROLE_ADMIN }
+   +        - { path: ^/reports, allow_if: "is_granted('ROLE_ACCOUNTANT') or is_granted('ROLE_AUDITOR')" }
+   +        - { route: export, request_attributes: { _format: csv }, is_granted: ROLE_EXPORT }
    ```
 
 Validator

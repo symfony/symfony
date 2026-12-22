@@ -2,5 +2,5 @@
 path "transit/encrypt/*"           { capabilities = ["update"] }
 path "transit/decrypt/*"           { capabilities = ["update"] }
 path "transit/datakey/plaintext/*" { capabilities = ["update"] }
-# only needed when AAD is used, to tell derived keys from non-derived ones
+# only needed when AAD is used with derived keys
 path "transit/keys/*"              { capabilities = ["read"] }

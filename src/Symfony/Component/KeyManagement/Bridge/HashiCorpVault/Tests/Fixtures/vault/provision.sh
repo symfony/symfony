@@ -22,6 +22,10 @@ fi
 if ! vault read -format=json transit/keys/symfony-ci-derived >/dev/null 2>&1; then
     vault transit import transit/keys/symfony-ci-derived "@$FIXTURES/transit-key-derived.b64" type=aes256-gcm96 derived=true
 fi
+# A key of a non-AEAD type, on which Vault refuses AAD; its material is never used.
+if ! vault read -format=json transit/keys/symfony-ci-rsa >/dev/null 2>&1; then
+    vault write -f transit/keys/symfony-ci-rsa type=rsa-2048
+fi
 
 vault policy write symfony-kms "$FIXTURES/policy.hcl"
 vault policy write symfony-kms-without-key-read "$FIXTURES/policy-without-key-read.hcl"

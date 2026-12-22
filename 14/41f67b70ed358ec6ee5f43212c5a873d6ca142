@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T10:52:02Z
+
+I removed the second Integration job. Running the integration tests with the latest Predis is enough, as we did when Predis 2 was allowed. I also allowed Predis 3 in the require-dev of HttpFoundation, Lock and Semaphore, since their integration tests run with it too.

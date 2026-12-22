@@ -221,8 +221,9 @@ final class GoogleCloudKms implements DecrypterInterface, EncrypterInterface, Da
         }
 
         $status = $response->getStatusCode();
+        $payload = 400 === $status ? self::clientErrorPayload($response) : null;
 
-        if (400 === $status && self::isChecksumError($response)) {
+        if (self::isChecksumError($payload)) {
             foreach (['plaintext', 'ciphertext', 'additionalAuthenticatedData'] as $field) {
                 if (!isset($body[$field])) {
                     continue;
@@ -246,7 +247,7 @@ final class GoogleCloudKms implements DecrypterInterface, EncrypterInterface, Da
 
         if ($status >= 300) {
             try {
-                $payload = $response->toArray(false);
+                $payload ??= $response->toArray(false);
             } catch (DecodingExceptionInterface|TransportExceptionInterface $e) {
                 throw new RuntimeException(\sprintf('Google Cloud KMS request failed (HTTP %d) for "%s".', $status, $response->getInfo('url')), 0, $e);
             }
@@ -315,13 +316,26 @@ final class GoogleCloudKms implements DecrypterInterface, EncrypterInterface, Da
         return (\is_string($checksum) || \is_int($checksum)) && hash_equals(self::crc32c($bytes), (string) $checksum);
     }
 
-    private static function isChecksumError(ResponseInterface $response): bool
+    /**
+     * Reads the body of a 400 once, since it tells whether a checksum failed and an unbuffered response cannot be read twice.
+     *
+     * @return array<mixed>|null
+     */
+    private static function clientErrorPayload(ResponseInterface $response): ?array
     {
         try {
-            $error = $response->toArray(false)['error'] ?? null;
+            return $response->toArray(false);
         } catch (DecodingExceptionInterface|TransportExceptionInterface) {
-            return false;
+            return null;
         }
+    }
+
+    /**
+     * @param array<mixed>|null $payload
+     */
+    private static function isChecksumError(?array $payload): bool
+    {
+        $error = $payload['error'] ?? null;
 
         return \is_array($error) && self::STATUS_INVALID_ARGUMENT === ($error['status'] ?? null)
             && \is_string($error['message'] ?? null)

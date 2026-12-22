@@ -2772,6 +2772,49 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals(500, $this->response->getStatusCode()); // fail
     }
 
+    #[DataProvider('provideFreshnessHeaders')]
+    public function testInvalidatedResponseIsNotServedStaleIfErrorAfterTheGracePeriod(array $freshnessHeaders)
+    {
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'OK', 'headers' => $freshnessHeaders],
+            ['status' => 200, 'body' => '', 'headers' => []],
+            ['status' => 500, 'body' => 'FAIL', 'headers' => []],
+        ]);
+        $this->cacheConfig['stale_if_error'] = 1;
+
+        $this->request('GET', '/'); // warm cache
+        $this->request('POST', '/');
+        $this->assertTraceContains('invalidate');
+
+        sleep(2); // the entry is stale since the POST, for longer than the grace period
+
+        $this->request('GET', '/'); // hit backend error
+        $this->assertEquals(500, $this->response->getStatusCode());
+    }
+
+    public static function provideFreshnessHeaders(): iterable
+    {
+        yield 'max-age' => [['Cache-Control' => 'public, max-age=60']];
+        yield 'Expires' => [['Cache-Control' => 'public', 'Expires' => gmdate('D, d M Y H:i:s', time() + 60).' GMT']];
+    }
+
+    public function testInvalidatedResponseIsFreshAgainOnceRevalidated()
+    {
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'OK', 'headers' => ['Cache-Control' => 'public, max-age=60', 'ETag' => '"v1"']],
+            ['status' => 200, 'body' => '', 'headers' => []],
+            ['status' => 304, 'body' => '', 'headers' => ['Cache-Control' => 'public, max-age=60', 'ETag' => '"v1"']],
+        ]);
+
+        $this->request('GET', '/'); // warm cache
+        $this->request('POST', '/');
+        $this->assertTraceContains('invalidate');
+
+        $this->request('GET', '/'); // revalidated with a 304
+        $this->assertEquals('OK', $this->response->getContent());
+        $this->assertTrue($this->response->isFresh());
+    }
+
     #[DataProvider('getResponseDataThatMayBeServedStaleIfError')]
     public function testResponsesThatMayBeUsedStaleIfError($responseHeaders, $sleepBetweenRequests = null)
     {

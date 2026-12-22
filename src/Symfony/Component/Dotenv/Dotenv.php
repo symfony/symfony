@@ -435,8 +435,11 @@ final class Dotenv
                     throw $this->createFormatException('Missing quote to end the value');
                 }
 
-                while ('"' !== $this->data[$this->cursor] || ('\\' === $this->data[$this->cursor - 1] && '\\' !== $this->data[$this->cursor - 2])) {
-                    $value .= $this->data[$this->cursor];
+                $isEscaped = false;
+                while ('"' !== $this->data[$this->cursor] || $isEscaped) {
+                    $char = $this->data[$this->cursor];
+                    $isEscaped = !$isEscaped && '\\' === $char;
+                    $value .= $char;
                     ++$this->cursor;
 
                     if ($this->cursor === $this->end) {

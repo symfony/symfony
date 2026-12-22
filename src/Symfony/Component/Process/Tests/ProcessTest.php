@@ -14,6 +14,7 @@ namespace Symfony\Component\Process\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Exception\InvalidArgumentException;
 use Symfony\Component\Process\Exception\LogicException;
@@ -93,6 +94,32 @@ class ProcessTest extends TestCase
         $actualError = error_get_last();
         $this->assertEquals('Test Error', $actualError['message']);
         $this->assertEquals(\E_USER_NOTICE, $actualError['type']);
+    }
+
+    public function testPipesWithHighFileDescriptors()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test requires Unix pipes.');
+        }
+
+        $files = [];
+        for ($i = 0; $i < 1100; ++$i) {
+            if (false === $file = @fopen('/dev/null', 'r')) {
+                unset($files);
+                $this->markTestSkipped('The open file limit is too low to allocate high file descriptors.');
+            }
+            $files[] = $file;
+        }
+
+        // Leave room for proc_open() to create the pipes above the select limit.
+        array_splice($files, 1024);
+
+        $input = str_repeat('hello', 30000);
+        $process = new Process([self::$phpBin, '-r', 'stream_copy_to_stream(STDIN, STDOUT); fwrite(STDERR, str_repeat("e", 131072));'], null, null, $input, 3);
+
+        $this->assertSame(0, $process->run());
+        $this->assertSame($input, $process->getOutput());
+        $this->assertSame(str_repeat('e', 131072), $process->getErrorOutput());
     }
 
     public function testNegativeTimeoutFromConstructor()
@@ -1439,6 +1466,29 @@ class ProcessTest extends TestCase
         $this->assertSame('pingpong', $process->getOutput());
     }
 
+    public function testCheckingProcessStatusWhileReadingInputDoesNotSkipOrRepeatChunks()
+    {
+        $input = new class(['a', 'b', 'c']) extends \ArrayIterator {
+            public ?Process $process = null;
+
+            public function current(): mixed
+            {
+                $value = parent::current();
+                if ($process = $this->process) {
+                    $this->process = null;
+                    $process->isRunning();
+                }
+
+                return $value;
+            }
+        };
+        $process = $this->getProcessForCode('stream_copy_to_stream(STDIN, STDOUT);', null, null, $input);
+        $input->process = $process;
+        $process->mustRun();
+
+        $this->assertSame('abc', $process->getOutput());
+    }
+
     public function testIteratorInputDoesNotWaitForOutput()
     {
         $writes = [];
@@ -1527,6 +1577,22 @@ class ProcessTest extends TestCase
         $input->write('ping');
         $process->wait();
         $this->assertSame('pingpong', $process->getOutput());
+    }
+
+    public function testProcessExitsDuringInputCallback()
+    {
+        $input = new InputStream();
+        $process = $this->getProcessForCode('echo "done";', null, null, $input);
+        $input->write('ping');
+        $input->onEmpty(static function () use ($process) {
+            while ($process->isRunning()) {
+                usleep(1000);
+            }
+        });
+
+        $process->mustRun();
+
+        $this->assertSame('done', $process->getOutput());
     }
 
     public function testInputStreamOnEmpty()
@@ -2063,6 +2129,33 @@ class ProcessTest extends TestCase
         $process->stop(0.2);
 
         $this->assertSame(\SIGTERM, $process->getTermSignal());
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testOutputAfterSignalInterruptsWait(bool $stop)
+    {
+        $process = $this->getProcessForCode(\sprintf('usleep(100000); posix_kill(%d, SIGUSR1); usleep(500000); echo "done";', getmypid()));
+        $previousSignalHandler = pcntl_signal_get_handler(\SIGUSR1);
+        $previousAsync = pcntl_async_signals(true);
+        $signaled = false;
+        pcntl_signal(\SIGUSR1, static function () use ($process, $stop, &$signaled) {
+            $signaled = true;
+            if ($stop) {
+                $process->stop(0);
+            }
+        });
+
+        try {
+            $process->run();
+            $this->assertTrue($signaled);
+            $this->assertSame($stop ? '' : 'done', $process->getOutput());
+        } finally {
+            pcntl_async_signals($previousAsync);
+            pcntl_signal(\SIGUSR1, $previousSignalHandler);
+        }
     }
 
     #[RequiresPhpExtension('pcntl')]

@@ -1,0 +1,25 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:44:42Z
+
+The XML and Twig messages in this file use "ค่านี้ไม่ใช่ ... ที่ถูกต้อง", like the previous YAML text. Could we keep that wording for YAML too, and only remove the review marker? Or is there a reason to phrase YAML differently?
+
+---------------------------------------------------------------------------
+
+by ffe111 at 2026-12-22T15:29:49Z
+
+As a native speaker, I'd prefer the new wording. YAML is a format, so "ค่านี้ไม่ใช่ YAML ที่ถูกต้อง" ("this value is not a valid YAML") reads like a literal translation from English and sounds odd in Thai. "ค่านี้ไม่ถูกต้องตามรูปแบบ YAML" says what is actually wrong: the value doesn't follow the YAML format. The file already uses similar phrasing for ISO 8601 ("ถูกต้องตามรูปแบบ ISO 8601").
+
+You're right that the XML message uses the old pattern. I can update it the same way for consistency if you like. If you'd rather keep YAML in line with the existing messages, I'm fine restoring the previous text and only removing the review marker.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T21:02:02Z
+
+Makes sense, thanks for explaining! I updated the XML message the same way. Can you confirm it reads well?
+
+---------------------------------------------------------------------------
+
+by ffe111 at 2026-12-22T21:04:24Z
+
+Yes, it reads well. Both messages are natural in Thai and consistent with each other. Thanks!

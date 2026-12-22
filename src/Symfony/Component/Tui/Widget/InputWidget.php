@@ -42,6 +42,8 @@ class InputWidget extends AbstractWidget implements FocusableInterface
     private bool $readOnly = false;
     private bool $masked = false;
     private ?int $maxLength = null;
+    /** @var list<string> */
+    private array $suggestions = [];
 
     public function __construct(
         ?Keybindings $keybindings = null,
@@ -147,7 +149,10 @@ class InputWidget extends AbstractWidget implements FocusableInterface
      */
     public function setReadOnly(bool $readOnly = true): static
     {
-        $this->readOnly = $readOnly;
+        if ($this->readOnly !== $readOnly) {
+            $this->readOnly = $readOnly;
+            $this->invalidate();
+        }
 
         return $this;
     }
@@ -168,7 +173,11 @@ class InputWidget extends AbstractWidget implements FocusableInterface
      */
     public function setMaxLength(?int $maxLength): static
     {
-        $this->maxLength = null !== $maxLength ? max(0, $maxLength) : null;
+        $maxLength = null !== $maxLength ? max(0, $maxLength) : null;
+        if ($this->maxLength !== $maxLength) {
+            $this->maxLength = $maxLength;
+            $this->invalidate();
+        }
 
         return $this;
     }
@@ -199,6 +208,45 @@ class InputWidget extends AbstractWidget implements FocusableInterface
     public function isMasked(): bool
     {
         return $this->masked;
+    }
+
+    /**
+     * Sets the values to suggest while the user types.
+     *
+     * The rest of the first suggestion that starts with the value, ignoring case, is drawn after the cursor, styled by
+     * the "suggestion" element. Tab, or Right at the end of the value, replaces the value with that suggestion.
+     *
+     * Suggestions longer than the maximum length are skipped; a masked or read-only input suggests nothing.
+     *
+     * @param list<string> $suggestions
+     *
+     * @return $this
+     */
+    public function setSuggestions(array $suggestions): static
+    {
+        $suggestions = array_map(self::singleLine(...), array_values($suggestions));
+        if ($this->suggestions !== $suggestions) {
+            $this->suggestions = $suggestions;
+            $this->invalidate();
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getSuggestions(): array
+    {
+        return $this->suggestions;
+    }
+
+    /**
+     * Returns what the current suggestion adds to the value, or null when there is none.
+     */
+    public function getCompletion(): ?string
+    {
+        return null !== ($suggestion = $this->findSuggestion()) ? mb_substr($suggestion, mb_strlen($this->line->getText())) : null;
     }
 
     /**
@@ -309,6 +357,14 @@ class InputWidget extends AbstractWidget implements FocusableInterface
                 return;
             }
 
+            // Suggestion
+            if (($kb->matches($data, 'accept_suggestion') || $kb->matches($data, 'cursor_right')) && $this->line->getCursor() === \strlen($beforeValue) && null !== $suggestion = $this->findSuggestion()) {
+                $this->setValue($suggestion);
+                $this->notifyChange();
+
+                return;
+            }
+
             // Cursor movement
             if ($kb->matches($data, 'cursor_left')) {
                 $this->line->moveCursorLeft();
@@ -389,8 +445,11 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             return [$prompt.$marker.$this->applyElement('placeholder', $placeholder).str_repeat(' ', $availableColumns - AnsiUtils::visibleWidth($placeholder))];
         }
 
+        // A suggestion can only be taken with the focus and the cursor at the end
+        $completion = $this->focused && $cursor === \strlen($value) ? $this->getCompletion() : null;
+
         // Each printable ASCII byte occupies exactly one column.
-        if (!$this->masked && !preg_match('/[^\x20-\x7E]/', $value)) {
+        if (!$this->masked && null === $completion && !preg_match('/[^\x20-\x7E]/', $value)) {
             $length = \strlen($value);
             $atEnd = $cursor === $length;
             $scrollColumns = $availableColumns - (int) $atEnd;
@@ -463,7 +522,12 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         $atCursor = $visibleGraphemes[$cursorVisibleIndex] ?? ' ';
         $afterCursor = implode('', \array_slice($visibleGraphemes, $cursorVisibleIndex + 1));
 
-        $textWithCursor = $beforeCursor.$marker.$atCursor.$afterCursor;
+        if (null !== $completion) {
+            $completion = AnsiUtils::truncateToWidth($completion, $availableColumns - AnsiUtils::visibleWidth($beforeCursor), '');
+            $textWithCursor = $beforeCursor.$marker.$this->applyElement('suggestion', $completion);
+        } else {
+            $textWithCursor = $beforeCursor.$marker.$atCursor.$afterCursor;
+        }
 
         // Pad to width
         $visualLength = AnsiUtils::visibleWidth($textWithCursor);
@@ -491,6 +555,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             'delete_word_backward' => ['ctrl+w', 'alt+backspace'],
             'delete_to_line_start' => ['ctrl+u'],
             'delete_to_line_end' => ['ctrl+k'],
+            'accept_suggestion' => [Key::TAB],
             'submit' => [Key::ENTER],
             'select_cancel' => [Key::ESCAPE, 'ctrl+c'],
         ];
@@ -584,6 +649,38 @@ class InputWidget extends AbstractWidget implements FocusableInterface
 
         $this->line->insert($cleanText);
         $this->notifyChange();
+    }
+
+    /**
+     * Returns the first suggestion that extends the value, ignoring case.
+     */
+    private function findSuggestion(): ?string
+    {
+        $value = $this->line->getText();
+        if (!$this->suggestions || '' === $value || $this->masked || $this->readOnly) {
+            return null;
+        }
+
+        $prefix = mb_convert_case($value, \MB_CASE_FOLD_SIMPLE);
+        $prefixLength = mb_strlen($value);
+        $length = (int) grapheme_strlen($value);
+
+        foreach ($this->suggestions as $suggestion) {
+            if (!str_starts_with(mb_convert_case($suggestion, \MB_CASE_FOLD_SIMPLE), $prefix) || $prefixLength === mb_strlen($suggestion)) {
+                continue;
+            }
+
+            // An accent that combines with the last character makes it another one
+            if (mb_substr($suggestion, $prefixLength) !== grapheme_substr($suggestion, $length)) {
+                continue;
+            }
+
+            if (null === $this->maxLength || grapheme_strlen($suggestion) <= $this->maxLength) {
+                return $suggestion;
+            }
+        }
+
+        return null;
     }
 
     /**

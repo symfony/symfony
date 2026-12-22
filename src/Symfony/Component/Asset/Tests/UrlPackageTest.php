@@ -102,6 +102,16 @@ class UrlPackageTest extends TestCase
         $this->assertSame('https://cdn.com/bar/main.css', $package->getUrl('main.css'));
     }
 
+    public function testFragmentDoesNotChangeTheBaseUrl()
+    {
+        $package = new UrlPackage(['https://a.example', 'https://b.example', 'https://c.example'], new StaticVersionStrategy('v1'));
+
+        $this->assertSame('https://a.example/icons.svg?v1', $package->getUrl('icons.svg'));
+        $this->assertSame('https://a.example/icons.svg?v1#a', $package->getUrl('icons.svg#a'));
+        $this->assertSame('https://a.example/icons.svg?v1#c', $package->getUrl('icons.svg#c'));
+        $this->assertSame('https://a.example', $package->getBaseUrl('icons.svg#c'));
+    }
+
     public function testNoBaseUrls()
     {
         $this->expectException(LogicException::class);

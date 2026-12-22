@@ -631,6 +631,57 @@ class InvokableCommandTest extends TestCase
         self::assertStringContainsString('The value "1e1" is not valid for the "enum" argument. Supported values are "1", "2".', $display);
     }
 
+    public function testAskUidAndDateOnMapInputRepromptsOnInvalidInput()
+    {
+        $invokable = new class {
+            public ?UidAndDateAskInputDto $received = null;
+
+            public function __invoke(#[MapInput] UidAndDateAskInputDto $input): int
+            {
+                $this->received = $input;
+
+                return Command::SUCCESS;
+            }
+        };
+        $command = new Command('foo');
+        $command->setCode($invokable);
+
+        $uuid = '019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e';
+        $tester = new CommandTester($command);
+        $tester->setInputs(['abc', $uuid, '', '2026-01-02', 'abc', '2026-01-03']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertSame($uuid, (string) $invokable->received->id);
+        self::assertSame('2026-01-02', $invokable->received->createdAt->format('Y-m-d'));
+        self::assertSame('2026-01-03', $invokable->received->updatedAt->format('Y-m-d'));
+        $display = preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('The uid for the "id" argument is invalid.', $display);
+        self::assertStringContainsString('The "created-at" argument requires a value.', $display);
+        self::assertStringContainsString('Invalid date given for parameter "$updatedAt".', $display);
+    }
+
+    public function testAskUidOnMapInputWithCustomValidator()
+    {
+        $invokable = new class {
+            public ?UidWithValidatorAskInputDto $received = null;
+
+            public function __invoke(#[MapInput] UidWithValidatorAskInputDto $input): int
+            {
+                $this->received = $input;
+
+                return Command::SUCCESS;
+            }
+        };
+        $command = new Command('foo');
+        $command->setCode($invokable);
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['019A4BD4-A1E5-7C3F-9D2E-2F6A8B1C3D4E']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertSame('019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e', (string) $invokable->received->id);
+    }
+
     public function testAskIntOnMapInputRepromptsOnInvalidInput()
     {
         $invokable = new class {
@@ -1781,4 +1832,26 @@ function askName(OutputInterface $output, #[Argument] #[Ask('What is your name?'
     $output->write('Hello '.$name);
 
     return Command::SUCCESS;
+}
+
+final class UidAndDateAskInputDto
+{
+    #[Argument]
+    #[Ask('Id?')]
+    public UuidV7 $id;
+
+    #[Argument]
+    #[Ask('Created at?')]
+    public \DateTimeImmutable $createdAt;
+
+    #[Argument]
+    #[Ask('Updated at?')]
+    public \DateTimeInterface $updatedAt;
+}
+
+final class UidWithValidatorAskInputDto
+{
+    #[Argument]
+    #[Ask('Id?', validator: 'strtolower')]
+    public UuidV7 $id;
 }

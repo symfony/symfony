@@ -648,6 +648,45 @@ class UrlGeneratorTest extends TestCase
         $this->assertSame('/app.php/test', $this->getGenerator($routes)->generate('test'));
     }
 
+    #[DataProvider('provideQueryParamsLooselyEqualToDefault')]
+    public function testQueryParamLooselyEqualToDefaultIsKept(string $expectedQueryString, mixed $default, mixed $value)
+    {
+        $routes = $this->getRoutes('test', new Route('/test', ['param' => $default]));
+
+        $this->assertSame('/app.php/test'.$expectedQueryString, $this->getGenerator($routes)->generate('test', ['param' => $value]));
+    }
+
+    public static function provideQueryParamsLooselyEqualToDefault(): iterable
+    {
+        yield 'version' => ['?param=1.10', '1.1', '1.10'];
+        yield 'leading zero' => ['?param=007', '7', '007'];
+        yield 'exponent' => ['?param=0e12', '0', '0e12'];
+        yield 'integer default' => ['?param=01', 1, '01'];
+        yield 'zero and null' => ['?param=0', null, 0];
+        yield 'stringable' => ['?param=1.10', '1.1', new class {
+            public function __toString(): string
+            {
+                return '1.10';
+            }
+        }];
+        yield 'nested' => ['?param%5Bv%5D%5B0%5D=1.10', ['v' => ['1.1']], ['v' => ['1.10']]];
+    }
+
+    public function testFragmentLooselyEqualToDefaultIsKept()
+    {
+        $routes = $this->getRoutes('test', new Route('/changelog', ['_fragment' => '1.1']));
+
+        $this->assertSame('/app.php/changelog#1.10', $this->getGenerator($routes)->generate('test', ['_fragment' => '1.10']));
+        $this->assertSame('/app.php/changelog#1.1', $this->getGenerator($routes)->generate('test', ['_fragment' => '1.1']));
+    }
+
+    public function testBooleanArrayAndObjectQueryParamsAreComparedLooselyToDefault()
+    {
+        $routes = $this->getRoutes('test', new Route('/test', ['bool' => false, 'array' => null, 'object' => new \stdClass()]));
+
+        $this->assertSame('/app.php/test', $this->getGenerator($routes)->generate('test', ['bool' => 0, 'array' => [], 'object' => new \stdClass()]));
+    }
+
     public function testGenerateWithSpecialRouteName()
     {
         $routes = $this->getRoutes('$péß^a|', new Route('/bar'));

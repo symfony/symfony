@@ -148,21 +148,13 @@ class DkimSignerTest extends TestCase
 
     public static function getForgedContentHeaders()
     {
-        yield 'Content-Type replaced' => [static function (string $email): string {
-            return str_replace("Content-Type: text/plain; charset=utf-8\r\n", "Content-Type: multipart/mixed; boundary=x\r\n", $email);
-        }];
+        yield 'Content-Type replaced' => [static fn (string $email): string => str_replace("Content-Type: text/plain; charset=utf-8\r\n", "Content-Type: multipart/mixed; boundary=x\r\n", $email)];
 
-        yield 'Content-Transfer-Encoding removed' => [static function (string $email): string {
-            return str_replace("Content-Transfer-Encoding: quoted-printable\r\n", '', $email);
-        }];
+        yield 'Content-Transfer-Encoding removed' => [static fn (string $email): string => str_replace("Content-Transfer-Encoding: quoted-printable\r\n", '', $email)];
 
-        yield 'Content-Type prepended' => [static function (string $email): string {
-            return "Content-Type: multipart/mixed; boundary=x\r\n".$email;
-        }];
+        yield 'Content-Type prepended' => [static fn (string $email): string => "Content-Type: multipart/mixed; boundary=x\r\n".$email];
 
-        yield 'Content-Transfer-Encoding prepended' => [static function (string $email): string {
-            return "Content-Transfer-Encoding: base64\r\n".$email;
-        }];
+        yield 'Content-Transfer-Encoding prepended' => [static fn (string $email): string => "Content-Transfer-Encoding: base64\r\n".$email];
     }
 
     #[DataProvider('getAddedHeaders')]
@@ -189,6 +181,18 @@ class DkimSignerTest extends TestCase
         yield 'To' => ["To: victim@example.com\r\n"];
         yield 'Cc' => ["Cc: victim@example.com\r\n"];
         yield 'Reply-To' => ["Reply-To: attacker@example.com\r\n"];
+    }
+
+    public function testSignHeaderWithASingleTab()
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->subject("New\tcomment")
+            ->text('Some body');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $this->assertTrue(self::isSignatureValid($signer->sign($message)->toString()));
     }
 
     public function testSignHeadersOfAMultipartBody()
@@ -303,6 +307,20 @@ class DkimSignerTest extends TestCase
         yield 'relaxed_basic_with_length' => [
             DkimSigner::CANON_RELAXED, 'Some b', "Some body\r\n", 6,
         ];
+
+        yield 'simple_without_ending_CLRF_with_length' => [
+            DkimSigner::CANON_SIMPLE, 'Some b', 'Some body', 6,
+        ];
+        yield 'relaxed_without_ending_CLRF_with_length' => [
+            DkimSigner::CANON_RELAXED, 'Some b', 'Some body', 6,
+        ];
+
+        yield 'simple_length_in_the_ending_CLRF' => [
+            DkimSigner::CANON_SIMPLE, "Some body\r", 'Some body', 10,
+        ];
+        yield 'relaxed_length_in_the_ending_CLRF' => [
+            DkimSigner::CANON_RELAXED, "Some body\r", 'Some body', 10,
+        ];
     }
 
     /**
@@ -327,9 +345,7 @@ class DkimSignerTest extends TestCase
         }
         preg_match('/ bh=([^;]+);.* h=([^;]+);.* b=(.+)$/', $signature, $tags);
 
-        $lines = array_map(static function (string $line): string {
-            return rtrim(preg_replace('/[ \t]+/', ' ', $line), ' ');
-        }, explode("\r\n", $body));
+        $lines = array_map(static fn (string $line): string => rtrim(preg_replace('/[ \t]+/', ' ', $line), ' '), explode("\r\n", $body));
         $body = rtrim(implode("\r\n", $lines), "\r\n");
         if (base64_encode(hash('sha256', '' === $body ? '' : $body."\r\n", true)) !== $tags[1]) {
             return false;

@@ -44,7 +44,12 @@ final class ResendPayloadConverter implements PayloadConverterInterface
             $event = new MailerEngagementEvent($name, $payload['data']['email_id'], $payload);
         }
 
-        if (!$date = \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uP', $payload['created_at'])) {
+        // RFC 3339 allows any number of fraction digits, PHP parses up to 6
+        $createdAt = preg_replace('/(\.\d{6})\d+/', '$1', $payload['created_at']);
+        $date = \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uP', $createdAt)
+            ?: \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $createdAt);
+
+        if (!$date) {
             throw new ParseException(\sprintf('Invalid date "%s".', $payload['created_at']));
         }
 

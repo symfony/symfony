@@ -91,7 +91,7 @@ class MoFileLoaderTest extends TestCase
         try {
             file_put_contents($resource, (new MoFileDumper())->formatCatalogue($catalogue, 'messages'));
 
-            $this->assertSame(['path' => 'C:\\new\\table', 'newline' => "a\nb"], (new MoFileLoader())->load($resource, 'en')->all('messages'));
+            $this->assertSame(['newline' => "a\nb", 'path' => 'C:\\new\\table'], (new MoFileLoader())->load($resource, 'en')->all('messages'));
         } finally {
             unlink($resource);
         }

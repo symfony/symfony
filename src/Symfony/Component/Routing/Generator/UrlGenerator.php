@@ -347,7 +347,7 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
 
         // add a query string if needed
         if ($extra = array_diff_key($parameters, $variables)) {
-            $extra = array_udiff_assoc($extra, $defaults, static fn ($a, $b) => $a == $b ? 0 : 1);
+            $extra = array_udiff_assoc($extra, $defaults, static fn ($a, $b) => self::isSameValue($a, $b) ? 0 : 1);
         }
 
         if ($defaultQuery || $queryParameters) {
@@ -443,5 +443,31 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         return '' === $path || '/' === $path[0] || '\\' === $path[0] || \ord($path[0]) <= 0x20
             || false !== ($colonPos = strpos($path, ':')) && ($colonPos < ($slashPos = strpos($path, '/')) || false === $slashPos)
             ? "./$path" : $path;
+    }
+
+    private static function isSameValue(mixed $a, mixed $b): bool
+    {
+        if ($a != $b) {
+            return false;
+        }
+
+        if (\is_array($a) && \is_array($b)) {
+            foreach ($a as $k => $v) {
+                if (!self::isSameValue($v, $b[$k])) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        foreach ([$a, $b] as $v) {
+            if (\is_bool($v) || \is_array($v) || \is_object($v) && !$v instanceof \Stringable) {
+                return true;
+            }
+        }
+
+        // PHP compares numeric strings as numbers, so "1.10" == "1.1" and "0e1" == "0"
+        return (string) $a === (string) $b;
     }
 }

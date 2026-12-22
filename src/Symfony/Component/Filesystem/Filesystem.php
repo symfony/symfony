@@ -313,8 +313,7 @@ class Filesystem
      */
     public function rename(string $origin, string $target, bool $overwrite = false): void
     {
-        // we check that target does not exist
-        if (!$overwrite && $this->isReadable($target)) {
+        if (!$overwrite && ($this->exists($target) || is_link($target))) {
             throw new IOException(\sprintf('Cannot rename because the target "%s" already exists.', $target), 0, null, $target);
         }
 
@@ -328,22 +327,6 @@ class Filesystem
             }
             throw new IOException(\sprintf('Cannot rename "%s" to "%s": ', $origin, $target).self::$lastError, 0, null, $target);
         }
-    }
-
-    /**
-     * Tells whether a file exists and is readable.
-     *
-     * @throws IOException When windows path is longer than 258 characters
-     */
-    private function isReadable(string $filename): bool
-    {
-        $maxPathLength = \PHP_MAXPATHLEN - 2;
-
-        if (\strlen($filename) > $maxPathLength) {
-            throw new IOException(\sprintf('Could not check if file is readable because path length exceeds %d characters.', $maxPathLength), 0, null, $filename);
-        }
-
-        return is_readable($filename);
     }
 
     /**
@@ -689,7 +672,7 @@ class Filesystem
         $dir = \dirname($filename);
 
         if (is_link($filename) && $linkTarget = $this->readlink($filename)) {
-            $this->dumpFile(Path::makeAbsolute($linkTarget, $dir), $content);
+            $this->dumpFile(Path::makeAbsolute($linkTarget, Path::makeAbsolute($dir, getcwd())), $content);
 
             return;
         }

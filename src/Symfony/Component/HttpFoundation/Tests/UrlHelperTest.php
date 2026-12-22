@@ -38,6 +38,8 @@ class UrlHelperTest extends TestCase
             ['http://localhost/foo/foo.png', 'foo.png', '/foo/bar.html'],
             ['http://localhost/foo/foo.png', 'foo.png', '/foo/bar'],
             ['http://localhost/foo/bar/foo.png', 'foo.png', '/foo/bar/'],
+            ['http://localhost/login?next=https://example.com/baz', '/login?next=https://example.com/baz', '/foo/bar'],
+            ['http://localhost/foo/login?next=https://example.com/baz', 'login?next=https://example.com/baz', '/foo/bar'],
 
             ['http://example.com/baz', 'http://example.com/baz', '/'],
             ['https://example.com/baz', 'https://example.com/baz', '/'],
@@ -127,6 +129,7 @@ class UrlHelperTest extends TestCase
             ['foo.png', '/foo/bar/', 'localhost', 'https', 80, 443, 'https://localhost/foo/bar/foo.png'],
             ['/foo.png', '/foo', 'localhost', 'http', 443, 80, 'http://localhost:443/foo.png'],
             ['/foo.png', '/foo', 'localhost', 'https', 443, 80, 'https://localhost:80/foo.png'],
+            ['/login?next=https://example.com/baz', '/foo', 'localhost', 'https', 80, 443, 'https://localhost/login?next=https://example.com/baz'],
         ];
     }
 
@@ -226,6 +229,7 @@ class UrlHelperTest extends TestCase
             ['../baz/foo.png', '/baz/foo.png', '/foo/bar.html'],
             ['baz/foo.png', 'baz/foo.png', '/foo/bar.html'],
             ['./\\\\example.com', '/foo/\\\\example.com', '/foo/bar.html'],
+            ['../login?next=https://example.com/baz', '/login?next=https://example.com/baz', '/foo/bar.html'],
 
             ['http://example.com/baz', 'http://example.com/baz', '/'],
             ['https://example.com/baz', 'https://example.com/baz', '/'],

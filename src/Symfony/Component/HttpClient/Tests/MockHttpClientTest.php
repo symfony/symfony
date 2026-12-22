@@ -394,6 +394,8 @@ class MockHttpClientTest extends HttpClientTestCase
             case 'testTimeoutOnInitialize':
             case 'testTimeoutOnDestruct':
             case 'testMaxConnectDuration':
+            case 'testTimeoutOnStreamCountsTowardTheTimeoutOfBlockingCalls':
+            case 'testTimeoutOnStreamCountsTowardTheTimeoutOfBlockingCallsAfterBreak':
                 $this->markTestSkipped('Real transport required');
                 break;
 

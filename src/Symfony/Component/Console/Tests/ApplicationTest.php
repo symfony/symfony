@@ -3057,6 +3057,18 @@ class ApplicationTest extends TestCase
     }
 
     #[RequiresPhpExtension('pcntl')]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAlarmIsRescheduledWhenTheAlarmHandlerThrows(bool $withDispatcher)
+    {
+        $command = new ThrowingAlarmableCommand();
+        $application = $this->createSignalableApplication($command, $withDispatcher ? new EventDispatcher() : null);
+
+        $this->assertSame(0, $application->run(new ArrayInput(['alarm:throwing'])));
+        $this->assertSame(2, $command->alarms);
+    }
+
+    #[RequiresPhpExtension('pcntl')]
     public function testAlarmableCommandWithoutInterval()
     {
         $command = new AlarmableCommand(0);
@@ -3679,6 +3691,49 @@ class AlarmableCommand extends BaseSignableCommand
         if (\SIGALRM === $signal) {
             $this->signaled = true;
             $this->signalHandlers[] = __CLASS__;
+        }
+
+        return false;
+    }
+}
+
+#[AsCommand(name: 'alarm:throwing')]
+class ThrowingAlarmableCommand extends Command implements SignalableCommandInterface
+{
+    public int $alarms = 0;
+
+    protected function initialize(InputInterface $input, OutputInterface $output): void
+    {
+        $this->getApplication()->setAlarmInterval(1);
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $deadline = microtime(true) + 5;
+
+        for ($attempt = 0; $attempt < 2; ++$attempt) {
+            try {
+                while ($this->alarms < 2 && microtime(true) < $deadline) {
+                    usleep(1000);
+                }
+
+                break;
+            } catch (\RuntimeException) {
+            }
+        }
+
+        return 0;
+    }
+
+    public function getSubscribedSignals(): array
+    {
+        return [\SIGALRM];
+    }
+
+    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+    {
+        if (1 === ++$this->alarms) {
+            throw new \RuntimeException('The first alarm fails.');
         }
 
         return false;

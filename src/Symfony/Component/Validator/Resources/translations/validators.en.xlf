@@ -650,6 +650,10 @@
                 <source>This value is not valid YAML.</source>
                 <target>This value is not valid YAML.</target>
             </trans-unit>
+            <trans-unit id="167">
+                <source>The video stream is a thumbnail, not a video.</source>
+                <target>The video stream is a thumbnail, not a video.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

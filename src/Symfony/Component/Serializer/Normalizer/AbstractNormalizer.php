@@ -394,6 +394,8 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
             $collectedErrorCountBeforeConstructor = \count($context['not_normalizable_value_exceptions'] ?? []);
             $skipInvalidAttributes = $context[self::SKIP_INVALID_ATTRIBUTES] ?? $this->defaultContext[self::SKIP_INVALID_ATTRIBUTES] ?? false;
             $denormalizedArguments = [];
+            $failedArguments = [];
+            $hasInvalidArgument = false;
 
             foreach ($constructorParameters as $constructorParameter) {
                 if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) + \count($context['extra_attributes_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
@@ -433,7 +435,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                                 }
 
                                 $context['not_normalizable_value_exceptions'][] = $exception;
-                                $params[$paramName] = $parameterData;
+                                $hasInvalidArgument = true;
                             }
                         }
 
@@ -460,13 +462,15 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                     try {
                         $denormalizedArguments[$key] = $params[$paramName] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $attributeContext, $format);
                     } catch (NotNormalizableValueException $exception) {
+                        $failedArguments[] = $key;
+
                         if ($skipInvalidAttributes) {
                             $skipped = true;
                         } elseif (!isset($context['not_normalizable_value_exceptions'])) {
                             throw $exception;
                         } else {
                             $context['not_normalizable_value_exceptions'][] = $exception;
-                            $params[$paramName] = $parameterData;
+                            $hasInvalidArgument = true;
                         }
                     }
 
@@ -516,6 +520,19 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                 throw new MissingConstructorArgumentsException(\sprintf('Cannot create an instance of "%s" from serialized data because its constructor requires the following parameters to be present : "$%s".', $class, implode('", "$', $missingConstructorArguments)), 0, null, $missingConstructorArguments, $class);
             }
 
+            if ($hasInvalidArgument) {
+                // the raw value of an invalid argument must not reach the constructor, where PHP could coerce it
+                // the object normalizer sets the valid arguments without denormalizing them again
+                $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
+
+                // the errors of these values are collected already
+                foreach ($failedArguments as $key) {
+                    unset($data[$key]);
+                }
+
+                return $reflectionClass->newInstanceWithoutConstructor();
+            }
+
             if (!$constructor->isConstructor()) {
                 $instance = $constructor->invokeArgs(null, $params);
 
@@ -559,6 +576,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                 // the object normalizer sets these values without denormalizing them again
                 $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
+
+                // the errors of these values are collected already
+                foreach ($failedArguments as $key) {
+                    unset($data[$key]);
+                }
 
                 return $reflectionClass->newInstanceWithoutConstructor();
             }

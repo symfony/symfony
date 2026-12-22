@@ -33,6 +33,20 @@ class StaticVersionStrategyTest extends TestCase
         $this->assertSame($formatted, $staticVersionStrategy->applyVersion($path));
     }
 
+    #[DataProvider('getPathsWithFragment')]
+    public function testApplyVersionKeepsTheFragmentAfterTheVersion(string $path, ?string $format, string $expected)
+    {
+        $this->assertSame($expected, (new StaticVersionStrategy('v1', $format))->applyVersion($path));
+    }
+
+    public static function getPathsWithFragment(): iterable
+    {
+        yield ['sprite.svg#icon', null, 'sprite.svg?v1#icon'];
+        yield ['/sprite.svg#icon', null, '/sprite.svg?v1#icon'];
+        yield ['sprite.svg#icon', '%2$s/%1$s', 'v1/sprite.svg#icon'];
+        yield ['sprite.svg#', null, 'sprite.svg?v1#'];
+    }
+
     public static function getConfigs()
     {
         return [

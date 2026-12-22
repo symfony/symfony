@@ -19,6 +19,8 @@ class GzipStreamWrapper
     /** @var resource|null */
     public $context;
 
+    private static bool $registered = false;
+
     /** @var resource */
     private $handle;
     private string $path;
@@ -32,14 +34,19 @@ class GzipStreamWrapper
         if (!\function_exists('opcache_is_script_cached') || !@opcache_is_script_cached($path)) {
             stream_wrapper_unregister('file');
             stream_wrapper_register('file', self::class);
+            self::$registered = true;
         }
 
-        return require $path;
+        try {
+            return require $path;
+        } finally {
+            self::restore();
+        }
     }
 
     public function stream_open(string $path, string $mode): bool
     {
-        stream_wrapper_restore('file');
+        self::restore();
         $this->path = $path;
 
         return false !== $this->handle = fopen('compress.zlib://'.$path, $mode);
@@ -79,5 +86,13 @@ class GzipStreamWrapper
         $stat[7] = $stat['size'] = end($size);
 
         return $stat;
+    }
+
+    private static function restore(): void
+    {
+        if (self::$registered) {
+            self::$registered = false;
+            stream_wrapper_restore('file');
+        }
     }
 }

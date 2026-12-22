@@ -1130,6 +1130,66 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals('Hello World', $this->response->getContent());
     }
 
+    #[DataProvider('provideStatusCodesThatNeedExplicitFreshness')]
+    public function testDoesNotAssignDefaultTtlToStatusCodesThatNeedExplicitFreshness(int $statusCode)
+    {
+        $this->cacheConfig['default_ttl'] = 10;
+        $this->setNextResponse($statusCode, 3 === intdiv($statusCode, 100) ? ['Location' => '/login'] : [], 'Hello World');
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceNotContains('store');
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('s-maxage'));
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsCalled();
+    }
+
+    public static function provideStatusCodesThatNeedExplicitFreshness(): iterable
+    {
+        yield [302];
+        yield [303];
+        yield [307];
+        yield [500];
+        yield [503];
+    }
+
+    public function testAssignsDefaultTtlToAnExplicitlyPublicRedirect()
+    {
+        $this->cacheConfig['default_ttl'] = 10;
+        $this->setNextResponse(302, ['Cache-Control' => 'public', 'Location' => '/new'], 'Hello World');
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('store');
+        $this->assertSame('public, s-maxage=10', $this->response->headers->get('Cache-Control'));
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsNotCalled();
+        $this->assertTraceContains('fresh');
+    }
+
+    public function testKeepsDefaultTtlWhenARevalidationReturnsA304()
+    {
+        $this->cacheConfig['default_ttl'] = 1;
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'OK', 'headers' => ['ETag' => '"v1"']],
+            ['status' => 304, 'body' => '', 'headers' => ['ETag' => '"v1"']],
+        ]);
+
+        $this->request('GET', '/');
+        sleep(2);
+
+        $this->request('GET', '/');
+        $this->assertTraceContains('valid');
+        $this->assertTraceContains('store');
+        $this->assertSame('public, s-maxage=1', $this->response->headers->get('Cache-Control'));
+
+        $this->request('GET', '/');
+        $this->assertHttpKernelIsNotCalled();
+        $this->assertTraceContains('fresh');
+    }
+
     public function testAssignsDefaultTtlWhenResponseHasNoFreshnessInformation()
     {
         $this->setNextResponse();
@@ -1411,7 +1471,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationDoesNotRefreshTheCachedEntryWithTheEtagsOfTheClient()
     {
         $version = 1;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version) {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response) use (&$version) {
             $response->headers->set('Cache-Control', 'public');
             $response->setEtag('v'.$version);
             if (!$response->isNotModified($request)) {
@@ -1438,7 +1498,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationDoesNotRefreshTheCachedEntryWithTheLastModifiedDateOfTheClient()
     {
         $lastModified = null;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$lastModified) {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response) use (&$lastModified) {
             if (!$lastModified) {
                 $response->headers->set('Cache-Control', 'public, s-maxage=60, no-cache');
                 $response->setStatusCode(404);
@@ -1642,7 +1702,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testInvalidatesLocationOfRequestWithHeadersOnlyInTheHeaderBag()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
             if ('POST' === $request->getMethod()) {
                 $response->setStatusCode(303);
                 $response->headers->set('Location', '/');
@@ -1667,6 +1727,88 @@ class HttpCacheTest extends HttpCacheTestCase
         } finally {
             Request::setTrustedProxies([], -1);
         }
+    }
+
+    #[DataProvider('provideLocationsOfAnotherOrigin')]
+    public function testDoesNotInvalidateLocationOfAnotherOrigin(string $location)
+    {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($location) {
+            if ('POST' === $request->getMethod()) {
+                $response->setStatusCode(201);
+                $response->headers->set('Location', $location);
+                $response->headers->set('Content-Location', $location);
+            } else {
+                $response->headers->set('Cache-Control', 'public, max-age=500');
+            }
+        });
+
+        $this->request('GET', 'http://example.com/');
+        $this->request('GET', $location);
+
+        $this->request('POST', 'http://example.com/items');
+        $this->assertTraceContains('invalidate');
+
+        foreach (['http://example.com/', $location] as $uri) {
+            $this->request('GET', $uri);
+            $this->assertHttpKernelIsNotCalled();
+            $this->assertTraceContains('fresh');
+        }
+    }
+
+    public static function provideLocationsOfAnotherOrigin(): iterable
+    {
+        yield 'host' => ['http://other.example.com/'];
+        yield 'scheme' => ['https://example.com/'];
+        yield 'port' => ['http://example.com:8080/'];
+    }
+
+    public function testDoesNotInvalidateLocationOfAnotherHostWhenTheHostIsNotForwarded()
+    {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
+            if ('POST' === $request->getMethod()) {
+                $response->setStatusCode(201);
+                $response->headers->set('Location', 'http://other.example.com/');
+            } else {
+                $response->headers->set('Cache-Control', 'public, max-age=500');
+            }
+        });
+
+        Request::setTrustedProxies(['10.0.0.1'], Request::HEADER_X_FORWARDED_FOR);
+
+        try {
+            $this->request('GET', 'http://other.example.com/');
+
+            $this->request('POST', 'http://example.com/items');
+            $this->assertTraceContains('invalidate');
+
+            $this->request('GET', 'http://other.example.com/');
+            $this->assertHttpKernelIsNotCalled();
+            $this->assertTraceContains('fresh');
+        } finally {
+            Request::setTrustedProxies([], -1);
+        }
+    }
+
+    public function testInvalidatesAbsoluteLocationOfTheSameOrigin()
+    {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
+            if ('POST' === $request->getMethod()) {
+                $response->setStatusCode(201);
+                $response->headers->set('Location', 'http://EXAMPLE.com:80/');
+            } else {
+                $response->headers->set('Cache-Control', 'public, max-age=500');
+            }
+        });
+
+        $this->request('GET', 'http://example.com/');
+        $this->assertTraceContains('store');
+
+        $this->request('POST', 'http://example.com/items');
+        $this->assertTraceContains('invalidate');
+
+        $this->request('GET', 'http://example.com/');
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('stale');
     }
 
     public function testServesFromCacheWhenHeadersMatch()
@@ -1695,7 +1837,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testQueryWithMorePairsThanMaxInputVarsIsNotStoredForAnotherQuery()
     {
-        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=300'], '', function (Request $request, Response $response) {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=300'], '', static function (Request $request, Response $response) {
             $response->setContent('lang='.$request->query->get('lang'));
         });
 
@@ -1752,7 +1894,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testDoesNotServeResponsesThatVaryOnEverythingFromTheCache()
     {
-        $this->setNextResponse(200, [], '', function ($request, $response) {
+        $this->setNextResponse(200, [], '', static function ($request, $response) {
             $response->setSharedMaxAge(10);
             $response->setVary('*');
             $response->setContent($request->getClientIp());
@@ -2441,7 +2583,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testEsiFragmentVaryingOnCookieIsNotSharedWhenHeadersAreOnlyInTheHeaderBag()
     {
-        $this->setNextResponse(200, [], '', function ($request, $response) {
+        $this->setNextResponse(200, [], '', static function ($request, $response) {
             if ('/greeting' !== $request->getPathInfo()) {
                 $response->setContent('<esi:include src="/greeting" />');
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
@@ -2465,7 +2607,7 @@ class HttpCacheTest extends HttpCacheTestCase
     public function testValidationOfEsiFragmentsDoesNotRefreshThemWithTheEtagsOfTheClient()
     {
         $version = 1;
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version) {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response) use (&$version) {
             if ('/' === $request->getPathInfo()) {
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
                 $response->setContent('main <esi:include src="/foo" />');
@@ -2493,7 +2635,7 @@ class HttpCacheTest extends HttpCacheTestCase
     #[DataProvider('provideConditionalHeaders')]
     public function testEsiFragmentsAreNotCheckedAgainstTheConditionalHeadersOfTheClient(array $server)
     {
-        $this->setNextResponse(200, [], '', function (Request $request, Response $response) {
+        $this->setNextResponse(200, [], '', static function (Request $request, Response $response) {
             if ('/' === $request->getPathInfo()) {
                 $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
                 $response->setContent('main <esi:include src="/foo" />');
@@ -2666,6 +2808,49 @@ class HttpCacheTest extends HttpCacheTestCase
 
         $this->request('GET', '/'); // hit backend error
         $this->assertEquals(500, $this->response->getStatusCode()); // fail
+    }
+
+    #[DataProvider('provideFreshnessHeaders')]
+    public function testInvalidatedResponseIsNotServedStaleIfErrorAfterTheGracePeriod(array $freshnessHeaders)
+    {
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'OK', 'headers' => $freshnessHeaders],
+            ['status' => 200, 'body' => '', 'headers' => []],
+            ['status' => 500, 'body' => 'FAIL', 'headers' => []],
+        ]);
+        $this->cacheConfig['stale_if_error'] = 1;
+
+        $this->request('GET', '/'); // warm cache
+        $this->request('POST', '/');
+        $this->assertTraceContains('invalidate');
+
+        sleep(2); // the entry is stale since the POST, for longer than the grace period
+
+        $this->request('GET', '/'); // hit backend error
+        $this->assertEquals(500, $this->response->getStatusCode());
+    }
+
+    public static function provideFreshnessHeaders(): iterable
+    {
+        yield 'max-age' => [['Cache-Control' => 'public, max-age=60']];
+        yield 'Expires' => [['Cache-Control' => 'public', 'Expires' => gmdate('D, d M Y H:i:s', time() + 60).' GMT']];
+    }
+
+    public function testInvalidatedResponseIsFreshAgainOnceRevalidated()
+    {
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'OK', 'headers' => ['Cache-Control' => 'public, max-age=60', 'ETag' => '"v1"']],
+            ['status' => 200, 'body' => '', 'headers' => []],
+            ['status' => 304, 'body' => '', 'headers' => ['Cache-Control' => 'public, max-age=60', 'ETag' => '"v1"']],
+        ]);
+
+        $this->request('GET', '/'); // warm cache
+        $this->request('POST', '/');
+        $this->assertTraceContains('invalidate');
+
+        $this->request('GET', '/'); // revalidated with a 304
+        $this->assertEquals('OK', $this->response->getContent());
+        $this->assertTrue($this->response->isFresh());
     }
 
     #[DataProvider('getResponseDataThatMayBeServedStaleIfError')]

@@ -14,6 +14,7 @@ namespace Symfony\Component\Mailer\Tests\Transport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\RuntimeException;
 use Symfony\Component\Mailer\SentMessage;
@@ -46,6 +47,55 @@ class AbstractApiTransportTest extends TestCase
         $transport->send(new RawMessage('Raw email content'), new Envelope(new Address('fabien@symfony.com'), [new Address('helene@symfony.com')]));
     }
 
+    #[DataProvider('provideCcAndBccSentToApi')]
+    public function testCcAndBccNotInTheEnvelopeAreNotSent(array $expectedTo, array $expectedCc, array $expectedBcc, array $envelopeRecipients)
+    {
+        $email = (new Email())
+            ->from('app@example.com')
+            ->to('alice@example.com')
+            ->cc('Carol@example.com', 'erin@example.com')
+            ->bcc('dave@example.com')
+            ->text('content');
+
+        $envelope = new Envelope(new Address('bounces@example.com'), array_map(static fn (string $address) => new Address($address), $envelopeRecipients));
+
+        $transport = new class(new MockHttpClient()) extends AbstractApiTransport {
+            public ?Email $sent = null;
+            public array $to = [];
+
+            protected function doSendApi(SentMessage $sentMessage, Email $email, Envelope $envelope): ResponseInterface
+            {
+                $this->sent = $email;
+                $this->to = $this->getRecipients($email, $envelope);
+
+                return new MockResponse();
+            }
+
+            public function __toString(): string
+            {
+                return 'api://test';
+            }
+        };
+
+        $sentMessage = $transport->send($email, $envelope);
+
+        $this->assertNotNull($transport->sent);
+        $this->assertSame($expectedTo, array_map(static fn (Address $address) => $address->getAddress(), $transport->to));
+        $this->assertSame($expectedCc, array_map(static fn (Address $address) => $address->getAddress(), $transport->sent->getCc()));
+        $this->assertSame($expectedBcc, array_map(static fn (Address $address) => $address->getAddress(), $transport->sent->getBcc()));
+        // the original message, read later by listeners and the profiler, is left untouched
+        $this->assertCount(2, $sentMessage->getOriginalMessage()->getCc());
+        $this->assertCount(1, $sentMessage->getOriginalMessage()->getBcc());
+    }
+
+    public static function provideCcAndBccSentToApi(): iterable
+    {
+        yield 'envelope redirected to another recipient' => [['dev@example.com'], [], [], ['dev@example.com']];
+        yield 'envelope with all the recipients' => [['alice@example.com'], ['Carol@example.com', 'erin@example.com'], ['dave@example.com'], ['alice@example.com', 'Carol@example.com', 'erin@example.com', 'dave@example.com']];
+        yield 'envelope with some of the recipients' => [['alice@example.com'], ['erin@example.com'], [], ['alice@example.com', 'erin@example.com']];
+        yield 'envelope recipient in another case' => [['alice@example.com', 'carol@example.com'], ['erin@example.com'], ['dave@example.com'], ['alice@example.com', 'carol@example.com', 'erin@example.com', 'dave@example.com']];
+    }
+
     #[DataProvider('provideGetRecipients')]
     public function testGetRecipientsExcludesCcAndBcc(array $expected, ?array $envelopeRecipients)
     {
@@ -54,9 +104,7 @@ class AbstractApiTransportTest extends TestCase
             ->cc('carol@example.com')
             ->bcc('dave@example.com', 'bob@example.com');
 
-        $envelope = null === $envelopeRecipients ? Envelope::create($email) : new Envelope(new Address('bounces@example.com'), array_map(static function (string $address) {
-            return new Address($address);
-        }, $envelopeRecipients));
+        $envelope = null === $envelopeRecipients ? Envelope::create($email) : new Envelope(new Address('bounces@example.com'), array_map(static fn (string $address) => new Address($address), $envelopeRecipients));
 
         $transport = new class(new MockHttpClient()) extends AbstractApiTransport {
             public function getRecipients(Email $email, Envelope $envelope): array
@@ -75,9 +123,7 @@ class AbstractApiTransportTest extends TestCase
             }
         };
 
-        $this->assertSame($expected, array_map(static function (Address $address) {
-            return $address->toString();
-        }, $transport->getRecipients($email, $envelope)));
+        $this->assertSame($expected, array_map(static fn (Address $address) => $address->toString(), $transport->getRecipients($email, $envelope)));
     }
 
     public static function provideGetRecipients(): iterable

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Cache\Tests\Adapter;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
@@ -64,5 +65,36 @@ class Psr16AdapterTest extends AdapterTestCase
         $pool->reset(true);
 
         $this->assertSame([[]], $inner->resets);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['app'])]
+    public function testSubNamespacesDoNotShareIdsWithOtherKeys(string $namespace)
+    {
+        $cache = new Psr16Adapter(new Psr16Cache(new ArrayAdapter()), $namespace);
+        $sub = $cache->withSubNamespace('a');
+        $sub->save($sub->getItem('b_c')->set('foo'));
+
+        $this->assertTrue($sub->getItem('b_c')->isHit());
+        $this->assertFalse($cache->getItem('a_b_c')->isHit());
+        $this->assertFalse($cache->getItem('.1.a_b_c')->isHit());
+        $this->assertFalse($cache->withSubNamespace('a_b')->getItem('c')->isHit());
+        $this->assertFalse($sub->withSubNamespace('b')->getItem('c')->isHit());
+
+        $sub->save($sub->getItem('.1.b_c')->set('bar'));
+
+        $this->assertFalse($sub->withSubNamespace('b')->getItem('c')->isHit());
+        $this->assertSame('bar', $sub->getItem('.1.b_c')->get());
+    }
+
+    public function testKeysWithoutSubNamespaceKeepTheirIds()
+    {
+        $psr16 = new Psr16Cache(new ArrayAdapter());
+        $cache = new Psr16Adapter($psr16, 'app');
+
+        foreach (['a_b', '.a', 'a.1.b'] as $key) {
+            $cache->save($cache->getItem($key)->set($key));
+            $this->assertSame($key, $psr16->get('app_'.$key));
+        }
     }
 }

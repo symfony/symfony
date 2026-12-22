@@ -583,6 +583,22 @@ class HttpClientDataCollectorTest extends TestCase
         self::assertSame("curl \\\n  --compressed \\\n  --request GET \\\n  --url 'http://example.com/' \\\n  --header 'Accept: */*'", $curlCommand);
     }
 
+    public function testItGeneratesCurlCommandsForTheRequestSentThroughAProxyTunnel()
+    {
+        $tunnel = "* Establishing HTTP proxy tunnel to example.com:443\n> CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\nProxy-Authorization: Basic dXNlcjpwYXNz\r\nProxy-Connection: Keep-Alive\r\n\r\n< HTTP/1.1 200 Connection established\r\n< \r\n* CONNECT tunnel established, response 200\n";
+        $request = "> GET / HTTP/1.1\r\nHost: example.com\r\nAccept: */*\r\n\r\n";
+        $curlCommand = $this->generateCurlCommandFromDebugInfo($tunnel.$request."< HTTP/1.1 200 OK\r\n< \r\n", 'https://example.com/');
+
+        self::assertSame("curl \\\n  --compressed \\\n  --request GET \\\n  --url 'https://example.com/' \\\n  --header 'Accept: */*'", $curlCommand);
+    }
+
+    public function testItDoesNotGenerateCurlCommandsWhenTheProxyTunnelFails()
+    {
+        $tunnel = "> CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\nProxy-Connection: Keep-Alive\r\n\r\n< HTTP/1.1 407 Proxy Authentication Required\r\n< \r\n";
+
+        self::assertNull($this->generateCurlCommandFromDebugInfo($tunnel, 'https://example.com/'));
+    }
+
     public function testItDoesNotGenerateCurlCommandsWhenTheDebugInfoIsDisabled()
     {
         self::assertNull($this->generateCurlCommandFromDebugInfo('Due to a bug in curl 7.64.0, the debug log is disabled; use another version to work around the issue.'));

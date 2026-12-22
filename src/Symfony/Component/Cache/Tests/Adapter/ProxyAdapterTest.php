@@ -11,13 +11,17 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\Adapter\PhpArrayAdapter;
 use Symfony\Component\Cache\Adapter\ProxyAdapter;
 use Symfony\Component\Cache\CacheItem;
+use Symfony\Component\Cache\Tests\Fixtures\ExternalAdapter;
 use Symfony\Component\Cache\Tests\Fixtures\ResettableAdapter;
 use Symfony\Component\Cache\Tests\Fixtures\ShutdownAwareAdapter;
 
@@ -68,6 +72,51 @@ class ProxyAdapterTest extends AdapterTestCase
         $pool->reset(true);
 
         $this->assertSame([[]], $inner->resets);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['app'])]
+    public function testSubNamespacesOfExternalPoolDoNotShareIdsWithOtherKeys(string $namespace)
+    {
+        $cache = new ProxyAdapter(new ExternalAdapter(), $namespace);
+        $sub = $cache->withSubNamespace('a');
+        $sub->save($sub->getItem('b_c')->set('foo'));
+
+        $this->assertTrue($sub->getItem('b_c')->isHit());
+        $this->assertFalse($cache->getItem('ab_c')->isHit());
+        $this->assertFalse($cache->getItem('.1.a_b_c')->isHit());
+        $this->assertFalse($cache->withSubNamespace('ab')->getItem('_c')->isHit());
+        $this->assertFalse($sub->withSubNamespace('b')->getItem('_c')->isHit());
+    }
+
+    #[DataProvider('provideExternalPools')]
+    public function testKeysOfExternalPoolThatLookLikeSubNamespaces(CacheItemPoolInterface $pool)
+    {
+        $cache = new ProxyAdapter($pool);
+        $cache->save((new ArrayAdapter())->getItem('.1.a_b')->set('foo'));
+
+        $this->assertFalse($cache->withSubNamespace('a')->getItem('b')->isHit());
+        $this->assertSame('foo', $cache->getItem('.1.a_b')->get());
+        $this->assertSame(['.1.a_b' => 'foo'], array_map(static fn ($item) => $item->get(), iterator_to_array($cache->getItems(['.1.a_b']))));
+        $this->assertTrue($cache->deleteItems(['.1.a_b']));
+        $this->assertFalse($cache->hasItem('.1.a_b'));
+    }
+
+    public static function provideExternalPools(): iterable
+    {
+        yield [new ExternalAdapter()];
+        yield [new PhpArrayAdapter(sys_get_temp_dir().'/symfony-cache-missing-file.php', new ArrayAdapter())];
+    }
+
+    public function testKeysOfExternalPoolWithoutSubNamespaceKeepTheirIds()
+    {
+        $pool = new ExternalAdapter();
+        $cache = new ProxyAdapter($pool, 'app');
+
+        foreach (['a_b', '.a', 'a.1.b'] as $key) {
+            $cache->save($cache->getItem($key)->set($key));
+            $this->assertSame($key, $pool->getItem('app'.$key)->get());
+        }
     }
 }
 

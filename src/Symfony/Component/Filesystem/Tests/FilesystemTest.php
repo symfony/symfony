@@ -1208,6 +1208,38 @@ class FilesystemTest extends FilesystemTestCase
         $this->filesystem->rename($file, $newPath);
     }
 
+    public function testRenameRefusesUnreadableTarget()
+    {
+        $file = $this->workspace.'/file';
+        $target = $this->workspace.'/target';
+        touch($file);
+        touch($target);
+        chmod($target, 0o222);
+        if (is_readable($target)) {
+            $this->markTestSkipped('Cannot create an unreadable file on this system.');
+        }
+
+        $this->expectException(IOException::class);
+        $this->expectExceptionMessage('already exists');
+        $this->filesystem->rename($file, $target);
+    }
+
+    public function testRenameRefusesBrokenSymlink()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows does not support creating "broken" symlinks');
+        }
+
+        $file = $this->workspace.'/file';
+        $target = $this->workspace.'/target';
+        touch($file);
+        $this->filesystem->symlink($this->workspace.'/missing', $target);
+
+        $this->expectException(IOException::class);
+        $this->expectExceptionMessage('already exists');
+        $this->filesystem->rename($file, $target);
+    }
+
     public function testRenameOverwritesTheTargetIfItAlreadyExists()
     {
         $file = $this->workspace.\DIRECTORY_SEPARATOR.'file';
@@ -2094,6 +2126,36 @@ class FilesystemTest extends FilesystemTestCase
 
         $this->assertFileExists($filename);
         $this->assertStringEqualsFile($filename, 'bar');
+    }
+
+    public function testDumpFileFollowsRelativeSymlinkWithRelativePath()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing(true);
+
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Relative symlink targets are resolved against the current directory on Windows.');
+        }
+
+        file_put_contents($this->workspace.\DIRECTORY_SEPARATOR.'foo.txt', 'FOO BAR');
+        mkdir($this->workspace.\DIRECTORY_SEPARATOR.'sub');
+        $this->filesystem->symlink('foo.txt', $this->workspace.\DIRECTORY_SEPARATOR.'bar.txt');
+        $this->filesystem->symlink('../foo.txt', $this->workspace.\DIRECTORY_SEPARATOR.'sub'.\DIRECTORY_SEPARATOR.'baz.txt');
+
+        $cwd = getcwd();
+        chdir($this->workspace);
+
+        try {
+            $this->filesystem->dumpFile('bar.txt', 'bar');
+            $this->assertStringEqualsFile($this->workspace.\DIRECTORY_SEPARATOR.'foo.txt', 'bar');
+
+            $this->filesystem->dumpFile('sub'.\DIRECTORY_SEPARATOR.'baz.txt', 'baz');
+            $this->assertStringEqualsFile($this->workspace.\DIRECTORY_SEPARATOR.'foo.txt', 'baz');
+        } finally {
+            chdir($cwd);
+        }
+
+        $this->assertTrue(is_link($this->workspace.\DIRECTORY_SEPARATOR.'bar.txt'));
+        $this->assertTrue(is_link($this->workspace.\DIRECTORY_SEPARATOR.'sub'.\DIRECTORY_SEPARATOR.'baz.txt'));
     }
 
     public function testDumpFileFollowsSymlink()

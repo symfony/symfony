@@ -42,6 +42,10 @@ final class ArrayShapeGenerator
                 return $typeString;
             }
 
+            if ($node instanceof BaseNode && \in_array(ExprBuilder::TYPE_ARRAY, $node->getNormalizedTypes(), true)) {
+                $typeString = 'array|'.$typeString;
+            }
+
             if ($node instanceof StringNode && $node->hasDefaultValue() && null === $node->getDefaultValue()) {
                 $typeString .= '|null';
             }
@@ -53,15 +57,17 @@ final class ArrayShapeGenerator
             return $typeString.'|\\'.ParamConfigurator::class;
         }
 
+        $prefix = $node->getAttribute('can_be_unset') && !\in_array(ExprBuilder::TYPE_BOOL, $node->getNormalizedTypes(), true) ? 'false|' : '';
+
         if ($node instanceof PrototypedArrayNode) {
             $isHashmap = (bool) $node->getKeyAttribute();
             $arrayShape = ($isHashmap ? 'array<' : 'list<').self::doGeneratePhpDoc($node->getPrototype(), $nestingLevel).'>';
 
-            return implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
+            return $prefix.implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
         }
 
         if (!($children = $node->getChildren()) && !$node->getParent() instanceof PrototypedArrayNode) {
-            return $node->hasDefaultValue() && null === $node->getDefaultValue() ? 'array<mixed>|null' : 'array<mixed>';
+            return $prefix.($node->hasDefaultValue() && null === $node->getDefaultValue() ? 'array<mixed>|null' : 'array<mixed>');
         }
 
         $arrayShape = \sprintf("array{%s\n", self::generateInlinePhpDocForNode($node));
@@ -80,7 +86,7 @@ final class ArrayShapeGenerator
 
         $arrayShape = $arrayShape.str_repeat('    ', $nestingLevel - 1).'}';
 
-        return implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
+        return $prefix.implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
     }
 
     private static function dumpNodeKey(NodeInterface $node, ?ArrayNode $parent = null): string

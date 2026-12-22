@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:43:40Z
+
+#69767 already fixed the Lithuanian message, so I rebased and removed it from this PR.

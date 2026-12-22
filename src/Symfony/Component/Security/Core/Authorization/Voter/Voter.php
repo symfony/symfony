@@ -42,14 +42,15 @@ abstract class Voter implements VoterInterface, CacheableVoterInterface
                 throw $e;
             }
 
-            // as soon as at least one attribute is supported, default is to deny access
-            $voteResult = self::ACCESS_DENIED;
-
             if (null !== $vote) {
                 $vote->result = $voteResult;
             }
 
-            if ($this->voteOnAttribute($attribute, $subject, $token, $vote)) {
+            if (null === $result = $this->voteOnAttribute($attribute, $subject, $token, $vote)) {
+                continue;
+            }
+
+            if ($result) {
                 // grant access as soon as at least one attribute returns a positive response
                 if (null !== $vote) {
                     $vote->result = self::ACCESS_GRANTED;
@@ -57,6 +58,9 @@ abstract class Voter implements VoterInterface, CacheableVoterInterface
 
                 return self::ACCESS_GRANTED;
             }
+
+            // deny access when no attribute grants it and at least one returns a negative response
+            $voteResult = self::ACCESS_DENIED;
         }
 
         if (null !== $vote) {
@@ -100,9 +104,12 @@ abstract class Voter implements VoterInterface, CacheableVoterInterface
      * Perform a single access check operation on a given attribute, subject and token.
      * It is safe to assume that $attribute and $subject already passed the "supports()" method check.
      *
+     * Return true to grant access, false to deny it, or null to abstain when the rule doesn't apply,
+     * e.g. when the user of the token isn't one this voter decides for.
+     *
      * @param TAttribute $attribute
      * @param TSubject   $subject
      * @param Vote|null  $vote      Should be used to explain the vote
      */
-    abstract protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool;
+    abstract protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): ?bool;
 }

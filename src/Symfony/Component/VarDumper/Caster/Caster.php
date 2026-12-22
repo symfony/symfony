@@ -190,6 +190,10 @@ class Caster
                 continue;
             }
 
+            if ($p->isPublic()) {
+                unset($classProperties[self::PREFIX_PROTECTED.$p->name]);
+            }
+
             $classProperties[match (true) {
                 $p->isPublic() => $p->name,
                 $p->isProtected() => self::PREFIX_PROTECTED.$p->name,

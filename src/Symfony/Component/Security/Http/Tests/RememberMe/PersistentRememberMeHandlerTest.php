@@ -732,14 +732,10 @@ class PersistentRememberMeHandlerTest extends TestCase
         $tokenProvider->method('createNewToken')->willReturnCallback(function (PersistentTokenInterface $token) use ($hashedLength) {
             $this->storedToken = self::createPersistentToken($token->getUserIdentifier(), $token->getSeries(), hash('sha256', substr($token->getTokenValue(), 0, $hashedLength)), \DateTimeImmutable::createFromInterface($token->getLastUsed()));
         });
-        $tokenProvider->method('loadTokenBySeries')->willReturnCallback(function () {
-            return $this->storedToken;
-        });
+        $tokenProvider->method('loadTokenBySeries')->willReturnCallback(fn () => $this->storedToken);
 
         $verifier = $this->createStub(TokenVerifierInterface::class);
-        $verifier->method('verifyToken')->willReturnCallback(static function (PersistentTokenInterface $token, string $tokenValue) use ($hashedLength) {
-            return hash_equals($token->getTokenValue(), hash('sha256', substr($tokenValue, 0, $hashedLength)));
-        });
+        $verifier->method('verifyToken')->willReturnCallback(static fn (PersistentTokenInterface $token, string $tokenValue) => hash_equals($token->getTokenValue(), hash('sha256', substr($tokenValue, 0, $hashedLength))));
 
         return new PersistentRememberMeHandler($tokenProvider, $this->userProvider, $this->requestStack, [], null, $verifier, null, null, $realm);
     }

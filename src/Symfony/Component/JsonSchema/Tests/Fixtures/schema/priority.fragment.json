@@ -1,0 +1,4 @@
+{
+    "enum": ["low", "normal"],
+    "x-ui": {"widget": "select"}
+}

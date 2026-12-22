@@ -68,6 +68,7 @@ class UnusedTagsPass implements CompilerPassInterface
         'json_schema.definition_processor',
         'json_schema.property_schema_enricher',
         'json_schema.property_schema_provider',
+        'json_schema.schema_fragment_provider',
         'json_streamer.property_value_transformer',
         'json_streamer.value_object_transformer',
         'json_streamer.value_transformer',

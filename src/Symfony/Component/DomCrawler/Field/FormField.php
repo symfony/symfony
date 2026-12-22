@@ -23,7 +23,13 @@ abstract class FormField
     protected string $name;
     protected string|array|null $value = null;
     protected \DOMDocument $document;
-    protected \DOMXPath $xpath;
+    protected \DOMXPath $xpath {
+        &get {
+            $this->xpath ??= new \DOMXPath($this->node->ownerDocument);
+
+            return $this->xpath;
+        }
+    }
     protected bool $disabled = false;
 
     /**
@@ -33,7 +39,6 @@ abstract class FormField
         protected \DOMElement $node,
     ) {
         $this->name = $node->getAttribute('name');
-        $this->xpath = new \DOMXPath($node->ownerDocument);
 
         $this->initialize();
     }

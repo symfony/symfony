@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by stof at 2026-12-18T16:49:58Z
+
+Are you a native speaker or is this AI-generated ? In the latter case, please add the `state="needs-review-translation"` attribute on that target.
+
+---------------------------------------------------------------------------
+
+by beregovoy at 2026-12-19T10:28:21Z
+
+Yeah, translated by ai. I'm from Ukraine. Just met this error 500 on our LT version of website, so tried to help with this for other. I'll add that tag @stof
+
+---------------------------------------------------------------------------
+
+by beregovoy at 2026-12-21T12:18:12Z
+
+@stof Done, I added the `state="needs-review-translation"` attribute on that target in 1623652.

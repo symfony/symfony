@@ -66,10 +66,11 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
 
         $constraints = $this->getConstraints($metadata, $property->property, $this->getGroups($metadata, $config));
         $rejectsNull = array_any($constraints, static fn (Constraint $constraint): bool => ($constraint instanceof NotBlank && !$constraint->allowNull) || $constraint instanceof NotNull);
+        $rejectsEmptyString = array_any($constraints, static fn (Constraint $constraint): bool => ($constraint instanceof NotBlank || ($constraint instanceof Length && 0 < $constraint->min)) && null === $constraint->normalizer);
         $schema = $base = $rejectsNull ? DialectKeywords::withoutNull($property->schema) : $property->schema;
 
         foreach ($constraints as $constraint) {
-            $schema = self::intersect($schema, $this->apply($constraint, $base, $config->dialect, $property->type));
+            $schema = self::intersect($schema, $this->apply($constraint, $base, $config->dialect, $property->type, $rejectsEmptyString));
         }
 
         return $property->withSchema($schema)->withRequired($property->required || $rejectsNull);
@@ -146,7 +147,7 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
      *
      * @return array<string, mixed>
      */
-    private function apply(Constraint $constraint, array $schema, Dialect $dialect, ?Type $type): array
+    private function apply(Constraint $constraint, array $schema, Dialect $dialect, ?Type $type, bool $rejectsEmptyString): array
     {
         if (self::hasNormalizer($constraint)) {
             return $schema;
@@ -172,25 +173,37 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
             $constraint instanceof Regex => $constraint->match && null !== ($pattern = $constraint->getHtmlPattern()) ? [...$schema, 'pattern' => '^('.$pattern.')?$'] : $schema,
             $constraint instanceof Choice => $this->applyChoice($constraint, $schema, $values, $minCount, $maxCount),
             $constraint instanceof Unique => [...$schema, 'uniqueItems' => true],
-            $constraint instanceof Email => [...$schema, 'format' => 'email'],
-            $constraint instanceof Url => [...$schema, 'format' => $constraint->relativeProtocol ? 'uri-reference' : 'uri'],
-            $constraint instanceof Uuid => [...$schema, 'format' => 'uuid'],
-            $constraint instanceof Ulid => [...$schema, 'format' => 'ulid'],
-            $constraint instanceof Hostname => [...$schema, 'format' => 'hostname'],
+            $constraint instanceof Email => self::format($schema, 'email', $dialect, $rejectsEmptyString),
+            $constraint instanceof Url => self::format($schema, $constraint->relativeProtocol ? 'uri-reference' : 'uri', $dialect, $rejectsEmptyString),
+            $constraint instanceof Uuid => self::format($schema, 'uuid', $dialect, $rejectsEmptyString),
+            $constraint instanceof Ulid => self::format($schema, 'ulid', $dialect, $rejectsEmptyString),
+            $constraint instanceof Hostname => self::format($schema, 'hostname', $dialect, $rejectsEmptyString),
             $constraint instanceof Ip => match ($constraint->version[0]) {
-                '4' => [...$schema, 'format' => 'ipv4'],
-                '6' => [...$schema, 'format' => 'ipv6'],
+                '4' => self::format($schema, 'ipv4', $dialect, $rejectsEmptyString),
+                '6' => self::format($schema, 'ipv6', $dialect, $rejectsEmptyString),
                 default => $schema,
             },
-            $constraint instanceof Date => [...$schema, 'format' => 'date'],
+            $constraint instanceof Date => self::format($schema, 'date', $dialect, $rejectsEmptyString),
             $constraint instanceof DateTime => match ($constraint->format) {
-                \DateTimeInterface::RFC3339, \DateTimeInterface::RFC3339_EXTENDED => [...$schema, 'format' => 'date-time'],
-                'Y-m-d' => [...$schema, 'format' => 'date'],
+                \DateTimeInterface::RFC3339, \DateTimeInterface::RFC3339_EXTENDED => self::format($schema, 'date-time', $dialect, $rejectsEmptyString),
+                'Y-m-d' => self::format($schema, 'date', $dialect, $rejectsEmptyString),
                 default => $schema,
             },
             $constraint instanceof Time => [...$schema, 'pattern' => $constraint->withSeconds ? '^(\\d{2}:\\d{2}:\\d{2})?$' : '^(\\d{2}:\\d{2})?$'],
             default => $schema,
         };
+    }
+
+    /**
+     * Adds a format, which the validators only check on non-empty strings.
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
+    private static function format(array $schema, string $format, Dialect $dialect, bool $rejectsEmptyString): array
+    {
+        return [...$schema, ...($rejectsEmptyString ? ['format' => $format] : ['anyOf' => [['format' => $format], $dialect->const('')]])];
     }
 
     /**

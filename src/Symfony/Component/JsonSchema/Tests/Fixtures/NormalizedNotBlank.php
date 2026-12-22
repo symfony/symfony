@@ -38,6 +38,10 @@ class NormalizedNotBlank
     #[Assert\Length(min: 2)]
     public string $code;
 
+    #[Assert\NotBlank(normalizer: [self::class, 'normalize'])]
+    #[Assert\Email]
+    public string $contact;
+
     public static function normalize(string $value): string
     {
         return '' === trim($value) ? 'Untitled' : trim($value);

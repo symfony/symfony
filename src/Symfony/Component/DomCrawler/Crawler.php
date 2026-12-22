@@ -1519,12 +1519,13 @@ class Crawler implements \Countable, \IteratorAggregate
                 }
 
                 foreach ($source->attributes as $attr) {
+                    $name = str_replace($alias, '', $attr->name);
                     try {
-                        $element->setAttribute($attr->name, str_replace($alias, '', $attr->value));
+                        $element->setAttribute($name, str_replace($alias, '', $attr->value));
                     } catch (\DOMException) {
                         // ignore invalid attribute name
                     }
-                    if ('id' === $attr->name) {
+                    if ('id' === $name) {
                         $element->setIdAttribute('id', true);
                     }
                 }

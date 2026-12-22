@@ -319,9 +319,9 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
                     }
                 }
 
-                // As per the RFC, invalidate Location and Content-Location URLs if present
+                // As per the RFC, invalidate Location and Content-Location URLs if present and of the same origin
                 foreach (['Location', 'Content-Location'] as $header) {
-                    if ($uri = $response->headers->get($header)) {
+                    if (($uri = $response->headers->get($header)) && $this->isSameOrigin($request, $uri)) {
                         $subRequest = Request::create($uri, 'get', [], [], [], $server);
 
                         $this->store->invalidate($subRequest);
@@ -815,5 +815,20 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
         }
 
         return $wait < 100;
+    }
+
+    /**
+     * RFC 9111, section 4.4: a URI of another origin than the request must not be invalidated.
+     */
+    private function isSameOrigin(Request $request, string $uri): bool
+    {
+        if (!\is_string($host = parse_url($uri, \PHP_URL_HOST))) {
+            return true;
+        }
+
+        $scheme = strtolower(parse_url($uri, \PHP_URL_SCHEME) ?? $request->getScheme());
+        $port = parse_url($uri, \PHP_URL_PORT) ?? ('https' === $scheme ? 443 : 80);
+
+        return strtolower($host) === $request->getHost() && $scheme === $request->getScheme() && $port === (int) $request->getPort();
     }
 }

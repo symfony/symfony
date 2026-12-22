@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T13:55:42Z
+
+What about adding `xlf21` and `xlf22` to the `--format` option of `translation:extract`, `translation:pull` and `translation:update-xliff-sources` in this PR too? Right now only PHP code can dump these versions, and `translation:update-xliff-sources --format=xlf20` rewrites a 2.2 file as 2.0.
+
+---------------------------------------------------------------------------
+
+by malekkadri at 2026-12-15T17:37:37Z
+
+Good catch, thanks Nicolas! I've added `xlf21` and `xlf22` to all three commands, including shell completion and regression tests to ensure that updating XLIFF sources preserves the requested version. All changes are in the same PR.

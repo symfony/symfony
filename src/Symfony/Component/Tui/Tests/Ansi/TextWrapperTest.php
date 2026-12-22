@@ -454,4 +454,10 @@ class TextWrapperTest extends TestCase
         $this->assertSame(["ab \e]8;;https://x.org\x07cd\e]8;;\x07", 'ef'], TextWrapper::wrapTextWithAnsi("ab \e]8;;https://x.org\x07cd\e]8;;\x07 ef", 5));
         $this->assertSame(["ab \e]8;;https://x.org\e\\cd\e]8;;\e\\", 'ef'], TextWrapper::wrapTextWithAnsi("ab \e]8;;https://x.org\e\\cd\e]8;;\e\\ ef", 5));
     }
+
+    public function testColorsWrittenWithColonsContinueOnTheWrappedLines()
+    {
+        $this->assertSame(["\e[38:2::255:0:0maaa", "\e[38:2::255:0:0mbbb\e[0m"], TextWrapper::wrapTextWithAnsi("\e[38:2::255:0:0maaa bbb\e[0m", 3));
+        $this->assertSame(["\e[48:5:1maaa\e[49m", "\e[48:5:1mbbb\e[0m"], TextWrapper::wrapTextWithAnsi("\e[48:5:1maaa bbb\e[0m", 3));
+    }
 }

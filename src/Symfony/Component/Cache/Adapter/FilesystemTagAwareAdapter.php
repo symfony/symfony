@@ -190,23 +190,8 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
                 continue;
             }
 
-            $meta = explode("\n", fread($h, 4096), 3)[2] ?? '';
-
-            // detect the compact format used in marshall() using magic numbers in the form 9D-..-..-..-..-00-..-..-..-5F
-            if (13 < \strlen($meta) && "\x9D" === $meta[0] && "\0" === $meta[5] && "\x5F" === $meta[9]) {
-                $meta[9] = "\0";
-                $tagLen = unpack('Nlen', $meta, 9)['len'];
-                $meta = substr($meta, 13, $tagLen);
-
-                if (0 < $tagLen -= \strlen($meta)) {
-                    $meta .= fread($h, $tagLen);
-                }
-
-                try {
-                    yield $id => '' === $meta ? [] : $this->marshaller->unmarshall($meta);
-                } catch (\Exception) {
-                    yield $id => [];
-                }
+            if (null !== $tags = $this->readTags($h)) {
+                yield $id => $tags;
             }
 
             fclose($h);
@@ -237,6 +222,7 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
                 continue;
             }
 
+            $tag = substr($tagId, strpos($tagId, self::TAGS_PREFIX) + \strlen(self::TAGS_PREFIX));
             $this->tmpSuffix ??= str_replace('/', '-', base64_encode(random_bytes(6)));
 
             set_error_handler(static function () {});
@@ -249,7 +235,10 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
                 }
 
                 foreach ($this->scanHashDir($tagFolder) as $itemLink) {
-                    unlink(realpath($itemLink) ?: $itemLink);
+                    // the link is stale when the item was saved again without the tag, e.g. after it expired
+                    if (($file = realpath($itemLink)) && $this->isTaggedWith($file, $tag)) {
+                        unlink($file);
+                    }
                     unlink($itemLink);
                 }
 
@@ -277,5 +266,47 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
     private function getTagFolder(string $tagId): string
     {
         return $this->getFile($tagId, false, $this->directory.self::TAG_FOLDER.\DIRECTORY_SEPARATOR).\DIRECTORY_SEPARATOR;
+    }
+
+    private function isTaggedWith(string $file, string $tag): bool
+    {
+        if (!$h = fopen($file, 'r')) {
+            return true;
+        }
+
+        $tags = $this->readTags($h);
+        fclose($h);
+
+        // an item whose tags cannot be read is invalidated anyway
+        return null === $tags || \in_array($tag, array_map('strval', $tags), true);
+    }
+
+    /**
+     * @param resource $h
+     */
+    private function readTags($h): ?array
+    {
+        $meta = explode("\n", fread($h, 4096), 3)[2] ?? '';
+
+        // detect the compact format used in marshall() using magic numbers in the form 9D-..-..-..-..-00-..-..-..-5F
+        if (13 >= \strlen($meta) || "\x9D" !== $meta[0] || "\0" !== $meta[5] || "\x5F" !== $meta[9]) {
+            return null;
+        }
+
+        $meta[9] = "\0";
+        $tagLen = unpack('Nlen', $meta, 9)['len'];
+        $meta = substr($meta, 13, $tagLen);
+
+        if (0 < $tagLen -= \strlen($meta)) {
+            $meta .= fread($h, $tagLen);
+        }
+
+        try {
+            $tags = '' === $meta ? [] : $this->marshaller->unmarshall($meta);
+        } catch (\Exception) {
+            return null;
+        }
+
+        return \is_array($tags) ? $tags : null;
     }
 }

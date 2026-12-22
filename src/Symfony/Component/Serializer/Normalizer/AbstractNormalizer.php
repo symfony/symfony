@@ -341,6 +341,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
             $unsetKeys = [];
             $collectedErrorCountBeforeConstructor = \count($context['not_normalizable_value_exceptions'] ?? []);
             $denormalizedArguments = [];
+            $failedArguments = [];
             $hasInvalidArgument = false;
 
             foreach ($constructorParameters as $constructorParameter) {
@@ -401,6 +402,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                         $context['not_normalizable_value_exceptions'][] = $exception;
                         $hasInvalidArgument = true;
+                        $failedArguments[] = $key;
                     }
 
                     $unsetKeys[] = $key;
@@ -449,6 +451,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                 // the raw value of an invalid argument must not reach the constructor, where PHP could coerce it
                 // the object normalizer sets the valid arguments without denormalizing them again
                 $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
+
+                // the errors of these values are collected already
+                foreach ($failedArguments as $key) {
+                    unset($data[$key]);
+                }
 
                 return $reflectionClass->newInstanceWithoutConstructor();
             }

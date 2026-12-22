@@ -6,6 +6,7 @@ CHANGELOG
 
  * Tag the default and named serializer services with `serializer`
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
+ * Add `#[NotDenormalizable]` to prevent the serializer from creating or populating instances of a class from data
 
 8.2
 ---

@@ -13,6 +13,7 @@ namespace Symfony\Component\Security\Core\Tests\Resources;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Translation\Util\XliffUtils;
 
 class TranslationFilesTest extends TestCase
@@ -54,5 +55,42 @@ class TranslationFilesTest extends TestCase
             \dirname(__DIR__, 2).'/Resources/translations/security.no.xlf',
             'The NO locale should be an alias for the NB variant of the Norwegian language.'
         );
+    }
+
+    public function testPluralMessagesHaveAllTheFormsOfTheirLocale()
+    {
+        $invalidUnits = [];
+
+        foreach (glob(\dirname(__DIR__, 2).'/Resources/translations/*.xlf') as $filePath) {
+            $translator = new IdentityTranslator();
+            $translator->setLocale(substr(basename($filePath), \strlen('security.'), -\strlen('.xlf')));
+
+            $countsByForm = [];
+            for ($count = 0; $count < 200; ++$count) {
+                $countsByForm[$translator->trans('0|1|2|3|4|5', ['%count%' => $count])] ??= $count;
+            }
+
+            $document = new \DOMDocument();
+            $document->load($filePath);
+
+            foreach ($document->getElementsByTagName('trans-unit') as $unit) {
+                // the sources have no plural, only the targets do
+                $target = $unit->getElementsByTagName('target')->item(0)->textContent;
+
+                if (!str_contains($target, '|')) {
+                    continue;
+                }
+
+                try {
+                    foreach ($countsByForm as $count) {
+                        $translator->trans($target, ['%count%' => $count]);
+                    }
+                } catch (\InvalidArgumentException) {
+                    $invalidUnits[] = basename($filePath).' #'.$unit->getAttribute('id');
+                }
+            }
+        }
+
+        $this->assertSame([], $invalidUnits);
     }
 }

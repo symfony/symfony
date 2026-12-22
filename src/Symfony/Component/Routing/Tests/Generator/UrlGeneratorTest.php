@@ -1654,6 +1654,22 @@ class UrlGeneratorTest extends TestCase
         $this->getGenerator($this->getRoutes('products', new Route('/index.php', [], ['_query' => ['page' => 'products']])))->generate('products');
     }
 
+    public function testGenerateWithNullQueryRequirement()
+    {
+        $this->expectException(MissingMandatoryParametersException::class);
+        $this->expectExceptionMessage('Some mandatory parameters are missing ("page") to generate a URL for route "products".');
+
+        $this->getGenerator($this->getRoutes('products', new Route('/index.php', ['_query' => ['page' => 'products']], ['_query' => ['page' => 'products']])))->generate('products', ['page' => null]);
+    }
+
+    public function testGenerateWithArrayQueryRequirement()
+    {
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('Query parameter "page" for route "products" must match "products" ("array" given) to generate a corresponding URL.');
+
+        $this->getGenerator($this->getRoutes('products', new Route('/index.php', [], ['_query' => ['page' => 'products']])))->generate('products', ['page' => ['products']]);
+    }
+
     public function testGenerateWithInvalidQueryRequirement()
     {
         $this->expectException(InvalidParameterException::class);
@@ -1666,7 +1682,8 @@ class UrlGeneratorTest extends TestCase
     {
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())
-            ->method('error');
+            ->method('error')
+            ->with('Query parameter "{parameter}" for route "{route}" must match "{expected}" ("{given}" given) to generate a corresponding URL.', ['parameter' => 'page', 'route' => 'products', 'expected' => 'products', 'given' => 'cart']);
         $generator = $this->getGenerator($this->getRoutes('products', new Route('/index.php', [], ['_query' => ['page' => 'products']])), [], $logger);
 
         $generator->setStrictRequirements(false);

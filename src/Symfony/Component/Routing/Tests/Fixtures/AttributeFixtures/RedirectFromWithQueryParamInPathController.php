@@ -33,4 +33,10 @@ class RedirectFromWithQueryParamInPathController
     public function help()
     {
     }
+
+    #[Route('/reports', name: 'report_export', requirements: ['_query' => ['format' => 'csv|xlsx']])]
+    #[RedirectFrom('/old-reports/{format<xlsx>}')]
+    public function exportReports()
+    {
+    }
 }

@@ -804,6 +804,7 @@ class AttributeClassLoaderTest extends TestCase
         yield 'without a query parameter required by its route' => [RedirectFromWithQueryRequirementController::class, 'http://localhost/old-orders'];
         yield 'with a query parameter rejected by its route' => [RedirectFromWithQueryRequirementController::class, 'http://localhost/old-orders?format=pdf'];
         yield 'with a query parameter of its route rejected in the path' => [RedirectFromWithQueryParamInPathController::class, 'http://localhost/old-orders/pdf'];
+        yield 'with a query parameter of its route rejected by the requirement of the path' => [RedirectFromWithQueryParamInPathController::class, 'http://localhost/old-reports/csv'];
         yield 'with a query parameter of its route in the path but not the other' => [RedirectFromWithQueryParamInPathController::class, 'http://localhost/old-invoices/csv'];
         yield 'with another locale' => [RedirectFromWithLocalePlaceholderController::class, 'http://localhost/de/about-us'];
         yield 'with an empty locale' => [RedirectFromWithFallbackPathController::class, 'http://localhost//company'];

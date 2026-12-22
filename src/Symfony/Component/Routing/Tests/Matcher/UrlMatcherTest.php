@@ -1592,6 +1592,26 @@ class UrlMatcherTest extends TestCase
         $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=products'))->match('/index.php');
     }
 
+    public function testMethodIsNotAllowedWhenTheQueryMatches()
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', new Route('/index.php', [], ['_query' => ['page' => 'products']], methods: 'POST'));
+
+        $this->expectExceptionObject(new MethodNotAllowedException(['POST']));
+
+        $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=products'))->match('/index.php');
+    }
+
+    public function testRouteIsNotFoundWhenNeitherTheQueryNorTheMethodMatches()
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', new Route('/index.php', [], ['_query' => ['page' => 'products']], methods: 'POST'));
+
+        $this->expectException(ResourceNotFoundException::class);
+
+        $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=cart'))->match('/index.php');
+    }
+
     public function testQueryRequirementsMatchUtf8CharactersWithoutTheUtf8Option()
     {
         $coll = new RouteCollection();

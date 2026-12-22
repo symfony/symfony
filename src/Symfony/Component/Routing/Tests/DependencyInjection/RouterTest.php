@@ -233,6 +233,16 @@ class RouterTest extends TestCase
         );
     }
 
+    public function testQueryRequirementsPlaceholders()
+    {
+        $routes = new RouteCollection();
+        $routes->add('foo', new Route('/foo', [], ['_query' => ['page' => '%parameter.foo%|cart']]));
+
+        $router = new Router($this->getPsr11ServiceContainer($routes), 'foo', [], null, $this->getParameterBag(['parameter.foo' => 'products']));
+
+        $this->assertSame(['_query[page]' => 'products|cart'], $router->getRouteCollection()->get('foo')->getRequirements());
+    }
+
     public function testRequirementsPlaceholdersWithSfContainer()
     {
         $routes = new RouteCollection();

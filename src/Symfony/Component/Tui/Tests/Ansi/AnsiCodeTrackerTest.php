@@ -88,7 +88,7 @@ class AnsiCodeTrackerTest extends TestCase
         $this->tracker->processText("x\x1b[4:5my");
         $this->assertSame("\x1b[4:5;58;5;1m", $this->tracker->getActiveCodes(), 'Also when scanning text.');
 
-        $this->tracker->processText("\x1b[38:2::255:0:0;5m");
+        $this->tracker->processText("\x1b[31:5;5m");
         $this->assertSame("\x1b[4:5;5;58;5;1m", $this->tracker->getActiveCodes(), 'Other colon forms are skipped, not the parameters after them.');
 
         $this->tracker->process("\x1b[24m");
@@ -496,5 +496,37 @@ class AnsiCodeTrackerTest extends TestCase
         $tracker->process("\e]8;;\e\\");
         $this->assertSame('', $tracker->getActiveCodes(), 'Closed, with ST too.');
         $this->assertSame('', $tracker->getLineEndReset());
+    }
+
+    #[DataProvider('provideColonColors')]
+    public function testColorsWrittenWithColonsAreTracked(string $sequence, string $expected)
+    {
+        $this->tracker->process($sequence);
+        $this->assertSame($expected, $this->tracker->getActiveCodes());
+
+        $tracker = new AnsiCodeTracker();
+        $tracker->processText("a{$sequence}b");
+        $this->assertSame($expected, $tracker->getActiveCodes(), 'Also when scanning text.');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideColonColors(): iterable
+    {
+        yield 'RGB fg with an empty color space' => ["\x1b[38:2::255:0:0m", "\x1b[38:2::255:0:0m"];
+        yield 'RGB fg without a color space' => ["\x1b[38:2:255:0:0m", "\x1b[38:2:255:0:0m"];
+        yield 'RGB bg' => ["\x1b[48:2::0:0:0m", "\x1b[48:2::0:0:0m"];
+        yield '256-color fg' => ["\x1b[38:5:82m", "\x1b[38:5:82m"];
+        yield '256-color bg' => ["\x1b[48:5:0m", "\x1b[48:5:0m"];
+        yield 'underline color with a curly underline' => ["\x1b[4:3;58:2::255:0:0m", "\x1b[4:3;58:2::255:0:0m"];
+        yield 'fg and bg between attributes' => ["\x1b[1;38:5:1;48:2::0:255:0;3m", "\x1b[1;3;38:5:1;48:2::0:255:0m"];
+        yield 'mixed with semicolons' => ["\x1b[38;5;1;48:5:2;4m", "\x1b[4;38;5;1;48:5:2m"];
+        yield 'replaces a color with semicolons' => ["\x1b[38;2;1;2;3;38:5:4m", "\x1b[38:5:4m"];
+        yield 'replaced by a basic color' => ["\x1b[38:5:4;31m", "\x1b[31m"];
+        yield 'turned off' => ["\x1b[38:5:1;48:5:2;58:5:3;39;49;59m", ''];
+        yield 'missing RGB component' => ["\x1b[38:2:255:0;1m", "\x1b[1m"];
+        yield 'missing color number' => ["\x1b[48:5;1m", "\x1b[1m"];
+        yield 'other parameter with colons' => ["\x1b[31:5:1;1m", "\x1b[1m"];
     }
 }

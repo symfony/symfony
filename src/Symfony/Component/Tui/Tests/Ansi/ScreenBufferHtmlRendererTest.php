@@ -118,6 +118,13 @@ class ScreenBufferHtmlRendererTest extends TestCase
         yield '256 grayscale darkest' => ["\x1b[38;5;232mX\x1b[0m", 'color: #080808'];
         yield '256 grayscale lightest' => ["\x1b[38;5;255mX\x1b[0m", 'color: #eeeeee'];
         yield '256 grayscale mid' => ["\x1b[38;5;240mX\x1b[0m", 'color: #585858'];
+
+        // Colors written with colons
+        yield '256 fg with colons' => ["\x1b[38:5:196mX\x1b[0m", 'color: #ff0000'];
+        yield '256 bg with colons' => ["\x1b[48:5:21mX\x1b[0m", 'background-color: #0000ff'];
+        yield 'RGB fg with an empty color space' => ["\x1b[38:2::255:128:0mX\x1b[0m", 'color: #ff8000'];
+        yield 'RGB fg with a color space' => ["\x1b[38:2:1:255:128:0mX\x1b[0m", 'color: #ff8000'];
+        yield 'RGB bg without a color space' => ["\x1b[48:2:255:128:0mX\x1b[0m", 'background-color: #ff8000'];
     }
 
     public function testReverseVideo()
@@ -255,6 +262,8 @@ class ScreenBufferHtmlRendererTest extends TestCase
     {
         yield '256-color' => ["\x1b[4;58;5;196mHello\x1b[0m", '#ff0000'];
         yield 'truecolor' => ["\x1b[4;58;2;255;128;0mHello\x1b[0m", '#ff8000'];
+        yield '256-color with colons' => ["\x1b[4;58:5:196mHello\x1b[0m", '#ff0000'];
+        yield 'truecolor with colons' => ["\x1b[4:3;58:2::255:128:0mHello\x1b[0m", '#ff8000'];
     }
 
     public function testUnderlineColorResetWithCode59()
@@ -294,6 +303,8 @@ class ScreenBufferHtmlRendererTest extends TestCase
         yield 'background palette index above 255' => ["\x1b[48;5;300m"];
         yield 'rgb component above 255' => ["\x1b[38;2;300;0;0m"];
         yield 'underline color out of range' => ["\x1b[58;5;300m"];
+        yield 'palette index above 255 with colons' => ["\x1b[38:5:999m"];
+        yield 'rgb component above 255 with colons' => ["\x1b[38:2::300:0:0m"];
     }
 
     public function testAnInRangeExtendedColorStillRenders()

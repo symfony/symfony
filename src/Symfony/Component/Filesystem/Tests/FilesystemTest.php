@@ -1206,6 +1206,38 @@ class FilesystemTest extends FilesystemTestCase
         $this->filesystem->rename($file, $newPath);
     }
 
+    public function testRenameRefusesUnreadableTarget()
+    {
+        $file = $this->workspace.'/file';
+        $target = $this->workspace.'/target';
+        touch($file);
+        touch($target);
+        chmod($target, 0o222);
+        if (is_readable($target)) {
+            $this->markTestSkipped('Cannot create an unreadable file on this system.');
+        }
+
+        $this->expectException(IOException::class);
+        $this->expectExceptionMessage('already exists');
+        $this->filesystem->rename($file, $target);
+    }
+
+    public function testRenameRefusesBrokenSymlink()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows does not support creating "broken" symlinks');
+        }
+
+        $file = $this->workspace.'/file';
+        $target = $this->workspace.'/target';
+        touch($file);
+        $this->filesystem->symlink($this->workspace.'/missing', $target);
+
+        $this->expectException(IOException::class);
+        $this->expectExceptionMessage('already exists');
+        $this->filesystem->rename($file, $target);
+    }
+
     public function testRenameOverwritesTheTargetIfItAlreadyExists()
     {
         $file = $this->workspace.\DIRECTORY_SEPARATOR.'file';

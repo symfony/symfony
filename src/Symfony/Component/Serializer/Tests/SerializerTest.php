@@ -72,6 +72,7 @@ use Symfony\Component\Serializer\Tests\Fixtures\Php74Full;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithOptionalConstructorParameter;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithPromotedTypedConstructor;
 use Symfony\Component\Serializer\Tests\Fixtures\RecursiveConstructorDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\RecursiveListConstructorDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\RecursiveVariadicConstructorDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\TraversableDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\WithTypedConstructor;
@@ -1688,6 +1689,42 @@ class SerializerTest extends TestCase
             $paths[] = str_repeat('children.', $i).'name';
         }
         yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
+    }
+
+    public function testPartialDenormalizationDoesNotDenormalizeFailedConstructorArgumentsAgain()
+    {
+        // each list fails at its last key, after the nested object it holds
+        $json = '{"children":[],"name":"leaf"}';
+        for ($i = 0; $i < 10; ++$i) {
+            $json = sprintf('{"children":{"0":%s,"key":null},"name":[]}', $json);
+        }
+
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        RecursiveListConstructorDummy::$constructed = 0;
+        try {
+            $serializer->deserialize($json, RecursiveListConstructorDummy::class, 'json', [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(1, RecursiveListConstructorDummy::$constructed);
+        $this->assertNull($e->getData()->children);
+        $this->assertNull($e->getData()->name);
+
+        $expectedPaths = [];
+        for ($i = 9; $i >= 0; --$i) {
+            $expectedPaths[] = str_repeat('children[0].', $i).'children[key]';
+            $expectedPaths[] = str_repeat('children[0].', $i).'name';
+        }
+
+        $this->assertSame($expectedPaths, array_map(function (NotNormalizableValueException $e) {
+            return $e->getPath();
+        }, $e->getErrors()));
     }
 
     public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForVariadicParameter()

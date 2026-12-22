@@ -500,6 +500,18 @@ class GoogleCloudKmsTest extends TestCase
         (new GoogleCloudKms($client, $this->staticToken('T')))->encrypt(self::KEY, 'hello');
     }
 
+    public function testClientErrorIsReportedByAnUnbufferedClient()
+    {
+        $client = (new MockHttpClient(
+            new MockResponse(json_encode(['error' => ['code' => 400, 'status' => 'INVALID_ARGUMENT', 'message' => 'The request payload is too large.']]), ['http_code' => 400]),
+            self::BASE,
+        ))->withOptions(['buffer' => false]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Google Cloud KMS request failed (HTTP 400): "The request payload is too large.".');
+        (new GoogleCloudKms($client, $this->staticToken('T')))->encrypt(self::KEY, 'hello');
+    }
+
     public function testNonJsonErrorBodySurfacesAsRuntimeExceptionWithoutTheBody()
     {
         $client = new MockHttpClient(

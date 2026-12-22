@@ -201,9 +201,9 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
     public function testBatchHandler()
     {
         $handler = new class implements BatchHandlerInterface {
-            public array $processedMessages;
-
             use BatchHandlerTrait;
+
+            public array $processedMessages;
 
             public function __invoke(DummyMessage $message, ?Acknowledger $ack = null)
             {
@@ -355,9 +355,9 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
     public function testBatchHandlerNoBatch()
     {
         $handler = new class implements BatchHandlerInterface {
-            public array $processedMessages;
-
             use BatchHandlerTrait;
+
+            public array $processedMessages;
 
             public function __invoke(DummyMessage $message, ?Acknowledger $ack = null)
             {

@@ -263,7 +263,7 @@ class EsiTest extends TestCase
             ->willReturn(Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"foo":"bar"}'));
         $cache->expects($this->once())
             ->method('handle')
-            ->willReturnCallback(function (Request $request) use (&$subRequest) {
+            ->willReturnCallback(static function (Request $request) use (&$subRequest) {
                 $subRequest = $request;
 
                 return new Response('foo');
@@ -325,7 +325,7 @@ class EsiTest extends TestCase
         ;
         $cache->expects($this->atLeastOnce())
               ->method('handle')
-              ->willReturnCallback(function (Request $request) use ($esi, $cache, &$ignoreErrors) {
+              ->willReturnCallback(static function (Request $request) use ($esi, $cache, &$ignoreErrors) {
                   $level = (int) substr($request->getPathInfo(), 1);
 
                   return new Response($level.(17 > $level ? $esi->handle($cache, '/'.($level + 1), '', $ignoreErrors) : ''));

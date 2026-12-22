@@ -953,9 +953,7 @@ class SerializerTest extends TestCase
 
     public static function provideDeeplyNestedUnionTypes(): iterable
     {
-        $nest = static function (string $end): string {
-            return str_repeat('{"child":', 14).'null'.str_repeat($end, 14);
-        };
+        $nest = static fn (string $end): string => str_repeat('{"child":', 14).'null'.str_repeat($end, 14);
         $extraMessage = 'Extra attributes are not allowed ("extra" is unknown).';
 
         yield 'no type accepts the values' => [$nest(',"v":[]}'), [], NotNormalizableValueException::class, \sprintf('The type of the "v" attribute for class "%s" must be one of "string" ("array" given).', DummyNestedUnionB::class)];
@@ -2199,9 +2197,7 @@ class SerializerTest extends TestCase
         }
         $this->assertSame('leaf', $object->name);
 
-        $this->assertSame($expectedPaths, array_map(function (NotNormalizableValueException $e) {
-            return $e->getPath();
-        }, $e->getErrors()));
+        $this->assertSame($expectedPaths, array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getErrors()));
     }
 
     public static function provideRecursiveConstructorClasses(): iterable
@@ -2244,7 +2240,7 @@ class ConstructorCallsDummy
 
 class NestedObjectDummy
 {
-    public function __construct(public int $value, public ?NestedObjectDummy $child = null)
+    public function __construct(public int $value, public ?self $child = null)
     {
     }
 }

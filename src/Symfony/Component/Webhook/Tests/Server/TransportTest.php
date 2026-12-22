@@ -24,7 +24,7 @@ class TransportTest extends TestCase
     public function testSubscriberUrlIsNotAUriTemplate()
     {
         $requestedUrl = null;
-        $client = new MockHttpClient(function (string $method, string $url) use (&$requestedUrl) {
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl) {
             $requestedUrl = $url;
 
             return new MockResponse();

@@ -79,10 +79,15 @@ final class ExcludeTimeOfDayTrigger extends AbstractDecoratedTrigger
             // the window ends when the local time reaches $until, or just before the clocks change if they change first
             $secondsToEnd = (self::secondsOfDay($this->until) - self::secondsOfDay($localRun->format('H:i:s')) + 86400) % 86400;
             $end = \DateTimeImmutable::createFromTimestamp($localRun->getTimestamp() + $secondsToEnd);
-            $transitions = $localRun->getTimezone()->getTransitions($localRun->getTimestamp(), $end->getTimestamp() + 1);
+            $transitions = $localRun->getTimezone()->getTransitions($localRun->getTimestamp(), $end->getTimestamp() + 1) ?: [];
 
-            if (isset($transitions[1])) {
-                $end = \DateTimeImmutable::createFromTimestamp($transitions[1]['ts'])->modify('-1 microsecond');
+            // the first entry describes the timezone at the run date, and a transition at that very second is already in effect for it
+            foreach (\array_slice($transitions, 1) as $transition) {
+                if ($transition['ts'] > $localRun->getTimestamp()) {
+                    $end = \DateTimeImmutable::createFromTimestamp($transition['ts'])->modify('-1 microsecond');
+
+                    break;
+                }
             }
 
             $nextRun = $this->inner->getNextRunDate($end->setTimezone($nextRun->getTimezone()));

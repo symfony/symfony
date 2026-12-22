@@ -19,6 +19,7 @@ use Jose\Component\Encryption\JWEDecrypter;
 use Jose\Component\Encryption\JWETokenSupport;
 use Jose\Component\Encryption\Serializer\CompactSerializer as JweCompactSerializer;
 use Jose\Component\Encryption\Serializer\JWESerializerManager;
+use Jose\Component\Signature\JWS;
 use Jose\Component\Signature\JWSTokenSupport;
 use Jose\Component\Signature\JWSVerifier;
 use Jose\Component\Signature\Serializer\CompactSerializer as JwsCompactSerializer;
@@ -49,6 +50,11 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
      * The "typ" header values RFC 9068 §4 accepts for a JWT access token.
      */
     private const AT_JWT_TYPES = ['at+jwt', 'application/at+jwt'];
+
+    /**
+     * The minimum time, in seconds, between two refetches of the keys for tokens naming an unknown "kid".
+     */
+    private const KEY_ROTATION_COOLDOWN = 60;
 
     private ?JWKSet $decryptionKeyset = null;
     private ?AlgorithmManager $decryptionAlgorithms = null;
@@ -183,18 +189,27 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
             throw new \LogicException('You cannot use the "oidc" token handler without JWKSet nor "discovery". Please configure JWKSet in the constructor, or call "enableDiscovery" method.');
         }
 
-        $jwkset = $this->signatureKeyset;
-        $issuers = $this->issuers;
+        $keys = null;
         if ($this->discoveryClients) {
             $keys = $this->discoveryCache->get($this->oidcConfigurationCacheKey, [$this, 'computeDiscoveryKeys']);
-
-            $jwkset = $this->bindKeysToIssuers ? $keys : JWKSet::createFromKeyData(['keys' => $keys]);
-            $issuers = $issuers ?: array_keys($keys);
         }
 
         try {
             $accessToken = $this->decryptIfNeeded($accessToken);
-            $claims = $this->loadAndVerifyJws($accessToken, $jwkset);
+            $jws = (new JWSSerializerManager([new JwsCompactSerializer()]))->unserialize($accessToken);
+
+            $jwkset = $this->signatureKeyset;
+            $issuers = $this->issuers;
+            if (null !== $keys) {
+                if ($this->isSignedWithAnUnknownKey($jws, $keys)) {
+                    $keys = $this->refetchDiscoveryKeys($keys);
+                }
+
+                $jwkset = $this->bindKeysToIssuers ? $keys : JWKSet::createFromKeyData(['keys' => $keys]);
+                $issuers = $issuers ?: array_keys($keys);
+            }
+
+            $claims = $this->loadAndVerifyJws($jws, $jwkset);
             $this->verifyClaims($claims, $issuers);
 
             if (empty($claims[$this->claim])) {
@@ -303,12 +318,9 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
         }
     }
 
-    private function loadAndVerifyJws(string $accessToken, array|JWKSet $jwkset): array
+    private function loadAndVerifyJws(JWS $jws, array|JWKSet $jwkset): array
     {
-        // Decode the token
         $jwsVerifier = new JWSVerifier($this->signatureAlgorithm);
-        $serializerManager = new JWSSerializerManager([new JwsCompactSerializer()]);
-        $jws = $serializerManager->unserialize($accessToken);
 
         $claims = json_decode($jws->getPayload(), true);
         if (\is_array($jwkset)) {
@@ -437,6 +449,67 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
     {
         foreach ($this->discoveries as $discovery) {
             $discovery->reset();
+        }
+    }
+
+    /**
+     * Tells whether the token names a signing key that the discovered keys of its issuer do not hold.
+     *
+     * @param list<array<string, mixed>>|array<string, list<array<string, mixed>>> $keys
+     */
+    private function isSignedWithAnUnknownKey(JWS $jws, array $keys): bool
+    {
+        $signature = $jws->getSignature(0);
+        $kid = $signature->hasProtectedHeaderParameter('kid') ? $signature->getProtectedHeaderParameter('kid') : null;
+        if (!\is_string($kid)) {
+            return false;
+        }
+
+        if ($this->bindKeysToIssuers) {
+            $claims = json_decode($jws->getPayload() ?? '', true);
+            $issuer = \is_array($claims) ? ($claims['iss'] ?? null) : null;
+            if (!\is_string($issuer) || !\is_array($keys[$issuer] ?? null)) {
+                return false;
+            }
+
+            $keys = $keys[$issuer];
+        }
+
+        foreach ($keys as $key) {
+            if ($kid === ($key['kid'] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Fetches the keys again, as a provider that rotated its keys signs with one the cached JWKS does not hold yet.
+     *
+     * The refetch is throttled, a failed one included, so that tokens naming unknown keys cannot drive one outbound request each.
+     *
+     * @param list<array<string, mixed>>|array<string, list<array<string, mixed>>> $keys
+     *
+     * @return list<array<string, mixed>>|array<string, list<array<string, mixed>>>
+     */
+    private function refetchDiscoveryKeys(array $keys): array
+    {
+        $allowed = false;
+        $this->discoveryCache->get($this->oidcConfigurationCacheKey.'.refetch_cooldown', static function (ItemInterface $item) use (&$allowed): bool {
+            $item->expiresAfter(self::KEY_ROTATION_COOLDOWN);
+
+            return $allowed = true;
+        });
+
+        if (!$allowed) {
+            return $keys;
+        }
+
+        try {
+            return $this->discoveryCache->get($this->oidcConfigurationCacheKey, [$this, 'computeDiscoveryKeys'], \INF);
+        } catch (BadCredentialsException) {
+            return $keys;
         }
     }
 

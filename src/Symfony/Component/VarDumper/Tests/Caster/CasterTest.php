@@ -200,6 +200,19 @@ class CasterTest extends TestCase
             new B()
         );
     }
+
+    public function testProtectedPropertyMadePublicByChildClass()
+    {
+        $this->assertDumpMatchesFormat(<<<'DUMP'
+            Symfony\Component\VarDumper\Tests\Caster\C {
+              +a: "a"
+              -c: "c"
+              +b: "public b"
+            }
+            DUMP,
+            new C()
+        );
+    }
 }
 
 class A
@@ -214,4 +227,9 @@ class B extends A
     public $d = 'd';
     protected $e = 'e';
     private $f = 'f';
+}
+
+class C extends A
+{
+    public $b = 'public b';
 }

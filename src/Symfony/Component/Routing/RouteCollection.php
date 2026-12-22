@@ -142,22 +142,28 @@ class RouteCollection implements \IteratorAggregate, \Countable
      */
     public function remove(string|array $name): void
     {
-        $routes = [];
+        $removed = [];
         foreach ((array) $name as $n) {
-            if (isset($this->routes[$n])) {
-                $routes[] = $n;
+            if (isset($this->routes[$n]) || isset($this->aliases[$n])) {
+                $removed[] = $n;
             }
 
             unset($this->routes[$n], $this->priorities[$n], $this->aliases[$n]);
         }
 
-        if (!$routes) {
+        if (!$removed || !$this->aliases) {
             return;
         }
 
-        foreach ($this->aliases as $k => $alias) {
-            if (\in_array($alias->getId(), $routes, true)) {
-                unset($this->aliases[$k]);
+        $aliasesByTarget = [];
+        foreach ($this->aliases as $aliasName => $alias) {
+            $aliasesByTarget[$alias->getId()][] = $aliasName;
+        }
+
+        while (null !== $target = array_pop($removed)) {
+            foreach ($aliasesByTarget[$target] ?? [] as $aliasName) {
+                unset($this->aliases[$aliasName]);
+                $removed[] = $aliasName;
             }
         }
     }

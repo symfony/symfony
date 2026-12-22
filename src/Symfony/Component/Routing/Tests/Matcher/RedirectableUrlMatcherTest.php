@@ -274,6 +274,38 @@ class RedirectableUrlMatcherTest extends UrlMatcherTest
         $this->assertEquals(['_route' => 'a', 'a' => 'aaa'], $matcher->match('/fr-fr/'));
     }
 
+    #[DataProvider('provideRedirectedRoutesWithQueryRequirements')]
+    public function testRedirectsWhenTheQueryMatches(Route $route)
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', $route);
+
+        $matcher = $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=products'), true);
+        $matcher->expects($this->once())->method('redirect')->willReturn([]);
+        $matcher->match('/products');
+    }
+
+    #[DataProvider('provideRedirectedRoutesWithQueryRequirements')]
+    public function testDoesNotRedirectWhenTheQueryDoesNotMatch(Route $route)
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', $route);
+
+        $matcher = $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=cart'), true);
+        $matcher->expects($this->never())->method('redirect');
+
+        $this->expectException(ResourceNotFoundException::class);
+
+        $matcher->match('/products');
+    }
+
+    public static function provideRedirectedRoutesWithQueryRequirements(): iterable
+    {
+        yield 'to the trailing slash' => [new Route('/products/', [], ['_query' => ['page' => 'products']])];
+        yield 'to the trailing slash of a dynamic route' => [new Route('/{name}/', [], ['_query' => ['page' => 'products']])];
+        yield 'to the scheme' => [new Route('/products', [], ['_query' => ['page' => 'products']], schemes: 'https')];
+    }
+
     protected function getUrlMatcher(RouteCollection $routes, ?RequestContext $context = null, bool $mock = false)
     {
         if (!$mock) {

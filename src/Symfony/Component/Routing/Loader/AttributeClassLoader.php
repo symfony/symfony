@@ -176,6 +176,10 @@ abstract class AttributeClassLoader implements LoaderInterface
             }
         }
 
+        if (\is_array($globals['requirements']['_query'] ?? null) && \is_array($requirements['_query'] ?? null)) {
+            $requirements['_query'] = array_replace($globals['requirements']['_query'], $requirements['_query']);
+        }
+
         $defaults = array_replace($globals['defaults'], $attr->defaults);
         $requirements = array_replace($globals['requirements'], $requirements);
         $options = array_replace($globals['options'], $attr->options);
@@ -435,7 +439,9 @@ abstract class AttributeClassLoader implements LoaderInterface
             throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute on "%s" cannot redirect to a route whose host "%s" contains a "{route}" placeholder.', $context, $targetRoute->getHost()));
         }
 
-        $targetHasLocale = \in_array('_locale', self::getVariables($targetRoute->getHost().$targetRoute->getPath()), true);
+        $targetVariables = self::getVariables($targetRoute->getHost().$targetRoute->getPath());
+        $queryRequirements = Route::getQueryRequirements($targetRoute->getRequirements());
+        $targetHasLocale = \in_array('_locale', $targetVariables, true) || isset($queryRequirements['_locale']);
         $hasPathWithoutLocale = null === $targetRoute->getDefault('_canonical_route');
         $isLocalized = array_any($targetRoutes, static fn (Route $route) => null !== $route->getDefault('_canonical_route'));
 
@@ -469,6 +475,18 @@ abstract class AttributeClassLoader implements LoaderInterface
 
             if ($variables = array_intersect(self::getVariables($route->getPath()), self::getVariables($route->getHost()))) {
                 throw new InvalidArgumentException(\sprintf('The path "%s" of the #[RedirectFrom] attribute on "%s" must not contain the "{%s}" placeholder of the host "%s" of its route.', $redirect->path, $context, current($variables), $route->getHost()));
+            }
+
+            // a placeholder of the path gives its value to the query parameter of the same name, unless the route has a variable of that name
+            $pathRequirements = array_intersect_key($queryRequirements, array_flip(array_diff(self::getVariables($route->getPath()), $targetVariables)));
+
+            if (!$redirect->keepQueryParams && $missing = array_diff_key($queryRequirements, $pathRequirements)) {
+                throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute on "%s" must set "keepQueryParams" to true, as its route requires query parameters ("%s").', $context, implode('", "', array_keys($missing))));
+            }
+
+            if ($pathRequirements) {
+                $movedKeys = array_map(static fn ($parameter) => '_query['.$parameter.']', array_keys($pathRequirements));
+                $route->setRequirements(array_diff_key($route->getRequirements(), array_flip($movedKeys)) + $pathRequirements);
             }
 
             $route->setDefaults(array_diff_key($route->getDefaults(), ['_route_mapping' => true]) + self::filterVariables($variableDefaults, $route));

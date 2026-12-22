@@ -8,6 +8,8 @@ CHANGELOG
  * Add `--query` option to `router:match`
  * Make `UrlMatcher` add the context query string to the request it builds for route conditions
  * Add the `#[RedirectFrom]` attribute to add a route that redirects to the route defined next to it
+ * Add the `_query` requirement to match a route only when the request carries query parameters that match the given regexes
+ * Add `RequestContext::getQueryParameters()`
 
 8.2
 ---

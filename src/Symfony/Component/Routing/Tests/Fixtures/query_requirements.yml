@@ -1,0 +1,9 @@
+products:
+    path:         /index.php
+    defaults:     { _query: { page: products } }
+    requirements: { _query: { page: 'products|categories' } }
+
+import_with_query_requirements:
+    resource:     validpattern.yml
+    name_prefix:  legacy_
+    requirements: { _query: { app: legacy } }

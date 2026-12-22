@@ -169,6 +169,12 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
                 continue;
             }
 
+            foreach (Route::getQueryRequirements($route->getRequirements()) as $parameter => $queryRegex) {
+                if (!Route::matchesQueryRequirement($queryRegex, $this->context->getQueryParameters()[$parameter] ?? null)) {
+                    continue 2;
+                }
+            }
+
             $attributes = $this->getAttributes($route, $name, array_replace($matches, $hostMatches));
 
             $status = $this->handleRouteRequirements($pathinfo, $name, $route, $attributes);

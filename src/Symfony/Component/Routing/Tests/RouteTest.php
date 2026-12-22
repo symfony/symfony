@@ -239,6 +239,122 @@ class RouteTest extends TestCase
         $this->assertNotSame($compiled, $route->compile(), '->compile() recompiles if the route was modified');
     }
 
+    public function testQueryRequirements()
+    {
+        $route = new Route('/{_query}', [], ['_query' => ['page' => '^products|cart$', 'step' => '\\d+']]);
+        $this->assertSame(['_query[page]' => 'products|cart', '_query[step]' => '\\d+'], $route->getRequirements());
+
+        $route->addRequirements(['_query' => ['page' => 'cart']]);
+        $this->assertSame('cart', $route->getRequirement('_query[page]'));
+        $this->assertSame('\\d+', $route->getRequirement('_query[step]'));
+
+        $route->addRequirements(['_query' => '\\d+']);
+        $this->assertSame('\\d+', $route->getRequirement('_query'));
+    }
+
+    #[DataProvider('provideValidQueryRequirementNames')]
+    public function testValidQueryRequirementName(string $parameter)
+    {
+        $route = new Route('/', [], ['_query' => [$parameter => 'a']]);
+        $this->assertSame(['_query['.$parameter.']' => 'a'], $route->getRequirements());
+
+        $route = (new Route('/'))->setRequirement('_query['.$parameter.']', 'a');
+        $this->assertSame(['_query['.$parameter.']' => 'a'], $route->getRequirements());
+    }
+
+    public static function provideValidQueryRequirementNames(): iterable
+    {
+        yield 'word' => ['page'];
+        yield 'dash' => ['sort-by'];
+        yield 'utf-8' => ['é'];
+        yield 'closing bracket inside' => ['a]b'];
+        yield 'encoded ampersand' => ['a&b'];
+    }
+
+    #[DataProvider('provideInvalidQueryRequirementKeys')]
+    public function testInvalidQueryRequirementKey(string $key, string $message)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        (new Route('/'))->setRequirement($key, 'a');
+    }
+
+    #[DataProvider('provideInvalidQueryRequirementKeys')]
+    public function testInvalidQueryRequirementKeyInArray(string $key, string $message)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        new Route('/', [], [$key => 'a']);
+    }
+
+    public static function provideInvalidQueryRequirementKeys(): iterable
+    {
+        yield 'no closing bracket' => ['_query[page', 'The requirement "_query[page" must name a query parameter, as in "_query[page]".'];
+        yield 'empty name' => ['_query[]', 'The requirement "_query[]" must name a query parameter, as in "_query[page]".'];
+        yield 'dot' => ['_query[a.b]', 'The query parameter "a.b" cannot have a requirement: PHP parses it as "a_b".'];
+        yield 'space' => ['_query[a b]', 'The query parameter "a b" cannot have a requirement: PHP parses it as "a_b".'];
+        yield 'leading space' => ['_query[ page]', 'The query parameter " page" cannot have a requirement: PHP parses it as "page".'];
+        yield 'nested' => ['_query[a[b]]', 'The query parameter "a[b]" cannot have a requirement: PHP parses it as "a".'];
+        yield 'opening bracket' => ['_query[a[b]', 'The query parameter "a[b" cannot have a requirement: PHP parses it as "a_b".'];
+        yield 'fragment' => ['_query[_fragment]', 'The query parameter "_fragment" cannot have a requirement: the generator turns it into the fragment of the URL.'];
+    }
+
+    public function testInvalidNestedQueryRequirementName()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The query parameter "a.b" cannot have a requirement: PHP parses it as "a_b".');
+
+        new Route('/', [], ['_query' => ['a.b' => 'a']]);
+    }
+
+    public function testGetQueryRequirementsKeepsOnlyWellFormedQueryKeys()
+    {
+        $requirements = [
+            '_query[page]' => '\\d+',
+            '_query[a]b]' => 'x',
+            '_query[page' => 'y',
+            '_query[]' => 'z',
+            '_query' => 'w',
+            'page' => '\\w+',
+            'x_query[page]' => 'v',
+        ];
+
+        $this->assertSame(['page' => '\\d+', 'a]b' => 'x'], Route::getQueryRequirements($requirements));
+    }
+
+    #[DataProvider('provideQueryRequirementMatches')]
+    public function testMatchesQueryRequirement(string $regex, mixed $value, bool $matches)
+    {
+        $this->assertSame($matches, Route::matchesQueryRequirement($regex, $value));
+    }
+
+    public static function provideQueryRequirementMatches(): iterable
+    {
+        yield 'whole value' => ['products|categories', 'categories', true];
+        yield 'part of the value' => ['products', 'productsXL', false];
+        yield 'integer' => ['\\d+', 12, true];
+        yield 'true' => ['1', true, true];
+        yield 'false' => ['0', false, true];
+        yield 'false is not empty' => ['[a-z]*', false, false];
+        yield 'missing' => ['\\d*', null, false];
+        yield 'array' => ['\\d+', ['1'], false];
+        yield 'trailing newline' => ['\\d+', "1\n", false];
+        yield 'newline inside' => ['.+', "a\nb", true];
+        yield 'utf-8 word' => ['\\w+', 'été', true];
+        yield 'one utf-8 character' => ['.', 'é', true];
+        yield 'invalid utf-8' => ['.', "\xFF", false];
+    }
+
+    public function testQueryRequirementWithoutName()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('A query parameter name must be a string (0 given). Did you forget to specify the parameter name for the requirement "products"?');
+
+        new Route('/', [], ['_query' => ['products']]);
+    }
+
     public function testSerialize()
     {
         $route = new Route('/prefix/{foo}', ['foo' => 'default'], ['foo' => '\d+']);

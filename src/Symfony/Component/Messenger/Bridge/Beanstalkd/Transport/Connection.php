@@ -147,7 +147,7 @@ class Connection
             $job = $this->client->put(
                 $message,
                 $priority ?? PheanstalkPublisherInterface::DEFAULT_PRIORITY,
-                (int) ($delay / 1000),
+                (int) ceil($delay / 1000),
                 $this->ttr
             );
 

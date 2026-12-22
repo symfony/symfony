@@ -256,8 +256,8 @@ final class TextWrapper
                 $wrapped[] = $lineToWrap;
 
                 if ($isWhitespace) {
-                    // Don't start new line with whitespace
-                    $currentLine = $tracker->getActiveCodes();
+                    // Don't start new line with whitespace: the active codes are added with the next token, if any
+                    $currentLine = '';
                     $currentVisibleLength = 0;
                 } else {
                     $currentLine = $tracker->getActiveCodes().$tokenText;
@@ -265,7 +265,7 @@ final class TextWrapper
                 }
             } else {
                 // Add to current line
-                $currentLine .= $tokenText;
+                $currentLine .= '' === $currentLine ? $tracker->getActiveCodes().$tokenText : $tokenText;
                 $currentVisibleLength += $tokenVisibleLength;
             }
 

@@ -559,7 +559,11 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
 
         if ($this->isPrivateRequest($request) && !$response->headers->hasCacheControlDirective('public')) {
             $response->setPrivate();
-        } elseif ($this->options['default_ttl'] > 0 && null === $response->getTtl() && !$response->headers->getCacheControlDirective('must-revalidate') && !$this->isExplicitlyPrivate($response)) {
+        } elseif ($this->options['default_ttl'] > 0 && null === $response->getTtl() && !$response->headers->getCacheControlDirective('must-revalidate') && !$this->isExplicitlyPrivate($response)
+            // RFC 9111, section 4.2.2: only explicitly public responses and the status codes of RFC 9110, section 15.1 may get a heuristic freshness
+            // A 304 freshens the stored response, so the status code of that response is the one that counts
+            && ($response->headers->hasCacheControlDirective('public') || \in_array(null !== $entry && 304 === $response->getStatusCode() ? $entry->getStatusCode() : $response->getStatusCode(), [200, 203, 204, 206, 300, 301, 308, 404, 405, 410, 414, 501], true))
+        ) {
             $response->setTtl($this->options['default_ttl']);
         }
 

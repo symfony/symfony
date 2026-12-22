@@ -184,7 +184,7 @@ final class ScreenBuffer
             $line = $this->getLineStyled($row);
             if (isset($this->cells[$row])) {
                 foreach ($this->cells[$row] as $cell) {
-                    if (' ' !== $cell['char'] && '' !== $cell['char']) {
+                    if ((' ' !== $cell['char'] && '' !== $cell['char']) || self::showsSpaces($cell['style'])) {
                         $lastNonEmpty = $row;
                         break;
                     }
@@ -319,6 +319,22 @@ final class ScreenBuffer
         }
 
         return $line;
+    }
+
+    /**
+     * Check if a space shows something with the style, like a background or an underline.
+     */
+    private static function showsSpaces(string $style): bool
+    {
+        if ('' === $style) {
+            return false;
+        }
+
+        $tracker = new AnsiCodeTracker();
+        $tracker->process($style);
+
+        // Exactly the attributes that would bleed into the padding of a line
+        return '' !== $tracker->getLineEndReset();
     }
 
     /**

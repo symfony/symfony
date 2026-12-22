@@ -689,4 +689,51 @@ class ScreenBufferTest extends TestCase
 
         $this->assertSame([], $buffer->getScrollback());
     }
+
+    #[DataProvider('provideVisibleSpaces')]
+    public function testStyledScreenKeepsTheLastRowsWhoseSpacesShow(string $spaces)
+    {
+        $buffer = new ScreenBuffer(5, 4);
+        $buffer->write("a\r\n\r\n{$spaces}\e[0m\r\n \e[1m \e[0m");
+
+        $this->assertSame("a\n\n{$spaces}\e[0m", $buffer->getStyledScreen());
+        $this->assertSame('a', $buffer->getScreen(), 'The plain text has nothing to show there.');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideVisibleSpaces(): iterable
+    {
+        yield 'background' => ["\e[41m   "];
+        yield 'true color background' => ["\e[48;2;0;0;0m   "];
+        yield 'reverse' => ["\e[7m   "];
+        yield 'underline' => ["\e[4m   "];
+        yield 'curly underline' => ["\e[4:3m   "];
+        yield 'double underline' => ["\e[21m   "];
+        yield 'strikethrough' => ["\e[9m   "];
+        yield 'after unstyled spaces' => ["  \e[41m "];
+    }
+
+    #[DataProvider('provideInvisibleSpaces')]
+    public function testStyledScreenTrimsTheLastRowsWhoseSpacesDoNotShow(string $spaces)
+    {
+        $buffer = new ScreenBuffer(5, 3);
+        $buffer->write("a\r\n{$spaces}\e[0m");
+
+        $this->assertSame('a', $buffer->getStyledScreen());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideInvisibleSpaces(): iterable
+    {
+        yield 'unstyled' => ['   '];
+        yield 'bold' => ["\e[1m   "];
+        yield 'foreground' => ["\e[31m   "];
+        yield 'underline color without underline' => ["\e[58;5;1m   "];
+        yield 'hyperlink' => ["\e]8;;https://example.com\x07   \e]8;;\x07"];
+        yield 'erased background' => ["\e[41m   \e[2K"];
+    }
 }

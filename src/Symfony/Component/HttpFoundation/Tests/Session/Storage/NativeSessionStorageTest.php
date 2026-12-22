@@ -331,6 +331,24 @@ class NativeSessionStorageTest extends TestCase
         $this->assertEquals($storage->getBag('flashes'), $bag);
     }
 
+    public function testRegenerateInvalidSessionIdWhenSaveHandlerIsAlreadyRegistered()
+    {
+        ini_set('session.save_handler', 'files');
+
+        // the first instance changes the "session.save_handler" ini setting to "user"
+        new NativeSessionStorage();
+        $this->assertSame('user', \ini_get('session.save_handler'));
+
+        $_COOKIE[session_name()] = '&~[';
+        session_id('&~[');
+        $storage = new NativeSessionStorage();
+
+        $this->assertSame('files', $storage->getSaveHandler()->getSaveHandlerName());
+        $this->assertTrue($storage->start());
+        $this->assertMatchesRegularExpression('/^[a-zA-Z0-9,-]{22,250}$/', session_id());
+        $storage->save();
+    }
+
     public function testRegenerateInvalidSessionIdForNativeFileSessionHandler()
     {
         $_COOKIE[session_name()] = '&~[';

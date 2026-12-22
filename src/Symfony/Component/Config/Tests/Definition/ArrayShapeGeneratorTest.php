@@ -17,6 +17,7 @@ use Symfony\Component\Config\Definition\ArrayNode;
 use Symfony\Component\Config\Definition\ArrayShapeGenerator;
 use Symfony\Component\Config\Definition\BooleanNode;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\ScalarNodeDefinition;
 use Symfony\Component\Config\Definition\EnumNode;
 use Symfony\Component\Config\Definition\FloatNode;
 use Symfony\Component\Config\Definition\IntegerNode;
@@ -43,6 +44,20 @@ class ArrayShapeGeneratorTest extends TestCase
 
     public static function provideNodes(): iterable
     {
+        $node = (new ScalarNodeDefinition('node'))
+            ->beforeNormalization()->ifArray()->then(static fn (array $v) => implode('|', $v))->end()
+            ->getNode();
+
+        yield [$node, 'array|scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
+
+        $node = (new ArrayNodeDefinition('node'))
+            ->canBeUnset()
+            ->useAttributeAsKey('key')
+            ->variablePrototype()->end()
+            ->getNode();
+
+        yield [$node, 'false|array<mixed>'];
+
         yield [new ArrayNode('node'), 'array<mixed>'];
 
         yield [new StringNode('node'), 'string'];

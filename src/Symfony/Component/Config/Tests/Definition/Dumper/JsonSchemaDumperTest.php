@@ -17,6 +17,8 @@ use Symfony\Component\Config\Definition\ArrayNode;
 use Symfony\Component\Config\Definition\BooleanNode;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\ExprBuilder;
+use Symfony\Component\Config\Definition\Builder\ScalarNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\VariableNodeDefinition;
 use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\Config\Definition\EnumNode;
 use Symfony\Component\Config\Definition\FloatNode;
@@ -72,6 +74,43 @@ class JsonSchemaDumperTest extends TestCase
 
     public static function provideNodes(): iterable
     {
+        $node = (new ScalarNodeDefinition('node'))
+            ->beforeNormalization()->ifArray()->then(static fn (array $v) => implode('|', $v))->end()
+            ->getNode();
+
+        yield [$node, ['anyOf' => [['$ref' => '#/$defs/types/scalar'], ['type' => ['array', 'object']]]]];
+
+        $node = (new VariableNodeDefinition('node'))
+            ->beforeNormalization()->ifArray()->then(static fn (array $v) => $v)->end()
+            ->getNode();
+
+        yield [$node, ['$ref' => '#/$defs/types/variable']];
+
+        $node = (new ArrayNodeDefinition('node'))
+            ->canBeUnset()
+            ->useAttributeAsKey('key')
+            ->variablePrototype()->end()
+            ->getNode();
+
+        yield [$node, [
+            '$ref' => '#/$defs/types/object_null_or_boolean',
+            'additionalProperties' => ['$ref' => '#/$defs/types/variable'],
+        ]];
+
+        $node = (new ArrayNodeDefinition('node'))
+            ->canBeUnset()
+            ->requiresAtLeastOneElement()
+            ->useAttributeAsKey('key')
+            ->variablePrototype()->end()
+            ->getNode();
+
+        yield [$node, [
+            '$ref' => '#/$defs/types/object_null_or_false',
+            'additionalProperties' => ['$ref' => '#/$defs/types/variable'],
+            'minProperties' => 1,
+            'minItems' => 1,
+        ]];
+
         yield [new ArrayNode('node'), ['$ref' => '#/$defs/types/object']];
 
         yield [new StringNode('node'), ['$ref' => '#/$defs/types/string']];
@@ -718,6 +757,13 @@ class JsonSchemaDumperTest extends TestCase
         $node = (new ArrayNodeDefinition('foo'))->treatTrueLike('bar')->children()->booleanNode('bar')->end()->end()->getNode();
         yield 'an array node accepts true only when it turns it into an empty array' => [$node, [
             '$ref' => '#/$defs/types/object_null',
+            'properties' => ['bar' => ['$ref' => '#/$defs/types/boolean']],
+            'additionalProperties' => false,
+        ]];
+
+        $node = (new ArrayNodeDefinition('foo'))->treatTrueLike('bar')->treatFalseLike([])->children()->booleanNode('bar')->end()->end()->getNode();
+        yield 'an array node accepts false alone when it turns only false into an empty array' => [$node, [
+            '$ref' => '#/$defs/types/object_null_or_false',
             'properties' => ['bar' => ['$ref' => '#/$defs/types/boolean']],
             'additionalProperties' => false,
         ]];

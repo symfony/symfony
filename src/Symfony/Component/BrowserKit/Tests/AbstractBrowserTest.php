@@ -265,7 +265,7 @@ class AbstractBrowserTest extends TestCase
     public function testFollowRedirectRefererHasNoUserinfo()
     {
         $client = $this->getBrowser();
-        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.org/']));
+        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.com/bar']));
         $client->request('GET', 'http://user:pass@www.example.com/foo');
 
         $this->assertSame('http://www.example.com/foo', $client->getRequest()->getServer()['HTTP_REFERER']);
@@ -627,6 +627,45 @@ class AbstractBrowserTest extends TestCase
         yield 'protocol-relative' => ['//www.example.org/redirected', false];
     }
 
+    /**
+     * @dataProvider provideRedirectsAndReferers
+     */
+    public function testFollowRedirectTrimsTheRefererWhenTheOriginChanges(string $location, ?string $referer)
+    {
+        $client = $this->getBrowser();
+        $client->request('GET', 'https://www.example.com/foo?token=bar');
+        $client->setNextResponse(new Response('', 302, ['Location' => $location]));
+        $client->request('GET', 'https://www.example.com/foo/');
+
+        $this->assertSame($referer, $client->getRequest()->getServer()['HTTP_REFERER'] ?? null);
+    }
+
+    public static function provideRedirectsAndReferers(): iterable
+    {
+        yield 'same origin' => ['/redirected', 'https://www.example.com/foo?token=bar'];
+        yield 'other host' => ['https://www.example.org/redirected', 'https://www.example.com/'];
+        yield 'other port' => ['https://www.example.com:8443/redirected', 'https://www.example.com/'];
+        yield 'https to http' => ['http://www.example.com/redirected', null];
+    }
+
+    public function testFollowRedirectTrimsTheRefererOfTheRedirectingUrl()
+    {
+        $client = $this->getBrowser();
+        $client->setNextResponse(new Response('', 302, ['Location' => 'https://www.example.org/redirected']));
+        $client->request('GET', 'https://www.example.com/foo?token=bar');
+
+        $this->assertSame('https://www.example.com/', $client->getRequest()->getServer()['HTTP_REFERER']);
+    }
+
+    public function testFollowRedirectKeepsTheRefererSetByTheUser()
+    {
+        $client = $this->getBrowser();
+        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.org/redirected']));
+        $client->request('GET', 'https://www.example.com/foo/', [], [], ['HTTP_REFERER' => 'https://www.example.com/foo?token=bar']);
+
+        $this->assertSame('https://www.example.com/foo?token=bar', $client->getRequest()->getServer()['HTTP_REFERER']);
+    }
+
     public function testIsFollowingRedirects()
     {
         $client = $this->getBrowser();
@@ -739,6 +778,18 @@ class AbstractBrowserTest extends TestCase
     {
         yield [200];
         yield [307];
+    }
+
+    public function testFollowMetaRefreshTrimsTheRefererWhenTheOriginChanges()
+    {
+        $client = $this->getBrowser();
+        $client->followMetaRefresh();
+        $client->request('GET', 'https://www.example.com/foo?token=bar');
+        $client->setNextResponse(new Response('<html><head><meta http-equiv="refresh" content="0;URL=https://www.example.org/redirected"/></head></html>'));
+        $client->request('GET', 'https://www.example.com/foo/');
+
+        $this->assertSame('https://www.example.org/redirected', $client->getRequest()->getUri());
+        $this->assertSame('https://www.example.com/', $client->getRequest()->getServer()['HTTP_REFERER']);
     }
 
     public function testBack()

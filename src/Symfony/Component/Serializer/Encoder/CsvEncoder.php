@@ -114,26 +114,20 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             }
         }
 
-        for ($i = $firstRowToFlatten, $count = \count($data); $i < $count; ++$i) {
-            $flattened = [];
-            $this->flatten($data[$i], $flattened, $keySeparator, '', $escapeFormulas);
-            $data[$i] = $flattened;
-        }
-
+        $paths = null;
         if ($headers && !array_is_list($headers)) {
             // Associative HEADERS_KEY: keys are the CSV column labels, values are the paths into the
             // flattened row. Only the listed columns are emitted, in the listed order, and no extra
             // column is appended.
-            foreach ($data as &$value) {
-                $remapped = [];
-                foreach ($headers as $label => $path) {
-                    $remapped[$label] = $value[$path] ?? '';
-                }
-                $value = $remapped;
-            }
-            unset($value);
+            $paths = $headers;
             $headers = array_keys($headers);
         } else {
+            for ($i = $firstRowToFlatten, $count = \count($data); $i < $count; ++$i) {
+                $flattened = [];
+                $this->flatten($data[$i], $flattened, $keySeparator, '', $escapeFormulas);
+                $data[$i] = $flattened;
+            }
+
             $headers = array_merge(array_values($headers), array_diff($this->extractHeaders($data), $headers));
         }
         $endOfLine = $context[self::END_OF_LINE] ?? $this->defaultContext[self::END_OF_LINE];
@@ -150,9 +144,25 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             fputcsv($handle, $headerRow, $delimiter, $enclosure, '', $endOfLine);
         }
 
-        $headers = array_fill_keys($headers, '');
-        foreach ($data as $row) {
-            fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, '', $endOfLine);
+        if (null !== $paths) {
+            foreach ($data as $i => $row) {
+                if ($i >= $firstRowToFlatten) {
+                    $flattened = [];
+                    $this->flatten($row, $flattened, $keySeparator, '', $escapeFormulas);
+                    $row = $flattened;
+                }
+
+                $values = [];
+                foreach ($paths as $path) {
+                    $values[] = $row[$path] ?? '';
+                }
+                fputcsv($handle, $values, $delimiter, $enclosure, '', $endOfLine);
+            }
+        } else {
+            $headers = array_fill_keys($headers, '');
+            foreach ($data as $row) {
+                fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, '', $endOfLine);
+            }
         }
 
         rewind($handle);

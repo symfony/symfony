@@ -96,20 +96,20 @@
                     xhr.send(payload || '');
                 };
 
+                /* Accessing localStorage throws when the browser blocks storage for the site */
                 var getPreference = function(name) {
-                    if (!window.localStorage) {
+                    try {
+                        return localStorage.getItem(profilerStorageKey + name);
+                    } catch (e) {
                         return null;
                     }
-
-                    return localStorage.getItem(profilerStorageKey + name);
                 };
 
                 var setPreference = function(name, value) {
-                    if (!window.localStorage) {
-                        return null;
+                    try {
+                        localStorage.setItem(profilerStorageKey + name, value);
+                    } catch (e) {
                     }
-
-                    localStorage.setItem(profilerStorageKey + name, value);
                 };
 
                 var requestStack = [];

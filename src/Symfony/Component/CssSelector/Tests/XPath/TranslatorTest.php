@@ -262,6 +262,18 @@ class TranslatorTest extends TestCase
         $this->assertSame(['first-legend-input', 'standalone', 'standalone-input'], $enabled);
     }
 
+    public function testDescendantPositionsAreRelativeToEachParent()
+    {
+        $document = new \DOMDocument();
+        $document->loadXML('<main><ul><li/><li/></ul><ul><li/><li/></ul></main>');
+        $xpath = new \DOMXPath($document);
+        $translator = new Translator();
+
+        foreach (['main li:first-child', 'main li:nth-of-type(2)', 'main li:last-of-type', 'main li:scope'] as $selector) {
+            $this->assertSame(2, $xpath->query($translator->cssToXPath($selector))->length, $selector);
+        }
+    }
+
     public function testCheckedMatchesSelectedOptions()
     {
         $translator = new Translator();
@@ -336,7 +348,7 @@ class TranslatorTest extends TestCase
             ['e:nth-last-child(2n+2)', "*/*[(name() = 'e') and (last() - position() - 1 >= 0 and (last() - position() - 1) mod 2 = 0)]"],
             ['e:nth-of-type(1)', '*/e[position() = 1]'],
             ['e:nth-last-of-type(1)', '*/e[position() = last() - 0]'],
-            ['div e:nth-last-of-type(1) .aclass', "div/descendant-or-self::*/e[position() = last() - 0]/descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' aclass ')]"],
+            ['div e:nth-last-of-type(1) .aclass', "div/descendant-or-self::*/e[position() = last() - 0]/descendant::*[@class and contains(concat(' ', normalize-space(@class), ' '), ' aclass ')]"],
             ['e:first-child', "*/*[(name() = 'e') and (position() = 1)]"],
             ['e:last-child', "*/*[(name() = 'e') and (position() = last())]"],
             ['e:first-child:last-child', "*/*[((name() = 'e') and (position() = 1)) and (position() = last())]"],
@@ -370,7 +382,7 @@ class TranslatorTest extends TestCase
             ['e:not(:first-of-type)', 'e[not(not(preceding-sibling::e[1]))]'],
             ['e:not(:only-of-type)', 'e[not(count(preceding-sibling::e)=0 and count(following-sibling::e)=0)]'],
             ['e:nOT(*)', 'e[0]'],
-            ['e f', 'e/descendant-or-self::*/f'],
+            ['e f', 'e/descendant::f'],
             ['e > f', 'e/f'],
             ['e + f', 'e/following-sibling::*[1]/self::f'],
             ['e + f.c', "e/following-sibling::*[1]/self::f[@class and contains(concat(' ', normalize-space(@class), ' '), ' c ')]"],
@@ -382,7 +394,7 @@ class TranslatorTest extends TestCase
             ['e ~ f', 'e/following-sibling::f'],
             ['e ~ f:first-child', "e/following-sibling::*[(name() = 'f') and (not(preceding-sibling::*[1]))]"],
             ['e ~ f:first-of-type', 'e/following-sibling::f[not(preceding-sibling::f[1])]'],
-            ['div#container p', "div[@id = 'container']/descendant-or-self::*/p"],
+            ['div#container p', "div[@id = 'container']/descendant::p"],
             [':scope > div[dataimg="<testmessage>"]', "*[1]/div[@dataimg = '<testmessage>']"],
             [':scope', '*[1]'],
             ['e:is(f > e)', "e[(name() = 'e') and (parent::*[name() = 'f'])]"],
@@ -390,8 +402,8 @@ class TranslatorTest extends TestCase
             ['e:is(:first-child)', 'e[not(preceding-sibling::*[1])]'],
             ['e:is(f:last-child > :nth-child(2n))', "e[((count(preceding-sibling::*) + 1) >= 0 and ((count(preceding-sibling::*) + 1)) mod 2 = 0) and (parent::*[(name() = 'f') and (not(following-sibling::*[1]))])]"],
             ['e:is(*, .foo)', 'e'],
-            ['e:is(section, article) h1', "e[(name() = 'section') or (name() = 'article')]/descendant-or-self::*/h1"],
-            ['e:where(section, article) h1', "e[(name() = 'section') or (name() = 'article')]/descendant-or-self::*/h1"],
+            ['e:is(section, article) h1', "e[(name() = 'section') or (name() = 'article')]/descendant::h1"],
+            ['e:where(section, article) h1', "e[(name() = 'section') or (name() = 'article')]/descendant::h1"],
             ['[hidden]:where(:is(span))', "*[(@hidden) and (name() = 'span')]"],
             ['[hidden]:where(:not(span))', "*[(@hidden) and (not(name() = 'span'))]"],
             ['[hidden]:is(span, div)', "*[(@hidden) and ((name() = 'span') or (name() = 'div'))]"],
@@ -406,7 +418,7 @@ class TranslatorTest extends TestCase
             ['div:has(.foo)', "div[descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')][1]]"],
             ['div:has(#bar)', "div[descendant-or-self::*/*[@id = 'bar'][1]]"],
             ['div:has([data-x])', 'div[descendant-or-self::*/*[@data-x][1]]'],
-            ['div:has(.foo .bar)', "div[descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]/descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' bar ')][1]]"],
+            ['div:has(.foo .bar)', "div[descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]/descendant::*[@class and contains(concat(' ', normalize-space(@class), ' '), ' bar ')][1]]"],
             ['div:has(:not(.foo))', "div[descendant-or-self::*/*[not(@class and contains(concat(' ', normalize-space(@class), ' '), ' foo '))][1]]"],
             ['div:has(> .foo > .bar)', "div[./*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' bar ')][1]]"],
             ['div:has(.foo, .bar)', "div[(descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')][1]) or (descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' bar ')][1])]"],

@@ -104,9 +104,9 @@ class CssSelectorConverterTest extends TestCase
             ['h1[class*="foo bar"]', "h1[@class and contains(@class, 'foo bar')]"],
             ['h1[foo|class*="foo bar"]', "h1[@foo:class and contains(@foo:class, 'foo bar')]"],
             ['h1[class]', 'h1[@class]'],
-            ['h1 .foo', "h1/descendant-or-self::*/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]"],
-            ['h1 #foo', "h1/descendant-or-self::*/*[@id = 'foo']"],
-            ['h1 [class*=foo]', "h1/descendant-or-self::*/*[@class and contains(@class, 'foo')]"],
+            ['h1 .foo', "h1/descendant::*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]"],
+            ['h1 #foo', "h1/descendant::*[@id = 'foo']"],
+            ['h1 [class*=foo]', "h1/descendant::*[@class and contains(@class, 'foo')]"],
             ['div>.foo', "div/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]"],
             ['div > .foo', "div/*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]"],
         ];

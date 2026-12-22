@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:54Z
+
+I added a few tests for the cases that stop the walk. I also retitled the PR, because getValue() already reads arrays without references. The gain comes from skipping the generic loop.

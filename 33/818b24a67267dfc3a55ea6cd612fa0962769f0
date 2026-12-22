@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by Boulea7 at 2026-12-19T07:43:34Z
+
+Thanks, I agree with using the native helpers. With `_filedir`, Tab now keeps subdirectories under `~/` and accepts uppercase extensions. I also checked zsh’s fallback with `_files`. Fish keeps its filter.
+
+`suggestPaths('twig', 'yaml')` now takes extensions directly and rejects invalid ones. The Twig command leaves paths unrestricted for patterns it can’t translate. I switched the quoted test to a single quote and removed the Twig changelog entry.
+
+AI assistance was used for the patch and testing.

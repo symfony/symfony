@@ -884,6 +884,33 @@ class ConnectionTest extends TestCase
         $connection->keepalive((string) new ObjectId());
     }
 
+    public function testReleaseClearsTheDeliveryFieldsForTheCurrentConsumer()
+    {
+        $collection = $this->createMock(Collection::class);
+        $connection = new Connection($collection, 'queueName', 100);
+        $objectId = new ObjectId();
+
+        $collection->expects($this->once())
+            ->method('updateOne')
+            ->with($this->equalTo(['_id' => $objectId, 'deliveredTo' => $connection->getUniqueId()]), $this->equalTo(['$unset' => ['deliveredTo' => '', 'deliveredAt' => '']]), $this->equalTo(['writeConcern' => new WriteConcern(WriteConcern::MAJORITY)]));
+
+        $connection->release((string) $objectId);
+    }
+
+    public function testReleaseWrapsMongoExceptions()
+    {
+        $collection = $this->createStub(Collection::class);
+        $collection->method('updateOne')
+            ->willThrowException(new RuntimeException('Foo bar baz'));
+
+        $connection = new Connection($collection, 'queueName', 100);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Foo bar baz');
+
+        $connection->release((string) new ObjectId());
+    }
+
     public function testGetMessageCount()
     {
         $collection = $this->createMock(Collection::class);

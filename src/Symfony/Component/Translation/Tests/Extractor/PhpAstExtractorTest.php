@@ -360,6 +360,27 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertSame(['message from a valid file' => 'message from a valid file'], $catalogue->all('messages'));
     }
 
+    #[DataProvider('emptyMessageBranchesProvider')]
+    public function testExtractionSkipsEmptyMessageBranches(string $fixture, array $expectedCatalogue): void
+    {
+        $extractor = new PhpAstExtractor([new TransMethodVisitor()]);
+        $extractor->setPrefix('prefix: ');
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract(__DIR__.'/../Fixtures/extractor-ast-empty-message/'.$fixture, $catalogue);
+
+        $this->assertSame($expectedCatalogue, $catalogue->all());
+    }
+
+    public static function emptyMessageBranchesProvider(): iterable
+    {
+        yield 'null coalescing' => ['coalesce.php', []];
+        yield 'ternary' => ['ternary.php', ['messages' => [
+            'Some message' => 'prefix: Some message',
+            '0' => 'prefix: 0',
+        ]]];
+    }
+
     public static function resourcesProvider(): array
     {
         $directory = __DIR__.'/../Fixtures/extractor-ast/';

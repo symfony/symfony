@@ -383,9 +383,31 @@ class WeekTypeTest extends BaseTypeTestCase
         ]);
         $form->submit(null);
 
+        $this->assertTrue($form->isSynchronized());
         $this->assertNull($form->getData());
-        $this->assertNull($form->getNormData());
-        $this->assertSame('', $form->getViewData());
+        $this->assertSame(['year' => null, 'week' => null], $form->getNormData());
+        $this->assertNull($form->getViewData());
+    }
+
+    #[DataProvider('provideInputsForEmptySingleText')]
+    public function testSubmitEmptySingleTextClearsTheWeek(string $input, array|string $data, ?array $expected)
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, $data, [
+            'widget' => 'single_text',
+            'input' => $input,
+            'required' => false,
+        ]);
+        $form->submit('');
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame($expected, $form->getData());
+        $this->assertNull($form->getViewData());
+    }
+
+    public static function provideInputsForEmptySingleText(): iterable
+    {
+        yield 'array' => ['array', ['year' => 2026, 'week' => 52], ['year' => null, 'week' => null]];
+        yield 'string' => ['string', '2026-W52', null];
     }
 
     public function testSubmitNullUsesDefaultEmptyData($emptyData = [], $expectedData = null)

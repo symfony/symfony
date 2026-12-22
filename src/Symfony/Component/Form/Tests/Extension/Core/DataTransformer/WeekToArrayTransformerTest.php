@@ -25,6 +25,11 @@ class WeekToArrayTransformerTest extends TestCase
         $this->assertSame(['year' => 2019, 'week' => 1], $transformer->transform('2019-W01'));
     }
 
+    public function testTransformEmptyString()
+    {
+        $this->assertSame(['year' => null, 'week' => null], (new WeekToArrayTransformer())->transform(''));
+    }
+
     public function testTransformEmpty()
     {
         $transformer = new WeekToArrayTransformer();

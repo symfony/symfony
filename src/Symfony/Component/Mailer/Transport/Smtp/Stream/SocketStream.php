@@ -150,14 +150,14 @@ final class SocketStream extends AbstractStream
         $streamContext = stream_context_create($options);
 
         $timeout = $this->getTimeout();
-        set_error_handler(function ($type, $msg) {
-            throw new TransportException(\sprintf('Connection could not be established with host "%s": ', $this->url).$msg);
+        $message = \sprintf('Connection could not be established with host "%s"', $this->url);
+        $this->stream = self::withSocketErrors($message, function () use ($message, $timeout, $streamContext) {
+            if (!$stream = stream_socket_client($this->url, $errno, $errstr, $timeout, \STREAM_CLIENT_CONNECT, $streamContext)) {
+                throw new TransportException($message.($errstr ? ': '.$errstr : '.'));
+            }
+
+            return $stream;
         });
-        try {
-            $this->stream = stream_socket_client($this->url, $errno, $errstr, $timeout, \STREAM_CLIENT_CONNECT, $streamContext);
-        } finally {
-            restore_error_handler();
-        }
 
         stream_set_blocking($this->stream, true);
         stream_set_timeout($this->stream, (int) $timeout, (int) (($timeout - (int) $timeout) * 1000000));
@@ -167,14 +167,7 @@ final class SocketStream extends AbstractStream
 
     public function startTLS(): bool
     {
-        set_error_handler(static function ($type, $msg) {
-            throw new TransportException('Unable to connect with STARTTLS: '.$msg);
-        });
-        try {
-            return stream_socket_enable_crypto($this->stream, true);
-        } finally {
-            restore_error_handler();
-        }
+        return self::withSocketErrors('Unable to connect with STARTTLS', fn () => stream_socket_enable_crypto($this->stream, true));
     }
 
     public function terminate(): void
@@ -189,5 +182,29 @@ final class SocketStream extends AbstractStream
     protected function getReadConnectionDescription(): string
     {
         return $this->url;
+    }
+
+    private static function withSocketErrors(string $message, \Closure $operation): mixed
+    {
+        $previous = set_error_handler(static function ($type, $msg, $file, $line) use (&$previous) {
+            if (\E_WARNING === $type && __FILE__ === $file) {
+                throw new \ErrorException($msg, 0, $type, $file, $line);
+            }
+
+            return $previous ? $previous($type, $msg, $file, $line) : false;
+        });
+
+        try {
+            return $operation();
+        } catch (\ErrorException $e) {
+            if (\E_WARNING !== $e->getSeverity() || __FILE__ !== $e->getFile()) {
+                throw $e;
+            }
+
+            // Only the failing call knows which connection the warning belongs to when fibers overlap.
+            throw new TransportException($message.': '.$e->getMessage(), 0, $e);
+        } finally {
+            restore_error_handler();
+        }
     }
 }

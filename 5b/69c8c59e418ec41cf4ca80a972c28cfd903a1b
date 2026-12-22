@@ -1,0 +1,252 @@
+---------------------------------------------------------------------------
+
+by stof at 2026-11-17T13:07:07Z
+
+I'm targeting this at 8.3 as we are already way past the feature freeze of 8.2.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-11-17T13:16:48Z
+
+Thanks, that makes sense. 8.3 is perfectly fine for this refactor!
+
+---------------------------------------------------------------------------
+
+by DanielDarrenJones at 2026-11-17T23:04:49Z
+
+For context, #68219 came out of profiling we did for Statamic, where we shipped a single-pass fast path in front of Parser (statamic/cms#15838). I’d offered in the issue to open a PR with differential fuzz tests, and was waiting for maintainer feedback on which approach they’d prefer. A quick heads-up before jumping on it would have been appreciated, so we weren’t duplicating effort.
+
+That said, the in-Parser approach is a reasonable direction. We have a corpus of about 3,700 real-world deeply nested files that caught a lot of edge cases in our version, and I’m happy to run this branch against it and contribute the fuzz tests.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-11-18T00:03:29Z
+
+@DanielDarrenJones You're completely right, I should have left a heads-up on #68219 before opening this PR, especially since you and @ryanmitchell already did the profiling work and offered to follow up with a PR. Sorry for stepping on that.
+
+Just to clarify, none of the code here was taken from (https://github.com/statamic/cms/pull/15838). This refactors `Parser`'s own block loop (`doParseBlock()` / `moveToNextLine()`) directly in place rather than adding a fast path in front.
+
+It would be great if you run this branch against your 3,700-file corpus, and if you want to contribute the fuzz tests (or any edge cases it finds) here, I'll gladly add `Co-authored-by` credit for you and @ryanmitchell. If you'd prefer to take over and open your own PR instead, just let me know and I'll close this one.
+
+---------------------------------------------------------------------------
+
+by DanielDarrenJones at 2026-11-18T01:29:37Z
+
+@prateekbhujel Thanks — I ran this branch through a differential fuzzer: the parser from `8.2` and the parser from this PR (`d76f44b263`) loaded side by side, and every document must give the same value, or the same exception class and message, on both. It's an adapted copy of the fuzzer from [1994limited/flatpack-statamic](https://github.com/1994limited/flatpack-statamic/blob/main/tests/yaml/fuzz.php): random data dumped in several styles, plus mutated copies.
+
+**5,000,000 random cases (seeds 1–5) + 1,231 real documents** (the Yaml test fixtures and Statamic content/blueprints). The real documents only differ in a few error line numbers. In the random cases, 174,754 differ (3.5%), and 8.2 never hung. There are three regressions:
+
+**1. Infinite loop / memory exhaustion (1,916 cases).** An unclosed `[` or `{` inside a nested block, followed by a whitespace-only line and then a dedent, never returns:
+
+```php
+(new Parser())->parse("a:\n  b: 1\n  c: [x,\n   \nd: 2");
+// 8.2:  ParseException: Malformed inline YAML string at line 4 (near " ").
+// PR:   runs until memory_limit / max_execution_time
+```
+
+Minimal versions: `"m:\n [\n  \nt"` and `"-\n [\n -\n-"`. I think this is the cause: `moveToNextLine()` can now return `false` without moving when the next line is less indented than the block, but `hasMoreLines()` still counts raw lines. So the inline lexer loops (`doLexInlineStructure()`, `lexInlineQuotedString()`, `consumeWhitespaces()`) hit `if ($this->hasMoreLines()) { $cursor = 0; } } while ($this->moveToNextLine());`, rewind to the start of the line they just read, and lex it again forever, with `$value` growing each time. On untrusted input that's a DoS.
+
+**2. False "Maximum nesting depth of 128 exceeded" (875 cases).** Same trigger, but it ends in the depth guard: `"-\n {\n-"` gives `Malformed inline YAML string at line 2 (near "{").` on 8.2 and `Maximum nesting depth of 128 exceeded at line 2 (near "{").` here.
+
+**3. Whitespace-only lines containing a tab are rejected (103 cases).** `"a:\n  \t\n"` returns `['a' => null]` on 8.2 and throws `A YAML file cannot contain tabs as indentation` here; `"x\n \t"` returns `'x'` on 8.2 and throws `Unable to parse` here.
+
+**Where this PR is better than 8.2:**
+- `"collections:\n\n- pages\ntitle: Main"` now parses (8.2 throws only because of the blank line; 2,114 cases).
+- `"-\n\n~"` is now rejected, the same as `"-\n~"` (8.2 returns `[null]`).
+- `"a:\n  text: |\n # comment\n"` now gives `text: ''`. The less-indented comment is a trailing comment, not content, but 8.2 returns `"# comment\n"`.
+- Error line numbers are fixed, e.g. duplicate key `"k:\nk:\n ''"` on line 2 (8.2 says 3), `"---\n- x\na:"` on line 3 (8.2 says 2), `"s:\n d: *"` on line 2 (8.2 says 1).
+
+The other ~64k differences are invalid input on both sides with a different message; the single pass usually reports the earliest problem, which seems fine. Across all cases this branch parsed about 34% faster than 8.2.
+
+Tests below are in `ParserTest` style, so the methods can go straight into `ParserTest`. The first two fail on this branch and pass on 8.2. The rest pin down the improvements, so they fail on 8.2. Note that the first test takes the whole run down until it's fixed.
+
+<details>
+<summary>Tests</summary>
+
+```php
+    #[DataProvider('getUnterminatedFlowCollectionBeforeDedent')]
+    public function testUnterminatedFlowCollectionBeforeDedentThrows(string $yaml, string $message)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function getUnterminatedFlowCollectionBeforeDedent(): array
+    {
+        return [
+            'sequence in mapping' => [
+                "a:\n  b: 1\n  c: [x,\n   \nd: 2",
+                'Malformed inline YAML string at line 4 (near " ").',
+            ],
+            'sequence as mapping value block' => [
+                "m:\n [\n  \nt",
+                'Malformed inline YAML string at line 3 (near " ").',
+            ],
+            'sequence in sequence' => [
+                "-\n [\n -\n-",
+                'Malformed inline YAML string at line 3 (near "-").',
+            ],
+            'mapping in sequence' => [
+                "-\n {\n-",
+                'Malformed inline YAML string at line 2 (near "{").',
+            ],
+        ];
+    }
+
+    /**
+     * A line made only of spaces and tabs is an empty line, wherever the tab is.
+     */
+    #[DataProvider('getWhitespaceOnlyLineContainingTab')]
+    public function testWhitespaceOnlyLineContainingTabIsIgnored(string $yaml, mixed $expected)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function getWhitespaceOnlyLineContainingTab(): array
+    {
+        return [
+            'after a key without value' => ["a:\n  \t\n", ['a' => null]],
+            'after a key without value, spaces after the tab' => ["a:\n   \t  \n", ['a' => null]],
+            'after a top-level scalar' => ["x\n \t", 'x'],
+        ];
+    }
+
+    public function testBlankLineBetweenUnindentedSequenceAndSiblingKey()
+    {
+        $yaml = <<<'YAML'
+            collections:
+
+            - pages
+            title: Main
+            YAML;
+
+        $this->assertSame([
+            'collections' => ['pages'],
+            'title' => 'Main',
+        ], $this->parser->parse($yaml));
+    }
+
+    /**
+     * A comment that is less indented than the block scalar's parent is not part of the block.
+     */
+    public function testLessIndentedCommentEndsEmptyLiteralBlock()
+    {
+        $this->assertSame(['a' => ['text' => '']], $this->parser->parse("a:\n  text: |\n # comment\n"));
+        $this->assertSame([['k' => '']], $this->parser->parse("- k: |\n #"));
+    }
+
+    /**
+     * A blank line must not change whether an unindented scalar belongs to the sequence item
+     * above it: "-\n~" is rejected, so "-\n\n~" must be too.
+     */
+    public function testBlankLineDoesNotAttachUnindentedScalarToSequenceItem()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Indentation problem at line 3 (near "~").');
+
+        $this->parser->parse("-\n\n~");
+    }
+
+    #[DataProvider('getParseErrorsWithLine')]
+    public function testParseErrorReportsOffendingLine(string $yaml, string $message)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function getParseErrorsWithLine(): array
+    {
+        return [
+            'duplicate key' => ["k:\nk:\n ''", 'Duplicate key "k" detected at line 2 (near "k:").'],
+            'mapping item after sequence, with document start' => ["---\n- x\na:", 'You cannot define a mapping item when in a sequence at line 3 (near "a:").'],
+            'mapping item after nested sequence' => ["-\n - c\n k:", 'You cannot define a mapping item when in a sequence at line 3 (near "k:").'],
+            'missing reference in nested mapping' => ["s:\n d: *", 'Reference "" does not exist at line 2 (near "d: *").'],
+        ];
+    }
+```
+
+</details>
+
+Happy for these to go in with whatever credit you think is fair, and I can rerun the fuzzer once there's a fix.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-11-18T02:46:09Z
+
+@DanielDarrenJones Thanks a lot for running the differential fuzzer against this branch and sharing those concrete test cases. You nailed the root cause on the first two regressions.
+
+I've pushed `1fbffb9c970` (`e17b1125163` + CS/PHPStan cleanup) with fixes and your test cases added to `ParserTest` (with `Co-authored-by` credit for you and @ryanmitchell):
+
+1. **Infinite loop and false depth-limit errors:** Removed `hasMoreLines()` and updated `lexInlineQuotedString()`, `doLexInlineStructure()`, and `consumeWhitespaces()` so `$cursor = 0` only runs when `moveToNextLine()` actually advances (`if (!$this->moveToNextLine()) { break; }`). Once a block hits a dedent, the loop exits cleanly instead of rewinding `$cursor` on the current line.
+2. **Whitespace-only lines containing tabs:** In `8.2`, `cleanup()` stripped leading `[ \t]*\n` and comment lines in child blocks when followed by another line in that block, and 1-line unquoted scalars trimmed trailing `[ \t]*` whitespace in `trim($value)`. Skipping leading `[ \t]*(?:#.*)?` lines when followed by another line in `skipLeadingLines()` (using `null === $context` instead of `$firstLineNb === $this->blockStartLineNb` in `doParseBlock()`) and allowing trailing `[ \t]*` lines in `hasOnlyEmptyRemainingLines()` aligns `Parser` with `8.2` while continuing to reject tab-indented content mid-block.
+
+All 1,231 tests in `src/Symfony/Component/Yaml/Tests/` (3 skipped) and a 150k-case local differential fuzz run (0 value diffs) pass. Whenever you have a chance, a rerun of your 5M fuzzer and 3,700-file corpus against `1fbffb9c970` would be awesome.
+
+---------------------------------------------------------------------------
+
+by DanielDarrenJones at 2026-11-20T23:07:04Z
+
+@prateekbhujel Thanks for the quick turnaround. I reran the same differential fuzzer against `1fbffb9c970`: `8.2` vs this branch, same seeds (1–5, 1M cases each) and the same 1,231 real documents. I didn't change the generator, so the results line up case for case with the first run.
+
+**The three regressions are fixed:**
+
+| | `d76f44b263` | `1fbffb9c970` |
+|---|---:|---:|
+| candidate hangs / exhausts memory | 1,916 | **0** |
+| false "Maximum nesting depth of 128 exceeded" | 875 | **0** |
+| whitespace-only line with a tab rejected (`"a:\n  \t\n"`, `"x\n \t"`, …) | 103 | **0** (see note below) |
+
+I reran the 1,916 inputs that used to hang. Here is what they give now:
+- 1,800 give exactly `8.2`'s result.
+- 1 gives the same message at a different line.
+- 115 report `Malformed inline YAML string` at the line with the unclosed `[`/`{`, where `8.2` reports `Indentation problem` a line or two later. Both reject the input, and the branch points at the actual mistake.
+
+The new `ParserTest` cases pass here too. So do the 14 tests I posted earlier.
+
+**Everything else is unchanged from the first run:**
+- 172,143 documents still differ, all with invalid input on both sides:
+  - 105,222 give the same error at a different line
+  - 64,421 give a different error
+- The 2,118 + 282 + 5 behaviour fixes are still there: the blank line before an unindented sequence, `"-\n\n~"`, and the less-indented comment ending a block scalar.
+- The real documents show the same 8 line-number-only differences as before, in GitHub issue templates.
+- Speed holds: 300 s total parse time for `8.2` vs 199 s for this branch (about 34% less).
+
+**Note on the remaining 95 "8.2 returns, branch throws" cases.** I checked them, and none is a regression. In each one, `8.2` returns the raw first line as a string instead of parsing it:
+
+| input | `8.2` | this branch |
+|---|---|---|
+| `"- {}\n \t"` | `'- {}'` | `Unable to parse at line 2 (near " \t")` |
+| `"- 'on'\n \t"` | `"- 'on'"` | same |
+| `"k: \|\n    k: \|\nfoo"` | `'k: \|'` | `Unable to parse at line 3 (near "foo")` |
+
+Throwing is better than returning the document as a string. It's still slightly inconsistent, though: `"- x\n \t"` gives `['x']` on both sides, while the quoted or flow form `"- 'on'\n \t"` throws. This matches `8.2`'s own behaviour for mappings, where `"a: x\n \t"` parses and `"a: 'on'\n \t"` throws on both, so I'd leave it out of this PR unless you think it's an easy fix.
+
+Nothing else from my side for the random fuzz.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-11-21T04:10:45Z
+
+Thanks for rerunning the fuzzer and confirming all three regressions are gone, @DanielDarrenJones! Really appreciate the thorough checks.
+
+Agreed on leaving the quoted/flow trailing-tab quirk out of this PR since it isn't a regression and keeps the change focused.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-07T10:01:30Z
+
+Thanks a lot for the review, benchmarks, and polishing this up, @nicolas-grekas!
+
+Moving the state save/restore into `doParseBlock()` to keep `doParse()` merge-up friendly and catching the unindented empty sequence item edge case make this much cleaner. I ran a differential check of `a9ba22d` against `8.3` across all 694 monorepo YAML files (6 flag combinations) plus 50k structured nested/unindented-sequence/tag/anchor fuzz cases, with zero regressions, and all 14 CI checks are green.
+
+I also updated the `Branch?` field in the PR table to `8.3`.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-20T11:22:09Z
+
+Rebased onto 8.3 and resolved the conflicts with the recent Yaml parser fixes (multi-line flow merge keys, anchored scalar merge validation, quoted trailing characters, and top-level indented multi-line scalars). Re-ran the Yaml test suite (1895 tests) and a differential check against 8.3 across all 718 monorepo YAML files plus 30k random fuzz cases with zero regressions.

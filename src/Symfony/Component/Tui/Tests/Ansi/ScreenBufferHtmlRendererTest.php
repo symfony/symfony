@@ -154,6 +154,7 @@ class ScreenBufferHtmlRendererTest extends TestCase
     {
         yield 'italic' => ["\x1b[3mHello\x1b[0m", 'font-style: italic'];
         yield 'underline' => ["\x1b[4mHello\x1b[0m", 'text-decoration: underline'];
+        yield 'double underline' => ["\x1b[21mHello\x1b[0m", 'text-decoration: underline'];
         yield 'line-through' => ["\x1b[9mHello\x1b[0m", 'text-decoration: line-through'];
         yield 'dim' => ["\x1b[2mHello\x1b[0m", 'opacity: 0.7'];
     }
@@ -225,6 +226,27 @@ class ScreenBufferHtmlRendererTest extends TestCase
         $html = $converter->convert($screen);
 
         $this->assertSame('Hello', $html);
+    }
+
+    #[DataProvider('visibleSpacesProvider')]
+    public function testTheLastRowsWhoseSpacesShowAreKept(string $style, string $expectedCss)
+    {
+        $screen = new ScreenBuffer(5, 4);
+        $screen->write("a\r\n\r\n{$style}   \x1b[0m\r\n \x1b[1m \x1b[0m");
+
+        $this->assertSame("a\n\n<span style=\"{$expectedCss}\">   </span>", (new ScreenBufferHtmlRenderer())->convert($screen));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function visibleSpacesProvider(): iterable
+    {
+        yield 'background' => ["\x1b[41m", 'background-color: #cd0000;'];
+        yield 'background with colons' => ["\x1b[48:5:21m", 'background-color: #0000ff;'];
+        yield 'reverse' => ["\x1b[7m", 'color: #1e1e1e; background-color: #d4d4d4;'];
+        yield 'underline' => ["\x1b[4m", 'text-decoration: underline;'];
+        yield 'strikethrough' => ["\x1b[9m", 'text-decoration: line-through;'];
     }
 
     public function testHtmlEntitiesEscaped()

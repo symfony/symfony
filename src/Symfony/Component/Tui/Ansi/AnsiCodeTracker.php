@@ -172,6 +172,22 @@ final class AnsiCodeTracker
     }
 
     /**
+     * Check if a space shows something with the style, like a background or an underline.
+     */
+    public static function showsSpaces(string $style): bool
+    {
+        if ('' === $style) {
+            return false;
+        }
+
+        $tracker = new self();
+        $tracker->process($style);
+
+        // Exactly the attributes that would bleed into the padding of a line
+        return '' !== $tracker->getLineEndReset();
+    }
+
+    /**
      * Update tracker state from all ANSI codes in a text string.
      */
     public function processText(string $text): void

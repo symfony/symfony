@@ -125,9 +125,9 @@ final class JsonSchemaDumper
                     $schema['minItems'] = $min;
                 }
 
-                // A normalization closure rewrites the input before the key-attribute
-                // rules apply, so such a map also accepts the equivalent list form.
-                if ($node->hasNormalizationClosures() && !$node->getPrototype() instanceof ArrayNode) {
+                // Only list items that are arrays need the key attribute, so a map of scalars also accepts the equivalent list form.
+                // A normalization closure rewrites the input before that rule applies, so such a map accepts it too.
+                if ($node->getPrototype() instanceof ScalarNode || $node->hasNormalizationClosures() && !$node->getPrototype() instanceof ArrayNode) {
                     $listSchema = [
                         '$ref' => $this->arrayShapeTypeRef($node, $node->isNullable() ? 'array_null' : 'array'),
                         'items' => $prototypeSchema,

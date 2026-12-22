@@ -388,11 +388,22 @@
                     ]
                 },
                 "parameters": {
-                    "$ref": "#/$defs/types/object_null_or_true",
-                    "additionalProperties": {
-                        "$ref": "#/$defs/types/scalar",
-                        "description": "Parameter name"
-                    }
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/types/object_null_or_true",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/types/scalar",
+                                "description": "Parameter name"
+                            }
+                        },
+                        {
+                            "$ref": "#/$defs/types/array_null_or_true",
+                            "items": {
+                                "$ref": "#/$defs/types/scalar",
+                                "description": "Parameter name"
+                            }
+                        }
+                    ]
                 },
                 "connections": {
                     "anyOf": [

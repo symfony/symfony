@@ -174,6 +174,10 @@ class Crawler implements \Countable, \IteratorAggregate
         $dom = $this->parseHtml5($content, $charset);
         $this->addDocument($dom);
 
+        if (self::class === static::class && null === $dom->getElementsByTagName('base')->item(0)) {
+            return;
+        }
+
         $base = $this->filterRelativeXPath('descendant-or-self::base')->extract(['href']);
 
         $baseHref = current($base);
@@ -1118,7 +1122,9 @@ class Crawler implements \Countable, \IteratorAggregate
         $internalErrors = libxml_use_internal_errors(true);
 
         try {
-            $charset = \Dom\HTMLDocument::createFromString('', \Dom\HTML_NO_DEFAULT_NS, $charset)->inputEncoding;
+            if ('UTF-8' !== $charset) {
+                $charset = \Dom\HTMLDocument::createFromString('', \Dom\HTML_NO_DEFAULT_NS, $charset)->inputEncoding;
+            }
         } catch (\ValueError) {
             // When the charset is unknown, the parser guesses the encoding from the first 1024 bytes and skips the byte order mark
             $charset = \Dom\HTMLDocument::createFromString(substr($htmlContent, 0, 1024), \Dom\HTML_NO_DEFAULT_NS)->inputEncoding;

@@ -18,6 +18,7 @@ use Symfony\Component\Tui\Event\CancelEvent;
 use Symfony\Component\Tui\Event\ChangeEvent;
 use Symfony\Component\Tui\Event\SubmitEvent;
 use Symfony\Component\Tui\Render\RenderContext;
+use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
 use Symfony\Component\Tui\Widget\InputWidget;
@@ -632,6 +633,187 @@ class InputTest extends TestCase
 
         $this->assertSame('hello', $input->getValue());
         $this->assertSame(0, $changes, 'An empty chunk is not a keystroke.');
+    }
+
+    public function testPlaceholderIsDrawnWhileTheValueIsEmpty()
+    {
+        $input = new InputWidget()->setPlaceholder("Your\nname");
+        $this->assertSame('Your name', $input->getPlaceholder(), 'On one line.');
+        $this->assertSame('> Your name', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+        $this->assertSame('> Your', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(6, 1))[0])), 'Cut to the room.');
+
+        $input->setValue('Ann');
+        $this->assertSame('> Ann', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+        $this->assertSame('', new InputWidget()->getPlaceholder());
+    }
+
+    public function testPlaceholderIsStyledByItsElement()
+    {
+        $tui = new Tui(null, new VirtualTerminal(40, 3));
+        $tui->add($input = new InputWidget()->setPlaceholder('hint'));
+
+        // Gray by default
+        $this->assertStringContainsString("\x1b[90mhint", $input->render(new RenderContext(40, 1))[0]);
+    }
+
+    public function testPlaceholderAndMaskAreRedrawnWhenTheyChange()
+    {
+        $input = new InputWidget();
+        $revision = $input->getRenderRevision();
+
+        $input->setPlaceholder('hint');
+        $this->assertSame(++$revision, $input->getRenderRevision());
+        $input->setPlaceholder('hint');
+        $this->assertSame($revision, $input->getRenderRevision());
+
+        $input->setMasked();
+        $this->assertSame(++$revision, $input->getRenderRevision());
+        $input->setMasked();
+        $this->assertSame($revision, $input->getRenderRevision());
+    }
+
+    public function testReadOnlyInputIgnoresEdits()
+    {
+        $input = new InputWidget()->setValue('abc')->setReadOnly();
+        $changes = 0;
+        $input->onChange(static function () use (&$changes) { ++$changes; });
+
+        // Deleting backward at the end, forward at the start
+        foreach (['x', "\x7f", "\x17", "\x15", "\x1b[200~pasted\x1b[201~", "\x1b[H", "\x1b[3~", "\x0b"] as $key) {
+            $input->handleInput($key);
+        }
+        $this->assertSame('abc', $input->getValue());
+        $this->assertSame(0, $changes);
+        $this->assertTrue($input->isReadOnly());
+
+        $input->handleInput("\x1b[F"); // End
+        $input->handleInput("\x1b[D"); // Left
+        $submitted = null;
+        $input->onSubmit(static function (SubmitEvent $event) use (&$submitted) { $submitted = $event->getValue(); });
+        $input->handleInput("\r");
+        $this->assertSame('abc', $submitted);
+
+        $input->setReadOnly(false);
+        $input->handleInput('x');
+        $this->assertSame('abxc', $input->getValue());
+    }
+
+    public function testMaxLengthLimitsTypingAndPasting()
+    {
+        $input = new InputWidget()->setMaxLength(4);
+        foreach (['a', 'b', 'c'] as $key) {
+            $input->handleInput($key);
+        }
+        $input->handleInput("\x1b[200~défg\x1b[201~");
+        $this->assertSame('abcd', $input->getValue(), 'A paste is cut to the room left.');
+        $input->handleInput('e');
+        $this->assertSame('abcd', $input->getValue());
+        $this->assertSame(4, $input->getMaxLength());
+
+        $input->setValue('longer than four');
+        $this->assertSame('longer than four', $input->getValue(), 'setValue() is not limited.');
+        $input->handleInput("\x7f");
+        $this->assertSame('longer than fou', $input->getValue(), 'Deleting still works past the limit.');
+        $input->handleInput("\u{308}");
+        $input->handleInput('x');
+        $this->assertSame("longer than fou\u{308}", $input->getValue(), 'Only what does not add a character is typed past the limit.');
+
+        $input = new InputWidget()->setMaxLength(2);
+        $input->handleInput('é');
+        $input->handleInput('日');
+        $input->handleInput('x');
+        $this->assertSame('é日', $input->getValue(), 'Counted in characters, not bytes.');
+    }
+
+    public function testMaskedInputDrawsBullets()
+    {
+        $input = new InputWidget()->setMasked()->setValue('sécret');
+        $this->assertSame('> ••••••', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+        $this->assertSame('sécret', $input->getValue());
+        $this->assertTrue($input->isMasked());
+
+        $input->setMasked(false);
+        $this->assertSame('> sécret', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+    }
+
+    public function testMaskedValueScrollsByItsBullets()
+    {
+        $input = new InputWidget()->setMasked()->setValue('abcdefghijklmnopqrst');
+        $this->assertSame('> ••••••• ', AnsiUtils::stripAnsiCodes($input->render(new RenderContext(10, 1))[0]));
+
+        $input->handleInput("\x1b[D");
+        $input->handleInput("\x1b[D");
+        $input->handleInput("\x1b[D");
+        $this->assertSame('> ••••••••', AnsiUtils::stripAnsiCodes($input->render(new RenderContext(10, 1))[0]));
+    }
+
+    public function testMaxLengthCountsCharactersNotCodePoints()
+    {
+        $input = new InputWidget()->setMaxLength(2);
+        $input->handleInput("\x1b[200~👨‍👩‍👧e\u{301}x\x1b[201~");
+        $this->assertSame("👨‍👩‍👧e\u{301}", $input->getValue(), 'A family emoji and an accented e, whole.');
+    }
+
+    public function testPlaceholderKeepsTheLineWidth()
+    {
+        $input = new InputWidget()->setPrompt('')->setPlaceholder('日本')->setFocused(true);
+
+        foreach (['', '日', '日', '日本', '日本'] as $i => $expected) {
+            $line = $input->render(new RenderContext($i + 1, 1))[0];
+            $this->assertStringStartsWith(AnsiUtils::cursorMarker(CursorShape::Block), $line);
+            $this->assertSame($i + 1, AnsiUtils::visibleWidth($line));
+            $this->assertSame($expected, rtrim(AnsiUtils::stripAnsiCodes($line)));
+        }
+    }
+
+    public function testMaxLengthLetsAnAccentCombineWithTheCharacterBeforeIt()
+    {
+        $input = new InputWidget()->setMaxLength(2);
+        foreach (['a', 'e', "\u{301}", 'x'] as $key) {
+            $input->handleInput($key);
+        }
+
+        $this->assertSame("ae\u{301}", $input->getValue());
+    }
+
+    public function testMaxLengthCutsAPasteInTheMiddleOfTheValue()
+    {
+        $input = new InputWidget()->setValue('ad')->setMaxLength(4);
+        $input->handleInput("\x1b[D");
+        $input->handleInput("\x1b[200~b\nce\x1b[201~");
+        $this->assertSame('abcd', $input->getValue());
+
+        $input->handleInput('x');
+        $this->assertSame('abcd', $input->getValue());
+        $input->setMaxLength(\PHP_INT_MAX)->handleInput('x');
+        $this->assertSame('abcxd', $input->getValue());
+        $input->setMaxLength(0)->setValue('')->handleInput('x');
+        $this->assertSame('', $input->getValue());
+    }
+
+    public function testMaskedInputDrawsOneColumnPerCharacter()
+    {
+        $input = new InputWidget()->setPrompt('')->setMasked()->setFocused(true)->setValue("日e\u{301}👨‍👩‍👧x");
+        $marker = AnsiUtils::cursorMarker(CursorShape::Block);
+        $this->assertSame('••••'.$marker.'  ', $input->render(new RenderContext(6, 1))[0]);
+
+        $input->handleInput("\x1b[D");
+        $input->handleInput("\x1b[D");
+        $this->assertSame('••'.$marker.'••  ', $input->render(new RenderContext(6, 1))[0]);
+        $this->assertSame($marker.'•', $input->render(new RenderContext(1, 1))[0]);
+        $this->assertSame('•'.$marker.'•', $input->render(new RenderContext(2, 1))[0]);
+    }
+
+    public function testMaskedInputDoesNotRevealItsWords()
+    {
+        $input = new InputWidget()->setMasked()->setFocused(true)->setValue('correct horse');
+        $marker = AnsiUtils::cursorMarker(CursorShape::Block);
+        $input->handleInput("\x1bb");
+        $this->assertStringContainsString('> '.$marker.str_repeat('•', 13), $input->render(new RenderContext(40, 1))[0]);
+        $input->handleInput("\x1bf");
+        $this->assertStringContainsString('> '.str_repeat('•', 13).$marker, $input->render(new RenderContext(40, 1))[0]);
+        $input->handleInput("\x17");
+        $this->assertSame('', $input->getValue());
     }
 
     private function assertValidUtf8(string $value, string $message = ''): void

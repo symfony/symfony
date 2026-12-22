@@ -37,6 +37,10 @@ abstract class AbstractVisitor
 
     protected function addMessageToCatalogue(string $message, ?string $domain, int $line): void
     {
+        if ('' === $message) {
+            return;
+        }
+
         $domain ??= 'messages';
         $this->catalogue->set($message, $this->messagePrefix.$message, $domain);
         $metadata = $this->catalogue->getMetadata($message, $domain) ?? [];

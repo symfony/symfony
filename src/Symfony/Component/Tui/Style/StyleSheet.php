@@ -22,6 +22,7 @@ use Symfony\Component\Tui\Widget\AbstractWidget;
  * - CSS class: '.sidebar'
  * - CSS class with state: '.sidebar:focus'
  * - Standalone pseudo-class: ':root' (matches the root widget)
+ * - Custom state: '.sidebar:error' (see {@see AbstractWidget::setState()})
  * - Universal: '*' (matches all widgets)
  * - Sub-element (pseudo-element): SelectList::class.'::selected'
  * - Sub-element with state: SelectList::class.'::selected:focus'

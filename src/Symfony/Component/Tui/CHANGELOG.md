@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `Tui::all()` to get the widgets added to the root container
  * Add `InputWidget::setPlaceholder()`, `setReadOnly()`, `setMaxLength()` and `setMasked()`, with their getters, and `InputWidget::getPrompt()`
+ * Add `AbstractWidget::setState()` and `AbstractWidget::hasState()` to define custom states matched by state selectors
 
 8.2
 ---

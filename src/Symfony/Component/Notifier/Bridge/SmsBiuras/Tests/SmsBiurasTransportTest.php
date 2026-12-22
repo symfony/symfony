@@ -94,9 +94,7 @@ final class SmsBiurasTransportTest extends TransportTestCase
 
     public static function sendFailureProvider(): iterable
     {
-        yield 'unreachable server' => [static function (string $method, string $url): MockResponse {
-            return new MockResponse('', ['error' => sprintf('Could not resolve host for "%s".', $url)]);
-        }];
+        yield 'unreachable server' => [static fn (string $method, string $url): MockResponse => new MockResponse('', ['error' => \sprintf('Could not resolve host for "%s".', $url)])];
         yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];
     }
 }

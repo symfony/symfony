@@ -1732,7 +1732,7 @@ class HttpCacheTest extends HttpCacheTestCase
     #[DataProvider('provideLocationsOfAnotherOrigin')]
     public function testDoesNotInvalidateLocationOfAnotherOrigin(string $location)
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) use ($location) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) use ($location) {
             if ('POST' === $request->getMethod()) {
                 $response->setStatusCode(201);
                 $response->headers->set('Location', $location);
@@ -1764,7 +1764,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testDoesNotInvalidateLocationOfAnotherHostWhenTheHostIsNotForwarded()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
             if ('POST' === $request->getMethod()) {
                 $response->setStatusCode(201);
                 $response->headers->set('Location', 'http://other.example.com/');
@@ -1791,7 +1791,7 @@ class HttpCacheTest extends HttpCacheTestCase
 
     public function testInvalidatesAbsoluteLocationOfTheSameOrigin()
     {
-        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+        $this->setNextResponse(200, [], 'Hello World', static function ($request, $response) {
             if ('POST' === $request->getMethod()) {
                 $response->setStatusCode(201);
                 $response->headers->set('Location', 'http://EXAMPLE.com:80/');

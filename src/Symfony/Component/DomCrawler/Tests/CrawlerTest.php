@@ -252,9 +252,7 @@ class CrawlerTest extends TestCase
 
     public static function provideXmlContentWithByteOrderMarksInKeywords(): iterable
     {
-        $utf32 = static function (string $content): string {
-            return mb_convert_encoding($content, 'UTF-32BE', 'UTF-8');
-        };
+        $utf32 = static fn (string $content): string => mb_convert_encoding($content, 'UTF-32BE', 'UTF-8');
 
         yield 'document type' => [$utf32('<!')."\0\0\xFE\xFF".$utf32('DOCTYPE a [<!ENTITY x "xx">]><a>&x;</a>')];
         yield 'attribute list' => [$utf32('<!DOCTYPE a [<!')."\0\0\xFE\xFF".$utf32('ATTLIST b c CDATA "d">]><a><b/></a>')];
@@ -285,7 +283,7 @@ class CrawlerTest extends TestCase
     public static function provideAmplifyingXmlContent(): iterable
     {
         yield 'parameter entity' => ['<!DOCTYPE r [<!ENTITY % a "'.str_repeat('<!--c-->', 800).'">'.str_repeat('%a;', 2000).']><r/>'];
-        yield 'attribute defaults' => ['<!DOCTYPE r ['.implode('', array_map(static function ($i) { return '<!ATTLIST e a'.$i.' CDATA "v">'; }, range(1, 500))).']><r>'.str_repeat('<e/>', 500).'</r>'];
+        yield 'attribute defaults' => ['<!DOCTYPE r ['.implode('', array_map(static fn ($i) => '<!ATTLIST e a'.$i.' CDATA "v">', range(1, 500))).']><r>'.str_repeat('<e/>', 500).'</r>'];
     }
 
     #[RequiresPhpExtension('iconv')]

@@ -13,6 +13,7 @@ namespace Symfony\Component\Process\Pipes;
 
 use Io\Poll\Context;
 use Io\Poll\Event;
+use Io\Poll\FailedPollOperationException;
 use Io\Poll\PollException;
 use Io\Poll\Watcher;
 use Symfony\Component\Process\Process;
@@ -203,11 +204,15 @@ class UnixPipes extends AbstractPipes
             }
 
             $ready = $poll->wait(Duration::fromMicroseconds($readable ? 0 : $timeout));
-        } catch (PollException) {
-            $this->watchers = [];
-            $this->poll = false;
+        } catch (PollException $e) {
+            if (FailedPollOperationException::ERROR_INTERRUPTED !== $e->getCode()) {
+                $this->watchers = [];
+                $this->poll = false;
 
-            return parent::select($read, $write, $timeout);
+                return parent::select($read, $write, $timeout);
+            }
+
+            $ready = [];
         }
 
         $writable = [];

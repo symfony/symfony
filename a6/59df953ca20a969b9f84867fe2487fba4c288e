@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-20T11:52:48Z
+
+Related: #69816 (envelope `to` for Mailomat and Mailtrap).
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:30:40Z
+
+I pushed a small change: Cc and Bcc addresses are now compared with the envelope exactly, as `getRecipients()` does. With the case-insensitive check, an envelope with `carol@example.com` and a Cc with `Carol@example.com` sent this address both as To and as Cc.
+
+Yes please for the SES API transport :)

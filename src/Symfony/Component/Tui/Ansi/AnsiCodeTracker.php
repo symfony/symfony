@@ -139,6 +139,14 @@ final class AnsiCodeTracker
     }
 
     /**
+     * Get the ANSI escape sequence of the current background alone, an empty string without one.
+     */
+    public function getBackgroundCode(): string
+    {
+        return null === $this->bgColor ? '' : "\x1b[".$this->bgColor.'m';
+    }
+
+    /**
      * Check if any codes are currently active.
      */
     public function hasActiveCodes(): bool

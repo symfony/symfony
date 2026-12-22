@@ -734,6 +734,33 @@ class ScreenBufferTest extends TestCase
         yield 'foreground' => ["\e[31m   "];
         yield 'underline color without underline' => ["\e[58;5;1m   "];
         yield 'hyperlink' => ["\e]8;;https://example.com\x07   \e]8;;\x07"];
-        yield 'erased background' => ["\e[41m   \e[2K"];
+        yield 'erased background' => ["\e[41m   \e[0m\e[2K"];
+    }
+
+    #[DataProvider('provideErasesWithABackground')]
+    public function testErasedCellsGetTheCurrentBackground(string $data, string $expected)
+    {
+        $buffer = new ScreenBuffer(5, 3);
+        $buffer->write($data);
+
+        $this->assertSame($expected, $buffer->getStyledScreen());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideErasesWithABackground(): iterable
+    {
+        yield 'to the end of the line' => ["ab\e[41m\e[K", "ab\e[41m   \e[0m"];
+        yield 'to the cursor' => ["abcde\e[41m\e[1;3H\e[1K", "\e[41m   \e[0mde"];
+        yield 'to a cursor past the last column' => ["abcde\e[41m\e[1K", "\e[41m     \e[0m"];
+        yield 'line' => ["abc\e[41m\e[2K", "\e[41m     \e[0m"];
+        yield 'to the end of the screen' => ["ab\r\ncd\e[41m\e[1;2H\e[J", "a\e[41m    \e[0m\n\e[41m     \e[0m\n\e[41m     \e[0m"];
+        yield 'to the cursor from the start of the screen' => ["ab\r\ncdef\e[41m\e[2;2H\e[1J", "\e[41m     \e[0m\n\e[41m  \e[0mef"];
+        yield 'screen' => ["ab\e[41m\e[2J", "\e[41m     \e[0m\n\e[41m     \e[0m\n\e[41m     \e[0m"];
+        yield 'only the background is used' => ["ab\e[1;4;7;32;48;5;21m\e[K", "ab\e[48;5;21m   \e[0m"];
+        yield 'reverse without a background' => ["ab\e[7m\e[K", 'ab'];
+        yield 'background turned off' => ["ab\e[41m\e[49m\e[K", 'ab'];
+        yield 'text written on the erased cells' => ["\e[41m\e[2K\e[0m\e[1;3Hx", "\e[41m  \e[0mx\e[41m  \e[0m"];
     }
 }

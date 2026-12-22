@@ -24,6 +24,7 @@ namespace Symfony\Component\CssSelector\XPath;
 class XPathExpr
 {
     private array $nextConditions = [];
+    private string $nameTest = '*';
 
     public function __construct(
         private string $path = '',
@@ -39,6 +40,29 @@ class XPathExpr
     public function getElement(): string
     {
         return $this->element;
+    }
+
+    /**
+     * Returns the type of the element, also when addNameTest() moved it to the condition.
+     */
+    public function getElementType(): string
+    {
+        return '*' === $this->element ? $this->nameTest : $this->element;
+    }
+
+    /**
+     * Adds a condition on position() and last() among the siblings of the same type.
+     *
+     * @return $this
+     */
+    public function addConditionOfType(string $condition): static
+    {
+        if ('*' === $this->element && '*' !== $this->nameTest) {
+            // after the name test, position() and last() would count the siblings of any type
+            return $this->addCondition(self::positionsToSiblings($condition, $this->nameTest));
+        }
+
+        return $this->addStarPrefix()->addCondition($condition);
     }
 
     /**
@@ -74,6 +98,7 @@ class XPathExpr
 
             // name() returns the prefix used by the document, which may not be the prefix of the selector
             $this->addCondition(str_contains($this->element, ':') ? 'self::'.$this->element : 'name() = '.Translator::getXpathLiteral($this->element));
+            $this->nameTest = $this->element;
             $this->element = '*';
         }
 
@@ -107,6 +132,7 @@ class XPathExpr
         }
 
         $this->element = $expr->element;
+        $this->nameTest = $expr->nameTest;
         $this->condition = $expr->condition;
         $this->nextConditions = $expr->nextConditions;
 

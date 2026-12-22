@@ -204,22 +204,19 @@ final class DkimSigner
                 $length += \strlen($canon);
                 hash_update($hash, $canon);
 
-                break;
+                // nothing after the length limit is part of the hash
+                return [hash_final($hash, true), $length];
             }
 
             $length += \strlen($canon);
             hash_update($hash, $canon);
         }
 
-        // Add trailing Line return if last line is non empty
-        if ('' !== $currentLine) {
-            hash_update($hash, "\r\n");
-            $length += \strlen("\r\n");
-        }
-
-        if (!$relaxed && 0 === $length) {
-            hash_update($hash, "\r\n");
-            $length = 2;
+        // Add trailing Line return if last line is non empty, and for an empty body with the simple canonicalization
+        if ('' !== $currentLine || (!$relaxed && 0 === $length)) {
+            $lineReturn = substr("\r\n", 0, $maxLength - $length);
+            hash_update($hash, $lineReturn);
+            $length += \strlen($lineReturn);
         }
 
         return [hash_final($hash, true), $length];

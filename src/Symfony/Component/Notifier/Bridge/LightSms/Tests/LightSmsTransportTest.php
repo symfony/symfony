@@ -80,9 +80,7 @@ final class LightSmsTransportTest extends TransportTestCase
 
     public static function sendFailureProvider(): iterable
     {
-        yield 'unreachable server' => [static function (string $method, string $url): MockResponse {
-            return new MockResponse('', ['error' => \sprintf('Could not resolve host for "%s".', $url)]);
-        }];
+        yield 'unreachable server' => [static fn (string $method, string $url): MockResponse => new MockResponse('', ['error' => \sprintf('Could not resolve host for "%s".', $url)])];
         yield 'HTML success page' => [new MockResponse('<html>OK</html>', ['http_code' => 200])];
         yield 'empty success body' => [new MockResponse('', ['http_code' => 200])];
         yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];

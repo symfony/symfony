@@ -13,6 +13,8 @@ namespace Symfony\Component\HttpFoundation\Tests\Session\Storage\Handler;
 
 use PHPUnit\Framework\Attributes\Group;
 use Predis\Client;
+use Predis\ClientInterface;
+use Predis\Response\Error;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\RedisSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\SessionHandlerFactory;
 
@@ -57,5 +59,13 @@ class PredisSessionHandlerTest extends AbstractRedisSessionHandlerTestCase
         } finally {
             $rawClient->del(self::PREFIX.'list');
         }
+    }
+
+    public function testUpdateTimestampFailure()
+    {
+        $redis = $this->createStub(ClientInterface::class);
+        $redis->method('__call')->willReturn(new Error('ERR'));
+
+        $this->assertFalse((new RedisSessionHandler($redis))->updateTimestamp('id', 'data'));
     }
 }

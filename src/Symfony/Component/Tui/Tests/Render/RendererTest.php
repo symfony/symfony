@@ -696,6 +696,35 @@ class RendererTest extends TestCase
         $this->assertSame(2, $rect->col);
     }
 
+    #[DataProvider('provideNarrowBoxStyles')]
+    public function testWidgetPositionTrackingInABoxNarrowerThanItsChrome(Style $style)
+    {
+        for ($columns = 1; $columns <= 12; ++$columns) {
+            $root = new ContainerWidget();
+            $root->add($box = new ContainerWidget()->setStyle($style));
+            $box->add($text = new TextWidget('x'));
+
+            $renderer = new Renderer();
+            $lines = $renderer->renderFrame($root, $columns, 10)->toArray();
+            $rect = $renderer->getWidgetRect($text);
+
+            $this->assertSame('x', mb_substr(AnsiUtils::stripAnsiCodes($lines[$rect->row]), $rect->col, 1), \sprintf('On %d columns, the text is not drawn at row %d, column %d.', $columns, $rect->row, $rect->col));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Style}>
+     */
+    public static function provideNarrowBoxStyles(): iterable
+    {
+        yield 'padding' => [new Style(padding: new Padding(0, 10, 0, 10))];
+        yield 'left padding' => [new Style(padding: new Padding(0, 0, 0, 10))];
+        yield 'right padding' => [new Style(padding: new Padding(0, 10, 0, 0))];
+        yield 'border' => [new Style(border: Border::all(1))];
+        yield 'left border' => [new Style(border: new Border(0, 0, 0, 3))];
+        yield 'border and padding' => [new Style(padding: new Padding(1, 3, 1, 2), border: new Border(1, 2, 1, 2))];
+    }
+
     public function testWidgetPositionTrackingForHorizontalChildren()
     {
         $renderer = new Renderer();

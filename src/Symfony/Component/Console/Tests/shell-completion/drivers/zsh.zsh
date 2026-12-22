@@ -71,7 +71,21 @@ compset() {
 # real _directories falls back to the files unless the file-patterns style says
 # otherwise. The stub does not.
 _files() {
-    print -rl -- ${~${(b)current_word#$ignored_prefix}}*(NM)
+    local -a files=(${~${(b)current_word#$ignored_prefix}}*(NM)) matches
+    local file
+    while (( $# )); do
+        for file in "$files[@]"; do
+            [[ "$file" == */ || ${file:t} == ${~2} ]] && matches+=("$file")
+        done
+        shift 2
+    done
+
+    # By default _files falls back to all files when no pattern matches.
+    if (( $#matches )); then
+        print -rl -- "${(@u)matches}"
+    else
+        print -rl -- "$files[@]"
+    fi
 }
 _directories() {
     print -rl -- ${~${(b)current_word#$ignored_prefix}}*(N-/M)

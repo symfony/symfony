@@ -28,7 +28,7 @@ export PATH="$tmp/bin:$PATH"
 
 # the paths completed by the shell are looked up in this directory
 mkdir -p "$tmp/files/dir one" "$tmp/files/dir2"
-touch "$tmp/files/dir one/inner.txt" "$tmp/files/dir2/x.twig" "$tmp/files/file a.txt" "$tmp/files/file_b.yaml"
+touch "$tmp/files/dir one/inner.txt" "$tmp/files/dir2/x.twig" "$tmp/files/dir2/no.TWIG" "$tmp/files/file a.txt" "$tmp/files/file_b.yaml"
 cd "$tmp/files" || exit 1
 
 passed=0

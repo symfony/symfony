@@ -84,7 +84,7 @@ _sf_{{ COMMAND_NAME }}() {
         # the first line can ask to complete the paths or the directories along
         # with the values. Readline then quotes the values the same way as paths.
         local paths="${sfcomplete%%$'\n'*}"
-        if [[ "$paths" == :paths || "$paths" == :directories ]]; then
+        if [[ "$paths" == :paths || "$paths" == :directories || "$paths" == :files:* ]]; then
             # the word can start with a quote or contain escaped characters
             local word="$cur" s q
             [[ "${cur:0:1}" == [\'\"] ]] && word="${cur:1}"
@@ -97,6 +97,8 @@ _sf_{{ COMMAND_NAME }}() {
             compopt -o filenames 2> /dev/null
             if [[ "$paths" == :directories ]]; then
                 _filedir -d
+            elif [[ "$paths" == :files:* ]]; then
+                _filedir "${paths#:files:}"
             else
                 _filedir
             fi

@@ -109,8 +109,12 @@ class MarkdownWidget extends AbstractWidget
      */
     public function setText(string $text): static
     {
-        $this->text = StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($text));
-        $this->invalidate();
+        $text = StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($text));
+
+        if ($this->text !== $text) {
+            $this->text = $text;
+            $this->invalidate();
+        }
 
         return $this;
     }

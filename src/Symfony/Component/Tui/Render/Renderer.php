@@ -48,6 +48,12 @@ final class Renderer implements WidgetRendererInterface
     private LayoutEngine $layoutEngine;
     private ChromeApplier $chromeApplier;
 
+    /** Invalidations raised by beforeRender(), which the render that follows takes into account */
+    private int $syncRevisions = 0;
+
+    /** @var array<class-string<AbstractWidget>, bool> */
+    private array $beforeRenderOverridden = [];
+
     /** Current terminal columns, set during render() for breakpoint resolution */
     private ?int $currentColumns = null;
 
@@ -118,7 +124,7 @@ final class Renderer implements WidgetRendererInterface
     public function renderWidget(AbstractWidget $widget, RenderContext $context): array
     {
         // Allow widget to sync state before rendering
-        $widget->beforeRender();
+        $this->syncWidget($widget);
 
         // Check render cache: if the widget hasn't been invalidated and
         // the available dimensions are unchanged, reuse the previous output.
@@ -129,6 +135,8 @@ final class Renderer implements WidgetRendererInterface
         if (null !== $cached) {
             return $cached;
         }
+
+        $revision = $widget->getRenderRevision() - $this->syncRevisions;
 
         // 1. Resolve style by merging: global → FQCN → state → instance
         $resolvedStyle = $this->resolveStyle($widget);
@@ -177,7 +185,10 @@ final class Renderer implements WidgetRendererInterface
             }
         }
 
-        $widget->setRenderCache($lines, $cacheColumns, $cacheRows);
+        // Invalidated while it rendered, by itself or a descendant, the widget must be rendered again by the next frame
+        if ($revision === $widget->getRenderRevision() - $this->syncRevisions) {
+            $widget->setRenderCache($lines, $cacheColumns, $cacheRows);
+        }
         $this->positionTracker->markRendered($widget);
 
         return $lines;
@@ -231,7 +242,7 @@ final class Renderer implements WidgetRendererInterface
                 new RenderContext($maxColumns, $rows, null, $this->fontRegistry)->withStyle($resolvedStyle),
                 $resolvedStyle,
             );
-            $widget->beforeRender();
+            $this->syncWidget($widget);
             $contentLines = $widget->render($innerContext);
             $widget->clearRenderCache();
 
@@ -244,6 +255,24 @@ final class Renderer implements WidgetRendererInterface
         $chromeWidth = $maxColumns - $innerColumns;
 
         return min(max(1, $contentWidth + $chromeWidth), $maxColumns);
+    }
+
+    private function syncWidget(AbstractWidget $widget): void
+    {
+        // Reflection once per class: the hook costs nothing to widgets that do not override it
+        if (!$this->beforeRenderOverridden[$widget::class] ??= AbstractWidget::class !== new \ReflectionMethod($widget, 'beforeRender')->class) {
+            return;
+        }
+
+        $parent = $widget->getParent();
+        $revision = (int) $parent?->getRenderRevision();
+        $syncRevisions = $this->syncRevisions;
+        try {
+            $widget->beforeRender();
+        } finally {
+            // The ancestors are rendering and get the same invalidations as the parent. One that the widget leaves must render again
+            $this->syncRevisions = $syncRevisions + ($parent === $widget->getParent() ? (int) $parent?->getRenderRevision() - $revision : 0);
+        }
     }
 
     /**

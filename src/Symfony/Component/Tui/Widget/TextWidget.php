@@ -83,8 +83,10 @@ class TextWidget extends AbstractWidget
      */
     public function setText(string $text): static
     {
-        $this->text = $text;
-        $this->invalidate();
+        if ($this->text !== $text) {
+            $this->text = $text;
+            $this->invalidate();
+        }
 
         return $this;
     }

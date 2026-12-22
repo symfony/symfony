@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:55Z
+
+I pushed a fix for the cache keys. With an empty context, the key had no suffix. An input key like `email` followed by the hash of another context could then match the key of `email` in that context. This poisons the static cache. With an empty context, the key now ends with `::`, and a test covers this.

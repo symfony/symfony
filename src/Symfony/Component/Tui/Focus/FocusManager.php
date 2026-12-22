@@ -16,6 +16,7 @@ use Symfony\Component\Tui\Event\FocusEvent;
 use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
 use Symfony\Component\Tui\Render\RenderRequestorInterface;
+use Symfony\Component\Tui\Render\WidgetRendererInterface;
 use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\FocusableInterface;
 
@@ -37,6 +38,9 @@ class FocusManager
 
     private ?AbstractWidget $focused = null;
 
+    /** Whether the focus was asked for with setFocus(), until the widget is shown by a frame */
+    private bool $explicit = false;
+
     /** @var array<int, FocusableInterface&AbstractWidget> */
     private array $focusables = [];
 
@@ -49,6 +53,7 @@ class FocusManager
         private readonly RenderRequestorInterface $renderRequestor,
         ?Keybindings $keybindings = null,
         private ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly ?WidgetRendererInterface $renderer = null,
     ) {
         $bindings = array_merge(self::DEFAULT_BINDINGS, $keybindings?->all() ?? []);
         $this->keybindings = new Keybindings($bindings, $keybindings?->getParser());
@@ -59,27 +64,41 @@ class FocusManager
      *
      * Clears the focused flag on the previous widget, sets it on the
      * new one, and fires the onFocusChanged callback.
+     *
+     * A widget hidden by its style can be focused this way. Once shown, it
+     * loses the focus like any other when it is hidden again.
      */
     public function setFocus(?AbstractWidget $widget): void
     {
-        if ($this->focused === $widget) {
-            return;
+        $this->changeFocus($widget, true);
+    }
+
+    /**
+     * Move the focus on when the focused widget is hidden by its style and another one is visible.
+     *
+     * Called once per frame, as styles are only settled when rendering: widgets
+     * are focused when added, often before their classes or stylesheet are set.
+     *
+     * @internal
+     *
+     * @return bool Whether the focus changed
+     */
+    public function refreshFocus(): bool
+    {
+        if (null === $this->focused || !$this->isHidden($this->focused)) {
+            $this->explicit = false;
+
+            return false;
         }
 
-        $previous = $this->focused;
-
-        if ($this->focused instanceof FocusableInterface) {
-            $this->focused->setFocused(false);
+        // With nothing else to focus, the widget still gets the keys, like the ones to cancel
+        if ($this->explicit || null === $next = $this->findVisible((int) array_search($this->focused, $this->focusables, true), 1)) {
+            return false;
         }
 
-        $this->focused = $widget;
+        $this->changeFocus($next, false);
 
-        if ($widget instanceof FocusableInterface) {
-            $widget->setFocused(true);
-        }
-
-        $this->notifyFocusChanged($widget, $previous);
-        $this->renderRequestor->requestRender();
+        return true;
     }
 
     /**
@@ -99,7 +118,7 @@ class FocusManager
             $this->focusables[] = $widget;
 
             if (null === $this->focused) {
-                $this->setFocus($widget);
+                $this->changeFocus($widget, false);
             }
         }
 
@@ -116,8 +135,8 @@ class FocusManager
         }
 
         if ($this->focused === $widget) {
-            $next = $this->focusables[0] ?? null;
-            $this->setFocus($next);
+            // The next frame moves the focus on if this widget is still hidden then
+            $this->changeFocus($this->focusables[0] ?? null, false);
         }
 
         return $this;
@@ -180,40 +199,78 @@ class FocusManager
 
     public function focusNext(): ?FocusableInterface
     {
-        if (!$count = \count($this->focusables)) {
-            return null;
-        }
-
         if (false === $index = array_search($this->focused, $this->focusables, true)) {
             $index = -1;
-        } else {
-            $index = (int) $index;
         }
 
-        $nextIndex = ($index + 1) % $count;
-        $next = $this->focusables[$nextIndex];
-        $this->setFocus($next);
+        if (null !== $next = $this->findVisible($index + 1, 1)) {
+            $this->changeFocus($next, false);
+        }
 
         return $next;
     }
 
     public function focusPrevious(): ?FocusableInterface
     {
-        if (!$count = \count($this->focusables)) {
-            return null;
-        }
+        $index = (int) array_search($this->focused, $this->focusables, true);
 
-        if (false === $index = array_search($this->focused, $this->focusables, true)) {
-            $index = 0;
-        } else {
-            $index = (int) $index;
+        if (null !== $previous = $this->findVisible($index - 1, -1)) {
+            $this->changeFocus($previous, false);
         }
-
-        $previousIndex = ($index - 1 + $count) % $count;
-        $previous = $this->focusables[$previousIndex];
-        $this->setFocus($previous);
 
         return $previous;
+    }
+
+    private function changeFocus(?AbstractWidget $widget, bool $explicit): void
+    {
+        $this->explicit = $explicit;
+
+        if ($this->focused === $widget) {
+            return;
+        }
+
+        $previous = $this->focused;
+
+        if ($this->focused instanceof FocusableInterface) {
+            $this->focused->setFocused(false);
+        }
+
+        $this->focused = $widget;
+
+        if ($widget instanceof FocusableInterface) {
+            $widget->setFocused(true);
+        }
+
+        $this->notifyFocusChanged($widget, $previous);
+        $this->renderRequestor->requestRender();
+    }
+
+    /**
+     * Go through the focusables once, from the given index, up to the first visible one.
+     */
+    private function findVisible(int $index, int $step): (FocusableInterface&AbstractWidget)|null
+    {
+        $hidden = [];
+        $count = \count($this->focusables);
+        for ($i = 0; $i < $count; ++$i, $index += $step) {
+            $widget = $this->focusables[($index % $count + $count) % $count];
+            if (!$this->isHidden($widget, $hidden)) {
+                return $widget;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<int, bool> $hidden The widgets already checked, as focusables often share their parents
+     */
+    private function isHidden(AbstractWidget $widget, array &$hidden = []): bool
+    {
+        $parent = $widget->getParent();
+
+        return $hidden[spl_object_id($widget)] ??= (null !== $parent && $this->isHidden($parent, $hidden))
+            || $this->renderer?->resolveStyle($widget)->getHidden();
     }
 
     private function notifyFocusChanged(?AbstractWidget $focused, ?AbstractWidget $previous): void

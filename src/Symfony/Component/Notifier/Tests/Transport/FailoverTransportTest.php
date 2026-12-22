@@ -149,6 +149,27 @@ class FailoverTransportTest extends TestCase
         $this->assertSame($accepted, $t->send($accepted)->getOriginalMessage());
     }
 
+    public function testSendTriesEachTransportOnceWhenFailuresLastLongerThanTheRetryPeriod()
+    {
+        $fail = function () {
+            usleep(1000);
+            throw $this->createStub(TransportExceptionInterface::class);
+        };
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->method('supports')->willReturn(true);
+        $t1->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->method('supports')->willReturn(true);
+        $t2->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t = new FailoverTransport([$t1, $t2], 0);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('All transports failed.');
+
+        $t->send(new DummyMessage());
+    }
+
     public function testSendOneDead()
     {
         $message = new DummyMessage();

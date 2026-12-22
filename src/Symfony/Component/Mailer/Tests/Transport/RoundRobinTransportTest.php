@@ -128,6 +128,50 @@ class RoundRobinTransportTest extends TestCase
         $this->assertTransports($t, 1, [$t2]);
     }
 
+    public function testSendTriesEachTransportOnceWhenFailuresLastLongerThanTheRetryPeriod()
+    {
+        $fail = static function () {
+            usleep(1000);
+            throw new TransportException();
+        };
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t = new RoundRobinTransport([$t1, $t2], 0);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('All transports failed.');
+
+        $t->send(new RawMessage(''));
+    }
+
+    public function testSendRetriesADeadTransportWhenItsRetryPeriodEndsWhileTheOthersFail()
+    {
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->expects($this->once())->method('send')->willThrowException(new TransportException());
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->expects($this->once())->method('send');
+        $deadTransports = new \SplObjectStorage();
+        $deadTransports[$t2] = \INF;
+        $t3 = $this->createMock(TransportInterface::class);
+        $t3->expects($this->once())->method('send')->willReturnCallback(static function () use ($t2, $deadTransports) {
+            // the retry period of $t2 ends
+            $deadTransports[$t2] = 0.0;
+            usleep(1000);
+            throw new TransportException();
+        });
+        $t = new RoundRobinTransport([$t1, $t2, $t3], 0);
+        $p = new \ReflectionProperty($t, 'cursor');
+        $p->setValue($t, 0);
+        $p = new \ReflectionProperty($t, 'deadTransports');
+        $p->setValue($t, $deadTransports);
+
+        $t->send(new RawMessage(''));
+        $this->assertTransports($t, 2, [$t1, $t3]);
+    }
+
     public function testSendOneDead()
     {
         $t1 = $this->createMock(TransportInterface::class);

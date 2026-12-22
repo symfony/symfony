@@ -56,6 +56,56 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         parent::testTimeoutOnDestruct();
     }
 
+    public function testTimeoutOnStreamCountsTowardTheTimeoutOfBlockingCalls()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $p = TestHttpServer::start(self::port(8067));
+        $response = $client->request('GET', 'http://localhost:'.self::port(8067).'/timeout-long', ['timeout' => 0.5]);
+
+        try {
+            foreach ($client->stream($response) as $chunk) {
+                $this->assertTrue($chunk->isTimeout());
+                $time = hrtime(true);
+
+                try {
+                    $response->getStatusCode();
+                    $this->fail(TimeoutException::class.' expected');
+                } catch (TimeoutException) {
+                }
+
+                $this->assertLessThan(0.4, (hrtime(true) - $time) / 1E9);
+            }
+        } finally {
+            $p->stop();
+        }
+    }
+
+    public function testTimeoutOnStreamCountsTowardTheTimeoutOfBlockingCallsAfterBreak()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $p = TestHttpServer::start(self::port(8067));
+        $response = $client->request('GET', 'http://localhost:'.self::port(8067).'/timeout-long', ['timeout' => 0.5]);
+
+        try {
+            foreach ($client->stream($response) as $chunk) {
+                $this->assertTrue($chunk->isTimeout());
+                break;
+            }
+
+            $time = hrtime(true);
+
+            try {
+                $response->getStatusCode();
+                $this->fail(TimeoutException::class.' expected');
+            } catch (TimeoutException) {
+            }
+
+            $this->assertLessThan(0.4, (hrtime(true) - $time) / 1E9);
+        } finally {
+            $p->stop();
+        }
+    }
+
     #[RequiresPhpExtension('openssl')]
     public function testRedirectToADifferentSchemeDropsCredentials()
     {

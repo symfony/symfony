@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T12:35:55Z
+
+I pushed a fix for getters declared without a return type or with `mixed`. This PR stopped converting them, while 8.2.0 used the type of the property. They use the type of the property again now. I also added a test for the wiring in the container.

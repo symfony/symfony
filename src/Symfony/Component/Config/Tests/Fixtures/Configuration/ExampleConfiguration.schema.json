@@ -81,6 +81,16 @@
                     "null"
                 ]
             },
+            "array_or_false": {
+                "anyOf": [
+                    {
+                        "type": "array"
+                    },
+                    {
+                        "const": false
+                    }
+                ]
+            },
             "array_or_true": {
                 "anyOf": [
                     {
@@ -98,6 +108,19 @@
                     },
                     {
                         "type": "boolean"
+                    }
+                ]
+            },
+            "array_null_or_false": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    {
+                        "const": false
                     }
                 ]
             },
@@ -127,6 +150,20 @@
                     }
                 ]
             },
+            "object_or_false": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "object",
+                            "array"
+                        ],
+                        "maxItems": 0
+                    },
+                    {
+                        "const": false
+                    }
+                ]
+            },
             "object_or_true": {
                 "anyOf": [
                     {
@@ -152,6 +189,21 @@
                     },
                     {
                         "type": "boolean"
+                    }
+                ]
+            },
+            "object_null_or_false": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "object",
+                            "array",
+                            "null"
+                        ],
+                        "maxItems": 0
+                    },
+                    {
+                        "const": false
                     }
                 ]
             },
@@ -274,7 +326,7 @@
                     ]
                 },
                 "array": {
-                    "$ref": "#/$defs/types/object_null_or_true",
+                    "$ref": "#/$defs/types/object_null_or_boolean",
                     "properties": {
                         "child1": {
                             "$ref": "#/$defs/types/scalar"

@@ -36,6 +36,9 @@ class VariableNodeDefinition extends NodeDefinition
 
         if (isset($this->normalization)) {
             $node->setNormalizationClosures($this->normalization->before);
+            if (\in_array(ExprBuilder::TYPE_ARRAY, $this->normalization->declaredTypes, true)) {
+                $node->setNormalizedTypes([ExprBuilder::TYPE_ARRAY]);
+            }
         }
 
         if (isset($this->merge)) {

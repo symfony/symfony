@@ -52,7 +52,7 @@ class RedisTraitTest extends TestCase
 
     public function testTlsHostPrefixEnablesTlsForAllConnections()
     {
-        $mock = new class () {
+        $mock = new class {
             use RedisTrait;
         };
 

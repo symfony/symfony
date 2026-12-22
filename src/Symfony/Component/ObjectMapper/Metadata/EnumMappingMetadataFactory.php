@@ -14,6 +14,11 @@ namespace Symfony\Component\ObjectMapper\Metadata;
 use Symfony\Component\ObjectMapper\ClassHierarchyTrait;
 use Symfony\Component\ObjectMapper\Exception\MappingTransformException;
 use Symfony\Component\ObjectMapper\Transform\MapEnum;
+use Symfony\Component\PropertyAccess\PropertyAccessor;
+use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
+use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\PropertyInfo\PropertyReadInfo;
+use Symfony\Component\PropertyInfo\PropertyReadInfoExtractorInterface;
 
 /**
  * @internal
@@ -26,9 +31,22 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
 
     private array $reflectionClassCache = [];
     private array $backingTypeCache = [];
+    private array $sourceTypeCache = [];
+    private readonly ?PropertyReadInfoExtractorInterface $readInfoExtractor;
 
-    public function __construct(private readonly ObjectMapperMetadataFactoryInterface $inner)
-    {
+    /**
+     * @param ?PropertyAccessorInterface          $propertyAccessor  The accessor the mapper reads the source with
+     * @param ?PropertyReadInfoExtractorInterface $readInfoExtractor The extractor that the property accessor uses to read
+     */
+    public function __construct(
+        private readonly ObjectMapperMetadataFactoryInterface $inner,
+        ?PropertyAccessorInterface $propertyAccessor = null,
+        ?PropertyReadInfoExtractorInterface $readInfoExtractor = null,
+    ) {
+        // the extractor describes what the accessor reads only when it is not decorated or extended
+        $this->readInfoExtractor = null !== $propertyAccessor && PropertyAccessor::class === $propertyAccessor::class
+            ? $readInfoExtractor ?? new ReflectionExtractor([], null, null, false)
+            : null;
     }
 
     public function create(object $object, ?string $property = null, array $context = []): array
@@ -61,7 +79,7 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
                 [$mapping->source ?? $property, $property]
             ;
 
-            $sourceType = $this->getPropertyTypeName($context['source'], $sourceProperty);
+            $sourceType = $this->getSourceTypeName($context['source'], $sourceProperty);
             $targetType = $this->getPropertyTypeName($context['target'], $targetProperty);
 
             if (!$sourceType || !$targetType) {
@@ -84,7 +102,7 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
 
     private function createEnumMappingIfNeeded(string $sourceClass, string $sourceProperty, string $targetClass, string $targetProperty): array
     {
-        $sourceType = $this->getPropertyTypeName($sourceClass, $sourceProperty);
+        $sourceType = $this->getSourceTypeName($sourceClass, $sourceProperty);
         $targetType = $this->getPropertyTypeName($targetClass, $targetProperty);
 
         if (!$sourceType || !$targetType) {
@@ -136,6 +154,42 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
         $backingType = (new \ReflectionEnum($enumClass))->getBackingType();
 
         return $this->backingTypeCache[$enumClass] = $backingType instanceof \ReflectionNamedType ? $backingType->getName() : null;
+    }
+
+    /**
+     * The type of the value the mapper reads: the return type of the getter when the property accessor reads one.
+     */
+    private function getSourceTypeName(string $class, string $property): ?string
+    {
+        $key = $class.'::'.$property;
+        if (\array_key_exists($key, $this->sourceTypeCache)) {
+            return $this->sourceTypeCache[$key];
+        }
+
+        if (!$this->readInfoExtractor) {
+            return $this->sourceTypeCache[$key] = $this->getPropertyTypeName($class, $property);
+        }
+
+        $readInfo = $this->readInfoExtractor->getReadInfo($class, $property, [
+            'enable_getter_setter_extraction' => true,
+            'enable_magic_methods_extraction' => PropertyAccessor::MAGIC_GET | PropertyAccessor::MAGIC_SET | PropertyAccessor::MAGIC_CALL,
+            'enable_constructor_extraction' => false,
+        ]);
+        $refl = $this->reflectionClassCache[$class] ??= new \ReflectionClass($class);
+
+        // a getter answered by __call() has no return type to read
+        if (PropertyReadInfo::TYPE_METHOD !== $readInfo?->getType() || !$refl->hasMethod($readInfo->getName())) {
+            return $this->sourceTypeCache[$key] = $this->getPropertyTypeName($class, $property);
+        }
+
+        $type = $refl->getMethod($readInfo->getName())->getReturnType();
+
+        // a getter without a precise return type is expected to return the property
+        if (!$type instanceof \ReflectionNamedType || 'mixed' === $type->getName()) {
+            return $this->sourceTypeCache[$key] = $this->getPropertyTypeName($class, $property);
+        }
+
+        return $this->sourceTypeCache[$key] = $type->getName();
     }
 
     private function getPropertyTypeName(string $class, string $property): ?string

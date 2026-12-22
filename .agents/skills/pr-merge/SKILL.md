@@ -209,7 +209,9 @@ decision, never the skill's.
   review skill apply. fabbot and the static-analysis jobs are known
   false-positive producers, so ignoring them is fine when what they flag is
   unrelated to the PR. Required checks still pending mean the verdict is not
-  in yet. Do not wait for the slow `x86 / minimal-exts / lowest-php` job
+  in yet. So does a head with no checks at all. If a push didn't start CI,
+  closing and reopening the PR starts it. Do not wait for the slow
+  `x86 / minimal-exts / lowest-php` job
   unless the diff touches integer size, optional extensions, or syntax newer
   than the branch's lowest PHP. One confirmation covers all jobs; never ask per
   job. When the PR changes files in `.github/`, the checks ran the

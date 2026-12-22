@@ -188,6 +188,34 @@ class MailtrapApiTransportTest extends TestCase
         $method->invoke($transport, $email, $envelope);
     }
 
+    public function testSendToTheRecipientsOfTheEnvelope()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $body = json_decode($options['body'], true);
+            $this->assertSame([['email' => 'redirect@example.com']], $body['to']);
+            $this->assertSame([['email' => 'cc@example.com']], $body['cc']);
+            $this->assertSame([['email' => 'bcc@example.com']], $body['bcc']);
+
+            return new JsonMockResponse(['success' => true], ['http_code' => 200]);
+        });
+        $transport = new MailtrapApiTransport('KEY', $client);
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to('to@example.com')
+            ->cc('cc@example.com')
+            ->bcc('bcc@example.com')
+            ->from('from@example.com')
+            ->text('Hello There!');
+        $envelope = new Envelope(new Address('from@example.com'), [
+            new Address('redirect@example.com'),
+            new Address('cc@example.com'),
+            new Address('bcc@example.com'),
+        ]);
+
+        $transport->send($mail, $envelope);
+    }
+
     public function testSendThrowsForErrorResponse()
     {
         $client = new MockHttpClient(static fn (string $method, string $url, array $options): ResponseInterface => new JsonMockResponse(['errors' => ['i\'m a teapot']], [

@@ -165,6 +165,20 @@ class EventStreamResponseTest extends TestCase
         $this->assertSameResponseContent("data: 0\n\n", $response);
     }
 
+    public function testStreamEventWith0IdTypeAndComment()
+    {
+        $response = new EventStreamResponse(static function () {
+            yield new ServerEvent(
+                data: 'foo',
+                type: '0',
+                id: '0',
+                comment: '0',
+            );
+        });
+
+        $this->assertSameResponseContent(": 0\nid: 0\nevent: 0\ndata: foo\n\n", $response);
+    }
+
     public function testStreamEventEmptyStringIgnored()
     {
         $response = new EventStreamResponse(static function () {

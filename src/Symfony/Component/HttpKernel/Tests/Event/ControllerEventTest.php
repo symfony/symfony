@@ -19,11 +19,14 @@ use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Attribute\Bar;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Attribute\Baz;
+use Symfony\Component\HttpKernel\Tests\Fixtures\Attribute\Foo;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\AttributeController;
+use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\LazyAttributeController;
 use Symfony\Component\HttpKernel\Tests\TestHttpKernel;
 
 class ControllerEventTest extends TestCase
@@ -145,6 +148,19 @@ class ControllerEventTest extends TestCase
         yield [new AttributeController()];
         yield [(new AttributeController())->__invoke(...)];
         yield [#[Bar('class'), Bar('method'), Baz] static function () {}];
+        yield [[new LazyAttributeController(), '__invoke']];
+        yield [new LazyAttributeController()];
+        yield [(new LazyAttributeController())->__invoke(...)];
+    }
+
+    public function testControllerReflectorOfLazyControllerHasParameterAttributes()
+    {
+        $controller = [new LazyAttributeController(), 'action'];
+        $event = new ControllerEvent(new TestHttpKernel(), $controller, new Request(), HttpKernelInterface::MAIN_REQUEST);
+
+        $arguments = (new ArgumentMetadataFactory())->createArgumentMetadata($controller, $event->getControllerReflector());
+
+        $this->assertEquals([new Foo('bar')], $arguments[0]->getAttributes());
     }
 
     public function testEvaluateWithClosureUsesArgsRequestAndController()

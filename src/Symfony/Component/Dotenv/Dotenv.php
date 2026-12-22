@@ -435,7 +435,12 @@ final class Dotenv
                 $quote = $start;
 
                 while (false !== $quote = strpos($this->data, '"', $quote)) {
-                    if ('\\' !== $this->data[$quote - 1] || '\\' === $this->data[$quote - 2]) {
+                    $backslashes = 0;
+                    while ($quote - $backslashes > $start && '\\' === $this->data[$quote - $backslashes - 1]) {
+                        ++$backslashes;
+                    }
+
+                    if (0 === $backslashes % 2) {
                         break;
                     }
 
@@ -451,7 +456,7 @@ final class Dotenv
                 $value = substr($this->data, $start, $quote - $start);
                 $this->cursor = $quote + 1;
                 $this->lineno += substr_count($value, "\n");
-                $value = str_replace(['\\"', '\r', '\n'], ['"', "\r", "\n"], $value);
+                $value = strtr($value, ['\\\\' => '\\\\', '\\"' => '"', '\r' => "\r", '\n' => "\n"]);
                 // Mark escaped $ (\$) as \x00 so it's treated as literal
                 $v .= $this->protectEscapedDollars($value);
             } else {
@@ -591,7 +596,7 @@ final class Dotenv
         }, $value);
     }
 
-    private function resolveVariables(string $value, array $loadedVars): string
+    private function resolveVariables(string $value, array $loadedVars, array $rawVars = []): string
     {
         if (!str_contains($value, '$')) {
             return $value;
@@ -613,7 +618,7 @@ final class Dotenv
             )?
         /x';
 
-        return preg_replace_callback($regex, function ($matches) use ($loadedVars) {
+        return preg_replace_callback($regex, function ($matches) use ($loadedVars, $rawVars) {
             // odd number of backslashes means the $ character is escaped
             if (1 === \strlen($matches['backslashes']) % 2) {
                 return substr($matches[0], 1);
@@ -642,7 +647,7 @@ final class Dotenv
                 $isExternal = true;
             }
 
-            if ('' !== $value && !isset($loadedVars[$name])) {
+            if ('' !== $value && ($isExternal ? !isset($rawVars[$name]) : !isset($loadedVars[$name]))) {
                 if ($isExternal) {
                     // unlike values parsed from a .env file, external ones are not escaped yet
                     $value = str_replace('\\', '\\\\', $value);
@@ -803,7 +808,7 @@ final class Dotenv
         $this->end = 0;
 
         $resolved = $this->resolveCommands($value, $loadedVars);
-        $resolved = $this->resolveVariables($resolved, $loadedVars);
+        $resolved = $this->resolveVariables($resolved, $loadedVars, $this->loadedRawVars);
         $resolved = str_replace(["\x00", '\\\\'], ['$', '\\'], $resolved);
 
         if (null !== $envBackup) {
@@ -874,7 +879,7 @@ final class Dotenv
                     }
 
                     $resolvedValue = $this->resolveCommands($value, $loadedVars);
-                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars);
+                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars, $rawVars);
 
                     if (isset($selfReferencingVars[$name])) {
                         if (null !== $envBackup) {

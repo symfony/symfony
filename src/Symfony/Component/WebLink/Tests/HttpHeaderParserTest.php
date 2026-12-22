@@ -202,6 +202,12 @@ class HttpHeaderParserTest extends TestCase
             ['next'],
             ['ext.name' => 'a', 'x~y' => 'b', 'title*' => 'UTF-8\'\'c'],
         ];
+
+        yield 'attribute_names_are_case_insensitive' => [
+            '</foo>; REL="next"; Title="Hello"; HrefLang=fr',
+            ['next'],
+            ['title' => 'Hello', 'hreflang' => 'fr'],
+        ];
     }
 
     public function testParseExtendedAttributesOfSeveralLinks()

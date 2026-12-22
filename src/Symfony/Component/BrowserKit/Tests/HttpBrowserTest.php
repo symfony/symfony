@@ -79,7 +79,7 @@ class HttpBrowserTest extends AbstractBrowserTest
     public function testUrlsAreNotUriTemplates()
     {
         $requests = [];
-        $client = new MockHttpClient(function (string $method, string $url) use (&$requests) {
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requests) {
             $requests[] = $url;
 
             return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://example.org/{secret}']]) : new MockResponse();

@@ -267,15 +267,15 @@ class HeaderUtilsTest extends TestCase
      */
     public function testSplitIsNotAmbiguousAboutWhitespaceBeforeSeparators()
     {
-        $this->assertSame([["a"], ["b"]], HeaderUtils::split("a".str_repeat(" ", 25).",b", ",="));
-        $this->assertSame([[["a"]], [["b"]]], HeaderUtils::split("a".str_repeat(" ", 25).",b", ",;="));
-        $this->assertSame([["x", "1"], ["y", "2"]], HeaderUtils::split("x=1".str_repeat(" ", 25).";y=2", ";="));
+        $this->assertSame([['a'], ['b']], HeaderUtils::split('a'.str_repeat(' ', 25).',b', ',='));
+        $this->assertSame([[['a']], [['b']]], HeaderUtils::split('a'.str_repeat(' ', 25).',b', ',;='));
+        $this->assertSame([['x', '1'], ['y', '2']], HeaderUtils::split('x=1'.str_repeat(' ', 25).';y=2', ';='));
 
-        $header = str_repeat("a".str_repeat(" ", 25).",", 200);
-        $this->assertCount(200, HeaderUtils::split($header, ",="));
+        $header = str_repeat('a'.str_repeat(' ', 25).',', 200);
+        $this->assertCount(200, HeaderUtils::split($header, ',='));
 
         // whitespace inside a value is still part of it
-        $this->assertSame([["a b  c"]], HeaderUtils::split("a b  c", ",="));
+        $this->assertSame([['a b  c']], HeaderUtils::split('a b  c', ',='));
     }
 
     public function testParseQueryDoesNotWarnAboutKeysNestedBeyondMaxInputNestingLevel()

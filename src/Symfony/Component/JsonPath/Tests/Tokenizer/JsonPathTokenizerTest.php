@@ -224,6 +224,34 @@ class JsonPathTokenizerTest extends TestCase
                 '$[?"a\\"==01==" == @.a]',
                 [[TokenType::Bracket, '?"a\\"==01==" == @.a']],
             ],
+            'capitalized member name True' => [
+                '$[?@.True == 1]',
+                [[TokenType::Bracket, '?@.True == 1']],
+            ],
+            'capitalized member name False' => [
+                '$[?@.False]',
+                [[TokenType::Bracket, '?@.False']],
+            ],
+            'capitalized member name Null' => [
+                '$[?@.Null]',
+                [[TokenType::Bracket, '?@.Null']],
+            ],
+            'capitalized root member name True' => [
+                '$[?$.True == 1]',
+                [[TokenType::Bracket, '?$.True == 1']],
+            ],
+            'capitalized descendant member name True' => [
+                '$[?@..True]',
+                [[TokenType::Bracket, '?@..True']],
+            ],
+            'non-ASCII member name ending with True' => [
+                '$[?@.éTrue]',
+                [[TokenType::Bracket, '?@.éTrue']],
+            ],
+            'non-ASCII member name ending with Null' => [
+                '$[?$.ñNull == 1]',
+                [[TokenType::Bracket, '?$.ñNull == 1']],
+            ],
         ];
     }
 
@@ -241,6 +269,8 @@ class JsonPathTokenizerTest extends TestCase
         yield 'invalid number' => ['$[?@.a == "==1==" || @.b == 01]', 'Invalid number format "01" in filter expression.'];
         yield 'non-singular query' => ['$[?"@.a" == @.*]', 'Non-singular query is not comparable.'];
         yield 'bare literals' => ['$[?@.a == "&&" || 1 && 2]', 'Bare literals in logical expression - literals must be compared.'];
+        yield 'capitalized literal True' => ['$[?@.a == True]', 'Incorrectly capitalized literal in filter expression.'];
+        yield 'capitalized literal before dot' => ['$[?True.a == 1]', 'Incorrectly capitalized literal in filter expression.'];
     }
 
     #[DataProvider('complexPathProvider')]

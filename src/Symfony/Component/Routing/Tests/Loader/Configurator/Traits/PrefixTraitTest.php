@@ -50,4 +50,35 @@ class PrefixTraitTest extends TestCase
         $this->assertNotNull($aliasFr, 'Localized alias for FR should exist');
         $this->assertEquals('app_route.fr', $aliasFr->getId());
     }
+
+    public function testAddLocalizedPrefixKeepsAliasDeprecations()
+    {
+        $collection = new RouteCollection();
+        $collection->add('app_route', new Route('/path'));
+        $collection->addAlias('app_alias', 'app_route')
+            ->setDeprecated('foo/bar', '1.2', 'The "%alias_id%" alias is deprecated.');
+        $collection->addAlias('other_alias', 'app_route');
+
+        $trait = new class {
+            use PrefixTrait;
+
+            public function add(RouteCollection $c, array $p)
+            {
+                $this->addPrefix($c, $p, false);
+            }
+        };
+
+        $trait->add($collection, ['en' => '/en', 'fr' => '/fr']);
+
+        foreach (['en', 'fr'] as $locale) {
+            $alias = $collection->getAlias('app_alias.'.$locale);
+            $this->assertTrue($alias->isDeprecated());
+            $this->assertSame([
+                'package' => 'foo/bar',
+                'version' => '1.2',
+                'message' => \sprintf('The "app_alias.%s" alias is deprecated.', $locale),
+            ], $alias->getDeprecation('app_alias.'.$locale));
+            $this->assertFalse($collection->getAlias('other_alias.'.$locale)->isDeprecated());
+        }
+    }
 }

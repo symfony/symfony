@@ -52,6 +52,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
      */
     private ?\WeakMap $objectMap = null;
 
+    private readonly ObjectMapperMetadataFactoryInterface $metadataFactory;
     private readonly ClassMetadataFactoryInterface $classMetadataFactory;
     private readonly PropertyNameCollectionFactoryInterface $propertyNameCollectionFactory;
     private readonly PropertyMetadataFactoryInterface $propertyMetadataFactory;
@@ -79,7 +80,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
     private array $propertyMetadata = [];
 
     public function __construct(
-        private readonly ObjectMapperMetadataFactoryInterface $metadataFactory = new PropertyTypeMappingMetadataFactory(new EnumMappingMetadataFactory(new ReflectionObjectMapperMetadataFactory())),
+        ?ObjectMapperMetadataFactoryInterface $metadataFactory = null,
         private readonly ?PropertyAccessorInterface $propertyAccessor = null,
         private readonly ?ContainerInterface $transformCallableLocator = null,
         private readonly ?ContainerInterface $conditionCallableLocator = null,
@@ -88,6 +89,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         ?PropertyNameCollectionFactoryInterface $propertyNameCollectionFactory = null,
         ?PropertyMetadataFactoryInterface $propertyMetadataFactory = null,
     ) {
+        $this->metadataFactory = $metadataFactory ??= new PropertyTypeMappingMetadataFactory(new EnumMappingMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $propertyAccessor));
         $this->classMetadataFactory = $classMetadataFactory ?? new ReflectionClassMetadataFactory($metadataFactory);
         $this->propertyNameCollectionFactory = $propertyNameCollectionFactory ?? new ReflectionPropertyNameCollectionFactory();
         $this->propertyMetadataFactory = $propertyMetadataFactory ?? new ReflectionPropertyMetadataFactory($metadataFactory, $this->classMetadataFactory, $propertyAccessor);

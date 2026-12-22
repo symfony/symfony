@@ -72,7 +72,7 @@ final class ExpoTransport extends AbstractTransport
             'headers' => [
                 'Authorization' => $this->token ? \sprintf('Bearer %s', $this->token) : null,
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

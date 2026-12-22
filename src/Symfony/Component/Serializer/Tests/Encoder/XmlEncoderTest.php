@@ -1302,6 +1302,17 @@ class XmlEncoderTest extends TestCase
         $this->assertSame('<?xml version="1.0"?>'."\n".'<response><!-- - foo-bar > --></response>'."\n", $this->encoder->encode(['#comment' => ' - foo-bar > '], 'xml'));
     }
 
+    public function testEncodeSeveralDecodedComments()
+    {
+        $encoder = new XmlEncoder([XmlEncoder::DECODER_IGNORED_NODE_TYPES => []]);
+        $xml = '<?xml version="1.0"?>'."\n".'<response><!-- foo --><!-- bar --><name>Benjamin</name></response>'."\n";
+
+        $data = $encoder->decode($xml, 'xml');
+
+        $this->assertSame(['#comment' => [' foo ', ' bar '], 'name' => 'Benjamin'], $data);
+        $this->assertSame($xml, $encoder->encode($data, 'xml'));
+    }
+
     #[DataProvider('provideCommentsThatAreNotWellFormed')]
     public function testEncodeCommentThatIsNotWellFormed(string $comment)
     {

@@ -44,6 +44,7 @@ class DotenvTest extends TestCase
             ['FOO="foo', "Missing quote to end the value in \".env\" at line 1.\n...FOO=\"foo...\n          ^ line 1 offset 8"],
             ['FOO=\'foo', "Missing quote to end the value in \".env\" at line 1.\n...FOO='foo...\n          ^ line 1 offset 8"],
             ["FOO=\"foo\nBAR=\"bar\"", "Missing quote to end the value in \".env\" at line 2.\n...FOO=\"foo\\nBAR=\"bar\"...\n                     ^ line 2 offset 18"],
+            ["FOO=\"a\\\\\\\"b\nBAR=\"c\"", "Missing quote to end the value in \".env\" at line 2.\n...FOO=\"a\\\\\\\"b\\nBAR=\"c\"...\n                      ^ line 2 offset 19"],
             ['FOO=\'foo'."\n", "Missing quote to end the value in \".env\" at line 1.\n...FOO='foo\\n...\n            ^ line 1 offset 9"],
             ["FOO='foo\nbar'\nBAR=baz qux", "A value containing spaces must be surrounded by quotes in \".env\" at line 3.\n...foo\\nbar'\\nBAR=baz qux...\n                        ^ line 3 offset 25"],
             ["FOO=\"foo\nbar\"\nBAR=baz qux", "A value containing spaces must be surrounded by quotes in \".env\" at line 3.\n...foo\\nbar\"\\nBAR=baz qux...\n                        ^ line 3 offset 25"],
@@ -95,6 +96,9 @@ class DotenvTest extends TestCase
             ['FOO=foo\\\\bar', ['FOO' => 'foo\\bar']],
             ["FOO='foo\\\\bar'", ['FOO' => 'foo\\\\bar']],
             ['FOO="foo\\\\bar"', ['FOO' => 'foo\\bar']],
+            ['FOO="foo\\\\nbar"', ['FOO' => 'foo\\nbar']],
+            ['FOO="foo\\\\rbar"', ['FOO' => 'foo\\rbar']],
+            ['FOO="foo\\\\\\nbar"', ['FOO' => "foo\\\nbar"]],
 
             // escaped backslash in front of variable
             ["BAR=bar\nFOO=foo\\\\\$BAR", ['BAR' => 'bar', 'FOO' => 'foo\\bar']],
@@ -125,6 +129,8 @@ class DotenvTest extends TestCase
             ["FOO='bar'\n", ['FOO' => 'bar']],
             ["FOO='bar\"foo'\n", ['FOO' => 'bar"foo']],
             ["FOO=\"bar\\\"foo\"\n", ['FOO' => 'bar"foo']],
+            ['FOO="foo\\\\\\"bar"', ['FOO' => 'foo\\"bar']],
+            ['FOO="foo\\\\\\\\"', ['FOO' => 'foo\\\\']],
             ['FOO="bar\nfoo"', ['FOO' => "bar\nfoo"]],
             ['FOO="bar\rfoo"', ['FOO' => "bar\rfoo"]],
             ['FOO=\'bar\nfoo\'', ['FOO' => 'bar\nfoo']],
@@ -291,6 +297,91 @@ class DotenvTest extends TestCase
             unlink($path1);
             unlink($path2);
             rmdir($tmpdir);
+        }
+    }
+
+    public function testReferencingAlreadyLoadedVarDoesNotReExpandOrExecuteCommands()
+    {
+        $vars = ['OTHER', 'FOO', 'BS', 'CMD', 'BAR', 'BAR_BS', 'BAR_CMD', 'TEST_ENV_KEY', 'LEAKED_FILE', 'SYMFONY_DOTENV_VARS'];
+        foreach ($vars as $var) {
+            unset($_ENV[$var], $_SERVER[$var]);
+            putenv($var);
+        }
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path1 = tempnam($tmpdir, 'sf-');
+        $path2 = tempnam($tmpdir, 'sf-');
+        $path3 = tempnam($tmpdir, 'sf-');
+        $leakedPath = $path3.'.secretleaked';
+
+        file_put_contents($path1, "OTHER=leaked\nFOO='secret\$OTHER'\nBS='a\\\\b'\nCMD='\$(echo PWNED)'\n");
+        file_put_contents($path2, "BAR=\${FOO}\nBAR_BS=\${BS}\nBAR_CMD=\${CMD}\n");
+        file_put_contents($path3, "TEST_ENV_KEY=\${FOO}\n");
+        file_put_contents($leakedPath, "LEAKED_FILE=1\n");
+
+        try {
+            (new Dotenv())->load($path1);
+            (new Dotenv())->load($path2);
+
+            $this->assertSame('secret$OTHER', $_ENV['BAR']);
+            $this->assertSame('a\\\\b', $_ENV['BAR_BS']);
+            $this->assertSame('$(echo PWNED)', $_ENV['BAR_CMD']);
+
+            $parsed = (new Dotenv())->parse('BAR_BS=${BS}');
+            $this->assertSame('a\\\\b', $parsed['BAR_BS']);
+
+            (new Dotenv())->loadEnv($path3, 'TEST_ENV_KEY');
+            $this->assertSame('secret$OTHER', $_ENV['TEST_ENV_KEY']);
+            $this->assertArrayNotHasKey('LEAKED_FILE', $_ENV);
+        } finally {
+            foreach ($vars as $var) {
+                unset($_ENV[$var], $_SERVER[$var]);
+                putenv($var);
+            }
+            unlink($path1);
+            unlink($path2);
+            unlink($path3);
+            unlink($leakedPath);
+            rmdir($tmpdir);
+        }
+    }
+
+    public function testLoadEnvKeepsBackslashesOfReferencedVarsInTheEnvKey()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('File names cannot contain backslashes on Windows.');
+        }
+
+        $vars = ['FOO', 'BAR', 'TEST_APP_ENV', 'PICKED', 'SYMFONY_DOTENV_VARS'];
+        foreach ($vars as $var) {
+            unset($_ENV[$var], $_SERVER[$var]);
+            putenv($var);
+        }
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path1 = tempnam($tmpdir, 'sf-');
+        $path2 = tempnam($tmpdir, 'sf-');
+        $envPath = $path2.'.a\\\\bc\\\\d';
+
+        file_put_contents($path1, "FOO='a\\\\b'\n");
+        file_put_contents($path2, "BAR='c\\\\d'\nTEST_APP_ENV=\${FOO}\${BAR}\n");
+        file_put_contents($envPath, "PICKED=1\n");
+
+        try {
+            (new Dotenv())->load($path1);
+            (new Dotenv())->loadEnv($path2, 'TEST_APP_ENV');
+
+            $this->assertSame('a\\\\bc\\\\d', $_ENV['TEST_APP_ENV']);
+            $this->assertSame('1', $_ENV['PICKED'] ?? null);
+        } finally {
+            foreach ($vars as $var) {
+                unset($_ENV[$var], $_SERVER[$var]);
+                putenv($var);
+            }
+            unlink($path1);
+            unlink($path2);
+            unlink($envPath);
+            @rmdir($tmpdir);
         }
     }
 

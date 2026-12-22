@@ -114,7 +114,8 @@ final class PgpTestingProcess
     private function storeKeys(#[\SensitiveParameter] array $filePaths, string $gnupgHome): void
     {
         foreach ($filePaths as $filePath => $passphrase) {
-            $command = [];
+            // See PgpProcess::storeKey()
+            $command = ['--batch'];
             if (null !== $passphrase) {
                 $command[] = '--pinentry-mode';
                 $command[] = 'loopback';

@@ -13,7 +13,9 @@ namespace Symfony\Component\Lock\Tests\Store;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\ConnectionLost;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
@@ -613,6 +615,46 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         yield 'PostgreSQL' => [PostgreSQLPlatform::class, 'CEIL(CAST(EXTRACT(epoch FROM statement_timestamp()) AS DOUBLE PRECISION)'];
         yield 'Oracle' => [OraclePlatform::class, "CEIL((TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp)"];
         yield 'SQL Server' => [SQLServerPlatform::class, "CEILING(CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0"];
+    }
+
+    public function testSaveSucceedsWhenThePruneFailsOutsideATransaction()
+    {
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $conn = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config);
+        $store = new DoctrineDbalStore($conn, [], 1.0);
+        $store->createTable();
+        $conn->executeStatement("INSERT INTO lock_keys VALUES ('expired', 'token', 0)");
+        $conn->executeStatement("CREATE TRIGGER fail_prune BEFORE DELETE ON lock_keys BEGIN SELECT RAISE(ABORT, 'Prune failed'); END");
+        $key = new Key(__METHOD__);
+
+        $store->save($key);
+
+        $this->assertTrue($store->exists($key));
+    }
+
+    public function testSaveThrowsWhenThePruneLosesTheConnectionInsideATransaction()
+    {
+        $failure = $this->createStub(Driver\Exception::class);
+
+        $driverConnection = $this->createStub(Driver\Connection::class);
+        $driverConnection->method('exec')->willThrowException($failure);
+
+        $exceptionConverter = $this->createStub(Driver\API\ExceptionConverter::class);
+        $exceptionConverter->method('convert')->willReturn(new ConnectionLost($failure, null));
+
+        $driver = $this->createStub(Driver::class);
+        $driver->method('connect')->willReturn($driverConnection);
+        $driver->method('getDatabasePlatform')->willReturn($this->createStub(AbstractMySQLPlatform::class));
+        $driver->method('getExceptionConverter')->willReturn($exceptionConverter);
+
+        $conn = new Connection([], $driver);
+        $conn->beginTransaction();
+        $store = new DoctrineDbalStore($conn, [], 1.0);
+
+        $this->expectException(ConnectionLost::class);
+
+        $store->save(new Key(__METHOD__));
     }
 
     public function testPostgreSqlClockIsTheTimeOfTheStatement()

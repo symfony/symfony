@@ -38,7 +38,13 @@ class StaticVersionStrategy implements VersionStrategyInterface
 
     public function applyVersion(string $path): string
     {
-        $versionized = \sprintf($this->format, ltrim($path, '/'), $this->getVersion($path));
+        $fragment = '';
+        if (false !== $pos = strpos($path, '#')) {
+            $fragment = substr($path, $pos);
+            $path = substr($path, 0, $pos);
+        }
+
+        $versionized = \sprintf($this->format, ltrim($path, '/'), $this->getVersion($path)).$fragment;
 
         if ($path && '/' === $path[0]) {
             return '/'.$versionized;

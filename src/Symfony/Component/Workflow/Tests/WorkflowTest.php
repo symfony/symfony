@@ -1058,6 +1058,54 @@ class WorkflowTest extends TestCase
         ], $subject->getMarking());
     }
 
+    public function testBuildTransitionBlockerListChecksAllSameNamedTransitions()
+    {
+        $blocked = new Transition('publish', 'review', 'live');
+        $allowed = new Transition('publish', 'approved', 'live');
+        $markingBlocked = new Transition('publish', 'draft', 'live');
+        $definition = new Definition(['review', 'approved', 'draft', 'live'], [$blocked, $allowed, $markingBlocked]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener('workflow.guard', static function (GuardEvent $event) use ($blocked): void {
+            if ($event->getTransition() === $blocked) {
+                $event->setBlocked(true, 'Review required.');
+            }
+        });
+
+        $workflow = new Workflow($definition, new MethodMarkingStore(), $dispatcher);
+        $subject = new Subject(['review' => 1, 'approved' => 1]);
+
+        $this->assertTrue($workflow->can($subject, 'publish'));
+        $this->assertTrue($workflow->buildTransitionBlockerList($subject, 'publish')->isEmpty());
+
+        $subject->setMarking(['review' => 1]);
+        $blockers = iterator_to_array($workflow->buildTransitionBlockerList($subject, 'publish'));
+        $this->assertCount(1, $blockers);
+        $this->assertSame('Review required.', $blockers[0]->getMessage());
+
+        $firstBlocked = new Transition('go', 'a', 'x');
+        $secondBlocked = new Transition('go', 'b', 'y');
+        $definition2 = new Definition(['a', 'b', 'x', 'y'], [$firstBlocked, $secondBlocked]);
+
+        $dispatcher2 = new EventDispatcher();
+        $dispatcher2->addListener('workflow.guard', static function (GuardEvent $event) use ($firstBlocked): void {
+            $event->setBlocked(true, $event->getTransition() === $firstBlocked ? 'Blocked A.' : 'Blocked B.');
+        });
+
+        $workflow2 = new Workflow($definition2, new MethodMarkingStore(), $dispatcher2);
+        $subject2 = new Subject(['a' => 1, 'b' => 1]);
+        $list = iterator_to_array($workflow2->buildTransitionBlockerList($subject2, 'go'));
+        $this->assertSame('Blocked B.', $list[0]->getMessage());
+
+        try {
+            $workflow2->apply($subject2, 'go');
+            $this->fail('Expected NotEnabledTransitionException.');
+        } catch (NotEnabledTransitionException $e) {
+            $applyList = iterator_to_array($e->getTransitionBlockerList());
+            $this->assertSame($list[0]->getMessage(), $applyList[0]->getMessage());
+        }
+    }
+
     private function assertPlaces(array $expected, Marking $marking)
     {
         $places = $marking->getPlaces();

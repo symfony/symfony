@@ -150,6 +150,7 @@ final class PhpAstExtractorTest extends TestCase
                 'switch-default' => 'prefixswitch-default',
                 'variable-reused-first' => 'prefixvariable-reused-first',
                 'variable-reused-second' => 'prefixvariable-reused-second',
+                'ternary-with-empty-else' => 'prefixternary-with-empty-else',
             ],
             'not_messages' => [
                 'translatable other-domain-test-no-params-short-array' => 'prefixtranslatable other-domain-test-no-params-short-array',

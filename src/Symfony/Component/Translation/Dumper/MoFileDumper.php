@@ -25,6 +25,8 @@ class MoFileDumper extends FileDumper
     {
         $sources = $targets = $sourceOffsets = $targetOffsets = '';
         $messages = $messages->all($domain);
+        // gettext looks messages up with a binary search
+        ksort($messages, \SORT_STRING);
         $size = \count($messages);
         $sourcesSize = 0;
         foreach ($messages as $source => $target) {

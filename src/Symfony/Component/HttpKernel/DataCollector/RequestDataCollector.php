@@ -281,7 +281,7 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
 
     public function isJsonRequest(): bool
     {
-        return 1 === preg_match('{^application/(?:\w+\++)*json$}i', $this->data['request_headers']['content-type']);
+        return 1 === preg_match('{^application/(?:[\w.-]++\+)*json\s*+(?:;|$)}i', $this->data['request_headers']['content-type'] ?? '');
     }
 
     public function getPrettyJson(): ?string

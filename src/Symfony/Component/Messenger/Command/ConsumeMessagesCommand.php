@@ -460,7 +460,7 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
         $max = ltrim($memoryLimit, '+');
         if (str_starts_with($max, '0x')) {
             $max = \intval($max, 16);
-        } elseif (str_starts_with($max, '0')) {
+        } elseif (preg_match('/^0\d/', $max)) {
             $max = \intval($max, 8);
         } else {
             $max = (float) $max;

@@ -167,11 +167,21 @@ abstract class AbstractUnicodeString extends AbstractString
 
         // the first word starts lowercased unless an uppercase letter follows (XMLHttpRequest, iPhone), the other ones start uppercased
         if (!preg_match('/^.\p{Lu}/u', $parts[0])) {
-            $parts[0] = preg_replace_callback('/^./u', static fn ($m) => 'İ' === $m[0] ? 'i̇' : mb_strtolower($m[0], 'UTF-8'), $parts[0]);
+            if (($parts[0][0] ?? '') < "\x80") {
+                $parts[0] = lcfirst($parts[0]);
+            } else {
+                $first = mb_substr($parts[0], 0, 1, 'UTF-8');
+                $parts[0] = ('İ' === $first ? 'i̇' : mb_strtolower($first, 'UTF-8')).substr($parts[0], \strlen($first));
+            }
         }
 
         for ($i = 1, $count = \count($parts); $i < $count; ++$i) {
-            $parts[$i] = preg_replace_callback('/^./u', static fn ($m) => mb_convert_case($m[0], \MB_CASE_TITLE, 'UTF-8'), $parts[$i]);
+            if ($parts[$i][0] < "\x80") {
+                $parts[$i] = ucfirst($parts[$i]);
+            } else {
+                $first = mb_substr($parts[$i], 0, 1, 'UTF-8');
+                $parts[$i] = mb_convert_case($first, \MB_CASE_TITLE, 'UTF-8').substr($parts[$i], \strlen($first));
+            }
         }
 
         $str->string = implode('', $parts);

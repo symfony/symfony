@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:54Z
+
+I removed the 1 MiB threshold, so every entry now skips the copy. The extra `fwrite()` costs nothing next to `fopen()`, `touch()` and `rename()`. Saving 1 KiB took 392 us before and 407 us after, that's noise on my machine.

@@ -40,7 +40,9 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
             throw new RuntimeException(\sprintf('Unable to send message with the "%s" transport: ', static::class).$e->getMessage(), 0, $e);
         }
 
-        return $this->doSendApi($message, $email, $message->getEnvelope());
+        $envelope = $message->getEnvelope();
+
+        return $this->doSendApi($message, $this->removeCopiesNotInEnvelope($email, $envelope), $envelope);
     }
 
     /**
@@ -54,5 +56,33 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
         $ccAndBccAddresses = array_diff(array_map($getAddress, $ccAndBcc), array_map($getAddress, $email->getTo()));
 
         return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
+    }
+
+    /**
+     * An API sends the Cc and Bcc recipients of the email as they are, but a message goes only to the recipients of its envelope, for example when EnvelopeListener replaces them.
+     */
+    private function removeCopiesNotInEnvelope(Email $email, Envelope $envelope): Email
+    {
+        $recipients = array_flip(array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients()));
+        $isInEnvelope = static fn (Address $address) => isset($recipients[$address->getAddress()]);
+
+        $cc = array_filter($email->getCc(), $isInEnvelope);
+        $bcc = array_filter($email->getBcc(), $isInEnvelope);
+
+        if (\count($cc) === \count($email->getCc()) && \count($bcc) === \count($email->getBcc())) {
+            return $email;
+        }
+
+        $email = clone $email;
+        $email->getHeaders()->remove('Cc');
+        $email->getHeaders()->remove('Bcc');
+        if ($cc) {
+            $email->cc(...array_values($cc));
+        }
+        if ($bcc) {
+            $email->bcc(...array_values($bcc));
+        }
+
+        return $email;
     }
 }

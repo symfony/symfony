@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T10:15:57Z
+
+Could we trim the answer only? With `['dev' => 'Development', 'prod' => ' dev ']`, typing `dev` selects `prod` if we trim the labels too.
+
+---------------------------------------------------------------------------
+
+by thunderer at 2026-12-22T10:51:29Z
+
+@nicolas-grekas done.

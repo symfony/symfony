@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:55Z
+
+I pushed one fix: `:scope` becomes a bare `[1]` predicate, and that counts positions too. So `div p:scope` matched fewer nodes on the descendant axis. It now keeps the child step, same as `position()` and `last()`.

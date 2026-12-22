@@ -8,6 +8,7 @@ CHANGELOG
  * Add `--query` option to `router:match`
  * Make `UrlMatcher` add the context query string to the request it builds for route conditions
  * Add the `#[RedirectFrom]` attribute to add a route that redirects to the route defined next to it
+ * Add a `deprecation` option to route definitions, `RouteTrait::deprecation()` and `RouteDeprecation` to configure it in fluent PHP and in `#[Route]`, exposed as the `_deprecation` route default
 
 8.2
 ---

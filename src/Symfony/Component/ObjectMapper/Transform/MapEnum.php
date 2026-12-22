@@ -35,8 +35,13 @@ final class MapEnum implements TransformCallableInterface
             return null;
         }
 
-        if ($value instanceof \BackedEnum) {
-            return $value->value;
+        // the value can differ from the declared type of the source, for example when it is read through a getter
+        if ('int' === $this->targetType || 'string' === $this->targetType) {
+            return $value instanceof \BackedEnum ? $value->value : $value;
+        }
+
+        if ($value instanceof $this->targetType) {
+            return $value;
         }
 
         try {

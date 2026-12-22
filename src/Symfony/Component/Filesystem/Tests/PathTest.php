@@ -165,6 +165,15 @@ class PathTest extends TestCase
         yield ['~/./../css/style.css', '/home/css/style.css'];
         yield ['~/.././css/style.css', '/home/css/style.css'];
         yield ['~/../../css/style.css', '/css/style.css'];
+        yield ['~', '/home/webmozart'];
+
+        // names that start with "~"
+        yield ['~$report.docx', '~$report.docx'];
+        yield ['~webmozart/../style.css', 'style.css'];
+
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            yield ['~\\css\\style.css', '/home/webmozart/css/style.css'];
+        }
     }
 
     #[DataProvider('provideCanonicalizationTests')]

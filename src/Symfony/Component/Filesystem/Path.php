@@ -74,12 +74,12 @@ final class Path
             return self::$buffer[$path];
         }
 
-        // Replace "~" with user's home directory.
-        if ('~' === $path[0]) {
+        $path = self::normalize($path);
+
+        // Replace "~" with user's home directory, but not in names that only start with it, like "~$report.docx".
+        if ('~' === $path || str_starts_with($path, '~/')) {
             $path = self::getHomeDirectory().substr($path, 1);
         }
-
-        $path = self::normalize($path);
 
         [$root, $pathWithoutRoot] = self::split($path);
 

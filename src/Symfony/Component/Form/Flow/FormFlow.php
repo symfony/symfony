@@ -57,7 +57,7 @@ class FormFlow extends Form implements FormFlowInterface
 
         $this->setClickedFlowButton($submittedData, $this);
 
-        parent::submit($submittedData, $clearMissing);
+        parent::submit($submittedData, $clearMissing && !$this->clickedFlowButton?->isResetAction());
 
         if (!$this->clickedFlowButton || !$this->isSubmitted() || !$this->isValid()) {
             return $this;

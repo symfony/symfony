@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:30:41Z
+
+I replaced `NOT IN` with `NOT EXISTS` in the new statement. PostgreSQL can't turn `NOT IN (SELECT ...)` into an anti-join, so it would read the whole items table on every invalidation. The same rows are deleted, and your tests pass as they are.

@@ -64,6 +64,17 @@ class DotenvVaultTest extends TestCase
         $this->assertArrayNotHasKey('foo', $vault->list());
     }
 
+    public function testSealTellsWhetherTheSecretWasAddedOrUpdated()
+    {
+        $vault = new DotenvVault($this->envFile);
+
+        $vault->seal('foo', 'old');
+        $this->assertStringStartsWith('Secret "foo" added in "', $vault->getLastMessage());
+
+        $vault->seal('foo', 'new');
+        $this->assertStringStartsWith('Secret "foo" updated in "', $vault->getLastMessage());
+    }
+
     public function testSealOverwritesValueContainingBackReference()
     {
         $vault = new DotenvVault($this->envFile);

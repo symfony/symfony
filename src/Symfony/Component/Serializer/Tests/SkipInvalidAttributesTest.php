@@ -143,6 +143,16 @@ class SkipInvalidAttributesTest extends TestCase
         $this->assertSame('foo', $dummy->query);
     }
 
+    public function testAListWithAnInvalidElementIsSkippedWhenCollectingErrors()
+    {
+        $dummy = $this->createSerializer()->denormalize(['ids' => [1, 'nope'], 'names' => ['foo']], SkipInvalidListDummy::class, null, self::SKIP + [
+            DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+        ]);
+
+        $this->assertSame([], $dummy->ids);
+        $this->assertSame(['foo'], $dummy->names);
+    }
+
     public function testRemainingErrorsAreStillCollected()
     {
         try {
@@ -211,6 +221,19 @@ class SkipInvalidBasket
      */
     public function __construct(
         public array $lines = [],
+    ) {
+    }
+}
+
+class SkipInvalidListDummy
+{
+    /**
+     * @param list<int>    $ids
+     * @param list<string> $names
+     */
+    public function __construct(
+        public array $ids = [],
+        public array $names = [],
     ) {
     }
 }

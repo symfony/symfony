@@ -263,6 +263,40 @@ class ContentSecurityPolicyHandlerTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideCspHeadersWithStrictDynamic')]
+    public function testStrictDynamicDisablesUnsafeInlineForScripts(string $csp, string $expectedCsp)
+    {
+        $cspHandler = new ContentSecurityPolicyHandler($this->mockNonceGenerator('abc'));
+        $response = self::createResponse(['Content-Security-Policy' => $csp]);
+
+        $cspHandler->updateResponseHeaders(self::createRequest(), $response);
+
+        $this->assertSame($expectedCsp, $response->headers->get('Content-Security-Policy'));
+    }
+
+    public static function provideCspHeadersWithStrictDynamic(): iterable
+    {
+        yield 'script-src' => [
+            "script-src 'strict-dynamic' 'unsafe-inline' https:; style-src 'unsafe-inline'",
+            "script-src 'strict-dynamic' 'unsafe-inline' https: 'nonce-abc'; style-src 'unsafe-inline'",
+        ];
+
+        yield 'script-src-elem' => [
+            "script-src 'unsafe-inline'; script-src-elem 'strict-dynamic' 'unsafe-inline'; style-src 'unsafe-inline'",
+            "script-src 'unsafe-inline'; script-src-elem 'strict-dynamic' 'unsafe-inline' 'nonce-abc'; style-src 'unsafe-inline'",
+        ];
+
+        yield 'default-src' => [
+            "default-src 'strict-dynamic' 'unsafe-inline'",
+            "default-src 'strict-dynamic' 'unsafe-inline'; script-src 'strict-dynamic' 'unsafe-inline' 'nonce-abc'",
+        ];
+
+        yield 'keyword in upper case' => [
+            "script-src 'STRICT-DYNAMIC' 'unsafe-inline'; style-src 'unsafe-inline'",
+            "script-src 'STRICT-DYNAMIC' 'unsafe-inline' 'nonce-abc'; style-src 'unsafe-inline'",
+        ];
+    }
+
     private static function createRequest(array $headers = [])
     {
         $request = new Request();

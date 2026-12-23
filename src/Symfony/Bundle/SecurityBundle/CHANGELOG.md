@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate route placeholders like `{_locale}` in the `path` and `host` of `access_control` rules and in the `pattern` and `host` of firewalls
+
 8.2
 ---
 

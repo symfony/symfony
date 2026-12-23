@@ -269,6 +269,34 @@ class PdoStoreTest extends AbstractStoreTestCase
         yield 'SQL Server' => ['sqlsrv', "CEILING(CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0"];
     }
 
+    public function testSaveSucceedsWhenTheTableIsCreatedConcurrently()
+    {
+        $store = new class('sqlite::memory:') extends PdoStore {
+            public function createTable(): void
+            {
+                parent::createTable();
+                parent::createTable();
+            }
+        };
+        $key = new Key(__METHOD__);
+
+        $store->save($key);
+
+        $this->assertTrue($store->exists($key));
+    }
+
+    public function testSaveThrowsTheCreationErrorWhenTheTableCannotBeCreated()
+    {
+        $pdo = new \PDO('sqlite::memory:');
+        $pdo->exec('PRAGMA query_only = 1');
+        $store = new PdoStore($pdo);
+
+        $this->expectException(\PDOException::class);
+        $this->expectExceptionMessage('readonly database');
+
+        $store->save(new Key(__METHOD__));
+    }
+
     public function testSaveSucceedsWhenThePruneFailsOutsideATransaction()
     {
         $pdo = new \PDO('sqlite::memory:');

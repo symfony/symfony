@@ -105,7 +105,7 @@ class PdoStore implements PersistingStoreInterface
             $stmt = $conn->prepare($sql);
         } catch (\PDOException $e) {
             if ($this->isTableMissing($e) && (!$conn->inTransaction() || \in_array($this->getDriver(), ['sqlite', 'sqlsrv'], true))) {
-                $this->createTable();
+                $this->createMissingTable();
             }
             $stmt = $conn->prepare($sql);
         }
@@ -117,7 +117,7 @@ class PdoStore implements PersistingStoreInterface
             $stmt->execute();
         } catch (\PDOException $e) {
             if ($this->isTableMissing($e) && (!$conn->inTransaction() || \in_array($this->getDriver(), ['sqlite', 'sqlsrv'], true))) {
-                $this->createTable();
+                $this->createMissingTable();
 
                 try {
                     $stmt->execute();
@@ -154,7 +154,7 @@ class PdoStore implements PersistingStoreInterface
                 throw $e;
             }
             // PostgreSQL supports DDL inside a transaction, so we can always create the table.
-            $this->createTable();
+            $this->createMissingTable();
             $stmt = $this->executeInSavepoint($sql, $id, $token);
         }
 
@@ -296,6 +296,24 @@ class PdoStore implements PersistingStoreInterface
             'sqlsrv' => "CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0",
             default => (new \DateTimeImmutable())->format('U.u'),
         };
+    }
+
+    private function createMissingTable(): void
+    {
+        try {
+            $this->createTable();
+        } catch (\PDOException $e) {
+            $conn = $this->getConnection();
+            if ($conn->inTransaction()) {
+                throw $e;
+            }
+
+            try {
+                $conn->query("SELECT 1 FROM $this->table WHERE 1 = 0");
+            } catch (\PDOException) {
+                throw $e;
+            }
+        }
     }
 
     private function isTableMissing(\PDOException $exception): bool

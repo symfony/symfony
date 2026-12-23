@@ -129,7 +129,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             ]);
         } catch (TableNotFoundException) {
             if (!$this->conn->isTransactionActive() || $this->platformSupportsTableCreationInTransaction()) {
-                $this->createTable();
+                $this->createMissingTable();
             }
 
             try {
@@ -177,7 +177,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             $rows = $this->executeInSavepoint($sql, $params, $types);
         } catch (TableNotFoundException) {
             // PostgreSQL supports DDL inside a transaction, so we can always create the table.
-            $this->createTable();
+            $this->createMissingTable();
             $rows = $this->executeInSavepoint($sql, $params, $types);
         }
 
@@ -366,6 +366,23 @@ class DoctrineDbalStore implements PersistingStoreInterface
             $platform instanceof SQLServerPlatform => "CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0",
             default => (new \DateTimeImmutable())->format('U.u'),
         };
+    }
+
+    private function createMissingTable(): void
+    {
+        try {
+            $this->createTable();
+        } catch (DBALException $e) {
+            if ($this->conn->isTransactionActive()) {
+                throw $e;
+            }
+
+            try {
+                $this->conn->executeQuery("SELECT 1 FROM $this->table WHERE 1 = 0")->free();
+            } catch (DBALException) {
+                throw $e;
+            }
+        }
     }
 
     /**

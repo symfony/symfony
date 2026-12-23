@@ -131,6 +131,17 @@ final class EnglishInflector implements InflectorInterface
         // news (news)
         ['swen', 4, true, true, 'news'],
 
+        // nurseries (nursery)
+        ['seiresrun', 9, true, true, 'nursery'],
+
+        // miseries (misery), but not bmiSeries (bmiSeries)
+        ['seiresim', 8, false, false, 'misery'],
+
+        // brasseries (brasserie), patisseries (patisserie), rotisseries (rotisserie)
+        ['seiressarb', 10, true, true, 'brasserie'],
+        ['seiressitap', 11, true, true, 'patisserie'],
+        ['seiressitor', 11, true, true, 'rotisserie'],
+
         // series (series)
         ['seires', 6, true, true, 'series'],
 
@@ -139,6 +150,9 @@ final class EnglishInflector implements InflectorInterface
         ['seil', 4, false, false, 'lie'],
         ['seip', 4, false, false, 'pie'],
         ['seit', 4, false, false, 'tie'],
+
+        // colloquies (colloquy), soliloquies (soliloquy)
+        ['seiuq', 5, true, true, 'quy'],
 
         // babies (baby), hoodies (hoodie)
         ['sei', 3, false, true, ['y', 'ie']],
@@ -427,6 +441,9 @@ final class EnglishInflector implements InflectorInterface
 
         // indexes (index), matrixes (matrix), appendices (appendix)
         ['x', 1, true, false, ['ces', 'xes']],
+
+        // colloquies (colloquy), soliloquies (soliloquy)
+        ['yuq', 3, true, true, 'quies'],
 
         // babies (baby)
         ['y', 1, false, true, 'ies'],

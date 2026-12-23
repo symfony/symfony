@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T13:24:52Z
+
+I limited the invalidation to widgets that have children. A leaf is already invalidated when its content changes, so the cache of a leaf is still valid when we add the leaf back.

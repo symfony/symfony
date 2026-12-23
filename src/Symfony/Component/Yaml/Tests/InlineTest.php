@@ -12,6 +12,7 @@
 namespace Symfony\Component\Yaml\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Inline;
@@ -201,6 +202,22 @@ class InlineTest extends TestCase
         $this->expectException(ParseException::class);
         $this->expectExceptionMessage('Found unknown escape character "\V".');
         Inline::parse('"Foo\Var"');
+    }
+
+    #[TestWith(['"\ud800"', '\ud800'])]
+    #[TestWith(['"\udfff"', '\udfff'])]
+    #[TestWith(['"\ude00\ud83d"', '\ude00'])]
+    #[TestWith(['"\ud83d\u0041"', '\ud83d'])]
+    #[TestWith(['"\ud83d\\\\ude00"', '\ud83d'])]
+    #[TestWith(['"\U0000D800"', '\U0000D800'])]
+    #[TestWith(['"\U00110000"', '\U00110000'])]
+    #[TestWith(['"\U00200041"', '\U00200041'])]
+    #[TestWith(['"\UFFFFFFFF"', '\UFFFFFFFF'])]
+    public function testParseScalarWithInvalidUnicodeEscapeShouldThrowException(string $value, string $escape)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage(\sprintf('Found invalid Unicode escape "%s".', $escape));
+        Inline::parse($value);
     }
 
     public function testParseScalarWithNonEscapedBlackslashAtTheEndShouldThrowException()

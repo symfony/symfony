@@ -16,6 +16,7 @@ use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 
 /**
  * Uses several Transports using a round robin algorithm.
@@ -80,7 +81,7 @@ class RoundRobinTransport implements TransportInterface
         for (; $transport; $transport = $this->getNextTransport($message)) {
             try {
                 return $transport->send($message);
-            } catch (TransportExceptionInterface) {
+            } catch (TransportExceptionInterface|HttpClientExceptionInterface) {
                 $this->deadTransports[$transport] = microtime(true);
             }
         }

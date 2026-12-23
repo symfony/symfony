@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T15:14:56Z
+
+I changed `setText()` in `TextWidget` and `MarkdownWidget`. It doesn't invalidate the widget anymore when the text is the same.
+Without this check, a widget that calls `setText()` on a child in `render()` would now be rendered on every tick, about 200 times per second.
+Your test with a sibling now calls `invalidate()`, so that it still covers `syncWidget()`.

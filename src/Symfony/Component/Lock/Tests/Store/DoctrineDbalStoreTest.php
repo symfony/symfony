@@ -17,6 +17,7 @@ use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\ConnectionLost;
+use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\ReadOnlyException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
@@ -580,6 +581,50 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $this->expectException(ConnectionLost::class);
 
         $store->save(new Key(__METHOD__));
+    }
+
+    public function testSaveConflictsWhenTheUpdateDeadlocksOutsideATransaction()
+    {
+        $deadlock = new DeadlockException($this->createStub(Driver\Exception::class), null);
+        $store = new DoctrineDbalStore($this->createDeadlockedConnection($deadlock, false));
+
+        try {
+            $store->save(new Key(__METHOD__));
+            $this->fail('The save should have failed.');
+        } catch (LockConflictedException $e) {
+            $this->assertSame($deadlock, $e->getPrevious());
+        }
+    }
+
+    public function testSaveThrowsWhenTheUpdateDeadlocksInsideATransaction()
+    {
+        $deadlock = new DeadlockException($this->createStub(Driver\Exception::class), null);
+        $store = new DoctrineDbalStore($this->createDeadlockedConnection($deadlock, true));
+
+        $this->expectExceptionObject($deadlock);
+
+        $store->save(new Key(__METHOD__));
+    }
+
+    public function testPutOffExpirationThrowsOnDeadlock()
+    {
+        $deadlock = new DeadlockException($this->createStub(Driver\Exception::class), null);
+        $store = new DoctrineDbalStore($this->createDeadlockedConnection($deadlock, false));
+
+        $this->expectExceptionObject($deadlock);
+
+        $store->putOffExpiration(new Key(__METHOD__), 300);
+    }
+
+    private function createDeadlockedConnection(DeadlockException $deadlock, bool $inTransaction): Connection
+    {
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn($this->createStub(AbstractMySQLPlatform::class));
+        $conn->method('isTransactionActive')->willReturn($inTransaction);
+        $conn->method('executeStatement')->willThrowException($deadlock);
+        $conn->method('executeQuery')->willThrowException($deadlock);
+
+        return $conn;
     }
 
     public function testPostgreSqlClockIsTheTimeOfTheStatement()

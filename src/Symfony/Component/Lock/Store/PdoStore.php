@@ -14,6 +14,7 @@ namespace Symfony\Component\Lock\Store;
 use Symfony\Component\Lock\Exception\InvalidArgumentException;
 use Symfony\Component\Lock\Exception\InvalidTtlException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Exception\LockExpiredException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 
@@ -101,6 +102,9 @@ class PdoStore implements PersistingStoreInterface
     {
         $sql = "INSERT INTO $this->table ($this->idCol, $this->tokenCol, $this->expirationCol) VALUES (:id, :token, {$this->getExpirationStatement($this->initialTtl)})";
         $conn = $this->getConnection();
+        // Read first, since a deadlock can end the transaction
+        $inTransaction = $conn->inTransaction();
+
         try {
             $stmt = $conn->prepare($sql);
         } catch (\PDOException $e) {
@@ -122,12 +126,29 @@ class PdoStore implements PersistingStoreInterface
                 try {
                     $stmt->execute();
                 } catch (\PDOException) {
-                    $this->putOffExpiration($key, $this->initialTtl);
+                    $this->saveExisting($key, $inTransaction);
                 }
             } else {
                 // the lock is already acquired. It could be us. Let's try to put off.
-                $this->putOffExpiration($key, $this->initialTtl);
+                $this->saveExisting($key, $inTransaction);
             }
+        }
+    }
+
+    /**
+     * Takes over the existing row after a failed INSERT.
+     */
+    private function saveExisting(Key $key, bool $inTransaction): void
+    {
+        try {
+            $this->putOffExpiration($key, $this->initialTtl);
+        } catch (\PDOException $e) {
+            // The deadlock comes from other processes competing for the key. If it rolled back a transaction of the caller, the caller has to know.
+            if ($inTransaction || '40001' !== ($e->errorInfo[0] ?? null)) {
+                throw $e;
+            }
+
+            throw new LockConflictedException('', 0, $e);
         }
     }
 
@@ -163,6 +184,11 @@ class PdoStore implements PersistingStoreInterface
         }
     }
 
+    /**
+     * @throws LockExpiredException
+     * @throws LockConflictedException
+     * @throws \PDOException
+     */
     public function putOffExpiration(Key $key, float $ttl): void
     {
         if ($ttl < 1) {

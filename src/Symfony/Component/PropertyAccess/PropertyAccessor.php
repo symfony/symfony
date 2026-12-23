@@ -380,7 +380,7 @@ class PropertyAccessor implements PropertyAccessorInterface
         $values = [];
 
         foreach ($zval[self::VALUE] as $value) {
-            if ($nextIndex < $lastIndex) {
+            if ($nextIndex < $lastIndex && (null !== $value || !$propertyPath->isNullSafe($nextIndex - 1))) {
                 $branch = $this->readPropertiesUntil([self::VALUE => $value], $propertyPath, $lastIndex, $ignoreInvalidIndices, true, $nextIndex);
                 $value = $branch[\count($branch) - 1][self::VALUE];
             }

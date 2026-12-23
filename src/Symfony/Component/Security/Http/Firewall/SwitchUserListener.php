@@ -158,6 +158,11 @@ class SwitchUserListener extends AbstractListener
                 $targetUrl = $this->urlGenerator && $this->targetRoute && self::EXIT_VALUE !== $username ? $this->urlGenerator->generate($this->targetRoute) : '/';
             }
 
+            // the URL generators already add the base URL, which HttpUtils adds to paths
+            if ('' !== ($baseUrl = $request->getBaseUrl()) && preg_match('#^'.preg_quote($baseUrl, '#').'(?:[/?\#]|$)#D', $targetUrl)) {
+                $targetUrl = $request->getSchemeAndHttpHost().$targetUrl;
+            }
+
             $event->setResponse($this->httpUtils->createRedirectResponse($request, $targetUrl));
 
             return;

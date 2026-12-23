@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Security\Http\Tests\Firewall;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -671,5 +672,28 @@ class SwitchUserListenerTest extends TestCase
 
         $this->assertSame('/dashboard', $this->event->getResponse()->getTargetUrl());
         $this->assertSame($originalToken, $this->tokenStorage->getToken());
+    }
+
+    #[TestWith(['/app/dashboard?page=2', 'http://localhost/app/dashboard?page=2'])]
+    #[TestWith(['/dashboard', 'http://localhost/app/dashboard'])]
+    #[TestWith(['/app//example.com', 'http://localhost/app//example.com'])]
+    #[TestWith([null, 'http://localhost/app/after-switch'])]
+    public function testSwitchUserViaPathDoesNotRepeatTheBaseUrl(?string $targetPath, string $expectedUrl)
+    {
+        $request = Request::create('/app/impersonate', 'GET', array_filter(['_switch_user' => 'kuba', '_target_path' => $targetPath]), [], [], ['SCRIPT_NAME' => '/app/index.php', 'SCRIPT_FILENAME' => 'index.php']);
+        $this->assertSame('/app', $request->getBaseUrl());
+        $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $this->tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('username', '', []), 'key', ['ROLE_FOO']));
+        $accessDecisionManager = $this->createStub(AccessDecisionManagerInterface::class);
+        $accessDecisionManager->method('decide')->willReturn(true);
+        $urlGenerator = $this->createStub(UrlGeneratorInterface::class);
+        $urlGenerator->method('generate')->willReturn('/app/after-switch');
+
+        $listener = new SwitchUserListener($this->tokenStorage, $this->userProvider, $this->userChecker, 'provider123', $accessDecisionManager, urlGenerator: $urlGenerator, targetRoute: 'whatever', httpUtils: new HttpUtils(), path: '/impersonate');
+        $this->assertTrue($listener->supports($request));
+        $listener->authenticate($event);
+
+        $this->assertSame($expectedUrl, $event->getResponse()->getTargetUrl());
     }
 }

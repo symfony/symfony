@@ -47,6 +47,24 @@ class StaticVersionStrategyTest extends TestCase
         yield ['sprite.svg#', null, 'sprite.svg?v1#'];
     }
 
+    #[DataProvider('getPathsWithQueryString')]
+    public function testApplyVersionKeepsTheQueryString(string $path, ?string $format, string $expected)
+    {
+        $this->assertSame($expected, (new StaticVersionStrategy('v1', $format))->applyVersion($path));
+    }
+
+    public static function getPathsWithQueryString(): iterable
+    {
+        yield ['app.js?debug=1', null, 'app.js?debug=1&v1'];
+        yield ['/img.php?id=5&w=10', '%s?version=%s', '/img.php?id=5&w=10&version=v1'];
+        yield ['app.js?debug=1', '%1$s?v=%2$s', 'app.js?debug=1&v=v1'];
+        yield ['sprite.svg?x=1#icon', null, 'sprite.svg?x=1&v1#icon'];
+        yield ['sprite.svg#icon?x', null, 'sprite.svg?v1#icon?x'];
+        yield ['app.js?debug=1', '%s&v=%s', 'app.js?debug=1&v=v1'];
+        yield ['app.js?debug=1', '%2$s/%1$s', 'v1/app.js?debug=1'];
+        yield ['app.js?debug=1', 'proxy?file=%s&v=%s', 'proxy?file=app.js?debug=1&v=v1'];
+    }
+
     public static function getConfigs()
     {
         return [

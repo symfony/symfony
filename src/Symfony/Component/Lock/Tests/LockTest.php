@@ -13,6 +13,7 @@ namespace Symfony\Component\Lock\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
@@ -337,6 +338,54 @@ class LockTest extends TestCase
         $this->assertFalse($lock->acquireRead());
 
         unset($lock);
+    }
+
+    #[TestWith(['acquire', 'acquireRead'])]
+    #[TestWith(['acquireRead', 'acquire'])]
+    #[Group('time-sensitive')]
+    public function testFailedAcquireKeepsTheLifetimeOfTheLockThatIsHeld(string $first, string $second)
+    {
+        $store = new class implements SharedLockStoreInterface {
+            public bool $conflict = false;
+
+            public function save(Key $key): void
+            {
+                $key->reduceLifetime(300);
+
+                if ($this->conflict) {
+                    throw new LockConflictedException();
+                }
+            }
+
+            public function saveRead(Key $key): void
+            {
+                $this->save($key);
+            }
+
+            public function delete(Key $key): void
+            {
+            }
+
+            public function exists(Key $key): bool
+            {
+                return !$key->isExpired();
+            }
+
+            public function putOffExpiration(Key $key, float $ttl): void
+            {
+                $key->reduceLifetime($ttl);
+            }
+        };
+        $lock = new Lock(new Key(__METHOD__), $store, 10, false);
+
+        $this->assertTrue($lock->$first());
+        sleep(4);
+        $store->conflict = true;
+        $this->assertFalse($lock->$second());
+
+        $this->assertEqualsWithDelta(6, $lock->getRemainingLifetime(), 0.1);
+        sleep(7);
+        $this->assertTrue($lock->isExpired());
     }
 
     public function testReleaseThrowsExceptionWhenDeletionFail()

@@ -506,6 +506,7 @@ abstract class AbstractBootstrap4HorizontalLayoutTestCase extends AbstractBootst
         $this->assertMatchesXpath($html,
             '/div
     [@class="form-group row"]
+    [.//input[@aria-describedby="name_help"]]
     [
         ./div[@class="col-sm-2" or @class="col-sm-10"]
         /following-sibling::div[@class="col-sm-2" or @class="col-sm-10"]
@@ -525,6 +526,7 @@ abstract class AbstractBootstrap4HorizontalLayoutTestCase extends AbstractBootst
         $this->assertMatchesXpath($html,
             '/div
     [@class="form-group row"]
+    [.//input[@aria-describedby="name_help"]]
     [
         ./div[@class="col-sm-2" or @class="col-sm-10"]
         /following-sibling::div[@class="col-sm-2" or @class="col-sm-10"]

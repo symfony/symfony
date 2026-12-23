@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T15:14:57Z
+
+I changed the PagerDuty example. The Events API is on `events.pagerduty.com`, or `events.eu.pagerduty.com` for EU accounts, and not on the subdomain of the customer.

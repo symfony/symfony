@@ -1,0 +1,655 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+    <file source-language="en" target-language="bn" datatype="plaintext" original="file.ext">
+        <body>
+            <trans-unit id="1">
+                <source>This value should be false.</source>
+                <target>এই মানটি মিথ্যা হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="2">
+                <source>This value should be true.</source>
+                <target>এই মানটি সত্য হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="3">
+                <source>This value should be of type {{ type }}.</source>
+                <target>এই মানটি {{ type }} ধরনের হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="4">
+                <source>This value should be blank.</source>
+                <target>এই মানটি ফাঁকা হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="5">
+                <source>The value you selected is not a valid choice.</source>
+                <target>আপনার নির্বাচিত মানটি বৈধ পছন্দ নয়।</target>
+            </trans-unit>
+            <trans-unit id="6">
+                <source>You must select at least {{ limit }} choice.|You must select at least {{ limit }} choices.</source>
+                <target>আপনাকে অন্তত {{ limit }}টি পছন্দ নির্বাচন করতে হবে।|আপনাকে অন্তত {{ limit }}টি পছন্দ নির্বাচন করতে হবে।</target>
+            </trans-unit>
+            <trans-unit id="7">
+                <source>You must select at most {{ limit }} choice.|You must select at most {{ limit }} choices.</source>
+                <target>আপনি সর্বোচ্চ {{ limit }}টি পছন্দ নির্বাচন করতে পারবেন।|আপনি সর্বোচ্চ {{ limit }}টি পছন্দ নির্বাচন করতে পারবেন।</target>
+            </trans-unit>
+            <trans-unit id="8">
+                <source>One or more of the given values is invalid.</source>
+                <target>দেওয়া মানগুলোর এক বা একাধিক অবৈধ।</target>
+            </trans-unit>
+            <trans-unit id="9">
+                <source>This field was not expected.</source>
+                <target>এই ক্ষেত্রটি প্রত্যাশিত ছিল না।</target>
+            </trans-unit>
+            <trans-unit id="10">
+                <source>This field is missing.</source>
+                <target>এই ক্ষেত্রটি নেই।</target>
+            </trans-unit>
+            <trans-unit id="11">
+                <source>This value is not a valid date.</source>
+                <target>এই মানটি বৈধ তারিখ নয়।</target>
+            </trans-unit>
+            <trans-unit id="12">
+                <source>This value is not a valid datetime.</source>
+                <target>এই মানটি বৈধ তারিখ-সময় নয়।</target>
+            </trans-unit>
+            <trans-unit id="13">
+                <source>This value is not a valid email address.</source>
+                <target>এই মানটি বৈধ ই-মেইল ঠিকানা নয়।</target>
+            </trans-unit>
+            <trans-unit id="14">
+                <source>The file could not be found.</source>
+                <target>ফাইলটি পাওয়া যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="15">
+                <source>The file is not readable.</source>
+                <target>ফাইলটি পড়া যাচ্ছে না।</target>
+            </trans-unit>
+            <trans-unit id="16">
+                <source>The file is too large ({{ size }} {{ suffix }}). Allowed maximum size is {{ limit }} {{ suffix }}.</source>
+                <target>ফাইলটি অনেক বড় ({{ size }} {{ suffix }})। অনুমোদিত সর্বোচ্চ আকার {{ limit }} {{ suffix }}।</target>
+            </trans-unit>
+            <trans-unit id="17">
+                <source>The mime type of the file is invalid ({{ type }}). Allowed mime types are {{ types }}.</source>
+                <target>ফাইলের mime ধরন অবৈধ ({{ type }})। অনুমোদিত mime ধরন হলো {{ types }}।</target>
+            </trans-unit>
+            <trans-unit id="18">
+                <source>This value should be {{ limit }} or less.</source>
+                <target>এই মানটি {{ limit }} বা তার কম হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="19">
+                <source>This value is too long. It should have {{ limit }} character or less.|This value is too long. It should have {{ limit }} characters or less.</source>
+                <target>এই মানটি অনেক লম্বা। এতে {{ limit }} অক্ষর বা তার কম থাকা উচিত।|এই মানটি অনেক লম্বা। এতে {{ limit }} অক্ষর বা তার কম থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="20">
+                <source>This value should be {{ limit }} or more.</source>
+                <target>এই মানটি {{ limit }} বা তার বেশি হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="21">
+                <source>This value is too short. It should have {{ limit }} character or more.|This value is too short. It should have {{ limit }} characters or more.</source>
+                <target>এই মানটি অনেক ছোট। এতে {{ limit }} অক্ষর বা তার বেশি থাকা উচিত।|এই মানটি অনেক ছোট। এতে {{ limit }} অক্ষর বা তার বেশি থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>This value should not be blank.</source>
+                <target>এই মানটি ফাঁকা হওয়া উচিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>This value should not be null.</source>
+                <target>এই মানটি null হওয়া উচিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>This value should be null.</source>
+                <target>এই মানটি null হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>This value is not valid.</source>
+                <target>এই মানটি বৈধ নয়।</target>
+            </trans-unit>
+            <trans-unit id="26">
+                <source>This value is not a valid time.</source>
+                <target>এই মানটি বৈধ সময় নয়।</target>
+            </trans-unit>
+            <trans-unit id="27">
+                <source>This value is not a valid URL.</source>
+                <target>এই মানটি বৈধ URL নয়।</target>
+            </trans-unit>
+            <trans-unit id="31">
+                <source>The two values should be equal.</source>
+                <target>দুটি মান সমান হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="32">
+                <source>The file is too large. Allowed maximum size is {{ limit }} {{ suffix }}.</source>
+                <target>ফাইলটি অনেক বড়। অনুমোদিত সর্বোচ্চ আকার {{ limit }} {{ suffix }}।</target>
+            </trans-unit>
+            <trans-unit id="33">
+                <source>The file is too large.</source>
+                <target>ফাইলটি অনেক বড়।</target>
+            </trans-unit>
+            <trans-unit id="34">
+                <source>The file could not be uploaded.</source>
+                <target>ফাইলটি আপলোড করা যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="35">
+                <source>This value should be a valid number.</source>
+                <target>এই মানটি একটি বৈধ সংখ্যা হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="36">
+                <source>This file is not a valid image.</source>
+                <target>এই ফাইলটি বৈধ ছবি নয়।</target>
+            </trans-unit>
+            <trans-unit id="37">
+                <source>This is not a valid IP address.</source>
+                <target>এটি বৈধ IP ঠিকানা নয়।</target>
+            </trans-unit>
+            <trans-unit id="38">
+                <source>This value is not a valid language.</source>
+                <target>এই মানটি বৈধ ভাষা নয়।</target>
+            </trans-unit>
+            <trans-unit id="39">
+                <source>This value is not a valid locale.</source>
+                <target>এই মানটি বৈধ লোকেল নয়।</target>
+            </trans-unit>
+            <trans-unit id="40">
+                <source>This value is not a valid country.</source>
+                <target>এই মানটি বৈধ দেশ নয়।</target>
+            </trans-unit>
+            <trans-unit id="41">
+                <source>This value is already used.</source>
+                <target>এই মানটি ইতিমধ্যে ব্যবহৃত হচ্ছে।</target>
+            </trans-unit>
+            <trans-unit id="42">
+                <source>The size of the image could not be detected.</source>
+                <target>ছবির আকার শনাক্ত করা যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="43">
+                <source>The image width is too big ({{ width }}px). Allowed maximum width is {{ max_width }}px.</source>
+                <target>ছবির প্রস্থ অনেক বেশি ({{ width }}px)। অনুমোদিত সর্বোচ্চ প্রস্থ {{ max_width }}px।</target>
+            </trans-unit>
+            <trans-unit id="44">
+                <source>The image width is too small ({{ width }}px). Minimum width expected is {{ min_width }}px.</source>
+                <target>ছবির প্রস্থ অনেক কম ({{ width }}px)। প্রত্যাশিত ন্যূনতম প্রস্থ {{ min_width }}px।</target>
+            </trans-unit>
+            <trans-unit id="45">
+                <source>The image height is too big ({{ height }}px). Allowed maximum height is {{ max_height }}px.</source>
+                <target>ছবির উচ্চতা অনেক বেশি ({{ height }}px)। অনুমোদিত সর্বোচ্চ উচ্চতা {{ max_height }}px।</target>
+            </trans-unit>
+            <trans-unit id="46">
+                <source>The image height is too small ({{ height }}px). Minimum height expected is {{ min_height }}px.</source>
+                <target>ছবির উচ্চতা অনেক কম ({{ height }}px)। প্রত্যাশিত ন্যূনতম উচ্চতা {{ min_height }}px।</target>
+            </trans-unit>
+            <trans-unit id="47">
+                <source>This value should be the user's current password.</source>
+                <target>এই মানটি ব্যবহারকারীর বর্তমান পাসওয়ার্ড হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="48">
+                <source>This value should have exactly {{ limit }} character.|This value should have exactly {{ limit }} characters.</source>
+                <target>এই মানে ঠিক {{ limit }}টি অক্ষর থাকা উচিত।|এই মানে ঠিক {{ limit }}টি অক্ষর থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="49">
+                <source>The file was only partially uploaded.</source>
+                <target>ফাইলটি আংশিকভাবে আপলোড হয়েছে।</target>
+            </trans-unit>
+            <trans-unit id="50">
+                <source>No file was uploaded.</source>
+                <target>কোনো ফাইল আপলোড হয়নি।</target>
+            </trans-unit>
+            <trans-unit id="51">
+                <source>No temporary folder was configured in php.ini.</source>
+                <target>php.ini-তে কোনো অস্থায়ী ফোল্ডার কনফিগার করা হয়নি।</target>
+            </trans-unit>
+            <trans-unit id="52">
+                <source>Cannot write temporary file to disk.</source>
+                <target>অস্থায়ী ফাইল ডিস্কে লেখা যাচ্ছে না।</target>
+            </trans-unit>
+            <trans-unit id="53">
+                <source>A PHP extension caused the upload to fail.</source>
+                <target>একটি PHP এক্সটেনশনের কারণে আপলোড ব্যর্থ হয়েছে।</target>
+            </trans-unit>
+            <trans-unit id="54">
+                <source>This collection should contain {{ limit }} element or more.|This collection should contain {{ limit }} elements or more.</source>
+                <target>এই সংগ্রহে {{ limit }}টি বা তার বেশি উপাদান থাকা উচিত।|এই সংগ্রহে {{ limit }}টি বা তার বেশি উপাদান থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="55">
+                <source>This collection should contain {{ limit }} element or less.|This collection should contain {{ limit }} elements or less.</source>
+                <target>এই সংগ্রহে {{ limit }}টি বা তার কম উপাদান থাকা উচিত।|এই সংগ্রহে {{ limit }}টি বা তার কম উপাদান থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="56">
+                <source>This collection should contain exactly {{ limit }} element.|This collection should contain exactly {{ limit }} elements.</source>
+                <target>এই সংগ্রহে ঠিক {{ limit }}টি উপাদান থাকা উচিত।|এই সংগ্রহে ঠিক {{ limit }}টি উপাদান থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="57">
+                <source>Invalid card number.</source>
+                <target>অবৈধ কার্ড নম্বর।</target>
+            </trans-unit>
+            <trans-unit id="58">
+                <source>Unsupported card type or invalid card number.</source>
+                <target>অসমর্থিত কার্ডের ধরন বা অবৈধ কার্ড নম্বর।</target>
+            </trans-unit>
+            <trans-unit id="59">
+                <source>This is not a valid International Bank Account Number (IBAN).</source>
+                <target>এটি বৈধ আন্তর্জাতিক ব্যাংক অ্যাকাউন্ট নম্বর (IBAN) নয়।</target>
+            </trans-unit>
+            <trans-unit id="60">
+                <source>This value is not a valid ISBN-10.</source>
+                <target>এই মানটি বৈধ ISBN-10 নয়।</target>
+            </trans-unit>
+            <trans-unit id="61">
+                <source>This value is not a valid ISBN-13.</source>
+                <target>এই মানটি বৈধ ISBN-13 নয়।</target>
+            </trans-unit>
+            <trans-unit id="62">
+                <source>This value is neither a valid ISBN-10 nor a valid ISBN-13.</source>
+                <target>এই মানটি বৈধ ISBN-10-ও নয়, বৈধ ISBN-13-ও নয়।</target>
+            </trans-unit>
+            <trans-unit id="63">
+                <source>This value is not a valid ISSN.</source>
+                <target>এই মানটি বৈধ ISSN নয়।</target>
+            </trans-unit>
+            <trans-unit id="64">
+                <source>This value is not a valid currency.</source>
+                <target>এই মানটি বৈধ মুদ্রা নয়।</target>
+            </trans-unit>
+            <trans-unit id="65">
+                <source>This value should be equal to {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value }}-এর সমান হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="66">
+                <source>This value should be greater than {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value }}-এর চেয়ে বড় হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="67">
+                <source>This value should be greater than or equal to {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value }} বা তার চেয়ে বড় হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="68">
+                <source>This value should be identical to {{ compared_value_type }} {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value_type }} {{ compared_value }}-এর সঙ্গে হুবহু এক হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="69">
+                <source>This value should be less than {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value }}-এর চেয়ে ছোট হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="70">
+                <source>This value should be less than or equal to {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value }} বা তার চেয়ে ছোট হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="71">
+                <source>This value should not be equal to {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value }}-এর সমান হওয়া উচিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="72">
+                <source>This value should not be identical to {{ compared_value_type }} {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value_type }} {{ compared_value }}-এর সঙ্গে হুবহু এক হওয়া উচিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="73">
+                <source>The image ratio is too big ({{ ratio }}). Allowed maximum ratio is {{ max_ratio }}.</source>
+                <target>ছবির অনুপাত অনেক বেশি ({{ ratio }})। অনুমোদিত সর্বোচ্চ অনুপাত {{ max_ratio }}।</target>
+            </trans-unit>
+            <trans-unit id="74">
+                <source>The image ratio is too small ({{ ratio }}). Minimum ratio expected is {{ min_ratio }}.</source>
+                <target>ছবির অনুপাত অনেক কম ({{ ratio }})। প্রত্যাশিত ন্যূনতম অনুপাত {{ min_ratio }}।</target>
+            </trans-unit>
+            <trans-unit id="75">
+                <source>The image is square ({{ width }}x{{ height }}px). Square images are not allowed.</source>
+                <target>ছবিটি বর্গাকার ({{ width }}x{{ height }}px)। বর্গাকার ছবি অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="76">
+                <source>The image is landscape oriented ({{ width }}x{{ height }}px). Landscape oriented images are not allowed.</source>
+                <target>ছবিটি অনুভূমিক ({{ width }}x{{ height }}px)। অনুভূমিক ছবি অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="77">
+                <source>The image is portrait oriented ({{ width }}x{{ height }}px). Portrait oriented images are not allowed.</source>
+                <target>ছবিটি উল্লম্ব ({{ width }}x{{ height }}px)। উল্লম্ব ছবি অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="78">
+                <source>An empty file is not allowed.</source>
+                <target>ফাঁকা ফাইল অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="79">
+                <source>The host could not be resolved.</source>
+                <target>হোস্টটি খুঁজে পাওয়া যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="80">
+                <source>This value does not match the expected {{ charset }} charset.</source>
+                <target>এই মানটি প্রত্যাশিত {{ charset }} ক্যারেক্টারসেটের সঙ্গে মিলছে না।</target>
+            </trans-unit>
+            <trans-unit id="81">
+                <source>This is not a valid Business Identifier Code (BIC).</source>
+                <target>এটি বৈধ Business Identifier Code (BIC) নয়।</target>
+            </trans-unit>
+            <trans-unit id="82">
+                <source>Error</source>
+                <target>ত্রুটি</target>
+            </trans-unit>
+            <trans-unit id="83">
+                <source>This is not a valid UUID.</source>
+                <target>এটি বৈধ UUID নয়।</target>
+            </trans-unit>
+            <trans-unit id="84">
+                <source>This value should be a multiple of {{ compared_value }}.</source>
+                <target>এই মানটি {{ compared_value }}-এর গুণিতক হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="85">
+                <source>This Business Identifier Code (BIC) is not associated with IBAN {{ iban }}.</source>
+                <target>এই Business Identifier Code (BIC) IBAN {{ iban }}-এর সঙ্গে যুক্ত নয়।</target>
+            </trans-unit>
+            <trans-unit id="86">
+                <source>This value should be valid JSON.</source>
+                <target>এই মানটি বৈধ JSON হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="87">
+                <source>This collection should contain only unique elements.</source>
+                <target>এই সংগ্রহে শুধু অনন্য উপাদান থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="88">
+                <source>This value should be positive.</source>
+                <target>এই মানটি ধনাত্মক হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="89">
+                <source>This value should be either positive or zero.</source>
+                <target>এই মানটি ধনাত্মক অথবা শূন্য হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="90">
+                <source>This value should be negative.</source>
+                <target>এই মানটি ঋণাত্মক হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="91">
+                <source>This value should be either negative or zero.</source>
+                <target>এই মানটি ঋণাত্মক অথবা শূন্য হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="92">
+                <source>This value is not a valid timezone.</source>
+                <target>এই মানটি বৈধ টাইমজোন নয়।</target>
+            </trans-unit>
+            <trans-unit id="93">
+                <source>This password has been leaked in a data breach, it must not be used. Please use another password.</source>
+                <target>এই পাসওয়ার্ডটি ডেটা লঙ্ঘনে ফাঁস হয়েছে, এটি ব্যবহার করা যাবে না। অনুগ্রহ করে অন্য পাসওয়ার্ড ব্যবহার করুন।</target>
+            </trans-unit>
+            <trans-unit id="94">
+                <source>This value should be between {{ min }} and {{ max }}.</source>
+                <target>এই মানটি {{ min }} থেকে {{ max }}-এর মধ্যে হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="95">
+                <source>This value is not a valid hostname.</source>
+                <target>এই মানটি বৈধ হোস্টনাম নয়।</target>
+            </trans-unit>
+            <trans-unit id="96">
+                <source>The number of elements in this collection should be a multiple of {{ compared_value }}.</source>
+                <target>এই সংগ্রহের উপাদানের সংখ্যা {{ compared_value }}-এর গুণিতক হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="97">
+                <source>This value should satisfy at least one of the following constraints:</source>
+                <target>এই মানটিকে নিচের শর্তগুলোর অন্তত একটি পূরণ করতে হবে:</target>
+            </trans-unit>
+            <trans-unit id="98">
+                <source>Each element of this collection should satisfy its own set of constraints.</source>
+                <target>এই সংগ্রহের প্রতিটি উপাদানকে তার নিজস্ব শর্তসমূহ পূরণ করতে হবে।</target>
+            </trans-unit>
+            <trans-unit id="99">
+                <source>This value is not a valid International Securities Identification Number (ISIN).</source>
+                <target>এই মানটি বৈধ International Securities Identification Number (ISIN) নয়।</target>
+            </trans-unit>
+            <trans-unit id="100">
+                <source>This value should be a valid expression.</source>
+                <target>এই মানটি একটি বৈধ এক্সপ্রেশন হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="101">
+                <source>This value is not a valid CSS color.</source>
+                <target>এই মানটি বৈধ CSS রঙ নয়।</target>
+            </trans-unit>
+            <trans-unit id="102">
+                <source>This value is not a valid CIDR notation.</source>
+                <target>এই মানটি বৈধ CIDR নোটেশন নয়।</target>
+            </trans-unit>
+            <trans-unit id="103">
+                <source>The value of the netmask should be between {{ min }} and {{ max }}.</source>
+                <target>নেটমাস্কের মান {{ min }} থেকে {{ max }}-এর মধ্যে হওয়া উচিত।</target>
+            </trans-unit>
+            <trans-unit id="104">
+                <source>The filename is too long. It should have {{ filename_max_length }} character or less.|The filename is too long. It should have {{ filename_max_length }} characters or less.</source>
+                <target>ফাইলের নাম অনেক লম্বা। এতে {{ filename_max_length }} অক্ষর বা তার কম থাকা উচিত।|ফাইলের নাম অনেক লম্বা। এতে {{ filename_max_length }} অক্ষর বা তার কম থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="105">
+                <source>The password strength is too low. Please use a stronger password.</source>
+                <target>পাসওয়ার্ডের শক্তি অনেক কম। অনুগ্রহ করে আরও শক্তিশালী পাসওয়ার্ড ব্যবহার করুন।</target>
+            </trans-unit>
+            <trans-unit id="106">
+                <source>This value contains characters that are not allowed by the current restriction-level.</source>
+                <target>এই মানে এমন অক্ষর আছে যা বর্তমান সীমাবদ্ধতার স্তরে অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="107">
+                <source>Using invisible characters is not allowed.</source>
+                <target>অদৃশ্য অক্ষর ব্যবহার অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="108">
+                <source>Mixing numbers from different scripts is not allowed.</source>
+                <target>বিভিন্ন লিপির সংখ্যা মেশানো অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="109">
+                <source>Using hidden overlay characters is not allowed.</source>
+                <target>লুকানো ওভারলে অক্ষর ব্যবহার অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="110">
+                <source>The extension of the file is invalid ({{ extension }}). Allowed extensions are {{ extensions }}.</source>
+                <target>ফাইলের এক্সটেনশন অবৈধ ({{ extension }})। অনুমোদিত এক্সটেনশন হলো {{ extensions }}।</target>
+            </trans-unit>
+            <trans-unit id="111">
+                <source>The detected character encoding is invalid ({{ detected }}). Allowed encodings are {{ encodings }}.</source>
+                <target>শনাক্ত করা ক্যারেক্টার এনকোডিং অবৈধ ({{ detected }})। অনুমোদিত এনকোডিং হলো {{ encodings }}।</target>
+            </trans-unit>
+            <trans-unit id="112">
+                <source>This value is not a valid MAC address.</source>
+                <target>এই মানটি বৈধ MAC ঠিকানা নয়।</target>
+            </trans-unit>
+            <trans-unit id="113">
+                <source>This URL is missing a top-level domain.</source>
+                <target>এই URL-এ টপ-লেভেল ডোমেইন নেই।</target>
+            </trans-unit>
+            <trans-unit id="114">
+                <source>This value is too short. It should contain at least one word.|This value is too short. It should contain at least {{ min }} words.</source>
+                <target>এই মানটি অনেক ছোট। এতে অন্তত একটি শব্দ থাকা উচিত।|এই মানটি অনেক ছোট। এতে অন্তত {{ min }}টি শব্দ থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="115">
+                <source>This value is too long. It should contain one word.|This value is too long. It should contain {{ max }} words or less.</source>
+                <target>এই মানটি অনেক লম্বা। এতে একটি শব্দ থাকা উচিত।|এই মানটি অনেক লম্বা। এতে {{ max }}টি বা তার কম শব্দ থাকা উচিত।</target>
+            </trans-unit>
+            <trans-unit id="116">
+                <source>This value does not represent a valid week in the ISO 8601 format.</source>
+                <target>এই মানটি ISO 8601 ফরম্যাটে বৈধ সপ্তাহ নয়।</target>
+            </trans-unit>
+            <trans-unit id="117">
+                <source>This value is not a valid week.</source>
+                <target>এই মানটি বৈধ সপ্তাহ নয়।</target>
+            </trans-unit>
+            <trans-unit id="118">
+                <source>This value should not be before week "{{ min }}".</source>
+                <target>এই মানটি "{{ min }}" সপ্তাহের আগে হওয়া উচিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="119">
+                <source>This value should not be after week "{{ max }}".</source>
+                <target>এই মানটি "{{ max }}" সপ্তাহের পরে হওয়া উচিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="121">
+                <source>This value is not a valid Twig template.</source>
+                <target>এই মানটি বৈধ Twig টেমপ্লেট নয়।</target>
+            </trans-unit>
+            <trans-unit id="122">
+                <source>This file is not a valid video.</source>
+                <target>এই ফাইলটি বৈধ ভিডিও নয়।</target>
+            </trans-unit>
+            <trans-unit id="123">
+                <source>The size of the video could not be detected.</source>
+                <target>ভিডিওর আকার শনাক্ত করা যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="124">
+                <source>The video width is too big ({{ width }}px). Allowed maximum width is {{ max_width }}px.</source>
+                <target>ভিডিওর প্রস্থ অনেক বেশি ({{ width }}px)। অনুমোদিত সর্বোচ্চ প্রস্থ {{ max_width }}px।</target>
+            </trans-unit>
+            <trans-unit id="125">
+                <source>The video width is too small ({{ width }}px). Minimum width expected is {{ min_width }}px.</source>
+                <target>ভিডিওর প্রস্থ অনেক কম ({{ width }}px)। প্রত্যাশিত ন্যূনতম প্রস্থ {{ min_width }}px।</target>
+            </trans-unit>
+            <trans-unit id="126">
+                <source>The video height is too big ({{ height }}px). Allowed maximum height is {{ max_height }}px.</source>
+                <target>ভিডিওর উচ্চতা অনেক বেশি ({{ height }}px)। অনুমোদিত সর্বোচ্চ উচ্চতা {{ max_height }}px।</target>
+            </trans-unit>
+            <trans-unit id="127">
+                <source>The video height is too small ({{ height }}px). Minimum height expected is {{ min_height }}px.</source>
+                <target>ভিডিওর উচ্চতা অনেক কম ({{ height }}px)। প্রত্যাশিত ন্যূনতম উচ্চতা {{ min_height }}px।</target>
+            </trans-unit>
+            <trans-unit id="128">
+                <source>The video has too few pixels ({{ pixels }} pixels). Minimum amount expected is {{ min_pixels }} pixels.</source>
+                <target>ভিডিওতে পিক্সেল অনেক কম ({{ pixels }} পিক্সেল)। প্রত্যাশিত ন্যূনতম পরিমাণ {{ min_pixels }} পিক্সেল।</target>
+            </trans-unit>
+            <trans-unit id="129">
+                <source>The video has too many pixels ({{ pixels }} pixels). Maximum amount expected is {{ max_pixels }} pixels.</source>
+                <target>ভিডিওতে পিক্সেল অনেক বেশি ({{ pixels }} পিক্সেল)। প্রত্যাশিত সর্বোচ্চ পরিমাণ {{ max_pixels }} পিক্সেল।</target>
+            </trans-unit>
+            <trans-unit id="130">
+                <source>The video ratio is too big ({{ ratio }}). Allowed maximum ratio is {{ max_ratio }}.</source>
+                <target>ভিডিওর অনুপাত অনেক বেশি ({{ ratio }})। অনুমোদিত সর্বোচ্চ অনুপাত {{ max_ratio }}।</target>
+            </trans-unit>
+            <trans-unit id="131">
+                <source>The video ratio is too small ({{ ratio }}). Minimum ratio expected is {{ min_ratio }}.</source>
+                <target>ভিডিওর অনুপাত অনেক কম ({{ ratio }})। প্রত্যাশিত ন্যূনতম অনুপাত {{ min_ratio }}।</target>
+            </trans-unit>
+            <trans-unit id="132">
+                <source>The video is square ({{ width }}x{{ height }}px). Square videos are not allowed.</source>
+                <target>ভিডিওটি বর্গাকার ({{ width }}x{{ height }}px)। বর্গাকার ভিডিও অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="133">
+                <source>The video is landscape oriented ({{ width }}x{{ height }}px). Landscape oriented videos are not allowed.</source>
+                <target>ভিডিওটি অনুভূমিক ({{ width }}x{{ height }}px)। অনুভূমিক ভিডিও অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="134">
+                <source>The video is portrait oriented ({{ width }}x{{ height }}px). Portrait oriented videos are not allowed.</source>
+                <target>ভিডিওটি উল্লম্ব ({{ width }}x{{ height }}px)। উল্লম্ব ভিডিও অনুমোদিত নয়।</target>
+            </trans-unit>
+            <trans-unit id="135">
+                <source>The video file is corrupted.</source>
+                <target>ভিডিও ফাইলটি নষ্ট।</target>
+            </trans-unit>
+            <trans-unit id="136">
+                <source>The video contains multiple streams. Only one stream is allowed.</source>
+                <target>ভিডিওতে একাধিক স্ট্রিম আছে। শুধু একটি স্ট্রিম অনুমোদিত।</target>
+            </trans-unit>
+            <trans-unit id="137">
+                <source>Unsupported video codec "{{ codec }}".</source>
+                <target>অসমর্থিত ভিডিও কোডেক "{{ codec }}"।</target>
+            </trans-unit>
+            <trans-unit id="138">
+                <source>Unsupported video container "{{ container }}".</source>
+                <target>অসমর্থিত ভিডিও কন্টেইনার "{{ container }}"।</target>
+            </trans-unit>
+            <trans-unit id="139">
+                <source>The image file is corrupted.</source>
+                <target>ছবির ফাইলটি নষ্ট।</target>
+            </trans-unit>
+            <trans-unit id="140">
+                <source>The image has too few pixels ({{ pixels }} pixels). Minimum amount expected is {{ min_pixels }} pixels.</source>
+                <target>ছবিতে পিক্সেল অনেক কম ({{ pixels }} পিক্সেল)। প্রত্যাশিত ন্যূনতম পরিমাণ {{ min_pixels }} পিক্সেল।</target>
+            </trans-unit>
+            <trans-unit id="141">
+                <source>The image has too many pixels ({{ pixels }} pixels). Maximum amount expected is {{ max_pixels }} pixels.</source>
+                <target>ছবিতে পিক্সেল অনেক বেশি ({{ pixels }} পিক্সেল)। প্রত্যাশিত সর্বোচ্চ পরিমাণ {{ max_pixels }} পিক্সেল।</target>
+            </trans-unit>
+            <trans-unit id="142">
+                <source>This filename does not match the expected charset.</source>
+                <target>এই ফাইলের নাম প্রত্যাশিত ক্যারেক্টারসেটের সঙ্গে মিলছে না।</target>
+            </trans-unit>
+            <trans-unit id="143">
+                <source>This value is not valid XML.</source>
+                <target>এই মানটি বৈধ XML নয়।</target>
+            </trans-unit>
+            <trans-unit id="144">
+                <source>This value does not conform to the expected XSD schema.</source>
+                <target>এই মানটি প্রত্যাশিত XSD স্কিমা মেনে চলে না।</target>
+            </trans-unit>
+            <trans-unit id="145">
+                <source>This XML payload is too large ({{ size }} bytes): it exceeds the limit of {{ limit }} bytes.</source>
+                <target>এই XML পেলোড অনেক বড় ({{ size }} বাইট): এটি {{ limit }} বাইটের সীমা ছাড়িয়ে গেছে।</target>
+            </trans-unit>
+            <trans-unit id="146">
+                <source>This value is not a valid cron expression.</source>
+                <target>এই মানটি বৈধ cron এক্সপ্রেশন নয়।</target>
+            </trans-unit>
+            <trans-unit id="147">
+                <source>The referenced entity does not exist.</source>
+                <target>উল্লেখিত এনটিটি নেই।</target>
+            </trans-unit>
+            <trans-unit id="148">
+                <source>This is not a valid ULID.</source>
+                <target>এটি বৈধ ULID নয়।</target>
+            </trans-unit>
+            <trans-unit id="149">
+                <source>This file is not a valid audio file.</source>
+                <target>এই ফাইলটি বৈধ অডিও ফাইল নয়।</target>
+            </trans-unit>
+            <trans-unit id="150">
+                <source>The audio is too short ({{ duration }} seconds). Minimum duration expected is {{ min_duration }} seconds.</source>
+                <target>অডিওটি অনেক ছোট ({{ duration }} সেকেন্ড)। প্রত্যাশিত ন্যূনতম দৈর্ঘ্য {{ min_duration }} সেকেন্ড।</target>
+            </trans-unit>
+            <trans-unit id="151">
+                <source>The audio is too long ({{ duration }} seconds). Allowed maximum duration is {{ max_duration }} seconds.</source>
+                <target>অডিওটি অনেক লম্বা ({{ duration }} সেকেন্ড)। অনুমোদিত সর্বোচ্চ দৈর্ঘ্য {{ max_duration }} সেকেন্ড।</target>
+            </trans-unit>
+            <trans-unit id="152">
+                <source>The duration of the audio could not be detected.</source>
+                <target>অডিওর দৈর্ঘ্য শনাক্ত করা যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="153">
+                <source>The audio bitrate is too low ({{ bitrate }} bps). Minimum bitrate expected is {{ min_bitrate }} bps.</source>
+                <target>অডিওর বিটরেট অনেক কম ({{ bitrate }} bps)। প্রত্যাশিত ন্যূনতম বিটরেট {{ min_bitrate }} bps।</target>
+            </trans-unit>
+            <trans-unit id="154">
+                <source>The audio bitrate is too high ({{ bitrate }} bps). Allowed maximum bitrate is {{ max_bitrate }} bps.</source>
+                <target>অডিওর বিটরেট অনেক বেশি ({{ bitrate }} bps)। অনুমোদিত সর্বোচ্চ বিটরেট {{ max_bitrate }} bps।</target>
+            </trans-unit>
+            <trans-unit id="155">
+                <source>The bitrate of the audio could not be detected.</source>
+                <target>অডিওর বিটরেট শনাক্ত করা যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="156">
+                <source>Unsupported audio sample rate ({{ sample_rate }} Hz).</source>
+                <target>অসমর্থিত অডিও স্যাম্পল রেট ({{ sample_rate }} Hz)।</target>
+            </trans-unit>
+            <trans-unit id="157">
+                <source>The sample rate of the audio could not be detected.</source>
+                <target>অডিওর স্যাম্পল রেট শনাক্ত করা যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="158">
+                <source>The audio has too few channels ({{ channels }}). Minimum amount expected is {{ min_channels }}.</source>
+                <target>অডিওতে চ্যানেল অনেক কম ({{ channels }})। প্রত্যাশিত ন্যূনতম পরিমাণ {{ min_channels }}।</target>
+            </trans-unit>
+            <trans-unit id="159">
+                <source>The audio has too many channels ({{ channels }}). Maximum amount expected is {{ max_channels }}.</source>
+                <target>অডিওতে চ্যানেল অনেক বেশি ({{ channels }})। প্রত্যাশিত সর্বোচ্চ পরিমাণ {{ max_channels }}।</target>
+            </trans-unit>
+            <trans-unit id="160">
+                <source>The number of audio channels could not be detected.</source>
+                <target>অডিও চ্যানেলের সংখ্যা শনাক্ত করা যায়নি।</target>
+            </trans-unit>
+            <trans-unit id="161">
+                <source>The audio file is corrupted.</source>
+                <target>অডিও ফাইলটি নষ্ট।</target>
+            </trans-unit>
+            <trans-unit id="162">
+                <source>The audio contains multiple streams. Only one stream is allowed.</source>
+                <target>অডিওতে একাধিক স্ট্রিম আছে। শুধু একটি স্ট্রিম অনুমোদিত।</target>
+            </trans-unit>
+            <trans-unit id="163">
+                <source>Unsupported audio codec "{{ codec }}".</source>
+                <target>অসমর্থিত অডিও কোডেক "{{ codec }}"।</target>
+            </trans-unit>
+            <trans-unit id="164">
+                <source>Unsupported audio container "{{ container }}".</source>
+                <target>অসমর্থিত অডিও কন্টেইনার "{{ container }}"।</target>
+            </trans-unit>
+            <trans-unit id="165">
+                <source>The file does not contain any audio stream.</source>
+                <target>ফাইলটিতে কোনো অডিও স্ট্রিম নেই।</target>
+            </trans-unit>
+            <trans-unit id="166">
+                <source>This value is not valid YAML.</source>
+                <target>এই মানটি বৈধ YAML নয়।</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

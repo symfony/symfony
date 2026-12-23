@@ -656,6 +656,11 @@ class HttpClientBundle extends AbstractBundle
                         ->info('A list of HTTP status code that triggers a retry.')
                     ->end()
                     ->integerNode('max_retries')->defaultValue(3)->min(0)->end()
+                    ->stringNode('rate_limiter')
+                        ->resolvesAtCompileTime()
+                        ->defaultNull()
+                        ->info('Rate limiter name to limit retries across requests, including retries against another base URI.')
+                    ->end()
                     ->integerNode('delay')->defaultValue(1000)->min(0)->info('Time in ms to delay (or the initial value when multiplier is used).')->end()
                     ->floatNode('multiplier')->defaultValue(2)->min(1)->info('If greater than 1, delay will grow exponentially for each retry: delay * (multiple ^ retries).')->end()
                     ->integerNode('max_delay')->defaultValue(0)->min(0)->info('Max time in ms that a retry should ever be delayed (0 = infinite).')->end()
@@ -689,19 +694,26 @@ class HttpClientBundle extends AbstractBundle
         }
     }
 
-    private function registerThrottlingClient(string $rateLimiter, string $name, ContainerBuilder $container): void
+    private function registerLimiter(string $rateLimiter, string $id, ContainerBuilder $container): Reference
     {
         if (!interface_exists(LimiterInterface::class)) {
             throw new LogicException('Rate limiter cannot be used within HttpClient as the RateLimiter component is not installed. Try running "composer require symfony/rate-limiter".');
         }
 
-        $container->register($name.'.throttling.limiter', LimiterInterface::class)
+        $container->register($id, LimiterInterface::class)
             ->setFactory([new Reference('limiter.'.$rateLimiter), 'create']);
+
+        return new Reference($id);
+    }
+
+    private function registerThrottlingClient(string $rateLimiter, string $name, ContainerBuilder $container): void
+    {
+        $limiter = $this->registerLimiter($rateLimiter, $name.'.throttling.limiter', $container);
 
         $container
             ->register($name.'.throttling', ThrottlingHttpClient::class)
             ->setDecoratedService($name, null, 5)
-            ->setArguments([new Reference('.inner'), new Reference($name.'.throttling.limiter')]);
+            ->setArguments([new Reference('.inner'), $limiter]);
     }
 
     private function registerRetryableClient(array $options, string $name, ContainerBuilder $container): void
@@ -738,6 +750,10 @@ class HttpClientBundle extends AbstractBundle
             ->setDecoratedService($name, null, $options['base_uris'] ? 12 : 25)
             ->setArguments([new Reference('.inner'), $retryStrategy, $options['max_retries'], new Reference('logger')])
             ->addTag('monolog.logger', ['channel' => 'http_client']);
+
+        if (null !== $options['rate_limiter']) {
+            $definition->addArgument($this->registerLimiter($options['rate_limiter'], $name.'.retryable.limiter', $container));
+        }
 
         if ($options['base_uris']) {
             $definition->addMethodCall('withOptions', [['base_uri' => $options['base_uris']]], true);

@@ -70,7 +70,7 @@ final class SecretsRemoveCommand extends Command
             $io->comment($vault->getLastMessage() ?? 'Secret was not found in the vault.');
         }
 
-        if ($this->vault === $vault && null !== $this->localVault->reveal($name)) {
+        if ($this->vault === $vault && null !== $this->localVault?->reveal($name)) {
             $io->comment('Note that this secret is overridden in the local vault.');
         }
 

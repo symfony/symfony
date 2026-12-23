@@ -361,16 +361,15 @@ final class ScreenWriter
         $this->liveRowOffset = $start - $firstLiveLine;
         array_splice($frame, $start, \count($live), $live);
         $this->splitContentLineCount = [] === $live ? $visible : $height;
+        // Rows below a frame shorter than the screen are not ours either, but nothing else repaints them.
+        // Erase from the second column: tmux moves the screen into scrollback when erasing from the top-left corner.
+        if ($stale && $height < $rows) {
+            $buffer .= $this->moveToRow(max(0, $height - 1))."\r \x1b[J";
+        }
         foreach ($frame as $row => $line) {
             if (($screen[$row] ?? null) !== $line) {
                 $buffer .= $this->moveToRow($row)."\r\x1b[2K".$this->prepareLine($line);
             }
-        }
-        // Rows below a frame shorter than the screen are not ours either, but nothing else repaints them
-        if ($stale && $height < $rows) {
-            $buffer .= $height > 0
-                ? $this->moveToRow($height - 1)."\x1b[B\r\x1b[J\x1b[A"
-                : $this->moveToRow(0)."\r\x1b[J";
         }
         if (0 === $this->splitContentLineCount) {
             $buffer .= $this->moveToRow(0)."\r";

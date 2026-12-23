@@ -1126,6 +1126,25 @@ class TuiTest extends TestCase
         $this->assertSame(['final', 'PROMPT', '', ''], array_map('rtrim', $screen->getLines()));
     }
 
+    public function testSameSizeResizeKeepsAShortFrameThatEndsOnTheLastRow()
+    {
+        [$tui, $screen, $resize] = $this->createResizingTui(6);
+        $screen->write("shell 1\r\nshell 2\r\nshell 3\r\n");
+        $tui->add((new TextWidget('m1'))->finalize());
+        $tui->add($editor = new TextWidget('editor'));
+        $tui->add(new TextWidget('footer'));
+        $tui->requestRender();
+        $tui->processRender();
+
+        $resize(40, 6);
+        $this->assertSame(['shell 1', 'shell 2', 'shell 3', 'm1', 'editor', 'footer'], array_map('rtrim', $screen->getLines()));
+
+        $editor->setText('edited');
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame(['shell 1', 'shell 2', 'shell 3', 'm1', 'edited', 'footer'], array_map('rtrim', $screen->getLines()));
+    }
+
     public function testSameSizeResizeRepaintsTheScreenWithoutReplayingCommittedRows()
     {
         [$tui, $screen, $resize] = $this->createResizingTui(4);

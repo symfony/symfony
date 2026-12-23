@@ -119,7 +119,7 @@
                 <b>PHP version</b>
                 <span{% if collector.phpversionextra %} title="{{ collector.phpversion ~ collector.phpversionextra }}"{% endif %}>
                     {{ collector.phpversion }}
-                    &nbsp; <a href="{{ path('_profiler_phpinfo') }}">View phpinfo()</a>
+                    &nbsp; <a href="{{ path('_profiler_phpinfo') }}" target="_blank" rel="noopener">View phpinfo()</a>
                 </span>
             </div>
 
@@ -299,7 +299,7 @@
     </div>
 
     <p>
-        <a href="{{ path('_profiler_phpinfo') }}">View full PHP configuration</a>
+        <a href="{{ path('_profiler_phpinfo') }}" target="_blank" rel="noopener">View full PHP configuration</a>
     </p>
 
     {% if collector.bundles %}

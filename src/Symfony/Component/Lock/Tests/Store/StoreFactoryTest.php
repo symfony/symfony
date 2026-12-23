@@ -30,6 +30,7 @@ use Symfony\Component\Lock\Store\MemcachedStore;
 use Symfony\Component\Lock\Store\MysqlStore;
 use Symfony\Component\Lock\Store\NullStore;
 use Symfony\Component\Lock\Store\PdoStore;
+use Symfony\Component\Lock\Store\PostgreSqlFencingStore;
 use Symfony\Component\Lock\Store\PostgreSqlStore;
 use Symfony\Component\Lock\Store\RedisStore;
 use Symfony\Component\Lock\Store\SemaphoreStore;
@@ -186,6 +187,7 @@ class StoreFactoryTest extends TestCase
             yield ['sqlite::memory:', PdoStore::class];
             yield ['mysql:host=localhost;dbname=test;', PdoStore::class];
             yield ['pgsql:host=localhost;dbname=test;', PdoStore::class];
+            yield ['pgsql+fencing:host=localhost;dbname=test;', PostgreSqlFencingStore::class];
             yield ['pgsql+advisory:host=localhost;dbname=test;', PostgreSqlStore::class];
             yield ['mysql+advisory:host=localhost;dbname=test;', MysqlStore::class];
             yield ['oci:host=localhost;dbname=test;', PdoStore::class];
@@ -203,8 +205,11 @@ class StoreFactoryTest extends TestCase
             yield ['mssql://server.com/test', DoctrineDbalStore::class];
             yield ['mysql+advisory://server.com/test', DoctrineDbalMysqlStore::class];
             yield ['mysql2+advisory://server.com/test', DoctrineDbalMysqlStore::class];
+            yield ['pgsql+fencing://server.com/test', PostgreSqlFencingStore::class];
             yield ['pgsql+advisory://server.com/test', DoctrineDbalPostgreSqlStore::class];
+            yield ['postgres+fencing://server.com/test', PostgreSqlFencingStore::class];
             yield ['postgres+advisory://server.com/test', DoctrineDbalPostgreSqlStore::class];
+            yield ['postgresql+fencing://server.com/test', PostgreSqlFencingStore::class];
             yield ['postgresql+advisory://server.com/test', DoctrineDbalPostgreSqlStore::class];
         }
         if (class_exists(DynamoDbClient::class)) {

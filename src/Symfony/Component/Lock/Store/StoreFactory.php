@@ -149,6 +149,11 @@ class StoreFactory
             case str_starts_with($connection, 'sqlite:'):
                 return new PdoStore($connection);
 
+            case str_starts_with($connection, 'pgsql+fencing:'):
+            case str_starts_with($connection, 'postgres+fencing://'):
+            case str_starts_with($connection, 'postgresql+fencing://'):
+                return new PostgreSqlFencingStore(preg_replace('/^([^:+]+)\+fencing/', '$1', $connection));
+
             case str_starts_with($connection, 'pgsql+advisory://'):
             case str_starts_with($connection, 'postgres+advisory://'):
             case str_starts_with($connection, 'postgresql+advisory://'):

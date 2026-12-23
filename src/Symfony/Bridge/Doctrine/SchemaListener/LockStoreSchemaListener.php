@@ -14,6 +14,7 @@ namespace Symfony\Bridge\Doctrine\SchemaListener;
 use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\Store\DoctrineDbalStore;
+use Symfony\Component\Lock\Store\PostgreSqlFencingStore;
 
 final class LockStoreSchemaListener extends AbstractSchemaListener
 {
@@ -35,7 +36,7 @@ final class LockStoreSchemaListener extends AbstractSchemaListener
         $schema = $event->getSchema();
 
         foreach ($this->stores as $store) {
-            if (!$store instanceof DoctrineDbalStore) {
+            if (!$store instanceof DoctrineDbalStore && !$store instanceof PostgreSqlFencingStore) {
                 continue;
             }
 

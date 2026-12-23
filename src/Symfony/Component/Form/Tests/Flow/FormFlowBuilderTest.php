@@ -15,9 +15,12 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Form\Exception\InvalidArgumentException;
 use Symfony\Component\Form\Exception\LogicException;
+use Symfony\Component\Form\Extension\Core\DataMapper\DataMapper;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Flow\DataStorage\InMemoryDataStorage;
 use Symfony\Component\Form\Flow\FormFlowBuilder;
 use Symfony\Component\Form\Flow\StepAccessor\PropertyPathStepAccessor;
+use Symfony\Component\Form\Flow\StepFlowBuilder;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\Forms;
 use Symfony\Component\PropertyAccess\PropertyAccess;
@@ -88,5 +91,29 @@ class FormFlowBuilderTest extends TestCase
         $this->expectExceptionMessage('Nested form flows is not currently supported.');
 
         $builder->getForm();
+    }
+
+    public function testFlowStartsAtTheNestedStepWithTheHighestPriority()
+    {
+        foreach ([[], null] as $data) {
+            $builder = new FormFlowBuilder('test', null, new EventDispatcher(), $this->factory);
+            $builder->setCompound(true);
+            $builder->setDataMapper(new DataMapper());
+            $builder->setData($data);
+            $builder->setDataStorage($this->dataStorage);
+            $builder->setStepAccessor($this->stepAccessor);
+            $builder->addStep(
+                (new StepFlowBuilder('group', FormType::class, []))
+                    ->setGroup(true)
+                    ->addStep('details')
+                    ->addStep('intro', priority: 10)
+            );
+            $builder->addStep('confirm');
+
+            $cursor = $builder->getForm()->getCursor();
+
+            $this->assertSame(['group', 'intro', 'details', 'confirm'], $cursor->getSteps());
+            $this->assertSame('intro', $cursor->getCurrentStep());
+        }
     }
 }

@@ -288,14 +288,20 @@ class GraphvizDumper implements DumperInterface
     /**
      * @internal
      */
-    protected function escapeHtml(string|bool $value): string
+    protected function escapeHtml(mixed $value): string
     {
         if (\is_bool($value)) {
             return $value ? '1' : '0';
         }
+        if (null === $value) {
+            return '';
+        }
+        if (\is_array($value) || (\is_object($value) && !$value instanceof \Stringable)) {
+            $value = json_encode($value, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
+        }
 
         // Graphviz interprets escape sequences like \N in HTML labels too
-        return str_replace('\\', '\\\\', htmlspecialchars($value, \ENT_XML1 | \ENT_QUOTES, 'UTF-8'));
+        return str_replace('\\', '\\\\', htmlspecialchars((string) $value, \ENT_XML1 | \ENT_QUOTES, 'UTF-8'));
     }
 
     /**

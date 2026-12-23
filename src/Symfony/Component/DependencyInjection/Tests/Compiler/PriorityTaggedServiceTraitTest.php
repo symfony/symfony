@@ -515,6 +515,23 @@ class PriorityTaggedServiceTraitTest extends TestCase
         $this->assertSame('decorator.tagged_service', (string) $services['custom_key']);
     }
 
+    public function testDecoratedServiceAsTaggedItemPriority()
+    {
+        $container = new ContainerBuilder();
+
+        $container->register('other', \stdClass::class)
+            ->addTag('my_custom_tag');
+        $container->register('inner.tagged_service', DecoratedAsTaggedItemService::class);
+        $container->register('decorator.tagged_service', \stdClass::class)
+            ->addTag('my_custom_tag')
+            ->addTag('container.decorator', ['id' => DecoratedAsTaggedItemService::class, 'inner' => 'inner.tagged_service']);
+
+        $services = (new PriorityTaggedServiceTraitImplementation())->test(new TaggedIteratorArgument('my_custom_tag', 'foo', 'getFooBar'), $container);
+
+        // the decorator takes the priority of #[AsTaggedItem(priority: 1)] on the decorated service
+        $this->assertSame(['custom_key', 'other'], array_keys($services));
+    }
+
     public function testMultiLevelDecoratedServiceAsTaggedItemIndex()
     {
         $container = new ContainerBuilder();

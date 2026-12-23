@@ -80,6 +80,11 @@ final class DateTimeValueResolver implements ValueResolverInterface
             } catch (\Exception) {
                 $date = false;
             }
+
+            $parsed = date_parse($value);
+            if (\in_array('The parsed date was invalid', $parsed['warnings'], true) && false !== $parsed['year'] && $parsed['day'] <= 31) {
+                $date = false;
+            }
         }
 
         if (!$date) {

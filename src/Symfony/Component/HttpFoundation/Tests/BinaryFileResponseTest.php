@@ -12,9 +12,11 @@
 namespace Symfony\Component\HttpFoundation\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\Stream;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpFoundation\Tests\File\FakeFile;
@@ -471,6 +473,34 @@ class BinaryFileResponseTest extends ResponseTestCase
         }
 
         $this->assertEquals($virtual, $header);
+    }
+
+    #[TestWith(['X-Sendfile', false])]
+    #[TestWith(['X-Accel-Redirect', false])]
+    #[TestWith(['X-Accel-Redirect', true, '/not-the-directory/=/files/'])]
+    public function testDeleteFileAfterSendIsIgnoredWithXSendfile(string $type, bool $deleted, ?string $mapping = null)
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_http-foundation_');
+        file_put_contents($path, 'foo');
+
+        $request = Request::create('/');
+        $request->headers->set('X-Sendfile-Type', $type);
+        $request->headers->set('X-Accel-Mapping', $mapping ?? HeaderUtils::quote(\dirname(realpath($path))).'=/files');
+
+        try {
+            BinaryFileResponse::trustXSendfileTypeHeader();
+            $response = new BinaryFileResponse($path, 200, ['Content-Type' => 'application/octet-stream']);
+            $response->deleteFileAfterSend();
+            $response->prepare($request);
+
+            $this->expectOutputString($deleted ? 'foo' : '');
+            $response->sendContent();
+
+            $this->assertSame(!$deleted, $response->headers->has($type));
+            $this->assertSame(!$deleted, is_file($path));
+        } finally {
+            @unlink($path);
+        }
     }
 
     public function testDeleteFileAfterSend()

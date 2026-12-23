@@ -20,7 +20,7 @@ use Symfony\Contracts\Cache\ItemInterface;
  * An instance is passed to the "extra.cache_policy" option, which is called once the
  * response headers are known:
  *
- *     $client->request('GET', $url, ['extra' => ['cache' => function (CachePolicy $cache, int $statusCode, array $headers) {
+ *     $client->request('GET', $url, ['extra' => ['cache_policy' => function (CachePolicy $cache, int $statusCode, array $headers) {
  *         $cache->tag('product-42')->expiresAfter(3600);
  *     }]]);
  *

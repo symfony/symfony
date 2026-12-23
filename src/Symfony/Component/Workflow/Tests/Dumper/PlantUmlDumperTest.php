@@ -43,6 +43,9 @@ class PlantUmlDumperTest extends TestCase
         yield [self::createSimpleWorkflowDefinition(), $marking, 'simple-workflow-marking', 'SimpleDiagram'];
         $marking = new Marking(['c' => 1, 'e' => 1]);
         yield [self::createComplexWorkflowDefinition(), $marking, 'complex-workflow-marking', 'ComplexDiagram'];
+        yield [self::createWorkflowWithSameNameTransition(), null, 'same-name-transition-workflow-nomarking', 'SameNameDiagram'];
+        $definition = new Definition(['draft', 'published'], [new Transition('published', 'draft', 'published')]);
+        yield [$definition, null, 'same-name-place-and-transition-workflow-nomarking', 'SameNameDiagram'];
     }
 
     #[DataProvider('provideStateMachineDefinitionWithoutMarking')]

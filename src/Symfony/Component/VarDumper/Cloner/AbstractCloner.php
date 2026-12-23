@@ -214,11 +214,6 @@ abstract class AbstractCloner implements ClonerInterface
      */
     private array $casters = [];
 
-    /**
-     * @var callable|null
-     */
-    private $prevErrorHandler;
-
     private array $classInfo = [];
     private int $filter = 0;
 
@@ -296,18 +291,15 @@ abstract class AbstractCloner implements ClonerInterface
      */
     public function cloneVar(mixed $var, int $filter = 0): Data
     {
-        $this->prevErrorHandler = set_error_handler(function ($type, $msg, $file, $line, $context = []) {
+        $prevErrorHandler = set_error_handler(static function ($type, $msg, $file, $line, $context = []) use (&$prevErrorHandler) {
             if (\E_RECOVERABLE_ERROR === $type || \E_USER_ERROR === $type) {
                 // Cloner never dies
                 throw new \ErrorException($msg, 0, $type, $file, $line);
             }
 
-            if ($this->prevErrorHandler) {
-                return ($this->prevErrorHandler)($type, $msg, $file, $line, $context);
-            }
-
-            return false;
+            return $prevErrorHandler ? $prevErrorHandler($type, $msg, $file, $line, $context) : false;
         });
+        $prevFilter = $this->filter;
         $this->filter = $filter;
 
         if ($gc = gc_enabled()) {
@@ -320,7 +312,7 @@ abstract class AbstractCloner implements ClonerInterface
                 gc_enable();
             }
             restore_error_handler();
-            $this->prevErrorHandler = null;
+            $this->filter = $prevFilter;
         }
     }
 

@@ -186,7 +186,7 @@ class BicValidatorTest extends ConstraintValidatorTestCase
     public function testThrowsConstraintExceptionIfBothValueAndPropertyPath()
     {
         $this->expectException(ConstraintDefinitionException::class);
-        $this->expectExceptionMessage('The "iban" and "ibanPropertyPath" options of the Iban constraint cannot be used at the same time');
+        $this->expectExceptionMessage('The "iban" and "ibanPropertyPath" options of the Bic constraint cannot be used at the same time');
         new Bic(
             iban: 'value',
             ibanPropertyPath: 'propertyPath',
@@ -196,7 +196,7 @@ class BicValidatorTest extends ConstraintValidatorTestCase
     public function testThrowsConstraintExceptionIfBothValueAndPropertyPathNamed()
     {
         $this->expectException(ConstraintDefinitionException::class);
-        $this->expectExceptionMessage('The "iban" and "ibanPropertyPath" options of the Iban constraint cannot be used at the same time');
+        $this->expectExceptionMessage('The "iban" and "ibanPropertyPath" options of the Bic constraint cannot be used at the same time');
 
         eval('new \Symfony\Component\Validator\Constraints\Bic(iban: "value", ibanPropertyPath: "propertyPath");');
     }

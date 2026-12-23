@@ -292,7 +292,7 @@ class HttpClientDataCollectorTest extends TestCase
   --header Content-Length: 211 \\
   --header Accept-Encoding: gzip \\
   --header User-Agent: Symfony HttpClient (Native) \\
-  --data-raw foo=fooval --data-raw bar=barval --data-raw baz=bazval --data-raw foobar[baz]=bazval --data-raw foobar[qux]=quxval --data-raw bazqux[0]=bazquxval1 --data-raw bazqux[1]=bazquxval2 --data-raw object[fooprop]=foopropval --data-raw object[barprop]=barpropval --data-raw tostring=tostringval',
+  --data-raw foo=fooval --data-raw bar=barval --data-raw baz=bazval --data-raw foobar%5Bbaz%5D=bazval --data-raw foobar%5Bqux%5D=quxval --data-raw bazqux%5B0%5D=bazquxval1 --data-raw bazqux%5B1%5D=bazquxval2 --data-raw object%5Bfooprop%5D=foopropval --data-raw object%5Bbarprop%5D=barpropval --data-raw tostring=tostringval',
         ];
 
         // escapeshellarg on Windows replaces double quotes & percent signs with spaces
@@ -371,6 +371,13 @@ class HttpClientDataCollectorTest extends TestCase
         self::assertStringContainsString("--header 'X-Shell: a`id`b \$(id) & echo'", $curlCommand);
         self::assertStringContainsString("--header 'X-Binary: a\xffb'", $curlCommand);
         self::assertStringContainsString("--data-raw 'it'\\''s `id` \$(id)'", $curlCommand);
+    }
+
+    public function testItGeneratesCurlCommandsWithEncodedFormData()
+    {
+        $curlCommand = $this->generateCurlCommandFromDebugInfo("> POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 51\r\n\r\n", options: ['body' => ['email' => 'user@example.com', 'text' => 'a+b & c=d']]);
+
+        self::assertStringEndsWith("--data-raw 'email=user%40example.com' --data-raw 'text=a%2Bb+%26+c%3Dd'", $curlCommand);
     }
 
     #[RequiresPhpExtension('curl')]

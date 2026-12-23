@@ -99,6 +99,47 @@ final class SmsboxTransportTest extends TransportTestCase
         $this->createTransport($client)->send($message);
     }
 
+    public function testExpertModeSendsSenderOfMessage()
+    {
+        $message = new SmsMessage('+33612345678', 'Hello!', 'MSGSENDER');
+
+        $client = new MockHttpClient(function (string $method, string $url, $request): ResponseInterface {
+            $this->assertSame('dest=%2B33612345678&msg=Hello%21&id=1&usage=symfony&mode=Expert&strategy=4&origine=MSGSENDER', $request['body']);
+
+            return new MockResponse('OK 12345678');
+        });
+
+        $transport = new SmsboxTransport('apikey', Mode::Expert, Strategy::Marketing, 'SENDER', $client);
+        $transport->send($message);
+    }
+
+    public function testExpertModeSendsSenderOfOptionsBeforeSenderOfMessage()
+    {
+        $message = new SmsMessage('+33612345678', 'Hello!', 'MSGSENDER', (new SmsboxOptions())->sender('OPTSENDER'));
+
+        $client = new MockHttpClient(function (string $method, string $url, $request): ResponseInterface {
+            $this->assertSame('dest=%2B33612345678&msg=Hello%21&id=1&usage=symfony&mode=Expert&strategy=4&origine=OPTSENDER', $request['body']);
+
+            return new MockResponse('OK 12345678');
+        });
+
+        $transport = new SmsboxTransport('apikey', Mode::Expert, Strategy::Marketing, 'SENDER', $client);
+        $transport->send($message);
+    }
+
+    public function testStandardModeDoesNotSendSenderOfMessage()
+    {
+        $message = new SmsMessage('+33612345678', 'Hello!', 'MSGSENDER');
+
+        $client = new MockHttpClient(function (string $method, string $url, $request): ResponseInterface {
+            $this->assertSame('dest=%2B33612345678&msg=Hello%21&id=1&usage=symfony&mode=Standard&strategy=4', $request['body']);
+
+            return new MockResponse('OK 12345678');
+        });
+
+        $this->createTransport($client)->send($message);
+    }
+
     public function testBasicQueryFailed()
     {
         $this->expectException(TransportException::class);

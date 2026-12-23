@@ -126,6 +126,48 @@ class AccessTokenFactoryTest extends TestCase
         );
     }
 
+    public function testInvalidOidcTokenHandlerConfigurationDiscoveryCacheMissing()
+    {
+        $config = [
+            'token_handler' => [
+                'oidc' => [
+                    'algorithms' => ['RS256'],
+                    'issuers' => ['https://www.example.com'],
+                    'audience' => 'audience',
+                    'discovery' => [
+                        'base_uri' => 'https://www.example.com/realms/demo/',
+                    ],
+                ],
+            ],
+        ];
+
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The child config "cache" under "access_token.token_handler.oidc.discovery" must be configured');
+
+        $this->processConfig($config, $factory);
+    }
+
+    public function testInvalidOidcUserInfoTokenHandlerConfigurationDiscoveryCacheMissing()
+    {
+        $config = [
+            'token_handler' => [
+                'oidc_user_info' => [
+                    'base_uri' => 'https://www.example.com/realms/demo/',
+                    'discovery' => [],
+                ],
+            ],
+        ];
+
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The child config "cache" under "access_token.token_handler.oidc_user_info.discovery" must be configured');
+
+        $this->processConfig($config, $factory);
+    }
+
     public function testInvalidOidcTokenHandlerConfigurationKeyMissing()
     {
         $config = [

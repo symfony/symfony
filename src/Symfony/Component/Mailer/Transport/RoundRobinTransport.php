@@ -30,6 +30,14 @@ class RoundRobinTransport implements TransportInterface
      * @var \SplObjectStorage<TransportInterface, float>
      */
     private \SplObjectStorage $deadTransports;
+
+    /**
+     * The transports that were already tried for the message being sent.
+     *
+     * @var \SplObjectStorage<TransportInterface, true>
+     */
+    private \SplObjectStorage $triedTransports;
+
     private int $cursor = -1;
 
     /**
@@ -45,13 +53,22 @@ class RoundRobinTransport implements TransportInterface
         }
 
         $this->deadTransports = new \SplObjectStorage();
+        $this->triedTransports = new \SplObjectStorage();
     }
 
     public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
     {
         $exception = null;
+        $this->triedTransports = new \SplObjectStorage();
 
-        while ($transport = $this->getNextTransport()) {
+        if (!$transport = $this->getNextTransport()) {
+            $this->deadTransports = new \SplObjectStorage();
+            $transport = $this->getNextTransport();
+        }
+
+        for (; $transport; $transport = $this->getNextTransport()) {
+            $this->triedTransports[$transport] = true;
+
             try {
                 return $transport->send(clone $message, $envelope);
             } catch (TransportExceptionInterface $e) {
@@ -87,7 +104,7 @@ class RoundRobinTransport implements TransportInterface
                 break;
             }
 
-            if ((microtime(true) - $this->deadTransports[$transport]) > $this->retryPeriod) {
+            if (!$this->triedTransports->offsetExists($transport) && (microtime(true) - $this->deadTransports[$transport]) > $this->retryPeriod) {
                 unset($this->deadTransports[$transport]);
 
                 break;

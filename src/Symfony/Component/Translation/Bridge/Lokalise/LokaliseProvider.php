@@ -115,7 +115,7 @@ final class LokaliseProvider implements ProviderInterface
                 continue;
             }
 
-            $keysIds += $this->getKeysIds($keysToDelete, $domain);
+            array_push($keysIds, ...array_values($this->getKeysIds($keysToDelete, $domain)));
         }
 
         if (!$keysIds) {
@@ -123,7 +123,7 @@ final class LokaliseProvider implements ProviderInterface
         }
 
         $response = $this->client->request('DELETE', 'keys', [
-            'json' => ['keys' => array_values($keysIds)],
+            'json' => ['keys' => $keysIds],
         ]);
 
         if (200 !== $response->getStatusCode()) {
@@ -421,7 +421,7 @@ final class LokaliseProvider implements ProviderInterface
 
         $pages = ceil($keysTotalCount / self::LOKALISE_GET_KEYS_LIMIT);
         if ($page < $pages) {
-            $result = array_merge($result, $this->getKeysIds($keys, $domain, ++$page));
+            $result = array_replace($result, $this->getKeysIds($keys, $domain, ++$page));
         }
 
         return $result;

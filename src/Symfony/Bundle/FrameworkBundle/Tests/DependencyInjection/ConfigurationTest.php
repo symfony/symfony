@@ -597,6 +597,24 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['foo' => 'bar', JsonDecode::DETAILED_ERROR_MESSAGES => false, 'foobar' => 'baz'], $config['serializer']['default_context'] ?? []);
     }
 
+    #[DataProvider('provideIncompleteRateLimiters')]
+    public function testRateLimiterRequiresAnInterval(array $limiter, string $message)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($message);
+
+        (new Processor())->processConfiguration(new Configuration(true), [['rate_limiter' => ['login' => $limiter]]]);
+    }
+
+    public static function provideIncompleteRateLimiters(): iterable
+    {
+        yield 'fixed_window' => [['policy' => 'fixed_window', 'limit' => 5], 'An "interval" must be provided when using the "fixed_window" or "sliding_window" policy.'];
+        yield 'sliding_window' => [['policy' => 'sliding_window', 'limit' => 5], 'An "interval" must be provided when using the "fixed_window" or "sliding_window" policy.'];
+        yield 'token_bucket' => [['policy' => 'token_bucket', 'limit' => 5], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+        yield 'token_bucket with a misplaced interval' => [['policy' => 'token_bucket', 'limit' => 5, 'interval' => '1 minute'], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+        yield 'token_bucket with a rate without interval' => [['policy' => 'token_bucket', 'limit' => 5, 'rate' => ['amount' => 5]], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+    }
+
     public function testScopedHttpClientsInheritRateLimiterAndRetryFailedConfiguration()
     {
         $processor = new Processor();
@@ -610,6 +628,7 @@ class ConfigurationTest extends TestCase
                     'bar' => ['base_uri' => 'http://example.com', 'rate_limiter' => true, 'retry_failed' => true],
                     'baz' => ['base_uri' => 'http://example.com', 'rate_limiter' => false, 'retry_failed' => false],
                     'qux' => ['base_uri' => 'http://example.com', 'rate_limiter' => 'foo_limiter', 'retry_failed' => ['max_retries' => 88, 'delay' => 999]],
+                    'quux' => 'http://example.com',
                 ],
             ],
         ]]);
@@ -620,6 +639,8 @@ class ConfigurationTest extends TestCase
         $this->assertTrue($scopedClients['foo']['retry_failed']['enabled']);
         $this->assertSame(77, $scopedClients['foo']['retry_failed']['max_retries']);
         $this->assertSame(1000, $scopedClients['foo']['retry_failed']['delay']);
+
+        $this->assertEquals($scopedClients['foo'], $scopedClients['quux']);
 
         $this->assertSame('default_limiter', $scopedClients['bar']['rate_limiter']);
         $this->assertTrue($scopedClients['bar']['retry_failed']['enabled']);

@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpFoundation\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\StreamedJsonResponse;
 
 class StreamedJsonResponseTest extends TestCase
@@ -245,6 +246,27 @@ class StreamedJsonResponseTest extends TestCase
         (new StreamedJsonResponse($data))->sendContent();
     }
 
+    public function testPlaceholderAfterAQuoteInAString()
+    {
+        $content = $this->createSendResponse([
+            'title' => '"__symfony_json__',
+            'items' => $this->generatorSimple('Item', 1),
+        ], 0);
+
+        $this->assertSame('{"title":"\\"__symfony_json__","items":["Item 1"]}', $content);
+    }
+
+    public function testPlaceholderAfterIgnoringInvalidUtf8()
+    {
+        $content = $this->createSendResponse([
+            'title' => "__symfony\xFF_json__",
+            "__symfony_json__\xFF" => true,
+            'items' => $this->generatorSimple('Item', 1),
+        ], \JSON_INVALID_UTF8_IGNORE);
+
+        $this->assertSame('{"title":"__symfony_json__","__symfony_json__":true,"items":["Item 1"]}', $content);
+    }
+
     public function testResponseStatusCode()
     {
         $response = new StreamedJsonResponse([], 201);
@@ -319,9 +341,9 @@ class StreamedJsonResponseTest extends TestCase
     /**
      * @param iterable<mixed> $data
      */
-    private function createSendResponse(iterable $data): string
+    private function createSendResponse(iterable $data, int $encodingOptions = JsonResponse::DEFAULT_ENCODING_OPTIONS): string
     {
-        $response = new StreamedJsonResponse($data);
+        $response = new StreamedJsonResponse($data, encodingOptions: $encodingOptions);
 
         ob_start();
         $response->send();

@@ -23,6 +23,7 @@ use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\MessageConverter;
+use Symfony\Component\Mime\Part\TextPart;
 
 /**
  * @author Jérémy Derussé <jeremy@derusse.com>
@@ -79,21 +80,24 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport
             ],
         ];
 
-        if ($emails = $email->getCc()) {
+        $envelopeRecipients = array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients());
+        $isInEnvelope = static fn (Address $address) => \in_array($address->getAddress(), $envelopeRecipients, true);
+
+        if ($emails = array_values(array_filter($email->getCc(), $isInEnvelope))) {
             $request['Destination']['CcAddresses'] = $this->stringifyAddresses($emails);
         }
-        if ($emails = $email->getBcc()) {
+        if ($emails = array_values(array_filter($email->getBcc(), $isInEnvelope))) {
             $request['Destination']['BccAddresses'] = $this->stringifyAddresses($emails);
         }
-        if ($email->getTextBody()) {
+        if ($text = $this->readBody($email->getTextBody())) {
             $request['Content']['Simple']['Body']['Text'] = new Content([
-                'Data' => $email->getTextBody(),
+                'Data' => $text,
                 'Charset' => $email->getTextCharset(),
             ]);
         }
-        if ($email->getHtmlBody()) {
+        if ($html = $this->readBody($email->getHtmlBody())) {
             $request['Content']['Simple']['Body']['Html'] = new Content([
-                'Data' => $email->getHtmlBody(),
+                'Data' => $html,
                 'Charset' => $email->getHtmlCharset(),
             ]);
         }
@@ -136,6 +140,22 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport
         $emailRecipientAddresses = array_diff(array_map($getAddress, $emailRecipients), array_map($getAddress, $email->getTo()));
 
         return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $emailRecipients, true) && !\in_array($address->getAddress(), $emailRecipientAddresses, true)));
+    }
+
+    /**
+     * @param resource|string|null $body
+     */
+    private function readBody($body): ?string
+    {
+        if (!\is_resource($body)) {
+            return $body;
+        }
+
+        if (!stream_get_meta_data($body)['seekable'] && feof($body)) {
+            throw new LogicException('The body of the email comes from a resource that cannot be read again.');
+        }
+
+        return (new TextPart($body))->getBody();
     }
 
     private function getCustomHeaders(Headers $headers): array

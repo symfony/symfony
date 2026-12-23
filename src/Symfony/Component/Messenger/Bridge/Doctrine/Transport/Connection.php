@@ -254,7 +254,7 @@ class Connection implements ResetInterface
             }
 
             if ($this->autoSetup && $e instanceof TableNotFoundException) {
-                $this->setup();
+                $this->setupMissingTable();
                 goto get;
             }
 
@@ -440,6 +440,21 @@ class Connection implements ResetInterface
         ));
     }
 
+    private function setupMissingTable(): void
+    {
+        try {
+            $this->setup();
+        } catch (DBALException $e) {
+            try {
+                $this->driverConnection->executeQuery('SELECT 1 FROM '.$this->configuration['table_name'].' WHERE 1 = 0')->free();
+            } catch (DBALException) {
+                throw $e;
+            }
+
+            $this->autoSetup = false;
+        }
+    }
+
     private function executeQuery(string $sql, array $parameters = [], array $types = []): Result
     {
         try {
@@ -450,7 +465,7 @@ class Connection implements ResetInterface
             }
         }
 
-        $this->setup();
+        $this->setupMissingTable();
 
         return $this->driverConnection->executeQuery($sql, $parameters, $types);
     }
@@ -465,7 +480,7 @@ class Connection implements ResetInterface
             }
         }
 
-        $this->setup();
+        $this->setupMissingTable();
 
         return $this->driverConnection->executeStatement($sql, $parameters, $types);
     }
@@ -512,7 +527,7 @@ class Connection implements ResetInterface
 
             // handle setup after transaction is no longer open
             if ($this->autoSetup && $e instanceof TableNotFoundException) {
-                $this->setup();
+                $this->setupMissingTable();
                 goto insert;
             }
 

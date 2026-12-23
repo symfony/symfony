@@ -1970,6 +1970,10 @@ class Configuration implements ConfigurationInterface
                             }
 
                             foreach ($config['scoped_clients'] as &$scopedConfig) {
+                                if (\is_string($scopedConfig)) {
+                                    $scopedConfig = ['base_uri' => $scopedConfig];
+                                }
+
                                 if ($hasDefaultRateLimiter) {
                                     if (!isset($scopedConfig['rate_limiter']) || true === $scopedConfig['rate_limiter']) {
                                         $scopedConfig['rate_limiter'] = $config['default_options']['rate_limiter'];
@@ -2679,6 +2683,14 @@ class Configuration implements ConfigurationInterface
                                         ->info('Aligns the "fixed_window" policy to a calendar (e.g. "2024-01-05 00:00:00 UTC" combined with `interval: 1 month` resets the counter on the 5th of each month). UTC if not specified.')
                                         ->defaultNull()
                                     ->end()
+                                ->end()
+                                ->validate()
+                                    ->ifTrue(static fn ($v) => \in_array($v['policy'], ['fixed_window', 'sliding_window'], true) && !isset($v['interval']))
+                                    ->thenInvalid('An "interval" must be provided when using the "fixed_window" or "sliding_window" policy.')
+                                ->end()
+                                ->validate()
+                                    ->ifTrue(static fn ($v) => 'token_bucket' === $v['policy'] && !isset($v['rate']['interval']))
+                                    ->thenInvalid('A "rate" with an "interval" must be provided when using the "token_bucket" policy.')
                                 ->end()
                                 ->validate()
                                     ->ifTrue(static fn ($v) => !\in_array($v['policy'], ['no_limit', 'compound'], true) && !isset($v['limit']))

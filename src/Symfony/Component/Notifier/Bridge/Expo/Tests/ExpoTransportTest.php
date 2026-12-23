@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Bridge\Expo\ExpoTransport;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
+use Symfony\Component\Notifier\Tests\Fixtures\TestOptions;
 use Symfony\Component\Notifier\Tests\Transport\DummyMessage;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -39,12 +40,18 @@ final class ExpoTransportTest extends TransportTestCase
     public static function supportedMessagesProvider(): iterable
     {
         yield [new PushMessage('Hello!', 'Symfony Notifier')];
+        yield [new PushMessage('Hello!', 'Symfony Notifier', new ExpoOptions('ExponentPushToken[xxx]'))];
     }
 
     public static function unsupportedMessagesProvider(): iterable
     {
         yield [new SmsMessage('0670802161', 'Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testMessageWithForeignOptionsIsNotSupported()
+    {
+        $this->assertFalse(self::createTransport()->supports(new PushMessage('Hello!', 'Symfony Notifier', new TestOptions())));
     }
 
     public function testSendKeepsZeroValuedOptions()

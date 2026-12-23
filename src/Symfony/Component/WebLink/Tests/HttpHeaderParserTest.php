@@ -208,6 +208,12 @@ class HttpHeaderParserTest extends TestCase
             ['next'],
             ['title' => 'Hello', 'hreflang' => 'fr'],
         ];
+
+        yield 'relation_types_are_case_insensitive' => [
+            '</foo>; rel="Next PRELOAD next"',
+            ['next', 'preload'],
+            [],
+        ];
     }
 
     public function testParseExtendedAttributesOfSeveralLinks()

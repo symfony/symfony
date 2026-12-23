@@ -48,6 +48,18 @@ class WordCountValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    public function testPunctuationOnly()
+    {
+        $this->validator->validate('...', new WordCount(min: 1, minMessage: 'myMessage'));
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ count }}', 0)
+            ->setParameter('{{ min }}', 1)
+            ->setPlural(1)
+            ->setInvalidValue('...')
+            ->assertRaised();
+    }
+
     public function testTooLong()
     {
         $constraint = new WordCount(max: 3, maxMessage: 'myMessage');
@@ -74,12 +86,17 @@ class WordCountValidatorTest extends ConstraintValidatorTestCase
     {
         yield ['my ascii string', 3];
         yield ["   with a\nnewline", 3];
-        yield ['皆さん、こんにちは。', 4];
-        yield ['你好，世界！这是一个测试。', 9];
+        yield ['皆さん、こんにちは。', 2];
+        yield ['你好，世界！这是一个测试。', 6];
         yield [new StringableValue('my ûtf 8'), 3];
         yield [null, 1]; // null should always pass and eventually be handled by NotNullValidator
         yield ['', 1]; // empty string should always pass and eventually be handled by NotBlankValidator
         yield ['My String 0', 3];
+        yield ['Hello, world!', 2];
+        yield ["Bonjour\u{A0}!", 1];
+        yield ['a well-known "quote"', 4];
+        yield ["I don't have 1,000.50", 4];
+        yield ['สวัสดีครับ', 2];
     }
 
     public static function provideInvalidTypes()

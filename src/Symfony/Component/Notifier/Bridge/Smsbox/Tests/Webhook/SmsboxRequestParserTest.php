@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\Smsbox\Tests\Webhook;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Notifier\Bridge\Smsbox\Webhook\SmsboxRequestParser;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
@@ -34,6 +35,16 @@ class SmsboxRequestParserTest extends AbstractRequestParserTestCase
     protected static function getFixtureExtension(): string
     {
         return 'txt';
+    }
+
+    #[TestWith(['-1'])]
+    #[TestWith(['9'])]
+    #[TestWith(['10'])]
+    public function testStatusesWithoutEventAreIgnored(string $status)
+    {
+        $request = $this->createRequest('numero=33612346578&reference=250207960297&accuse='.$status.'&ts=1737368770');
+
+        $this->assertNull($this->createRequestParser()->parse($request, ''));
     }
 
     public function testProviderIpsExposed()

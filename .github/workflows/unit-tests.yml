@@ -63,6 +63,7 @@ jobs:
       - name: Configure environment
         env:
           GH_TOKEN: ${{ github.token }}
+          PUSH_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: |
           # Credentials are not persisted by the checkout, so remote operations are given
           # the job token explicitly. Public repositories would also accept anonymous reads,
@@ -102,14 +103,20 @@ jobs:
             rm -rf .phpunit
           fi
 
+          # A push can bring several merges at once: look for patched components since the previous push, not only in the last commit
+          PATCH_BASE=HEAD^
+          if [[ $PUSH_BASE ]] && git fetch -q --depth=1 "$GIT_REMOTE" $PUSH_BASE; then
+            PATCH_BASE=$PUSH_BASE
+          fi
+
           # Create local composer packages for each patched components and reference them in composer.json files when cross-testing components
           if [[ ! "${{ matrix.mode }}" = *-deps ]]; then
-            php .github/build-packages.php HEAD^ $SYMFONY_VERSION src/Symfony/Bridge/PhpUnit
+            php .github/build-packages.php $PATCH_BASE $SYMFONY_VERSION src/Symfony/Bridge/PhpUnit
           else
             echo SYMFONY_DEPRECATIONS_HELPER=weak >> $GITHUB_ENV
             cp composer.json composer.json.orig
             echo -e '{\n"require":{'"$(grep phpunit-bridge composer.json)"'"php":"*"},"minimum-stability":"dev"}' > composer.json
-            php .github/build-packages.php HEAD^ $SYMFONY_VERSION $(find src/Symfony -mindepth 2 -type f -name composer.json -printf '%h\n' | grep -v src/Symfony/Component/Emoji/Resources/bin)
+            php .github/build-packages.php $PATCH_BASE $SYMFONY_VERSION $(find src/Symfony -mindepth 2 -type f -name composer.json -printf '%h\n' | grep -v src/Symfony/Component/Emoji/Resources/bin)
             mv composer.json composer.json.phpunit
             mv composer.json.orig composer.json
           fi

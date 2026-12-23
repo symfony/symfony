@@ -71,7 +71,7 @@ class ChainAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
         $this->adapterCount = \count($this->adapters);
 
         self::$syncItem ??= \Closure::bind(
-            static function ($sourceItem, $item, $defaultLifetime, $sourceMetadata = null) {
+            static function ($sourceItem, $item, $defaultLifetime, $sourceMetadata = null, $computedItem = null) {
                 $sourceItem->isTaggable = false;
                 $sourceMetadata ??= $sourceItem->metadata;
 
@@ -81,6 +81,8 @@ class ChainAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
 
                 if (isset($item->metadata[CacheItem::METADATA_EXPIRY])) {
                     $item->expiresAt(\DateTimeImmutable::createFromFormat('U.u', \sprintf('%.6F', $item->metadata[CacheItem::METADATA_EXPIRY])));
+                } elseif ($computedItem?->expiry) {
+                    $item->expiry = $computedItem->expiry;
                 } elseif (0 < $defaultLifetime) {
                     $item->expiresAfter($defaultLifetime);
                     $item->newMetadata[CacheItem::METADATA_EXPIRY] = $item->expiry;
@@ -131,7 +133,7 @@ class ChainAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
                 $value = $this->doGet($adapter, $key, $callback, $beta, $metadata);
             }
             if (null !== $item) {
-                (self::$syncItem)($lastItem ??= $item, $item, $this->defaultLifetime, $metadata);
+                (self::$syncItem)($lastItem ??= $item, $item, $this->defaultLifetime, $metadata, $chainCallback->item);
             }
             $save = $chainCallback->save;
 

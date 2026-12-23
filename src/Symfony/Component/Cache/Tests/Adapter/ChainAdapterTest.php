@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
@@ -263,6 +264,33 @@ class ChainAdapterTest extends AdapterTestCase
 
         $this->assertFalse($adapter2->getItem('key')->isHit(), 'Item should have expired in adapter2');
         $this->assertFalse($adapter1->getItem('key')->isHit(), 'Item should have expired in adapter1 with original TTL, not defaultLifetime');
+    }
+
+    #[DataProvider('provideDefaultLifetimes')]
+    public function testItemExpiredByCallbackIsNotKeptInPreviousAdapters(int $defaultLifetime)
+    {
+        $adapters = [new ArrayAdapter(), new FilesystemAdapter(), new ArrayAdapter()];
+        $cache = new ChainAdapter($adapters, $defaultLifetime);
+        $cache->clear();
+        $cache->get('key', static fn () => 'old');
+
+        $value = $cache->get('key', static function (ItemInterface $item) {
+            $item->expiresAfter(0);
+
+            return 'new';
+        }, \INF);
+
+        $this->assertSame('new', $value);
+        foreach ($adapters as $adapter) {
+            $this->assertFalse($adapter->hasItem('key'));
+        }
+        $this->assertSame('newer', $cache->get('key', static fn () => 'newer'));
+    }
+
+    public static function provideDefaultLifetimes(): iterable
+    {
+        yield 'without default lifetime' => [0];
+        yield 'with default lifetime' => [100];
     }
 
     public function testItemExpiryIsPreservedWhenPropagatedFromFilesystemAdapter()

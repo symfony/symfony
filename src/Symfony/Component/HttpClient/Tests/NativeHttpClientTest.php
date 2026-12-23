@@ -125,6 +125,22 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->assertSame($content, $response->getContent(false));
     }
 
+    #[TestWith(['HEAD', "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n", 200])]
+    #[TestWith(['GET', "HTTP/1.1 204 No Content\r\nContent-Length: 3\r\n\r\n", 204])]
+    #[TestWith(['GET', "HTTP/1.1 304 Not Modified\r\nContent-Length: 3\r\n\r\n", 304])]
+    public function testOnProgressIsCalledOnCompletionWhenNoBodyIsExpected(string $method, string $reply, int $statusCode)
+    {
+        $server = $this->startRespondAndCloseServer($reply);
+        $response = $this->getHttpClient(__FUNCTION__)->request($method, 'http://'.$server->getOutput().'/', [
+            'on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$lastDlNow, &$lastInfo) { [$lastDlNow, $lastInfo] = [$dlNow, $info]; },
+        ]);
+
+        $this->assertSame('', $response->getContent(false));
+        $this->assertSame(0, $lastDlNow);
+        $this->assertSame($statusCode, $lastInfo['http_code']);
+        $this->assertSame($response->getInfo('response_headers'), $lastInfo['response_headers']);
+    }
+
     #[TestWith(['GET', "HTTP/1.1 200 OK\r\n"])]
     #[TestWith(['POST', "HTTP/1.1 200 OK\r\nContent-Ty"])]
     #[TestWith(['GET', "HTTP/1.1 302 Found\r\nLocation: /foo\r\n"])]
@@ -164,6 +180,76 @@ class NativeHttpClientTest extends HttpClientTestCase
         } finally {
             $process->stop();
         }
+    }
+
+    public function testErrorsTriggeredByOnProgressAreForwardedToThePreviousHandler()
+    {
+        $errors = [];
+        set_error_handler(static function ($type, $message) use (&$errors) { $errors[$message] = $type; });
+        try {
+            $response = (new NativeHttpClient())->request('GET', 'http://localhost:'.self::port().'/', [
+                'on_progress' => static function ($dlNow, $dlSize, $info) {
+                    if ($info['http_code']) {
+                        return; // the connection is already established
+                    }
+
+                    @trigger_error('Deprecated in on_progress', \E_USER_DEPRECATED);
+                    trigger_error('Warning in on_progress', \E_USER_WARNING);
+                    hex2bin('0');
+                },
+            ]);
+            $statusCode = $response->getStatusCode();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame(200, $statusCode);
+        $this->assertSame([
+            'Deprecated in on_progress' => \E_USER_DEPRECATED,
+            'Warning in on_progress' => \E_USER_WARNING,
+            'hex2bin(): Hexadecimal input string must have an even length' => \E_WARNING,
+        ], $errors);
+    }
+
+    public function testConnectionFailureWhenAnotherHandlerSilencesTheWarning()
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $url = 'http://'.stream_socket_get_name($server, false).'/';
+        fclose($server);
+
+        $response = (new NativeHttpClient())->request('GET', $url, ['on_progress' => static fn () => \Fiber::suspend()]);
+        $fiber = new \Fiber($response->getStatusCode(...));
+        $fiber->start();
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage(\sprintf('Connection could not be established for "%s".', $url));
+        set_error_handler(static fn () => true);
+        try {
+            $fiber->resume();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    public function testNoticeWhileSendingTheRequestIsATransportError()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows reports the closed connection when reading the response, not when sending the request.');
+        }
+
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $response = (new NativeHttpClient())->request('POST', 'http://'.stream_socket_get_name($server, false).'/', [
+            'body' => str_repeat('a', 8 << 20),
+            'on_progress' => static function ($dlNow, $dlSize, $info) use ($server) {
+                if ($info['connect_time']) {
+                    fclose(stream_socket_accept($server));
+                }
+            },
+        ]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessageMatches('/^fopen\(\): Send of \d+ bytes failed with errno=/');
+        $response->getStatusCode();
     }
 
     public static function provideProxyAuthorizationIsNotSentThroughTheTunnel(): iterable

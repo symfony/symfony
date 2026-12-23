@@ -535,6 +535,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
+            if (null === $value && null !== $type && !$type->isNullable() && $this->isNullAllowed($resolvedClass, $attribute)) {
+                $type = null;
+            }
+
             if (!$isDenormalized) {
                 if (null !== $type) {
                     try {
@@ -618,6 +622,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
         $originalData = $data;
         $isUnionType = \count($types) > ($type instanceof NullableType ? 2 : 1);
+        $failedMember = null;
         $work = $start = null;
         $redo = 0;
         if ($isUnionType) {
@@ -671,7 +676,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             // This is special to xml format only
             // An array with non-int keys is such an element only when the collection accepts int keys, and either rejects string keys or accepts array or object elements
             if ('xml' === $format && $collectionValueType && (!\is_array($data) || (!\is_int(key($data)) && $collectionKeyType->isIdentifiedBy(TypeIdentifier::INT) && (!$collectionKeyType->isIdentifiedBy(TypeIdentifier::STRING) || $collectionValueType->isIdentifiedBy(TypeIdentifier::ARRAY, TypeIdentifier::ITERABLE, TypeIdentifier::OBJECT)))) && !$collectionValueType->isIdentifiedBy(TypeIdentifier::MIXED)) {
-                $data = [$data];
+                $data = '' === $data ? [] : [$data];
             }
 
             // This try-catch should cover all NotNormalizableValueException (and all return branches after the first
@@ -882,7 +887,22 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     if ($skip) {
                         ++$work[3];
                     } elseif ($this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
+                        $errorCounts = $isUnionType ? array_map(\count(...), array_intersect_key($context, ['not_normalizable_value_exceptions' => true, 'extra_attributes_exceptions' => true])) : [];
                         $value = $this->serializer->denormalize($data, $class, $format, $childContext);
+
+                        if ($isUnionType) {
+                            // the errors that a type of a union collects make it fail, so that the next types are tried
+                            $errors = [];
+                            foreach ($errorCounts as $key => $errorCount) {
+                                $errors[$key] = array_splice($context[$key], $errorCount);
+                            }
+
+                            if ($error = $errors['not_normalizable_value_exceptions'][0] ?? $errors['extra_attributes_exceptions'][0] ?? null) {
+                                $failedMember ??= [$value, $errors];
+
+                                throw $error;
+                            }
+                        }
 
                         if ($redo) {
                             $work[2] += min($redo, $work[1] - $attempt[1] - $work[2] + $attempt[2]);
@@ -964,6 +984,15 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     $redo = max($redo, $size);
                 }
             }
+        }
+
+        if ($failedMember) {
+            // no type accepts the data: report the errors of the first one that collected some
+            foreach ($failedMember[1] as $key => $errors) {
+                array_push($context[$key], ...$errors);
+            }
+
+            return $failedMember[0];
         }
 
         if ('' === $data && (XmlEncoder::FORMAT === $format || CsvEncoder::FORMAT === $format) && $type->isNullable()) {
@@ -1129,6 +1158,28 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return null;
+    }
+
+    private function isNullAllowed(string $class, string $attribute): bool
+    {
+        if (null === $declared = $this->getDeclaredAttribute($class, $attribute)) {
+            return false;
+        }
+
+        [$class, $name] = $declared;
+        // "mixed" doesn't tell more than no type at all, so the PHPDoc decides
+        $types = array_filter([
+            property_exists($class, $name) ? (new \ReflectionProperty($class, $name))->getType() : null,
+            method_exists($class, 'set'.$name) ? ((new \ReflectionMethod($class, 'set'.$name))->getParameters()[0] ?? null)?->getType() : null,
+        ], static fn ($type) => $type && 'mixed' !== (string) $type);
+
+        foreach ($types as $type) {
+            if (!$type->allowsNull()) {
+                return false;
+            }
+        }
+
+        return (bool) $types;
     }
 
     /**

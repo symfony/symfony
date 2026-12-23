@@ -77,6 +77,7 @@ class OidcUserInfoTokenHandlerFactory implements TokenHandlerFactoryInterface
                         ->info('Enable the OIDC discovery.')
                         ->children()
                             ->arrayNode('cache')
+                                ->isRequired()
                                 ->children()
                                     ->scalarNode('id')
                                         ->info('Cache service id to use to cache the OIDC discovery configuration.')

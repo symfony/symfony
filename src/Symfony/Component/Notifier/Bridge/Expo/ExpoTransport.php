@@ -44,7 +44,7 @@ final class ExpoTransport extends AbstractTransport
 
     public function supports(MessageInterface $message): bool
     {
-        return $message instanceof PushMessage;
+        return $message instanceof PushMessage && (null === $message->getOptions() || $message->getOptions() instanceof ExpoOptions);
     }
 
     /**

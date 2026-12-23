@@ -78,6 +78,7 @@ class RedirectControllerTest extends TestCase
             '_route_params' => [
                 'route' => $route,
                 'permanent' => $permanent,
+                '_stateless' => true,
                 'additional-parameter' => 'value',
                 'ignoreAttributes' => $ignoreAttributes,
                 'keepRequestMethod' => $keepRequestMethod,

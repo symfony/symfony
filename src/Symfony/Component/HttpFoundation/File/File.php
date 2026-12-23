@@ -97,7 +97,7 @@ class File extends \SplFileInfo
             restore_error_handler();
         }
         if (!$renamed) {
-            throw new FileException(\sprintf('Could not move the file "%s" to "%s" (%s).', $this->getPathname(), $target, strip_tags($error)));
+            throw new FileException(\sprintf('Could not move the file "%s" to "%s" (%s).', $this->getPathname(), $target, strip_tags($error ?? 'unknown error')));
         }
 
         @chmod($target, 0o666 & ~umask());

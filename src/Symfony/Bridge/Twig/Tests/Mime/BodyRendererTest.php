@@ -164,6 +164,16 @@ class BodyRendererTest extends TestCase
         $this->assertSame($cid, $inlinePart->getContentId());
     }
 
+    public function testRepeatedImageIsEmbeddedOnce()
+    {
+        $email = $this->prepareEmail(null, '<img src="{{ email.image("image.jpg") }}"><img src="{{ email.image("image.jpg") }}">');
+
+        $this->assertCount(1, $email->getAttachments());
+        $cid = $email->getAttachments()[0]->getContentId();
+        $this->assertSame(\sprintf('<img src="cid:%1$s"><img src="cid:%1$s">', $cid), $email->getHtmlBody());
+        $this->assertSame(1, substr_count($email->toString(), 'Content-ID: <'.$cid.'>'));
+    }
+
     private function prepareEmail(?string $text, ?string $html, array $context = [], ?HtmlToTextConverterInterface $converter = null, ?LocaleSwitcher $localeSwitcher = null, ?string $locale = null): TemplatedEmail
     {
         $twig = new Environment(new ArrayLoader([

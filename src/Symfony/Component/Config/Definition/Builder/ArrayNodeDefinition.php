@@ -550,6 +550,7 @@ class ArrayNodeDefinition extends NodeDefinition implements ParentNodeDefinition
         if (isset($this->merge)) {
             $node->setAllowOverwrite($this->merge->allowOverwrite);
             $node->setAllowFalse($this->merge->allowFalse);
+            $this->attribute('can_be_unset', $this->merge->allowFalse);
         }
 
         if (isset($this->validation)) {

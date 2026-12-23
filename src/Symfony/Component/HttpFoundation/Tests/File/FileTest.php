@@ -14,6 +14,7 @@ namespace Symfony\Component\HttpFoundation\Tests\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use Symfony\Component\HttpFoundation\File\Exception\FileNotFoundException;
 use Symfony\Component\HttpFoundation\File\File;
 
@@ -83,6 +84,33 @@ class FileTest extends TestCase
         $this->assertEquals(realpath($targetPath), $movedFile->getRealPath());
 
         @unlink($targetPath);
+    }
+
+    public function testMoveFailsWithoutWarning()
+    {
+        $wrapper = new class {
+            public $context;
+
+            public function url_stat(): array
+            {
+                return ['mode' => 0o040777];
+            }
+
+            public function rename(): bool
+            {
+                return false;
+            }
+        };
+        stream_wrapper_register('test-move', $wrapper::class);
+        try {
+            $file = new File('test-move://source', false);
+            $this->expectException(FileException::class);
+            $this->expectExceptionMessage('Could not move the file "test-move://source" to "test-move://target'.\DIRECTORY_SEPARATOR.'source" (unknown error).');
+
+            $file->move('test-move://target');
+        } finally {
+            stream_wrapper_unregister('test-move');
+        }
     }
 
     public function testMoveWithNewName()

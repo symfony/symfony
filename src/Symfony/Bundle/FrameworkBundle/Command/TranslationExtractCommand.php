@@ -355,7 +355,7 @@ class TranslationExtractCommand extends Command
         }
 
         // extract all messages and subtract intl-icu messages
-        if ($messages = array_diff($catalogue->all($domain), $intlMessages)) {
+        if ($messages = array_diff_key($catalogue->all($domain), $intlMessages)) {
             $filteredCatalogue->add($messages, $domain);
         }
         foreach ($catalogue->getResources() as $resource) {
@@ -395,7 +395,7 @@ class TranslationExtractCommand extends Command
             }
 
             // extract all messages and subtract intl-icu messages
-            if ($messages = array_diff($catalogue->all($domain), $intlMessages)) {
+            if ($messages = array_diff_key($catalogue->all($domain), $intlMessages)) {
                 if (self::DESC === $sort) {
                     krsort($messages);
                 } elseif (self::ASC === $sort) {

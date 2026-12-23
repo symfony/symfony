@@ -69,6 +69,7 @@ use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\Messenger\Worker;
+use Symfony\Component\RateLimiter\Policy\TokenBucketLimiter;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Reservation;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
@@ -712,6 +713,35 @@ class WorkerTest extends TestCase
 
         $this->assertSame(4, $receiver->getAcknowledgeCount());
         $this->assertSame(3, $rateLimitCount);
+    }
+
+    public function testWorkerReachesTheConfiguredRateLimit()
+    {
+        $receiver = new DummyReceiver([array_fill(0, 6, new Envelope(new DummyMessage('message')))]);
+
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnArgument(0);
+
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(6));
+
+        $rateLimitFactory = new RateLimiterFactory([
+            'id' => 'bus',
+            'policy' => 'token_bucket',
+            'limit' => 2,
+            'rate' => ['interval' => '1 minute', 'amount' => 2],
+        ], new InMemoryStorage());
+
+        ClockMock::register(Reservation::class);
+        ClockMock::register(InMemoryStorage::class);
+        ClockMock::register(TokenBucketLimiter::class);
+
+        $start = microtime(true);
+        $worker = new Worker(['bus' => $receiver], $bus, $eventDispatcher, null, ['bus' => $rateLimitFactory], new MockClock());
+        $worker->run();
+
+        $this->assertSame(6, $receiver->getAcknowledgeCount());
+        $this->assertEqualsWithDelta(120, microtime(true) - $start, 1);
     }
 
     public function testWorkerShouldLogOnStop()

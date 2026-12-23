@@ -361,6 +361,34 @@ class PdoStoreTest extends AbstractStoreTestCase
         yield 'SQL Server' => ['sqlsrv', "CEILING(CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0"];
     }
 
+    public function testSaveSucceedsWhenTheTableIsCreatedConcurrently()
+    {
+        $store = new class('sqlite::memory:') extends PdoStore {
+            public function createTable(): void
+            {
+                parent::createTable();
+                parent::createTable();
+            }
+        };
+        $key = new Key(__METHOD__);
+
+        $store->save($key);
+
+        $this->assertTrue($store->exists($key));
+    }
+
+    public function testSaveThrowsTheCreationErrorWhenTheTableCannotBeCreated()
+    {
+        $pdo = new \PDO('sqlite::memory:');
+        $pdo->exec('PRAGMA query_only = 1');
+        $store = new PdoStore($pdo);
+
+        $this->expectException(\PDOException::class);
+        $this->expectExceptionMessage('readonly database');
+
+        $store->save(new Key(__METHOD__));
+    }
+
     public function testSaveSucceedsWhenThePruneFailsOutsideATransaction()
     {
         $pdo = new \PDO('sqlite::memory:');
@@ -388,6 +416,63 @@ class PdoStoreTest extends AbstractStoreTestCase
         $this->expectExceptionMessageMatches('/Prune failed/');
 
         $store->save(new Key(__METHOD__));
+    }
+
+    public function testSaveConflictsWhenTheUpdateDeadlocksOutsideATransaction()
+    {
+        $deadlock = $this->createPdoException('40001', 1213);
+        $store = new PdoStore($this->createFailingPdo($deadlock, false));
+
+        try {
+            $store->save(new Key(__METHOD__));
+            $this->fail('The save should have failed.');
+        } catch (LockConflictedException $e) {
+            $this->assertSame($deadlock, $e->getPrevious());
+        }
+    }
+
+    public function testSaveThrowsWhenTheUpdateDeadlocksInsideATransaction()
+    {
+        $deadlock = $this->createPdoException('40001', 1213);
+        $store = new PdoStore($this->createFailingPdo($deadlock, true));
+
+        $this->expectExceptionObject($deadlock);
+
+        $store->save(new Key(__METHOD__));
+    }
+
+    public function testSaveThrowsWhenTheUpdateFailsWithoutDeadlock()
+    {
+        $failure = $this->createPdoException('HY000', 2006);
+        $store = new PdoStore($this->createFailingPdo($failure, false));
+
+        $this->expectExceptionObject($failure);
+
+        $store->save(new Key(__METHOD__));
+    }
+
+    private function createPdoException(string $sqlState, int $code): \PDOException
+    {
+        $exception = new \PDOException('Statement failed');
+        $exception->errorInfo = [$sqlState, $code, 'Statement failed'];
+
+        return $exception;
+    }
+
+    private function createFailingPdo(\PDOException $exception, bool $inTransaction): \PDO
+    {
+        $stmt = $this->createStub(\PDOStatement::class);
+        $stmt->method('execute')->willThrowException($exception);
+
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')->willReturnMap([
+            [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+            [\PDO::ATTR_DRIVER_NAME, 'mysql'],
+        ]);
+        $pdo->method('inTransaction')->willReturn($inTransaction);
+        $pdo->method('prepare')->willReturn($stmt);
+
+        return $pdo;
     }
 
     public function testPostgreSqlClockIsTheTimeOfTheStatement()

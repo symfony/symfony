@@ -222,6 +222,50 @@ class SesApiAsyncAwsTransportTest extends TestCase
         $this->assertSame('foobar', $message->getMessageId());
     }
 
+    #[DataProvider('provideCcAndBccSentToApi')]
+    public function testCcAndBccNotInTheEnvelopeAreNotSent(array $expectedDestination, array $envelopeRecipients)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedDestination): ResponseInterface {
+            $content = json_decode($options['body'], true);
+
+            $this->assertSame($expectedDestination, $content['Destination']);
+
+            return new MockResponse('{"MessageId": "foobar"}', [
+                'http_code' => 200,
+            ]);
+        });
+
+        $transport = new SesApiAsyncAwsTransport(new SesClient(Configuration::create(['sharedConfigFile' => false]), new NullProvider(), $client));
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to('alice@example.com')
+            ->cc('carol@example.com', 'erin@example.com')
+            ->bcc('dave@example.com')
+            ->from('newsletter@example.com')
+            ->text('Hello There!');
+
+        $transport->send($mail, new Envelope(new Address('bounces@example.com'), array_map(static fn (string $address) => new Address($address), $envelopeRecipients)));
+
+        $this->assertSame(1, $client->getRequestsCount());
+    }
+
+    public static function provideCcAndBccSentToApi(): iterable
+    {
+        yield 'envelope redirected to another recipient' => [
+            ['ToAddresses' => ['dev@example.com']],
+            ['dev@example.com'],
+        ];
+        yield 'envelope with all the recipients' => [
+            ['ToAddresses' => ['alice@example.com'], 'CcAddresses' => ['carol@example.com', 'erin@example.com'], 'BccAddresses' => ['dave@example.com']],
+            ['alice@example.com', 'carol@example.com', 'erin@example.com', 'dave@example.com'],
+        ];
+        yield 'envelope with some of the recipients' => [
+            ['ToAddresses' => ['alice@example.com'], 'CcAddresses' => ['erin@example.com']],
+            ['alice@example.com', 'erin@example.com'],
+        ];
+    }
+
     public function testSendThrowsForErrorResponse()
     {
         $client = new MockHttpClient(static function (string $method, string $url, array $options): ResponseInterface {
@@ -248,6 +292,57 @@ class SesApiAsyncAwsTransportTest extends TestCase
 
         $this->expectException(HttpTransportException::class);
         $this->expectExceptionMessage('Unable to send an email: i\'m a teapot (code 418).');
+        $transport->send($mail);
+    }
+
+    public function testSendWithBodiesFromResources()
+    {
+        $bodies = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$bodies): ResponseInterface {
+            $bodies[] = json_decode($options['body'], true)['Content']['Simple']['Body'];
+
+            return new MockResponse('{"MessageId": "foobar"}', ['http_code' => 200]);
+        });
+
+        $transport = new SesApiAsyncAwsTransport(new SesClient(Configuration::create(['sharedConfigFile' => false]), new NullProvider(), $client));
+
+        $text = fopen('php://memory', 'r+');
+        fwrite($text, 'Hello There!');
+        $html = fopen('php://memory', 'r+');
+        fwrite($html, '<b>Hello There!</b>');
+
+        $mail = (new Email())
+            ->subject('Hello!')
+            ->to('saif.gmati@symfony.com')
+            ->from('fabpot@symfony.com')
+            ->text($text)
+            ->html($html, 'iso-8859-1');
+
+        $transport->send($mail);
+        $transport->send($mail);
+
+        $expected = [
+            'Text' => ['Data' => 'Hello There!', 'Charset' => 'utf-8'],
+            'Html' => ['Data' => '<b>Hello There!</b>', 'Charset' => 'iso-8859-1'],
+        ];
+        $this->assertSame([$expected, $expected], $bodies);
+    }
+
+    public function testBodyFromNonSeekableResourceIsNotSentEmpty()
+    {
+        $client = new MockHttpClient(static fn () => new MockResponse('{"MessageId": "foobar"}', ['http_code' => 200]));
+        $transport = new SesApiAsyncAwsTransport(new SesClient(Configuration::create(['sharedConfigFile' => false]), new NullProvider(), $client));
+
+        $mail = (new Email())
+            ->to('saif.gmati@symfony.com')
+            ->from('fabpot@symfony.com')
+            ->subject('Hello!')
+            ->text(popen('echo content', 'r'));
+
+        $transport->send($mail);
+
+        $this->expectExceptionMessage('The body of the email comes from a resource that cannot be read again.');
+
         $transport->send($mail);
     }
 

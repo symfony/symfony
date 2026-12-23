@@ -205,6 +205,7 @@ abstract class AbstractBootstrap3HorizontalLayoutTestCase extends AbstractBootst
         $this->assertMatchesXpath($html,
             '/div
     [@class="form-group"]
+    [.//input[@aria-describedby="name_help"]]
     [
         ./div[@class="col-sm-2" or @class="col-sm-10"]
         /following-sibling::div[@class="col-sm-2" or @class="col-sm-10"]

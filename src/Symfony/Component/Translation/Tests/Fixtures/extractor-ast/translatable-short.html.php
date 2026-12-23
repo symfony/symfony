@@ -45,3 +45,7 @@ EOF
 <?php t('translatable-short typecast', ['a' => (int) '123'], 'not_messages'); ?>
 
 <?php t('translatable-short default domain', [], null); ?>
+
+<?php t(message: 'translatable-short named-argument'); ?>
+
+<?php t(domain: 'not_messages', message: 'translatable-short disordered-named-arguments'); ?>

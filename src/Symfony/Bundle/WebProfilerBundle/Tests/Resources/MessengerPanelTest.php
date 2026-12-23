@@ -14,6 +14,7 @@ namespace Symfony\Bundle\WebProfilerBundle\Tests\Resources;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\WebProfilerBundle\Profiler\CodeExtension;
 use Symfony\Bundle\WebProfilerBundle\Twig\WebProfilerExtension;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\ErrorHandler\ErrorRenderer\FileLinkFormatter;
 use Symfony\Component\Messenger\DataCollector\MessengerDataCollector;
 use Symfony\Component\Messenger\MessageBus;
@@ -35,10 +36,12 @@ class MessengerPanelTest extends TestCase
         $bus = new TraceableMessageBus(new MessageBus());
         $bus->dispatch(new \stdClass());
 
-        $panel = $this->renderPanel($bus);
+        $caller = (new Crawler($this->renderPanel($bus)))->filter('.message-bus-dispatch-caller');
+        $file = $caller->filter('[title]');
 
-        $this->assertStringContainsString('title="'.__FILE__.'">MessengerPanelTest.php</', $panel);
-        $this->assertStringContainsString('<div class="trace"><ol start=', preg_replace('/>\s+</', '><', $panel));
+        $this->assertSame(__FILE__, $file->attr('title'));
+        $this->assertSame(basename(__FILE__), $file->text());
+        $this->assertStringContainsString('$bus->dispatch(', $caller->filter('.trace .selected')->text());
     }
 
     public function testPanelRendersACallerWithoutFile()
@@ -50,10 +53,9 @@ class MessengerPanelTest extends TestCase
 
         $this->assertNull($bus->getDispatchedMessages()[0]['caller']['file']);
 
-        $panel = $this->renderPanel($bus);
+        $caller = (new Crawler($this->renderPanel($bus)))->filter('.message-bus-dispatch-caller');
 
-        $this->assertStringContainsString('<td class="message-bus-dispatch-caller">', $panel);
-        $this->assertStringContainsString('<div class="trace"></div>', preg_replace('/>\s+</', '><', $panel));
+        $this->assertSame('', $caller->filter('.trace')->text());
     }
 
     private function renderPanel(TraceableMessageBus $bus): string

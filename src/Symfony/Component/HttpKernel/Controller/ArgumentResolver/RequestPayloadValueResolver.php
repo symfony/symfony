@@ -303,7 +303,21 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
     private function mapUploadedFile(Request $request, ArgumentMetadata $argument, MapUploadedFile $attribute): UploadedFile|array|null
     {
         if ($files = $request->files->get($attribute->name ?? $argument->getName())) {
-            return !\is_array($files) && $argument->isVariadic() ? [$files] : $files;
+            $isList = \in_array($argument->getType(), ['array', 'iterable'], true);
+
+            if (!\is_array($files)) {
+                return $argument->isVariadic() || $isList ? [$files] : $files;
+            }
+
+            if (!$isList && is_a($argument->getType(), \SplFileInfo::class, true)) {
+                foreach ($argument->isVariadic() ? $files : [$files] as $key => $file) {
+                    if (\is_array($file)) {
+                        throw new PartialDenormalizationException(null, [NotNormalizableValueException::createForUnexpectedDataType('Data expected to be of type "file" ("array" given).', $file, ['file'], $argument->getName().($argument->isVariadic() ? '['.$key.']' : ''), true)]);
+                    }
+                }
+            }
+
+            return $files;
         }
 
         if ($argument->isNullable() || $argument->hasDefaultValue()) {

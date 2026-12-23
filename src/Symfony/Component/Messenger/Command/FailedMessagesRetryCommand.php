@@ -26,6 +26,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageSkipEvent;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
@@ -42,6 +43,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 {
     private const DEFAULT_KEEPALIVE_INTERVAL = 5;
 
+    private array $skippedIds = [];
     private bool $shouldStop = false;
     private bool $forceExit = false;
     private ?Worker $worker = null;
@@ -177,6 +179,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
     {
         $receiver = $this->failureTransports->get($failureTransportName);
         $count = 0;
+        $this->skippedIds = [];
         if ($receiver instanceof ListableReceiverInterface) {
             // for listable receivers, find the messages one-by-one
             // this avoids using get(), which for some less-robust
@@ -187,9 +190,14 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
                 $envelopes = [];
                 $this->phpSerializer?->acceptPhpIncompleteClass();
                 try {
-                    foreach ($receiver->all(1) as $envelope) {
+                    foreach ($receiver->all(\count($this->skippedIds) + 1) as $envelope) {
+                        if (isset($this->skippedIds[(string) $this->getMessageId($envelope)])) {
+                            continue;
+                        }
+
                         ++$count;
                         $envelopes[] = $envelope;
+                        break;
                     }
                 } finally {
                     $this->phpSerializer?->rejectPhpIncompleteClass();
@@ -209,7 +217,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
         // avoid success message if nothing was processed
         if (1 <= $count && !$this->shouldStop) {
-            $io->success('All failed messages have been handled or removed!');
+            $io->success('All failed messages have been handled, removed or skipped!');
         }
     }
 
@@ -235,7 +243,8 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             }
 
             if ('skip' === $choice) {
-                $this->eventDispatcher->dispatch(new WorkerMessageSkipEvent($envelope, $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
+                $event = $this->eventDispatcher->dispatch(new WorkerMessageSkipEvent($envelope->with(new ReceivedStamp($failureTransportName)), $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
+                $this->skippedIds[(string) $this->getMessageId($event->getEnvelope())] = true;
             }
 
             $messageReceivedEvent->shouldHandle(false);

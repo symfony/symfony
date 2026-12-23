@@ -24,6 +24,7 @@ use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
@@ -369,6 +370,104 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $tester->execute(['id' => ['10']]);
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
+    public function testSkipRequeuesMessageWhoseOriginalTransportDoesNotExistAnymore()
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('find')->willReturn(new Envelope(new \stdClass(), [new SentToFailureTransportStamp('old_name')]));
+        $receiver->expects($this->once())->method('reject');
+
+        $sender = $this->createMock(SenderInterface::class);
+        $sender->expects($this->once())->method('send')
+            ->with($this->callback(static fn (Envelope $envelope) => 'old_name' === $envelope->last(SentToFailureTransportStamp::class)->getOriginalReceiverName()))
+            ->willReturnArgument(0);
+        $otherSender = $this->createMock(SenderInterface::class);
+        $otherSender->expects($this->never())->method('send');
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator([
+            'other' => static fn () => $otherSender,
+            'new_name' => static fn () => $sender,
+        ]), null, ['other' => 'other_failed', 'new_name' => 'failed']));
+
+        $command = new FailedMessagesRetryCommand(
+            'failed',
+            new ServiceLocator(['failed' => static fn () => $receiver]),
+            new MessageBus(),
+            $dispatcher
+        );
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['skip']);
+
+        $tester->execute(['id' => ['10']]);
+        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
+    public function testInteractiveRunAsksOnlyOnceForSkippedMessages()
+    {
+        $transport = new class implements ListableReceiverInterface, SenderInterface {
+            public array $envelopes = [];
+            private int $lastId = 0;
+
+            public function send(Envelope $envelope): Envelope
+            {
+                $id = ++$this->lastId;
+
+                return $this->envelopes[$id] = $envelope->with(new TransportMessageIdStamp($id));
+            }
+
+            public function all(?int $limit = null): iterable
+            {
+                yield from \array_slice($this->envelopes, 0, $limit);
+            }
+
+            public function find(mixed $id): ?Envelope
+            {
+                return $this->envelopes[$id] ?? null;
+            }
+
+            public function get(): iterable
+            {
+                return [];
+            }
+
+            public function ack(Envelope $envelope): void
+            {
+                $this->reject($envelope);
+            }
+
+            public function reject(Envelope $envelope): void
+            {
+                unset($this->envelopes[$envelope->last(TransportMessageIdStamp::class)->getId()]);
+            }
+        };
+
+        foreach (['first', 'second', 'third'] as $message) {
+            $transport->send(new Envelope(new DummyMessage($message), [new SentToFailureTransportStamp('async')]));
+        }
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['async' => static fn () => $transport])));
+
+        $command = new FailedMessagesRetryCommand(
+            'failed',
+            new ServiceLocator(['failed' => static fn () => $transport]),
+            new MessageBus(),
+            $dispatcher
+        );
+
+        $tester = new CommandTester($command);
+
+        for ($i = 0; $i < 2; ++$i) {
+            $tester->setInputs(['skip', 'delete', 'skip', 'delete']);
+            $tester->execute([]);
+
+            $this->assertSame(3 - $i, substr_count($tester->getDisplay(), 'Please select an action'));
+        }
+
+        $this->assertSame(['first'], array_map(static fn ($envelope) => $envelope->getMessage()->getMessage(), array_values($transport->envelopes)));
     }
 
     #[RequiresPhpExtension('pcntl')]

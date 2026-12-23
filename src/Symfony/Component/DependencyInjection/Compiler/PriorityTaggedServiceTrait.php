@@ -108,7 +108,8 @@ trait PriorityTaggedServiceTrait
                 } elseif (null === $defaultPriority && $defaultPriorityMethod && $reflector) {
                     $defaultPriority = PriorityTaggedServiceUtil::getDefault($serviceId, $reflector, $defaultPriorityMethod, $tagName, 'priority') ?? $defaultAttributePriority;
                     if (null === $defaultPriority && null !== $innerReflector) {
-                        $defaultPriority = PriorityTaggedServiceUtil::getDefault($serviceId, $innerReflector, $defaultPriorityMethod, $tagName, 'priority');
+                        $defaultPriority = PriorityTaggedServiceUtil::getDefault($serviceId, $innerReflector, $defaultPriorityMethod, $tagName, 'priority')
+                            ?? ($innerReflector->getAttributes(AsTaggedItem::class)[0] ?? null)?->newInstance()->priority;
                     }
                 }
                 $priority ??= $defaultPriority ??= 0;

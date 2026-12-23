@@ -53,6 +53,29 @@ class JsonManifestVersionStrategyTest extends TestCase
     }
 
     #[DataProvider('provideValidStrategies')]
+    public function testApplyVersionKeepsTheQueryString(JsonManifestVersionStrategy $strategy)
+    {
+        $this->assertSame('css/styles.555def.css?x=1', $strategy->applyVersion('css/styles.css?x=1'));
+        $this->assertSame('css/styles.555def.css?x=1#icon', $strategy->applyVersion('css/styles.css?x=1#icon'));
+        $this->assertSame('css/styles.555def.css#icon?x', $strategy->applyVersion('css/styles.css#icon?x'));
+        $this->assertSame('app.js?id=123abc&debug=1', $strategy->applyVersion('app.js?debug=1'));
+        $this->assertSame('css/other.css?x=1', $strategy->applyVersion('css/other.css?x=1'));
+    }
+
+    #[DataProvider('provideValidStrictStrategies')]
+    public function testApplyVersionKeepsTheQueryStringInStrictMode(JsonManifestVersionStrategy $strategy)
+    {
+        $this->assertSame('css/styles.555def.css?x=1', $strategy->applyVersion('css/styles.css?x=1'));
+    }
+
+    #[DataProvider('provideValidStrictStrategies')]
+    public function testApplyVersionPrefersAManifestKeyContainingAQueryString(JsonManifestVersionStrategy $strategy)
+    {
+        $this->assertSame('img.1.abc.php', $strategy->applyVersion('img.php?id=1'));
+        $this->assertSame('img.1.abc.php#icon', $strategy->applyVersion('img.php?id=1#icon'));
+    }
+
+    #[DataProvider('provideValidStrategies')]
     public function testApplyVersionWhenKeyDoesNotExistInManifest(JsonManifestVersionStrategy $strategy)
     {
         $this->assertSame('css/other.css', $strategy->applyVersion('css/other.css'));

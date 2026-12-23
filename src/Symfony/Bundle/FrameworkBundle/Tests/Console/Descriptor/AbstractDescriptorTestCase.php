@@ -138,6 +138,8 @@ abstract class AbstractDescriptorTestCase extends TestCase
         }
 
         $definitionsWithArgs['definition_arguments_with_enum'] = (new Definition('definition_with_enum'))->setArgument(0, FooUnitEnum::FOO);
+        $definitionsWithArgs['definition_arguments_with_scalars'] = (new Definition('definition_with_scalars', [true, false, null, '', 'foo', 0, [false, null]]))
+            ->addTag('tag1', ['true' => true, 'false' => false, 'null' => null, 'empty' => '', 'string' => 'foo', 'int' => 0]);
 
         return static::getDescriptionTestData($definitionsWithArgs);
     }

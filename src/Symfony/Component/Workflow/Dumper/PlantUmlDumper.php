@@ -70,13 +70,26 @@ class PlantUmlDumper implements DumperInterface
         foreach ($definition->getPlaces() as $place) {
             $code[] = $this->getState($place, $definition, $marking);
         }
+        $transitionIds = [];
         if ($this->isWorkflowTransitionType()) {
+            $names = array_map($this->escape(...), array_values($definition->getPlaces()));
             foreach ($definition->getTransitions() as $transition) {
+                $names[] = $this->escape($transition->getName());
+            }
+            $names = array_count_values($names);
+
+            foreach ($definition->getTransitions() as $i => $transition) {
                 $transitionEscaped = $this->escape($transition->getName());
-                $code[] = "agent $transitionEscaped";
+                if (1 === $names[$transitionEscaped]) {
+                    $transitionIds[$i] = $transitionEscaped;
+                    $code[] = "agent $transitionEscaped";
+                } else {
+                    $transitionIds[$i] = "transition_$i";
+                    $code[] = "agent $transitionEscaped as {$transitionIds[$i]}";
+                }
             }
         }
-        foreach ($definition->getTransitions() as $transition) {
+        foreach ($definition->getTransitions() as $i => $transition) {
             $transitionEscaped = $this->escape($transition->getName());
             foreach ($transition->getFroms(true) as $fromArc) {
                 $fromEscaped = $this->escape($fromArc->place);
@@ -100,8 +113,8 @@ class PlantUmlDumper implements DumperInterface
                         }
 
                         $lines = [
-                            "{$fromEscaped} -{$transitionColor}-> {$transitionEscaped}{$transitionLabel}",
-                            "{$transitionEscaped} -{$transitionColor}-> {$toEscaped}{$transitionLabel}",
+                            "{$fromEscaped} -{$transitionColor}-> {$transitionIds[$i]}{$transitionLabel}",
+                            "{$transitionIds[$i]} -{$transitionColor}-> {$toEscaped}{$transitionLabel}",
                         ];
                         foreach ($lines as $line) {
                             if (!\in_array($line, $code)) {

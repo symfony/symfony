@@ -116,6 +116,17 @@ class TranslatorBagTest extends TestCase
         ], $this->getAllMessagesFromTranslatorBag($bagResult));
     }
 
+    public function testIntersectKeepsMessagesWithTheSameTextAsMessagesOfTheOtherBagOnly()
+    {
+        $bagA = new TranslatorBag();
+        $bagA->addCatalogue(new MessageCatalogue('en', ['messages' => ['foo' => 'same']]));
+
+        $bagB = new TranslatorBag();
+        $bagB->addCatalogue(new MessageCatalogue('en', ['messages' => ['foo' => 'old', 'bar' => 'same']]));
+
+        $this->assertSame(['en' => ['messages' => ['foo' => 'same']]], $this->getAllMessagesFromTranslatorBag($bagA->intersect($bagB)));
+    }
+
     private function getAllMessagesFromTranslatorBag(TranslatorBag $translatorBag): array
     {
         $allMessages = [];

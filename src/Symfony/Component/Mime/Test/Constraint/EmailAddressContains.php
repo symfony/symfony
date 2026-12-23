@@ -38,7 +38,10 @@ final class EmailAddressContains extends Constraint
             throw new \LogicException('Unable to test a message address on a RawMessage instance.');
         }
 
-        $header = $message->getHeaders()->get($this->headerName);
+        if (null === $header = $message->getHeaders()->get($this->headerName)) {
+            return false;
+        }
+
         if ($header instanceof MailboxHeader) {
             return $this->expectedValue === $header->getAddress()->getAddress();
         } elseif ($header instanceof MailboxListHeader) {
@@ -59,6 +62,6 @@ final class EmailAddressContains extends Constraint
      */
     protected function failureDescription($message): string
     {
-        return \sprintf('the Email %s (value is %s)', $this->toString(), $message->getHeaders()->get($this->headerName)->getBodyAsString());
+        return \sprintf('the Email %s (value is %s)', $this->toString(), $message->getHeaders()->get($this->headerName)?->getBodyAsString() ?? 'null');
     }
 }

@@ -266,6 +266,7 @@
 {% endblock %}
 
 {% macro render_transport_details(collector, transport, show_transport_name = false) %}
+    {% set discr = random() %}
     <div class="card">
         {% set num_emails = collector.events.events(transport)|length %}
         {% if num_emails > 1 %}
@@ -281,11 +282,11 @@
                     </thead>
                     <tbody>
                         {% for event in collector.events.events(transport) %}
-                            <tr class="mailer-email-summary-table-row {{ loop.first ? 'active' }}" data-target="#email-{{ loop.index }}">
+                            <tr class="mailer-email-summary-table-row {{ loop.first ? 'active' }}" data-target="#email-{{ discr }}-{{ loop.index }}">
                                 <td>{{ loop.index }}</td>
                                 <td>{{ event.message.headers.get('subject').bodyAsString()|default('(No subject)') }}</td>
                                 <td>{{ event.message.headers.get('to').bodyAsString()|default(event.envelope.recipients|map(addr => addr.toString())|join(', ')) }}</td>
-                                <td class="visually-hidden"><button class="mailer-email-summary-table-row-button" data-target="#email-{{ loop.index }}">View email details</button></td>
+                                <td class="visually-hidden"><button class="mailer-email-summary-table-row-button" data-target="#email-{{ discr }}-{{ loop.index }}">View email details</button></td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -293,7 +294,7 @@
             </div>
 
             {% for event in collector.events.events(transport) %}
-                <div class="mailer-email-details {{ loop.first ? 'active' }}" id="email-{{ loop.index }}">
+                <div class="mailer-email-details {{ loop.first ? 'active' }}" id="email-{{ discr }}-{{ loop.index }}">
                     {{ _self.render_email_details(collector, transport, event.message, event.isQueued, show_transport_name) }}
                 </div>
             {% endfor %}

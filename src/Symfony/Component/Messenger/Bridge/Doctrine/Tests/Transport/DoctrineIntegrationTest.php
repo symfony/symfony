@@ -221,6 +221,32 @@ class DoctrineIntegrationTest extends TestCase
         $this->assertEquals('the body', $envelope[0]['body']);
     }
 
+    public function testSendWhenTheTableIsCreatedConcurrently()
+    {
+        $connection = $this->createConnectionWithConcurrentSetup();
+
+        $connection->send('the body', ['my' => 'header']);
+
+        $this->assertSame(1, $connection->getMessageCount());
+    }
+
+    public function testGetWhenTheTableIsCreatedConcurrently()
+    {
+        $this->assertNull($this->createConnectionWithConcurrentSetup()->get());
+    }
+
+    public function testSendThrowsTheCreationErrorWhenTheTableCannotBeCreated()
+    {
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $driverConnection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config);
+        $driverConnection->executeStatement('PRAGMA query_only = 1');
+
+        $this->expectExceptionMessage('readonly database');
+
+        (new Connection([], $driverConnection))->send('the body', []);
+    }
+
     public function testSetupReplacesTheIndexesOfATableCreatedBeforeTheCompositeIndex()
     {
         $this->connection->setup();
@@ -257,5 +283,16 @@ class DoctrineIntegrationTest extends TestCase
     private function formatDateTime(\DateTimeImmutable $dateTime): string
     {
         return $dateTime->format($this->driverConnection->getDatabasePlatform()->getDateTimeFormatString());
+    }
+
+    private function createConnectionWithConcurrentSetup(): Connection
+    {
+        return new class([], $this->driverConnection) extends Connection {
+            public function setup(): void
+            {
+                parent::setup();
+                $this->driverConnection->executeStatement('CREATE TABLE messenger_messages (id INTEGER)');
+            }
+        };
     }
 }

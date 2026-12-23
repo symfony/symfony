@@ -43,6 +43,7 @@
         "symfony/dependency-injection": "<8.1",
         "symfony/event-dispatcher-contracts": "<2.5",
         "symfony/lock": "<7.4",
+        "symfony/rate-limiter": "<7.4.24|>=8.0,<8.1.12",
         "symfony/serializer": "<7.4.4|>=8.0,<8.0.4"
     },
     "autoload": {

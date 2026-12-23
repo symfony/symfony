@@ -600,6 +600,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         $intAccepted = false;
+        $failedMember = null;
         $work = $start = null;
         $redo = 0;
         if ($isUnionType) {
@@ -775,7 +776,16 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     if ($skip) {
                         ++$work[3];
                     } elseif ($this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
+                        $errorCount = \count($context['not_normalizable_value_exceptions'] ?? []);
                         $value = $this->serializer->denormalize($data, $class, $format, $childContext);
+
+                        if ($isUnionType && $errors = \array_slice($context['not_normalizable_value_exceptions'] ?? [], $errorCount)) {
+                            // the errors that a type of a union collects make it fail, so that the next types are tried
+                            array_splice($context['not_normalizable_value_exceptions'], $errorCount);
+                            $failedMember ??= [$value, $errors];
+
+                            throw $errors[0];
+                        }
 
                         if ($redo) {
                             $work[2] += min($redo, $work[1] - $attempt[1] - $work[2] + $attempt[2]);
@@ -861,6 +871,13 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             }
         }
 
+        if ($failedMember) {
+            // no type accepts the data: report the errors of the first one that collected some
+            array_push($context['not_normalizable_value_exceptions'], ...$failedMember[1]);
+
+            return $failedMember[0];
+        }
+
         if ($isNullable) {
             return null;
         }
@@ -937,6 +954,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $filterBoolFailed = false;
 
         $originalData = $data;
+        $failedMember = null;
         $work = $start = null;
         $redo = 0;
         if ($isUnionType) {
@@ -1175,7 +1193,16 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     if ($skip) {
                         ++$work[3];
                     } elseif ($this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
+                        $errorCount = \count($context['not_normalizable_value_exceptions'] ?? []);
                         $value = $this->serializer->denormalize($data, $class, $format, $childContext);
+
+                        if ($isUnionType && $errors = \array_slice($context['not_normalizable_value_exceptions'] ?? [], $errorCount)) {
+                            // the errors that a type of a union collects make it fail, so that the next types are tried
+                            array_splice($context['not_normalizable_value_exceptions'], $errorCount);
+                            $failedMember ??= [$value, $errors];
+
+                            throw $errors[0];
+                        }
 
                         if ($redo) {
                             $work[2] += min($redo, $work[1] - $attempt[1] - $work[2] + $attempt[2]);
@@ -1257,6 +1284,13 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     $redo = max($redo, $size);
                 }
             }
+        }
+
+        if ($failedMember) {
+            // no type accepts the data: report the errors of the first one that collected some
+            array_push($context['not_normalizable_value_exceptions'], ...$failedMember[1]);
+
+            return $failedMember[0];
         }
 
         if ('' === $data && (XmlEncoder::FORMAT === $format || CsvEncoder::FORMAT === $format) && $type->isNullable()) {

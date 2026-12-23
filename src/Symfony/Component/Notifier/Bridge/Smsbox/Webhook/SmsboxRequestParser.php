@@ -68,6 +68,9 @@ final class SmsboxRequestParser extends AbstractRequestParser
             '10' => null,
             default => throw new RejectWebhookException(406, \sprintf('Unknown status: %s', $payload['accuse'])),
         };
+        if (!$name) {
+            return null;
+        }
 
         $event = new SmsEvent($name, $payload['reference'], $payload);
         $event->setRecipientPhone($payload['numero']);

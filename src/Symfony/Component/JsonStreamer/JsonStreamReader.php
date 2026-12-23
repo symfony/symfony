@@ -83,9 +83,9 @@ final class JsonStreamReader implements StreamReaderInterface
     {
         $options += $this->defaultOptions;
         $isStream = \is_resource($input);
-        $path = $this->streamReaderGenerator->generate($type, $isStream, $options);
+        $path = $this->streamReaderGenerator->getPath($type, $isStream, $options);
 
-        $streamReader = $this->streamReaders[$path] ??= require $path;
+        $streamReader = $this->streamReaders[$path] ??= require $this->streamReaderGenerator->generate($type, $isStream, $options);
 
         return $isStream ? $streamReader($input, $this->transformers, $this->lazyInstantiator, $options) : $streamReader($input, $this->transformers, $options);
     }

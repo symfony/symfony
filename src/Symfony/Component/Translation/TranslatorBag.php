@@ -89,7 +89,7 @@ final class TranslatorBag implements TranslatorBagInterface
 
             foreach ($operation->getDomains() as $domain) {
                 $obsoleteCatalogue->add(
-                    array_diff($operation->getMessages($domain), $operation->getNewMessages($domain)),
+                    array_diff_key($operation->getMessages($domain), $operation->getNewMessages($domain)),
                     $domain
                 );
             }

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\DependencyInjection\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -500,6 +501,43 @@ class AbstractKernelTest extends TestCase
         $this->assertCount(1, $kernel->getBundles());
     }
 
+    #[TestWith([RequiredArgumentBundle::class])]
+    #[TestWith([OptionalArgumentBundle::class])]
+    public function testBundlesKeepTheirConstructorArgumentsOnWarmBoot(string $bundleClass)
+    {
+        $kernel = new CustomBundlesKernel('test', false, $this->varDir, [new $bundleClass('custom')]);
+        $kernel->boot();
+        $kernel->shutdown();
+
+        $kernel = new CustomBundlesKernel('test', false, $this->varDir, [new $bundleClass('custom')]);
+        $kernel->boot();
+
+        $this->assertSame('custom', current($kernel->getBundles())->argument);
+    }
+
+    public function testBundleCacheIsRemovedWhenABundleGetsConstructorArguments()
+    {
+        $dir = $this->varDir.'/constructor_arguments';
+        @mkdir($dir.'/config', 0o777, true);
+        file_put_contents($dir.'/config/bundles.php', '<?php return [];');
+        touch($dir.'/config/bundles.php', time() - 10);
+        file_put_contents($dir.'/config/services.yaml', '');
+
+        $kernel = new CustomBundlesKernel('test', true, $dir, [new TestAbstractBundle()]);
+        $kernel->boot();
+        $kernel->shutdown();
+
+        $cachePath = $kernel->getBuildDir().'/'.$kernel->getTestContainerClass().'.bundles.php';
+        $this->assertFileExists($cachePath);
+
+        touch($dir.'/config/services.yaml', time() + 10);
+
+        $kernel = new CustomBundlesKernel('test', true, $dir, [new RequiredArgumentBundle('custom')]);
+        $kernel->boot();
+
+        $this->assertFileDoesNotExist($cachePath);
+    }
+
     public function testConfigureContainerHook()
     {
         $kernel = new ConfigureContainerKernel('test', true);
@@ -800,6 +838,33 @@ class BundleTestKernel extends AbstractKernel
             }
             $this->bundles[$name] = $bundle;
         }
+    }
+}
+
+class CustomBundlesKernel extends TestKernel
+{
+    public function __construct(string $env, bool $debug, string $dir, private array $customBundles)
+    {
+        parent::__construct($env, $debug, $dir);
+    }
+
+    public function registerBundles(): iterable
+    {
+        return $this->customBundles;
+    }
+}
+
+class RequiredArgumentBundle extends AbstractBundle
+{
+    public function __construct(public readonly string $argument)
+    {
+    }
+}
+
+class OptionalArgumentBundle extends AbstractBundle
+{
+    public function __construct(public readonly string $argument = 'default')
+    {
     }
 }
 

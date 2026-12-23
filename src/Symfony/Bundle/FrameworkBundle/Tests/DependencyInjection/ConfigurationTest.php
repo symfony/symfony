@@ -687,6 +687,7 @@ class ConfigurationTest extends TestCase
                     'bar' => ['base_uri' => 'http://example.com', 'rate_limiter' => true, 'retry_failed' => true],
                     'baz' => ['base_uri' => 'http://example.com', 'rate_limiter' => false, 'retry_failed' => false],
                     'qux' => ['base_uri' => 'http://example.com', 'rate_limiter' => 'foo_limiter', 'retry_failed' => ['max_retries' => 88, 'delay' => 999]],
+                    'quux' => 'http://example.com',
                 ],
             ],
         ]]);
@@ -697,6 +698,8 @@ class ConfigurationTest extends TestCase
         $this->assertTrue($scopedClients['foo']['retry_failed']['enabled']);
         $this->assertSame(77, $scopedClients['foo']['retry_failed']['max_retries']);
         $this->assertSame(1000, $scopedClients['foo']['retry_failed']['delay']);
+
+        $this->assertEquals($scopedClients['foo'], $scopedClients['quux']);
 
         $this->assertSame('default_limiter', $scopedClients['bar']['rate_limiter']);
         $this->assertTrue($scopedClients['bar']['retry_failed']['enabled']);

@@ -1965,6 +1965,10 @@ class Configuration implements ConfigurationInterface
                             }
 
                             foreach ($config['scoped_clients'] as &$scopedConfig) {
+                                if (\is_string($scopedConfig)) {
+                                    $scopedConfig = ['base_uri' => $scopedConfig];
+                                }
+
                                 if ($hasDefaultRateLimiter) {
                                     if (!isset($scopedConfig['rate_limiter']) || true === $scopedConfig['rate_limiter']) {
                                         $scopedConfig['rate_limiter'] = $config['default_options']['rate_limiter'];

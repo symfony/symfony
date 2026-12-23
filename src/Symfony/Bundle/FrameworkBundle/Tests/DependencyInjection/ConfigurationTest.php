@@ -674,6 +674,24 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['foo' => 'bar', JsonDecode::DETAILED_ERROR_MESSAGES => false, 'foobar' => 'baz'], $config['serializer']['default_context'] ?? []);
     }
 
+    #[DataProvider('provideIncompleteRateLimiters')]
+    public function testRateLimiterRequiresAnInterval(array $limiter, string $message)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($message);
+
+        (new Processor())->processConfiguration(new Configuration(true), [['rate_limiter' => ['login' => $limiter]]]);
+    }
+
+    public static function provideIncompleteRateLimiters(): iterable
+    {
+        yield 'fixed_window' => [['policy' => 'fixed_window', 'limit' => 5], 'An "interval" must be provided when using the "fixed_window" or "sliding_window" policy.'];
+        yield 'sliding_window' => [['policy' => 'sliding_window', 'limit' => 5], 'An "interval" must be provided when using the "fixed_window" or "sliding_window" policy.'];
+        yield 'token_bucket' => [['policy' => 'token_bucket', 'limit' => 5], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+        yield 'token_bucket with a misplaced interval' => [['policy' => 'token_bucket', 'limit' => 5, 'interval' => '1 minute'], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+        yield 'token_bucket with a rate without interval' => [['policy' => 'token_bucket', 'limit' => 5, 'rate' => ['amount' => 5]], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+    }
+
     public function testScopedHttpClientsInheritRateLimiterAndRetryFailedConfiguration()
     {
         $processor = new Processor();

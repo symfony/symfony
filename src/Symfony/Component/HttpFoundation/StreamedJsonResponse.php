@@ -44,7 +44,7 @@ namespace Symfony\Component\HttpFoundation;
  */
 class StreamedJsonResponse extends StreamedResponse
 {
-    private const PLACEHOLDER = '__symfony_json__';
+    private readonly string $placeholder;
 
     /**
      * @param mixed[]                        $data            JSON Data containing PHP generators which will be streamed as list of data or a Generator
@@ -59,6 +59,9 @@ class StreamedJsonResponse extends StreamedResponse
         private int $encodingOptions = JsonResponse::DEFAULT_ENCODING_OPTIONS,
     ) {
         parent::__construct($this->stream(...), $status, $headers);
+
+        // random, so that no string of the data can be mistaken for a placeholder
+        $this->placeholder = '__symfony_json_'.bin2hex(random_bytes(16)).'__';
 
         if (!$this->headers->get('Content-Type')) {
             $this->headers->set('Content-Type', 'application/json');
@@ -94,25 +97,15 @@ class StreamedJsonResponse extends StreamedResponse
     {
         $generators = [];
 
-        array_walk_recursive($data, static function (&$item, $key) use (&$generators) {
-            if (self::PLACEHOLDER === $key) {
-                // if the placeholder is already in the structure it should be replaced with a new one that explode
-                // works like expected for the structure
-                $generators[] = $key;
-            }
-
+        array_walk_recursive($data, function (&$item) use (&$generators) {
             // generators should be used but for better DX all kind of Traversable and objects are supported
             if (\is_object($item)) {
                 $generators[] = $item;
-                $item = self::PLACEHOLDER;
-            } elseif (self::PLACEHOLDER === $item) {
-                // if the placeholder is already in the structure it should be replaced with a new one that explode
-                // works like expected for the structure
-                $generators[] = $item;
+                $item = $this->placeholder;
             }
         });
 
-        $jsonParts = explode('"'.self::PLACEHOLDER.'"', json_encode($data, $jsonEncodingOptions));
+        $jsonParts = explode('"'.$this->placeholder.'"', json_encode($data, $jsonEncodingOptions));
 
         foreach ($generators as $index => $generator) {
             // send first and between parts of the structure

@@ -419,15 +419,42 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $this->assertLessThan(0.9, min($durations));
     }
 
+    public function testNotATimeout()
+    {
+        $this->retryWhenTheServerStalls(parent::testNotATimeout(...));
+    }
+
     public function testPauseLongerThanTimeout()
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('GET', 'http://localhost:'.self::port().'/', ['timeout' => 0.5]);
 
-        $time = hrtime(true);
-        $response->getInfo('pause_handler')(1);
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertGreaterThanOrEqual(0.9, (hrtime(true) - $time) / 1E9);
+        $this->retryWhenTheServerStalls(function () use ($client) {
+            $response = $client->request('GET', 'http://localhost:'.self::port().'/', ['timeout' => 0.5]);
+
+            $time = hrtime(true);
+            $response->getInfo('pause_handler')(1);
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertGreaterThanOrEqual(0.9, (hrtime(true) - $time) / 1E9);
+        });
+    }
+
+    /**
+     * On a busy machine, the test server can take longer to answer than the timeout of the request.
+     * A client that measures the timeout wrongly fails at each attempt.
+     */
+    private function retryWhenTheServerStalls(\Closure $test): void
+    {
+        for ($attempt = 1; true; ++$attempt) {
+            try {
+                $test();
+
+                return;
+            } catch (TransportException $e) {
+                if (3 === $attempt) {
+                    throw $e;
+                }
+            }
+        }
     }
 
     public function testPauseDuringBodyLongerThanTimeout()

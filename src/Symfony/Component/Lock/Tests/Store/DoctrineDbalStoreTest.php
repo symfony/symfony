@@ -17,6 +17,7 @@ use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\ConnectionLost;
+use Doctrine\DBAL\Exception\ReadOnlyException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
@@ -509,6 +510,36 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         yield 'PostgreSQL' => [PostgreSQLPlatform::class, 'CEIL(CAST(EXTRACT(epoch FROM statement_timestamp()) AS DOUBLE PRECISION)'];
         yield 'Oracle' => [OraclePlatform::class, "CEIL((TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp)"];
         yield 'SQL Server' => [SQLServerPlatform::class, "CEILING(CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0"];
+    }
+
+    public function testSaveSucceedsWhenTheTableIsCreatedConcurrently()
+    {
+        $store = new class('sqlite://localhost/:memory:') extends DoctrineDbalStore {
+            public function createTable(): void
+            {
+                parent::createTable();
+                parent::createTable();
+            }
+        };
+        $key = new Key(__METHOD__);
+
+        $store->save($key);
+
+        $this->assertTrue($store->exists($key));
+    }
+
+    public function testSaveThrowsTheCreationErrorWhenTheTableCannotBeCreated()
+    {
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $conn = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config);
+        $conn->executeStatement('PRAGMA query_only = 1');
+        $store = new DoctrineDbalStore($conn);
+
+        $this->expectException(ReadOnlyException::class);
+        $this->expectExceptionMessage('readonly database');
+
+        $store->save(new Key(__METHOD__));
     }
 
     public function testSaveSucceedsWhenThePruneFailsOutsideATransaction()

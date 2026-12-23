@@ -19,14 +19,14 @@ use Symfony\Component\Semaphore\Exception\InvalidArgumentException;
 /**
  * Limits the number of simultaneous calls to a shared resource.
  */
-final readonly class Bulkhead
+final class Bulkhead
 {
     public function __construct(
-        private SemaphoreFactory $factory,
-        private string $resource,
-        private int $limit,
-        private float $ttlInSecond = 300.0,
-        private ?LoggerInterface $logger = null,
+        private readonly SemaphoreFactory $factory,
+        private readonly string $resource,
+        private readonly int $limit,
+        private readonly float $ttlInSecond = 300.0,
+        private readonly ?LoggerInterface $logger = null,
     ) {
         if (1 > $limit) {
             throw new InvalidArgumentException("The limit ($limit) should be greater than 0.");

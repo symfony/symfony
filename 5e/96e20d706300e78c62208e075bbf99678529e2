@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T18:37:02Z
+
+I moved this to 8.3, because it's a performance change. I also changed the patch a bit. Exact matches now read the metadata directly. The table of the other spellings is built only when a key needs it. This way, objects with few properties are faster too.

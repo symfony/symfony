@@ -333,6 +333,11 @@ final class Renderer implements WidgetRendererInterface
             $this->positionTracker->shiftContentPositions($children, $alignOffset);
         }
 
+        if (null !== $textAlign = $resolvedStyle->getTextAlign()) {
+            // The lines are shifted when the chrome is applied
+            $this->positionTracker->shiftContentPositions($children, $this->chromeApplier->computeTextAlignOffset($textAlign, $childLines->getMaxVisibleWidth(), $innerColumns));
+        }
+
         return $this->chromeApplier->apply($childLines, $columns, $resolvedStyle, $widget);
     }
 

@@ -97,23 +97,9 @@ final class ChromeApplier
         $styledEmptyLine = $style->apply(str_repeat(' ', $innerWidth));
         $topPadding = $paddingTop > 0 ? array_fill(0, $paddingTop, $styledEmptyLine) : [];
         $bottomPadding = $paddingBottom > 0 ? array_fill(0, $paddingBottom, $styledEmptyLine) : [];
-        $textAlign = $style->getTextAlign() ?? TextAlign::Left;
-
-        // For center/right alignment, compute offset from the widest line
-        // so all lines shift uniformly (preserving internal alignment of
-        // multi-line content like FIGlet).
-        $alignPadLeft = 0;
-        if (TextAlign::Left !== $textAlign) {
-            $maxContentWidth = $processedWidths ? max($processedWidths) : 0;
-            $availableSpace = max(0, $contentWidth - $maxContentWidth);
-            $alignPadLeft = match ($textAlign) {
-                TextAlign::Center => (int) floor($availableSpace / 2),
-                TextAlign::Right => $availableSpace,
-            };
-        }
 
         $contentLines = [];
-        $padLen = $paddingLeft + $alignPadLeft;
+        $padLen = $paddingLeft + $this->computeTextAlignOffset($style->getTextAlign() ?? TextAlign::Left, $processedWidths ? max($processedWidths) : 0, $contentWidth);
         $leftPad = str_repeat(' ', $padLen);
         foreach ($processedLines as $i => $line) {
             $lineWithPad = $leftPad.$line;
@@ -203,6 +189,22 @@ final class ChromeApplier
         [$borderLeft, , $paddingLeft] = $this->clampHorizontalChrome($border->left ?? 0, $border->right ?? 0, $padding->left ?? 0, $padding->right ?? 0, $columns);
 
         return [$top, $borderLeft + $paddingLeft];
+    }
+
+    /**
+     * Compute the left offset that the text alignment adds to the lines.
+     *
+     * The offset comes from the widest line so that all lines shift uniformly, which preserves the internal alignment of multi-line content like FIGlet.
+     */
+    public function computeTextAlignOffset(TextAlign $textAlign, int $maxLineWidth, int $contentWidth): int
+    {
+        $availableSpace = max(0, $contentWidth - $maxLineWidth);
+
+        return match ($textAlign) {
+            TextAlign::Left => 0,
+            TextAlign::Center => $availableSpace >> 1,
+            TextAlign::Right => $availableSpace,
+        };
     }
 
     /**

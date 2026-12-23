@@ -1715,6 +1715,45 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertSame(['a' => 'first'], $actual->strings);
     }
 
+    #[DataProvider('provideCollectionClasses')]
+    public function testDenormalizeEmptyCollectionDecodedFromXml(string $class)
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]))]);
+
+        $this->assertSame([], $serializer->denormalize(['children' => ''], $class, 'xml')->children);
+    }
+
+    #[DataProvider('provideCollectionClasses')]
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testDenormalizeEmptyCollectionDecodedFromXmlWithLegacyTypes(string $class)
+    {
+        $extractor = new class implements PropertyTypeExtractorInterface {
+            public function getTypes(string $class, string $property, array $context = []): ?array
+            {
+                return (new PhpDocExtractor())->getTypes($class, $property, $context);
+            }
+        };
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $extractor)]);
+
+        $this->assertSame([], $serializer->denormalize(['children' => ''], $class, 'xml')->children);
+    }
+
+    public static function provideCollectionClasses(): iterable
+    {
+        yield 'strings' => [StringCollection::class];
+        yield 'objects' => [DummyCollection::class];
+        yield 'objects with a required constructor argument' => [DummyWithListOfChildren::class];
+    }
+
+    public function testEmptyCollectionRoundTripInXml()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]))], [new XmlEncoder()]);
+        $object = new DummyWithListOfChildren([]);
+
+        $this->assertEquals($object, $serializer->deserialize($serializer->serialize($object, 'xml'), DummyWithListOfChildren::class, 'xml'));
+    }
+
     public function testDenormalizeUnionOfCollectionAndScalarDecodedFromXml()
     {
         $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]))]);

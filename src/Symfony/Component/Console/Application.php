@@ -1649,6 +1649,10 @@ class Application implements ResetInterface
         $children = [];
         $prefixLength = \strlen($path) + 1;
         foreach ($this->getTreeDescendants($path) as $name) {
+            if ($this->get($name)->isHidden()) {
+                continue;
+            }
+
             $childSegment = explode(':', substr($name, $prefixLength))[0];
             $children[$childSegment] = $path.':'.$childSegment;
         }

@@ -349,6 +349,10 @@ final class CompleteCommand extends Command
                 $prefixLength = \strlen($path) + 1;
                 $segments = [];
                 foreach ($getDescendants($path) as $name) {
+                    if ($application->get($name)->isHidden()) {
+                        continue;
+                    }
+
                     $segments[explode(':', substr($name, $prefixLength))[0]] = true;
                 }
                 foreach (array_keys($segments) as $segment) {

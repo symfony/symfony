@@ -79,7 +79,7 @@ final class SmsboxTransport extends AbstractTransport
         $options['strategy'] ??= $this->strategy->value;
 
         if (Mode::Expert->value === $options['mode']) {
-            $options['origine'] = $options['sender'] ?? $this->sender;
+            $options['origine'] = $options['sender'] ?? ($message->getFrom() ?: $this->sender);
         }
         unset($options['sender']);
 

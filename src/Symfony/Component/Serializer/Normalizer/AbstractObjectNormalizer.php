@@ -888,8 +888,9 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                         $childContext = null;
                         $valueTypeIdentifier = $collectionValueBaseType->getTypeIdentifier();
                         $valueIsNullable = $collectionValueType->isNullable();
-                        // a union that still has another viable member must fail over to it instead of reporting elements
-                        $collectElementErrors = isset($context['not_normalizable_value_exceptions']) && 1 === \count(array_filter($types, static fn (Type $t) => !$t->isIdentifiedBy(TypeIdentifier::NULL)));
+                        // a union that still has another viable member must fail over to it instead of reporting elements,
+                        // and nothing is reported when the attribute is skipped
+                        $collectElementErrors = isset($context['not_normalizable_value_exceptions']) && !($context[self::SKIP_INVALID_ATTRIBUTES] ?? $this->defaultContext[self::SKIP_INVALID_ATTRIBUTES] ?? false) && 1 === \count(array_filter($types, static fn (Type $t) => !$t->isIdentifiedBy(TypeIdentifier::NULL)));
 
                         foreach ($data as $key => $value) {
                             if ($collectElementErrors && isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions']) + \count($context['extra_attributes_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {

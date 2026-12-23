@@ -23,6 +23,7 @@ use Symfony\Component\Config\Resource\ClassExistenceResource;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\AutowireAsDecoratorPass;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\AutowireRequiredMethodsPass;
@@ -1167,6 +1168,67 @@ class AutowirePassTest extends TestCase
         $this->assertSame(BarInterface::class.' $imageStorage', (string) $container->getDefinition('with_target')->getArgument(0));
     }
 
+    public function testIntersectionTypeWithTargetThatMatchesOnlyOneOfTheTypes()
+    {
+        $container = new ContainerBuilder();
+
+        $container->register('another', AnotherInterface::class);
+        $container->registerAliasForArgument('another', AnotherInterface::class, 'collision');
+        $container->register('b', CollisionInterface::class);
+        $container->setAlias(AnotherInterface::class, 'b');
+        $container->setAlias(CollisionInterface::class, 'b');
+        $container->register('with_target', IntersectionClassesWithTarget::class)
+            ->setAutowired(true);
+
+        $this->expectException(AutowiringFailedException::class);
+        $this->expectExceptionMessage('Cannot autowire service "with_target": argument "$argument"');
+
+        (new AutowirePass())->process($container);
+    }
+
+    public function testIntersectionTypeWithNamedAliasThatMatchesOnlyOneOfTheTypes()
+    {
+        $container = new ContainerBuilder();
+
+        $container->register('another', AnotherInterface::class);
+        $container->registerAliasForArgument('another', AnotherInterface::class, 'my_collision');
+        $container->register('b', CollisionInterface::class);
+        $container->setAlias(AnotherInterface::class, 'b');
+        $container->setAlias(CollisionInterface::class, 'b');
+        $container->register('a', IntersectionClassesWithSnakeCaseArgument::class)
+            ->setAutowired(true);
+
+        (new AutowirePass())->process($container);
+
+        $this->assertSame('b', (string) $container->getDefinition('a')->getArgument(0));
+    }
+
+    #[DataProvider('provideServicesWithAnAliasForOnlyOneOfTheTypes')]
+    public function testCombinedTypeWithAnAliasForOnlyOneOfTheTypes(string $class, string $service, string $alias)
+    {
+        $container = new ContainerBuilder();
+
+        $container->register('named', $service);
+        $container->registerAliasForArgument('named', AnotherInterface::class, $alias);
+        $container->register('b', CollisionInterface::class);
+        $container->setAlias(AnotherInterface::class, 'b');
+        $container->setAlias(CollisionInterface::class, 'b');
+        $container->register('a', $class)
+            ->setAutowired(true);
+
+        (new AutowirePass())->process($container);
+
+        $this->assertSame(AnotherInterface::class.' $'.$alias, (string) $container->getDefinition('a')->getArgument(0));
+    }
+
+    public static function provideServicesWithAnAliasForOnlyOneOfTheTypes(): iterable
+    {
+        yield 'intersection with a target' => [IntersectionClassesWithTarget::class, CollisionAndAnother::class, 'collision'];
+        yield 'intersection with a snake case argument' => [IntersectionClassesWithSnakeCaseArgument::class, CollisionAndAnother::class, 'myCollision'];
+        yield 'union with a target' => [UnionClassesWithTarget::class, AnotherInterface::class, 'collision'];
+        yield 'union with a snake case argument' => [UnionClassesWithSnakeCaseArgument::class, AnotherInterface::class, 'myCollision'];
+    }
+
     public function testArgumentWithTypoTarget()
     {
         $container = new ContainerBuilder();
@@ -1679,4 +1741,36 @@ class AutowirePassTest extends TestCase
         $result = $service->getValue();
         $this->assertSame('decorated:original', $result);
     }
+}
+
+class IntersectionClassesWithTarget
+{
+    public function __construct(#[Target('collision')] CollisionInterface&AnotherInterface $argument)
+    {
+    }
+}
+
+class IntersectionClassesWithSnakeCaseArgument
+{
+    public function __construct(CollisionInterface&AnotherInterface $my_collision)
+    {
+    }
+}
+
+class UnionClassesWithTarget
+{
+    public function __construct(#[Target('collision')] CollisionInterface|AnotherInterface $argument)
+    {
+    }
+}
+
+class UnionClassesWithSnakeCaseArgument
+{
+    public function __construct(CollisionInterface|AnotherInterface $my_collision)
+    {
+    }
+}
+
+class CollisionAndAnother implements CollisionInterface, AnotherInterface
+{
 }

@@ -409,8 +409,8 @@ class Worker
                 $this->acks[] = [$transportName, $envelope, $e, null, $receipt];
             } elseif ($noAutoAckStamp) {
                 $this->unacks ??= new DeferredBatchMessageQueue();
-                $this->batchReceipts[$noAutoAckStamp->getHandlerDescriptor()->getBatchHandler()] = $receipt;
-                $this->unacks->add($noAutoAckStamp->getHandlerDescriptor()->getBatchHandler(), $transportName, $envelope, $deferredMessage->acked, (float) $this->clock->now()->format('U.u'));
+                $this->batchReceipts[$handler] = $receipt;
+                $this->unacks->add($handler, $transportName, $envelope, $deferredMessage->acked, (float) $this->clock->now()->format('U.u'));
             }
         }
 

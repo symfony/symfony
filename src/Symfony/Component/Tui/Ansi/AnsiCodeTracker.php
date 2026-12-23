@@ -22,6 +22,9 @@ namespace Symfony\Component\Tui\Ansi;
  */
 final class AnsiCodeTracker
 {
+    /** Colors written with colons: 38:5:N, 38:2:R:G:B or 38:2:ID:R:G:B (48 and 58 too) */
+    public const COLON_COLOR_PATTERN = '/^([345]8):(?:5|2:\d*:\d*):\d*/';
+
     private bool $bold = false;
     private bool $dim = false;
     private bool $italic = false;
@@ -233,8 +236,8 @@ final class AnsiCodeTracker
                 continue;
             }
             if (str_contains($parts[$i], ':')) {
-                // Colors: 38:5:N, 38:2:R:G:B or 38:2:ID:R:G:B (48 and 58 too), kept as is; other colon forms are not tracked
-                if (preg_match('/^([345]8):(?:5|2:\d*:\d*):\d*/', $parts[$i], $match)) {
+                // Colors are kept as is; other colon forms are not tracked
+                if (preg_match(self::COLON_COLOR_PATTERN, $parts[$i], $match)) {
                     $this->setColor((int) $match[1], $parts[$i]);
                 }
                 ++$i;

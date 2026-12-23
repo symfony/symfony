@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Tui\Render;
 
+use Symfony\Component\Tui\Ansi\AnsiCodeTracker;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Exception\InvalidArgumentException;
 
@@ -550,10 +551,12 @@ final class CellBuffer
             return;
         }
 
-        // Parse semicolon-delimited integers directly from the string
+        // Parse semicolon-delimited integers directly from the string; parameters with colons are kept as is
         $num = 0;
         $hasNum = false;
-        /** @var int[] $codes */
+        $hasColon = false;
+        $paramStart = $start;
+        /** @var list<int|string> $codes */
         $codes = [];
 
         for ($p = $start; $p <= $end; ++$p) {
@@ -562,9 +565,13 @@ final class CellBuffer
                 $num = $num * 10 + \ord($ch) - 48;
                 $hasNum = true;
             } elseif (';' === $ch || 'm' === $ch) {
-                $codes[] = $hasNum ? $num : 0;
+                $codes[] = $hasColon ? substr($line, $paramStart, $p - $paramStart) : ($hasNum ? $num : 0);
                 $num = 0;
                 $hasNum = false;
+                $hasColon = false;
+                $paramStart = $p + 1;
+            } elseif (':' === $ch) {
+                $hasColon = true;
             }
         }
 
@@ -574,7 +581,18 @@ final class CellBuffer
         while ($i < $count) {
             $c = $codes[$i];
 
-            if (0 === $c) {
+            if (\is_string($c)) {
+                if (str_starts_with($c, '4:')) {
+                    // Underline styles: 4:0 is none, the others are drawn as a plain underline
+                    $attrs = '4:0' === $c ? $attrs & ~self::ATTR_UNDERLINE : $attrs | self::ATTR_UNDERLINE;
+                } elseif (preg_match(AnsiCodeTracker::COLON_COLOR_PATTERN, $c, $match)) {
+                    if ('38' === $match[1]) {
+                        $fg = $c;
+                    } elseif ('48' === $match[1]) {
+                        $bg = $c;
+                    }
+                }
+            } elseif (0 === $c) {
                 $fg = '';
                 $bg = '';
                 $attrs = 0;
@@ -629,6 +647,13 @@ final class CellBuffer
                     $bg = '48;2;'.$codes[$i + 2].';'.$codes[$i + 3].';'.$codes[$i + 4];
                     $i += 4;
                 }
+            } elseif (58 === $c && $i + 1 < $count) {
+                // Underline colors are not stored: skip their parameters
+                $i += match ($codes[$i + 1]) {
+                    5 => 2,
+                    2 => 4,
+                    default => 0,
+                };
             }
 
             ++$i;

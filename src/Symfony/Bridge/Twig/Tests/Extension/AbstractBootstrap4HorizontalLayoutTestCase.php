@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Twig\Tests\Extension;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Translation\TranslatableMessage;
 
@@ -409,6 +410,29 @@ abstract class AbstractBootstrap4HorizontalLayoutTestCase extends AbstractBootst
         );
     }
 
+    #[DataProvider('provideExpandedChoiceLabels')]
+    public function testExpandedChoiceRowRendersErrorsOnce(string|false $label)
+    {
+        $form = $this->factory->createNamedBuilder('form')
+            ->add('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', [
+                'label' => $label,
+                'expanded' => true,
+                'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b'],
+            ])
+            ->getForm();
+        $form->get('name')->addError(new FormError('[trans]Error![/trans]'));
+        $html = $this->renderRow($form->createView()['name']);
+
+        $this->assertMatchesXpath($html, '//div[@class="col-sm-2"]//span[.="[trans]Error![/trans]"]');
+        $this->assertMatchesXpath($html, '//span[@class="form-error-message"]');
+    }
+
+    public static function provideExpandedChoiceLabels(): iterable
+    {
+        yield 'with label' => ['Custom label'];
+        yield 'without label' => [false];
+    }
+
     public function testStartTag()
     {
         $form = $this->factory->create('Symfony\Component\Form\Extension\Core\Type\FormType', null, [
@@ -482,6 +506,7 @@ abstract class AbstractBootstrap4HorizontalLayoutTestCase extends AbstractBootst
         $this->assertMatchesXpath($html,
             '/div
     [@class="form-group row"]
+    [.//input[@aria-describedby="name_help"]]
     [
         ./div[@class="col-sm-2" or @class="col-sm-10"]
         /following-sibling::div[@class="col-sm-2" or @class="col-sm-10"]
@@ -501,6 +526,7 @@ abstract class AbstractBootstrap4HorizontalLayoutTestCase extends AbstractBootst
         $this->assertMatchesXpath($html,
             '/div
     [@class="form-group row"]
+    [.//input[@aria-describedby="name_help"]]
     [
         ./div[@class="col-sm-2" or @class="col-sm-10"]
         /following-sibling::div[@class="col-sm-2" or @class="col-sm-10"]

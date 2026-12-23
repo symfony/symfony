@@ -1,0 +1,18 @@
+- Class: `definition_with_scalars`
+- Public: no
+- Synthetic: no
+- Lazy: no
+- Shared: yes
+- Abstract: no
+- Autowired: no
+- Autoconfigured: no
+- Deprecated: no
+- Arguments: yes
+- Tag: `tag1`
+    - True: true
+    - False: false
+    - Null: null
+    - Empty: 
+    - String: foo
+    - Int: 0
+- Usages: none

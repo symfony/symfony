@@ -155,13 +155,9 @@ abstract class AbstractBrowser
 
     public function xmlHttpRequest(string $method, string $uri, array $parameters = [], array $files = [], array $server = [], ?string $content = null, bool $changeHistory = true): Crawler
     {
-        $this->setServerParameter('HTTP_X_REQUESTED_WITH', 'XMLHttpRequest');
+        $server += ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'];
 
-        try {
-            return $this->request($method, $uri, $parameters, $files, $server, $content, $changeHistory);
-        } finally {
-            unset($this->server['HTTP_X_REQUESTED_WITH']);
-        }
+        return $this->request($method, $uri, $parameters, $files, $server, $content, $changeHistory);
     }
 
     /**
@@ -171,15 +167,9 @@ abstract class AbstractBrowser
     {
         $content = json_encode($parameters, \JSON_PRESERVE_ZERO_FRACTION);
 
-        $this->setServerParameter('CONTENT_TYPE', 'application/json');
-        $this->setServerParameter('HTTP_ACCEPT', 'application/json');
+        $server += ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
 
-        try {
-            return $this->request($method, $uri, [], [], $server, $content, $changeHistory);
-        } finally {
-            unset($this->server['CONTENT_TYPE']);
-            unset($this->server['HTTP_ACCEPT']);
-        }
+        return $this->request($method, $uri, [], [], $server, $content, $changeHistory);
     }
 
     /**

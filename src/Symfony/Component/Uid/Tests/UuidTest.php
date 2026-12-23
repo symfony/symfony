@@ -627,6 +627,32 @@ class UuidTest extends TestCase
         $this->assertSame('1b21dd21-29c5-6e40-a456-426655440000', UuidV6::generate(new \DateTimeImmutable('1969-12-31 23:59:58.500000 UTC'), $node));
     }
 
+    public function testGenerateAtTheLargestTimestamp()
+    {
+        $node = new UuidV1('00000000-0000-1000-a456-426655440000');
+        $time = \DateTimeImmutable::createFromFormat('U.u', '103072857660.684697');
+
+        $this->assertSame('fffffffa-ffff-1fff-a456-426655440000', UuidV1::generate($time, $node));
+        $this->assertSame('ffffffff-ffff-6ffa-a456-426655440000', UuidV6::generate($time, $node));
+    }
+
+    #[TestWith(['103072857660.684698'])]
+    #[TestWith(['127174492800.000000'])]
+    #[TestWith(['922337203686.000000'])]
+    public function testGenerateAfterTheLargestTimestamp(string $time)
+    {
+        $time = \DateTimeImmutable::createFromFormat('U.u', $time);
+
+        foreach ([UuidV1::class, UuidV6::class] as $class) {
+            try {
+                $class::generate($time, new UuidV1('00000000-0000-1000-a456-426655440000'));
+                $this->fail($class.' accepted a date after the largest timestamp.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('The given UUID date cannot be later than 5236-03-31 21:21:00.684697 UTC.', $e->getMessage());
+            }
+        }
+    }
+
     public function testFromStringBase58Padding()
     {
         $this->assertInstanceOf(Uuid::class, Uuid::fromString('111111111u9QRyVM94rdmZ'));

@@ -41,6 +41,7 @@ class Connection
     private const MAX_BATCH_ENTRIES = 10;
     // the batch payload limit of SQS before it was raised to 1 MiB
     private const MAX_BATCH_SIZE = 262144;
+    private const RECEIVE_GRACE_PERIOD = 10;
 
     private const DEFAULT_OPTIONS = [
         'buffer_size' => 9,
@@ -67,6 +68,7 @@ class Connection
     private array $configuration;
     private SqsClient $client;
     private ?ReceiveMessageResult $currentResponse = null;
+    private float $currentResponseDeadline = 0;
     /** @var array[] */
     private array $buffer = [];
 
@@ -247,10 +249,19 @@ class Connection
                 'MessageSystemAttributeNames' => [MessageSystemAttributeName::ALL],
                 'WaitTimeSeconds' => $this->configuration['wait_time'],
             ]);
+            $this->currentResponseDeadline = microtime(true) + $this->configuration['wait_time'] + self::RECEIVE_GRACE_PERIOD;
         }
 
         try {
             if (!$this->fetchPendingMessages()) {
+                if (microtime(true) >= $this->currentResponseDeadline) {
+                    // SQS always answers within "wait_time": the connection was silently lost, and since polling with
+                    // a timeout bypasses the idle timeout of the HTTP client, nothing else would ever end this request
+                    $response = $this->currentResponse;
+                    $this->currentResponse = null;
+                    $response->cancel();
+                }
+
                 return false;
             }
         } catch (\Throwable $e) {

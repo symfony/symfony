@@ -1,0 +1,22 @@
+@startuml
+allow_mixing
+title SameNameDiagram
+skinparam titleBorderRoundCorner 15
+skinparam titleBorderThickness 2
+skinparam state {
+    BackgroundColor<<initial>> #87b741
+    BackgroundColor<<marked>> #3887C6
+    BorderColor #3887C6
+    BorderColor<<marked>> Black
+    FontColor<<marked>> White
+}
+skinparam agent {
+    BackgroundColor #ffffff
+    BorderColor #3887C6
+}
+state "draft" <<initial>>
+state "published"
+agent "published" as transition_0
+"draft" --> transition_0
+transition_0 --> "published"
+@enduml

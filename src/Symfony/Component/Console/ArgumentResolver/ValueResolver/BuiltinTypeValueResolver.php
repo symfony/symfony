@@ -42,6 +42,10 @@ final class BuiltinTypeValueResolver implements ValueResolverInterface
 
             $value = $input->getArgument($argument->name);
 
+            if ('bool' === $argument->typeName && \is_string($value)) {
+                return [filter_var($value, \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE) ?? throw InvalidArgumentException::fromInvalidType($argument->name, $value, 'bool')];
+            }
+
             if (\is_string($value) && (('int' === $argument->typeName && null === Argument::toInt($value)) || ('float' === $argument->typeName && !is_numeric($value)))) {
                 throw InvalidArgumentException::fromInvalidType($argument->name, $value, $argument->typeName);
             }

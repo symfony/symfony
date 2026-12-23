@@ -22,6 +22,9 @@ namespace Symfony\Component\Tui\Ansi;
  */
 final class AnsiCodeTracker
 {
+    /** Colors written with colons: 38:5:N, 38:2:R:G:B or 38:2:ID:R:G:B (48 and 58 too) */
+    public const COLON_COLOR_PATTERN = '/^([345]8):(?:5|2:\d*:\d*):\d*/';
+
     private bool $bold = false;
     private bool $dim = false;
     private bool $italic = false;
@@ -139,6 +142,14 @@ final class AnsiCodeTracker
     }
 
     /**
+     * Get the ANSI escape sequence of the current background alone, an empty string without one.
+     */
+    public function getBackgroundCode(): string
+    {
+        return null === $this->bgColor ? '' : "\x1b[".$this->bgColor.'m';
+    }
+
+    /**
      * Check if any codes are currently active.
      */
     public function hasActiveCodes(): bool
@@ -169,6 +180,22 @@ final class AnsiCodeTracker
             .($this->inverse ? "\x1b[27m" : '')
             .(null !== $this->bgColor ? "\x1b[49m" : '')
             .(null !== $this->link ? "\x1b]8;;\x07" : '');
+    }
+
+    /**
+     * Check if a space shows something with the style, like a background or an underline.
+     */
+    public static function showsSpaces(string $style): bool
+    {
+        if ('' === $style) {
+            return false;
+        }
+
+        $tracker = new self();
+        $tracker->process($style);
+
+        // Exactly the attributes that would bleed into the padding of a line
+        return '' !== $tracker->getLineEndReset();
     }
 
     /**
@@ -225,7 +252,10 @@ final class AnsiCodeTracker
                 continue;
             }
             if (str_contains($parts[$i], ':')) {
-                // Other colon forms, like 38:2::R:G:B colors, are not tracked
+                // Colors are kept as is; other colon forms are not tracked
+                if (preg_match(self::COLON_COLOR_PATTERN, $parts[$i], $match)) {
+                    $this->setColor((int) $match[1], $parts[$i]);
+                }
                 ++$i;
                 continue;
             }

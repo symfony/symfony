@@ -1,0 +1,9 @@
+[33mSymfony Container Services Tagged with "tag1" Tag[39m
+[33m=================================================[39m
+
+ ------------ ------ ------- ------ ----- -------- ----------------------- 
+ [32m Service ID [39m [32m true [39m [32m false [39m [32m null [39m [32m int [39m [32m string [39m [32m Class name            [39m 
+ ------------ ------ ------- ------ ----- -------- ----------------------- 
+  service_1    true   false   null   0              Full\Qualified\Class1  
+  service_2                                foo      Full\Qualified\Class2  
+ ------------ ------ ------- ------ ----- -------- ----------------------- 

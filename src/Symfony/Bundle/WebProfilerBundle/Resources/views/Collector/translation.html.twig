@@ -180,6 +180,7 @@
 {% endblock %}
 
 {% macro render_table(messages, is_fallback = false) %}
+    {% set discr = random() %}
     <table>
         <thead>
             <tr>
@@ -210,9 +211,9 @@
                     {% endif %}
 
                     {% if message.parameters|length > 0 %}
-                        <button class="btn-link newline text-small sf-toggle" data-toggle-selector="#parameters-{{ loop.index }}" data-toggle-alt-content="Hide parameters">Show parameters</button>
+                        <button class="btn-link newline text-small sf-toggle" data-toggle-selector="#parameters-{{ discr }}-{{ loop.index }}" data-toggle-alt-content="Hide parameters">Show parameters</button>
 
-                        <div id="parameters-{{ loop.index }}" class="hidden">
+                        <div id="parameters-{{ discr }}-{{ loop.index }}" class="hidden">
                             {% for parameters in message.parameters %}
                                 {{ profiler_dump(parameters, maxDepth: 1) }}
                             {% endfor %}

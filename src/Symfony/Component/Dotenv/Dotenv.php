@@ -87,7 +87,7 @@ final class Dotenv
         $this->deferPutenv = true;
         try {
             $this->doLoad(false, \func_get_args());
-            $this->resolveLoadedVars();
+            $this->resolveLoadedVars(false);
         } finally {
             $this->deferPutenv = false;
         }
@@ -149,7 +149,7 @@ final class Dotenv
             }
         } finally {
             try {
-                $this->resolveLoadedVars();
+                $this->resolveLoadedVars($overrideExistingVars);
             } finally {
                 $this->deferPutenv = false;
             }
@@ -198,7 +198,7 @@ final class Dotenv
         $this->deferPutenv = true;
         try {
             $this->doLoad(true, \func_get_args());
-            $this->resolveLoadedVars();
+            $this->resolveLoadedVars(true);
         } finally {
             $this->deferPutenv = false;
         }
@@ -624,25 +624,22 @@ final class Dotenv
             }
 
             $name = $matches['name'];
-            $isExternal = false;
+            $isRaw = false;
             if (isset($loadedVars[$name]) && isset($this->values[$name])) {
                 $value = $this->values[$name];
             } elseif (null !== $externalValue = $this->getExternalValue($name, $loadedVars)) {
                 $value = $externalValue;
-                $isExternal = true;
+                $isRaw = isset($rawVars[$name]);
             } elseif (isset($this->values[$name])) {
                 $value = $this->values[$name];
             } else {
                 $value = (string) getenv($name, str_starts_with($name, 'HTTP_'));
-                $isExternal = true;
+                $isRaw = isset($rawVars[$name]);
             }
 
-            if ('' !== $value && ($isExternal ? !isset($rawVars[$name]) : !isset($loadedVars[$name]))) {
-                if ($isExternal) {
-                    // unlike values parsed from a .env file, external ones are not escaped yet
-                    $value = str_replace('\\', '\\\\', $value);
-                }
-                $value = str_replace('$', "\x00", $value);
+            if ('' !== $value && !$isRaw) {
+                // unlike the raw values of the vars being loaded, resolved values and external ones are not escaped yet
+                $value = str_replace(['\\', '$'], ['\\\\', "\x00"], $value);
             }
 
             if ('' === $value && isset($matches['default_value']) && '' !== $matches['default_value']) {
@@ -654,7 +651,7 @@ final class Dotenv
                 $value = substr($matches['default_value'], 2);
 
                 if ('=' === $matches['default_value'][1]) {
-                    $this->values[$name] = $value;
+                    $this->values[$name] = str_replace(["\x00", '\\\\'], ['$', '\\'], $value);
                 }
             }
 
@@ -816,7 +813,7 @@ final class Dotenv
         return $resolved;
     }
 
-    private function resolveLoadedVars(): void
+    private function resolveLoadedVars(bool $overrideExistingVars): void
     {
         $loadedVars = self::getLoadedVars();
 
@@ -908,6 +905,11 @@ final class Dotenv
             }
             if ($restored) {
                 $this->populate($restored, true);
+            }
+
+            // Define the vars assigned with ${VAR:=default}
+            if ($this->values) {
+                $this->populate($this->values, $overrideExistingVars);
             }
 
             if ($this->usePutenv && $this->pendingPutenv) {

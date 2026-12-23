@@ -89,7 +89,8 @@ class HttpHeaderParser
 
                     if ('rel' === $key) {
                         // Only the first occurrence of the "rel" attribute is read
-                        $rels ??= true === $value ? [] : preg_split('/\s+/', $value, 0, \PREG_SPLIT_NO_EMPTY);
+                        // Relation types are case-insensitive, see https://www.rfc-editor.org/rfc/rfc8288#appendix-B.2
+                        $rels ??= true === $value ? [] : preg_split('/\s+/', strtolower($value), 0, \PREG_SPLIT_NO_EMPTY);
                     } elseif (\is_array($attributes[$key] ?? null)) {
                         $attributes[$key][] = $value;
                     } elseif (isset($attributes[$key])) {

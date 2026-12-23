@@ -29,6 +29,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageSkipEvent;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Failure\FailedMessageRepository;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
@@ -48,6 +49,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 {
     private const DEFAULT_KEEPALIVE_INTERVAL = 5;
 
+    private array $skippedIds = [];
     private bool $shouldStop = false;
     private bool $forceExit = false;
     private bool $redispatchFailed = false;
@@ -233,6 +235,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
     {
         $receiver = $this->repository->getReceiver($failureTransportName);
         $count = 0;
+        $this->skippedIds = [];
         if ($receiver instanceof ListableReceiverInterface) {
             // for listable receivers, find the messages one-by-one
             // this avoids using get(), which for some less-robust
@@ -241,9 +244,14 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             // handling the message
             while (!$this->shouldStop) {
                 $envelopes = [];
-                foreach ($this->repository->all($failureTransportName, limit: 1) as $envelope) {
+                foreach ($this->repository->all($failureTransportName, limit: \count($this->skippedIds) + 1) as $envelope) {
+                    if (isset($this->skippedIds[(string) FailedMessageRepository::getMessageId($envelope)])) {
+                        continue;
+                    }
+
                     ++$count;
                     $envelopes[] = $envelope;
+                    break;
                 }
 
                 // break the loop if all messages are consumed
@@ -260,7 +268,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
         // avoid success message if nothing was processed
         if (1 <= $count && !$this->shouldStop && !$this->redispatchFailed) {
-            $io->success('All failed messages have been handled or removed!');
+            $io->success('All failed messages have been handled, removed or skipped!');
         }
     }
 
@@ -307,7 +315,8 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             if ('skip' === $choice) {
                 // the worker adds the ReceivedStamp after this listener: without a TrustStamp, the message would look dispatched in this process
                 $skipped = $envelope->last(TrustStamp::class) ? $envelope : $envelope->with(TrustStamp::untrusted());
-                $this->scopedDispatcher->dispatch(new WorkerMessageSkipEvent($skipped, $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
+                $event = $this->scopedDispatcher->dispatch(new WorkerMessageSkipEvent($skipped->with(new ReceivedStamp($failureTransportName)), $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
+                $this->skippedIds[(string) FailedMessageRepository::getMessageId($event->getEnvelope())] = true;
             }
 
             $messageReceivedEvent->shouldHandle(false);

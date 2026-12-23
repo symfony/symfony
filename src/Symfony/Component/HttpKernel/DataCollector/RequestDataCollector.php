@@ -390,7 +390,9 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
             $request->attributes->set('_redirected', true);
         }
 
-        $this->sessionData[$request] = $this->collectSessionData($request);
+        if ($request->hasSession(true)) {
+            $this->sessionData[$request] = $this->collectSessionData($request);
+        }
     }
 
     public static function getSubscribedEvents(): array

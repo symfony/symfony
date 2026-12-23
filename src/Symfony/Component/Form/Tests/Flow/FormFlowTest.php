@@ -14,13 +14,16 @@ namespace Symfony\Component\Form\Tests\Flow;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\BadMethodCallException;
 use Symfony\Component\Form\Exception\RuntimeException;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
 use Symfony\Component\Form\Flow\ButtonFlowInterface;
 use Symfony\Component\Form\Flow\DataStorage\InMemoryDataStorage;
 use Symfony\Component\Form\Flow\FormFlowCursor;
 use Symfony\Component\Form\Flow\FormFlowInterface;
+use Symfony\Component\Form\Flow\Type\FormFlowType;
 use Symfony\Component\Form\Flow\Type\NextFlowType;
 use Symfony\Component\Form\Flow\Type\PreviousFlowType;
+use Symfony\Component\Form\Flow\Type\ResetFlowType;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
@@ -470,6 +473,51 @@ class FormFlowTest extends TestCase
         self::assertFalse($data->worker);
         self::assertNull($data->company);
         self::assertNull($data->role);
+    }
+
+    public function testResetActionKeepsTheInitialData()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->worker = true;
+
+        $flow = $this->factory->create(UserSignUpType::class, $data, [
+            'data_storage' => new InMemoryDataStorage('user_sign_up'),
+        ]);
+        $flow->submit([
+            'personal' => [
+                'firstName' => 'Jane',
+            ],
+            'navigator' => [
+                'reset' => '',
+            ],
+        ]);
+
+        self::assertTrue($flow->isValid());
+
+        /** @var UserSignUp $data */
+        $data = $flow->getStepForm()->getViewData();
+
+        self::assertSame('John', $data->firstName);
+        self::assertTrue($data->worker);
+    }
+
+    public function testResetActionWithNonNullableProperties()
+    {
+        $data = new class {
+            public string $name = '';
+            public string $currentStep = 'name';
+        };
+
+        $flow = $this->factory->createBuilder(FormFlowType::class, $data, ['data_class' => $data::class, 'step_property_path' => 'currentStep'])
+            ->addStep('name', TextType::class)
+            ->add('reset', ResetFlowType::class)
+            ->getForm();
+
+        $flow->submit(['name' => 'Jane', 'reset' => '']);
+
+        self::assertTrue($flow->isValid());
+        self::assertTrue($flow->getClickedButton()->isResetAction());
     }
 
     public function testResetActionWithoutInitialData()

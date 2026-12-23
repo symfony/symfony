@@ -16,9 +16,20 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\Command\SecretsRemoveCommand;
 use Symfony\Bundle\FrameworkBundle\Secrets\AbstractVault;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
+use Symfony\Component\Console\Tester\CommandTester;
 
 class SecretsRemoveCommandTest extends TestCase
 {
+    public function testExecuteWhenLocalVaultIsDisabled()
+    {
+        $vault = $this->createMock(AbstractVault::class);
+        $vault->expects($this->once())->method('remove')->with('SECRET')->willReturn(true);
+
+        $tester = new CommandTester(new SecretsRemoveCommand($vault));
+
+        $this->assertSame(0, $tester->execute(['name' => 'SECRET']));
+    }
+
     #[DataProvider('provideCompletionSuggestions')]
     public function testComplete(bool $withLocalVault, array $input, array $expectedSuggestions)
     {

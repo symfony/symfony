@@ -116,6 +116,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             $this,
             keybindings: $this->keybindings,
             eventDispatcher: $this->eventDispatcher,
+            renderer: $this->renderer,
         );
 
         $this->widgetTree = new WidgetTree($this, $this->keybindings, $this->focusManager, $this->renderer, $this->terminal, $this->eventDispatcher);
@@ -184,6 +185,8 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     public function addStyleSheet(StyleSheet $styleSheet): static
     {
         $this->renderer->addStyleSheet($styleSheet);
+        $this->widgetTree->refreshStyles();
+        $this->requestRender();
 
         return $this;
     }
@@ -525,6 +528,11 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             $columns = $this->terminal->getColumns();
             $rows = $this->terminal->getRows();
             $frame = $this->renderer->renderFrame($this->root, $columns, $rows);
+            if ($this->focusManager->refreshFocus()) {
+                // Render again at once, so that no frame shows the previous focus
+                $this->renderRequested = false;
+                $frame = $this->renderer->renderFrame($this->root, $columns, $rows);
+            }
 
             // A widget can call stop() while it renders
             if (!$this->stopped) {

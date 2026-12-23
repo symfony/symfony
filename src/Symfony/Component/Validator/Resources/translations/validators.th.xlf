@@ -556,7 +556,7 @@
             </trans-unit>
             <trans-unit id="143">
                 <source>This value is not valid XML.</source>
-                <target>ค่านี้ไม่ใช่ XML ที่ถูกต้อง</target>
+                <target>ค่านี้ไม่ถูกต้องตามรูปแบบ XML</target>
             </trans-unit>
             <trans-unit id="144">
                 <source>This value does not conform to the expected XSD schema.</source>
@@ -648,7 +648,7 @@
             </trans-unit>
             <trans-unit id="166">
                 <source>This value is not valid YAML.</source>
-                <target state="needs-review-translation">ค่านี้ไม่ใช่ YAML ที่ถูกต้อง</target>
+                <target>ค่านี้ไม่ถูกต้องตามรูปแบบ YAML</target>
             </trans-unit>
             <trans-unit id="167">
                 <source>The video stream is a thumbnail, not a video.</source>

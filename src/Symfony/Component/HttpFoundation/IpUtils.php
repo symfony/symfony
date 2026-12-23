@@ -196,7 +196,7 @@ class IpUtils
                 return self::setCacheResult($cacheKey, false);
             }
 
-            if ('0' === $netmask) {
+            if ('' !== $netmask && '' === ltrim($netmask, '0')) {
                 return self::setCacheResult($cacheKey, (bool) unpack('n*', @inet_pton($address)));
             }
 

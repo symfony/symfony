@@ -11,8 +11,11 @@
 
 namespace Symfony\Component\Notifier\Tests\Transport;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
@@ -120,6 +123,57 @@ class FailoverTransportTest extends TestCase
         $t->send($message);
     }
 
+    public function testSendAfterAllTransportsFailed()
+    {
+        $rejected = new DummyMessage();
+        $accepted = new DummyMessage();
+        $send = function (MessageInterface $message) use ($rejected) {
+            if ($message === $rejected) {
+                throw $this->createStub(TransportExceptionInterface::class);
+            }
+
+            return new SentMessage($message, 'test');
+        };
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->method('supports')->willReturn(true);
+        $t1->expects($this->exactly(2))->method('send')->willReturnCallback($send);
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->method('supports')->willReturn(true);
+        $t2->expects($this->once())->method('send')->willReturnCallback($send);
+        $t = new FailoverTransport([$t1, $t2]);
+
+        try {
+            $t->send($rejected);
+            $this->fail('The expected exception was not thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('All transports failed.', $e->getMessage());
+        }
+
+        $this->assertSame($accepted, $t->send($accepted)->getOriginalMessage());
+    }
+
+    public function testSendTriesEachTransportOnceWhenFailuresLastLongerThanTheRetryPeriod()
+    {
+        $fail = function () {
+            usleep(1000);
+            throw $this->createStub(TransportExceptionInterface::class);
+        };
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->method('supports')->willReturn(true);
+        $t1->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->method('supports')->willReturn(true);
+        $t2->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t = new FailoverTransport([$t1, $t2], 0);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('All transports failed.');
+
+        $t->send(new DummyMessage());
+    }
+
     public function testSendOneDead()
     {
         $message = new DummyMessage();
@@ -139,6 +193,31 @@ class FailoverTransportTest extends TestCase
         $t = new FailoverTransport([$t1, $t2]);
 
         $t->send($message);
+    }
+
+    #[DataProvider('provideHttpClientErrors')]
+    public function testSwitchesToTheNextTransportOnHttpClientErrors(MockResponse $response)
+    {
+        $message = new DummyMessage();
+
+        $t1 = $this->createStub(TransportInterface::class);
+        $t1->method('supports')->willReturn(true);
+        $t1->method('send')->willReturnCallback(static function () use ($response) {
+            (new MockHttpClient($response))->request('POST', 'https://example.com')->toArray();
+        });
+
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->method('supports')->willReturn(true);
+        $t2->expects($this->once())->method('send')->with($message)->willReturn($sentMessage = new SentMessage($message, 'nothing'));
+
+        $this->assertSame($sentMessage, (new FailoverTransport([$t1, $t2]))->send($message));
+    }
+
+    public static function provideHttpClientErrors(): iterable
+    {
+        yield 'network error' => [new MockResponse('', ['error' => 'Could not resolve host.'])];
+        yield 'server error' => [new MockResponse('{}', ['http_code' => 503])];
+        yield 'response that is not JSON' => [new MockResponse('<h1>Bad Gateway</h1>')];
     }
 
     public function testSendAllDeadWithinRetryPeriod()

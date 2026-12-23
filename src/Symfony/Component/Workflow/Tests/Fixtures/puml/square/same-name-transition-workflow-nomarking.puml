@@ -1,0 +1,33 @@
+@startuml
+allow_mixing
+title SameNameDiagram
+skinparam titleBorderRoundCorner 15
+skinparam titleBorderThickness 2
+skinparam state {
+    BackgroundColor<<initial>> #87b741
+    BackgroundColor<<marked>> #3887C6
+    BorderColor #3887C6
+    BorderColor<<marked>> Black
+    FontColor<<marked>> White
+}
+skinparam agent {
+    BackgroundColor #ffffff
+    BorderColor #3887C6
+}
+state "a" <<initial>>
+state "b"
+state "c"
+agent "a_to_bc"
+agent "b_to_c"
+agent "to_a" as transition_2
+agent "to_a" as transition_3
+"a" --> "a_to_bc"
+"a_to_bc" --> "b"
+"a_to_bc" --> "c"
+"b" --> "b_to_c"
+"b_to_c" --> "c"
+"b" --> transition_2
+transition_2 --> "a"
+"c" --> transition_3
+transition_3 --> "a"
+@enduml

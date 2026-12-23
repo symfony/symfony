@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mime\Tests\Test\Constraint;
 
+use PHPUnit\Framework\Constraint\LogicalNot;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Email;
@@ -36,5 +37,29 @@ class EmailAddressContainsTest extends TestCase
         $this->expectExceptionMessage('Failed asserting that the Email contains address "text@example.com" with value "expectedValue@example.com" (value is actualValue@example.com).');
 
         (new EmailAddressContains($mailboxHeader, 'expectedValue@example.com'))->evaluate(new Email($headers));
+    }
+
+    public function testAbsentHeaderDoesNotContainTheAddress()
+    {
+        $constraint = new EmailAddressContains('Bcc', 'foo@example.com');
+
+        $this->assertFalse($constraint->evaluate(new Email(), '', true));
+        $this->assertTrue((new LogicalNot($constraint))->evaluate(new Email(), '', true));
+    }
+
+    public function testFailureDescriptionWithAbsentHeader()
+    {
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage('Failed asserting that the Email contains address "Bcc" with value "foo@example.com" (value is null).');
+
+        (new EmailAddressContains('Bcc', 'foo@example.com'))->evaluate(new Email());
+    }
+
+    public function testNonAddressHeader()
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Unable to test a message address on a non-address header.');
+
+        (new EmailAddressContains('Subject', 'foo@example.com'))->evaluate((new Email())->subject('foo'));
     }
 }

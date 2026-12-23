@@ -440,6 +440,17 @@ trait KernelTrait
 
         $cache->write($rootCode, $container->getResources());
 
+        $bundlesCachePath = $this->getEffectiveBuildDir().'/'.$class.'.bundles.php';
+
+        foreach ($this->bundleClasses as $bundleClass) {
+            if ((new \ReflectionClass($bundleClass))->getConstructor()?->getNumberOfParameters()) {
+                // The arguments given in registerBundles() are unknown here, so the list cannot be cached
+                $fs->remove($bundlesCachePath);
+
+                return;
+            }
+        }
+
         // Dump resolved bundle list so initializeBundles() can skip reflection on next boot,
         // instantiating only the bundles that have something to do at runtime
         $code = "<?php\n\nreturn [[\n";
@@ -452,7 +463,7 @@ trait KernelTrait
             }
         }
         $code .= "], [\n".$runtimeBundles."]];\n";
-        $fs->dumpFile($this->getEffectiveBuildDir().'/'.$class.'.bundles.php', $code);
+        $fs->dumpFile($bundlesCachePath, $code);
     }
 
     protected function getContainerLoader(ContainerInterface $container): DelegatingLoader

@@ -33,6 +33,22 @@ class CssAssetUrlCompilerTest extends TestCase
                         publicPathWithoutDigest: '/assets/images/foo.png',
                         publicPath: '/assets/images/foo.123456.png',
                     ),
+                    '/project/assets/images/foo(1).png' => new MappedAsset('images/foo(1).png',
+                        publicPathWithoutDigest: '/assets/images/foo(1).png',
+                        publicPath: '/assets/images/foo(1).123456.png',
+                    ),
+                    '/project/assets/data/foo.png' => new MappedAsset('data/foo.png',
+                        publicPathWithoutDigest: '/assets/data/foo.png',
+                        publicPath: '/assets/data/foo.123456.png',
+                    ),
+                    '/project/assets/http/foo.png' => new MappedAsset('http/foo.png',
+                        publicPathWithoutDigest: '/assets/http/foo.png',
+                        publicPath: '/assets/http/foo.123456.png',
+                    ),
+                    '/project/assets/datatables.css' => new MappedAsset('datatables.css',
+                        publicPathWithoutDigest: '/assets/datatables.css',
+                        publicPath: '/assets/datatables.abcd123.css',
+                    ),
                     '/project/assets/more-styles.css' => new MappedAsset('more-styles.css',
                         publicPathWithoutDigest: '/assets/more-styles.css',
                         publicPath: '/assets/more-styles.abcd123.css',
@@ -106,9 +122,81 @@ class CssAssetUrlCompilerTest extends TestCase
             'expectedDependencies' => ['images/foo.png'],
         ];
 
+        yield 'unclosed_url_does_not_hide_the_next_one' => [
+            'input' => 'a { background: url(broken.png?} b { background: url(images/foo.png); }',
+            'expectedOutput' => 'a { background: url(broken.png?} b { background: url("images/foo.123456.png"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'many_unclosed_urls_left_alone' => [
+            'input' => str_repeat('url(a?', 40000),
+            'expectedOutput' => str_repeat('url(a?', 40000),
+            'expectedDependencies' => [],
+        ];
+
+        yield 'parentheses_in_double_quoted_query' => [
+            'input' => 'body { background: url("images/foo.png?v=(1)"); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png?v=(1)"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'parentheses_in_single_quoted_query' => [
+            'input' => "body { background: url( 'images/foo.png?v=(1)' ); }",
+            'expectedOutput' => 'body { background: url("images/foo.123456.png?v=(1)"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'parentheses_in_quoted_fragment' => [
+            'input' => 'body { background: url("images/foo.png#svgView(viewBox(0, 0, 10, 10))"); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png#svgView(viewBox(0, 0, 10, 10))"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'parentheses_in_quoted_path' => [
+            'input' => 'body { background: url("images/foo(1).png"); }',
+            'expectedOutput' => 'body { background: url("images/foo(1).123456.png"); }',
+            'expectedDependencies' => ['images/foo(1).png'],
+        ];
+
+        yield 'single_quotes_in_double_quoted_query' => [
+            'input' => 'body { background: url("images/foo.png?v=(\'1\')"); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png?v=(\'1\')"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'double_quotes_in_single_quoted_query_left_alone' => [
+            'input' => "@import 'more-styles.css?v=\"1\"';",
+            'expectedOutput' => "@import 'more-styles.css?v=\"1\"';",
+            'expectedDependencies' => [],
+        ];
+
+        yield 'empty_query_is_kept' => [
+            'input' => 'body { background: url("images/foo.png?"), url( \'images/foo.png?\' ), url(images/foo.png? ); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png?"), url("images/foo.123456.png?"), url("images/foo.123456.png?"); }',
+            'expectedDependencies' => ['images/foo.png', 'images/foo.png', 'images/foo.png'],
+        ];
+
+        yield 'empty_fragment_is_kept' => [
+            'input' => 'body { background: url(images/foo.png#); }',
+            'expectedOutput' => 'body { background: url("images/foo.123456.png#"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'import_other_css_file_with_empty_query' => [
+            'input' => '@import "more-styles.css?"; @import \'more-styles.css?\';',
+            'expectedOutput' => '@import "more-styles.abcd123.css?"; @import "more-styles.abcd123.css?";',
+            'expectedDependencies' => ['more-styles.css', 'more-styles.css'],
+        ];
+
         yield 'import_other_css_file_with_query' => [
             'input' => '@import "more-styles.css?v=1";',
             'expectedOutput' => '@import "more-styles.abcd123.css?v=1";',
+            'expectedDependencies' => ['more-styles.css'],
+        ];
+
+        yield 'import_other_css_file_with_parentheses_in_query' => [
+            'input' => '@import "more-styles.css?v=(1)";',
+            'expectedOutput' => '@import "more-styles.abcd123.css?v=(1)";',
             'expectedDependencies' => ['more-styles.css'],
         ];
 
@@ -142,6 +230,12 @@ class CssAssetUrlCompilerTest extends TestCase
             'expectedDependencies' => [],
         ];
 
+        yield 'relative_paths_starting_with_data_or_http' => [
+            'input' => '@import "datatables.css"; @import url(datatables.css); body { background: url("data/foo.png"), url(http/foo.png); }',
+            'expectedOutput' => '@import "datatables.abcd123.css"; @import url("datatables.abcd123.css"); body { background: url("data/foo.123456.png"), url("http/foo.123456.png"); }',
+            'expectedDependencies' => ['datatables.css', 'datatables.css', 'data/foo.png', 'http/foo.png'],
+        ];
+
         yield 'ignore_comments' => [
             'input' => 'body { background: url("images/foo.png"); /* background: url("images/bar.png"); */ }',
             'expectedOutput' => 'body { background: url("images/foo.123456.png"); /* background: url("images/bar.png"); */ }',
@@ -170,6 +264,24 @@ class CssAssetUrlCompilerTest extends TestCase
                 url("images/need-ignore.png") */
             }',
             'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'ignore_every_comment' => [
+            'input' => 'body { /* a */ color: red; /* background: url("images/foo.png"); */ background: url("images/foo.png"); /* b */ }',
+            'expectedOutput' => 'body { /* a */ color: red; /* background: url("images/foo.png"); */ background: url("images/foo.123456.png"); /* b */ }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'ignore_comment_at_the_start' => [
+            'input' => '/* url("images/foo.png") */ body { background: url("images/foo.png"); }',
+            'expectedOutput' => '/* url("images/foo.png") */ body { background: url("images/foo.123456.png"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'comment_delimiter_in_string_does_not_start_a_comment' => [
+            'input' => '[accept="image/*"] { background: url("images/foo.png"); } /* a */ [accept="image/*"] { background: url("images/foo.png"); }',
+            'expectedOutput' => '[accept="image/*"] { background: url("images/foo.123456.png"); } /* a */ [accept="image/*"] { background: url("images/foo.123456.png"); }',
+            'expectedDependencies' => ['images/foo.png', 'images/foo.png'],
         ];
 
         yield 'import_without_url_double_quotes' => [
@@ -303,6 +415,12 @@ class CssAssetUrlCompilerTest extends TestCase
             'sourceLogicalName' => 'styles.css',
             'input' => '@import url(non-existent.css)',
             'expectedExceptionMessage' => 'Unable to find asset "non-existent.css" referenced in "/path/to/styles.css".',
+        ];
+
+        yield 'importing_non_existent_file_starting_with_data_throws_exception' => [
+            'sourceLogicalName' => 'styles.css',
+            'input' => '@import url(data/non-existent.css)',
+            'expectedExceptionMessage' => 'Unable to find asset "data/non-existent.css" referenced in "/path/to/styles.css".',
         ];
 
         yield 'importing_absolute_file_path_is_ignored' => [

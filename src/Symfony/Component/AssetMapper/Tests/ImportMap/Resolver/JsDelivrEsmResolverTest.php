@@ -449,6 +449,34 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
         ];
 
+        yield 'files whose path starts with data or http are downloaded' => [
+            ['some-css-package/dist/main.css' => self::createRemoteEntry('some-css-package/dist/main.css', '1.0.0', ImportMapType::CSS)],
+            [
+                [
+                    'url' => '/some-css-package@1.0.0/dist/main.css',
+                    'body' => '.a{background:url(data/a.png)} .b{background:url("http/b.png")} .c{background:url(data:image/png;base64,iVBORw0KG)} .d{background:url(http://example.com/d.png)} .e{background:url(https://example.com/e.png)}',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/data/a.png',
+                    'body' => 'a contents',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/http/b.png',
+                    'body' => 'b contents',
+                ],
+            ],
+            [
+                'some-css-package/dist/main.css' => [
+                    'content' => '.a{background:url(data/a.png)} .b{background:url("http/b.png")} .c{background:url(data:image/png;base64,iVBORw0KG)} .d{background:url(http://example.com/d.png)} .e{background:url(https://example.com/e.png)}',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/dist/data/a.png' => 'a contents',
+                        '/dist/http/b.png' => 'b contents',
+                    ],
+                ],
+            ],
+        ];
+
         yield 'css files referenced several times are downloaded once' => [
             ['some-css-package/dist/main.css' => self::createRemoteEntry('some-css-package/dist/main.css', '1.0.0', ImportMapType::CSS)],
             [

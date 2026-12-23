@@ -66,6 +66,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
 
     public function acquire(bool $blocking = false): bool
     {
+        $expiresAt = $this->getExpiringTime();
         $this->key->resetLifetime();
         try {
             if ($blocking) {
@@ -103,6 +104,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
 
             return true;
         } catch (LockConflictedException $e) {
+            $this->restoreExpiringTime($expiresAt);
             $this->logger?->info('Failed to acquire the "{resource}" lock. Someone else already acquired the lock.', ['resource' => $this->key]);
 
             if ($blocking) {
@@ -118,13 +120,15 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
 
     public function acquireRead(bool $blocking = false): bool
     {
+        if (!$this->store instanceof SharedLockStoreInterface) {
+            $this->logger?->debug('Store does not support ReadLocks, fallback to WriteLock.', ['resource' => $this->key]);
+
+            return $this->acquire($blocking);
+        }
+
+        $expiresAt = $this->getExpiringTime();
         $this->key->resetLifetime();
         try {
-            if (!$this->store instanceof SharedLockStoreInterface) {
-                $this->logger?->debug('Store does not support ReadLocks, fallback to WriteLock.', ['resource' => $this->key]);
-
-                return $this->acquire($blocking);
-            }
             if ($blocking) {
                 if (!$this->store instanceof BlockingSharedLockStoreInterface) {
                     while (true) {
@@ -160,6 +164,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
 
             return true;
         } catch (LockConflictedException $e) {
+            $this->restoreExpiringTime($expiresAt);
             $this->logger?->info('Failed to acquire the "{resource}" lock. Someone else already acquired the lock.', ['resource' => $this->key]);
 
             if ($blocking) {
@@ -240,5 +245,22 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
     public function getRemainingLifetime(): ?float
     {
         return $this->key->getRemainingLifetime();
+    }
+
+    private function getExpiringTime(): ?float
+    {
+        return null === ($lifetime = $this->key->getRemainingLifetime()) ? null : microtime(true) + $lifetime;
+    }
+
+    /**
+     * Stores set the lifetime of the key before they know whether it gets the lock. After a failure,
+     * the key still has the lock that it had before, if any, and that one expires when it did before.
+     */
+    private function restoreExpiringTime(?float $expiresAt): void
+    {
+        if (null !== $expiresAt) {
+            $this->key->resetLifetime();
+            $this->key->reduceLifetime($expiresAt - microtime(true));
+        }
     }
 }

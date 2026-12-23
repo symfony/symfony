@@ -652,7 +652,7 @@
             </trans-unit>
             <trans-unit id="167">
                 <source>The video stream is a thumbnail, not a video.</source>
-                <target state="needs-review-translation">مسار الفيديو صورة مصغرة وليس فيديو.</target>
+                <target>مسار الفيديو عبارة عن صورة مصغرة وليس فيديو.</target>
             </trans-unit>
         </body>
     </file>

@@ -95,7 +95,7 @@ class Bic extends Constraint
         $this->mode = $mode ?? $this->mode;
 
         if (null !== $this->iban && null !== $this->ibanPropertyPath) {
-            throw new ConstraintDefinitionException('The "iban" and "ibanPropertyPath" options of the Iban constraint cannot be used at the same time.');
+            throw new ConstraintDefinitionException('The "iban" and "ibanPropertyPath" options of the Bic constraint cannot be used at the same time.');
         }
 
         if (null !== $this->ibanPropertyPath && !class_exists(PropertyAccess::class)) {

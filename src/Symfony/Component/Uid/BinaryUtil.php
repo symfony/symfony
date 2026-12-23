@@ -46,6 +46,11 @@ class BinaryUtil
     private const TIME_OFFSET_COM1 = "\xfe\x4d\xe2\x2d\xec\x7e\xbf\xff";
     private const TIME_OFFSET_COM2 = "\xfe\x4d\xe2\x2d\xec\x7e\xc0\x00";
 
+    // 0x0fffffffffffffff, the largest 60-bit timestamp, minus the offset above.
+    // It is 5236-03-31 21:21:00.684697 UTC.
+    private const TIME_MAX_INT = 0x0FFFFFFFFFFFFFFF - self::TIME_OFFSET_INT;
+    private const TIME_MAX_BIN = "\x0e\x4d\xe2\x2d\xec\x7e\xbf\xff";
+
     public static function toBase(string $bytes, array $map): string
     {
         $base = \strlen($alphabet = $map['']);
@@ -244,6 +249,9 @@ class BinaryUtil
             if (-self::TIME_OFFSET_INT > $time = (int) ($seconds.$microseconds.'0')) {
                 throw new InvalidArgumentException('The given UUID date cannot be earlier than 1582-10-15.');
             }
+            if (self::TIME_MAX_INT < $time) {
+                throw new InvalidArgumentException('The given UUID date cannot be later than 5236-03-31 21:21:00.684697 UTC.');
+            }
 
             return str_pad(dechex(self::TIME_OFFSET_INT + $time), 16, '0', \STR_PAD_LEFT);
         }
@@ -259,6 +267,9 @@ class BinaryUtil
         if ($negative) {
             $time = self::add($time, self::TIME_OFFSET_COM1) ^ "\xff\xff\xff\xff\xff\xff\xff\xff";
         } else {
+            if (8 < \strlen($time) || 0 < strcmp($time, self::TIME_MAX_BIN)) {
+                throw new InvalidArgumentException('The given UUID date cannot be later than 5236-03-31 21:21:00.684697 UTC.');
+            }
             $time = self::add($time, self::TIME_OFFSET_BIN);
         }
 

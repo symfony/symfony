@@ -12,12 +12,14 @@
 namespace Symfony\Component\Mailer\Transport;
 
 use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\LogicException;
 use Symfony\Component\Mailer\Exception\RuntimeException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\MessageConverter;
+use Symfony\Component\Mime\Part\TextPart;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -42,7 +44,7 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
 
         $envelope = $message->getEnvelope();
 
-        return $this->doSendApi($message, $this->removeCopiesNotInEnvelope($email, $envelope), $envelope);
+        return $this->doSendApi($message, $this->readBodies($this->removeCopiesNotInEnvelope($email, $envelope)), $envelope);
     }
 
     /**
@@ -84,5 +86,37 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
         }
 
         return $email;
+    }
+
+    private function readBodies(Email $email): Email
+    {
+        $text = $email->getTextBody();
+        $html = $email->getHtmlBody();
+
+        if (!\is_resource($text) && !\is_resource($html)) {
+            return $email;
+        }
+
+        $email = clone $email;
+        if (\is_resource($text)) {
+            $email->text($this->readBody($text), $email->getTextCharset());
+        }
+        if (\is_resource($html)) {
+            $email->html($this->readBody($html), $email->getHtmlCharset());
+        }
+
+        return $email;
+    }
+
+    /**
+     * @param resource $body
+     */
+    private function readBody($body): string
+    {
+        if (!stream_get_meta_data($body)['seekable'] && feof($body)) {
+            throw new LogicException('The body of the email comes from a resource that cannot be read again.');
+        }
+
+        return (new TextPart($body))->getBody();
     }
 }

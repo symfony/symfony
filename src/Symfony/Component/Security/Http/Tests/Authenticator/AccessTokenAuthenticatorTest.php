@@ -192,6 +192,8 @@ class AccessTokenAuthenticatorTest extends TestCase
     {
         return [
             ['Bearer token', 'token'],
+            ['bearer Token', 'Token'],
+            ['BEARER token', 'token'],
             ['Bearer mF_9.B5f-4.1JqM', 'mF_9.B5f-4.1JqM'],
             ['Bearer d3JvbmdfcmVnZXhwX2V4bWFwbGU=', 'd3JvbmdfcmVnZXhwX2V4bWFwbGU='],
             ['Bearer Not Valid', null],

@@ -255,4 +255,29 @@ class PdoTagAwareAdapterTest extends AbstractPdoAdapterTestCase
 
         return $pdo;
     }
+
+    public function testKeysEncodedForPostgreSQLAreFound()
+    {
+        $sqlite = $this->createCachePool();
+        $sqlite->save($sqlite->getItem('create_tables')->set('foo')->tag('create_tables'));
+
+        $pdo = new class('sqlite:'.self::$dbFile) extends \PDO {
+            public function getAttribute(int $attribute): mixed
+            {
+                return match ($attribute) {
+                    \PDO::ATTR_DRIVER_NAME => 'pgsql',
+                    \PDO::ATTR_SERVER_VERSION => '16.0',
+                    default => parent::getAttribute($attribute),
+                };
+            }
+        };
+        $cache = new PdoTagAwareAdapter($pdo, 'pgsql');
+
+        foreach (['john%40example.com', "a\0b", "\xE9"] as $key) {
+            $this->assertTrue($cache->save($cache->getItem($key)->set('value')->tag('100%')));
+            $this->assertTrue($cache->getItem($key)->isHit());
+            $this->assertTrue($cache->invalidateTags(['100%']));
+            $this->assertFalse($cache->getItem($key)->isHit());
+        }
+    }
 }

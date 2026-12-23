@@ -19,6 +19,7 @@ $container->loadFromExtension('framework', [
         'my-limiter' => [
             'policy' => 'sliding_window',
             'limit' => 30,
+            'interval' => '1 minute',
             'lock_factory' => null,
         ],
     ],

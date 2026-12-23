@@ -13,7 +13,7 @@
             <framework:pool name="cache.my-pool" adapter="cache.adapter.array" default-lifetime="30" />
         </framework:cache>
         <framework:rate-limiter>
-            <framework:limiter name="my-limiter" policy="sliding_window" limit="30" lock-factory="null" />
+            <framework:limiter name="my-limiter" policy="sliding_window" limit="30" interval="1 minute" lock-factory="null" />
         </framework:rate-limiter>
         <framework:html-sanitizer>
             <framework:sanitizer name="my-sanitizer" allow-safe-elements="true" />

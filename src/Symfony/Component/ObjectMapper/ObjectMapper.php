@@ -197,7 +197,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']);
                     $sourceArguments[$parameterName] = $parameter;
                 } elseif ($parameter['hasDefault']) {
-                    $ctorArguments[$parameterName] = $parameter['default'];
+                    $ctorArguments[$parameterName] = $this->getDefaultValue($targetRefl->getName(), $parameterName, $parameter);
                 } else {
                     $ctorArguments[$parameterName] = ($parameter['variadic'] ?? false) ? [] : null;
                 }
@@ -801,13 +801,21 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             if (\array_key_exists($parameterName, $arguments)) {
                 $positionalArguments[] = $arguments[$parameterName];
             } elseif ($parameter['hasDefault']) {
-                $positionalArguments[] = $parameter['default'];
+                $positionalArguments[] = $this->getDefaultValue($class, $parameterName, $parameter);
             } else {
                 throw new MappingException(\sprintf('Cannot pass variadic arguments to "%s::__construct()" because the required parameter "$%s" is missing.', $class, $parameterName));
             }
         }
 
         return array_merge($positionalArguments, $values);
+    }
+
+    /**
+     * @param ConstructorParameterMetadata $parameter
+     */
+    private function getDefaultValue(string $class, string $name, array $parameter): mixed
+    {
+        return ($parameter['defaultCreatesObject'] ?? false) ? (new \ReflectionParameter([$class, '__construct'], $name))->getDefaultValue() : $parameter['default'];
     }
 
     /**

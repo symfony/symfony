@@ -13,6 +13,7 @@ namespace Symfony\Component\Translation\Tests\Command;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresMethod;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -121,6 +122,63 @@ class XliffUpdateSourcesCommandTest extends TestCase
 
         // Locale fr should be updated
         $this->assertFileContainsSource('Hello there', $frFile);
+    }
+
+    public function testCommandUpdatesIntlIcuFiles()
+    {
+        $enFile = $this->createFile($this->createXliff1('en', 'hello', 'hello', 'Hello {name}'), 'messages+intl-icu.en.xlf');
+        $frFile = $this->createFile($this->createXliff1('fr', 'hello', 'hello', 'Bonjour {name}'), 'messages+intl-icu.fr.xlf');
+
+        $tester = new CommandTester($this->createCommand(enabledLocales: ['en', 'fr']));
+        $tester->execute([]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertFileContainsSource('Hello {name}', $enFile);
+        $this->assertFileContainsSource('Hello {name}', $frFile);
+
+        $tester->execute([]);
+
+        $this->assertStringContainsString('already up-to-date', $tester->getDisplay());
+    }
+
+    #[TestWith(['messages'])]
+    #[TestWith(['messages+intl-icu'])]
+    public function testCommandKeepsUntranslatedMessages(string $domain)
+    {
+        $unit = '<trans-unit id="%1$s" resname="%1$s"><source>%2$s</source><target state="needs-translation">%3$s</target></trans-unit></body>';
+        $this->createFile(str_replace('</body>', \sprintf(str_replace(' state="needs-translation"', '', $unit), 'copied', 'New', 'New'), $this->createXliff1('en', 'hello', 'hello', 'Hello there')), $domain.'.en.xlf');
+
+        $frContent = $this->createXliff1('fr', 'hello', 'hello', 'Bonjour !');
+        foreach ([['copied', 'Old', 'Old'], ['unknown', 'Unknown', 'unknown']] as $values) {
+            $frContent = str_replace('</body>', vsprintf($unit, $values), $frContent);
+        }
+        $frFile = $this->createFile($frContent, $domain.'.fr.xlf');
+
+        $tester = new CommandTester($this->createCommand(enabledLocales: ['en', 'fr']));
+        $tester->execute([]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertFileContainsSource('Hello there', $frFile);
+
+        // a copy of the source follows it, else it would be taken for a translation
+        $this->assertFileContainsSource('New', $frFile);
+        $this->assertStringContainsString('<target state="needs-translation">New</target>', file_get_contents($frFile));
+
+        $this->assertFileContainsSource('Unknown', $frFile);
+        $this->assertStringContainsString('<target state="needs-translation">unknown</target>', file_get_contents($frFile));
+    }
+
+    public function testCommandDoesNotWriteTheUntranslatedMessagesOfOtherDomains()
+    {
+        $this->createFile($this->createXliff1('en', 'hello', 'hello', 'Hello there'), 'messages.en.xlf');
+        $other = str_replace('<target>', '<target state="needs-translation">', $this->createXliff1('en', 'bye', 'bye', 'bye'));
+        $otherFile = $this->createFile($other, 'other.en.xlf');
+
+        $tester = new CommandTester($this->createCommand(enabledLocales: ['en']));
+        $tester->execute(['--domains' => ['messages']]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertStringEqualsFile($otherFile, $other);
     }
 
     public function testCommandDoesNotRewriteFilesWhenSourcesAreUpToDate()

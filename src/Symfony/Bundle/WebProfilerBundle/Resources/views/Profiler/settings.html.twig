@@ -264,7 +264,10 @@
             const settingName = 'symfony/profiler/' + optionName;
             const settingValue = optionName + '-' + optionValue;
 
-            localStorage.setItem(settingName, settingValue);
+            try {
+                localStorage.setItem(settingName, settingValue);
+            } catch (e) {
+            }
 
             document.body.classList.forEach((cssClass) => {
                 if (cssClass.startsWith(optionName)) {
@@ -283,6 +286,14 @@
         });
     });
 
+    const getSetting = function(name) {
+        try {
+            return localStorage.getItem('symfony/profiler/' + name);
+        } catch (e) {
+            return null;
+        }
+    };
+
     const openModalButton = document.getElementById('open-settings');
     const modalWindow = document.getElementById('profiler-settings');
     const closeModalButton = document.getElementsByClassName('close-modal')[0];
@@ -293,8 +304,8 @@
     };
 
     openModalButton.addEventListener('click', function(event) {
-        document.getElementById('settings-' + (localStorage.getItem('symfony/profiler/theme') || 'theme-auto')).checked = 'checked';
-        document.getElementById('settings-' + (localStorage.getItem('symfony/profiler/width') || 'width-normal')).checked = 'checked';
+        document.getElementById('settings-' + (getSetting('theme') || 'theme-auto')).checked = 'checked';
+        document.getElementById('settings-' + (getSetting('width') || 'width-normal')).checked = 'checked';
 
         modalWindow.classList.toggle('visible');
         setTimeout(() => closeModalButton.focus(), 30);

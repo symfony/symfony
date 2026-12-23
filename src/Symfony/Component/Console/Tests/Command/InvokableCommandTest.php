@@ -20,6 +20,7 @@ use Symfony\Component\Console\ArgumentResolver\ValueResolver\ServiceValueResolve
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\Ask;
+use Symfony\Component\Console\Attribute\AskChoice;
 use Symfony\Component\Console\Attribute\Interact;
 use Symfony\Component\Console\Attribute\MapDateTime;
 use Symfony\Component\Console\Attribute\MapInput;
@@ -657,7 +658,7 @@ class InvokableCommandTest extends TestCase
         $display = preg_replace('/\s+/', ' ', $tester->getDisplay());
         self::assertStringContainsString('The uid for the "id" argument is invalid.', $display);
         self::assertStringContainsString('The "created-at" argument requires a value.', $display);
-        self::assertStringContainsString('Invalid date given for parameter "$updatedAt".', $display);
+        self::assertStringContainsString('Invalid date given for property "$updatedAt".', $display);
     }
 
     public function testAskUidOnMapInputWithCustomValidator()
@@ -680,6 +681,29 @@ class InvokableCommandTest extends TestCase
         $tester->execute([], ['interactive' => true]);
 
         self::assertSame('019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e', (string) $invokable->received->id);
+    }
+
+    public function testAskChoiceUidAndDateOnMapInput()
+    {
+        $invokable = new class {
+            public ?UidAndDateAskChoiceInputDto $received = null;
+
+            public function __invoke(#[MapInput] UidAndDateAskChoiceInputDto $input): int
+            {
+                $this->received = $input;
+
+                return Command::SUCCESS;
+            }
+        };
+        $command = new Command('foo');
+        $command->setCode($invokable);
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['1', '2026-01-03']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertEquals(new UuidV7('019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4f'), $invokable->received->id);
+        self::assertEquals(new \DateTimeImmutable('2026-01-03'), $invokable->received->createdAt);
     }
 
     public function testAskIntOnMapInputRepromptsOnInvalidInput()
@@ -706,6 +730,83 @@ class InvokableCommandTest extends TestCase
         $display = preg_replace('/\s+/', ' ', $tester->getDisplay());
         self::assertStringContainsString('The value "1.5" is not valid for the "count" argument. Expected a value of type "int".', $display);
         self::assertStringContainsString(\sprintf('The value "%s" is not valid for the "count" argument. Expected a value of type "int".', $maxFloat), $display);
+    }
+
+    #[DataProvider('provideValidBoolValues')]
+    public function testBoolArgumentAcceptsBooleanStrings(string|bool $value, bool $expected)
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (
+            #[Argument] bool $enabled,
+            #[Argument] ?bool $nullable = null,
+        ) use (&$received): int {
+            $received = [$enabled, $nullable];
+
+            return Command::SUCCESS;
+        });
+
+        $command->run(new ArrayInput(['enabled' => $value, 'nullable' => $value]), new NullOutput());
+
+        self::assertSame([$expected, $expected], $received);
+
+        $command->run(new ArrayInput(['enabled' => $value]), new NullOutput());
+
+        self::assertSame([$expected, null], $received);
+    }
+
+    public static function provideValidBoolValues(): iterable
+    {
+        yield 'true' => ['true', true];
+        yield 'one' => ['1', true];
+        yield 'yes' => ['yes', true];
+        yield 'on' => ['on', true];
+        yield 'uppercase true' => ['TRUE', true];
+        yield 'false' => ['false', false];
+        yield 'zero' => ['0', false];
+        yield 'no' => ['no', false];
+        yield 'off' => ['off', false];
+        yield 'uppercase false' => ['FALSE', false];
+        yield 'empty' => ['', false];
+        yield 'boolean true' => [true, true];
+        yield 'boolean false' => [false, false];
+    }
+
+    #[DataProvider('provideInvalidBoolValues')]
+    public function testBoolArgumentRejectsInvalidValue(string $value)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[Argument] bool $enabled): int => Command::SUCCESS);
+
+        self::expectException(InvalidArgumentException::class);
+        self::expectExceptionMessage(\sprintf('The value "%s" is not valid for the "enabled" argument. Expected a value of type "bool".', $value));
+
+        $command->run(new ArrayInput(['enabled' => $value]), new NullOutput());
+    }
+
+    public static function provideInvalidBoolValues(): iterable
+    {
+        yield 'word' => ['banana'];
+        yield 'number' => ['2'];
+        yield 'null' => ['null'];
+    }
+
+    public function testBoolArgumentOnMapInput()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] BoolInputDto $input) use (&$received): int {
+            $received = $input->enabled;
+
+            return Command::SUCCESS;
+        });
+
+        $command->run(new ArrayInput(['enabled' => 'false']), new NullOutput());
+
+        self::assertFalse($received);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The value "banana" is not valid for the "enabled" argument. Expected a value of type "bool".');
+
+        $command->run(new ArrayInput(['enabled' => 'banana']), new NullOutput());
     }
 
     #[DataProvider('provideValidIntValues')]
@@ -835,7 +936,7 @@ class InvokableCommandTest extends TestCase
         $command->setCode(static fn (#[MapInput] DateInteractInputDto $input): int => Command::SUCCESS);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Invalid date given for parameter "$since".');
+        $this->expectExceptionMessageMatches('/^Invalid date given for property "\$since"\.$/');
 
         (new CommandTester($command))->execute(['--since' => 'garbage'], ['interactive' => true]);
     }
@@ -1806,6 +1907,12 @@ final class IntAskInputDto
     public int $count;
 }
 
+final class BoolInputDto
+{
+    #[Argument]
+    public bool $enabled;
+}
+
 final class StaticAskWithInteractCommand
 {
     public static function execute(OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int
@@ -1854,4 +1961,15 @@ final class UidWithValidatorAskInputDto
     #[Argument]
     #[Ask('Id?', validator: 'strtolower')]
     public UuidV7 $id;
+}
+
+final class UidAndDateAskChoiceInputDto
+{
+    #[Argument]
+    #[AskChoice('Id?', ['019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e', '019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4f'])]
+    public UuidV7 $id;
+
+    #[Argument]
+    #[AskChoice('Created at?', ['2026-01-02', '2026-01-03'])]
+    public \DateTimeImmutable $createdAt;
 }

@@ -41,6 +41,11 @@ final class BatchCollector implements MessageBusInterface
      */
     private array $pending = [];
 
+    /**
+     * @var array<int, list<\Closure(?\Throwable): mixed>>
+     */
+    private array $failureCallbacks = [];
+
     public function __construct(
         private MessageBusInterface $bus,
     ) {
@@ -58,6 +63,7 @@ final class BatchCollector implements MessageBusInterface
             $envelope = $this->bus->dispatch($message, [...$stamps, new BatchStamp($this, $id)]);
         } catch (\Throwable $e) {
             unset($this->pending[$id]);
+            $this->fail($id);
 
             throw $e;
         }
@@ -79,6 +85,28 @@ final class BatchCollector implements MessageBusInterface
         return true;
     }
 
+    /**
+     * @param \Closure(?\Throwable): mixed $callback
+     */
+    public function onFailure(int $id, \Closure $callback): void
+    {
+        if (isset($this->pending[$id])) {
+            $this->failureCallbacks[$id][] = $callback;
+        }
+    }
+
+    /**
+     * Drops the deferred messages.
+     */
+    public function abort(): void
+    {
+        foreach (array_keys($this->pending) as $id) {
+            $this->fail($id);
+        }
+
+        $this->pending = [];
+    }
+
     public function close(): void
     {
         $this->closed = true;
@@ -94,7 +122,7 @@ final class BatchCollector implements MessageBusInterface
     public function flush(): array
     {
         ksort($this->envelopes);
-        $envelopes = $pending = $targets = $batches = [];
+        $envelopes = $pending = $targets = $batches = $ids = [];
         $i = -1;
 
         // a message whose dispatch threw has an id but no envelope, so positions in the returned list are counted apart
@@ -105,6 +133,7 @@ final class BatchCollector implements MessageBusInterface
                 continue;
             }
 
+            $ids[$i] = $id;
             [$envelope, $senders] = $pending[$i] = $this->pending[$id];
             $envelopes[$i] = $envelope->withoutAll(BatchStamp::class);
 
@@ -153,10 +182,27 @@ final class BatchCollector implements MessageBusInterface
         if ($exceptions) {
             ksort($exceptions);
 
+            foreach ($exceptions as $index => $e) {
+                $this->fail($ids[$index], $e);
+            }
+
             throw new BatchSendFailedException(array_diff_key($envelopes, $exceptions), $exceptions);
         }
 
         return $envelopes;
+    }
+
+    private function fail(int $id, ?\Throwable $exception = null): void
+    {
+        foreach ($this->failureCallbacks[$id] ?? [] as $callback) {
+            try {
+                $callback($exception);
+            } catch (\Throwable) {
+                // preserve the original exception
+            }
+        }
+
+        unset($this->failureCallbacks[$id]);
     }
 
     /**

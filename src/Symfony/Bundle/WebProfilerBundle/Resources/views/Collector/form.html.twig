@@ -236,7 +236,11 @@
             #togglerStates = {};
 
             constructor() {
-                this.#storage = sessionStorage;
+                try {
+                    this.#storage = sessionStorage;
+                } catch (e) {
+                    this.#storage = { getItem: () => null, setItem: () => {} };
+                }
                 this.#initTrees();
                 this.#initTogglerButtons();
             }

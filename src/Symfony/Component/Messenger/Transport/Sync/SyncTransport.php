@@ -16,6 +16,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\SyncMessageFailedEvent;
 use Symfony\Component\Messenger\Event\SyncMessageRetryingEvent;
+use Symfony\Component\Messenger\Exception\DelayedMessageHandlingException;
 use Symfony\Component\Messenger\Exception\EnvelopeAwareExceptionInterface;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Failure\FailureMessageDispatcher;
@@ -25,6 +26,7 @@ use Symfony\Component\Messenger\Retry\RetryStrategyInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\DispatchOnFailureStamp;
 use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
+use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\SentStamp;
@@ -101,6 +103,11 @@ class SyncTransport implements TransportInterface
                     // keep the stamps added while handling, so that a retry skips the handlers that succeeded,
                     // and the ReceivedStamp of a message that came from another transport, which tells it wasn't dispatched in this process
                     $envelope = new Envelope($handled->getMessage(), array_filter(array_merge(...array_values($handled->all())), static fn (StampInterface $stamp): bool => $stamp !== $receivedStamp));
+                }
+
+                if ($e instanceof DelayedMessageHandlingException) {
+                    // a retry must run the handlers again, so that they dispatch the delayed messages that failed again
+                    $envelope = $envelope->withoutAll(HandledStamp::class);
                 }
 
                 // a forced retry is bounded by the strategy too: without a wait between

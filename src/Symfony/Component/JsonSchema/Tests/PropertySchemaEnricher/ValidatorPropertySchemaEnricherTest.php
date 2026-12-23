@@ -42,10 +42,10 @@ class ValidatorPropertySchemaEnricherTest extends TestCase
         yield 'All on an open shape' => ['openShape', ['type' => 'object', 'properties' => ['name' => ['type' => 'string']], 'required' => ['name'], 'additionalProperties' => ['type' => 'string', 'maxLength' => 10]]];
         yield 'All in All' => ['matrix', ['type' => 'array', 'items' => ['type' => 'array', 'items' => ['type' => 'string', 'maxLength' => 3]]]];
         yield 'All on a sealed shape' => ['sealedShape', ['type' => 'object', 'properties' => ['name' => ['type' => 'string']], 'required' => ['name'], 'additionalProperties' => false]];
-        yield 'AtLeastOneOf' => ['handle', ['type' => 'string', 'anyOf' => [['maxLength' => 3], ['format' => 'email']]]];
+        yield 'AtLeastOneOf' => ['handle', ['type' => 'string', 'anyOf' => [['maxLength' => 3], ['anyOf' => [['format' => 'email'], ['const' => '']]]]]];
         yield 'AtLeastOneOf with a constraint that cannot be described' => ['undescribableHandle', ['type' => 'string']];
         yield 'AtLeastOneOf with a constraint of another group' => ['groupedAtLeastOneOf', ['type' => ['integer', 'null'], 'anyOf' => [['minimum' => 1]]]];
-        yield 'AtLeastOneOf rejecting null with the nullable flag' => ['optionalHandle', ['type' => 'string', 'nullable' => true, 'anyOf' => [['type' => 'string'], ['format' => 'email']]], Dialect::openApi30()];
+        yield 'AtLeastOneOf rejecting null with the nullable flag' => ['optionalHandle', ['type' => 'string', 'nullable' => true, 'anyOf' => [['type' => 'string'], ['anyOf' => [['format' => 'email'], ['enum' => ['']]]]]], Dialect::openApi30()];
         yield 'AtLeastOneOf of values with the nullable flag' => ['eitherValue', ['type' => 'string', 'nullable' => true, 'anyOf' => [['enum' => ['x', null]], ['enum' => ['y', null]]]], Dialect::openApi30()];
         yield 'AtLeastOneOf adding a type with the nullable flag' => ['typedAuthor', ['allOf' => [['$ref' => '#/components/schemas/Author']], 'nullable' => true, 'anyOf' => [['nullable' => true, 'type' => 'string'], ['nullable' => true, 'type' => 'integer']]], Dialect::openApi30()];
         yield 'AtLeastOneOf with a constraint that has no constraint of the group' => ['emptyAtLeastOneOf', ['type' => 'string']];

@@ -78,6 +78,28 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame('{"param":1,"float":10.0}', $client->getRequest()->getContent());
     }
 
+    public function testXmlHttpRequestKeepsTheServerParameters()
+    {
+        $client = $this->getBrowser(['HTTP_X_REQUESTED_WITH' => 'foo']);
+        $client->xmlHttpRequest('GET', 'http://example.com/');
+        $this->assertSame('XMLHttpRequest', $client->getRequest()->getServer()['HTTP_X_REQUESTED_WITH']);
+
+        $client->request('GET', 'http://example.com/');
+        $this->assertSame('foo', $client->getRequest()->getServer()['HTTP_X_REQUESTED_WITH']);
+    }
+
+    public function testJsonRequestKeepsTheServerParameters()
+    {
+        $client = $this->getBrowser(['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+        $client->jsonRequest('POST', 'http://example.com/');
+        $this->assertSame('application/json', $client->getRequest()->getServer()['CONTENT_TYPE']);
+        $this->assertSame('application/json', $client->getRequest()->getServer()['HTTP_ACCEPT']);
+
+        $client->request('POST', 'http://example.com/');
+        $this->assertSame('application/ld+json', $client->getRequest()->getServer()['CONTENT_TYPE']);
+        $this->assertSame('application/ld+json', $client->getRequest()->getServer()['HTTP_ACCEPT']);
+    }
+
     public function testGetRequestWithIpAsHttpHost()
     {
         $client = $this->getBrowser();

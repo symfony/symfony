@@ -13,8 +13,10 @@ namespace Symfony\Component\Messenger\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Messenger\Event\SyncMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
+use Symfony\Component\Messenger\Stamp\OutboxStamp;
 
 /**
  * Releases the deduplication lock when a handled message definitively fails.
@@ -42,7 +44,7 @@ final class ReleaseDeduplicationLockOnFailureListener implements EventSubscriber
     {
     }
 
-    public function onMessageFailed(WorkerMessageFailedEvent $event): void
+    public function onMessageFailed(WorkerMessageFailedEvent|SyncMessageFailedEvent $event): void
     {
         if ($event->willRetry()) {
             return;
@@ -52,7 +54,8 @@ final class ReleaseDeduplicationLockOnFailureListener implements EventSubscriber
             return;
         }
 
-        if ($stamp->onlyDeduplicateInQueue()) {
+        // the lock is already released, except when the message could not be forwarded from its outbox
+        if ($stamp->onlyDeduplicateInQueue() && !$event->getEnvelope()->last(OutboxStamp::class)) {
             return;
         }
 
@@ -64,6 +67,8 @@ final class ReleaseDeduplicationLockOnFailureListener implements EventSubscriber
         return [
             // willRetry() must already be set
             WorkerMessageFailedEvent::class => ['method' => 'onMessageFailed', 'priority' => 0, 'after' => SendFailedMessageForRetryListener::class],
+            // a sync transport that has a failure transport doesn't throw
+            SyncMessageFailedEvent::class => 'onMessageFailed',
         ];
     }
 }

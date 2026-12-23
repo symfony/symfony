@@ -37,6 +37,7 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithStaticConstructorAndA
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithStaticMutator;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\FalseAccessorDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\HookedProperties;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\LoneAdderDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\MultiParameterAdderDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\MultiParameterAdderParentDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\MultiParameterAdderValue;
@@ -1420,6 +1421,29 @@ class ReflectionExtractorTest extends TestCase
     {
         $this->assertEquals(Type::list(Type::object(\DateTime::class)), $this->extractor->getType(MutatorPrefixesDummy::class, 'item'));
         $this->assertSame('addItem', $this->extractor->getWriteInfo(MutatorPrefixesDummy::class, 'item')->getAdderInfo()->getName());
+    }
+
+    #[DataProvider('provideLoneAdderTypes')]
+    public function testLoneAdderDoesNotTurnTheTypeIntoAListWhenTheWriteTargetCannotHoldOne(string $property, Type $type)
+    {
+        $this->assertEquals($type, $this->extractor->getType(LoneAdderDummy::class, $property));
+    }
+
+    public static function provideLoneAdderTypes(): iterable
+    {
+        yield 'scalar setter' => ['points', Type::int()];
+        yield 'object setter and remover' => ['parents', Type::nullable(Type::object(Dummy::class))];
+        yield 'adder and remover with a plural name' => ['coins', Type::int()];
+        yield 'scalar setter and constructor argument' => ['stocks', Type::int()];
+        yield 'public property' => ['credits', Type::int()];
+        yield 'array setter' => ['items', Type::list(Type::object(Dummy::class))];
+        yield 'traversable setter' => ['children', Type::list(Type::object(Dummy::class))];
+        yield 'untyped setter' => ['values', Type::list(Type::int())];
+        yield 'union setter' => ['tags', Type::list(Type::string())];
+        yield 'variadic setter' => ['dummies', Type::list(Type::object(Dummy::class))];
+        yield 'public array property' => ['labels', Type::list(Type::string())];
+        yield 'magic setter' => ['photos', Type::list(Type::string())];
+        yield 'adder and remover' => ['votes', Type::list(Type::int())];
     }
 
     public function testGetWriteInfoPrefersTheSetterForASingularPropertyNextToItsPluralProperty()

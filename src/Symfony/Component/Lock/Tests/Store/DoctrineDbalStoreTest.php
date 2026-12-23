@@ -16,6 +16,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\ConnectionLost;
+use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\ReadOnlyException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
@@ -617,6 +619,36 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         yield 'SQL Server' => [SQLServerPlatform::class, "CEILING(CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0"];
     }
 
+    public function testSaveSucceedsWhenTheTableIsCreatedConcurrently()
+    {
+        $store = new class('sqlite://localhost/:memory:') extends DoctrineDbalStore {
+            public function createTable(): void
+            {
+                parent::createTable();
+                parent::createTable();
+            }
+        };
+        $key = new Key(__METHOD__);
+
+        $store->save($key);
+
+        $this->assertTrue($store->exists($key));
+    }
+
+    public function testSaveThrowsTheCreationErrorWhenTheTableCannotBeCreated()
+    {
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $conn = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config);
+        $conn->executeStatement('PRAGMA query_only = 1');
+        $store = new DoctrineDbalStore($conn);
+
+        $this->expectException(ReadOnlyException::class);
+        $this->expectExceptionMessage('readonly database');
+
+        $store->save(new Key(__METHOD__));
+    }
+
     public function testSaveSucceedsWhenThePruneFailsOutsideATransaction()
     {
         $config = new Configuration();
@@ -655,6 +687,53 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $this->expectException(ConnectionLost::class);
 
         $store->save(new Key(__METHOD__));
+    }
+
+    public function testSaveConflictsWhenTheUpdateDeadlocksOutsideATransaction()
+    {
+        $deadlock = new DeadlockException($this->createStub(Driver\Exception::class), null);
+        $store = new DoctrineDbalStore($this->createDeadlockedConnection($deadlock, false));
+
+        try {
+            $store->save(new Key(__METHOD__));
+            $this->fail('The save should have failed.');
+        } catch (LockConflictedException $e) {
+            $this->assertSame($deadlock, $e->getPrevious());
+        }
+    }
+
+    public function testSaveThrowsWhenTheUpdateDeadlocksInsideATransaction()
+    {
+        $deadlock = new DeadlockException($this->createStub(Driver\Exception::class), null);
+        $store = new DoctrineDbalStore($this->createDeadlockedConnection($deadlock, true));
+
+        $this->expectExceptionObject($deadlock);
+
+        $store->save(new Key(__METHOD__));
+    }
+
+    public function testPutOffExpirationThrowsOnDeadlock()
+    {
+        $deadlock = new DeadlockException($this->createStub(Driver\Exception::class), null);
+        $store = new DoctrineDbalStore($this->createDeadlockedConnection($deadlock, false));
+
+        $key = new Key(__METHOD__);
+        $key->setState(DoctrineDbalStore::class, 'token');
+
+        $this->expectExceptionObject($deadlock);
+
+        $store->putOffExpiration($key, 300);
+    }
+
+    private function createDeadlockedConnection(DeadlockException $deadlock, bool $inTransaction): Connection
+    {
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn($this->createStub(AbstractMySQLPlatform::class));
+        $conn->method('isTransactionActive')->willReturn($inTransaction);
+        $conn->method('executeStatement')->willThrowException($deadlock);
+        $conn->method('executeQuery')->willThrowException($deadlock);
+
+        return $conn;
     }
 
     public function testPostgreSqlClockIsTheTimeOfTheStatement()

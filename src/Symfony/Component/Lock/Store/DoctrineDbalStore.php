@@ -15,6 +15,7 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
+use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
@@ -33,6 +34,7 @@ use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Lock\Exception\InvalidArgumentException;
 use Symfony\Component\Lock\Exception\InvalidTtlException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Exception\LockExpiredException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 
@@ -120,6 +122,8 @@ class DoctrineDbalStore implements PersistingStoreInterface
     private function doSave(Key $key): void
     {
         $sql = "INSERT INTO $this->table ($this->idCol, $this->tokenCol, $this->expirationCol) VALUES (?, ?, {$this->getExpirationStatement($this->initialTtl)})";
+        // Read first, since a deadlock can end the transaction
+        $inTransaction = $this->conn->isTransactionActive();
 
         try {
             $this->conn->executeStatement($sql, [
@@ -131,7 +135,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             ]);
         } catch (TableNotFoundException) {
             if (!$this->conn->isTransactionActive() || $this->platformSupportsTableCreationInTransaction()) {
-                $this->createTable();
+                $this->createMissingTable();
             }
 
             try {
@@ -143,11 +147,28 @@ class DoctrineDbalStore implements PersistingStoreInterface
                     ParameterType::STRING,
                 ]);
             } catch (DBALException) {
-                $this->putOffExpiration($key, $this->initialTtl);
+                $this->saveExisting($key, $inTransaction);
             }
         } catch (DBALException) {
             // the lock is already acquired. It could be us. Let's try to put off.
+            $this->saveExisting($key, $inTransaction);
+        }
+    }
+
+    /**
+     * Takes over the existing row after a failed INSERT.
+     */
+    private function saveExisting(Key $key, bool $inTransaction): void
+    {
+        try {
             $this->putOffExpiration($key, $this->initialTtl);
+        } catch (DeadlockException $e) {
+            // The deadlock comes from other processes competing for the key. If it rolled back a transaction of the caller, the caller has to know.
+            if ($inTransaction) {
+                throw $e;
+            }
+
+            throw new LockConflictedException('', 0, $e);
         }
     }
 
@@ -179,7 +200,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             $rows = $this->executeInSavepoint($sql, $params, $types);
         } catch (TableNotFoundException) {
             // PostgreSQL supports DDL inside a transaction, so we can always create the table.
-            $this->createTable();
+            $this->createMissingTable();
             $rows = $this->executeInSavepoint($sql, $params, $types);
         }
 
@@ -188,6 +209,11 @@ class DoctrineDbalStore implements PersistingStoreInterface
         }
     }
 
+    /**
+     * @throws LockExpiredException
+     * @throws LockConflictedException
+     * @throws DBALException
+     */
     public function putOffExpiration(Key $key, $ttl): void
     {
         if ($ttl < 1) {
@@ -378,6 +404,23 @@ class DoctrineDbalStore implements PersistingStoreInterface
             $platform instanceof SQLServerPlatform => "CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0",
             default => (new \DateTimeImmutable())->format('U.u'),
         };
+    }
+
+    private function createMissingTable(): void
+    {
+        try {
+            $this->createTable();
+        } catch (DBALException $e) {
+            if ($this->conn->isTransactionActive()) {
+                throw $e;
+            }
+
+            try {
+                $this->conn->executeQuery("SELECT 1 FROM $this->table WHERE 1 = 0")->free();
+            } catch (DBALException) {
+                throw $e;
+            }
+        }
     }
 
     /**

@@ -225,7 +225,7 @@ final class DispatchTask implements Task
             if (!$deferredMessage->acked && !$noAutoAckStamp) {
                 self::sendHandled($channel, $requestId, $envelope->withoutAll(AckStamp::class), null);
             } elseif ($noAutoAckStamp) {
-                $unacks->add($noAutoAckStamp->getHandlerDescriptor()->getBatchHandler(), $requestId, $envelope, $deferredMessage->acked, microtime(true));
+                $unacks->add($handler, $requestId, $envelope, $deferredMessage->acked, microtime(true));
             }
         }
     }

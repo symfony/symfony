@@ -497,6 +497,54 @@ class ObjectNormalizerTest extends TestCase
         $this->assertEquals('rab', $obj->getInner()->bar);
     }
 
+    #[DataProvider('provideNullableAttributesWithNonNullablePhpDoc')]
+    public function testDenormalizeNullWhenOnlyTheNativeTypeIsNullable(string $attribute)
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $extractor)]);
+
+        $object = $serializer->denormalize([$attribute => null], NullablePropertiesWithNonNullablePhpDocDummy::class);
+
+        $this->assertNull($object->$attribute);
+    }
+
+    public static function provideNullableAttributesWithNonNullablePhpDoc(): iterable
+    {
+        yield 'object' => ['object'];
+        yield 'array' => ['array'];
+        yield 'int' => ['int'];
+        yield 'setter' => ['withSetter'];
+    }
+
+    #[DataProvider('provideAttributesWithoutNullableNativeType')]
+    public function testDenormalizeNullWhenTheNativeTypeIsNotNullable(string $attribute)
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)]);
+
+        $this->expectException(NotNormalizableValueException::class);
+        $this->expectExceptionMessage('must be one of "int" ("null" given)');
+
+        $serializer->denormalize([$attribute => null], NullablePropertiesWithNonNullablePhpDocDummy::class);
+    }
+
+    public static function provideAttributesWithoutNullableNativeType(): iterable
+    {
+        yield 'setter' => ['withNonNullableSetter'];
+        yield 'untyped property' => ['untyped'];
+    }
+
+    public function testDenormalizeNullWhenTheNativeTypeIsMixed()
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)]);
+
+        $this->expectException(NotNormalizableValueException::class);
+        $this->expectExceptionMessage('must be one of "int" ("null" given)');
+
+        $serializer->denormalize(['mixed' => null], NullablePropertiesWithNonNullablePhpDocDummy::class);
+    }
+
     public function testConstructorWithUnconstructableNullableObjectTypeHintDenormalize()
     {
         $data = [
@@ -3530,6 +3578,40 @@ class NullableArrayWithObjectsDummy
         /** @var NullableArrayItemDummy[] */
         public ?array $items = null,
     ) {
+    }
+}
+
+class NullablePropertiesWithNonNullablePhpDocDummy
+{
+    /** @var ObjectTypedDummy The object */
+    public ?ObjectTypedDummy $object = null;
+
+    /** @var ObjectTypedDummy[] The objects */
+    public ?array $array = null;
+
+    /** @var int The number */
+    public ?int $int = null;
+
+    /** @var int The number */
+    public mixed $mixed = 1;
+
+    /** @var ObjectTypedDummy The object */
+    public $withSetter;
+
+    /** @var int The number */
+    public $untyped;
+
+    /** @var int The number */
+    private ?int $withNonNullableSetter = null;
+
+    public function setWithSetter(?ObjectTypedDummy $withSetter): void
+    {
+        $this->withSetter = $withSetter;
+    }
+
+    public function setWithNonNullableSetter(int $withNonNullableSetter): void
+    {
+        $this->withNonNullableSetter = $withNonNullableSetter;
     }
 }
 

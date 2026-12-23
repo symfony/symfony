@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\LogicException;
 use Symfony\Component\Mailer\Exception\RuntimeException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractApiTransport;
@@ -94,6 +95,97 @@ class AbstractApiTransportTest extends TestCase
         yield 'envelope with all the recipients' => [['alice@example.com'], ['Carol@example.com', 'erin@example.com'], ['dave@example.com'], ['alice@example.com', 'Carol@example.com', 'erin@example.com', 'dave@example.com']];
         yield 'envelope with some of the recipients' => [['alice@example.com'], ['erin@example.com'], [], ['alice@example.com', 'erin@example.com']];
         yield 'envelope recipient in another case' => [['alice@example.com', 'carol@example.com'], ['erin@example.com'], ['dave@example.com'], ['alice@example.com', 'carol@example.com', 'erin@example.com', 'dave@example.com']];
+    }
+
+    #[DataProvider('provideBodies')]
+    public function testBodiesFromResourcesAreReadBeforeTheyAreSentToApi(bool $isTextResource, bool $isHtmlResource)
+    {
+        $createBody = static function (string $content, bool $isResource) {
+            if (!$isResource) {
+                return $content;
+            }
+
+            $resource = fopen('php://memory', 'r+');
+            fwrite($resource, $content);
+
+            return $resource;
+        };
+
+        $email = (new Email())
+            ->from('app@example.com')
+            ->to('alice@example.com')
+            ->text($text = $createBody('text content', $isTextResource), 'iso-8859-1')
+            ->html($html = $createBody('<p>html content</p>', $isHtmlResource), 'iso-8859-2');
+
+        $transport = new class(new MockHttpClient()) extends AbstractApiTransport {
+            public ?Email $sent = null;
+
+            protected function doSendApi(SentMessage $sentMessage, Email $email, Envelope $envelope): ResponseInterface
+            {
+                $this->sent = $email;
+
+                return new MockResponse();
+            }
+
+            public function __toString(): string
+            {
+                return 'api://test';
+            }
+        };
+
+        $transport->send($email);
+        $this->assertSame('text content', $transport->sent->getTextBody());
+        $this->assertSame('<p>html content</p>', $transport->sent->getHtmlBody());
+
+        $email->toString();
+        $sentMessage = $transport->send($email);
+        $this->assertSame('text content', $transport->sent->getTextBody());
+        $this->assertSame('iso-8859-1', $transport->sent->getTextCharset());
+        $this->assertSame('<p>html content</p>', $transport->sent->getHtmlBody());
+        $this->assertSame('iso-8859-2', $transport->sent->getHtmlCharset());
+
+        $this->assertSame($text, $sentMessage->getOriginalMessage()->getTextBody());
+        $this->assertSame($html, $sentMessage->getOriginalMessage()->getHtmlBody());
+    }
+
+    public function testBodyFromNonSeekableResourceIsNotSentEmpty()
+    {
+        $email = (new Email())
+            ->from('app@example.com')
+            ->to('alice@example.com')
+            ->text(popen('echo content', 'r'));
+
+        $transport = new class(new MockHttpClient()) extends AbstractApiTransport {
+            public ?Email $sent = null;
+
+            protected function doSendApi(SentMessage $sentMessage, Email $email, Envelope $envelope): ResponseInterface
+            {
+                $this->sent = $email;
+
+                return new MockResponse();
+            }
+
+            public function __toString(): string
+            {
+                return 'api://test';
+            }
+        };
+
+        $transport->send($email);
+        $this->assertSame('content', trim($transport->sent->getTextBody()));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The body of the email comes from a resource that cannot be read again.');
+
+        $transport->send($email);
+    }
+
+    public static function provideBodies(): iterable
+    {
+        yield 'text and html resources' => [true, true];
+        yield 'text resource' => [true, false];
+        yield 'html resource' => [false, true];
+        yield 'strings' => [false, false];
     }
 
     #[DataProvider('provideGetRecipients')]

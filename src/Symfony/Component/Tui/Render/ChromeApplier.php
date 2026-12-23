@@ -66,27 +66,14 @@ final class ChromeApplier
 
         $outerStyle = $this->resolveOuterStyle($widget);
 
-        // Clamp the border the same way, before the padding: a border alone can be
-        // wider than the box (e.g. 1 column each side in a 2-column container, which
-        // a horizontal layout hands out as soon as there are enough children).
-        $maxHorizontalBorder = max(0, $width - 1);
-        if ($borderLeft + $borderRight > $maxHorizontalBorder) {
-            $borderLeft = min($borderLeft, $maxHorizontalBorder);
-            $borderRight = min($borderRight, max(0, $maxHorizontalBorder - $borderLeft));
+        [$clampedBorderLeft, $clampedBorderRight, $paddingLeft, $paddingRight] = $this->clampHorizontalChrome($borderLeft, $borderRight, $paddingLeft, $paddingRight, $width);
+        if ($clampedBorderLeft !== $borderLeft || $clampedBorderRight !== $borderRight) {
+            $borderLeft = $clampedBorderLeft;
+            $borderRight = $clampedBorderRight;
             $border = new Border($borderTop, $borderRight, $borderBottom, $borderLeft, $border->pattern, $border->color);
         }
 
         $innerWidth = max(1, $width - $borderLeft - $borderRight);
-
-        // Clamp padding so it fits within the inner width, preserving
-        // at least 1 column for content. Without this, excessive padding
-        // (e.g. padding=50 in a 10-column container) would overflow.
-        $maxHorizontalPadding = max(0, $innerWidth - 1);
-        if ($paddingLeft + $paddingRight > $maxHorizontalPadding) {
-            $paddingLeft = min($paddingLeft, $maxHorizontalPadding);
-            $paddingRight = min($paddingRight, max(0, $maxHorizontalPadding - $paddingLeft));
-        }
-
         $contentWidth = max(1, $innerWidth - $paddingLeft - $paddingRight);
 
         $processedLines = [];
@@ -110,23 +97,9 @@ final class ChromeApplier
         $styledEmptyLine = $style->apply(str_repeat(' ', $innerWidth));
         $topPadding = $paddingTop > 0 ? array_fill(0, $paddingTop, $styledEmptyLine) : [];
         $bottomPadding = $paddingBottom > 0 ? array_fill(0, $paddingBottom, $styledEmptyLine) : [];
-        $textAlign = $style->getTextAlign() ?? TextAlign::Left;
-
-        // For center/right alignment, compute offset from the widest line
-        // so all lines shift uniformly (preserving internal alignment of
-        // multi-line content like FIGlet).
-        $alignPadLeft = 0;
-        if (TextAlign::Left !== $textAlign) {
-            $maxContentWidth = $processedWidths ? max($processedWidths) : 0;
-            $availableSpace = max(0, $contentWidth - $maxContentWidth);
-            $alignPadLeft = match ($textAlign) {
-                TextAlign::Center => (int) floor($availableSpace / 2),
-                TextAlign::Right => $availableSpace,
-            };
-        }
 
         $contentLines = [];
-        $padLen = $paddingLeft + $alignPadLeft;
+        $padLen = $paddingLeft + $this->computeTextAlignOffset($style->getTextAlign() ?? TextAlign::Left, $processedWidths ? max($processedWidths) : 0, $contentWidth);
         $leftPad = str_repeat(' ', $padLen);
         foreach ($processedLines as $i => $line) {
             $lineWithPad = $leftPad.$line;
@@ -142,6 +115,26 @@ final class ChromeApplier
             $style,
             $outerStyle,
         ) ?? $innerLines);
+    }
+
+    /**
+     * Clamp the border, then the padding, so that at least 1 column is left for the content.
+     *
+     * A border alone can be wider than the box (e.g. 1 column each side in a 2-column container, which
+     * a horizontal layout hands out as soon as there are enough children), and so can the padding
+     * (e.g. padding=50 in a 10-column container).
+     *
+     * @return array{int, int, int, int} [borderLeft, borderRight, paddingLeft, paddingRight]
+     */
+    private function clampHorizontalChrome(int $borderLeft, int $borderRight, int $paddingLeft, int $paddingRight, int $width): array
+    {
+        $available = max(0, $width - 1);
+        $borderLeft = min($borderLeft, $available);
+        $borderRight = min($borderRight, $available -= $borderLeft);
+        $paddingLeft = min($paddingLeft, $available -= $borderRight);
+        $paddingRight = min($paddingRight, $available - $paddingLeft);
+
+        return [$borderLeft, $borderRight, $paddingLeft, $paddingRight];
     }
 
     private function isIdentity(Style $style): bool
@@ -183,19 +176,35 @@ final class ChromeApplier
     }
 
     /**
-     * Compute the top-left chrome offset (border + padding) for a style.
+     * Compute the top-left chrome offset (border + padding) for a style in a box of the given width.
      *
      * @return array{int, int} [topOffset, leftOffset]
      */
-    public function computeChromeOffset(Style $style): array
+    public function computeChromeOffset(Style $style, int $columns): array
     {
         $border = $style->getBorder();
         $padding = $style->getPadding();
 
         $top = ($border?->top ?? 0) + ($padding?->top ?? 0);
-        $left = ($border?->left ?? 0) + ($padding?->left ?? 0);
+        [$borderLeft, , $paddingLeft] = $this->clampHorizontalChrome($border->left ?? 0, $border->right ?? 0, $padding->left ?? 0, $padding->right ?? 0, $columns);
 
-        return [$top, $left];
+        return [$top, $borderLeft + $paddingLeft];
+    }
+
+    /**
+     * Compute the left offset that the text alignment adds to the lines.
+     *
+     * The offset comes from the widest line so that all lines shift uniformly, which preserves the internal alignment of multi-line content like FIGlet.
+     */
+    public function computeTextAlignOffset(TextAlign $textAlign, int $maxLineWidth, int $contentWidth): int
+    {
+        $availableSpace = max(0, $contentWidth - $maxLineWidth);
+
+        return match ($textAlign) {
+            TextAlign::Left => 0,
+            TextAlign::Center => $availableSpace >> 1,
+            TextAlign::Right => $availableSpace,
+        };
     }
 
     /**

@@ -124,6 +124,18 @@ yaml: |
 php: |
     "C"
 ---
+test: Escaped 32-bit Unicode above the BMP
+yaml: |
+    "\U0001F600 \U0010FFFF"
+php: |
+    "\xf0\x9f\x98\x80 \xf4\x8f\xbf\xbf"
+---
+test: Escaped UTF-16 surrogate pair
+yaml: |
+    "\ud83d\ude00 \uD83D\uDE00 \udbff\udfff"
+php: |
+    "\xf0\x9f\x98\x80 \xf0\x9f\x98\x80 \xf4\x8f\xbf\xbf"
+---
 test: Example 5.13 Escaped Characters
 note: |
     Currently throws an error parsing first line. Maybe Symfony Yaml doesn't support

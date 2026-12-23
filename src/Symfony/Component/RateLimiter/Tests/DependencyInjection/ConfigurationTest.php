@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\RateLimiter\Tests\DependencyInjection;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Configuration;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -81,6 +82,24 @@ class ConfigurationTest extends TestCase
         $this->expectExceptionMessage('A limit must be provided when using a policy different than "compound" or "no_limit".');
 
         $this->process(['foo' => ['policy' => 'fixed_window', 'interval' => '1 minute']]);
+    }
+
+    #[DataProvider('provideIncompleteRateLimiters')]
+    public function testAnIntervalIsRequired(array $limiter, string $message)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->process(['login' => $limiter]);
+    }
+
+    public static function provideIncompleteRateLimiters(): iterable
+    {
+        yield 'fixed_window' => [['policy' => 'fixed_window', 'limit' => 5], 'An "interval" must be provided when using the "fixed_window" or "sliding_window" policy.'];
+        yield 'sliding_window' => [['policy' => 'sliding_window', 'limit' => 5], 'An "interval" must be provided when using the "fixed_window" or "sliding_window" policy.'];
+        yield 'token_bucket' => [['policy' => 'token_bucket', 'limit' => 5], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+        yield 'token_bucket with a misplaced interval' => [['policy' => 'token_bucket', 'limit' => 5, 'interval' => '1 minute'], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
+        yield 'token_bucket with a rate without interval' => [['policy' => 'token_bucket', 'limit' => 5, 'rate' => ['amount' => 5]], 'A "rate" with an "interval" must be provided when using the "token_bucket" policy.'];
     }
 
     public function testAnchorAtRequiresTheFixedWindowPolicy()

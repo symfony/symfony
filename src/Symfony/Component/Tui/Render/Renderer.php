@@ -51,6 +51,12 @@ final class Renderer implements WidgetRendererInterface
     /** @var array<class-string, bool> */
     private array $postRenderOverridden = [];
 
+    /** Invalidations raised by beforeRender(), which the render that follows takes into account */
+    private int $syncRevisions = 0;
+
+    /** @var array<class-string<AbstractWidget>, bool> */
+    private array $beforeRenderOverridden = [];
+
     /** Current terminal columns, set during render() for breakpoint resolution */
     private ?int $currentColumns = null;
 
@@ -135,7 +141,7 @@ final class Renderer implements WidgetRendererInterface
 
     public function renderWidgetLines(AbstractWidget $widget, RenderContext $context): LineBufferInterface
     {
-        $widget->beforeRender();
+        $this->syncWidget($widget);
 
         $cacheColumns = $context->getColumns();
         $cacheRows = $context->getRows();
@@ -144,6 +150,7 @@ final class Renderer implements WidgetRendererInterface
             return $cached;
         }
 
+        $revision = $widget->getRenderRevision() - $this->syncRevisions;
         $resolvedStyle = $this->resolveStyle($widget);
 
         if ($resolvedStyle->getHidden()) {
@@ -174,7 +181,10 @@ final class Renderer implements WidgetRendererInterface
         }
 
         $this->validateLines($widget, $lines, $context->getColumns());
-        $widget->setRenderCache($lines, $cacheColumns, $cacheRows);
+        // Invalidated while it rendered, by itself or a descendant, the widget must be rendered again by the next frame
+        if ($revision === $widget->getRenderRevision() - $this->syncRevisions) {
+            $widget->setRenderCache($lines, $cacheColumns, $cacheRows);
+        }
         $this->positionTracker->markRendered($widget);
 
         return $lines;
@@ -237,7 +247,7 @@ final class Renderer implements WidgetRendererInterface
                 new RenderContext($maxColumns, $rows, null, $this->fontRegistry)->withStyle($resolvedStyle),
                 $resolvedStyle,
             );
-            $widget->beforeRender();
+            $this->syncWidget($widget);
             $contentLines = $widget->render($innerContext);
             $widget->clearRenderCache();
 
@@ -250,6 +260,24 @@ final class Renderer implements WidgetRendererInterface
         $chromeWidth = $maxColumns - $innerColumns;
 
         return min(max(1, $contentWidth + $chromeWidth), $maxColumns);
+    }
+
+    private function syncWidget(AbstractWidget $widget): void
+    {
+        // Reflection once per class: the hook costs nothing to widgets that do not override it
+        if (!$this->beforeRenderOverridden[$widget::class] ??= AbstractWidget::class !== new \ReflectionMethod($widget, 'beforeRender')->class) {
+            return;
+        }
+
+        $parent = $widget->getParent();
+        $revision = (int) $parent?->getRenderRevision();
+        $syncRevisions = $this->syncRevisions;
+        try {
+            $widget->beforeRender();
+        } finally {
+            // The ancestors are rendering and get the same invalidations as the parent. One that the widget leaves must render again
+            $this->syncRevisions = $syncRevisions + ($parent === $widget->getParent() ? (int) $parent?->getRenderRevision() - $revision : 0);
+        }
     }
 
     /**
@@ -286,7 +314,7 @@ final class Renderer implements WidgetRendererInterface
 
         if ($this->positionTracker->isActive()) {
             [$parentRow, $parentCol] = $this->positionTracker->currentOffset();
-            [$chromeTop, $chromeLeft] = $this->chromeApplier->computeChromeOffset($resolvedStyle);
+            [$chromeTop, $chromeLeft] = $this->chromeApplier->computeChromeOffset($resolvedStyle, $columns);
             $this->positionTracker->push($parentRow + $chromeTop, $parentCol + $chromeLeft);
         }
 
@@ -331,6 +359,11 @@ final class Renderer implements WidgetRendererInterface
         if ($hasAlign && 0 < $alignOffset = $this->layoutEngine->computeAlignOffset($childLines, $innerColumns, $align)) {
             $childLines = $this->layoutEngine->shiftLines($childLines, $alignOffset);
             $this->positionTracker->shiftContentPositions($children, $alignOffset);
+        }
+
+        if (null !== $textAlign = $resolvedStyle->getTextAlign()) {
+            // The lines are shifted when the chrome is applied
+            $this->positionTracker->shiftContentPositions($children, $this->chromeApplier->computeTextAlignOffset($textAlign, $childLines->getMaxVisibleWidth(), $innerColumns));
         }
 
         return $this->chromeApplier->apply($childLines, $columns, $resolvedStyle, $widget);

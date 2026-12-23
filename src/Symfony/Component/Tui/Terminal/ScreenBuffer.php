@@ -194,7 +194,7 @@ final class ScreenBuffer
             $line = $this->getLineStyled($row);
             if (isset($this->cells[$row])) {
                 foreach ($this->cells[$row] as $cell) {
-                    if (' ' !== $cell['char'] && '' !== $cell['char']) {
+                    if ((' ' !== $cell['char'] && '' !== $cell['char']) || AnsiCodeTracker::showsSpaces($cell['style'])) {
                         $lastNonEmpty = $row;
                         break;
                     }
@@ -592,13 +592,13 @@ final class ScreenBuffer
             case 0: // Erase from cursor to end of screen
                 $this->eraseInLine(0);
                 for ($i = $this->cursorRow + 1; $i < $this->height; ++$i) {
-                    $this->cells[$i] = [];
+                    $this->cells[$i] = $this->getErasedCells(0, $this->width - 1);
                 }
                 break;
 
             case 1: // Erase from start to cursor
                 for ($i = 0; $i < $this->cursorRow; ++$i) {
-                    $this->cells[$i] = [];
+                    $this->cells[$i] = $this->getErasedCells(0, $this->width - 1);
                 }
                 $this->eraseInLine(1);
                 break;
@@ -608,7 +608,7 @@ final class ScreenBuffer
                 // no break
             case 2: // Erase entire screen (but don't move cursor)
                 for ($i = 0; $i < $this->height; ++$i) {
-                    $this->cells[$i] = [];
+                    $this->cells[$i] = $this->getErasedCells(0, $this->width - 1);
                 }
                 break;
         }
@@ -619,12 +619,7 @@ final class ScreenBuffer
      */
     private function eraseInLine(int $mode): void
     {
-        if (!isset($this->cells[$this->cursorRow])) {
-            $this->cells[$this->cursorRow] = [];
-
-            return;
-        }
-
+        $this->cells[$this->cursorRow] ??= [];
         $row = &$this->cells[$this->cursorRow];
 
         switch ($mode) {
@@ -639,6 +634,7 @@ final class ScreenBuffer
                         unset($row[$col]);
                     }
                 }
+                $row += $this->getErasedCells($this->cursorCol, $this->width - 1);
                 break;
 
             case 1: // Erase from start of line to cursor
@@ -651,11 +647,26 @@ final class ScreenBuffer
                 if (isset($row[$this->cursorCol + 1]) && '' === $row[$this->cursorCol + 1]['char']) {
                     unset($row[$this->cursorCol + 1]);
                 }
+                $row += $this->getErasedCells(0, min($this->cursorCol, $this->width - 1));
                 break;
 
             case 2: // Erase entire line
-                $row = [];
+                $row = $this->getErasedCells(0, $this->width - 1);
                 break;
         }
+    }
+
+    /**
+     * Get the cells left by an erase: spaces with the current background, like in terminals, or none without a background.
+     *
+     * @return array<int, array{char: string, style: string}>
+     */
+    private function getErasedCells(int $firstCol, int $lastCol): array
+    {
+        if ($firstCol > $lastCol || '' === $style = $this->styleTracker->getBackgroundCode()) {
+            return [];
+        }
+
+        return array_fill($firstCol, $lastCol - $firstCol + 1, ['char' => ' ', 'style' => $style]);
     }
 }

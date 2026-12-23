@@ -12,6 +12,7 @@
 namespace Symfony\Component\VarDumper\Tests\Cloner;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\VarDumper\Caster\Caster;
 use Symfony\Component\VarDumper\Caster\DateCaster;
 use Symfony\Component\VarDumper\Cloner\AbstractCloner;
 use Symfony\Component\VarDumper\Cloner\Stub;
@@ -489,7 +490,7 @@ class VarClonerTest extends TestCase
                                         [attr] => Array
                                             (
                                                 [file] => %a%eVarClonerTest.php
-                                                [line] => 26
+                                                [line] => 27
                                             )
 
                                     )
@@ -516,6 +517,23 @@ class VarClonerTest extends TestCase
 
             EOTXT;
         $this->assertStringMatchesFormat($expected, print_r($clone, true));
+    }
+
+    public function testNestedClonePreservesFilter()
+    {
+        $cloner = new VarCloner([]);
+        $cloner->addCasters([
+            '*' => static function () use ($cloner) {
+                $cloner->cloneVar(null);
+
+                return [];
+            },
+            \stdClass::class => static fn ($obj, $array, Stub $stub, bool $isNested, int $filter) => ['filter' => $filter],
+        ]);
+
+        $data = $cloner->cloneVar(new \stdClass(), Caster::EXCLUDE_VERBOSE);
+
+        $this->assertSame(Caster::EXCLUDE_VERBOSE, $data['filter']);
     }
 
     public function testPhp74()

@@ -48,6 +48,8 @@ class LockBundle extends AbstractBundle
                     ->useAttributeAsKey('name')
                     ->info('Defaults to a "default" resource using the semaphore store when it is supported, the flock store otherwise.')
                     ->acceptAndWrap(['string'], 'default')
+                    // the closure below accepts a list of stores for the "default" resource
+                    ->attribute('wraps_scalars_into_list', ['string'])
                     ->beforeNormalization()
                         ->ifArray()
                         ->then(static function ($v) {

@@ -285,4 +285,21 @@ class DOMCasterTest extends TestCase
             $entity
         );
     }
+
+    public function testCastException()
+    {
+        $e = new \DOMException('Invalid Character Error', \DOM_INVALID_CHARACTER_ERR);
+
+        $this->assertDumpMatchesFormat(<<<'EODUMP'
+            DOMException {
+              #message: "Invalid Character Error"
+              #file: "%sDOMCasterTest.php"
+              #line: %d
+              +code: 5
+              trace: {%A}
+            }
+            EODUMP,
+            $e
+        );
+    }
 }

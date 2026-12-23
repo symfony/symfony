@@ -342,6 +342,44 @@ class GraphvizDumperTest extends TestCase
         $this->assertStringContainsString('class: App\\\\Workflow\\\\Order', $dump);
     }
 
+    #[DataProvider('provideMetadataValues')]
+    public function testDumpMetadataValueTypes(mixed $value, string $expected)
+    {
+        $transition = new Transition('t1', 'a', 'b');
+
+        $transitionsMetadata = new \SplObjectStorage();
+        $transitionsMetadata[$transition] = ['value' => $value];
+
+        $store = new InMemoryMetadataStore(['value' => $value], ['a' => ['value' => $value]], $transitionsMetadata);
+        $definition = new Definition(['a', 'b'], [$transition], null, $store);
+
+        $dump = (new GraphvizDumper())->dump($definition, null, ['with-metadata' => true]);
+
+        $this->assertStringContainsString(\sprintf(' label=<value: %s>', $expected), $dump);
+        $this->assertStringContainsString(\sprintf('[label=<<B>a</B><BR/>value: %s>', $expected), $dump);
+        $this->assertStringContainsString(\sprintf('[label=<<B>t1</B><BR/>value: %s>', $expected), $dump);
+    }
+
+    public static function provideMetadataValues(): iterable
+    {
+        yield 'string' => ['Editors', 'Editors'];
+        yield 'integer' => [42, '42'];
+        yield 'float' => [1.5, '1.5'];
+        yield 'true' => [true, '1'];
+        yield 'false' => [false, '0'];
+        yield 'stringable' => [new class implements \Stringable {
+            public function __toString(): string
+            {
+                return 'A & B';
+            }
+        }, 'A &amp; B'];
+        yield 'null' => [null, ''];
+        yield 'list' => [['ROLE_A', 'ROLE_B'], '[&quot;ROLE_A&quot;,&quot;ROLE_B&quot;]'];
+        yield 'empty list' => [[], '[]'];
+        yield 'map' => [['path' => 'a/é', 'tag' => '<b>'], '{&quot;path&quot;:&quot;a/é&quot;,&quot;tag&quot;:&quot;&lt;b&gt;&quot;}'];
+        yield 'object' => [(object) ['max' => 3], '{&quot;max&quot;:3}'];
+    }
+
     public static function provideSimpleWorkflowDumpWithoutMarkingWithMetadata(): string
     {
         return 'digraph workflow {

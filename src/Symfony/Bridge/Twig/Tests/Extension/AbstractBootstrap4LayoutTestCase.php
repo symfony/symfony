@@ -342,7 +342,7 @@ abstract class AbstractBootstrap4LayoutTestCase extends AbstractBootstrap3Layout
 
     public function testErrorWithNoLabel()
     {
-        $form = $this->factory->createNamed('name', TextType::class, ['label' => false]);
+        $form = $this->factory->createNamed('name', TextType::class, null, ['label' => false]);
         $form->addError(new FormError('[trans]Error 1[/trans]'));
         $view = $form->createView();
         $html = $this->renderLabel($view);

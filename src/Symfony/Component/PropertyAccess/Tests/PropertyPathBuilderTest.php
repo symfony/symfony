@@ -67,6 +67,32 @@ class PropertyPathBuilderTest extends TestCase
         $this->assertEquals(new PropertyPath('order.items?[first?].name'), $builder->getPropertyPath());
     }
 
+    #[DataProvider('provideEscapedPaths')]
+    public function testAppendEscapedElements(string $path)
+    {
+        $builder = new PropertyPathBuilder($path);
+
+        $this->assertEquals(new PropertyPath($path), $builder->getPropertyPath());
+    }
+
+    #[DataProvider('provideEscapedPaths')]
+    public function testReplaceWithEscapedElements(string $path)
+    {
+        $builder = new PropertyPathBuilder('root.old');
+        $builder->replace(1, 1, $path);
+
+        $this->assertEquals(new PropertyPath('root.'.$path), $builder->getPropertyPath());
+    }
+
+    public static function provideEscapedPaths(): iterable
+    {
+        yield ['first\.name.child'];
+        yield ['first\[name].child'];
+        yield ['first\.name?.child'];
+        yield ['parent\\\\.child'];
+        yield ['parent[key].first\.name'];
+    }
+
     public function testAppendProperty()
     {
         $this->builder->appendProperty('new1');

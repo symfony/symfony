@@ -1,0 +1,22 @@
+ ---------------- --------------------------------------------------------------------------- 
+ [32m Option         [39m [32m Value                                                                     [39m 
+ ---------------- --------------------------------------------------------------------------- 
+  Service ID       -                                                                          
+  Class            definition_with_scalars                                                    
+  Tags             tag1 ([32mtrue[39m: true, [32mfalse[39m: false, [32mnull[39m: null, [32mempty[39m: , [32mstring[39m: foo, [32mint[39m: 0)  
+  Public           no                                                                         
+  Synthetic        no                                                                         
+  Lazy             no                                                                         
+  Shared           yes                                                                        
+  Abstract         no                                                                         
+  Autowired        no                                                                         
+  Autoconfigured   no                                                                         
+  Arguments        true                                                                       
+                   false                                                                      
+                   null                                                                       
+                                                                                              
+                   foo                                                                        
+                   0                                                                          
+                   Array (2 element(s))                                                       
+  Usages           none                                                                       
+ ---------------- --------------------------------------------------------------------------- 

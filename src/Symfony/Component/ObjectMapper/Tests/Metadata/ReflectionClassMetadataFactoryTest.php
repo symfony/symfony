@@ -18,6 +18,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Cost;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\CostRequestWithSourceAndAutoMappedView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalConstructorArgument\ConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalConstructorArgument\InputSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NewInInitializer\Order;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NewInInitializer\OrderInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NewInInitializer\OrderStatus;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntityDto;
 
@@ -66,6 +69,20 @@ class ReflectionClassMetadataFactoryTest extends TestCase
         $this->assertFalse($metadata['constructorParameters']['name']['hasDefault']);
         $this->assertSame(1, $metadata['requiredConstructorParameters']);
         $this->assertFalse($metadata['constructorParameters']['name']['readOnly']);
+    }
+
+    public function testObjectsCreatedByDefaultValuesAreNotPartOfTheMetadata()
+    {
+        $factory = new ReflectionClassMetadataFactory(new ReflectionObjectMapperMetadataFactory());
+
+        $parameters = $factory->create(new OrderInput(), new Order('order'))['constructorParameters'];
+
+        $this->assertTrue($parameters['options']['defaultCreatesObject']);
+        $this->assertNull($parameters['options']['default']);
+        $this->assertTrue($parameters['history']['defaultCreatesObject']);
+        $this->assertNull($parameters['history']['default']);
+        $this->assertFalse($parameters['status']['defaultCreatesObject']);
+        $this->assertSame(OrderStatus::Pending, $parameters['status']['default']);
     }
 
     public function testMetadataIsCachedPerSourceAndTargetClass()

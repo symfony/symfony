@@ -1,0 +1,38 @@
+{
+    "class": "definition_with_scalars",
+    "public": false,
+    "synthetic": false,
+    "lazy": false,
+    "shared": true,
+    "abstract": false,
+    "autowire": false,
+    "autoconfigure": false,
+    "deprecated": false,
+    "arguments": [
+        true,
+        false,
+        null,
+        "",
+        "foo",
+        0,
+        [
+            false,
+            null
+        ]
+    ],
+    "file": null,
+    "tags": [
+        {
+            "name": "tag1",
+            "parameters": {
+                "true": true,
+                "false": false,
+                "null": null,
+                "empty": "",
+                "string": "foo",
+                "int": 0
+            }
+        }
+    ],
+    "usages": []
+}

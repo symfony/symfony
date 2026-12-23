@@ -797,6 +797,28 @@ class TransitKmsTest extends TestCase
         $this->assertSame(['stale', 'stale'], $tokens->invalidated);
     }
 
+    #[DataProvider('provideForbiddenResponses')]
+    public function testForbiddenErrorsAreReportedByAnUnbufferedClient(array $tokens, array $bodies, string $message)
+    {
+        $responses = array_map(static fn (string $body): MockResponse => new MockResponse($body, ['http_code' => 403]), $bodies);
+        $client = (new MockHttpClient($responses, 'https://vault.local/v1/'))->withOptions(['buffer' => false]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(\sprintf('Vault request failed (HTTP 403): "%s".', $message));
+        (new TransitKms($client, $this->tokenSequence(...$tokens)))->encrypt('app', 'hello');
+    }
+
+    public static function provideForbiddenResponses(): iterable
+    {
+        $permissionDenied = json_encode(['errors' => ['permission denied']]);
+        $invalidToken = json_decode(self::INVALID_TOKEN_BODY, true)['errors'][0];
+
+        yield 'permission denied' => [['valid'], [$permissionDenied], 'permission denied'];
+        yield 'permission denied with the new token' => [['expired', 'fresh'], [self::INVALID_TOKEN_BODY, $permissionDenied], 'permission denied'];
+        yield 'invalid new token' => [['expired', 'also-expired'], [self::INVALID_TOKEN_BODY, self::INVALID_TOKEN_BODY], $invalidToken];
+        yield 'same token reacquired' => [['stale', 'stale'], [self::INVALID_TOKEN_BODY], $invalidToken];
+    }
+
     public function testTheKeyReadOfTheAadPreflightIsRetriedToo()
     {
         $tokens = $this->tokenSequence('expired', 'fresh');

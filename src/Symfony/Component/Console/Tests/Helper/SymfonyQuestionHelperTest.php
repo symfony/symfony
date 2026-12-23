@@ -97,6 +97,16 @@ class SymfonyQuestionHelperTest extends AbstractQuestionHelperTestCase
         $this->assertOutputContains('What is your favorite superhero? [Batman]', $output);
     }
 
+    public function testAskChoiceWithChoiceValueThatIsAlsoAKeyAsDefault()
+    {
+        $questionHelper = new SymfonyQuestionHelper();
+        $question = new ChoiceQuestion('How many workers?', [1, 2, 4, 8], 2);
+        $question->setMaxAttempts(1);
+
+        $this->assertSame(2, $questionHelper->ask($this->createStreamableInputInterfaceMock($this->getInputStream("\n")), $output = $this->createOutputInterface(), $question));
+        $this->assertOutputContains('How many workers? [2]', $output);
+    }
+
     public function testAskMultiselectChoiceWithChoiceValuesAsDefault()
     {
         $questionHelper = new SymfonyQuestionHelper();

@@ -25,7 +25,14 @@
                         "string",
                         "null"
                     ],
-                    "format": "email"
+                    "anyOf": [
+                        {
+                            "format": "email"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "age": {
                     "type": [
@@ -75,7 +82,14 @@
                         "string",
                         "null"
                     ],
-                    "format": "uri"
+                    "anyOf": [
+                        {
+                            "format": "uri"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "invitationCode": {
                     "type": [

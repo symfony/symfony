@@ -120,30 +120,15 @@ class UnixPipes extends AbstractPipes
         $r = $this->pipes;
         unset($r[0]);
 
-        if ($r || $w) {
-            // let's have a look if something changed in streams
-            set_error_handler($this->handleError(...));
-            try {
-                $selected = $this->select($r, $w, $blocking ? (int) (Process::TIMEOUT_PRECISION * 1E6) : 0);
-            } finally {
-                restore_error_handler();
+        $selectFailed = ($r || $w) && !$this->select($r, $w, $blocking ? (int) (Process::TIMEOUT_PRECISION * 1E6) : 0);
+
+        foreach ($r as $type => $pipe) {
+            // A signal handler may have stopped the process during the wait.
+            if (!isset($this->pipes[$type])) {
+                continue;
             }
 
-            if (!$selected) {
-                // if a system call has been interrupted, forget about it, let's try again
-                // otherwise, an error occurred, let's reset pipes
-                if (!$this->hasSystemCallBeenInterrupted()) {
-                    $this->close();
-                }
-
-                return $read;
-            }
-        }
-
-        foreach ($r as $pipe) {
-            // prior PHP 5.4 the array passed to stream_select is modified and
-            // lose key association, we have to find back the key
-            $read[$type = array_search($pipe, $this->pipes, true)] = '';
+            $read[$type] = '';
 
             do {
                 $data = @fread($pipe, self::CHUNK_SIZE);
@@ -157,6 +142,11 @@ class UnixPipes extends AbstractPipes
             if ($close && feof($pipe)) {
                 $this->closePipe($type);
             }
+        }
+
+        if ($selectFailed && $blocking && !$read && $this->pipes) {
+            // Avoid a busy loop if a descriptor exceeds FD_SETSIZE.
+            usleep(1000);
         }
 
         return $read;

@@ -214,6 +214,22 @@ class UploadedFileTest extends TestCase
         $file->move(__DIR__.'/Fixtures/directory');
     }
 
+    public function testMoveFailsWhenFileIsNoLongerAnUpload()
+    {
+        $directory = realpath(sys_get_temp_dir());
+        $file = new class(__FILE__, 'test.php') extends UploadedFile {
+            public function isValid(): bool
+            {
+                return true;
+            }
+        };
+
+        $this->expectException(FileException::class);
+        $this->expectExceptionMessage(\sprintf('Could not move the file "%s" to "%s" (unknown error).', __FILE__, $directory.\DIRECTORY_SEPARATOR.'test.php'));
+
+        $file->move($directory, 'test.php');
+    }
+
     public function testMoveLocalFileIsAllowedInTestMode()
     {
         $tmpDir = sys_get_temp_dir().'/sf_http-foundation_'.hash('xxh32', __FILE__);

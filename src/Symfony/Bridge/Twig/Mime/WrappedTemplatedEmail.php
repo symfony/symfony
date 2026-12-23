@@ -23,6 +23,8 @@ use Twig\Environment;
  */
 final class WrappedTemplatedEmail
 {
+    private array $images = [];
+
     public function __construct(
         private Environment $twig,
         private TemplatedEmail $message,
@@ -43,12 +45,17 @@ final class WrappedTemplatedEmail
      */
     public function image(string $image, ?string $contentType = null, ?string $name = null): string
     {
+        $key = implode("\0", [$image, $contentType, $name]);
+        if (isset($this->images[$key])) {
+            return $this->images[$key];
+        }
+
         $file = $this->twig->getLoader()->getSourceContext($image);
         $body = $file->getPath() ? new File($file->getPath()) : $file->getCode();
         $dataPart = (new DataPart($body, $name ?: basename($image), $contentType))->asInline();
         $this->message->addPart($dataPart);
 
-        return 'cid:'.$dataPart->getContentId();
+        return $this->images[$key] = 'cid:'.$dataPart->getContentId();
     }
 
     /**

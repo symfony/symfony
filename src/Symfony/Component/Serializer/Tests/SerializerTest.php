@@ -20,6 +20,7 @@ use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
 use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
+use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
@@ -1915,6 +1916,23 @@ class SerializerTest extends TestCase
         $this->assertSame($expected, $exceptionsAsArray);
     }
 
+    public function testAllTypesOfAUnionAreTriedWhenCollectingErrors()
+    {
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new PropertyInfoExtractor([], [new ReflectionExtractor()]))], ['json' => new JsonEncoder()]);
+        $context = [DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true];
+
+        $this->assertEquals(new DummyPayment(new DummyCard('42')), $serializer->deserialize('{"method":{"number":"42"}}', DummyPayment::class, 'json', $context));
+        $this->assertEquals(new DummyPayment(new DummyTransfer('GB1')), $serializer->deserialize('{"method":{"iban":"GB1"}}', DummyPayment::class, 'json', $context));
+        $this->assertEquals(new DummyPayment(new DummyTransfer('GB1')), $serializer->deserialize('{"method":{"iban":"GB1"}}', DummyPayment::class, 'json', $context + [JsonDecode::ASSOCIATIVE => false]));
+
+        try {
+            $serializer->deserialize('{"method":{"iban":1}}', DummyPayment::class, 'json', $context);
+            $this->fail('An exception should have been thrown.');
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame(['method.number'], array_map(static fn (NotNormalizableValueException $e): ?string => $e->getPath(), $e->getNotNormalizableValueErrors()));
+        }
+    }
+
     public function testCollectDenormalizationErrorsWithEnumConstructor()
     {
         $serializer = new Serializer(
@@ -2841,6 +2859,27 @@ class DummyCTypeForUnion
     public function __construct($c)
     {
         $this->c = $c;
+    }
+}
+
+class DummyCard
+{
+    public function __construct(public string $number)
+    {
+    }
+}
+
+class DummyTransfer
+{
+    public function __construct(public string $iban)
+    {
+    }
+}
+
+class DummyPayment
+{
+    public function __construct(public DummyCard|DummyTransfer $method)
+    {
     }
 }
 

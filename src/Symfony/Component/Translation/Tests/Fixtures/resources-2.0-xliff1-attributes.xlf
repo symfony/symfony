@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="fr-FR" trgLang="en-US">
+  <file id="messages.en_US">
+    <unit id="ea75LoN" name="foo">
+      <notes>
+        <note priority="1">baz</note>
+      </notes>
+      <segment>
+        <source>foo</source>
+        <target order="1">bar</target>
+      </segment>
+    </unit>
+  </file>
+</xliff>

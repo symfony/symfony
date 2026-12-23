@@ -159,6 +159,20 @@ class TranslationExtractCommandTest extends TestCase
         $this->assertMatchesRegularExpression('/Translation files were successfully updated./', $tester->getDisplay());
     }
 
+    #[DataProvider('provideFilteringOptions')]
+    public function testWriteMessagesWithSameTextAsIntlIcuMessages(array $options)
+    {
+        $tester = $this->createCommandTester([], ['messages' => ['foo' => 'same'], 'messages+intl-icu' => ['bar' => 'same']], writerMessages: ['bar', 'foo']);
+        $tester->execute(['command' => 'translation:extract', 'locale' => 'en', 'bundle' => 'foo', '--force' => true] + $options);
+        $this->assertMatchesRegularExpression('/Translation files were successfully updated./', $tester->getDisplay());
+    }
+
+    public static function provideFilteringOptions(): iterable
+    {
+        yield 'sort' => [['--sort' => 'asc']];
+        yield 'domain' => [['--domain' => 'messages']];
+    }
+
     public function testFilterDuplicateTransPaths()
     {
         $transPaths = [
@@ -367,7 +381,9 @@ class TranslationExtractCommandTest extends TestCase
             ->method('read')
             ->willReturnCallback(
                 static function ($path, $catalogue) use ($loadedMessages) {
-                    $catalogue->add($loadedMessages);
+                    foreach ($loadedMessages as $domain => $messages) {
+                        $catalogue->add($messages, $domain);
+                    }
                 }
             );
 

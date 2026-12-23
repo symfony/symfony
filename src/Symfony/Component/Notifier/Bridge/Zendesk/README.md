@@ -7,7 +7,7 @@ DSN example
 -----------
 
 ```
-ZENDESK_DSN=zendesk://EMAIL:TOKEN@SUBDOMAIN
+ZENDESK_DSN=zendesk://EMAIL:TOKEN@SUBDOMAIN.zendesk.com
 ```
 
 where:

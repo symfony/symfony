@@ -175,6 +175,22 @@ class PropertyAccessorWildcardTest extends TestCase
         $accessor->getValue([['name' => 'Ada'], ['nickname' => 'Amazing Grace']], '[*][name]');
     }
 
+    public function testGetValueThroughANullElementUnderANullSafeWildcard()
+    {
+        $people = [(object) ['name' => 'Ada'], null];
+
+        $this->assertSame(['Ada', null], $this->accessor->getValue($people, '[*?].name'));
+        $this->assertTrue($this->accessor->isReadable($people, '[*?].name'));
+        $this->assertSame([['Ada', null]], $this->accessor->getValue([$people], '[*][*?].name'));
+    }
+
+    public function testGetValueThroughANullElementUnderTheWildcardThrows()
+    {
+        $this->expectException(UnexpectedTypeException::class);
+
+        $this->accessor->getValue([(object) ['name' => 'Ada'], null], '[*].name');
+    }
+
     public function testGetValueThroughAScalarUnderTheWildcardThrows()
     {
         $this->expectException(UnexpectedTypeException::class);

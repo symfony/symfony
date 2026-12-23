@@ -244,6 +244,7 @@ class BinaryFileResponse extends Response
                         // as nginx does not serve arbitrary file paths.
                         $this->headers->set($type, rawurlencode($path));
                         $this->maxlen = 0;
+                        $this->deleteFileAfterSend = false;
                         break;
                     }
                 }
@@ -251,6 +252,7 @@ class BinaryFileResponse extends Response
                 // mod_xsendfile and lighttpd URL-decode the path
                 $this->headers->set($type, strtr(rawurlencode($path), ['%2F' => '/', '%5C' => '\\']));
                 $this->maxlen = 0;
+                $this->deleteFileAfterSend = false;
             }
         } elseif (0 < $fileSize && $request->headers->has('Range') && $request->isMethod('GET')) {
             // Process the range headers.

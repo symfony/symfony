@@ -23,6 +23,7 @@ use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
+use Symfony\Component\Tui\Style\Direction;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\ScreenBuffer;
@@ -32,6 +33,8 @@ use Symfony\Component\Tui\Tui;
 use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
+use Symfony\Component\Tui\Widget\MarkdownWidget;
+use Symfony\Component\Tui\Widget\ParentInterface;
 use Symfony\Component\Tui\Widget\SelectListWidget;
 use Symfony\Component\Tui\Widget\TextWidget;
 
@@ -199,6 +202,74 @@ class TuiTest extends TestCase
         $tui->stop();
     }
 
+    #[DataProvider('provideDirections')]
+    public function testDescendantsChangedWhileDetachedAreRenderedOnceAttachedAgain(Direction $direction)
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($parent = new ContainerWidget()->setStyle(new Style(direction: $direction)));
+        $parent->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add($text = new TextWidget('Before'));
+
+        $tui->start();
+        $tui->processRender();
+        $this->assertStringContainsString('Before', $terminal->getOutput());
+
+        $parent->remove($outer);
+        $text->setText('After');
+        $terminal->clearOutput();
+        $parent->add($outer);
+        $tui->requestRender(true);
+        $tui->processRender();
+
+        $this->assertStringContainsString('After', $terminal->getOutput());
+        $this->assertStringNotContainsString('Before', $terminal->getOutput());
+    }
+
+    #[DataProvider('provideDirections')]
+    public function testUnchangedWidgetsAreNotRenderedAgainOnceAttachedAgain(Direction $direction)
+    {
+        $widget = new class extends AbstractWidget {
+            public int $renders = 0;
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+
+                return ['Unchanged'];
+            }
+        };
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($parent = new ContainerWidget()->setStyle(new Style(direction: $direction)));
+        $parent->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add($widget);
+
+        $tui->start();
+        $tui->processRender();
+        $renders = $widget->renders;
+
+        $parent->remove($outer);
+        $terminal->clearOutput();
+        $parent->add($outer);
+        $tui->requestRender(true);
+        $tui->processRender();
+
+        $this->assertStringContainsString('Unchanged', $terminal->getOutput());
+        $this->assertSame($renders, $widget->renders);
+    }
+
+    /**
+     * @return iterable<string, array{Direction}>
+     */
+    public static function provideDirections(): iterable
+    {
+        yield 'vertical' => [Direction::Vertical];
+        yield 'horizontal' => [Direction::Horizontal];
+    }
+
     public function testFocus()
     {
         $terminal = new VirtualTerminal(40, 10);
@@ -244,6 +315,88 @@ class TuiTest extends TestCase
         $tui->processRender();
 
         $this->assertStringContainsString('Hello', $terminal->getOutput());
+    }
+
+    public function testStyleSheetAddedAfterTheFirstFrameIsApplied()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add(new TextWidget('Top')->addStyleClass('title'));
+        $tui->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add(new TextWidget('Nested')->addStyleClass('title'));
+        $inner->add(new TextWidget('Secret')->addStyleClass('secret'));
+        $tui->addStyleSheet(new StyleSheet(['.secret' => new Style(hidden: true)]));
+
+        $tui->start();
+        $tui->processRender();
+        $this->assertStringNotContainsString("\x1b[1m", $terminal->getOutput());
+        $this->assertStringNotContainsString('Secret', $terminal->getOutput());
+        $terminal->clearOutput();
+
+        $tui->addStyleSheet(new StyleSheet([
+            '.title' => new Style()->withBold(),
+            '.secret' => new Style(hidden: false),
+        ]));
+        $tui->processRender();
+
+        $this->assertMatchesRegularExpression('/\x1b\[1mTop/', $terminal->getOutput());
+        $this->assertMatchesRegularExpression('/\x1b\[1mNested/', $terminal->getOutput());
+        $this->assertStringContainsString('Secret', $terminal->getOutput());
+    }
+
+    public function testStyleSheetAddedWhileAWidgetIsDetachedIsAppliedOnceAttachedAgain()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add(new TextWidget('Nested')->addStyleClass('title'));
+
+        $tui->start();
+        $tui->processRender();
+
+        $tui->remove($outer);
+        $tui->addStyleSheet(new StyleSheet(['.title' => new Style()->withBold()]));
+        $tui->processRender();
+        $terminal->clearOutput();
+
+        $tui->add($outer);
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertMatchesRegularExpression('/\x1b\[1mNested/', $terminal->getOutput());
+    }
+
+    public function testWidgetsAreNotRenderedAgainOnceAttachedAgainWithTheSameStyleSheet()
+    {
+        $widget = new class extends AbstractWidget {
+            public int $renders = 0;
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+
+                return ['Unchanged'];
+            }
+        };
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add($widget);
+        $tui->addStyleSheet(new StyleSheet(['.title' => new Style()->withBold()]));
+
+        $tui->start();
+        $tui->processRender();
+        $renders = $widget->renders;
+
+        $tui->remove($outer);
+        $tui->add($outer);
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertSame($renders, $widget->renders);
     }
 
     public function testTickInvalidationQueuesRenderWithoutExplicitRequest()
@@ -903,6 +1056,193 @@ class TuiTest extends TestCase
         $tui->start();
         $tui->processRender();
         $this->assertStringContainsString('after', $terminal->getOutput());
+    }
+
+    public function testAWidgetInvalidatedWhileItRendersIsRenderedAgain()
+    {
+        $widget = new class extends AbstractWidget {
+            public bool $loaded = false;
+
+            public function render(RenderContext $context): array
+            {
+                if ($this->loaded) {
+                    return ['loaded'];
+                }
+
+                $this->loaded = true;
+                $this->invalidate();
+
+                return ['loading'];
+            }
+        };
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($row = new ContainerWidget()->setStyle(new Style(direction: Direction::Horizontal)));
+        $row->add($column = new ContainerWidget());
+        $column->add($widget);
+
+        $tui->start();
+        $tui->tick();
+        $tui->tick();
+
+        $this->assertStringContainsString('loaded', $terminal->getOutput());
+        $terminal->clearOutput();
+
+        $tui->requestRender(true);
+        $tui->tick();
+
+        $this->assertStringContainsString('loaded', $terminal->getOutput());
+        $this->assertStringNotContainsString('loading', $terminal->getOutput());
+    }
+
+    public function testAWidgetInvalidatedBeforeItRendersIsNotRenderedForever()
+    {
+        $widget = new class extends AbstractWidget {
+            public int $renders = 0;
+            private string $title = '';
+
+            public function beforeRender(): void
+            {
+                $this->title = 'title';
+                $this->invalidate();
+            }
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+
+                return [$this->title];
+            }
+        };
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($row = new ContainerWidget()->setStyle(new Style(direction: Direction::Horizontal)));
+        // Measured, then rendered
+        $row->add($widget->setStyle(new Style(flex: 0)));
+
+        $tui->start();
+        $tui->tick();
+        $tui->tick();
+        $this->assertStringContainsString('title', $terminal->getOutput());
+
+        $renders = $widget->renders;
+        $tui->tick();
+        $tui->tick();
+
+        $this->assertSame($renders, $widget->renders);
+    }
+
+    public function testAWidgetUpdatingASiblingBeforeItRendersIsNotRenderedForever()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($status = new TextWidget('status'));
+        $tui->add($widget = new class($status) extends AbstractWidget {
+            public int $syncs = 0;
+
+            public function __construct(private TextWidget $status)
+            {
+            }
+
+            public function beforeRender(): void
+            {
+                ++$this->syncs;
+                $this->status->invalidate();
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return ['widget'];
+            }
+        });
+
+        $tui->start();
+        $tui->tick();
+        $tui->tick();
+        $syncs = $widget->syncs;
+        $tui->tick();
+        $tui->tick();
+
+        $this->assertSame($syncs, $widget->syncs);
+    }
+
+    public function testAWidgetRemovingItselfBeforeItRendersIsNotDrawnAgain()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($row = new ContainerWidget()->setStyle(new Style(direction: Direction::Horizontal)));
+        $row->add(new class extends AbstractWidget {
+            public function beforeRender(): void
+            {
+                $this->getParent()?->remove($this);
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return ['toast'];
+            }
+        });
+        $row->add(new TextWidget('text'));
+
+        $tui->start();
+        $tui->tick();
+        $tui->tick();
+        $terminal->clearOutput();
+        $tui->requestRender(true);
+        $tui->tick();
+
+        $this->assertStringContainsString('text', $terminal->getOutput());
+        $this->assertStringNotContainsString('toast', $terminal->getOutput());
+    }
+
+    #[DataProvider('provideTextWidgets')]
+    public function testAWidgetSettingTheSameTextOnAChildWhileItRendersIsNotRenderedForever(TextWidget|MarkdownWidget $child)
+    {
+        $widget = new class($child) extends AbstractWidget implements ParentInterface {
+            public int $renders = 0;
+
+            public function __construct(
+                private TextWidget|MarkdownWidget $title,
+            ) {
+            }
+
+            public function all(): array
+            {
+                return [$this->title];
+            }
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+                $this->title->setText('title');
+
+                return $this->getContext()->renderWidget($this->title, $context);
+            }
+        };
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($widget);
+
+        $tui->start();
+        $tui->tick();
+        $tui->tick();
+        $tui->tick();
+        $this->assertStringContainsString('title', $terminal->getOutput());
+
+        $renders = $widget->renders;
+        $tui->tick();
+        $tui->tick();
+
+        $this->assertSame($renders, $widget->renders);
+    }
+
+    /**
+     * @return iterable<string, array{TextWidget|MarkdownWidget}>
+     */
+    public static function provideTextWidgets(): iterable
+    {
+        yield 'text' => [new TextWidget('')];
+        yield 'markdown' => [new MarkdownWidget('')];
     }
 
     public function testGetById()

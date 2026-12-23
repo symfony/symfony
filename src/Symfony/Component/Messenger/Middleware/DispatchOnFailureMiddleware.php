@@ -15,6 +15,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Failure\FailureMessageDispatcher;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\BatchStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
 /**
@@ -45,11 +46,15 @@ final class DispatchOnFailureMiddleware implements MiddlewareInterface
         }
 
         try {
-            return $stack->next()->handle($envelope, $stack);
+            $returnedEnvelope = $stack->next()->handle($envelope, $stack);
         } catch (\Throwable $e) {
             FailureMessageDispatcher::dispatch($this->bus, $this->logger, $envelope, $e);
 
             throw $e;
         }
+
+        $returnedEnvelope->last(BatchStamp::class)?->onFailure(fn (?\Throwable $e) => $e && FailureMessageDispatcher::dispatch($this->bus, $this->logger, $envelope, $e));
+
+        return $returnedEnvelope;
     }
 }

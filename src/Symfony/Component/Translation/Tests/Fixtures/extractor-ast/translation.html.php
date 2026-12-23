@@ -45,10 +45,10 @@ EOF
 <?php echo $view['translator']->trans('typecast', ['a' => (int) '123'], 'not_messages'); ?>
 
 <?php echo $view['translator']->trans('default domain', [], null); ?>
-
+<?php echo $view['translator']?->trans('nullsafe-method-call'); ?>
 <?php echo $view['translator']->trans(id: 'ordered-named-arguments-in-trans-method', parameters: [], domain: 'not_messages'); ?>
 <?php echo $view['translator']->trans(domain: 'not_messages', id: 'disordered-named-arguments-in-trans-method', parameters: []); ?>
-
+<?php echo $view['translator']?->trans(id: 'nullsafe-method-call-with-named-arguments', domain: 'not_messages'); ?>
 <?php echo $view['translator']->trans($key = 'variable-assignation-inlined-in-trans-method-call1', $parameters = [], $domain = 'not_messages'); ?>
 <?php echo $view['translator']->trans('variable-assignation-inlined-in-trans-method-call2', $parameters = [], $domain = 'not_messages'); ?>
 <?php echo $view['translator']->trans('variable-assignation-inlined-in-trans-method-call3', [], $domain = 'not_messages'); ?>

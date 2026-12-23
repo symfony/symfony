@@ -10,14 +10,28 @@
                         "string",
                         "null"
                     ],
-                    "format": "ipv4"
+                    "anyOf": [
+                        {
+                            "format": "ipv4"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "ipv6": {
                     "type": [
                         "string",
                         "null"
                     ],
-                    "format": "ipv6"
+                    "anyOf": [
+                        {
+                            "format": "ipv6"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "anyIp": {
                     "type": [
@@ -30,14 +44,28 @@
                         "string",
                         "null"
                     ],
-                    "format": "hostname"
+                    "anyOf": [
+                        {
+                            "format": "hostname"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "birthday": {
                     "type": [
                         "string",
                         "null"
                     ],
-                    "format": "date"
+                    "anyOf": [
+                        {
+                            "format": "date"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "lastSeen": {
                     "type": [
@@ -50,14 +78,28 @@
                         "string",
                         "null"
                     ],
-                    "format": "date-time"
+                    "anyOf": [
+                        {
+                            "format": "date-time"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "anniversary": {
                     "type": [
                         "string",
                         "null"
                     ],
-                    "format": "date"
+                    "anyOf": [
+                        {
+                            "format": "date"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "wakeUp": {
                     "type": [
@@ -78,14 +120,28 @@
                         "string",
                         "null"
                     ],
-                    "format": "uuid"
+                    "anyOf": [
+                        {
+                            "format": "uuid"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "ulid": {
                     "type": [
                         "string",
                         "null"
                     ],
-                    "format": "ulid",
+                    "anyOf": [
+                        {
+                            "format": "ulid"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ],
                     "pattern": "^([0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25})?$"
                 },
                 "base58Ulid": {
@@ -100,7 +156,14 @@
                         "string",
                         "null"
                     ],
-                    "format": "uuid"
+                    "anyOf": [
+                        {
+                            "format": "uuid"
+                        },
+                        {
+                            "const": ""
+                        }
+                    ]
                 },
                 "channels": {
                     "type": "array",
@@ -115,8 +178,25 @@
                     "default": [],
                     "minItems": 1,
                     "maxItems": 2
+                },
+                "email": {
+                    "type": "string",
+                    "default": "",
+                    "minLength": 1,
+                    "format": "email"
+                },
+                "reference": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "minLength": 1,
+                    "format": "uuid"
                 }
-            }
+            },
+            "required": [
+                "email"
+            ]
         }
     }
 }

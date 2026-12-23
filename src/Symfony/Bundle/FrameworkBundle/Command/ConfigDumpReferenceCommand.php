@@ -58,7 +58,7 @@ class ConfigDumpReferenceCommand extends AbstractConfigCommand
 
                 The <info>--format</info> option specifies the format of the command output:
 
-                  <info>%command.invocation% FrameworkBundle --format=json</info>
+                  <info>%command.invocation% FrameworkBundle --format=xml</info>
 
                 For dumping a specific option, add its path as second argument (only available for the yaml format):
 

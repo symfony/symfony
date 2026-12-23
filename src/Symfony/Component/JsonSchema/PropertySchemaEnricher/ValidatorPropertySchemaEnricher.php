@@ -136,9 +136,10 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
     private function applyAll(array $constraints, array $schema, Dialect $dialect, ?Type $type, array $groups): array
     {
         $schema = $base = self::rejectsNull($constraints) ? DialectKeywords::withoutNull($schema) : $schema;
+        $rejectsEmptyString = self::rejectsEmptyString($constraints);
 
         foreach ($constraints as $constraint) {
-            $schema = self::intersect($schema, $this->apply($constraint, $base, $dialect, $type, $groups));
+            $schema = self::intersect($schema, $this->apply($constraint, $base, $dialect, $type, $groups, $rejectsEmptyString));
         }
 
         return $schema;
@@ -150,6 +151,14 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
     private static function rejectsNull(array $constraints): bool
     {
         return array_any($constraints, static fn (Constraint $constraint): bool => ($constraint instanceof NotBlank && !$constraint->allowNull) || $constraint instanceof NotNull);
+    }
+
+    /**
+     * @param list<Constraint> $constraints
+     */
+    private static function rejectsEmptyString(array $constraints): bool
+    {
+        return array_any($constraints, static fn (Constraint $constraint): bool => ($constraint instanceof NotBlank || ($constraint instanceof Length && 0 < $constraint->min)) && null === $constraint->normalizer);
     }
 
     /**
@@ -245,7 +254,7 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
      *
      * @return array<string, mixed>
      */
-    private function apply(Constraint $constraint, array $schema, Dialect $dialect, ?Type $type, array $groups): array
+    private function apply(Constraint $constraint, array $schema, Dialect $dialect, ?Type $type, array $groups, bool $rejectsEmptyString): array
     {
         if (self::hasNormalizer($constraint)) {
             return $schema;
@@ -281,25 +290,25 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
             $constraint instanceof IsFalse => self::restrict($schema, self::isOnly($type, TypeIdentifier::BOOL) ? [false] : [false, 0, '0'], $dialect),
             $constraint instanceof IsNull => DialectKeywords::enum($schema, []),
             $constraint instanceof Blank => DialectKeywords::enum($schema, ['']),
-            $constraint instanceof Email => [...$schema, 'format' => 'email'],
-            $constraint instanceof Url => [...$schema, 'format' => $constraint->relativeProtocol ? 'uri-reference' : 'uri'],
-            $constraint instanceof Uuid => [...$schema, 'format' => 'uuid'],
+            $constraint instanceof Email => self::format($schema, 'email', $dialect, $rejectsEmptyString),
+            $constraint instanceof Url => self::format($schema, $constraint->relativeProtocol ? 'uri-reference' : 'uri', $dialect, $rejectsEmptyString),
+            $constraint instanceof Uuid => self::format($schema, 'uuid', $dialect, $rejectsEmptyString),
             $constraint instanceof Ulid => match ($constraint->format) {
                 Ulid::FORMAT_BASE_58 => [...$schema, 'pattern' => '^([1-9A-HJ-NP-Za-km-z]{22})?$'],
-                Ulid::FORMAT_RFC_4122 => [...$schema, 'format' => 'uuid'],
+                Ulid::FORMAT_RFC_4122 => self::format($schema, 'uuid', $dialect, $rejectsEmptyString),
                 // the largest ULID is 7ZZZZZZZZZZZZZZZZZZZZZZZZZ
-                default => [...$schema, 'format' => 'ulid', 'pattern' => '^([0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25})?$'],
+                default => [...self::format($schema, 'ulid', $dialect, $rejectsEmptyString), 'pattern' => '^([0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25})?$'],
             },
-            $constraint instanceof Hostname => [...$schema, 'format' => 'hostname'],
+            $constraint instanceof Hostname => self::format($schema, 'hostname', $dialect, $rejectsEmptyString),
             $constraint instanceof Ip => match ($constraint->version[0]) {
-                '4' => [...$schema, 'format' => 'ipv4'],
-                '6' => [...$schema, 'format' => 'ipv6'],
+                '4' => self::format($schema, 'ipv4', $dialect, $rejectsEmptyString),
+                '6' => self::format($schema, 'ipv6', $dialect, $rejectsEmptyString),
                 default => $schema,
             },
-            $constraint instanceof Date => [...$schema, 'format' => 'date'],
+            $constraint instanceof Date => self::format($schema, 'date', $dialect, $rejectsEmptyString),
             $constraint instanceof DateTime => match ($constraint->format) {
-                \DateTimeInterface::RFC3339, \DateTimeInterface::RFC3339_EXTENDED => [...$schema, 'format' => 'date-time'],
-                'Y-m-d' => [...$schema, 'format' => 'date'],
+                \DateTimeInterface::RFC3339, \DateTimeInterface::RFC3339_EXTENDED => self::format($schema, 'date-time', $dialect, $rejectsEmptyString),
+                'Y-m-d' => self::format($schema, 'date', $dialect, $rejectsEmptyString),
                 default => $schema,
             },
             $constraint instanceof Country => [...$schema, 'pattern' => $constraint->alpha3 ? '^([A-Z]{3})?$' : '^([A-Z]{2})?$'],
@@ -312,6 +321,18 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
             $constraint instanceof Time => [...$schema, 'pattern' => $constraint->withSeconds ? '^(([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d)?$' : '^(([01]\\d|2[0-3]):[0-5]\\d)?$'],
             default => $schema,
         };
+    }
+
+    /**
+     * Adds a format, which the validators only check on non-empty strings.
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
+    private static function format(array $schema, string $format, Dialect $dialect, bool $rejectsEmptyString): array
+    {
+        return [...$schema, ...($rejectsEmptyString ? ['format' => $format] : ['anyOf' => [['format' => $format], $dialect->const('')]])];
     }
 
     /**

@@ -13,9 +13,12 @@ namespace Symfony\Component\Messenger\Middleware;
 
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Stamp\BatchStamp;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
+use Symfony\Component\Messenger\Stamp\OutboxStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedispatchStamp;
+use Symfony\Component\Messenger\Stamp\SentStamp;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
 
 final class DeduplicateMiddleware implements MiddlewareInterface
@@ -31,7 +34,9 @@ final class DeduplicateMiddleware implements MiddlewareInterface
         }
 
         $lock = null;
-        $isReceived = null !== $envelope->last(ReceivedStamp::class);
+        $isStoredInOutbox = false;
+        $receivedStamp = $envelope->last(ReceivedStamp::class);
+        $isReceived = null !== $receivedStamp;
         $isRedispatch = $isReceived && null !== $envelope->last(RedispatchStamp::class) && $envelope->last(TrustStamp::class)?->isTrusted();
 
         if (!$isReceived || $isRedispatch) {
@@ -43,6 +48,8 @@ final class DeduplicateMiddleware implements MiddlewareInterface
             if (!$lock->acquire()) {
                 return $envelope;
             }
+        } elseif ($isStoredInOutbox = !\in_array($envelope->last(OutboxStamp::class)?->getTransportName(), [null, $receivedStamp->getTransportName()], true)) {
+            $sentStamps = \count($envelope->all(SentStamp::class));
         } elseif ($stamp->onlyDeduplicateInQueue()) {
             $this->lockFactory->createLockFromKey($stamp->getKey())->release();
         }
@@ -59,10 +66,19 @@ final class DeduplicateMiddleware implements MiddlewareInterface
             throw $e;
         }
 
+        if ($lock) {
+            $envelope->last(BatchStamp::class)?->onFailure(static fn () => $lock->release());
+        }
+
         if ($isRedispatch) {
             // SendMessageMiddleware removes this stamp from the messages it sends, so a message that keeps it was handled in this process
             if ($envelope->last(RedispatchStamp::class)) {
                 $lock->release();
+            }
+        } elseif ($isStoredInOutbox) {
+            // a message that the outbox forwarded still waits in its target transport
+            if ($sentStamps === \count($envelope->all(SentStamp::class))) {
+                $this->lockFactory->createLockFromKey($stamp->getKey())->release();
             }
         } elseif ($envelope->last(ReceivedStamp::class) && !$stamp->onlyDeduplicateInQueue()) {
             $this->lockFactory->createLockFromKey($stamp->getKey())->release();

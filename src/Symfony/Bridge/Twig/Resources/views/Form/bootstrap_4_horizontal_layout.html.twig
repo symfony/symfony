@@ -4,7 +4,9 @@
 
 {% block form_label -%}
     {%- if label is same as(false) -%}
-        <div class="{{ block('form_label_class') }}"></div>
+        <div class="{{ block('form_label_class') }}">
+            {{- parent() -}}
+        </div>
     {%- else -%}
         {%- if expanded is not defined or not expanded -%}
             {%- set label_attr = label_attr|merge({class: (label_attr.class|default('') ~ ' col-form-label')|trim}) -%}
@@ -48,13 +50,15 @@ col-sm-2
     {%- if help -%}
         {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
     {%- endif -%}
+    {%- if errors|length > 0 -%}
+        {%- set widget_attr = {attr: widget_attr.attr|default({})|merge({'aria-invalid': 'true'})} -%}
+    {%- endif -%}
     <fieldset{% with {attr: row_attr|merge({class: (row_attr.class|default('') ~ ' form-group')|trim})} %}{{ block('attributes') }}{% endwith %}>
         <div class="row{% if (not compound or force_error|default(false)) and not valid %} is-invalid{% endif %}">
             {{- form_label(form) -}}
             <div class="{{ block('form_group_class') }}">
                 {{- form_widget(form, widget_attr) -}}
                 {{- form_help(form) -}}
-                {{- form_errors(form) -}}
             </div>
         </div>
 {##}</fieldset>
@@ -83,10 +87,17 @@ col-sm-10
 {%- endblock form_group_class %}
 
 {% block checkbox_row -%}
+    {%- set widget_attr = {} -%}
+    {%- if help -%}
+        {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
+    {%- endif -%}
+    {%- if errors|length > 0 -%}
+        {%- set widget_attr = {attr: widget_attr.attr|default({})|merge({'aria-invalid': 'true'})} -%}
+    {%- endif -%}
     <div{% with {attr: row_attr|merge({class: (row_attr.class|default('') ~ ' form-group row')|trim})} %}{{ block('attributes') }}{% endwith %}>{#--#}
         <div class="{{ block('form_label_class') }}"></div>{#--#}
         <div class="{{ block('form_group_class') }}">
-            {{- form_widget(form) -}}
+            {{- form_widget(form, widget_attr) -}}
             {{- form_help(form) -}}
         </div>{#--#}
     </div>

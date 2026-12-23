@@ -539,4 +539,32 @@ class CellBufferTest extends TestCase
 
         $this->assertSame(' 漢 ', $buf->toLines()[0]);
     }
+
+    #[DataProvider('provideUnderlineStylesAndColonColors')]
+    public function testUnderlineStylesAndColonColors(string $sequence, string $expected)
+    {
+        $buf = new CellBuffer(1, 1);
+        $buf->writeAnsiLines([$sequence.'x']);
+
+        $this->assertSame($expected, $buf->toLines()[0]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideUnderlineStylesAndColonColors(): iterable
+    {
+        yield 'curly underline' => ["\e[4:3m", "\e[0;4mx\e[0m"];
+        yield 'curly underline between other styles' => ["\e[1;4:3;31m", "\e[0;1;4;31mx\e[0m"];
+        yield 'no underline' => ["\e[1;4m\e[4:0m", "\e[0;1mx\e[0m"];
+        yield 'RGB fg with an empty color space' => ["\e[38:2::255:0:0m", "\e[0;38:2::255:0:0mx\e[0m"];
+        yield 'RGB bg without a color space' => ["\e[48:2:1:2:3m", "\e[0;48:2:1:2:3mx\e[0m"];
+        yield '256-color fg and bg' => ["\e[38:5:82;48:5:0m", "\e[0;38:5:82;48:5:0mx\e[0m"];
+        yield 'colors turned off' => ["\e[38:5:82;48:5:0;39;49m", 'x'];
+        yield 'underline color' => ["\e[4;58:2::255:0:0m", "\e[0;4mx\e[0m"];
+        yield '256-color underline with semicolons' => ["\e[4;58;5;1;3m", "\e[0;3;4mx\e[0m"];
+        yield 'RGB underline with semicolons' => ["\e[4;58;2;0;0;1;3m", "\e[0;3;4mx\e[0m"];
+        yield 'missing RGB component' => ["\e[38:2:255:0;1m", "\e[0;1mx\e[0m"];
+        yield 'other parameter with colons' => ["\e[31:5;1m", "\e[0;1mx\e[0m"];
+    }
 }

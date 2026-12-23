@@ -203,6 +203,9 @@ class DotenvTest extends TestCase
             ["FOO=BAR\nBAR=\${NOTDEFINED:=}", ['FOO' => 'BAR', 'NOTDEFINED' => '', 'BAR' => '']],
             ["FOO=\nBAR=\${FOO:=}", ['FOO' => '', 'BAR' => '']],
             ["FOO=\nBAR=\$FOO:=}", ['FOO' => '', 'BAR' => '}']],
+            ["FOO='foo\\\\bar'\nBAR=\${FOO}", ['FOO' => 'foo\\\\bar', 'BAR' => 'foo\\\\bar']],
+            ["BAR=\${NOTDEFINED:=foo\\\\bar}\nFOO=\${NOTDEFINED}", ['NOTDEFINED' => 'foo\\bar', 'BAR' => 'foo\\bar', 'FOO' => 'foo\\bar']],
+            ["BAR=\"\${NOTDEFINED:=foo\\\$bar}\"\nFOO=\${NOTDEFINED}", ['NOTDEFINED' => 'foo$bar', 'BAR' => 'foo$bar', 'FOO' => 'foo$bar']],
             ["FOO=foo\nFOOBAR=\${FOO}\${BAR}", ['FOO' => 'foo', 'FOOBAR' => 'foo']],
             ['FOO=pa$}ss', ['FOO' => 'pa$}ss']],
             ['FOO="pa$}ss"', ['FOO' => 'pa$}ss']],
@@ -263,6 +266,37 @@ class DotenvTest extends TestCase
 
         $this->assertSame('BAR', $foo);
         $this->assertSame('BAZ', $bar);
+    }
+
+    public function testLoadDefinesVarsAssignedWithADefaultValue()
+    {
+        $vars = ['FOO', 'BAR', 'BAZ', 'QUX', 'SYMFONY_DOTENV_VARS'];
+        foreach ($vars as $var) {
+            unset($_ENV[$var], $_SERVER[$var]);
+            putenv($var);
+        }
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, "FOO=\nBAR=\${FOO:=foo}\nBAZ=\${QUX:=a\\\\b}\n");
+
+        try {
+            (new Dotenv())->usePutenv()->load($path);
+
+            $this->assertSame('foo', $_ENV['FOO']);
+            $this->assertSame('foo', $_ENV['BAR']);
+            $this->assertSame('a\\b', $_ENV['BAZ']);
+            $this->assertSame('a\\b', $_ENV['QUX']);
+            $this->assertSame('a\\b', $_SERVER['QUX']);
+            $this->assertSame('a\\b', getenv('QUX'));
+        } finally {
+            foreach ($vars as $var) {
+                unset($_ENV[$var], $_SERVER[$var]);
+                putenv($var);
+            }
+            unlink($path);
+            rmdir($tmpdir);
+        }
     }
 
     public function testLoadDoesNotReResolveAlreadyLoadedVars()
@@ -343,6 +377,19 @@ class DotenvTest extends TestCase
             unlink($path3);
             unlink($leakedPath);
             rmdir($tmpdir);
+        }
+    }
+
+    public function testParseKeepsTheBackslashesOfALoadedVarItRedefines()
+    {
+        $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'FOO';
+
+        try {
+            $values = (new Dotenv())->parse("FOO='foo\\\\bar'\nBAR=\${FOO}");
+
+            $this->assertSame('foo\\\\bar', $values['BAR']);
+        } finally {
+            unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS']);
         }
     }
 

@@ -190,10 +190,11 @@ class XliffFileDumper extends FileDumper
                 foreach ($metadata['notes'] as $note) {
                     $n = $dom->createElement('note');
                     $n->appendChild($dom->createTextNode($note['content'] ?? ''));
-                    unset($note['content']);
 
                     foreach ($note as $name => $value) {
-                        $n->setAttribute($name, $value);
+                        if (\in_array($name, ['id', 'appliesTo', 'category', 'priority'], true)) {
+                            $n->setAttribute($name, $value);
+                        }
                     }
                     $notesElement->appendChild($n);
                 }
@@ -217,7 +218,9 @@ class XliffFileDumper extends FileDumper
             $targetElement = $dom->createElement('target');
             if ($this->hasMetadataArrayInfo('target-attributes', $metadata)) {
                 foreach ($metadata['target-attributes'] as $name => $value) {
-                    $targetElement->setAttribute($name, $value);
+                    if (\in_array($name, ['order', 'xml:lang', 'xml:space'], true)) {
+                        $targetElement->setAttribute($name, $value);
+                    }
                 }
             }
             $t = $segment->appendChild($targetElement);

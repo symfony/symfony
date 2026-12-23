@@ -124,6 +124,25 @@ class MailerPanelTest extends TestCase
         $this->assertStringNotContainsString('Download as EML file', $panel);
     }
 
+    public function testPanelLinksEachRowToTheEmailOfItsTransport()
+    {
+        $listener = new MessageLoggerListener();
+        foreach (['main', 'backup'] as $transport) {
+            foreach (['First', 'Second'] as $subject) {
+                $email = (new Email())->from('fabien@example.com')->to('helene@example.com')->subject($subject)->text('Hello!');
+                $listener->onMessage(new MessageEvent($email, Envelope::create($email), $transport));
+            }
+        }
+
+        $panel = $this->renderPanelOfListener($listener, false);
+
+        preg_match_all('/<tr [^>]*data-target="#(email-[^"]+)"/', $panel, $targets);
+        preg_match_all('/id="(email-[^"]+)"/', $panel, $ids);
+
+        $this->assertCount(4, array_unique($ids[1]));
+        $this->assertSame($ids[1], $targets[1]);
+    }
+
     private function createEmail(): Email
     {
         $email = (new Email())
@@ -143,6 +162,11 @@ class MailerPanelTest extends TestCase
         $listener = new MessageLoggerListener();
         $listener->onMessage(new MessageEvent($message, new Envelope(new Address('fabien@example.com'), [new Address('helene@example.com')]), 'null://'));
 
+        return $this->renderPanelOfListener($listener, $deleteFile);
+    }
+
+    private function renderPanelOfListener(MessageLoggerListener $listener, bool $deleteFile): string
+    {
         $collector = new MessageDataCollector($listener);
         $collector->collect(new Request(), new Response());
 

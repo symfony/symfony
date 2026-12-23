@@ -18,7 +18,7 @@ namespace Symfony\Component\ObjectMapper\Metadata;
  * Apart from the Mapping instances it carries, the metadata is made of scalars and arrays so that it can be
  * dumped as a static PHP value.
  *
- * @phpstan-type ConstructorParameterMetadata array{hasDefault: bool, default: mixed, readOnly: bool, variadic?: bool, promoted?: bool, propertyOfTheSameType?: bool, class?: ?string}
+ * @phpstan-type ConstructorParameterMetadata array{hasDefault: bool, default: mixed, defaultCreatesObject?: bool, readOnly: bool, variadic?: bool, promoted?: bool, propertyOfTheSameType?: bool, class?: ?string}
  * @phpstan-type ClassMetadata array{
  *     readMetadataFromTarget: bool,
  *     classMappings: list<Mapping>,

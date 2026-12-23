@@ -188,6 +188,14 @@ class ValidatorTypeGuesserTest extends TestCase
         $this->assertNull($this->guesser->guessPatternForConstraint(new Length(min: 3, charset: 'ISO-8859-1')));
     }
 
+    public function testMaxLengthAndPatternAreNotGuessedFromRange()
+    {
+        $constraint = new Range(min: -90, max: 90);
+
+        $this->assertNull($this->guesser->guessMaxLengthForConstraint($constraint));
+        $this->assertNull($this->guesser->guessPatternForConstraint($constraint));
+    }
+
     public function testGuessMimeTypesForConstraintWithMimeTypesValue()
     {
         $mimeTypes = ['image/png', 'image/jpeg'];

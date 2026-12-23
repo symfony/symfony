@@ -57,7 +57,7 @@ final class BlueskyTransport extends AbstractTransport
 
     public function supports(MessageInterface $message): bool
     {
-        return $message instanceof ChatMessage;
+        return $message instanceof ChatMessage && (null === $message->getOptions() || $message->getOptions() instanceof BlueskyOptions);
     }
 
     protected function doSend(MessageInterface $message): SentMessage

@@ -67,6 +67,10 @@ final class BatchDispatcher
 
         try {
             $callback($collector);
+        } catch (\Throwable $e) {
+            $collector->abort();
+
+            throw $e;
         } finally {
             // a message that reaches its senders later, like one queued by DispatchAfterCurrentBusMiddleware, is sent on its own
             $collector->close();

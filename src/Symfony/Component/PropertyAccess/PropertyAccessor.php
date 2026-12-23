@@ -446,7 +446,7 @@ class PropertyAccessor implements PropertyAccessorInterface
                 $value = $value[$index];
             } elseif (null !== $property && \is_object($value)) {
                 $value = $this->readProperty($value, $property, $this->ignoreInvalidProperty, $nullSafe, false, true);
-            } elseif ($nextIndex < $lastIndex) {
+            } elseif ($nextIndex < $lastIndex && (null !== $value || !$propertyPath->isNullSafe($nextIndex - 1))) {
                 $branch = $this->readPropertiesUntil([self::VALUE => $value], $propertyPath, $lastIndex, $ignoreInvalidIndices, true, $nextIndex);
                 $value = $branch[\count($branch) - 1][self::VALUE];
             }

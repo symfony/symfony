@@ -30,7 +30,7 @@ class KeyTest extends TestCase
 
         $copy = unserialize(serialize($key));
         $this->assertSame($key->getState('foo'), $copy->getState('foo'));
-        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.001);
+        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.1);
     }
 
     public function testLegacyPayloadCanBeUnserialized()

@@ -71,6 +71,53 @@ class FailoverTransportTest extends TestCase
         }
     }
 
+    public function testSendAfterAllTransportsFailed()
+    {
+        $rejected = new RawMessage('rejected');
+        $send = static function (RawMessage $message) {
+            if ('rejected' === $message->toString()) {
+                throw new TransportException();
+            }
+
+            return null;
+        };
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->expects($this->exactly(2))->method('send')->willReturnCallback($send);
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->expects($this->once())->method('send')->willReturnCallback($send);
+        $t = new FailoverTransport([$t1, $t2]);
+
+        try {
+            $t->send($rejected);
+            $this->fail('The expected exception was not thrown.');
+        } catch (TransportException $e) {
+            $this->assertSame('All transports failed.', $e->getMessage());
+        }
+
+        $t->send(new RawMessage('accepted'));
+        $this->assertTransports($t, 1, []);
+    }
+
+    public function testSendTriesEachTransportOnceWhenFailuresLastLongerThanTheRetryPeriod()
+    {
+        $fail = static function () {
+            usleep(1000);
+            throw new TransportException();
+        };
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->expects($this->once())->method('send')->willReturnCallback($fail);
+        $t = new FailoverTransport([$t1, $t2], 0);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('All transports failed.');
+
+        $t->send(new RawMessage(''));
+    }
+
     public function testSendOneDead()
     {
         $t1 = $this->createMock(TransportInterface::class);

@@ -484,7 +484,6 @@ class Worker
 
         $this->eventDispatcher?->dispatch(new WorkerRateLimitedEvent($rateLimiter, $transportName));
         $rateLimiter->reserve()->wait();
-        $rateLimiter->consume();
     }
 
     private function flush(bool|float $force): bool
@@ -547,8 +546,8 @@ class Worker
                 $this->acks[] = [$transportName, $envelope, $e, null, $receipt];
             } elseif ($noAutoAckStamp) {
                 $this->unacks ??= new DeferredBatchMessageQueue();
-                $this->batchReceipts[$noAutoAckStamp->getHandlerDescriptor()->getBatchHandler()] = $receipt;
-                $this->unacks->add($noAutoAckStamp->getHandlerDescriptor()->getBatchHandler(), $transportName, $envelope, $deferredMessage->acked, $this->now());
+                $this->batchReceipts[$handler] = $receipt;
+                $this->unacks->add($handler, $transportName, $envelope, $deferredMessage->acked, $this->now());
             }
         }
 

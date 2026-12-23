@@ -11,11 +11,16 @@
 
 namespace Symfony\Component\Messenger\Tests\DependencyInjection;
 
+use Opis\JsonSchema\Validator as JsonSchemaValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Configuration;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Messenger\MessengerBundle;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 
 class ConfigurationTest extends TestCase
 {
@@ -211,6 +216,34 @@ class ConfigurationTest extends TestCase
 
         $this->assertSame([['id' => 'app.my-middleware', 'arguments' => ['foo']]], $config['buses']['command_bus']['middleware']);
         $this->assertSame([['id' => 'app.my-middleware', 'arguments' => ['bar']]], $config['buses']['query_bus']['middleware']);
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[DataProvider('provideConfigsForTheJsonSchema')]
+    public function testTheJsonSchemaAcceptsTheDocumentedShapes(array $config, bool $valid)
+    {
+        $tree = $this->configuration()->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate($config, $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame($valid, [] === $errors, json_encode($errors));
+    }
+
+    public static function provideConfigsForTheJsonSchema(): iterable
+    {
+        $middleware = static fn (array $middleware) => ['buses' => ['command_bus' => ['middleware' => $middleware]]];
+
+        yield 'id' => [$middleware(['doctrine_transaction']), true];
+        yield 'id and arguments' => [$middleware([['id' => 'doctrine_transaction', 'arguments' => ['custom']]]), true];
+        yield 'map of id and arguments' => [$middleware([['doctrine_transaction' => ['custom']]]), true];
+        yield 'unknown option of the bus' => [['buses' => ['command_bus' => ['middlewares' => []]]], false];
     }
 
     private function process(mixed $config): array

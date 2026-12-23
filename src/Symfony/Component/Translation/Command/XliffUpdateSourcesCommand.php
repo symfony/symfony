@@ -135,7 +135,17 @@ class XliffUpdateSourcesCommand extends Command
                     continue;
                 }
 
-                if (!\count($currentCatalogue->getDomains())) {
+                // the loader leaves these messages out of the catalogue, they must still be written back to the files
+                $untranslatedMessages = [];
+                foreach ($currentCatalogue->getMetadata('', '') as $domain => $metadata) {
+                    foreach ($metadata as $key => $messageMetadata) {
+                        if (isset($messageMetadata['untranslated-target']) && !$currentCatalogue->defines($key, $domain)) {
+                            $untranslatedMessages[$domain][$key] = $messageMetadata['untranslated-target'];
+                        }
+                    }
+                }
+
+                if (!$untranslatedMessages && !\count($currentCatalogue->getDomains())) {
                     $io->warning(\sprintf('No messages found for locale "%s".', $locale));
 
                     continue;
@@ -144,6 +154,9 @@ class XliffUpdateSourcesCommand extends Command
                 $updateSourceCount = 0;
 
                 foreach ($currentCatalogue->getDomains() as $domain) {
+                    $intlDomain = $domain.MessageCatalogue::INTL_DOMAIN_SUFFIX;
+                    $intlMessages = $currentCatalogue->all($intlDomain);
+
                     foreach ($currentCatalogue->all($domain) as $key => $value) {
                         if (!$defaultLocaleCatalogue->has($key, $domain)) {
                             continue;
@@ -154,6 +167,28 @@ class XliffUpdateSourcesCommand extends Command
                         if (!isset($resultMetadata['source']) || $resultMetadata['source'] !== $defaultTranslation) {
                             ++$updateSourceCount;
                             $resultMetadata['source'] = $defaultTranslation;
+                            $currentCatalogue->setMetadata($key, $resultMetadata, isset($intlMessages[$key]) ? $intlDomain : $domain);
+                        }
+                    }
+                }
+
+                foreach ($untranslatedMessages as $domain => $messages) {
+                    $defaultDomain = str_ends_with($domain, MessageCatalogue::INTL_DOMAIN_SUFFIX) ? substr($domain, 0, -\strlen(MessageCatalogue::INTL_DOMAIN_SUFFIX)) : $domain;
+
+                    foreach ($messages as $key => $target) {
+                        if (!$defaultLocaleCatalogue->has($key, $defaultDomain)) {
+                            continue;
+                        }
+
+                        $resultMetadata = $currentCatalogue->getMetadata($key, $domain);
+                        $defaultTranslation = $defaultLocaleCatalogue->get($key, $defaultDomain);
+                        if ($resultMetadata['source'] !== $defaultTranslation) {
+                            ++$updateSourceCount;
+                            if ($target !== (string) $key) {
+                                // the target is a copy of the source
+                                $untranslatedMessages[$domain][$key] = $defaultTranslation;
+                            }
+                            $resultMetadata['source'] = $defaultTranslation;
                             $currentCatalogue->setMetadata($key, $resultMetadata, $domain);
                         }
                     }
@@ -163,6 +198,14 @@ class XliffUpdateSourcesCommand extends Command
                     $io->info(\sprintf('All source tags are already up-to-date for locale "%s".', $locale));
 
                     continue;
+                }
+
+                if ($untranslatedMessages) {
+                    // the catalogue of the default locale is used for the next locales
+                    $currentCatalogue = clone $currentCatalogue;
+                    foreach ($untranslatedMessages as $domain => $messages) {
+                        $currentCatalogue->add($messages, $domain);
+                    }
                 }
 
                 $this->writer->write($currentCatalogue, $format, ['path' => $transPath, 'default_locale' => $this->defaultLocale, 'xliff_version' => $xliffVersion]);

@@ -696,6 +696,35 @@ class RendererTest extends TestCase
         $this->assertSame(2, $rect->col);
     }
 
+    #[DataProvider('provideNarrowBoxStyles')]
+    public function testWidgetPositionTrackingInABoxNarrowerThanItsChrome(Style $style)
+    {
+        for ($columns = 1; $columns <= 12; ++$columns) {
+            $root = new ContainerWidget();
+            $root->add($box = new ContainerWidget()->setStyle($style));
+            $box->add($text = new TextWidget('x'));
+
+            $renderer = new Renderer();
+            $lines = $renderer->renderFrame($root, $columns, 10)->toArray();
+            $rect = $renderer->getWidgetRect($text);
+
+            $this->assertSame('x', mb_substr(AnsiUtils::stripAnsiCodes($lines[$rect->row]), $rect->col, 1), \sprintf('On %d columns, the text is not drawn at row %d, column %d.', $columns, $rect->row, $rect->col));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Style}>
+     */
+    public static function provideNarrowBoxStyles(): iterable
+    {
+        yield 'padding' => [new Style(padding: new Padding(0, 10, 0, 10))];
+        yield 'left padding' => [new Style(padding: new Padding(0, 0, 0, 10))];
+        yield 'right padding' => [new Style(padding: new Padding(0, 10, 0, 0))];
+        yield 'border' => [new Style(border: Border::all(1))];
+        yield 'left border' => [new Style(border: new Border(0, 0, 0, 3))];
+        yield 'border and padding' => [new Style(padding: new Padding(1, 3, 1, 2), border: new Border(1, 2, 1, 2))];
+    }
+
     public function testWidgetPositionTrackingForHorizontalChildren()
     {
         $renderer = new Renderer();
@@ -1310,6 +1339,42 @@ class RendererTest extends TestCase
 
         $this->assertSame(18, $renderer->getWidgetRect($inner)->col);
         $this->assertSame(18, $renderer->getWidgetRect($leaf)->col);
+    }
+
+    #[DataProvider('provideTextAlignStyles')]
+    public function testWidgetPositionTrackingInATextAlignedContainer(Style $style)
+    {
+        $renderer = new Renderer();
+        $root = new ContainerWidget();
+        $root->add($box = new ContainerWidget()->setStyle($style));
+        $box->add($text = new TextWidget('a'));
+        $box->add($nested = new ContainerWidget());
+        $nested->add($nestedText = new TextWidget('xyz'));
+
+        // The nested container is cached after the first frame
+        foreach (['a', 'b', 'abcdef'] as $content) {
+            $text->setText($content);
+            $lines = array_map(AnsiUtils::stripAnsiCodes(...), $renderer->renderFrame($root, 16, 10)->toArray());
+
+            $rect = $renderer->getWidgetRect($text);
+            $this->assertSame($content, mb_substr($lines[$rect->row], $rect->col, \strlen($content)));
+            $rect = $renderer->getWidgetRect($nestedText);
+            $this->assertSame('xyz', mb_substr($lines[$rect->row], $rect->col, 3));
+            $this->assertSame($rect->col, $renderer->getWidgetRect($nested)->col);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Style}>
+     */
+    public static function provideTextAlignStyles(): iterable
+    {
+        yield 'left' => [new Style(textAlign: TextAlign::Left)];
+        yield 'center' => [new Style(textAlign: TextAlign::Center)];
+        yield 'right' => [new Style(textAlign: TextAlign::Right)];
+        yield 'center in a box' => [new Style(padding: new Padding(1, 2, 0, 1), border: Border::all(1), textAlign: TextAlign::Center)];
+        yield 'with align' => [new Style(align: Align::Center, textAlign: TextAlign::Center)];
+        yield 'horizontal' => [new Style(direction: Direction::Horizontal, textAlign: TextAlign::Right)];
     }
 
     public function testAlignmentAccountsForTextAroundImageSequences()

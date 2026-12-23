@@ -1393,6 +1393,23 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertFalse($container->getParameter('form.type_extension.csrf.enabled'));
     }
 
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testFormsCanBeEnabledWithoutValidation(bool $validation)
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) use ($validation) {
+            $container->registerExtension(new ValidationBundle()->getContainerExtension());
+            $container->loadFromExtension('framework', [
+                'form' => ['csrf_protection' => false],
+                'validation' => $validation,
+            ]);
+        });
+
+        $this->assertTrue($container->hasDefinition('form.factory'));
+        $this->assertSame($validation, $container->hasDefinition('form.type_extension.form.validator'));
+        $this->assertSame($validation, $container->hasDefinition('form.type_guesser.validator'));
+    }
+
     public function testFormCsrfFieldAttr()
     {
         $container = $this->createContainerFromFile('form_csrf_field_attr');

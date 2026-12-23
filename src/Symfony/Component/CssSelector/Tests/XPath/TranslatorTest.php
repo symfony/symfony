@@ -274,6 +274,40 @@ class TranslatorTest extends TestCase
         }
     }
 
+    public function testDisabledAndEnabledMatchInputsWithoutType()
+    {
+        $translator = new Translator();
+        $translator->registerExtension(new HtmlExtension($translator));
+        $document = new \DOMDocument();
+        $document->loadHTML(<<<'HTML'
+            <html>
+              <body>
+                <input id="enabled">
+                <input id="disabled" disabled>
+                <input type="hidden" id="hidden">
+                <input type="hidden" id="disabled-hidden" disabled>
+                <fieldset id="fieldset" disabled><input id="fieldset-input"></fieldset>
+              </body>
+            </html>
+            HTML
+        );
+
+        $xpath = new \DOMXPath($document);
+
+        $disabled = [];
+        foreach ($xpath->query($translator->cssToXPath(':disabled')) as $node) {
+            $disabled[] = $node->getAttribute('id');
+        }
+
+        $enabled = [];
+        foreach ($xpath->query($translator->cssToXPath(':enabled')) as $node) {
+            $enabled[] = $node->getAttribute('id');
+        }
+
+        $this->assertSame(['disabled', 'fieldset', 'fieldset-input'], $disabled);
+        $this->assertSame(['enabled'], $enabled);
+    }
+
     public function testCheckedMatchesSelectedOptions()
     {
         $translator = new Translator();

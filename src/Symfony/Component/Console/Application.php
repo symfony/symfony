@@ -1538,12 +1538,8 @@ class Application implements ResetInterface
             $levelInput = null === $tokens ? clone $input : new ArgvInput(['', ...$tokens]);
             try {
                 $levelInput->bind($definition);
-            } catch (ExceptionInterface $e) {
-                if (!$this->ignoresValidationErrors($node)) {
-                    throw $e;
-                }
-
-                // the node ignores validation errors, so the remaining tokens are its own
+            } catch (ExceptionInterface) {
+                // the remaining tokens are the node's own: running it reports the error, unless it ignores validation errors
                 break;
             }
             $unparsed = $levelInput->getUnparsedTokens();
@@ -1661,6 +1657,10 @@ class Application implements ResetInterface
         $children = [];
         $prefixLength = \strlen($path) + 1;
         foreach ($this->getTreeDescendants($path) as $name) {
+            if ($this->get($name)->isHidden()) {
+                continue;
+            }
+
             $childSegment = explode(':', substr($name, $prefixLength))[0];
             $children[$childSegment] = $path.':'.$childSegment;
         }

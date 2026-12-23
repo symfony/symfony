@@ -359,6 +359,22 @@ class RedisExtIntegrationTest extends TestCase
         $connection->ack($message[0]['id']);
     }
 
+    public function testKeepaliveDoesNotTakeBackAMessageThatAnotherConsumerClaimed()
+    {
+        $stream = $this->getConnectionStream($this->connection);
+        $group = $this->getConnectionGroup($this->connection);
+        $consumer = new Connection(['stream' => $stream, 'group' => $group, 'consumer' => 'consumer-a'], $this->redis);
+        $consumer->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $consumer->get()[0]['id'];
+
+        $other = new Connection(['stream' => $stream, 'group' => $group, 'consumer' => 'consumer-b', 'redeliver_timeout' => 0], $this->redis);
+        $this->assertSame($id, $other->get()[0]['id']);
+
+        $consumer->keepalive($id);
+
+        $this->assertSame('consumer-b', $this->redis->xpending($stream, $group, '-', '+', 1)[0][1]);
+    }
+
     #[DataProvider('sentinelOptionNames')]
     public function testSentinel(string $sentinelOptionName)
     {

@@ -11,12 +11,15 @@
 
 namespace Symfony\Component\Translation\Tests;
 
+use Opis\JsonSchema\Validator as JsonSchemaValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\Config\ConfigCacheFactory;
 use Symfony\Component\Config\Definition\Configuration;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\Resource\ComposerResource;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -35,6 +38,7 @@ use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Translation\TranslationBundle;
 use Symfony\Component\Validator\Validation;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 
 class TranslationBundleTest extends TestCase
 {
@@ -315,22 +319,40 @@ class TranslationBundleTest extends TestCase
         $this->assertSame(['es', 'en', 'fr', 'de', 'pl'], $container->getDefinition('console.command.translation_push')->getArgument(3));
     }
 
-    public function testProviderDomainsCanBeKeyed()
+    #[DataProvider('provideProviderDomains')]
+    public function testProviderDomains(array $expected, array ...$domains)
     {
-        $config = new Processor()->processConfiguration(new TranslationBundle()->getContainerExtension()->getConfiguration([], new ContainerBuilder()), [[
-            'providers' => [
-                'loco' => [
-                    'dsn' => 'loco://API_KEY@default',
-                    // as an XML configuration is converted
-                    'domains' => [
-                        ['key' => 'foo', 'value' => 'bar'],
-                        ['key' => '', 'value' => '*'],
-                    ],
-                ],
-            ],
-        ]]);
+        $configs = array_map(static fn ($domains) => ['providers' => ['loco' => ['domains' => $domains]]], $domains);
+        $config = new Processor()->processConfiguration(new Configuration(new TranslationBundle(), null, 'translation'), $configs);
 
-        $this->assertSame(['foo' => 'bar', '' => '*'], $config['providers']['loco']['domains']);
+        $this->assertSame($expected, $config['providers']['loco']['domains']);
+    }
+
+    public static function provideProviderDomains(): iterable
+    {
+        yield 'list' => [['messages', 'validators'], ['messages', 'validators']];
+        yield 'lists in several files' => [['messages', 'validators'], ['messages'], ['validators']];
+        yield 'map of tag filters' => [['my-tag' => 'messages', '' => '*'], ['my-tag' => 'messages', '' => '*']];
+        yield 'maps in several files' => [['foo' => 'baz', '' => '*'], ['foo' => 'bar'], ['foo' => 'baz', '' => '*']];
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[TestWith([['messages', 'validators']])]
+    #[TestWith([['foo' => 'messages', '' => '*']])]
+    public function testTheJsonSchemaAcceptsListsAndMapsOfDomains(array $domains)
+    {
+        $tree = new Configuration(new TranslationBundle(), null, 'translation')->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_translation_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate(['providers' => ['loco' => ['domains' => $domains]]], $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame([], $errors);
     }
 
     public function testThePhraseProviderCachesItsResponsesInTheProvidersPool()

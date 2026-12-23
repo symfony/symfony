@@ -287,7 +287,9 @@ class SymfonyStyle extends OutputStyle
     {
         if (null !== $default) {
             $values = array_flip($choices);
-            $default = $values[$default] ?? $default;
+            $default = \is_float($default) ? (string) $default : $default;
+            $key = $values[$default] ?? $default;
+            $default = isset($values[$key]) ? $choices[$key] : $key;
         }
 
         $questionChoice = new ChoiceQuestion($question, $choices, $default);

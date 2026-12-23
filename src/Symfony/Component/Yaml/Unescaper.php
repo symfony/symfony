@@ -26,7 +26,7 @@ class Unescaper
     /**
      * Regex fragment that matches an escaped character in a double quoted string.
      */
-    public const REGEX_ESCAPED_CHARACTER = '\\\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)';
+    public const REGEX_ESCAPED_CHARACTER = '\\\\(x[0-9a-fA-F]{2}|u[dD][89abAB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)';
 
     /**
      * Unescapes a single quoted string.
@@ -81,19 +81,27 @@ class Unescaper
             'L' => "\xE2\x80\xA8",
             // U+2029 PARAGRAPH SEPARATOR
             'P' => "\xE2\x80\xA9",
-            'x' => self::utf8chr(hexdec(substr($value, 2, 2))),
-            'u' => self::utf8chr(hexdec(substr($value, 2, 4))),
-            'U' => self::utf8chr(hexdec(substr($value, 2, 8))),
+            'x' => self::utf8chr(hexdec(substr($value, 2, 2)), $value),
+            // a UTF-16 surrogate pair, as written by JSON encoders
+            'u' => 12 === \strlen($value)
+                ? self::utf8chr(0x10000 + ((hexdec(substr($value, 2, 4)) - 0xD800) << 10) + hexdec(substr($value, 8, 4)) - 0xDC00, $value)
+                : self::utf8chr(hexdec(substr($value, 2, 4)), $value),
+            'U' => self::utf8chr(hexdec(substr($value, 2, 8)), $value),
             default => throw new ParseException(\sprintf('Found unknown escape character "%s".', $value)),
         };
     }
 
     /**
      * Get the UTF-8 character for the given code point.
+     *
+     * hexdec() returns a float for \U values above PHP_INT_MAX on 32-bit platforms.
      */
-    private static function utf8chr(int $c): string
+    private static function utf8chr(int|float $c, string $value): string
     {
-        if (0x80 > $c %= 0x200000) {
+        if (0x10FFFF < $c || (0xD800 <= $c && 0xDFFF >= $c)) {
+            throw new ParseException(\sprintf('Found invalid Unicode escape "%s".', $value));
+        }
+        if (0x80 > $c) {
             return \chr($c);
         }
         if (0x800 > $c) {

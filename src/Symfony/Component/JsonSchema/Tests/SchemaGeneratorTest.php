@@ -748,8 +748,9 @@ class SchemaGeneratorTest extends TestCase
             'tags' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 1],
             'reference' => ['type' => 'string', 'minLength' => 1],
             'code' => ['type' => 'string', 'minLength' => 2],
+            'contact' => ['type' => 'string', 'anyOf' => [['format' => 'email'], $dialect->const('')]],
         ], $definition['properties']);
-        $this->assertSame(['label', 'requiredLabel', 'confirmed', 'tags', 'reference', 'code'], $definition['required']);
+        $this->assertSame(['label', 'requiredLabel', 'confirmed', 'tags', 'reference', 'code', 'contact'], $definition['required']);
     }
 
     public static function provideNotBlankNormalizerDialects(): iterable

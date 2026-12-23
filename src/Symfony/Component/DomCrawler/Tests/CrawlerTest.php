@@ -182,6 +182,11 @@ class CrawlerTest extends TestCase
         $crawler->addHtmlContent('<p><a href="1">x<a href="2">y</a>');
 
         $this->assertSame('<a href="1">x</a><a href="2">y</a>', $crawler->filterXPath('//p')->html());
+
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent('<p><b c</strong></p>');
+
+        $this->assertSame('<b strong=""></b>', $crawler->filterXPath('//p')->html());
     }
 
     public function testAddXmlContent()
@@ -714,6 +719,30 @@ class CrawlerTest extends TestCase
 
         $this->assertCount(1, $crawler, '->filterXPath() lets to override the default namespace prefix');
         $this->assertSame('tag:youtube.com,2008:video:kgZRZmEc9j4', $crawler->text());
+    }
+
+    public function testFilterXPathWithCustomDefaultNamespaceInSubCrawler()
+    {
+        $crawler = $this->createTestXmlCrawler();
+        $crawler->setDefaultNamespacePrefix('x');
+
+        $this->assertSame('tag:youtube.com,2008:video:kgZRZmEc9j4', $crawler->children()->filterXPath('//x:id')->text());
+        $this->assertCount(1, $crawler->filterXPath('//x:entry'));
+    }
+
+    public function testFilterXPathWithCustomDefaultNamespaceSetAfterAQuery()
+    {
+        $crawler = $this->createTestXmlCrawler();
+
+        try {
+            $crawler->filterXPath('//x:entry');
+            $this->fail('->filterXPath() throws an \InvalidArgumentException when the prefix has no namespace');
+        } catch (\InvalidArgumentException) {
+        }
+
+        $crawler->setDefaultNamespacePrefix('x');
+
+        $this->assertCount(1, $crawler->filterXPath('//x:entry'));
     }
 
     public function testFilterXPathWithNamespace()

@@ -19,9 +19,20 @@ use Symfony\Bundle\FrameworkBundle\Secrets\AbstractVault;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
+use Symfony\Component\Console\Tester\CommandTester;
 
 class SecretsSetCommandTest extends TestCase
 {
+    public function testExecuteWhenLocalVaultIsDisabled()
+    {
+        $vault = $this->createMock(AbstractVault::class);
+        $vault->expects($this->once())->method('seal')->with('SECRET');
+
+        $tester = new CommandTester(new SecretsSetCommand($vault));
+
+        $this->assertSame(0, $tester->execute(['name' => 'SECRET', '--random' => '16']));
+    }
+
     #[DataProvider('provideCompletionSuggestions')]
     public function testComplete(array $input, array $expectedSuggestions)
     {

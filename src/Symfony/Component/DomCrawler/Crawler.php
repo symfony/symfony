@@ -1286,12 +1286,13 @@ class Crawler implements \Countable, \IteratorAggregate
             return $this->namespaces[$prefix];
         }
 
-        if ($this->cachedNamespaces->offsetExists($prefix)) {
-            return $this->cachedNamespaces[$prefix];
+        $name = $this->defaultNamespacePrefix === $prefix ? 'xmlns' : 'xmlns:'.$prefix;
+
+        if ($this->cachedNamespaces->offsetExists($name)) {
+            return $this->cachedNamespaces[$name];
         }
 
         // find the namespace in scope of the last element that has one, like "(//namespace::*)[last()]" but in linear time
-        $name = $this->defaultNamespacePrefix === $prefix ? 'xmlns' : 'xmlns:'.$prefix;
         $namespace = null;
         $node = $domxpath->document->documentElement;
 
@@ -1313,7 +1314,7 @@ class Crawler implements \Countable, \IteratorAggregate
             $node = $next;
         }
 
-        return $this->cachedNamespaces[$prefix] = '' !== $namespace ? $namespace : null;
+        return $this->cachedNamespaces[$name] = '' !== $namespace ? $namespace : null;
     }
 
     private function findNamespacePrefixes(string $xpath): array
@@ -1377,6 +1378,7 @@ class Crawler implements \Countable, \IteratorAggregate
         $crawler->isHtml = $this->isHtml;
         $crawler->document = $this->document;
         $crawler->namespaces = $this->namespaces;
+        $crawler->defaultNamespacePrefix = $this->defaultNamespacePrefix;
         $crawler->cachedNamespaces = $this->cachedNamespaces;
 
         return $crawler;
@@ -1474,12 +1476,13 @@ class Crawler implements \Countable, \IteratorAggregate
 
                 if ($source->hasAttributes()) {
                     foreach ($source->attributes as $attr) {
+                        $name = str_replace($alias, '', $attr->name);
                         try {
-                            $element->setAttribute($attr->name, str_replace($alias, '', $attr->value));
+                            $element->setAttribute($name, str_replace($alias, '', $attr->value));
                         } catch (\DOMException) {
                             // ignore invalid attribute name
                         }
-                        if ('id' === $attr->name) {
+                        if ('id' === $name) {
                             $element->setIdAttribute('id', true);
                         }
                     }

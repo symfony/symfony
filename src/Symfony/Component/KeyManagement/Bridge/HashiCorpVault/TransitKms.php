@@ -211,8 +211,9 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
     {
         $token = $this->getToken();
         $response = $this->send($method, $path, $body, $token);
+        $forbiddenErrors = self::forbiddenErrors($response);
 
-        if (self::isInvalidTokenResponse($response)) {
+        if (self::isInvalidToken($forbiddenErrors)) {
             $this->tokens->invalidateToken($token);
 
             try {
@@ -229,8 +230,9 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
             } else {
                 $response->cancel();
                 $response = $this->send($method, $path, $body, $newToken);
+                $forbiddenErrors = self::forbiddenErrors($response);
 
-                if (self::isInvalidTokenResponse($response)) {
+                if (self::isInvalidToken($forbiddenErrors)) {
                     $this->tokens->invalidateToken($newToken);
                 }
             }
@@ -249,7 +251,7 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
         if ($status >= 300) {
             // the body is read once, since an unbuffered response cannot be read again
             try {
-                $errors = self::errors($response);
+                $errors = $forbiddenErrors ?? self::errors($response);
                 $unreadableErrors = null;
             } catch (RuntimeException $unreadableErrors) {
                 $errors = [];
@@ -340,25 +342,22 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
         return $response;
     }
 
-    private static function isInvalidTokenResponse(ResponseInterface $response): bool
+    /**
+     * Reads the errors of a 403 once, since they tell whether the token is invalid and an unbuffered response cannot be read twice.
+     *
+     * @return list<string>|null
+     */
+    private static function forbiddenErrors(ResponseInterface $response): ?array
     {
-        if (403 !== $response->getStatusCode()) {
-            return false;
-        }
+        return 403 === $response->getStatusCode() ? self::errors($response) : null;
+    }
 
-        try {
-            $errors = self::errors($response);
-        } catch (RuntimeException) {
-            return false;
-        }
-
-        foreach ($errors as $error) {
-            if (str_contains($error, 'invalid token')) {
-                return true;
-            }
-        }
-
-        return false;
+    /**
+     * @param list<string>|null $errors
+     */
+    private static function isInvalidToken(?array $errors): bool
+    {
+        return array_any($errors ?? [], static fn (string $error): bool => str_contains($error, 'invalid token'));
     }
 
     /**

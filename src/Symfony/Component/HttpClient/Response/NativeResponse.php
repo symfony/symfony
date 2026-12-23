@@ -198,7 +198,9 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
         stream_set_blocking($h, false);
         unset($this->context, $this->resolver);
 
-        if (isset($this->headers['content-length'])) {
+        if ('HEAD' === $context['http']['method'] || \in_array($this->info['http_code'], [204, 304], true)) {
+            $this->remaining = 0;
+        } elseif (isset($this->headers['content-length'])) {
             $this->remaining = (int) $this->headers['content-length'][0];
         } elseif ('chunked' === ($this->headers['transfer-encoding'][0] ?? null)) {
             $this->remaining = -1;
@@ -207,13 +209,6 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
         }
 
         $this->multi->handlesActivity[$this->id] = [new FirstChunk()];
-
-        if ('HEAD' === $context['http']['method'] || \in_array($this->info['http_code'], [204, 304], true)) {
-            $this->multi->handlesActivity[$this->id][] = null;
-            $this->multi->handlesActivity[$this->id][] = null;
-
-            return;
-        }
 
         $host = parse_url($this->info['redirect_url'] ?? $this->url, \PHP_URL_HOST);
         $this->multi->lastTimeout = null;
@@ -297,7 +292,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                 $info['total_time'] = microtime(true) - $info['start_time'];
                 $info['starttransfer_time'] = $info['starttransfer_time'] ?: $info['total_time'];
 
-                if ($onProgress) {
+                if ($onProgress && ($hasActivity || $remaining)) {
                     try {
                         $onProgress(-1);
                     } catch (\Throwable $e) {

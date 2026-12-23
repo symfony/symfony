@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpKernel\Tests\Controller\ArgumentResolver;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\MapDateTime;
@@ -337,6 +338,14 @@ class DateTimeValueResolverTest extends TestCase
                 new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null, false, [new MapDateTime(format: 'Y-m-d')]),
                 self::requestWithAttributes(['dummy' => '2012-21-07']),
             ],
+            'invalid format with DatePoint' => [
+                new ArgumentMetadata('dummy', DatePoint::class, false, false, null, false, [new MapDateTime(format: 'd.m.Y')]),
+                self::requestWithAttributes(['dummy' => '2012-07-21']),
+            ],
+            'invalid format with a class that throws' => [
+                new ArgumentMetadata('dummy', ThrowingDateTimeImmutable::class, false, false, null, false, [new MapDateTime(format: 'd.m.Y')]),
+                self::requestWithAttributes(['dummy' => '2012-07-21']),
+            ],
             'null byte with format' => [
                 new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null, false, [new MapDateTime(format: 'Y-m-d')]),
                 self::requestWithAttributes(['dummy' => "2012-07-21\0"]),
@@ -369,4 +378,12 @@ class DateTimeValueResolverTest extends TestCase
 
 class FooDateTime extends \DateTimeImmutable
 {
+}
+
+class ThrowingDateTimeImmutable extends \DateTimeImmutable
+{
+    public static function createFromFormat(string $format, string $datetime, ?\DateTimeZone $timezone = null): static
+    {
+        return parent::createFromFormat($format, $datetime, $timezone) ?: throw new \InvalidArgumentException('Invalid date.');
+    }
 }

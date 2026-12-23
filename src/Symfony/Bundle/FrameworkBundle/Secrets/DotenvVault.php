@@ -44,7 +44,7 @@ class DotenvVault extends AbstractVault
 
         file_put_contents($this->dotenvFile, $content);
 
-        $this->lastMessage = \sprintf('Secret "%s" %s in "%s".', $name, $count ? 'added' : 'updated', $this->getPrettyPath($this->dotenvFile));
+        $this->lastMessage = \sprintf('Secret "%s" %s in "%s".', $name, $count ? 'updated' : 'added', $this->getPrettyPath($this->dotenvFile));
     }
 
     public function reveal(string $name): ?string

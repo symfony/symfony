@@ -601,6 +601,39 @@ class CrowdinProviderTest extends ProviderTestCase
         $provider->write($translatorBag);
     }
 
+    public function testWriteUpdateFileKeepsNumericKeys()
+    {
+        $dumper = new XliffFileDumper();
+        $remoteCatalogue = new MessageCatalogue('en', ['messages' => ['a' => 'trans_en_a', '404' => 'trans_en_404']]);
+        $localCatalogue = new MessageCatalogue('en', ['messages' => ['404' => 'trans_en_404', '500' => 'trans_en_500']]);
+        $updatedContent = null;
+
+        $client = new MockHttpClient([
+            new JsonMockResponse(['data' => [['data' => ['id' => 12, 'name' => 'messages.xlf']]]]),
+            new JsonMockResponse(['data' => ['sourceLanguageId' => 'en', 'targetLanguageIds' => [], 'languageMapping' => []]]),
+            new JsonMockResponse(['data' => ['url' => 'https://file.url']]),
+            new MockResponse($dumper->formatCatalogue($remoteCatalogue, 'messages', ['default_locale' => 'en'])),
+            static function (string $method, string $url, array $options) use (&$updatedContent): ResponseInterface {
+                $updatedContent = $options['body'];
+
+                return new JsonMockResponse(['data' => ['id' => 19]], ['http_code' => 201]);
+            },
+            new JsonMockResponse(['data' => ['id' => 12, 'name' => 'messages.xlf']]),
+        ], 'https://api.crowdin.com/api/v2/projects/1/');
+
+        $translatorBag = new TranslatorBag();
+        $translatorBag->addCatalogue($localCatalogue);
+
+        $provider = self::createProvider($client, new XliffFileLoader(), new NullLogger(), 'en', 'api.crowdin.com/api/v2/projects/1/');
+        $provider->write($translatorBag);
+
+        $this->assertSame(6, $client->getRequestsCount());
+        $this->assertSame(
+            ['a' => 'trans_en_a', 404 => 'trans_en_404', 500 => 'trans_en_500'],
+            (new XliffFileLoader())->load($updatedContent, 'en')->all('messages')
+        );
+    }
+
     #[DataProvider('getResponsesForProcessAddFileAndUploadTranslations')]
     public function testCompleteWriteProcessAddFileAndUploadTranslations(TranslatorBag $translatorBag, string $expectedLocale, string $expectedMessagesTranslationsContent)
     {

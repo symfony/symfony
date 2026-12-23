@@ -12,8 +12,7 @@
 namespace Symfony\Component\Mailer\Bridge\MicrosoftGraph\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Clock\Clock;
-use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -23,6 +22,8 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class TokenManagerTest extends TestCase
 {
+    use ClockSensitiveTrait;
+
     public function testTokenRetrieved()
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
@@ -68,12 +69,12 @@ class TokenManagerTest extends TestCase
             return new JsonMockResponse(['access_token' => 't'.$counter, 'expires_in' => 3599]);
         });
 
-        Clock::set(new MockClock('2025-07-31 11:00'));
+        $clock = self::mockTime('2025-07-31 11:00');
         $manager = new TokenManager('graph', 'auth', 'tenant', 'client', 'key', $client);
         $this->assertSame('t1', $manager->getToken());
-        Clock::set(new MockClock('2025-07-31 11:30'));
+        $clock->sleep(1800);
         $this->assertSame('t1', $manager->getToken());
-        Clock::set(new MockClock('2025-07-31 12:00'));
+        $clock->sleep(1800);
         $this->assertSame('t2', $manager->getToken());
 
         $this->assertSame(2, $counter);

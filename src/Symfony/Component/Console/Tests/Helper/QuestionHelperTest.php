@@ -876,6 +876,30 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream('')), $this->createOutputInterface(), $question);
     }
 
+    public function testAskThrowsExceptionOnMissingInputForHiddenQuestion()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test is not supported on Windows');
+        }
+
+        $this->expectException(MissingInputException::class);
+        $this->expectExceptionMessage('Aborted.');
+        (new QuestionHelper())->ask($this->createStreamableInputInterfaceMock($this->getInputStream('')), $this->createOutputInterface(), (new Question('Password?'))->setHidden(true));
+    }
+
+    public function testAskThrowsExceptionAfterLastAnswerWithoutLineBreak()
+    {
+        $dialog = new QuestionHelper();
+        $input = $this->createStreamableInputInterfaceMock($this->getInputStream("foo\nbar"));
+
+        $this->assertSame('foo', $dialog->ask($input, $this->createOutputInterface(), new Question('First?')));
+        $this->assertSame('bar', $dialog->ask($input, $this->createOutputInterface(), new Question('Last?')));
+
+        $this->expectException(MissingInputException::class);
+        $this->expectExceptionMessage('Aborted.');
+        $dialog->ask($input, $this->createOutputInterface(), new Question('Missing?'));
+    }
+
     public function testValidatorExceptionPropagatesOnEmptyInput()
     {
         $dialog = new QuestionHelper();
@@ -894,6 +918,18 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
 
         // Simulate setInputs(['']), which writes "\n" to the stream then EOF
         $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream("\n")), $this->createOutputInterface(), $question);
+    }
+
+    public function testValidatorExceptionPropagatesOnLastAnswerWithoutLineBreak()
+    {
+        $question = new Question('What\'s your name?');
+        $question->setMaxAttempts(3);
+        $question->setValidator(static fn ($value) => throw new \InvalidArgumentException(\sprintf('Invalid value: "%s".', $value)));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value: "foo".');
+
+        (new QuestionHelper())->ask($this->createStreamableInputInterfaceMock($this->getInputStream('foo')), $this->createOutputInterface(), $question);
     }
 
     public function testQuestionValidatorRepeatsThePrompt()
@@ -1072,6 +1108,24 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         $this->expectException(ProcessSignaledException::class);
         $this->expectExceptionMessage('The process has been signaled with signal "2".');
         $p->wait();
+    }
+
+    #[TestWith(['hidden', '', ['exception' => 'Aborted.']])]
+    #[TestWith(['hidden', "b\n", ['answer' => 'b']])]
+    #[TestWith(['autocomplete', '', ['exception' => 'Aborted while asking: Name? ']])]
+    #[TestWith(['autocomplete', 'a', ['exception' => 'Failed.']])]
+    #[TestWith(['autocomplete', "b\n", ['answer' => 'bar']])]
+    public function testAskRestoresTheTerminal(string $mode, string $input, array $expected)
+    {
+        if (!Process::isPtySupported()) {
+            $this->markTestSkipped('PTY is not supported on this operating system.');
+        }
+
+        $p = new Process([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/question_helper_restore_terminal.php', $mode, $input], null, null, null, 10);
+        $p->setPty(true);
+        $p->mustRun();
+
+        $this->assertSame($expected + ['restored' => true], json_decode($p->getOutput(), true));
     }
 
     #[TestWith(['single'])]

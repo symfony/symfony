@@ -371,6 +371,7 @@ abstract class AbstractBootstrap3LayoutTestCase extends AbstractLayoutTestCase
         $this->assertMatchesXpath($html,
             '/div
     [@class="form-group"]
+    [.//input[@aria-describedby="name_help"]]
     [
         ./span[text() = "[trans]really helpful text[/trans]"]
     ]
@@ -2389,6 +2390,7 @@ abstract class AbstractBootstrap3LayoutTestCase extends AbstractLayoutTestCase
         $this->assertMatchesXpath($html,
             '/div
     [@class="form-group"]
+    [.//input[@aria-describedby="name_help"]]
     [
         ./span[text() = "[trans]really helpful text[/trans]"]
     ]

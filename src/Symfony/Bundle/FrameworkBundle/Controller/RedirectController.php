@@ -76,7 +76,8 @@ class RedirectController
                 $attributes = array_merge($query, $attributes);
             }
 
-            unset($attributes['route'], $attributes['permanent'], $attributes['ignoreAttributes'], $attributes['keepRequestMethod'], $attributes['keepQueryParams']);
+            // "_stateless" is about the source route
+            unset($attributes['_stateless'], $attributes['route'], $attributes['permanent'], $attributes['ignoreAttributes'], $attributes['keepRequestMethod'], $attributes['keepQueryParams']);
             unset($query['route'], $query['permanent'], $query['ignoreAttributes'], $query['keepRequestMethod'], $query['keepQueryParams']);
             if ($ignoreAttributes) {
                 $attributes = array_diff_key($attributes, array_flip($ignoreAttributes));

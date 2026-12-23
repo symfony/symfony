@@ -148,16 +148,18 @@ class XliffFileLoader implements LoaderInterface
                 $targetNode = $translation->target ?? null;
                 $targetAttributes = $targetNode?->attributes();
 
-                if (null !== $targetNode
-                    && 'needs-translation' === (string) $targetAttributes['state']
-                    && \in_array((string) $targetNode, [$source, $sourceText], true)
-                ) {
-                    continue;
-                }
-
                 // If the xlf file has another encoding specified, try to convert it because
                 // simple_xml will always return utf-8 encoded values
-                $messages[$source] = $this->utf8ToCharset(null !== $targetNode ? (string) $targetNode : $sourceText, $encoding);
+                $target = $this->utf8ToCharset(null !== $targetNode ? (string) $targetNode : $sourceText, $encoding);
+                $untranslated = null !== $targetNode
+                    && 'needs-translation' === (string) $targetAttributes['state']
+                    && \in_array((string) $targetNode, [$source, $sourceText], true);
+
+                if (!$untranslated) {
+                    $messages[$source] = $target;
+                } elseif (isset($messages[$source])) {
+                    continue;
+                }
 
                 $metadata = [
                     'source' => $sourceText,
@@ -178,6 +180,11 @@ class XliffFileLoader implements LoaderInterface
 
                 if (isset($attributes['id'])) {
                     $metadata['id'] = (string) $attributes['id'];
+                }
+
+                if ($untranslated) {
+                    // the message is not part of the catalogue, this allows writing it back to the file
+                    $metadata['untranslated-target'] = $target;
                 }
 
                 $catalogue->setMetadata($source, $metadata, $domain);

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T15:15:02Z
+
+I pushed two small changes:
+- `mixed` is now treated like no type at all, so `@var int` on a `mixed` property still rejects `null`.
+- The native types are read only when the PHPDoc type isn't nullable, so the usual case doesn't get slower.

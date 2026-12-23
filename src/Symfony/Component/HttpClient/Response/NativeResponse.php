@@ -114,7 +114,12 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
     {
         $url = $this->url;
 
-        set_error_handler(function ($type, $msg) use (&$url) {
+        $previous = set_error_handler(function ($type, $msg, $file, $line) use (&$url, &$previous) {
+            // Only the warnings and notices of the native calls below and of the DNS lookup are connection failures
+            if (!((\E_WARNING | \E_NOTICE) & $type) || !\in_array($file, [__FILE__, \dirname(__DIR__).\DIRECTORY_SEPARATOR.'HttpClientTrait.php'], true)) {
+                return $previous ? $previous($type, $msg, $file, $line) : false;
+            }
+
             if (\E_NOTICE !== $type || 'fopen(): Content-type not specified assuming application/x-www-form-urlencoded' !== $msg) {
                 throw new TransportException($msg);
             }
@@ -151,7 +156,10 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                 }
 
                 // Send request and follow redirects when needed
-                $this->handle = $h = fopen($url, 'r', false, $this->context);
+                if (!$this->handle = $h = fopen($url, 'r', false, $this->context)) {
+                    throw new TransportException(\sprintf('Connection could not be established for "%s".', implode('', $this->info['url'])));
+                }
+
                 $meta = stream_get_meta_data($h);
                 self::addResponseHeaders($meta['wrapper_data'], $this->info, $this->headers, $this->info['debug']);
 

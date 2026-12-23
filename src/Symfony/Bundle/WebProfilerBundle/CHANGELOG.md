@@ -9,6 +9,7 @@ CHANGELOG
  * Add a Theme tab to the Form panel, listing the candidate blocks of each form part, the block rendered and the template defining it
  * Show the prototype of collections in the Form panel
  * Add an "Inbound Webhooks" panel
+ * Open the profiler in an iframe overlay from the web debug toolbar
 
 8.2
 ---

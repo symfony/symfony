@@ -35,8 +35,13 @@ trait PrefixTrait
                 if (null === $locale = $route->getDefault('_locale')) {
                     $priority = $routes->getPriority($name) ?? 0;
                     $routes->remove($name);
-                    foreach ($aliases[$name] ?? [] as $aliasName => $alias) {
-                        $routes->remove($aliasName);
+                    $routeAliases = [];
+                    $ids = [$name];
+                    while (null !== $id = array_pop($ids)) {
+                        foreach ($aliases[$id] ?? [] as $aliasName => $alias) {
+                            $routeAliases[$aliasName] = $alias;
+                            $ids[] = $aliasName;
+                        }
                     }
                     foreach ($prefix as $locale => $localePrefix) {
                         $localizedRoute = clone $route;
@@ -45,8 +50,8 @@ trait PrefixTrait
                         $localizedRoute->setDefault('_canonical_route', $name);
                         $localizedRoute->setPath($localePrefix.(!$trailingSlashOnRoot && '/' === $route->getPath() ? '' : $route->getPath()));
                         $routes->add($name.'.'.$locale, $localizedRoute, $priority);
-                        foreach ($aliases[$name] ?? [] as $aliasName => $alias) {
-                            $localizedAlias = $routes->addAlias($aliasName.'.'.$locale, $name.'.'.$locale);
+                        foreach ($routeAliases as $aliasName => $alias) {
+                            $localizedAlias = $routes->addAlias($aliasName.'.'.$locale, $alias->getId().'.'.$locale);
 
                             if ($alias->isDeprecated()) {
                                 $deprecation = $alias->getDeprecation('%alias_id%');

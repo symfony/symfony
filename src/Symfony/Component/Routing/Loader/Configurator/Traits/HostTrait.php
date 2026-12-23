@@ -35,6 +35,14 @@ trait HostTrait
             if (null === $locale = $route->getDefault('_locale')) {
                 $priority = $routes->getPriority($name) ?? 0;
                 $routes->remove($name);
+                $routeAliases = [];
+                $ids = [$name];
+                while (null !== $id = array_pop($ids)) {
+                    foreach ($aliases[$id] ?? [] as $aliasName => $alias) {
+                        $routeAliases[$aliasName] = $alias;
+                        $ids[] = $aliasName;
+                    }
+                }
                 foreach ($hosts as $locale => $host) {
                     $localizedRoute = clone $route;
                     $localizedRoute->setDefault('_locale', $locale);
@@ -42,8 +50,8 @@ trait HostTrait
                     $localizedRoute->setDefault('_canonical_route', $name);
                     $localizedRoute->setHost($host);
                     $routes->add($name.'.'.$locale, $localizedRoute, $priority);
-                    foreach ($aliases[$name] ?? [] as $aliasName => $alias) {
-                        $localizedAlias = $routes->addAlias($aliasName.'.'.$locale, $name.'.'.$locale);
+                    foreach ($routeAliases as $aliasName => $alias) {
+                        $localizedAlias = $routes->addAlias($aliasName.'.'.$locale, $alias->getId().'.'.$locale);
 
                         if ($alias->isDeprecated()) {
                             $deprecation = $alias->getDeprecation('%alias_id%');

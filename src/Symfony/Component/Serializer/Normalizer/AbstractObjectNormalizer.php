@@ -524,6 +524,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
+            if (null === $value && null !== $type && !($type instanceof Type && $type->isNullable()) && $this->isNullAllowed($resolvedClass, $attribute)) {
+                $type = null;
+            }
+
             if (!$isDenormalized) {
                 if (null !== $type) {
                     try {
@@ -1488,6 +1492,28 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return null;
+    }
+
+    private function isNullAllowed(string $class, string $attribute): bool
+    {
+        if (null === $declared = $this->getDeclaredAttribute($class, $attribute)) {
+            return false;
+        }
+
+        [$class, $name] = $declared;
+        // "mixed" doesn't tell more than no type at all, so the PHPDoc decides
+        $types = array_filter([
+            property_exists($class, $name) ? (new \ReflectionProperty($class, $name))->getType() : null,
+            method_exists($class, 'set'.$name) ? ((new \ReflectionMethod($class, 'set'.$name))->getParameters()[0] ?? null)?->getType() : null,
+        ], static fn ($type) => $type && 'mixed' !== (string) $type);
+
+        foreach ($types as $type) {
+            if (!$type->allowsNull()) {
+                return false;
+            }
+        }
+
+        return (bool) $types;
     }
 
     /**

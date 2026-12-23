@@ -55,6 +55,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             Bridge\Instagram\InstagramTransportFactory::class => false,
             Bridge\Jira\JiraTransportFactory::class => false,
             Bridge\KazInfoTeh\KazInfoTehTransportFactory::class => false,
+            Bridge\Kudosity\KudosityTransportFactory::class => false,
             Bridge\LightSms\LightSmsTransportFactory::class => false,
             Bridge\LineBot\LineBotTransportFactory::class => false,
             Bridge\LineNotify\LineNotifyTransportFactory::class => false,

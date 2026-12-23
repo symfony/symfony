@@ -160,6 +160,7 @@ class NotifierBundle extends AbstractBundle
             NotifierBridge\Jira\JiraTransportFactory::class => ['symfony/jira-notifier', 'notifier.transport_factory.jira'],
             NotifierBridge\JoliNotif\JoliNotifTransportFactory::class => ['symfony/joli-notif-notifier', 'notifier.transport_factory.joli-notif'],
             NotifierBridge\KazInfoTeh\KazInfoTehTransportFactory::class => ['symfony/kaz-info-teh-notifier', 'notifier.transport_factory.kaz-info-teh'],
+            NotifierBridge\Kudosity\KudosityTransportFactory::class => ['symfony/kudosity-notifier', 'notifier.transport_factory.kudosity'],
             NotifierBridge\LightSms\LightSmsTransportFactory::class => ['symfony/light-sms-notifier', 'notifier.transport_factory.light-sms'],
             NotifierBridge\LineBot\LineBotTransportFactory::class => ['symfony/line-bot-notifier', 'notifier.transport_factory.line-bot'],
             NotifierBridge\LineNotify\LineNotifyTransportFactory::class => ['symfony/line-notify-notifier', 'notifier.transport_factory.line-notify'],

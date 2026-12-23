@@ -1,0 +1,30 @@
+{
+    "name": "symfony/kudosity-notifier",
+    "type": "symfony-notifier-bridge",
+    "description": "Symfony Kudosity Notifier Bridge",
+    "keywords": ["sms", "kudosity", "notifier"],
+    "homepage": "https://symfony.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Tony Becker",
+            "email": "tony.becker@kudosity.com"
+        },
+        {
+            "name": "Symfony Community",
+            "homepage": "https://symfony.com/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.4.1",
+        "symfony/http-client": "^7.4|^8.0",
+        "symfony/notifier": "^8.2"
+    },
+    "autoload": {
+        "psr-4": { "Symfony\\Component\\Notifier\\Bridge\\Kudosity\\": "" },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "minimum-stability": "dev"
+}

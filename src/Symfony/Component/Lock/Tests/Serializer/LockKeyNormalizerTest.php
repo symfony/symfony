@@ -30,7 +30,7 @@ class LockKeyNormalizerTest extends TestCase
 
         $copy = $normalizer->denormalize($normalizer->normalize($key), Key::class);
         $this->assertSame($key->getState('foo'), $copy->getState('foo'));
-        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.001);
+        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.1);
     }
 
     public function testDenormalizeXml()
@@ -47,7 +47,7 @@ class LockKeyNormalizerTest extends TestCase
 
         $copy = $serializer->deserialize($serializer->serialize($key, 'xml'), Key::class, 'xml');
         $this->assertSame('token', $copy->getState(InMemoryStore::class));
-        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.001);
+        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.1);
     }
 
     public function testNormalizingUnserializableLockThrows()

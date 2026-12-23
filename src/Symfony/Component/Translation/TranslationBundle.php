@@ -113,7 +113,7 @@ class TranslationBundle extends AbstractBundle
                         ->children()
                             ->scalarNode('dsn')->end()
                             ->arrayNode('domains', 'domain')
-                                ->useAttributeAsKey('key')
+                                ->normalizeKeys(false)
                                 ->prototype('scalar')->end()
                                 ->defaultValue([])
                             ->end()

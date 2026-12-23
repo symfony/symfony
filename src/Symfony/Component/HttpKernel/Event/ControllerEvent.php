@@ -122,7 +122,7 @@ final class ControllerEvent extends KernelEvent
     {
         $class = self::getRealClass($objectOrClass);
 
-        return new \ReflectionMethod(method_exists($class, $method) ? $class : $objectOrClass, $method);
+        return new \ReflectionMethod(is_subclass_of($objectOrClass, LazyObjectInterface::class) && method_exists($class, $method) ? $class : $objectOrClass, $method);
     }
 
     private static function getRealClass(object|string $objectOrClass): string

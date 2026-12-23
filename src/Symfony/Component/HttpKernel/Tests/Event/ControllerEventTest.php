@@ -76,6 +76,14 @@ class ControllerEventTest extends TestCase
         yield [(new LazyAttributeController())->__invoke(...)];
     }
 
+    public function testGetAttributesOfClosureCalledThroughInvoke()
+    {
+        $controller = [#[Bar('closure')] static fn () => null, '__invoke'];
+        $event = new ControllerEvent(new TestHttpKernel(), $controller, new Request(), HttpKernelInterface::MAIN_REQUEST);
+
+        $this->assertEquals([Bar::class => [new Bar('closure')]], $event->getAttributes());
+    }
+
     public function testControllerReflectorOfLazyControllerHasParameterAttributes()
     {
         $controller = [new LazyAttributeController(), 'action'];

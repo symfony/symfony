@@ -36,12 +36,13 @@ final class Deadline
         $now = ($clock ??= new MonotonicClock())->now();
         $seconds = round($seconds, 6, \RoundingMode::NegativeInfinity);
         $us = $now->getMicrosecond() + (int) round(fmod($seconds, 1) * 1e6);
-        $end = $now->getTimestamp() + (int) $seconds + intdiv($us, 1000000);
-        if (!\is_int($end)) {
+        $timestamp = $now->getTimestamp();
+        $duration = (int) $seconds + intdiv($us, 1000000);
+        if ($timestamp > \PHP_INT_MAX - $duration) {
             throw new \InvalidArgumentException('The deadline exceeds the supported timestamp range.');
         }
 
-        return new self($clock, $now->setTimestamp($end)->setMicrosecond($us % 1000000));
+        return new self($clock, $now->setTimestamp($timestamp + $duration)->setMicrosecond($us % 1000000));
     }
 
     /**

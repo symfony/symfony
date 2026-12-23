@@ -211,6 +211,11 @@ abstract class AbstractWidget
         $this->parent = $parent;
         $this->context = $context;
 
+        if ($this instanceof ParentInterface) {
+            // detach() unlinked the descendants from their parents, so their changes since then did not invalidate this widget
+            ++$this->renderRevision;
+        }
+
         if ($this instanceof FocusableInterface) {
             $context->getFocusManager()->add($this);
         }

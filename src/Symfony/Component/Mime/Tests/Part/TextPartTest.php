@@ -121,6 +121,22 @@ class TextPartTest extends TestCase
         fclose($f);
     }
 
+    public function testNonSeekableResourceCanBeReadSeveralTimes()
+    {
+        $open = static fn () => popen(escapeshellarg(\PHP_BINARY).' -r "echo str_repeat(chr(97), 20000);"', 'r');
+        $body = str_repeat('a', 20000);
+
+        $p = new TextPart($open(), 'utf-8', 'plain', '8bit');
+        $this->assertSame($body, $p->getBody());
+        $this->assertSame($body, $p->bodyToString());
+        $this->assertSame($body, implode('', iterator_to_array($p->bodyToIterable())));
+
+        $p = new TextPart($open(), 'utf-8', 'plain', '8bit');
+        $this->assertSame($body, implode('', iterator_to_array($p->bodyToIterable())));
+        $this->assertSame($body, implode('', iterator_to_array($p->bodyToIterable())));
+        $this->assertSame($body, $p->getBody());
+    }
+
     #[DataProvider('provideResourceBodies')]
     public function testResourceBody(string $body)
     {

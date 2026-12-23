@@ -71,6 +71,22 @@ class FormDataPartTest extends TestCase
         $this->assertSame($expected, $file->toString());
     }
 
+    public function testNonSeekableResourceIsStreamed()
+    {
+        $resource = popen(escapeshellarg(\PHP_BINARY).' -r "echo str_repeat(chr(97), 20000);"', 'r');
+        [$part] = (new FormDataPart(['file' => new DataPart($resource)]))->getParts();
+
+        $length = 0;
+        foreach ($part->bodyToIterable() as $chunk) {
+            if (0 === $length) {
+                $this->assertFalse(feof($resource));
+            }
+            $length += \strlen($chunk);
+        }
+
+        $this->assertSame(20000, $length);
+    }
+
     public function testNestedArrayParts()
     {
         $p1 = new TextPart('content', 'utf-8', 'plain', '8bit');

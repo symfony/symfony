@@ -78,6 +78,32 @@ class PanelMacroCallsTest extends TestCase
         $this->assertStringContainsString('missing_message', $panel);
     }
 
+    public function testTranslationPanelTogglesTheParametersOfTheRightMessage()
+    {
+        if (!class_exists(TranslationDataCollector::class)) {
+            $this->markTestSkipped('The Translation component is not installed.');
+        }
+
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['defined_message' => 'Defined'], 'en');
+
+        $translator = new DataCollectorTranslator($translator);
+        $translator->trans('defined_message', ['%name%' => 'Jane']);
+        $translator->trans('missing_message', ['%count%' => 3]);
+
+        $collector = new TranslationDataCollector($translator);
+        $collector->lateCollect();
+
+        $panel = $this->renderPanel('@WebProfiler/Collector/translation.html.twig', $collector);
+
+        preg_match_all('/data-toggle-selector="#(parameters-[^"]+)"/', $panel, $selectors);
+        preg_match_all('/id="(parameters-[^"]+)"/', $panel, $ids);
+
+        $this->assertCount(2, array_unique($ids[1]));
+        $this->assertSame($ids[1], $selectors[1]);
+    }
+
     private function renderPanel(string $template, object $collector): string
     {
         $collector = unserialize(serialize($collector));

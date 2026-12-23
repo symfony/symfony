@@ -247,6 +247,13 @@ Process
    Commands that wait for data on their standard input with epoll can hang, for example Python scripts that use `loop.connect_read_pipe()` from `asyncio`.
    Call `setInput('')` to keep the pipe
 
+Security
+--------
+
+ * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`.
+   Such requests are already granted without calling the voters on lazy firewalls; in 9.0 they will always be granted.
+   Use a request listener to block them instead
+
 Validator
 ---------
 

@@ -523,8 +523,9 @@ class LoginLinkHandlerTest extends TestCase
         yield 'expires' => ['expires', 'Login link parameter name "expires" is reserved.'];
         yield 'hash' => ['hash', 'Login link parameter name "hash" is reserved.'];
         yield 'listing' => ['hash_parameters', 'Login link parameter name "hash_parameters" is reserved.'];
-        yield 'comma' => ['a,b', 'Login link parameter names must match "[A-Za-z0-9_.-]+", "a,b" given.'];
-        yield 'brackets' => ['a[b]', 'Login link parameter names must match "[A-Za-z0-9_.-]+", "a[b]" given.'];
+        yield 'comma' => ['a,b', 'Login link parameter names must match "[A-Za-z0-9_-]+", "a,b" given.'];
+        yield 'brackets' => ['a[b]', 'Login link parameter names must match "[A-Za-z0-9_-]+", "a[b]" given.'];
+        yield 'dot' => ['a.b', 'Login link parameter names must match "[A-Za-z0-9_-]+", "a.b" given.'];
     }
 
     public function testCreateLoginLinkRejectsAnUnstringableParameterValue()

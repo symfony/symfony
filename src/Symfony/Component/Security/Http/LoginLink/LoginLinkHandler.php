@@ -53,8 +53,9 @@ final class LoginLinkHandler implements LoginLinkHandlerInterface
     public function createLoginLink(UserInterface $user, ?Request $request = null, ?int $lifetime = null, array $parameters = []): LoginLinkDetails
     {
         foreach ($parameters as $name => $value) {
-            if (!\is_string($name) || !preg_match('/^[A-Za-z0-9_.-]++$/', $name)) {
-                throw new \InvalidArgumentException(\sprintf('Login link parameter names must match "[A-Za-z0-9_.-]+", "%s" given.', $name));
+            // PHP replaces the dots of the names in the query string with underscores
+            if (!\is_string($name) || !preg_match('/^[A-Za-z0-9_-]++$/', $name)) {
+                throw new \InvalidArgumentException(\sprintf('Login link parameter names must match "[A-Za-z0-9_-]+", "%s" given.', $name));
             }
 
             if (\in_array($name, self::RESERVED_PARAMETERS, true)) {
@@ -133,7 +134,7 @@ final class LoginLinkHandler implements LoginLinkHandlerInterface
             }
 
             foreach (explode(',', $names) as $name) {
-                if (!preg_match('/^[A-Za-z0-9_.-]++$/', $name)) {
+                if (!preg_match('/^[A-Za-z0-9_-]++$/', $name)) {
                     throw new InvalidLoginLinkException(\sprintf('Invalid "%s" parameter.', $name));
                 }
 

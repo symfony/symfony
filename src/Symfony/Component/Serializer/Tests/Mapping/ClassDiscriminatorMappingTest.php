@@ -62,6 +62,27 @@ class ClassDiscriminatorMappingTest extends TestCase
         $this->assertSame('rf_previous', $mapping->getMappedObjectType($previous));
     }
 
+    public function testMappedObjectTypeReadsAPrivateDiscriminatorPropertyOfAParentClass()
+    {
+        $mapping = new ClassDiscriminatorMapping('type', [
+            'rf_actual' => DiscriminatorPrivateChildDocument::class,
+            'rf_previous' => DiscriminatorPrivateChildDocument::class,
+        ]);
+
+        $this->assertSame('rf_actual', $mapping->getMappedObjectType(new DiscriminatorPrivateChildDocument('rf_actual')));
+        $this->assertSame('rf_previous', $mapping->getMappedObjectType(new DiscriminatorPrivateChildDocument('rf_previous')));
+    }
+
+    public function testMappedObjectTypeReadsADynamicDiscriminatorProperty()
+    {
+        $mapping = new ClassDiscriminatorMapping('type', [
+            'rf_actual' => \stdClass::class,
+            'rf_previous' => \stdClass::class,
+        ]);
+
+        $this->assertSame('rf_previous', $mapping->getMappedObjectType((object) ['type' => 'rf_previous']));
+    }
+
     public function testMappedObjectTypeUnwrapsBackedEnumDiscriminatorProperty()
     {
         $mapping = new ClassDiscriminatorMapping('type', [
@@ -156,6 +177,17 @@ class DiscriminatorBaseDocument
 }
 
 class DiscriminatorChildDocument extends DiscriminatorBaseDocument
+{
+}
+
+abstract class DiscriminatorPrivateBaseDocument
+{
+    public function __construct(private string $type)
+    {
+    }
+}
+
+class DiscriminatorPrivateChildDocument extends DiscriminatorPrivateBaseDocument
 {
 }
 

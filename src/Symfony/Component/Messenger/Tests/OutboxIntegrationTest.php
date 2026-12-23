@@ -14,15 +14,19 @@ namespace Symfony\Component\Messenger\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Messenger\BatchDispatcher;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\EventListener\AddErrorDetailsStampListener;
+use Symfony\Component\Messenger\EventListener\ReleaseDeduplicationLockOnFailureListener;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageForRetryListener;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageToFailureTransportListener;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
@@ -32,10 +36,12 @@ use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Handler\HandlerDescriptor;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\DeduplicateMiddleware;
 use Symfony\Component\Messenger\Middleware\FailedMessageProcessingMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Retry\MultiplierRetryStrategy;
+use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\OutboxStamp;
@@ -87,6 +93,7 @@ class OutboxIntegrationTest extends TestCase
 
         $this->bus = new MessageBus([
             new FailedMessageProcessingMiddleware(),
+            new DeduplicateMiddleware($lockFactory = new LockFactory(new InMemoryStore())),
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['orders']], $senders)),
             new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($this->handler, ['from_transport' => 'orders'])]])),
         ]);
@@ -95,6 +102,7 @@ class OutboxIntegrationTest extends TestCase
         $this->dispatcher->addSubscriber(new AddErrorDetailsStampListener());
         $this->dispatcher->addSubscriber(new SendFailedMessageForRetryListener($senders, $retryStrategies));
         $this->dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['orders' => fn () => $this->failed, 'outbox' => fn () => $this->failed])));
+        $this->dispatcher->addSubscriber(new ReleaseDeduplicationLockOnFailureListener($lockFactory));
         $this->dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
     }
 
@@ -121,6 +129,43 @@ class OutboxIntegrationTest extends TestCase
 
         $this->assertSame(1, $this->handler->calls);
         $this->assertSame([], $this->target->get());
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testMessagesStayDeduplicatedOnceForwardedToTheTarget(bool $onlyDeduplicateInQueue)
+    {
+        $dispatch = fn () => $this->bus->dispatch(new DummyMessage('Hey'), [new DeduplicateStamp('key', 300.0, $onlyDeduplicateInQueue)]);
+
+        $dispatch();
+        $dispatch();
+        $this->assertCount(1, $this->outbox->getSent());
+
+        $this->assertNull($this->runWorker('outbox', $this->outbox));
+        $dispatch();
+        $this->assertCount(1, $this->outbox->getSent(), 'the forwarded message is still in the target transport');
+
+        $this->assertNull($this->runWorker('orders', $this->target));
+        $dispatch();
+        $this->assertCount(2, $this->outbox->getSent());
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testMessagesAreNotDeduplicatedAnymoreOnceTheOutboxFailedToForwardThem(bool $onlyDeduplicateInQueue)
+    {
+        $dispatch = fn () => $this->bus->dispatch(new DummyMessage('Hey'), [new DeduplicateStamp('key', 300.0, $onlyDeduplicateInQueue)]);
+        $this->targetSender->failures = 2;
+
+        $dispatch();
+        $this->assertNotNull($this->runWorker('outbox', $this->outbox));
+        $this->clock->sleep(2);
+        $this->assertNotNull($this->runWorker('outbox', $this->outbox));
+        $this->assertCount(1, $this->failed->getSent());
+
+        $stored = \count($this->outbox->getSent());
+        $dispatch();
+        $this->assertCount(1 + $stored, $this->outbox->getSent());
     }
 
     public function testABatchIsStoredInTheOutboxWithOneRequestThenForwardedToTheTarget()

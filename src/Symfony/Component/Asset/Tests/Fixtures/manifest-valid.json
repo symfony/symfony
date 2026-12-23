@@ -3,5 +3,7 @@
   "css/styles.css": "css/styles.555def.css",
   "css/style.css": "css/style.abcdef.css",
   "main/home.css": "main/home.css",
-  "sprites/a#1.svg": "sprites/a%231.abc.svg"
+  "sprites/a#1.svg": "sprites/a%231.abc.svg",
+  "app.js": "app.js?id=123abc",
+  "img.php?id=1": "img.1.abc.php"
 }

@@ -106,6 +106,14 @@ class JsonManifestVersionStrategy implements VersionStrategyInterface
             }
         }
 
+        if (false !== $pos = strpos($path, '?')) {
+            $file = substr($path, 0, $pos);
+
+            if (isset($this->manifestData[$file])) {
+                return $this->manifestData[$file].(str_contains($this->manifestData[$file], '?') ? '&' : '?').substr($path, $pos + 1);
+            }
+        }
+
         if ($this->strictMode) {
             $message = \sprintf('Asset "%s" not found in manifest "%s".', $path, $this->manifestPath);
             $alternatives = $this->findAlternatives($path, $this->manifestData);

@@ -16,15 +16,15 @@ namespace Symfony\Component\Lock;
  *
  * The destination must check the token atomically with the write.
  */
-final readonly class FencedLock
+final class FencedLock
 {
     /**
      * @internal
      */
     public function __construct(
-        public string $token,
-        private \Closure $refresh,
-        private \Closure $release,
+        public readonly string $token,
+        private readonly \Closure $refresh,
+        private readonly \Closure $release,
     ) {
     }
 

@@ -48,7 +48,7 @@ class PostgreSqlFencingStoreTest extends TestCase
         }
     }
 
-    public function testDestinationRejectsAnOlderResultAfterTakeover(): void
+    public function testDestinationRejectsAnOlderResultAfterTakeover()
     {
         $this->db->exec('CREATE TABLE result (generation BIGINT, payload TEXT)');
         $this->db->exec("INSERT INTO result VALUES (0, '')");
@@ -78,7 +78,7 @@ class PostgreSqlFencingStoreTest extends TestCase
         self::assertSame('3', $first->tryAcquire('result', 30)->token);
     }
 
-    public function testTokensAreScopedToOneResourceAndPreserveBigIntegers(): void
+    public function testTokensAreScopedToOneResourceAndPreserveBigIntegers()
     {
         $store = new PostgreSqlFencingStore($this->db);
         $store->tryAcquire('a', 30)->release();
@@ -88,7 +88,7 @@ class PostgreSqlFencingStoreTest extends TestCase
         self::assertSame('1', $store->tryAcquire('b', 30)->token);
     }
 
-    public function testRefreshCannotReviveAnExpiredLease(): void
+    public function testRefreshCannotReviveAnExpiredLease()
     {
         $lock = (new PostgreSqlFencingStore($this->db))->tryAcquire('result', 30);
         $this->db->exec("UPDATE lock_generations SET expires_at = '-infinity'");
@@ -97,7 +97,7 @@ class PostgreSqlFencingStoreTest extends TestCase
         $lock->refresh();
     }
 
-    public function testCannotPublishAnUncommittedToken(): void
+    public function testCannotPublishAnUncommittedToken()
     {
         $store = new PostgreSqlFencingStore($this->db);
         $this->db->beginTransaction();
@@ -110,7 +110,7 @@ class PostgreSqlFencingStoreTest extends TestCase
         }
     }
 
-    public function testRequiresPositiveLifetime(): void
+    public function testRequiresPositiveLifetime()
     {
         $this->expectException(InvalidTtlException::class);
         (new PostgreSqlFencingStore($this->db))->tryAcquire('result', 0);

@@ -167,6 +167,10 @@
     {%- if help -%}
         {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
     {%- endif -%}
+    {%- if errors|length > 0 -%}
+        {%- set aria_describedby = (help ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
+        {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' '), 'aria-invalid': 'true'}} -%}
+    {%- endif -%}
     <div{% with {attr: row_attr|merge({class: (row_attr.class|default('') ~ ' form-group' ~ (not valid ? ' has-error'))|trim})} %}{{ block('attributes') }}{% endwith %}>
         {{- form_widget(form, widget_attr) -}}
         {{- form_help(form) -}}
@@ -178,6 +182,10 @@
     {%- set widget_attr = {} -%}
     {%- if help -%}
         {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
+    {%- endif -%}
+    {%- if errors|length > 0 -%}
+        {%- set aria_describedby = (help ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
+        {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' '), 'aria-invalid': 'true'}} -%}
     {%- endif -%}
     <div{% with {attr: row_attr|merge({class: (row_attr.class|default('') ~ ' form-group' ~ (not valid ? ' has-error'))|trim})} %}{{ block('attributes') }}{% endwith %}>
         {{- form_widget(form, widget_attr) -}}

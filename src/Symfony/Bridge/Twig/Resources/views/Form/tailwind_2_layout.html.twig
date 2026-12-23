@@ -48,6 +48,10 @@
     {%- if help -%}
         {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
     {%- endif -%}
+    {%- if errors|length > 0 -%}
+        {%- set aria_describedby = (help ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
+        {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' '), 'aria-invalid': 'true'}} -%}
+    {%- endif -%}
     <div{% with {attr: row_attr} %}{{ block('attributes') }}{% endwith %}>
         {{- form_errors(form) -}}
         <div class="inline-flex items-center">

@@ -51,9 +51,13 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
         $parameters = [];
         foreach ($constructor?->getParameters() ?? [] as $parameter) {
             $name = $parameter->getName();
+            $default = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+            $defaultCreatesObject = self::holdsObject($default);
             $parameters[$name] = [
                 'hasDefault' => $parameter->isDefaultValueAvailable(),
-                'default' => $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null,
+                // each mapped object needs its own instance of the objects created by a default value
+                'default' => $defaultCreatesObject ? null : $default,
+                'defaultCreatesObject' => $defaultCreatesObject,
                 'readOnly' => $targetRefl->hasProperty($name) && $targetRefl->getProperty($name)->isReadOnly(),
                 'variadic' => $parameter->isVariadic(),
                 'promoted' => $parameter->isPromoted(),
@@ -78,6 +82,11 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
             'requiredConstructorParameters' => $constructor?->getNumberOfRequiredParameters() ?? 0,
             'readOnlyProperties' => $readOnlyProperties,
         ];
+    }
+
+    private static function holdsObject(mixed $value): bool
+    {
+        return \is_array($value) ? array_any($value, self::holdsObject(...)) : \is_object($value) && !$value instanceof \UnitEnum;
     }
 
     private function sourceCarriesPropertyMetadata(object $source, object $target): bool

@@ -292,6 +292,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTargetW
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTargetWithUntypedProperty;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedValueOfPropertyType\OuterSource as PropertyTypeOuterSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedValueOfPropertyType\OuterTarget as PropertyTypeOuterTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NewInInitializer\OrderInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NewInInitializer\OrderStatus;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingRename\Source as OutgoingRenameSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingRename\Target as OutgoingRenameTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Source as OutgoingTransformSource;
@@ -3604,6 +3606,17 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame($member, $member->teams[0]->members[0]);
         $this->assertSame('Bob', $member->teams[0]->members[1]->name);
         $this->assertSame($member->teams[0], $member->teams[0]->members[1]->teams[0]);
+    }
+
+    public function testEachTargetGetsItsOwnInstanceOfTheObjectsCreatedInConstructorDefaults()
+    {
+        $mapper = new ObjectMapper();
+        $first = $mapper->map(new OrderInput());
+        $second = $mapper->map(new OrderInput());
+
+        $this->assertNotSame($first->options, $second->options);
+        $this->assertNotSame($first->history['options'], $second->history['options']);
+        $this->assertSame(OrderStatus::Pending, $second->status);
     }
 
     public function testMappingTheSameSourceTwiceReturnsDifferentObjects()

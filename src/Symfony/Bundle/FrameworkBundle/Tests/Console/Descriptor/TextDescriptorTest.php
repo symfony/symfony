@@ -13,6 +13,7 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Console\Descriptor;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Console\Descriptor\TextDescriptor;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\ErrorHandler\ErrorRenderer\FileLinkFormatter;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -67,6 +68,15 @@ class TextDescriptorTest extends AbstractDescriptorTestCase
         static::$fileLinkFormatter = new FileLinkFormatter('myeditor://open?file=%f&line=%l');
         $expectedDescription = file_get_contents(__DIR__.'/../../Fixtures/Descriptor/route_collection_1_link_raw.txt');
         $this->assertDescription($expectedDescription, static::getRouteCollectionWithControllers(), ['show_controllers' => true]);
+    }
+
+    public function testDescribeTaggedServicesWithScalarAttributes()
+    {
+        $builder = new ContainerBuilder();
+        $builder->register('service_1', 'Full\\Qualified\\Class1')->addTag('tag1', ['true' => true, 'false' => false, 'null' => null, 'int' => 0]);
+        $builder->register('service_2', 'Full\\Qualified\\Class2')->addTag('tag1', ['string' => 'foo']);
+
+        $this->assertDescription(file_get_contents(__DIR__.'/../../Fixtures/Descriptor/builder_scalar_attributes_tag1.txt'), $builder, ['tag' => 'tag1']);
     }
 
     protected function normalizeOutput(string $output): string

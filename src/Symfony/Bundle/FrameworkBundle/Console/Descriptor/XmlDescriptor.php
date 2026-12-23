@@ -458,7 +458,7 @@ class XmlDescriptor extends Descriptor
                 $argumentXML->setAttribute('type', 'constant');
                 $argumentXML->appendChild(new \DOMText(ltrim(var_export($argument, true), '\\')));
             } else {
-                $argumentXML->appendChild(new \DOMText($argument));
+                $argumentXML->appendChild(new \DOMText($this->formatParameter($argument)));
             }
 
             $nodes[] = $argumentXML;

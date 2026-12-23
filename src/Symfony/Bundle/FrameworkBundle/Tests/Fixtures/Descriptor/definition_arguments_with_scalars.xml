@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definition class="definition_with_scalars" public="false" synthetic="false" lazy="false" shared="true" abstract="false" autowired="false" autoconfigured="false" deprecated="false" file="">
+  <argument>true</argument>
+  <argument>false</argument>
+  <argument>null</argument>
+  <argument></argument>
+  <argument>foo</argument>
+  <argument>0</argument>
+  <argument type="collection">
+    <argument>false</argument>
+    <argument>null</argument>
+  </argument>
+  <tags>
+    <tag name="tag1">
+      <parameter name="true">true</parameter>
+      <parameter name="false">false</parameter>
+      <parameter name="null">null</parameter>
+      <parameter name="empty"></parameter>
+      <parameter name="string">foo</parameter>
+      <parameter name="int">0</parameter>
+    </tag>
+  </tags>
+</definition>

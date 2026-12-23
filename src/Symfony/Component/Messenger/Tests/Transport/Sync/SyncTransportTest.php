@@ -546,6 +546,58 @@ class SyncTransportTest extends TestCase
         $this->assertSame(1, $secondMessageCalls);
     }
 
+    public function testARetryRunsAgainTheHandlersWhoseQueuedMessagesWereDropped()
+    {
+        $calls = $secondMessageCalls = 0;
+        $senders = new Container();
+        $bus = new MessageBus([
+            new DispatchAfterCurrentBusMiddleware(),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['sync']], $senders)),
+            new HandleMessageMiddleware(new HandlersLocator([
+                DummyMessage::class => [
+                    new HandlerDescriptor(static function () use (&$bus) { $bus->dispatch(new Envelope(new SecondMessage(), [new DispatchAfterCurrentBusStamp()])); }, ['alias' => 'first']),
+                    new HandlerDescriptor(static function () use (&$calls) {
+                        if (2 > ++$calls) {
+                            throw new \RuntimeException('Attempt '.$calls);
+                        }
+                    }, ['alias' => 'second']),
+                ],
+                SecondMessage::class => [static function () use (&$secondMessageCalls) { ++$secondMessageCalls; }],
+            ])),
+        ]);
+        $senders->set('sync', new SyncTransport($bus, new MultiplierRetryStrategy(3)));
+
+        $bus->dispatch(new DummyMessage('Hey'));
+
+        $this->assertSame(2, $calls);
+        $this->assertSame(1, $secondMessageCalls);
+    }
+
+    public function testARetryRunsAgainTheHandlersWhoseDelayedMessagesFailed()
+    {
+        $calls = $secondMessageCalls = 0;
+        $bus = new MessageBus([
+            new DispatchAfterCurrentBusMiddleware(),
+            new HandleMessageMiddleware(new HandlersLocator([
+                DummyMessage::class => [static function () use (&$calls, &$bus) {
+                    ++$calls;
+                    $bus->dispatch(new Envelope(new SecondMessage(), [new DispatchAfterCurrentBusStamp()]));
+                }],
+                SecondMessage::class => [static function () use (&$secondMessageCalls) {
+                    if (2 > ++$secondMessageCalls) {
+                        throw new \RuntimeException('Attempt '.$secondMessageCalls);
+                    }
+                }],
+            ])),
+        ]);
+
+        // BatchDispatcher sends the messages once the bus is done with them
+        (new SyncTransport($bus, new MultiplierRetryStrategy(3)))->send(new Envelope(new DummyMessage('Hey')));
+
+        $this->assertSame(2, $calls);
+        $this->assertSame(2, $secondMessageCalls);
+    }
+
     public function testMessagesQueuedByAFailedAttemptAreNotDispatchedWhenSentToTheFailureTransport()
     {
         $calls = $secondMessageCalls = 0;

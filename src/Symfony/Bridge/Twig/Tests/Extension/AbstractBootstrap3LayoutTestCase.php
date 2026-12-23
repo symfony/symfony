@@ -2382,6 +2382,39 @@ abstract class AbstractBootstrap3LayoutTestCase extends AbstractLayoutTestCase
         );
     }
 
+    public function testCheckboxRowWithErrors()
+    {
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\CheckboxType');
+        $form->addError(new FormError('[trans]Error 1[/trans]'));
+        $form->addError(new FormError('[trans]Error 2[/trans]'));
+        $html = $this->renderRow($form->createView(), ['help' => 'really helpful text']);
+
+        $this->assertMatchesXpath($html, '//input[@id="name"][@aria-invalid="true"][starts-with(@aria-describedby, "name_help")]');
+        $this->assertMatchesXpath($html, '//*[starts-with(@id, "name_error")][not(contains(//input[@id="name"]/@aria-describedby, @id))]', 0);
+    }
+
+    public function testRadioRowWithErrors()
+    {
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\RadioType');
+        $form->addError(new FormError('[trans]Error 1[/trans]'));
+        $form->addError(new FormError('[trans]Error 2[/trans]'));
+        $html = $this->renderRow($form->createView(), ['help' => 'really helpful text']);
+
+        $this->assertMatchesXpath($html, '//input[@id="name"][@aria-invalid="true"][starts-with(@aria-describedby, "name_help")]');
+        $this->assertMatchesXpath($html, '//*[starts-with(@id, "name_error")][not(contains(//input[@id="name"]/@aria-describedby, @id))]', 0);
+    }
+
+    public function testExpandedChoiceRowWithErrors()
+    {
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', null, ['choices' => ['foo' => 'bar'], 'expanded' => true]);
+        $form->addError(new FormError('[trans]Error 1[/trans]'));
+        $form->addError(new FormError('[trans]Error 2[/trans]'));
+        $html = $this->renderRow($form->createView(), ['help' => 'really helpful text']);
+
+        $this->assertMatchesXpath($html, '//div[@id="name"][@aria-invalid="true"][starts-with(@aria-describedby, "name_help")]');
+        $this->assertMatchesXpath($html, '//*[starts-with(@id, "name_error")][not(contains(//div[@id="name"]/@aria-describedby, @id))]', 0);
+    }
+
     public function testRadioRowWithHelp()
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\RadioType', false);

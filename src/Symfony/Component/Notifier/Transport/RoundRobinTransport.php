@@ -29,6 +29,14 @@ class RoundRobinTransport implements TransportInterface
      * @var \SplObjectStorage<TransportInterface, float>
      */
     private \SplObjectStorage $deadTransports;
+
+    /**
+     * The transports that were already tried for the message being sent.
+     *
+     * @var \SplObjectStorage<TransportInterface, true>
+     */
+    private \SplObjectStorage $triedTransports;
+
     private array $transports = [];
     private int $retryPeriod;
     private int $cursor = -1;
@@ -44,6 +52,7 @@ class RoundRobinTransport implements TransportInterface
 
         $this->transports = $transports;
         $this->deadTransports = new \SplObjectStorage();
+        $this->triedTransports = new \SplObjectStorage();
         $this->retryPeriod = $retryPeriod;
     }
 
@@ -69,6 +78,8 @@ class RoundRobinTransport implements TransportInterface
             throw new LogicException(\sprintf('None of the configured Transports of "%s" supports the given message.', static::class));
         }
 
+        $this->triedTransports = new \SplObjectStorage();
+
         if (!$transport = $this->getNextTransport($message)) {
             foreach ($this->transports as $deadTransport) {
                 if ($deadTransport->supports($message)) {
@@ -79,6 +90,8 @@ class RoundRobinTransport implements TransportInterface
         }
 
         for (; $transport; $transport = $this->getNextTransport($message)) {
+            $this->triedTransports[$transport] = true;
+
             try {
                 return $transport->send($message);
             } catch (TransportExceptionInterface|HttpClientExceptionInterface) {
@@ -107,7 +120,7 @@ class RoundRobinTransport implements TransportInterface
                     break;
                 }
 
-                if ((microtime(true) - $this->deadTransports[$transport]) > $this->retryPeriod) {
+                if (!$this->triedTransports->offsetExists($transport) && (microtime(true) - $this->deadTransports[$transport]) > $this->retryPeriod) {
                     unset($this->deadTransports[$transport]);
 
                     break;

@@ -326,6 +326,63 @@ class PdoStoreTest extends AbstractStoreTestCase
         $store->save(new Key(__METHOD__));
     }
 
+    public function testSaveConflictsWhenTheUpdateDeadlocksOutsideATransaction()
+    {
+        $deadlock = $this->createPdoException('40001', 1213);
+        $store = new PdoStore($this->createFailingPdo($deadlock, false));
+
+        try {
+            $store->save(new Key(__METHOD__));
+            $this->fail('The save should have failed.');
+        } catch (LockConflictedException $e) {
+            $this->assertSame($deadlock, $e->getPrevious());
+        }
+    }
+
+    public function testSaveThrowsWhenTheUpdateDeadlocksInsideATransaction()
+    {
+        $deadlock = $this->createPdoException('40001', 1213);
+        $store = new PdoStore($this->createFailingPdo($deadlock, true));
+
+        $this->expectExceptionObject($deadlock);
+
+        $store->save(new Key(__METHOD__));
+    }
+
+    public function testSaveThrowsWhenTheUpdateFailsWithoutDeadlock()
+    {
+        $failure = $this->createPdoException('HY000', 2006);
+        $store = new PdoStore($this->createFailingPdo($failure, false));
+
+        $this->expectExceptionObject($failure);
+
+        $store->save(new Key(__METHOD__));
+    }
+
+    private function createPdoException(string $sqlState, int $code): \PDOException
+    {
+        $exception = new \PDOException('Statement failed');
+        $exception->errorInfo = [$sqlState, $code, 'Statement failed'];
+
+        return $exception;
+    }
+
+    private function createFailingPdo(\PDOException $exception, bool $inTransaction): \PDO
+    {
+        $stmt = $this->createStub(\PDOStatement::class);
+        $stmt->method('execute')->willThrowException($exception);
+
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')->willReturnMap([
+            [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+            [\PDO::ATTR_DRIVER_NAME, 'mysql'],
+        ]);
+        $pdo->method('inTransaction')->willReturn($inTransaction);
+        $pdo->method('prepare')->willReturn($stmt);
+
+        return $pdo;
+    }
+
     public function testPostgreSqlClockIsTheTimeOfTheStatement()
     {
         $stmt = $this->createStub(\PDOStatement::class);

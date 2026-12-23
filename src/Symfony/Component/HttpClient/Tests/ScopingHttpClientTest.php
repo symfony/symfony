@@ -140,6 +140,34 @@ class ScopingHttpClientTest extends TestCase
         $this->assertNotContains('X-Scoped: yes', $response->getRequestOptions()['headers'], 'an unlisted host is out of scope');
     }
 
+    public function testForBaseUrisAppliesAllOptionsWhicheverUriIsUsed()
+    {
+        $requests = [];
+        $client = new RetryableHttpClient(
+            ScopingHttpClient::forBaseUris(
+                new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+                    $requests[] = [$url, $options['normalized_headers']['authorization'] ?? null];
+
+                    return new MockResponse('', ['http_code' => 1 === \count($requests) % 2 ? 503 : 200]);
+                }),
+                ['https://a.example.com/v1/', 'https://b.example.com/v1/'],
+                ['query' => ['key' => 'secret'], 'auth_bearer' => 'token'],
+            ),
+            new GenericRetryStrategy(GenericRetryStrategy::DEFAULT_RETRY_STATUS_CODES, 0),
+        );
+        $client = $client->withOptions(['base_uri' => ['https://a.example.com/v1/', 'https://b.example.com/v1/']]);
+
+        $client->request('GET', 'users')->getStatusCode();
+        $client->request('GET', '/v2/users?page=2')->getStatusCode();
+
+        $this->assertSame([
+            ['https://a.example.com/v1/users?key=secret', ['Authorization: Bearer token']],
+            ['https://b.example.com/v1/users?key=secret', ['Authorization: Bearer token']],
+            ['https://a.example.com/v2/users?page=2&key=secret', ['Authorization: Bearer token']],
+            ['https://b.example.com/v2/users?page=2&key=secret', ['Authorization: Bearer token']],
+        ], $requests);
+    }
+
     public function testForBaseUrisRejectsAnEmptyList()
     {
         $this->expectException(InvalidArgumentException::class);

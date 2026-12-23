@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T13:24:53Z
+
+I pushed a small change. `$io->choice('Debug?', [0, 1], false)` returned `0` before this PR, and the PR made it fail with `Value "" is invalid`. Float defaults such as `1.5` with `['1', '0.5', '1.5']` now work too.

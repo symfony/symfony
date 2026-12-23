@@ -11,8 +11,6 @@
 
 namespace Symfony\Component\HttpKernel\EventListener;
 
-use Bakame\Http\StructuredFields\Item;
-use Bakame\Http\StructuredFields\StructuredFieldError;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -22,6 +20,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\HttpKernel\StructuredField;
 use Symfony\Component\Lock\LockFactory;
 
 /**
@@ -41,9 +40,6 @@ final class IdempotencyListener implements EventSubscriberInterface
         private readonly \Closure $resolveScope,
         private readonly int $ttl = 86400,
     ) {
-        if (!class_exists(Item::class)) {
-            throw new \LogicException('The IdempotencyListener requires the "bakame/http-structured-fields" package. Try running "composer require bakame/http-structured-fields".');
-        }
     }
 
     public function onKernelControllerArguments(ControllerArgumentsEvent $event): void
@@ -54,13 +50,7 @@ final class IdempotencyListener implements EventSubscriberInterface
         }
 
         $values = $request->headers->all('Idempotency-Key');
-        try {
-            $key = 1 === \count($values) ? Item::fromRfc9651($values[0])->value() : null;
-        } catch (StructuredFieldError $e) {
-            throw new BadRequestHttpException('Invalid Idempotency-Key header.', $e);
-        }
-
-        if (!\is_string($key)) {
+        if (1 !== \count($values) || null === $key = StructuredField::parseString($values[0])) {
             throw new BadRequestHttpException('The Idempotency-Key header must contain a single structured field string.');
         }
 

@@ -76,6 +76,30 @@ class IdempotencyListenerTest extends TestCase
         yield [['"bad\escape"']];
         yield [['"a"', '"b"']];
         yield [['"a", "b"']];
+        yield [["\"a\tb\""]];
+        yield [['"café"']];
+        yield [['"a" ;retry']];
+        yield [['"a";Retry']];
+        yield [['"a";retry=?2']];
+        yield [['"a";bin=:A:;retry']];
+        yield [['"a";label=%"%ff";retry']];
+        yield [['"a";count=1234567890123456']];
+        yield [['"a";text="unterminated']];
+    }
+
+    public function testParametersDoNotChangeTheKey()
+    {
+        $request = $this->request();
+        $request->headers->set('Idempotency-Key', '"a\\\\b, c"');
+        $this->kernel->handle($request);
+
+        $retry = $this->request();
+        $retry->headers->set('Idempotency-Key', ' "a\\\\b, c"; retry;v=1.5;flag=?1;at=@123;token=abc;bin=:YQ==:;label=%"%c3%a9";text="a;b" ');
+        self::assertSame('order 1', $this->kernel->handle($retry)->getContent());
+
+        $other = $this->request();
+        $other->headers->set('Idempotency-Key', '"ab, c"');
+        self::assertSame('order 2', $this->kernel->handle($other)->getContent());
     }
 
     public function testRejectsKeyReuseWithDifferentPayload()

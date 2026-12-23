@@ -19,6 +19,7 @@ use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\ProcessStream;
 use Symfony\Component\Mime\RawMessage;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
  * SendmailTransport for sending mail through a Sendmail/Postfix (etc..) binary.
@@ -76,6 +77,13 @@ class SendmailTransport extends AbstractTransport
         }
 
         return parent::send($message, $envelope);
+    }
+
+    public function setRateLimiterFactory(RateLimiterFactoryInterface $rateLimiterFactory): static
+    {
+        $this->transport?->setRateLimiterFactory($rateLimiterFactory);
+
+        return parent::setRateLimiterFactory($rateLimiterFactory);
     }
 
     public function __toString(): string

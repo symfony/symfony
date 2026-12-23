@@ -7,12 +7,13 @@ DSN example
 -----------
 
 ```
-PAGERDUTY_DSN=pagerduty://TOKEN@SUBDOMAIN
+PAGERDUTY_DSN=pagerduty://TOKEN@events.pagerduty.com
 ```
 
 where:
  - `TOKEN` is your PagerDuty API token
- - `SUBDOMAIN` is your subdomain name at pagerduty.com
+
+Use `events.eu.pagerduty.com` instead of `events.pagerduty.com` if your account is in the EU service region.
 
 Resources
 ---------

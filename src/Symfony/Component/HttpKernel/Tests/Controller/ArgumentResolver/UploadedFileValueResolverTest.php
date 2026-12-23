@@ -12,7 +12,9 @@
 namespace Symfony\Component\HttpKernel\Tests\Controller\ArgumentResolver;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\MapUploadedFile;
@@ -275,7 +277,7 @@ class UploadedFileValueResolverTest extends TestCase
         $attribute = new MapUploadedFile();
         $argument = new ArgumentMetadata(
             'baz',
-            UploadedFile::class,
+            'array',
             false,
             false,
             null,
@@ -307,7 +309,7 @@ class UploadedFileValueResolverTest extends TestCase
         $attribute = new MapUploadedFile(constraints: new Assert\File(maxSize: 50));
         $argument = new ArgumentMetadata(
             'baz',
-            UploadedFile::class,
+            'array',
             false,
             false,
             null,
@@ -499,6 +501,114 @@ class UploadedFileValueResolverTest extends TestCase
         $data = $event->getArguments()[0];
 
         $this->assertSame('default-value', $data);
+    }
+
+    #[TestWith(['array'])]
+    #[TestWith(['iterable'])]
+    public function testSingleFileForAListType(string $type)
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt', 'text/plain', null, true);
+        $resolver = new RequestPayloadValueResolver(new Serializer(), (new ValidatorBuilder())->getValidator());
+        $request = Request::create('/', 'POST', [], [], ['foo' => $file]);
+        $attribute = new MapUploadedFile();
+        $argument = new ArgumentMetadata('foo', $type, false, false, null, false, [$attribute::class => $attribute]);
+        $event = new ControllerArgumentsEvent(
+            $this->createStub(HttpKernelInterface::class),
+            static function () {},
+            $resolver->resolve($request, $argument),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertSame([[$file]], $event->getArguments());
+    }
+
+    #[DataProvider('provideUnexpectedArrays')]
+    public function testUnexpectedArray(array $files, string $type, bool $isVariadic, bool $isNullable, string $expectedPath)
+    {
+        $resolver = new RequestPayloadValueResolver(new Serializer(), (new ValidatorBuilder())->getValidator());
+        $request = Request::create('/', 'POST', [], [], ['foo' => $files]);
+        $attribute = new MapUploadedFile(constraints: new Assert\File(), validationFailedStatusCode: 400);
+        $argument = new ArgumentMetadata('foo', $type, $isVariadic, false, null, $isNullable, [$attribute::class => $attribute]);
+        $event = new ControllerArgumentsEvent(
+            $this->createStub(HttpKernelInterface::class),
+            static function () {},
+            $resolver->resolve($request, $argument),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $validationFailedException = $e->getPrevious();
+            $this->assertSame(400, $e->getStatusCode());
+            $this->assertInstanceOf(ValidationFailedException::class, $validationFailedException);
+            $this->assertCount(1, $validationFailedException->getViolations());
+            $this->assertSame('This value should be of type file.', $validationFailedException->getViolations()[0]->getMessage());
+            $this->assertSame($expectedPath, $validationFailedException->getViolations()[0]->getPropertyPath());
+        }
+    }
+
+    public function testUnexpectedArrayWithoutValidator()
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt', 'text/plain', null, true);
+        $resolver = new RequestPayloadValueResolver(new Serializer());
+        $request = Request::create('/', 'POST', [], [], ['foo' => [$file]]);
+        $attribute = new MapUploadedFile();
+        $argument = new ArgumentMetadata('foo', UploadedFile::class, false, false, null, false, [$attribute::class => $attribute]);
+        $event = new ControllerArgumentsEvent(
+            $this->createStub(HttpKernelInterface::class),
+            static function () {},
+            $resolver->resolve($request, $argument),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+            $this->assertSame('Data expected to be of type "file" ("array" given).', $e->getMessage());
+        }
+    }
+
+    public static function provideUnexpectedArrays(): iterable
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt', 'text/plain', null, true);
+
+        yield 'list' => [[$file], UploadedFile::class, false, false, 'foo'];
+        yield 'named files' => [['a' => $file], UploadedFile::class, false, false, 'foo'];
+        yield 'list for a nullable argument' => [[$file], UploadedFile::class, false, true, 'foo'];
+        yield 'list for a parent class' => [[$file], File::class, false, false, 'foo'];
+        yield 'nested list for a variadic argument' => [[$file, [$file]], UploadedFile::class, true, false, 'foo[1]'];
+    }
+
+    #[TestWith(['array'])]
+    #[TestWith([UploadedFile::class.'|array'])]
+    #[TestWith(['iterable'])]
+    #[TestWith(['mixed'])]
+    public function testNestedFilesAreKeptWhenTheTypeAcceptsArrays(string $type)
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt', 'text/plain', null, true);
+        $files = [$file, 'a' => [$file]];
+        $resolver = new RequestPayloadValueResolver(new Serializer(), (new ValidatorBuilder())->getValidator());
+        $request = Request::create('/', 'POST', [], [], ['foo' => $files]);
+        $attribute = new MapUploadedFile();
+        $argument = new ArgumentMetadata('foo', $type, false, false, null, false, [$attribute::class => $attribute]);
+        $event = new ControllerArgumentsEvent(
+            $this->createStub(HttpKernelInterface::class),
+            static function () {},
+            $resolver->resolve($request, $argument),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertSame([$files], $event->getArguments());
     }
 
     public static function provideContext(): iterable

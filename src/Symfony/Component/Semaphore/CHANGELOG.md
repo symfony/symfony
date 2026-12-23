@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `Bulkhead` to limit concurrent synchronous operations and fail fast when all slots are busy
+
 8.2
 ---
 

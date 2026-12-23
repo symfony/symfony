@@ -19,6 +19,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageSkipEvent;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
+use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 
 /**
  * Sends a rejected message to a "failure transport".
@@ -89,7 +90,11 @@ class SendFailedMessageToFailureTransportListener implements EventSubscriberInte
             return;
         }
 
-        $this->failureSenders->get($senderName)->send($envelope->with(new DelayStamp(0)));
+        $envelope = $this->failureSenders->get($senderName)->send($envelope->with(new DelayStamp(0)));
+
+        if ($messageIdStamp = $envelope->last(TransportMessageIdStamp::class)) {
+            $event->addStamps($messageIdStamp);
+        }
     }
 
     public static function getSubscribedEvents(): array

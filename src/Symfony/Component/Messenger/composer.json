@@ -45,6 +45,7 @@
         "symfony/framework-bundle": "<6.4",
         "symfony/http-kernel": "<7.3",
         "symfony/lock": "<7.4",
+        "symfony/rate-limiter": "<6.4.51|>=7.0,<7.4.24|>=8.0,<8.1.12",
         "symfony/serializer": "<6.4.32|>=7.3,<7.3.10|>=7.4,<7.4.4|>=8.0,<8.0.4"
     },
     "autoload": {

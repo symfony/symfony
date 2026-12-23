@@ -136,6 +136,23 @@ class TranslationPushCommandTest extends TranslationProviderTestCase
         $this->assertStringContainsString('[OK] New local translations has been sent to "null" (for "en, fr" locale(s), and "messages" domain(s)).', trim($tester->getDisplay()));
     }
 
+    public function testPushMessagesWithSameTextAsIntlIcuMessages()
+    {
+        $this->createFile(['foo' => 'same']);
+        $this->createFile(['bar' => 'same'], 'en', 'messages+intl-icu.%locale%.xlf');
+
+        $provider = $this->createMock(ProviderInterface::class);
+        $provider->method('__toString')->willReturn('null://default');
+        $provider->expects($this->once())
+            ->method('write')
+            ->with($this->callback(static fn (TranslatorBag $bag) => ['messages' => ['bar' => 'same', 'foo' => 'same']] === $bag->getCatalogue('en')->all()));
+
+        $tester = $this->createCommandTester($provider);
+        $tester->execute(['--force' => true, '--domains' => ['messages']]);
+
+        $this->assertSame(0, $tester->getStatusCode());
+    }
+
     public function testPushForceMessages()
     {
         $xliffLoader = new XliffFileLoader();

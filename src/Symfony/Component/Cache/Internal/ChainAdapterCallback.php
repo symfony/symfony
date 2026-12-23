@@ -22,6 +22,7 @@ final class ChainAdapterCallback
     public readonly mixed $callback;
     public readonly ChainAdapter $pool;
     public bool $save = true;
+    public ?ItemInterface $item = null;
 
     public function __construct(callable $callback, ChainAdapter $pool)
     {
@@ -33,6 +34,7 @@ final class ChainAdapterCallback
     {
         $value = ($this->callback)($item, $save);
         $this->save = $save;
+        $this->item = $item;
 
         return $value;
     }

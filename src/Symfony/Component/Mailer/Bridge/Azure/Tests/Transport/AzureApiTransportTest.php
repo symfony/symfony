@@ -130,6 +130,40 @@ class AzureApiTransportTest extends TestCase
         $transport->send($mail);
     }
 
+    #[DataProvider('provideInlineAttachmentNames')]
+    public function testInlineAttachmentWithoutContentId(?string $name, string $expectedContentId)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedContentId): ResponseInterface {
+            $body = json_decode($options['body'], true);
+
+            $this->assertMatchesRegularExpression($expectedContentId, $body['attachments'][0]['contentId']);
+
+            return new JsonMockResponse(['id' => 'foobar'], ['http_code' => 202]);
+        });
+
+        $transport = new AzureApiTransport('KEY', 'my-acs-resource', false, '2023-03-31', $client);
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to(new Address('bob@symfony.com', 'Bob'))
+            ->from(new Address('fabpot@symfony.com', 'Fabien'))
+            ->html('<img src="cid:'.$name.'">')
+            ->embed('content', $name, 'image/png');
+
+        $transport->send($mail);
+    }
+
+    public static function provideInlineAttachmentNames(): iterable
+    {
+        yield 'word' => ['logo', '/^logo$/D'];
+        yield 'file name' => ['my-logo.min-2.png', '/^my-logo\.min-2\.png$/D'];
+        yield 'name with an at sign' => ['logo@2x-dark.min-2.png', '/^logo@2x-dark\.min-2\.png$/D'];
+        yield 'no name' => [null, '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with a space' => ['my logo.png', '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with a trailing line feed' => ["logo.png\n", '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with consecutive dots' => ['logo..png', '/^[0-9a-f]{32}@symfony$/D'];
+    }
+
     public function testTagAndMetadataHeaders()
     {
         $email = new Email();

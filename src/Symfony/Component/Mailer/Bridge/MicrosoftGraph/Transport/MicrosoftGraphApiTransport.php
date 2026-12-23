@@ -157,7 +157,7 @@ class MicrosoftGraphApiTransport extends AbstractApiTransport
             ];
 
             if ('inline' === $disposition) {
-                $attr['contentId'] = $attachment->getContentId();
+                $attr['contentId'] = !$attachment->hasContentId() && preg_match('/^[\w-]+([.@][\w-]+)*$/D', $filename) ? $filename : $attachment->getContentId();
                 $attr['isInline'] = true;
             }
 

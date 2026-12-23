@@ -17,6 +17,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageSkipEvent;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
@@ -80,9 +81,14 @@ class SendFailedMessageToFailureTransportListener implements EventSubscriberInte
 
         if ($envelope->last(SentToFailureTransportStamp::class)) {
             $envelope = $envelope->with(new SentToFailureTransportStamp($senderName));
-        } elseif (false !== $transportName = array_search($senderName, $this->failureTransportsByName, true)) {
-            // a message that was not sent to the failure transport after failing goes back to the failure transport it was received from,
-            // whose sender is keyed by the transports that fail to it
+            $failureTransportName = $this->failureSenders->has($senderName) ? null : $envelope->last(ReceivedStamp::class)?->getTransportName();
+        } else {
+            $failureTransportName = $senderName;
+        }
+
+        // a message that was not sent to the failure transport after failing, or whose original transport has no failure transport anymore,
+        // goes back to the failure transport it was received from, whose sender is keyed by the transports that fail to it
+        if (false !== $transportName = array_search($failureTransportName, $this->failureTransportsByName, true)) {
             $senderName = $transportName;
         }
 

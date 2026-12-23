@@ -748,7 +748,13 @@ trait KernelTrait
         }
         $registered[$class] = true;
 
-        foreach ((new \ReflectionClass($class))->getAttributes(RequiredBundle::class) as $attribute) {
+        $r = new \ReflectionClass($class);
+
+        if ($r->getConstructor()?->getNumberOfParameters()) {
+            trigger_deprecation('symfony/dependency-injection', '8.3', 'Registering bundles that have constructor parameters is deprecated, remove the parameters of "%s::__construct()" and use the configuration of the bundle or container parameters instead.', $class);
+        }
+
+        foreach ($r->getAttributes(RequiredBundle::class) as $attribute) {
             $required = $attribute->newInstance();
             if (isset($registered[$required->class])) {
                 continue;

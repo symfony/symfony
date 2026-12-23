@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\DependencyInjection\Tests;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Loader\LoaderInterface;
@@ -581,6 +583,18 @@ class AbstractKernelTest extends TestCase
         $this->assertSame(['TestAbstractBundle'], array_keys($kernel->getBundles()));
     }
 
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
+    public function testRegisteringABundleWithConstructorParametersIsDeprecated()
+    {
+        $kernel = new CustomBundlesKernel('test', true, $this->varDir, [new OptionalArgumentBundle('custom')]);
+
+        $this->expectUserDeprecationMessage(\sprintf('Since symfony/dependency-injection 8.3: Registering bundles that have constructor parameters is deprecated, remove the parameters of "%s::__construct()" and use the configuration of the bundle or container parameters instead.', OptionalArgumentBundle::class));
+        $kernel->boot();
+
+        $this->assertSame('custom', current($kernel->getBundles())->argument);
+    }
+
     public function testBundlesWithNothingToDoAtRuntimeAreInstantiatedOnDemand()
     {
         $this->writeBundlesFile([LazyBundle::class, BootingBundle::class]);
@@ -656,6 +670,8 @@ class AbstractKernelTest extends TestCase
         $this->assertArrayHasKey('path', $container->getParameter('kernel.bundles_metadata')['LazyBundle']);
     }
 
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
     #[TestWith([RequiredArgumentBundle::class])]
     #[TestWith([OptionalArgumentBundle::class])]
     public function testBundlesKeepTheirConstructorArgumentsOnWarmBoot(string $bundleClass)
@@ -670,6 +686,8 @@ class AbstractKernelTest extends TestCase
         $this->assertSame('custom', current($kernel->getBundles())->argument);
     }
 
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
     public function testBundleCacheIsRemovedWhenABundleGetsConstructorArguments()
     {
         $dir = $this->varDir.'/constructor_arguments';

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Tui\Tests\Render;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Exception\LogicException;
@@ -225,6 +226,33 @@ class ScreenWriterTest extends TestCase
         $this->assertStringContainsString(self::CLEAR_SCREEN, $output);
         $this->assertSame(['new A'], array_map('rtrim', $screen->getScrollback()));
         $this->assertSame(['B', 'C', 'D', 'input', 'footer'], array_map('rtrim', $screen->getLines()));
+    }
+
+    #[TestWith([39, false])]
+    #[TestWith([40, true])]
+    public function testRestartReplaysCommittedRowsWhenTheWidthChangedOrAFullRenderWasRequested(int $columns, bool $reset)
+    {
+        $output = '';
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getColumns')->willReturn(40, $columns);
+        $terminal->method('getRows')->willReturn(2);
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$output): void {
+            $output .= $data;
+        });
+        $writer = new ScreenWriter($terminal, committedRegions: true);
+        $lines = new ArrayLineBuffer(['first', 'second', 'third']);
+        $writer->writeFrame($lines, 3);
+
+        if ($reset) {
+            $writer->reset();
+        }
+        $writer->restart();
+        $output = '';
+        $writer->writeFrame($lines, 3);
+
+        $this->assertStringContainsString(self::CLEAR_SCREEN, $output);
+        $this->assertStringContainsString('first', $output);
     }
 
     public function testRepaintScreenRewritesTheRowsInPlaceWithoutReplaying()

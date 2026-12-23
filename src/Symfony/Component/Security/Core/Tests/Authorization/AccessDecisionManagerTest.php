@@ -205,6 +205,25 @@ class AccessDecisionManagerTest extends TestCase
         $this->assertTrue($manager->decide($token, ['foo'], 'bar'));
     }
 
+    public function testVoterSupportIsCachedAcrossDecisionsAfterAnEarlyReturn()
+    {
+        $first = $this->createMock(CacheableVoterInterface::class);
+        $first->expects($this->once())->method('supportsAttribute')->with('EDIT')->willReturn(true);
+        $first->expects($this->once())->method('supportsType')->with('null')->willReturn(true);
+        $first->expects($this->exactly(2))->method('vote')->willReturn(VoterInterface::ACCESS_GRANTED, VoterInterface::ACCESS_ABSTAIN);
+
+        $voters = $this->createMock(\IteratorAggregate::class);
+        $voters->expects($this->exactly(2))->method('getIterator')->willReturn(
+            new \ArrayIterator([$first, $this->getUnexpectedVoter()]),
+            new \ArrayIterator([$first, $this->getExpectedVoter(VoterInterface::ACCESS_DENIED)]),
+        );
+
+        $manager = new AccessDecisionManager($voters);
+        $token = new NullToken();
+        $this->assertTrue($manager->decide($token, ['EDIT']));
+        $this->assertFalse($manager->decide($token, ['EDIT']));
+    }
+
     public function testCacheableVotersNotCalled()
     {
         $token = new NullToken();

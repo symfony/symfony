@@ -683,6 +683,39 @@ class PhraseProviderTest extends TestCase
         $provider->read(['messages'], ['en_GB']);
     }
 
+    public function testReadDoesNotUseTheFallbackLocaleOfAnotherLocale()
+    {
+        $this->getLoader()->method('load')->willReturnCallback(static fn ($resource, $locale) => new MessageCatalogue($locale));
+
+        $fallbackLocales = [];
+        $downloadLocale = static function (string $method, string $url, array $options) use (&$fallbackLocales): ResponseInterface {
+            $fallbackLocales[] = $options['query']['fallback_locale_id'] ?? null;
+
+            return new MockResponse('<?xml version="1.0" encoding="UTF-8"?>');
+        };
+
+        $responses = [
+            'init locales' => $this->getInitLocaleResponseMock(),
+            'download en_GB' => $downloadLocale,
+            'download de' => $downloadLocale,
+            'download de again' => $downloadLocale,
+            'download en_GB again' => $downloadLocale,
+        ];
+
+        $provider = $this->createProvider(httpClient: (new MockHttpClient($responses))->withOptions([
+            'base_uri' => 'https://api.phrase.com/api/v2/projects/1/',
+            'headers' => [
+                'Authorization' => 'token API_TOKEN',
+                'User-Agent' => 'myProject',
+            ],
+        ]), endpoint: 'api.phrase.com/api/v2', isFallbackLocaleEnabled: true);
+
+        $provider->read(['messages'], ['en_GB', 'de']);
+        $provider->read(['messages'], ['de', 'en_GB']);
+
+        $this->assertSame(['de', null, null, 'de'], $fallbackLocales);
+    }
+
     #[DataProvider('createLocalesExceptionsProvider')]
     public function testCreateLocaleExceptions(int $statusCode, string $expectedExceptionMessage, string $expectedLoggerMessage)
     {

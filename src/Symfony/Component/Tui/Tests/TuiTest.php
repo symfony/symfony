@@ -160,6 +160,88 @@ class TuiTest extends TestCase
         $this->assertStringContainsString('Hello', $terminal->getOutput());
     }
 
+    public function testStyleSheetAddedAfterTheFirstFrameIsApplied()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add(new TextWidget('Top')->addStyleClass('title'));
+        $tui->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add(new TextWidget('Nested')->addStyleClass('title'));
+        $inner->add(new TextWidget('Secret')->addStyleClass('secret'));
+        $tui->addStyleSheet(new StyleSheet(['.secret' => new Style(hidden: true)]));
+
+        $tui->start();
+        $tui->processRender();
+        $this->assertStringNotContainsString("\x1b[1m", $terminal->getOutput());
+        $this->assertStringNotContainsString('Secret', $terminal->getOutput());
+        $terminal->clearOutput();
+
+        $tui->addStyleSheet(new StyleSheet([
+            '.title' => new Style()->withBold(),
+            '.secret' => new Style(hidden: false),
+        ]));
+        $tui->processRender();
+
+        $this->assertMatchesRegularExpression('/\x1b\[1mTop/', $terminal->getOutput());
+        $this->assertMatchesRegularExpression('/\x1b\[1mNested/', $terminal->getOutput());
+        $this->assertStringContainsString('Secret', $terminal->getOutput());
+    }
+
+    public function testStyleSheetAddedWhileAWidgetIsDetachedIsAppliedOnceAttachedAgain()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add(new TextWidget('Nested')->addStyleClass('title'));
+
+        $tui->start();
+        $tui->processRender();
+
+        $tui->remove($outer);
+        $tui->addStyleSheet(new StyleSheet(['.title' => new Style()->withBold()]));
+        $tui->processRender();
+        $terminal->clearOutput();
+
+        $tui->add($outer);
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertMatchesRegularExpression('/\x1b\[1mNested/', $terminal->getOutput());
+    }
+
+    public function testWidgetsAreNotRenderedAgainOnceAttachedAgainWithTheSameStyleSheet()
+    {
+        $widget = new class extends AbstractWidget {
+            public int $renders = 0;
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+
+                return ['Unchanged'];
+            }
+        };
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($outer = new ContainerWidget());
+        $outer->add($inner = new ContainerWidget());
+        $inner->add($widget);
+        $tui->addStyleSheet(new StyleSheet(['.title' => new Style()->withBold()]));
+
+        $tui->start();
+        $tui->processRender();
+        $renders = $widget->renders;
+
+        $tui->remove($outer);
+        $tui->add($outer);
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertSame($renders, $widget->renders);
+    }
+
     public function testTickInvalidationQueuesRenderWithoutExplicitRequest()
     {
         $terminal = new VirtualTerminal(40, 10);

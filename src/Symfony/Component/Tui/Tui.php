@@ -177,6 +177,8 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     public function addStyleSheet(StyleSheet $styleSheet): static
     {
         $this->renderer->addStyleSheet($styleSheet);
+        $this->widgetTree->refreshStyles();
+        $this->requestRender();
 
         return $this;
     }

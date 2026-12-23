@@ -14,6 +14,7 @@ namespace Symfony\Component\Routing\Tests\Matcher\Dumper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\FileLocator;
+use Symfony\Component\Routing\CompiledRoute;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\Loader\PhpFileLoader;
 use Symfony\Component\Routing\Matcher\CompiledUrlMatcher;
@@ -22,6 +23,8 @@ use Symfony\Component\Routing\Matcher\RedirectableUrlMatcherInterface;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\RouteCompiler;
+use Symfony\Component\Routing\RouteCompilerInterface;
 
 class CompiledUrlMatcherDumperTest extends TestCase
 {
@@ -496,6 +499,68 @@ class CompiledUrlMatcherDumperTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         $dumper->dump();
+    }
+
+    public function testGroupStaticRoutesWithDynamicPrefixBucketsAndCustomCompiler()
+    {
+        $collection = new RouteCollection();
+        $collection->add('dyn_seg', new Route('/api/v1/resource-1/{id}', [], ['id' => '\d+']));
+        $collection->add('static_sibling', new Route('/api/v1/resource-10'));
+        $collection->add('static_under_seg', new Route('/api/v1/resource-1/42'));
+        $collection->add('dyn_dash', new Route('/api/v1/item-{id}', [], ['id' => '\d+']));
+        $collection->add('static_dash', new Route('/api/v1/item-42'));
+        $collection->add('dyn_nosep', new Route('/api/v1/pre{id}', [], ['id' => '[a-z]+']));
+        $collection->add('static_nosep', new Route('/api/v1/prefix'));
+        $collection->add('dyn_opt_dot', new Route('/api/v1/doc.{_format}', ['_format' => 'html']));
+        $collection->add('static_opt_dot_base', new Route('/api/v1/doc'));
+        $collection->add('static_opt_dot_ext', new Route('/api/v1/doc.json'));
+        $collection->add('dyn_opt_slash', new Route('/api/v1/opt/{id}', ['id' => null]));
+        $collection->add('static_opt_slash', new Route('/api/v1/opt'));
+        $collection->add('static_opt_sibling', new Route('/api/v1/option'));
+        $collection->add('dyn_double_slash', new Route('/dbl//{id}', [], ['id' => '\d+']));
+        $collection->add('static_double_slash', new Route('/dbl//123'));
+        $collection->add('dyn_custom', new Route('/custom/pre/{x}', [], [], ['compiler_class' => PrefixWideningCompiler::class]));
+        $collection->add('static_custom_shadowed', new Route('/custom/prefix_hit'));
+
+        $compiled = (new CompiledUrlMatcherDumper($collection))->getCompiledRoutes();
+        $staticRoutes = $compiled[1];
+        $matcher = new CompiledUrlMatcher($compiled, new RequestContext());
+
+        $this->assertArrayHasKey('/api/v1/resource-10', $staticRoutes);
+        $this->assertArrayHasKey('/api/v1/option', $staticRoutes);
+        foreach (['/api/v1/resource-1/42', '/api/v1/item-42', '/api/v1/prefix', '/api/v1/doc', '/api/v1/doc.json', '/api/v1/opt', '/dbl//123', '/custom/prefix_hit'] as $shadowed) {
+            $this->assertArrayNotHasKey($shadowed, $staticRoutes);
+        }
+
+        $this->assertSame('static_sibling', $matcher->match('/api/v1/resource-10')['_route']);
+        $this->assertSame('dyn_seg', $matcher->match('/api/v1/resource-1/42')['_route']);
+        $this->assertSame('dyn_dash', $matcher->match('/api/v1/item-42')['_route']);
+        $this->assertSame('dyn_nosep', $matcher->match('/api/v1/prefix')['_route']);
+        $this->assertSame('dyn_opt_dot', $matcher->match('/api/v1/doc')['_route']);
+        $this->assertSame('dyn_opt_dot', $matcher->match('/api/v1/doc.json')['_route']);
+        $this->assertSame('dyn_opt_slash', $matcher->match('/api/v1/opt')['_route']);
+        $this->assertSame('static_opt_sibling', $matcher->match('/api/v1/option')['_route']);
+        $this->assertSame('dyn_double_slash', $matcher->match('/dbl//123')['_route']);
+        $this->assertSame('dyn_custom', $matcher->match('/custom/prefix_hit')['_route']);
+    }
+}
+
+class PrefixWideningCompiler implements RouteCompilerInterface
+{
+    public static function compile(Route $route): CompiledRoute
+    {
+        $compiled = RouteCompiler::compile($route);
+
+        return new CompiledRoute(
+            '/custom/pre',
+            '{^/custom/pre.*$}sD',
+            $compiled->getTokens(),
+            ['x'],
+            $compiled->getHostRegex(),
+            $compiled->getHostTokens(),
+            $compiled->getHostVariables(),
+            ['x']
+        );
     }
 }
 

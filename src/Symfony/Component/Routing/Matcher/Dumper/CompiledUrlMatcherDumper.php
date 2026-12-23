@@ -16,6 +16,7 @@ use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\RouteCompiler;
 
 /**
  * CompiledUrlMatcherDumper creates PHP arrays to be used with CompiledUrlMatcher.
@@ -63,27 +64,33 @@ class CompiledUrlMatcherDumper extends MatcherDumper
     {
         // Group hosts by same-suffix, re-order when possible
         $matchHost = false;
-        $routes = new StaticPrefixCollection();
-        foreach ($this->getRoutes()->all() as $name => $route) {
-            if ($host = $route->getHost()) {
+        foreach ($this->getRoutes()->all() as $route) {
+            if ('' !== $route->getHost()) {
                 $matchHost = true;
-                $host = '/'.strtr(strrev($host), '}.{', '(/)');
-                // routes are grouped and reordered only on variables that take a whole label and can't match a dot,
-                // as the label of a variable that is next to other characters may also be matched by a variable alone
-                $host = preg_replace_callback('#(?<=(.))\(([\w\x80-\xFF]++)!?\)(?=(.?))#', static function ($m) use ($route) {
-                    if ('/' !== $m[1] || '' !== $m[3] && '/' !== $m[3]) {
-                        return '(.*)';
-                    }
-                    $requirement = $route->getRequirement(strrev($m[2]));
-
-                    return null === $requirement || preg_match('#^(?:[\w|?*+{},:)-]|\((?!\?)|\(\?[:|]|\\\\[dw]|\[(?:\w|\\\\[dw]|(?<=\w)-(?=\w)|(?<=\[)-|-(?=\]))++\])++$#', $requirement) ? $m[0] : '(.*)';
-                }, $host);
+                break;
             }
-
-            $routes->addRoute($host ?: '/(.*)', [$name, $route]);
         }
 
         if ($matchHost) {
+            $routes = new StaticPrefixCollection();
+            foreach ($this->getRoutes()->all() as $name => $route) {
+                if ($host = $route->getHost()) {
+                    $host = '/'.strtr(strrev($host), '}.{', '(/)');
+                    // routes are grouped and reordered only on variables that take a whole label and can't match a dot,
+                    // as the label of a variable that is next to other characters may also be matched by a variable alone
+                    $host = preg_replace_callback('#(?<=(.))\(([\w\x80-\xFF]++)!?\)(?=(.?))#', static function ($m) use ($route) {
+                        if ('/' !== $m[1] || '' !== $m[3] && '/' !== $m[3]) {
+                            return '(.*)';
+                        }
+                        $requirement = $route->getRequirement(strrev($m[2]));
+
+                        return null === $requirement || preg_match('#^(?:[\w|?*+{},:)-]|\((?!\?)|\(\?[:|]|\\\\[dw]|\[(?:\w|\\\\[dw]|(?<=\w)-(?=\w)|(?<=\[)-|-(?=\]))++\])++$#', $requirement) ? $m[0] : '(.*)';
+                    }, $host);
+                }
+
+                $routes->addRoute($host ?: '/(.*)', [$name, $route]);
+            }
+
             $compiledRoutes = [true];
             $routes = $routes->populateCollection(new RouteCollection());
         } else {
@@ -174,7 +181,7 @@ class CompiledUrlMatcherDumper extends MatcherDumper
      */
     private function groupStaticRoutes(RouteCollection $collection): array
     {
-        $staticRoutes = $dynamicRegex = [];
+        $staticRoutes = $dynamicByPrefix = [];
         $dynamicRoutes = new RouteCollection();
 
         foreach ($collection->all() as $name => $route) {
@@ -182,7 +189,8 @@ class CompiledUrlMatcherDumper extends MatcherDumper
             $staticPrefix = rtrim($compiledRoute->getStaticPrefix(), '/');
             $hostRegex = $compiledRoute->getHostRegex();
             $regex = $compiledRoute->getRegex();
-            if ($hasTrailingSlash = '/' !== $route->getPath()) {
+            $path = $route->getPath();
+            if ($hasTrailingSlash = '/' !== $path) {
                 $pos = strrpos($regex, '$');
                 $hasTrailingSlash = '/' === $regex[$pos - 1];
                 $regex = substr_replace($regex, '/?$', $pos - $hasTrailingSlash, 1 + $hasTrailingSlash);
@@ -190,26 +198,61 @@ class CompiledUrlMatcherDumper extends MatcherDumper
 
             if (!$compiledRoute->getPathVariables()) {
                 $host = !$compiledRoute->getHostVariables() ? $route->getHost() : '';
-                $url = $route->getPath();
+                $url = $path;
                 if ($hasTrailingSlash) {
                     $url = substr($url, 0, -1);
                 }
-                foreach ($dynamicRegex as [$hostRx, $rx, $prefix]) {
-                    if (('' === $prefix || str_starts_with($url, $prefix)) && (preg_match($rx, $url) || preg_match($rx, $url.'/')) && (!$host || !$hostRx || preg_match($hostRx, $host))) {
-                        $dynamicRegex[] = [$hostRegex, $regex, $staticPrefix];
-                        $dynamicRoutes->add($name, $route);
-                        continue 2;
+                if ($dynamicByPrefix) {
+                    $offset = 1;
+                    $prefixKey = '';
+                    while (true) {
+                        if (isset($dynamicByPrefix[$prefixKey])) {
+                            foreach ($dynamicByPrefix[$prefixKey] as [$hostRx, $rx, $prefix]) {
+                                if (('' === $prefix || str_starts_with($url, $prefix)) && (preg_match($rx, $url) || preg_match($rx, $url.'/')) && (!$host || !$hostRx || preg_match($hostRx, $host))) {
+                                    $dynamicByPrefix[self::getDynamicPrefixBucket($route, $path, $staticPrefix)][] = [$hostRegex, $regex, $staticPrefix];
+                                    $dynamicRoutes->add($name, $route);
+                                    continue 3;
+                                }
+                            }
+                        }
+                        if ($prefixKey === $url) {
+                            break;
+                        }
+                        if (false !== $pos = strpos($url, '/', $offset)) {
+                            $prefixKey = substr($url, 0, $pos);
+                            $offset = $pos + 1;
+                        } else {
+                            $prefixKey = $url;
+                        }
                     }
                 }
 
                 $staticRoutes[$url][$name] = [$route, $hasTrailingSlash];
             } else {
-                $dynamicRegex[] = [$hostRegex, $regex, $staticPrefix];
+                $dynamicByPrefix[self::getDynamicPrefixBucket($route, $path, $staticPrefix)][] = [$hostRegex, $regex, $staticPrefix];
                 $dynamicRoutes->add($name, $route);
             }
         }
 
         return [$staticRoutes, $dynamicRoutes];
+    }
+
+    private static function getDynamicPrefixBucket(Route $route, string $path, string $staticPrefix): string
+    {
+        if ('' === $staticPrefix) {
+            return '';
+        }
+
+        if (RouteCompiler::class === $route->getOption('compiler_class')) {
+            $nextChar = $path[\strlen($staticPrefix)] ?? '';
+            if ('' === $nextChar || '/' === $nextChar) {
+                return $staticPrefix;
+            }
+        }
+
+        $slashPos = strrpos($staticPrefix, '/');
+
+        return false !== $slashPos && 0 < $slashPos ? substr($staticPrefix, 0, $slashPos) : '';
     }
 
     /**

@@ -57,7 +57,7 @@ class ConfigDumpReferenceCommand extends AbstractConfigCommand
 
                 The <info>--format</info> option specifies the format of the command output:
 
-                  <info>php %command.full_name% FrameworkBundle --format=json</info>
+                  <info>php %command.full_name% FrameworkBundle --format=xml</info>
 
                 For dumping a specific option, add its path as second argument (only available for the yaml format):
 

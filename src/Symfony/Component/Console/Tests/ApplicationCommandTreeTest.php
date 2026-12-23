@@ -449,6 +449,22 @@ class ApplicationCommandTreeTest extends TestCase
         $this->assertSame(['b'], $this->complete(['bin/console', 'tree', 'a', ''], 3));
     }
 
+    public function testHiddenSubCommandsAreNotSuggested()
+    {
+        $application = $this->createTreeApplication();
+        $application->addCommand((new Command('docker:composer'))->setHidden(true)->setCode(static fn () => 0));
+        $application->addCommand((new Command('docker:internal:compile'))->setHidden(true)->setCode(static fn () => 0));
+
+        $this->assertSame(['compose'], $this->complete(['bin/console', 'docker', ''], 2, $application));
+
+        try {
+            $application->run(new ArgvInput(['cli.php', 'docker', 'composr']), new NullOutput());
+            $this->fail('A CommandNotFoundException should have been thrown.');
+        } catch (CommandNotFoundException $e) {
+            $this->assertSame(['docker:compose'], $e->getAlternatives());
+        }
+    }
+
     public function testCompletionOffersTheNodeArgumentValuesNextToTheSegments()
     {
         $this->assertSame(['rollback', 'prod', 'staging'], $this->complete(['bin/console', 'deploy', ''], 2));

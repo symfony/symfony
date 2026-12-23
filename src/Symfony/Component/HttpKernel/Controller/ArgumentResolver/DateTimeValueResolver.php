@@ -64,7 +64,7 @@ final class DateTimeValueResolver implements ValueResolverInterface
         if (null !== $format) {
             try {
                 $date = $class::createFromFormat($format, $value, $this->clock?->now()->getTimeZone());
-            } catch (\ValueError) {
+            } catch (\Exception|\ValueError) {
                 $date = false;
             }
 

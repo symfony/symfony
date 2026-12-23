@@ -211,12 +211,6 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
                     return new ValueGuess(null, Guess::MEDIUM_CONFIDENCE);
                 }
                 break;
-
-            case Range::class:
-                if (is_numeric($constraint->max)) {
-                    return new ValueGuess(\strlen((string) $constraint->max), Guess::LOW_CONFIDENCE);
-                }
-                break;
         }
 
         return null;
@@ -239,12 +233,6 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
 
                 if (null !== $htmlPattern) {
                     return new ValueGuess($htmlPattern, Guess::HIGH_CONFIDENCE);
-                }
-                break;
-
-            case Range::class:
-                if (is_numeric($constraint->min)) {
-                    return new ValueGuess(\sprintf('.{%s,}', \strlen((string) $constraint->min)), Guess::LOW_CONFIDENCE);
                 }
                 break;
 

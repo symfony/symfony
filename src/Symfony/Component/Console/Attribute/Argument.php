@@ -126,6 +126,10 @@ class Argument
             return self::resolveBackedEnum($this->typeName, $value) ?? throw InvalidArgumentException::fromEnumValue($this->name, $value, $this->suggestedValues);
         }
 
+        if ('bool' === $this->typeName && \is_string($value)) {
+            return filter_var($value, \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE) ?? throw InvalidArgumentException::fromInvalidType($this->name, $value, 'bool');
+        }
+
         if (\is_string($value) && (('int' === $this->typeName && null === self::toInt($value)) || ('float' === $this->typeName && !is_numeric($value)))) {
             throw InvalidArgumentException::fromInvalidType($this->name, $value, $this->typeName);
         }

@@ -23,6 +23,9 @@ use Symfony\Component\Mailer\Transport\Smtp\Stream\ProcessStream;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
+use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
 class SendmailTransportTest extends TestCase
 {
@@ -168,6 +171,19 @@ class SendmailTransportTest extends TestCase
 
         $sendmailTransport->send($mail, $envelope);
         $this->assertFalse($stream->isClosed());
+    }
+
+    public function testRateLimiterAppliesToTheInteractiveTransport()
+    {
+        [$mail, $envelope] = $this->defaultMailAndEnvelope();
+
+        $sendmailTransport = new SendmailTransport(self::FAKE_INTERACTIVE_SENDMAIL);
+        new \ReflectionProperty(SendmailTransport::class, 'transport')->setValue($sendmailTransport, new SmtpTransport(new DummyStream()));
+        $sendmailTransport->setRateLimiterFactory(new RateLimiterFactory(['id' => 'sendmail', 'policy' => 'fixed_window', 'limit' => 1, 'interval' => '1 hour'], new InMemoryStorage()));
+        $sendmailTransport->send($mail, $envelope);
+
+        $this->expectException(RateLimitExceededException::class);
+        $sendmailTransport->send($mail, $envelope);
     }
 
     private function skipOnWindows()

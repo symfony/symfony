@@ -146,7 +146,10 @@ class StepFlowBuilder implements StepFlowBuilderConfigInterface
 
     public function getSteps(): array
     {
-        return $this->children;
+        $steps = $this->children;
+        uasort($steps, static fn (StepFlowConfigInterface $a, StepFlowConfigInterface $b) => $b->getPriority() <=> $a->getPriority());
+
+        return $steps;
     }
 
     public function hasStep(string $name): bool

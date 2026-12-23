@@ -12,6 +12,7 @@
 namespace Symfony\Component\String\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\String\AbstractString;
 use Symfony\Component\String\ByteString;
@@ -1037,6 +1038,63 @@ abstract class AbstractAsciiTestCase extends TestCase
                 }
             }],
         ];
+    }
+
+    public function testReplaceMatchesForwardsErrorsOfTheCallbackToThePreviousHandler()
+    {
+        $errors = [];
+        set_error_handler(static function ($type, $message, $file) use (&$errors) { $errors[] = [$type, $message, $file]; });
+        try {
+            $result = static::createFromString('foo bar')->replaceMatches('/a/', static function ($matches) {
+                @trigger_error('Deprecated in callback', \E_USER_DEPRECATED);
+                hex2bin('0');
+
+                return strtoupper($matches[0]);
+            });
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertEquals(static::createFromString('foo bAr'), $result);
+        $this->assertSame([
+            [\E_USER_DEPRECATED, 'Deprecated in callback', __FILE__],
+            [\E_WARNING, 'hex2bin(): Hexadecimal input string must have an even length', __FILE__],
+        ], $errors);
+    }
+
+    public function testReplaceMatchesLeavesErrorsOfTheCallbackToPhpWithoutPreviousHandler()
+    {
+        set_error_handler(null);
+        try {
+            $result = static::createFromString('foo bar')->replaceMatches('/bar/', static fn () => @hex2bin('0') ?: error_get_last()['message']);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertEquals(static::createFromString('foo hex2bin(): Hexadecimal input string must have an even length'), $result);
+    }
+
+    #[RequiresPhp('>=8.4.0')]
+    public function testReplaceMatchesWithDeprecatedCallback()
+    {
+        $errors = [];
+        set_error_handler(static function ($type) use (&$errors) { $errors[] = $type; });
+        try {
+            $result = static::createFromString('foo bar')->replaceMatches('/bar/', #[\Deprecated] static fn () => 'baz');
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertEquals(static::createFromString('foo baz'), $result);
+        $this->assertSame([\E_USER_DEPRECATED], $errors);
+    }
+
+    public function testReplaceMatchesWithInvalidPattern()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('preg_replace_callback(): No ending delimiter \'/\' found');
+
+        static::createFromString('foo bar')->replaceMatches('/a', static fn () => 'b');
     }
 
     #[DataProvider('provideReplaceIgnoreCase')]

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T13:24:50Z
+
+I pushed a small change. A detached widget now keeps its render cache when the stylesheet didn't change. Dropping the cache on every detach made tab switches slow on 8.2. With a markdown document of 2100 lines, a switch took 122 ms instead of 1 ms.

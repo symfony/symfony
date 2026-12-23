@@ -77,11 +77,21 @@ final class SendgridRequestParser extends AbstractRequestParser
             throw new RejectWebhookException(406, 'Payload is malformed.');
         }
 
-        try {
-            return array_map($this->converter->convert(...), $content);
-        } catch (ParseException $e) {
-            throw new RejectWebhookException(406, $e->getMessage(), $e);
+        $events = [];
+        $exception = null;
+        foreach ($content as $payload) {
+            try {
+                $events[] = $this->converter->convert($payload);
+            } catch (ParseException $e) {
+                $exception ??= $e;
+            }
         }
+
+        if (!$events) {
+            throw new RejectWebhookException(406, $exception->getMessage(), $exception);
+        }
+
+        return $events;
     }
 
     /**

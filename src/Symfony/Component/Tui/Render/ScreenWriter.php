@@ -51,6 +51,7 @@ final class ScreenWriter
     private bool $showHardwareCursor = true;
     private int $scrollOffset = 0;
     private readonly bool $committedRegions;
+    private int $previousHeight = 0;
     private int $splitContentLineCount = 0;
     private int $committedLineCount = 0;
     private int $liveRowOffset = 0;
@@ -171,7 +172,7 @@ final class ScreenWriter
      */
     public function reset(): void
     {
-        $this->resetLineCount = max($this->resetLineCount, \count($this->previousLines ?? []));
+        $this->resetLineCount = max($this->resetLineCount, $this->getState()['line_count']);
         $this->previousLines = null;
         $this->previousCursorPos = null;
         $this->previousWidth = -1; // -1 triggers widthChanged
@@ -182,16 +183,23 @@ final class ScreenWriter
      * Forget what was drawn, so that the next write draws everything from the cursor on, without clearing the screen.
      *
      * Others may have written to the terminal since: what they left on the screen and in the scrollback is kept,
-     * unless a full repaint was already due.
+     * unless a full repaint was already due. With committed regions, only a restart at the same size keeps
+     * that output: a size change replays the frame, clearing the screen and scrollback.
      */
     public function restart(): void
     {
         if (-1 !== $this->previousWidth) {
+            // The scrollback offset still applies unless the size changed while stopped.
+            $width = $this->previousWidth;
             $this->reset();
-            $this->previousWidth = 0; // As on first render, so that no width change is seen
+            $this->previousWidth = $this->committedRegions ? $width : 0;
         }
 
         $this->resetLineCount = 0;
+        if ($this->committedRegions) {
+            $this->hardwareCursorRow = 0;
+            $this->screenStale = false;
+        }
     }
 
     /**
@@ -305,7 +313,9 @@ final class ScreenWriter
 
         // A shortened prefix invalidates the old scrollback offset: replay it
         // so newly committed lines are not hidden behind that obsolete offset.
-        if ($committed < $this->scrollbackLineCount || (0 !== $this->previousWidth && $this->previousWidth !== $columns)) {
+        // A change in height can shift committed rows too, when a widget above them fills the available space.
+        $sizeChanged = 0 !== $this->previousWidth && ($this->previousWidth !== $columns || $this->previousHeight !== $rows);
+        if ($committed < $this->scrollbackLineCount || $sizeChanged) {
             $buffer .= "\x1b[2J\x1b[3J\x1b[H";
             $this->hardwareCursorRow = 0;
             $this->maxLinesRendered = 0;
@@ -366,6 +376,7 @@ final class ScreenWriter
             $buffer .= $this->moveToRow(0)."\r";
         }
         $this->terminal->write($buffer);
+        $this->resetLineCount = 0;
         $this->previousLines = new ArrayLineBuffer($frame);
         $cursor = $this->findCursorPosition(new ArrayLineBuffer($live));
         if (null !== $cursor) {
@@ -374,6 +385,7 @@ final class ScreenWriter
         $this->positionHardwareCursor($cursor, $height);
         $this->terminal->write("\x1b[?2026l");
         $this->previousWidth = $columns;
+        $this->previousHeight = $rows;
     }
 
     private function moveToRow(int $row): string

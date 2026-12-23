@@ -13,6 +13,7 @@ namespace Symfony\Component\Tui\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresFunction;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
@@ -1059,6 +1060,72 @@ class TuiTest extends TestCase
         $this->assertSame("\x1b[0 q\x1b[?25h", $terminal->getOutput());
     }
 
+    public function testRestartDrawsOnlyTheRowsThatWereOnScreenBelowTheInterveningOutput()
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        $tui->add((new TextWidget("A\nB\nC\nD\nE"))->finalize());
+        $tui->add(new TextWidget('footer'));
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+        $screen->write("output\r\n");
+
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertSame(['A', 'B', 'C', 'D', 'E', 'footer', 'output'], $screen->getScrollback());
+        $this->assertSame(['C', 'D', 'E', 'footer'], array_map('rtrim', $screen->getLines()));
+    }
+
+    #[TestWith([4, 8])]
+    #[TestWith([8, 4])]
+    public function testRestartReplaysCommittedRowsWhenTheHeightChanged(int $rows, int $newRows)
+    {
+        $screen = new ScreenBuffer(40, $rows);
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $terminal->method('getColumns')->willReturn(40);
+        $terminal->method('getRows')->willReturnCallback(static function () use (&$rows): int { return $rows; });
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$screen): void {
+            $screen->write($data);
+        });
+        $tui = new Tui(terminal: $terminal, committedRegions: true);
+        $tui->add((new ContainerWidget())->expandVertically(true)->add(new TextWidget('X')));
+        $tui->add((new TextWidget("A\nB\nC\nD\nE"))->finalize());
+        $tui->add(new TextWidget('footer'));
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+
+        $rows = $newRows;
+        $screen = new ScreenBuffer(40, $rows);
+        $screen->write("output\r\n");
+        $tui->start();
+        $tui->processRender();
+
+        // The expanded container gains a blank row at height 8, shifting every committed row below it.
+        $frame = 8 === $rows ? ['X', '', 'A', 'B', 'C', 'D', 'E', 'footer'] : ['X', 'A', 'B', 'C', 'D', 'E', 'footer'];
+        $this->assertSame($frame, array_map('rtrim', [...$screen->getScrollback(), ...$screen->getLines()]));
+    }
+
+    public function testStopWithAFullRepaintPendingIgnoresRowsRetainedToEraseThePopup()
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        $tui->add((new TextWidget('final'))->finalize());
+        $tui->add($popup = (new TextWidget("one\ntwo"))->transient());
+        $tui->start();
+        $tui->processRender();
+        $tui->remove($popup);
+        $tui->requestRender();
+        $tui->processRender();
+        $tui->requestRender(true);
+        $tui->stop();
+        $screen->write('PROMPT');
+
+        $this->assertSame(['final', 'PROMPT', '', ''], array_map('rtrim', $screen->getLines()));
+    }
+
     public function testSameSizeResizeRepaintsTheScreenWithoutReplayingCommittedRows()
     {
         [$tui, $screen, $resize] = $this->createResizingTui(4);
@@ -1271,10 +1338,16 @@ class TuiTest extends TestCase
         yield 'between ticks' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void { $stop(); }];
     }
 
-    public function testNothingIsDrawnWhenAWidgetStopsTheTuiWhileRendering()
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testNothingIsDrawnWhenAWidgetStopsTheTuiWhileRendering(bool $committedRegions)
     {
-        $terminal = new VirtualTerminal(40, 10);
-        $tui = new Tui(null, $terminal);
+        if ($committedRegions) {
+            [$tui, $screen] = $this->createScreenTui(10);
+        } else {
+            $terminal = new VirtualTerminal(40, 10);
+            $tui = new Tui(null, $terminal);
+        }
         $tui->add(new class extends AbstractWidget {
             public function beforeRender(): void
             {
@@ -1290,6 +1363,11 @@ class TuiTest extends TestCase
         $tui->processRender();
 
         $this->assertFalse($tui->isRunning());
+        if ($committedRegions) {
+            $this->assertSame('', trim($screen->getScreen()));
+
+            return;
+        }
         $this->assertStringNotContainsString('drawn', $terminal->getOutput());
         $this->assertStringEndsWith("\x1b[?25h", $terminal->getOutput(), 'The cursor is left visible.');
     }

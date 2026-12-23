@@ -13,6 +13,7 @@ namespace Symfony\Component\Cache\Tests\Command;
 
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Command\CachePoolPruneCommand;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Console\Application;
@@ -75,6 +76,17 @@ class CachePruneCommandTest extends TestCase
         $display = $tester->getDisplay();
         $this->assertStringContainsString('[ERROR] Cache pool "failed_pool" could not be pruned.', $display);
         $this->assertStringContainsString('Pruning cache pool: success_pool', $display);
+    }
+
+    public function testCommandSkipsPoolsThatCannotBePruned()
+    {
+        $tester = $this->getCommandTester(new RewindableGenerator(static function () {
+            yield 'array_pool' => new ArrayAdapter();
+        }, 1));
+        $tester->execute([]);
+
+        $this->assertSame(0, $tester->getStatusCode());
+        $this->assertStringNotContainsString('array_pool', $tester->getDisplay());
     }
 
     private function getRewindableGenerator(): RewindableGenerator

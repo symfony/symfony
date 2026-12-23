@@ -635,7 +635,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             // This is special to xml format only
             // When the keys cannot be int, an array with other keys is the collection itself, not its only element
             if ('xml' === $format && null !== $collectionValueType && (!\is_array($data) || (!\is_int(key($data)) && (!$collectionKeyTypes || \in_array(LegacyType::BUILTIN_TYPE_INT, $collectionKeyTypes, true))))) {
-                $data = [$data];
+                $data = '' === $data ? [] : [$data];
             }
 
             // This try-catch should cover all NotNormalizableValueException (and all return branches after the first
@@ -998,7 +998,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 // BC layer for type-info < 7.2
                 $isMixedType = method_exists(Type::class, 'isA') ? $collectionValueType->isA(TypeIdentifier::MIXED) : $collectionValueType->isIdentifiedBy(TypeIdentifier::MIXED);
                 if (!$isMixedType) {
-                    $data = [$data];
+                    $data = '' === $data ? [] : [$data];
                 }
             }
 

@@ -168,6 +168,7 @@ class OidcTokenHandlerFactory implements TokenHandlerFactoryInterface
                                 ->scalarPrototype()->end()
                             ->end()
                             ->arrayNode('cache')
+                                ->isRequired()
                                 ->children()
                                     ->scalarNode('id')
                                         ->info('Cache service id to use to cache the OIDC discovery configuration.')

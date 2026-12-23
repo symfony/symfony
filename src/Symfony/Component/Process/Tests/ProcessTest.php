@@ -1564,8 +1564,10 @@ class ProcessTest extends TestCase
 
         $process = $this->getProcessForCode('echo fread(STDIN, 4); fread(STDIN, 1);');
         $process->setInput($input);
-        $process->setTimeout(0.5);
         $process->start();
+        $process->waitUntil(static fn () => true);
+        // Don't count the time that the child took to start
+        $process->setTimeout(microtime(true) - $process->getStartTime() + 0.5);
 
         try {
             $process->wait();

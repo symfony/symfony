@@ -57,12 +57,20 @@ class ClassDiscriminatorMapping
             }
         }
 
-        if (null === $mappedType || !\is_object($object) || !property_exists($object, $this->typeProperty)) {
+        if (null === $mappedType || !\is_object($object)) {
             return $mappedType;
         }
 
+        // the private properties of the parent classes are not visible from the class of the object
+        $class = $object;
+        while (!property_exists($class, $this->typeProperty)) {
+            if (!$class = get_parent_class($class)) {
+                return $mappedType;
+            }
+        }
+
         try {
-            $value = (new \ReflectionProperty($object, $this->typeProperty))->getValue($object);
+            $value = (new \ReflectionProperty($class, $this->typeProperty))->getValue($object);
         } catch (\Error) {
             return $mappedType;
         }

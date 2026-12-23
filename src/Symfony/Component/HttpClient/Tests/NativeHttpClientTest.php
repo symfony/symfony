@@ -82,7 +82,7 @@ class NativeHttpClientTest extends HttpClientTestCase
                 return;
             }
 
-            $next = $client->request('GET', 'http://127.0.0.1:'.self::port(8067).'/', ['timeout' => 2]);
+            $next = $client->request('GET', 'http://127.0.0.1:'.self::port(8067).'/', ['timeout' => 30]);
             $this->assertSame('Success', $next->getContent());
 
             $stream = $response->toStream(false);

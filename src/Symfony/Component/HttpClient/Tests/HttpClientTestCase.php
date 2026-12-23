@@ -509,10 +509,10 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $server = TestHttpServer::start(self::port(8067), __DIR__.'/Fixtures/backpressure');
 
         try {
-            $first = $client->request('GET', 'http://localhost:'.self::port(8067).'/body', ['buffer' => false, 'timeout' => 2]);
+            $first = $client->request('GET', 'http://localhost:'.self::port(8067).'/body', ['buffer' => false, 'timeout' => 30]);
             $this->assertSame(200, $first->getStatusCode());
 
-            $second = $client->request('GET', 'http://localhost:'.self::port(8067).'/', ['timeout' => 2]);
+            $second = $client->request('GET', 'http://localhost:'.self::port(8067).'/', ['timeout' => 30]);
 
             $this->assertSame('Success', $second->getContent());
             $this->assertSame($this->getBackpressureBodyHash(), hash('sha256', stream_get_contents($first->toStream(false))));

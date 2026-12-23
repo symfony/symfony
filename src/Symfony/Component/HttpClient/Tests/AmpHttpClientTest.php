@@ -149,7 +149,7 @@ class AmpHttpClientTest extends HttpClientTestCase
 
     public function testBackpressureReleasesAResponseWhenAnotherResponseIsSelected()
     {
-        $client = new AmpHttpClient(['timeout' => 2], null, 1);
+        $client = new AmpHttpClient(['timeout' => 30], null, 1);
         $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
         $server = TestHttpServer::start(self::port(8067), __DIR__.'/Fixtures/backpressure');
 

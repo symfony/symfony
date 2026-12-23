@@ -153,7 +153,7 @@ final class MailerSendApiTransport extends AbstractApiTransport
 
             if ('inline' === $headers->getHeaderBody('Content-Disposition')) {
                 $att['disposition'] = 'inline';
-                $att['id'] = $attachment->getContentId();
+                $att['id'] = !$attachment->hasContentId() && preg_match('/^[\w-]+([.@][\w-]+)*$/D', $filename) ? $filename : $attachment->getContentId();
             }
 
             $attachments[] = $att;

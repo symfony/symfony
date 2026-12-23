@@ -41,7 +41,7 @@ final class RedlinkTransport extends AbstractTransport
 
     public function supports(MessageInterface $message): bool
     {
-        return $message instanceof SmsMessage;
+        return $message instanceof SmsMessage && (null === $message->getOptions() || $message->getOptions() instanceof RedlinkOptions);
     }
 
     public function __toString(): string

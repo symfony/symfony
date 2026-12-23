@@ -91,6 +91,7 @@ return static function (ContainerConfigurator $container) {
         ->set('form.type_guesser.validator', ValidatorTypeGuesser::class)
             ->args([service('validator.mapping.class_metadata_factory')])
             ->tag('form.type_guesser')
+            ->tag('container.remove_if_missing', ['service' => 'validator'])
 
         ->set('form.type_guesser.enum_type', EnumFormTypeGuesser::class)
             ->tag('form.type_guesser')
@@ -186,6 +187,7 @@ return static function (ContainerConfigurator $container) {
                 service('translator')->ignoreOnInvalid(),
             ])
             ->tag('form.type_extension')
+            ->tag('container.remove_if_missing', ['service' => 'validator'])
 
         ->set('form.type_extension.bounds.validator', BoundsTypeValidatorExtension::class)
             ->tag('form.type_extension')

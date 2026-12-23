@@ -11,11 +11,16 @@
 
 namespace Symfony\Component\Cache\Tests\DependencyInjection;
 
+use Opis\JsonSchema\Validator as JsonSchemaValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Config\Definition\Configuration;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 
 class ConfigurationTest extends TestCase
 {
@@ -91,6 +96,33 @@ class ConfigurationTest extends TestCase
         $config = $this->process(['pools' => ['cache.pool' => ['adapters' => ['app.my-provider' => 'cache.adapter.redis']]]]);
 
         $this->assertSame(['app.my-provider' => 'cache.adapter.redis'], $config['pools']['cache.pool']['adapters']);
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[DataProvider('provideConfigsForTheJsonSchema')]
+    public function testTheJsonSchemaAcceptsTheDocumentedShapes(array $config, bool $valid)
+    {
+        $tree = $this->configuration()->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate($config, $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame($valid, [] === $errors, json_encode($errors));
+    }
+
+    public static function provideConfigsForTheJsonSchema(): iterable
+    {
+        $adapters = static fn (array $adapters) => ['pools' => ['foo' => ['adapters' => $adapters]]];
+
+        yield 'names' => [$adapters(['cache.adapter.array', 'cache.adapter.apcu']), true];
+        yield 'name and provider' => [$adapters(['cache.adapter.array', ['name' => 'cache.adapter.redis', 'provider' => 'redis://localhost']]), true];
+        yield 'unknown option of the pool' => [['pools' => ['foo' => ['adaptors' => []]]], false];
     }
 
     private function process(mixed $config): array

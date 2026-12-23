@@ -149,7 +149,11 @@ class CacheBundle extends AbstractBundle
                                         return $adapters;
                                     })
                                 ->end()
-                                ->prototype('scalar')->resolvesAtCompileTime()->end()
+                                ->prototype('scalar')
+                                    ->resolvesAtCompileTime()
+                                    // the closure above accepts arrays with the "name" and the "provider" of an adapter
+                                    ->attribute('_json_schema_accepted_types', ['array'])
+                                ->end()
                             ->end()
                             ->scalarNode('tags')->resolvesAtCompileTime()->defaultNull()->end()
                             ->booleanNode('public')->resolvesAtCompileTime()->defaultFalse()->end()

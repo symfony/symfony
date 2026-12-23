@@ -452,6 +452,83 @@ class InvokableCommandTest extends TestCase
         self::assertStringContainsString(\sprintf('The value "%s" is not valid for the "count" argument. Expected a value of type "int".', $maxFloat), $display);
     }
 
+    #[DataProvider('provideValidBoolValues')]
+    public function testBoolArgumentAcceptsBooleanStrings(string|bool $value, bool $expected)
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (
+            #[Argument] bool $enabled,
+            #[Argument] ?bool $nullable = null,
+        ) use (&$received): int {
+            $received = [$enabled, $nullable];
+
+            return Command::SUCCESS;
+        });
+
+        $command->run(new ArrayInput(['enabled' => $value, 'nullable' => $value]), new NullOutput());
+
+        self::assertSame([$expected, $expected], $received);
+
+        $command->run(new ArrayInput(['enabled' => $value]), new NullOutput());
+
+        self::assertSame([$expected, null], $received);
+    }
+
+    public static function provideValidBoolValues(): iterable
+    {
+        yield 'true' => ['true', true];
+        yield 'one' => ['1', true];
+        yield 'yes' => ['yes', true];
+        yield 'on' => ['on', true];
+        yield 'uppercase true' => ['TRUE', true];
+        yield 'false' => ['false', false];
+        yield 'zero' => ['0', false];
+        yield 'no' => ['no', false];
+        yield 'off' => ['off', false];
+        yield 'uppercase false' => ['FALSE', false];
+        yield 'empty' => ['', false];
+        yield 'boolean true' => [true, true];
+        yield 'boolean false' => [false, false];
+    }
+
+    #[DataProvider('provideInvalidBoolValues')]
+    public function testBoolArgumentRejectsInvalidValue(string $value)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[Argument] bool $enabled): int => Command::SUCCESS);
+
+        self::expectException(InvalidArgumentException::class);
+        self::expectExceptionMessage(\sprintf('The value "%s" is not valid for the "enabled" argument. Expected a value of type "bool".', $value));
+
+        $command->run(new ArrayInput(['enabled' => $value]), new NullOutput());
+    }
+
+    public static function provideInvalidBoolValues(): iterable
+    {
+        yield 'word' => ['banana'];
+        yield 'number' => ['2'];
+        yield 'null' => ['null'];
+    }
+
+    public function testBoolArgumentOnMapInput()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] BoolInputDto $input) use (&$received): int {
+            $received = $input->enabled;
+
+            return Command::SUCCESS;
+        });
+
+        $command->run(new ArrayInput(['enabled' => 'false']), new NullOutput());
+
+        self::assertFalse($received);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The value "banana" is not valid for the "enabled" argument. Expected a value of type "bool".');
+
+        $command->run(new ArrayInput(['enabled' => 'banana']), new NullOutput());
+    }
+
     #[DataProvider('provideValidIntValues')]
     public function testIntInputsAcceptLosslessNumericStrings(string $value, int $expected)
     {
@@ -972,6 +1049,12 @@ final class IntAskInputDto
     #[Argument]
     #[Ask('Enter a count')]
     public int $count;
+}
+
+final class BoolInputDto
+{
+    #[Argument]
+    public bool $enabled;
 }
 
 final class StaticAskWithInteractCommand

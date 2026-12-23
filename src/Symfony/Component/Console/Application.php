@@ -1530,12 +1530,8 @@ class Application implements ResetInterface
             $levelInput = null === $tokens ? clone $input : new ArgvInput(['', ...$tokens]);
             try {
                 $levelInput->bind($definition);
-            } catch (ExceptionInterface $e) {
-                if (!$this->ignoresValidationErrors($node)) {
-                    throw $e;
-                }
-
-                // the node ignores validation errors, so the remaining tokens are its own
+            } catch (ExceptionInterface) {
+                // the remaining tokens are the node's own: running it reports the error, unless it ignores validation errors
                 break;
             }
             $unparsed = $levelInput->getUnparsedTokens();

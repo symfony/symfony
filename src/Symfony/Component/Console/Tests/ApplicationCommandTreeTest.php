@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Console\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -20,6 +21,7 @@ use Symfony\Component\Console\Command\LazyCommand;
 use Symfony\Component\Console\CommandChain;
 use Symfony\Component\Console\CommandLoader\FactoryCommandLoader;
 use Symfony\Component\Console\ConsoleEvents;
+use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\Console\Event\ConsoleErrorEvent;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Exception\NamespaceNotFoundException;
@@ -680,6 +682,51 @@ class ApplicationCommandTreeTest extends TestCase
         $this->assertSame(1, $exitCode);
         $this->assertCount(1, $errors);
         $this->assertInstanceOf(CommandNotFoundException::class, $errors[0]);
+    }
+
+    #[DataProvider('provideInvalidOptions')]
+    public function testInvalidOptionsOfACommandWithSubCommandsDispatchTheConsoleEvents(array $argv, string $usage)
+    {
+        $application = $this->createTreeApplication();
+        $application->setCatchExceptions(true);
+        $dispatcher = new EventDispatcher();
+        $events = [];
+        foreach ([ConsoleEvents::COMMAND, ConsoleEvents::ERROR, ConsoleEvents::TERMINATE] as $eventName) {
+            $dispatcher->addListener($eventName, static function ($event, $name) use (&$events) {
+                $events[] = $name.' '.$event->getCommand()->getName();
+            });
+        }
+        $application->setDispatcher($dispatcher);
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', ...$argv]), $output = new BufferedOutput());
+
+        $this->assertSame(1, $exitCode);
+        $this->assertSame([ConsoleEvents::COMMAND.' '.$usage, ConsoleEvents::ERROR.' '.$usage, ConsoleEvents::TERMINATE.' '.$usage], $events);
+        $this->assertStringContainsString('The "--nope" option does not exist.', $display = $output->fetch());
+        $this->assertStringContainsString(\PHP_EOL.\PHP_EOL.$usage, $display);
+        $this->assertSame([], $this->runs);
+    }
+
+    public static function provideInvalidOptions(): iterable
+    {
+        yield [['docker', '--nope'], 'docker'];
+        yield [['docker', '--nope', 'compose', 'up'], 'docker'];
+        yield [['docker', 'compose', '--nope', 'up'], 'docker:compose'];
+        yield 'no command is registered at this level' => [['tree', 'a', '--nope', 'b'], 'tree:a'];
+    }
+
+    public function testAnOptionAddedByAListenerIsAcceptedByACommandWithSubCommands()
+    {
+        $application = $this->createTreeApplication();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(ConsoleEvents::COMMAND, static function (ConsoleCommandEvent $event) {
+            $event->getCommand()->addOption('added');
+        });
+        $application->setDispatcher($dispatcher);
+
+        $application->run(new ArgvInput(['cli.php', 'deploy', '--added']), new NullOutput());
+
+        $this->assertArrayHasKey('deploy', $this->runs);
     }
 
     public function testABareNamespaceHoldingOnlyHiddenCommandsReportsTheNamespace()

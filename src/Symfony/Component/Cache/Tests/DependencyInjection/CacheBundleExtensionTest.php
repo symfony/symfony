@@ -15,8 +15,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\AbstractAdapter;
+use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\DoctrineDbalAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\Adapter\ProxyAdapter;
+use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Config\FileLocator;
@@ -131,6 +135,37 @@ class CacheBundleExtensionTest extends TestCase
         $app = $container->getDefinition('cache.app');
         $connection = $container->getDefinition((string) $app->getArgument(0));
         $this->assertSame('%env(APP_CACHE_DSN)%', $container->resolveEnvPlaceholders($connection->getArgument(0)));
+    }
+
+    public function testAPoolConfiguredWithADsnIsClearedResetAndPruned()
+    {
+        $container = $this->createContainerFromFile('cache_default_provider');
+
+        $app = $container->getDefinition('cache.app');
+        $this->assertTrue($app->hasMethodCall('setLogger'));
+        $this->assertSame(['clearer' => 'cache.default_clearer', 'reset' => 'reset', 'pruneable' => true], array_intersect_key($app->getTag('cache.pool')[0], ['clearer' => 0, 'reset' => 0, 'pruneable' => 0]));
+    }
+
+    #[DataProvider('providePoolsWithAProviderOnly')]
+    public function testAPoolWithAProviderOnly(string $appAdapter, string $provider, ?string $expectedClass)
+    {
+        $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) use ($appAdapter, $provider) {
+            $container->loadFromExtension('cache', ['app' => $appAdapter, 'pools' => ['cache.provider_only' => ['provider' => $provider]]]);
+        });
+
+        $pool = $container->getDefinition('cache.provider_only');
+        $this->assertSame($expectedClass ? null : [AbstractAdapter::class, 'createAdapter'], $pool->getFactory());
+        $this->assertSame($expectedClass ?? AdapterInterface::class, $pool->getClass());
+    }
+
+    public static function providePoolsWithAProviderOnly(): iterable
+    {
+        yield 'DSN' => ['cache.adapter.filesystem', 'redis://localhost', null];
+        yield 'DSN of another kind than "cache.app"' => ['cache.adapter.redis', 'sqlite::memory:', null];
+        yield 'DSN when "cache.app" is natively tag aware' => ['cache.adapter.redis_tag_aware', 'redis://localhost', RedisTagAwareAdapter::class];
+        yield 'connection when "cache.app" takes no provider' => ['cache.adapter.filesystem', 'my_redis', null];
+        yield 'DBAL connection' => ['cache.adapter.doctrine_dbal', 'my_connection', DoctrineDbalAdapter::class];
+        yield 'PSR-6 pool' => ['cache.adapter.psr6', 'my_pool', ProxyAdapter::class];
     }
 
     private function createContainerFromFile(string $file, ?\Closure $configure = null): ContainerBuilder

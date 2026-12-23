@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Cache\Command;
 
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -27,7 +28,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final class CachePoolPruneCommand extends Command
 {
     /**
-     * @param iterable<mixed, PruneableInterface> $pools
+     * @param iterable<mixed, CacheItemPoolInterface> $pools
      */
     public function __construct(
         private iterable $pools,
@@ -53,6 +54,11 @@ final class CachePoolPruneCommand extends Command
         $exitCode = Command::SUCCESS;
 
         foreach ($this->pools as $name => $pool) {
+            if (!$pool instanceof PruneableInterface) {
+                // the adapter of a pool that is configured with a DSN is known only at runtime
+                continue;
+            }
+
             $io->comment(\sprintf('Pruning cache pool: <info>%s</info>', $name));
 
             if (!$pool->prune()) {

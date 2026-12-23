@@ -216,12 +216,16 @@ class CacheBundle extends AbstractBundle
             ];
         }
         $nativeTagAwareAdapters = [['cache.adapter.redis_tag_aware'], ['cache.adapter.valkey_tag_aware'], ['cache.adapter.pdo_tag_aware'], ['cache.adapter.mongodb_tag_aware']];
+        $appAdapter = $config['pools']['cache.app']['adapters'][0] ?? null;
+        $appAdapterHasProvider = null !== $appAdapter && $container->hasDefinition($appAdapter) && isset($container->getDefinition($appAdapter)->getTag('cache.pool')[0]['provider']);
         foreach ($config['pools'] as $name => $pool) {
             if (null === ($pool['provider'] ??= null)) {
                 unset($pool['provider']);
             }
-            // no adapter named and a provider given: the DSN decides which adapter to build
-            $isDsnPool = !$pool['adapters'] && isset($pool['provider']);
+            // no adapter named and a provider given: the DSN decides which adapter to build,
+            // unless the provider is a service for the adapter of "cache.app", or that adapter handles tags natively
+            $isDsnPool = !$pool['adapters'] && isset($pool['provider'])
+                && !($appAdapterHasProvider && (\in_array([$appAdapter], $nativeTagAwareAdapters, true) || $pool['provider'] === CachePoolPass::getServiceProvider($container, $pool['provider'])));
             $pool['adapters'] = $pool['adapters'] ?: ['cache.app'];
 
             $isNativeTagAware = \in_array($pool['adapters'], $nativeTagAwareAdapters, true);
@@ -241,7 +245,10 @@ class CacheBundle extends AbstractBundle
                         '',
                         0,
                         new Reference('cache.default_marshaller'),
-                    ]);
+                    ])
+                    ->addMethodCall('setLogger', [new Reference('logger', ContainerInterface::IGNORE_ON_INVALID_REFERENCE)])
+                    ->addTag('monolog.logger', ['channel' => 'cache']);
+                $pool += ['clearer' => 'cache.default_clearer', 'reset' => 'reset', 'pruneable' => true];
             } elseif (1 === \count($pool['adapters'])) {
                 if (!isset($pool['provider']) && !\is_int($provider)) {
                     $pool['provider'] = $provider;

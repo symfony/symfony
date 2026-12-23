@@ -11,10 +11,14 @@
 
 namespace Symfony\Component\Messenger\Tests\EventListener;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Event\SyncMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\EventListener\ReleaseDeduplicationLockOnFailureListener;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageForRetryListener;
@@ -68,6 +72,21 @@ final class ReleaseDeduplicationLockOnFailureListenerTest extends TestCase
         $event = new WorkerMessageFailedEvent($envelope, 'my_receiver', new \Exception('boom'));
 
         (new ReleaseDeduplicationLockOnFailureListener($lockFactory))->onMessageFailed($event);
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testLockIsReleasedWhenTheSyncTransportDoesNotRetry(bool $willRetry)
+    {
+        $lockFactory = new LockFactory(new InMemoryStore());
+        $stamp = new DeduplicateStamp('id');
+        $lockFactory->createLockFromKey($stamp->getKey(), autoRelease: false)->acquire();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new ReleaseDeduplicationLockOnFailureListener($lockFactory));
+
+        $dispatcher->dispatch(new SyncMessageFailedEvent(new Envelope(new \stdClass(), [$stamp]), 'sync', new \Exception('boom'), $willRetry));
+
+        $this->assertSame(!$willRetry, $lockFactory->createLock('id')->acquire());
     }
 
     public function testListenerRunsAfterRetryListener()

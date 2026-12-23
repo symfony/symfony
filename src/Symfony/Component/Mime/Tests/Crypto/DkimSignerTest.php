@@ -173,6 +173,21 @@ class DkimSignerTest extends TestCase
         $this->assertFalse(self::isSignatureValid("Content-Transfer-Encoding: base64\r\n".$email));
     }
 
+    public function testSignAttachmentFromNonSeekableResource()
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->text('Some body')
+            ->attach(popen('echo content', 'r'), 'content.txt');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $email = $signer->sign($message)->toString();
+
+        $this->assertTrue(self::isSignatureValid($email));
+        $this->assertStringContainsString('Y29udGVud', $email);
+    }
+
     public function testIgnoreHeadersOfTheBody()
     {
         $message = (new Email())

@@ -40,4 +40,14 @@ final class BatchStamp implements NonSendableStampInterface
     {
         return $this->collector->defer($this->id, $envelope, $senders, $eventDispatcher);
     }
+
+    /**
+     * Registers what to do when the message is deferred but not sent in the end.
+     *
+     * @param \Closure(?\Throwable): mixed $callback It gets the exception thrown while sending the message, or null when the batch was dropped before
+     */
+    public function onFailure(\Closure $callback): void
+    {
+        $this->collector->onFailure($this->id, $callback);
+    }
 }

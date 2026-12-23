@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Middleware;
 
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Stamp\BatchStamp;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
 use Symfony\Component\Messenger\Stamp\OutboxStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -63,6 +64,10 @@ final class DeduplicateMiddleware implements MiddlewareInterface
             }
 
             throw $e;
+        }
+
+        if ($lock) {
+            $envelope->last(BatchStamp::class)?->onFailure(static fn () => $lock->release());
         }
 
         if ($isRedispatch) {

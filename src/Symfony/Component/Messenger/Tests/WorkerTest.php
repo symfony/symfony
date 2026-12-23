@@ -1078,6 +1078,45 @@ class WorkerTest extends TestCase
         $this->assertSame(['Two'], array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $two->getAcknowledgedEnvelopes()[0]->all(HandledStamp::class)));
     }
 
+    public function testMessageStaysPendingForEachBatchHandlerWhileWorkerIsIdle()
+    {
+        $first = new DummyBatchHandler(batchSize: 3, idleTimeout: 10);
+        $second = new class implements BatchHandlerInterface {
+            use BatchHandlerTrait;
+
+            public function __invoke(DummyMessage|SecondHandlerDummyMessage $message, ?Acknowledger $ack = null)
+            {
+                return $this->handle($message, $ack);
+            }
+
+            private function getBatchSize(): int
+            {
+                return 3;
+            }
+
+            private function process(array $jobs): void
+            {
+                foreach ($jobs as [, $ack]) {
+                    $ack->ack();
+                }
+            }
+        };
+        $receiver = new DummyReceiver([
+            [new Envelope($message = new DummyMessage('Hey'))],
+            [],
+            [new Envelope(new SecondHandlerDummyMessage('Bob'))],
+        ]);
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor($first, ['alias' => 'first']), new HandlerDescriptor($second, ['alias' => 'second'])],
+            SecondHandlerDummyMessage::class => [new HandlerDescriptor($second, ['alias' => 'second'])],
+        ]))]);
+
+        (new Worker([$receiver], $bus, $this->createStoppingDispatcher(4), null, null, new MockClock()))->run();
+
+        $this->assertSame([$message], $first->processedMessages);
+        $this->assertSame(2, $receiver->getAcknowledgeCount());
+    }
+
     public function testBatchHandlerCannotAcknowledgeAMessageWhoseDispatchFailed()
     {
         $batchHandler = $this->createCoordinatedBatchHandler(2, false);

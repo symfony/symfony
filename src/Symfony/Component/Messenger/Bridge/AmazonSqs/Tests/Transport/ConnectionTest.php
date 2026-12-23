@@ -24,9 +24,11 @@ use AsyncAws\Sqs\ValueObject\Message;
 use AsyncAws\Sqs\ValueObject\MessageAttributeValue;
 use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\HttpClient\Chunk\ErrorChunk;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -461,6 +463,83 @@ class ConnectionTest extends TestCase
 
         $this->assertNotNull($connection->get());
         $this->assertSame(2, $httpClient->getRequestsCount());
+    }
+
+    #[Group('time-sensitive')]
+    public function testGetSendsANewRequestWhenTheLongPollIsNeverAnswered()
+    {
+        ClockMock::register(Connection::class);
+
+        $httpClient = $this->createClientThatNeverAnswersTheFirstRequest();
+        $client = new SqsClient(['region' => 'eu-west-1', 'accessKeyId' => 'key', 'accessKeySecret' => 'secret'], null, $httpClient);
+        $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'wait_time' => 20], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue');
+
+        $this->assertNull($connection->get());
+
+        ClockMock::sleep(25);
+        $this->assertNull($connection->get());
+        $this->assertCount(1, $httpClient->responses);
+        $this->assertFalse($httpClient->responses[0]->getInfo('canceled'));
+
+        ClockMock::sleep(10);
+        $this->assertNull($connection->get());
+        $this->assertCount(1, $httpClient->responses);
+        $this->assertTrue($httpClient->responses[0]->getInfo('canceled'));
+
+        $this->assertNotNull($connection->get());
+        $this->assertCount(2, $httpClient->responses);
+    }
+
+    #[Group('time-sensitive')]
+    public function testGetReadsALongPollAnsweredWhileTheWorkerWasBusy()
+    {
+        ClockMock::register(Connection::class);
+
+        $httpClient = $this->createClientThatNeverAnswersTheFirstRequest();
+        $client = new SqsClient(['region' => 'eu-west-1', 'accessKeyId' => 'key', 'accessKeySecret' => 'secret'], null, $httpClient);
+        $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'wait_time' => 20], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue');
+
+        $this->assertNull($connection->get());
+
+        ClockMock::sleep(3600);
+        $httpClient->answerFirstRequest = true;
+
+        $this->assertNotNull($connection->get());
+        $this->assertCount(1, $httpClient->responses);
+    }
+
+    private function createClientThatNeverAnswersTheFirstRequest(): HttpClientInterface
+    {
+        return new class(new MockHttpClient(fn () => $this->getMockedReceiveMessageResponse())) implements HttpClientInterface {
+            /** @var ResponseInterface[] */
+            public array $responses = [];
+            public bool $answerFirstRequest = false;
+
+            public function __construct(private HttpClientInterface $client)
+            {
+            }
+
+            public function request(string $method, string $url, array $options = []): ResponseInterface
+            {
+                return $this->responses[] = $this->client->request($method, $url, $options);
+            }
+
+            public function stream($responses, ?float $timeout = null): ResponseStreamInterface
+            {
+                if ($responses !== $this->responses[0] || $this->answerFirstRequest) {
+                    return $this->client->stream($responses, $timeout);
+                }
+
+                return new ResponseStream((static function () use ($responses) {
+                    yield $responses => new ErrorChunk(0, 'Idle timeout reached');
+                })());
+            }
+
+            public function withOptions(array $options): static
+            {
+                return $this;
+            }
+        };
     }
 
     /**

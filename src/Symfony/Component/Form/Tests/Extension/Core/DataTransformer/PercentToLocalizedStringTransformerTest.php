@@ -55,6 +55,57 @@ class PercentToLocalizedStringTransformerTest extends TestCase
         $this->assertEquals('200', $transformer->transform(2));
     }
 
+    public function testTransformFollowsTheDefaultLocale()
+    {
+        IntlTestHelper::requireFullIntl($this);
+
+        $transformer = new PercentToLocalizedStringTransformer(2);
+
+        \Locale::setDefault('en');
+        $this->assertSame('12.34', $transformer->transform(0.1234));
+
+        \Locale::setDefault('de_AT');
+        $this->assertSame('12,34', $transformer->transform(0.1234));
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testTransformUsesTheFormatterOfChildClasses()
+    {
+        (new PercentToLocalizedStringTransformer(0, PercentToLocalizedStringTransformer::INTEGER))->transform(12);
+
+        $transformer = new class(0, PercentToLocalizedStringTransformer::INTEGER) extends PercentToLocalizedStringTransformer {
+            protected function getNumberFormatter(): \NumberFormatter
+            {
+                return new \NumberFormatter('en', \NumberFormatter::SPELLOUT);
+            }
+        };
+
+        $this->assertSame('twelve', $transformer->transform(12));
+    }
+
+    public function testTransformSeparatesHtml5AndLocalizedFormatters()
+    {
+        $localized = new PercentToLocalizedStringTransformer(0, PercentToLocalizedStringTransformer::INTEGER, \NumberFormatter::ROUND_HALFUP, false);
+        $html5 = new PercentToLocalizedStringTransformer(0, PercentToLocalizedStringTransformer::INTEGER, \NumberFormatter::ROUND_HALFUP, true);
+
+        $this->assertSame('1,234', $localized->transform(1234));
+        $this->assertSame('1234', $html5->transform(1234));
+    }
+
+    public function testReverseTransformRecoversAfterParseFailure()
+    {
+        $transformer = new PercentToLocalizedStringTransformer(null, null, \NumberFormatter::ROUND_HALFUP);
+
+        try {
+            $transformer->reverseTransform('invalid');
+            $this->fail('Expected TransformationFailedException.');
+        } catch (TransformationFailedException) {
+        }
+
+        $this->assertSame(0.12, $transformer->reverseTransform('12'));
+        $this->assertSame('12', $transformer->transform(0.12));
+    }
+
     public function testTransformEmpty()
     {
         $transformer = new PercentToLocalizedStringTransformer(null, null, \NumberFormatter::ROUND_HALFUP);

@@ -28,6 +28,11 @@ class PercentToLocalizedStringTransformer implements DataTransformerInterface
     public const FRACTIONAL = 'fractional';
     public const INTEGER = 'integer';
 
+    /** @var array<string, \NumberFormatter> */
+    private static array $sharedFormatters = [];
+    /** @var array<class-string, bool> */
+    private static array $canShareFormatters = [];
+
     protected static array $types = [
         self::FRACTIONAL,
         self::INTEGER,
@@ -74,7 +79,7 @@ class PercentToLocalizedStringTransformer implements DataTransformerInterface
             $value *= 100;
         }
 
-        $formatter = $this->getNumberFormatter();
+        $formatter = $this->getSharedNumberFormatter();
         $value = $formatter->format($value);
 
         if (intl_is_failure($formatter->getErrorCode())) {
@@ -96,7 +101,7 @@ class PercentToLocalizedStringTransformer implements DataTransformerInterface
         }
 
         $position = 0;
-        $formatter = $this->getNumberFormatter();
+        $formatter = $this->getSharedNumberFormatter();
         $groupSep = $formatter->getSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL);
         $decSep = $formatter->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL);
         $grouping = $formatter->getAttribute(\NumberFormatter::GROUPING_USED);
@@ -185,6 +190,26 @@ class PercentToLocalizedStringTransformer implements DataTransformerInterface
         $formatter->setAttribute(\NumberFormatter::ROUNDING_MODE, $this->roundingMode);
 
         return $formatter;
+    }
+
+    /**
+     * Returns a formatter shared by the transformers that have the same configuration.
+     *
+     * The formatter is not shared when a child class creates it, so that nothing can change it.
+     */
+    private function getSharedNumberFormatter(): \NumberFormatter
+    {
+        if (!(self::$canShareFormatters[static::class] ??= self::class === (new \ReflectionMethod(static::class, 'getNumberFormatter'))->class)) {
+            return $this->getNumberFormatter();
+        }
+
+        $key = implode("\0", [$this->html5Format ? 'en' : \Locale::getDefault(), (int) $this->html5Format, $this->scale, $this->roundingMode]);
+
+        if (!isset(self::$sharedFormatters[$key]) && \count(self::$sharedFormatters) >= 64) {
+            unset(self::$sharedFormatters[array_key_first(self::$sharedFormatters)]);
+        }
+
+        return self::$sharedFormatters[$key] ??= $this->getNumberFormatter();
     }
 
     /**

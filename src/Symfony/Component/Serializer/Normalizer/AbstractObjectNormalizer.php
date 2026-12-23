@@ -296,27 +296,25 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
      * Returns the attribute that the metadata or the callbacks declare for the key.
      *
      * Setters and adders are also reached through other spellings of their attribute, like a different case.
+     *
+     * @param array<string, string>|null $foldedAttributes The declared attributes by folded name, computed when a key first needs them
      */
-    private function getAttributeForMetadata(string $class, string $attribute, array $context): string
+    private function getAttributeForMetadata(string $class, string $attribute, array $context, ?array &$foldedAttributes): string
     {
-        $declaredAttributes = array_merge(
-            $this->classMetadataFactory ? array_keys($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()) : [],
-            array_keys($context[self::CALLBACKS] ?? []),
-            array_keys($this->defaultContext[self::CALLBACKS] ?? [])
-        );
+        $attributesMetadata = $this->classMetadataFactory?->getMetadataFor($class)->getAttributesMetadata() ?? [];
 
-        if (\in_array($attribute, $declaredAttributes, true)) {
+        if (isset($attributesMetadata[$attribute]) || isset($context[self::CALLBACKS][$attribute]) || isset($this->defaultContext[self::CALLBACKS][$attribute])) {
             return $attribute;
         }
 
-        $foldedAttribute = strtolower(str_replace(['_', ' '], '', $attribute));
-        foreach ($declaredAttributes as $declaredAttribute) {
-            if ($foldedAttribute === strtolower(str_replace(['_', ' '], '', $declaredAttribute))) {
-                return (string) $declaredAttribute;
+        if (null === $foldedAttributes) {
+            $foldedAttributes = [];
+            foreach ($attributesMetadata + ($context[self::CALLBACKS] ?? []) + ($this->defaultContext[self::CALLBACKS] ?? []) as $declaredAttribute => $v) {
+                $foldedAttributes[strtolower(str_replace(['_', ' '], '', $declaredAttribute))] ??= (string) $declaredAttribute;
             }
         }
 
-        return $attribute;
+        return $foldedAttributes[strtolower(str_replace(['_', ' '], '', $attribute))] ?? $attribute;
     }
 
     protected function instantiateObject(array &$data, string $class, array &$context, \ReflectionClass $reflectionClass, array|bool $allowedAttributes, ?string $format = null): object
@@ -512,6 +510,9 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $denormalizedArguments = $context['_denormalized_constructor_arguments'] ?? [];
         unset($context['_denormalized_constructor_arguments']);
 
+        $allowedAttributesMap = $allowedAttributes ? array_flip($allowedAttributes) : [];
+        $foldedAttributes = null;
+
         foreach ($normalizedData as $attribute => $value) {
             if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) + \count($context['extra_attributes_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
                 break;
@@ -534,7 +535,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     && ($normalizedAttribute = $this->nameConverter->normalize($attribute, $resolvedClass, $format, $context)) !== $attribute
                 ) {
                     if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES])
-                        && (false === $allowedAttributes || \in_array($attribute, $allowedAttributes, true))
+                        && (false === $allowedAttributes || isset($allowedAttributesMap[$attribute]))
                     ) {
                         // Input was in wrong format (e.g., camelCase when snake_case expected)
                         $extraAttributes[] = $notConverted;
@@ -552,7 +553,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            if ((false !== $allowedAttributes && !\in_array($attribute, $allowedAttributes, true)) || !$this->isAllowedAttribute($resolvedClass, $attribute, $format, $context)) {
+            if ((false !== $allowedAttributes && !isset($allowedAttributesMap[$attribute])) || !$this->isAllowedAttribute($resolvedClass, $attribute, $format, $context)) {
                 if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES]) && !isset($excludedTypeProperties[$attribute])) {
                     $extraAttributes[] = $attribute;
                 }
@@ -564,7 +565,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 trigger_deprecation('symfony/serializer', '8.2', 'Denormalizing the "%s" property of class "%s" from its PHP name is deprecated and the key will be ignored in 9.0, use the "%s" key instead.', $attribute, $resolvedClass, $convertedKey);
             }
 
-            $declaredAttribute = $this->getAttributeForMetadata($resolvedClass, $attribute, $context);
+            $declaredAttribute = $this->getAttributeForMetadata($resolvedClass, $attribute, $context, $foldedAttributes);
             $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $context);
             // errors report the key as it was sent
             $attributeContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? $context['deserialization_path'].'.'.$attribute : $attribute;

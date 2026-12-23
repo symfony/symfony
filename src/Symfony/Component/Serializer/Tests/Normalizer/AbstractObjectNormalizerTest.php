@@ -2292,6 +2292,31 @@ class AbstractObjectNormalizerTest extends TestCase
         }
     }
 
+    public function testCallbacksUseTheExactOrFirstFoldedDeclaredAttribute()
+    {
+        $normalizer = new ObjectNormalizer();
+        $applied = [];
+        $context = [AbstractNormalizer::CALLBACKS => [
+            'firstName' => static function (string $value) use (&$applied): string {
+                $applied[] = 'firstName';
+
+                return $value;
+            },
+            'first_name' => static function (string $value) use (&$applied): string {
+                $applied[] = 'first_name';
+
+                return $value;
+            },
+        ]];
+
+        $normalizer->denormalize(['FIRSTNAME' => 'x'], FoldedNameCollisionDummy::class, null, $context);
+        $this->assertSame(['firstName'], $applied);
+
+        $applied = [];
+        $normalizer->denormalize(['first_name' => 'x'], FoldedNameCollisionDummy::class, null, $context);
+        $this->assertSame(['first_name'], $applied);
+    }
+
     public static function provideNormalizersWritingCaseVariants(): iterable
     {
         $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
@@ -5158,5 +5183,31 @@ class CustomerWithWriteGroups
     public function setVip(bool $vip): void
     {
         $this->vip = $vip;
+    }
+}
+
+class FoldedNameCollisionDummy
+{
+    private string $firstName = '';
+    private string $first_name = '';
+
+    public function getFirstName(): string
+    {
+        return $this->firstName;
+    }
+
+    public function setFirstName(string $firstName): void
+    {
+        $this->firstName = $firstName;
+    }
+
+    public function getFirst_name(): string
+    {
+        return $this->first_name;
+    }
+
+    public function setFirst_name(string $first_name): void
+    {
+        $this->first_name = $first_name;
     }
 }

@@ -11,14 +11,14 @@ function expandComposerMetadata(array $versions): array
 }
 
 if (3 > $_SERVER['argc']) {
-    echo "Usage: branch version dir1 dir2 ... dirN\n";
+    echo "Usage: base version dir1 dir2 ... dirN\n";
     exit(1);
 }
 chdir(dirname(__DIR__));
 
 $dirs = $_SERVER['argv'];
 array_shift($dirs);
-$mergeBase = trim(shell_exec(sprintf('git merge-base "%s" HEAD', array_shift($dirs))));
+$base = trim(shell_exec(sprintf('git rev-parse --verify "%s"', array_shift($dirs))));
 $version = array_shift($dirs);
 
 $packages = [];
@@ -26,7 +26,7 @@ $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
 $preferredInstall = json_decode(file_get_contents(__DIR__.'/composer-config.json'), true)['config']['preferred-install'];
 
 foreach ($dirs as $k => $dir) {
-    if (!system("git diff --name-only $mergeBase -- $dir", $exitStatus)) {
+    if (!system("git diff --name-only $base -- $dir", $exitStatus)) {
         if ($exitStatus) {
             exit($exitStatus);
         }

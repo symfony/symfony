@@ -93,9 +93,10 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
                 return $stack->next()->handle($envelope, $stack);
             } catch (\Throwable $e) {
                 // drop the messages queued by the failed dispatch, they were likely dependent on it
+                $hasDroppedMessages = \count($this->queue) > $queueLengthBefore;
                 $this->queue = \array_slice($this->queue, 0, $queueLengthBefore);
 
-                throw $e;
+                throw $hasDroppedMessages ? self::withoutHandledStamps($e) : $e;
             }
         }
 
@@ -117,12 +118,7 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
             $this->isRootDispatchCallRunning = false;
             $this->inboxTransportName = null;
 
-            if ($hasDroppedMessages && $e instanceof HandlerFailedException) {
-                // a retry must run again the handlers that succeeded, so that they dispatch the dropped messages again
-                throw new HandlerFailedException($e->getEnvelope()->withoutAll(HandledStamp::class), $e->getWrappedExceptions());
-            }
-
-            throw $e;
+            throw $hasDroppedMessages ? self::withoutHandledStamps($e) : $e;
         }
 
         $this->inboxTransportName = null;
@@ -149,6 +145,14 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
         }
 
         return $returnedEnvelope;
+    }
+
+    /**
+     * A retry must run again the handlers that succeeded, so that they dispatch the dropped messages again.
+     */
+    private static function withoutHandledStamps(\Throwable $e): \Throwable
+    {
+        return $e instanceof HandlerFailedException ? new HandlerFailedException($e->getEnvelope()->withoutAll(HandledStamp::class), $e->getWrappedExceptions()) : $e;
     }
 
     private function isSentToOutboxesOnly(Envelope $envelope): bool

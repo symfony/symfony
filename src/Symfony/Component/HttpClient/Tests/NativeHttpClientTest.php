@@ -125,6 +125,22 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->assertSame($content, $response->getContent(false));
     }
 
+    #[TestWith(['HEAD', "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n", 200])]
+    #[TestWith(['GET', "HTTP/1.1 204 No Content\r\nContent-Length: 3\r\n\r\n", 204])]
+    #[TestWith(['GET', "HTTP/1.1 304 Not Modified\r\nContent-Length: 3\r\n\r\n", 304])]
+    public function testOnProgressIsCalledOnCompletionWhenNoBodyIsExpected(string $method, string $reply, int $statusCode)
+    {
+        $server = $this->startRespondAndCloseServer($reply);
+        $response = $this->getHttpClient(__FUNCTION__)->request($method, 'http://'.$server->getOutput().'/', [
+            'on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$lastDlNow, &$lastInfo) { [$lastDlNow, $lastInfo] = [$dlNow, $info]; },
+        ]);
+
+        $this->assertSame('', $response->getContent(false));
+        $this->assertSame(0, $lastDlNow);
+        $this->assertSame($statusCode, $lastInfo['http_code']);
+        $this->assertSame($response->getInfo('response_headers'), $lastInfo['response_headers']);
+    }
+
     #[TestWith(['GET', "HTTP/1.1 200 OK\r\n"])]
     #[TestWith(['POST', "HTTP/1.1 200 OK\r\nContent-Ty"])]
     #[TestWith(['GET', "HTTP/1.1 302 Found\r\nLocation: /foo\r\n"])]

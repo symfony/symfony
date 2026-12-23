@@ -168,6 +168,44 @@ class SymfonyStyleTest extends TestCase
         $this->assertSame($message, implode('', array_map(static fn (string $line): string => trim(substr($line, 9)), $lines)));
     }
 
+    #[DataProvider('provideChoiceDefaults')]
+    public function testChoiceReturnsTheDefault(array $choices, mixed $default, bool $multiSelect, mixed $expected, string $prompt)
+    {
+        $answer = null;
+        $this->command->setCode(static function (InputInterface $input, OutputInterface $output) use ($choices, $default, $multiSelect, &$answer): int {
+            $answer = (new SymfonyStyle($input, $output))->choice('Pick', $choices, $default, $multiSelect);
+
+            return Command::SUCCESS;
+        });
+
+        $this->tester->setInputs(['']);
+        $this->tester->execute([], ['interactive' => true]);
+
+        $this->assertSame($expected, $answer);
+        $this->assertStringContainsString('Pick ['.$prompt.']:', $this->tester->getDisplay());
+
+        $answer = null;
+        $this->tester->execute([], ['interactive' => false]);
+
+        $this->assertSame($expected, $answer);
+    }
+
+    public static function provideChoiceDefaults(): iterable
+    {
+        yield 'value that is not a key' => [['a', 'b'], 'b', false, 'b', 'b'];
+        yield 'key' => [['a', 'b'], 1, false, 'b', 'b'];
+        yield 'value whose key is another value' => [[1, 2, 4, 8], 2, false, 2, '2'];
+        yield 'string value whose key is another value' => [['1', '2', '3'], '3', false, '3', '3'];
+        yield 'value whose string key is another value' => [['a' => 'b', 'b' => 'a'], 'b', false, 'a', 'b'];
+        yield 'multiselect value whose key is another value' => [['1', '2', '3'], '2', true, ['2'], '2'];
+        yield 'multiselect number whose key is another value' => [[1, 2, 4, 8], '2', true, [2], '2'];
+        yield 'multiselect values that are keys' => [['1', '2', '3'], '1,2', true, ['1', '2'], '1, 2'];
+        yield 'multiselect value with a comma' => [['a, b', 'c'], 'a, b', true, ['a, b'], 'a, b'];
+        yield 'duplicated value' => [['a', 'a', 'b'], 'a', false, 'a', 'a'];
+        yield 'false for a zero whose key is a value' => [[0, 1], false, false, 0, '0'];
+        yield 'float that truncates to another value' => [['1', '0.5', '1.5'], 1.5, false, '1.5', '1.5'];
+    }
+
     public function testGetErrorStyle()
     {
         $input = $this->createStub(InputInterface::class);

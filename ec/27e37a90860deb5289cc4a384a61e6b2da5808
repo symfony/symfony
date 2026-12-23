@@ -1,0 +1,108 @@
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-18T15:28:39Z
+
+Maybe we're wrong (I'm working with @bozzolenoob on this topic and the ones that will follow) but the way we understand things (and the conversation will be split across two PR which makes this difficult IMHO) :
+* Either the `PUBLIC_ACCESS` means "no one can deny this page to be publicly accessible"
+* Or "you can deny public access whatever the context"
+
+The original suggestion was about the first point + aligning the lazy and non lazy paths.
+This proposition seems to create more confusion. Yes it does align lazy and non lazy paths but answers to none of the two possibilities. instead you got a "if it is defined at `security.access_control` you can't deny it. but if you define it at `IsGranted` you can. Where does this drift in granting permission come from ? I don't recall seeing this drift being documented somewhere.
+
+Is there something we are failing to see here ?
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-18T15:59:11Z
+
+After more discussions: `IsGranted('PUBLIC_ACCESS')` does not make sense as it is read.
+
+You should not ask whether this controller / route / else is granted for public access. It is something that is declared explicitly, never asked.
+
+Maybe the good way would be to deprecate to vote on such attribute altogether. instead maybe have something like `public_access: true` in `security.access_control` and eventually a `#[PublicAccess]` attribute to override for a specific controller.
+
+Writing
+
+```twig
+{% if is_granted('PUBLIC_ACCESS') %}
+```
+
+is factually the same as not writing anything.
+
+Asking
+```php
+#[IsGranted('PUBLIC_ACCESS')]
+function myController() {}
+```
+does not make more sense either. The controller should declare himself being publicly accessible not something anyone can vote on.
+
+WDYT ?
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-18T16:03:17Z
+
+Denying a `PUBLIC_ACCESS` doesn't make sense for the same reasons the PR #42596 . If you allow to deny a PUBLIC_ACCESS let's say on an IP Block or a full moon, then your cache should not be public. I know those are two different concepts but they in a way they are tightly coupled together.
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-18T17:33:48Z
+
+@nicolas-grekas, sorry for the back-and-forth. I used AI assistance to better grasp how complex this is, and I'm discussing all of it with @bozzolenoob, who has been part of these exchanges.
+
+I take back part of what I wrote above: the cache argument doesn't hold, `is_granted('PUBLIC_ACCESS')` is not a no-op (it loads the token and can be denied), and a `#[PublicAccess]` attribute overriding `access_control` was a bad idea.
+
+I agree with the direction of this PR: eager firewalls have to align with lazy ones, and a deprecation is the right path.
+
+Where we'd go further: if a rule requiring only `PUBLIC_ACCESS` can never be denied, there is nothing left to vote on. `isGranted('PUBLIC_ACCESS')` is then either deniable, which contradicts the rule, or always true, which only loads the token. For the multi-tenant work @bozzolenoob mentioned, a public rule must also not depend on the decision strategy in use.
+
+This fits the spirit of #67064, which renames the `access_control` options so that each one says what it does. I could add there:
+- an `unrestricted: true` option, which consults no voter. Users rewriting `roles: PUBLIC_ACCESS` would move straight to it, instead of to `is_granted: PUBLIC_ACCESS`, the only value that would never be put to the voters;
+- every rule declares exactly one decision (`is_granted`, `allow_if` or `unrestricted`): today a rule without one, e.g. with only `requires_channel`, disables access checks for every URL it matches and shadows the rules after it;
+- the deprecation of `PUBLIC_ACCESS` in `access_control`, so 9.0 needs no special case for it.
+
+Deprecating it in explicit `isGranted()` checks would come in a separate PR. This PR can stay as is. Would you be open to that?
+
+---------------------------------------------------------------------------
+
+by welcoMattic at 2026-12-21T11:21:53Z
+
+My understanding of this topic:
+
+- Defining no security attribute or definining `roles: PUBLIC_ACCESS` are very similar, but (at least to me) there is a difference: no security attribute will (should?) *NOT* trigger voters, but `roles: PUBLIC_ACCESS` *MUST* trigger voters (no matters the firewall is lazy or not). It's more a documentation issue, I guess.
+- About lazyness: this is the location of the real bug. We should not act differently if a firewall is lazy or not. Fixing this bug will result to answer the question: is `PUBLIC_ACCESS` is still relevant or not?
+
+I think we must tackle the lazyness issue, then it will guide us to solve the `PUBLIC_ACCESS` situation (just a doc issue or more).
+
+cc @Spomky
+
+---------------------------------------------------------------------------
+
+by Spomky at 2026-12-21T11:36:22Z
+
+Hi
+
+I'm fine with this deprecation as a first step.
+On a longer term I agree with @Neirda24 and @welcoMattic .  PUBLIC_ACCESS mixes "an attribute voters evaluate" with "no authorization here". An explicit unrestricted decision that consults no voter, plus exactly one decision per rule, would be cleaner. The Access Control Framework which grew out of #59439 works this way : no firewall concept, explicit rules, errors instead of silent fallbacks.
+
+---------------------------------------------------------------------------
+
+by bozzolenoob at 2026-12-21T16:33:44Z
+
+As said by @Neirda24 and confirmed by @welcoMattic and @Spomky (if I understood correctly your comments), we're agreeing on the fact that we will depreciate PUBLIC_ACCESS as "an attribute voters evaluate" in favor of an explicit unrestricted option in access_control.
+If we all agree on this path, I think that a PR that create all those depreciation with the creation of the "unrestricted : ~ " attribute on access_control with the constraint of one decision per rule (for now with a depreciation only not an error) and all those depreciation being coherent with these decision seems better than this current PR in which the depreciation message is not really coherent with all those changes.
+I mentioned an "unrestricted: ~" because during an conversation with @welcoMattic this morning we suggested that unrestricted: true can be an evolution on this matter that can trigger a bypass of [IsGranted] attribute behind this path.
+
+So to resume "unrestricted: ~" is an iso-behavior of no rules on current access_control or roles: PUBLIC_ACCESS in lazy firewall.
+
+ WDYT ?
+
+If we all agree on this, I can open a PR with those changes.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T18:35:43Z
+
+Thanks everybody. Let's merge this one as a first step: lazy and eager firewalls have to behave the same, whatever we do next.
+
+I'm open to `unrestricted: true` in `access_control`, and to exactly one decision per rule. Please do it in a separate PR instead of #67064, so that this discussion doesn't block the renaming. I wouldn't make it bypass `#[IsGranted]` though: a rule in `access_control` shouldn't weaken a check that the controller asks for.

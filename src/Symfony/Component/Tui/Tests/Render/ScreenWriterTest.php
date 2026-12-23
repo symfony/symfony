@@ -334,7 +334,7 @@ class ScreenWriterTest extends TestCase
         $output = '';
         $writer->repaintScreen();
         $writer->writeFrame($lines, 4);
-        $this->assertStringContainsString("\x1b[B\r\x1b[J\x1b[A", $output);
+        $this->assertStringContainsString("\r \x1b[J", $output);
         $this->assertSame([], $screen->getScrollback());
         $this->assertSame(['A', 'B', 'C', 'D', 'input', 'footer', '', ''], array_map('rtrim', $screen->getLines()));
         $this->assertSame(['line_count' => 6, 'cursor_row' => 4], $writer->getState());

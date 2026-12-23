@@ -49,8 +49,11 @@ final class ScreenBufferHtmlRenderer
                 $result .= "\n";
             }
             $result .= $this->convertLine($cells[$row] ?? []);
-            if ('' !== rtrim($this->getLineText($cells[$row] ?? []))) {
-                $lastNonEmptyEnd = \strlen($result);
+            foreach ($cells[$row] ?? [] as $cell) {
+                if ((' ' !== $cell['char'] && '' !== $cell['char']) || AnsiCodeTracker::showsSpaces($cell['style'])) {
+                    $lastNonEmptyEnd = \strlen($result);
+                    break;
+                }
             }
         }
 
@@ -108,32 +111,6 @@ final class ScreenBufferHtmlRenderer
     }
 
     /**
-     * Get plain text from a line of cells.
-     *
-     * @param array<int, array{char: string, style: string}> $cells
-     */
-    private function getLineText(array $cells): string
-    {
-        if (!$cells) {
-            return '';
-        }
-
-        $line = '';
-        $maxCol = max(array_keys($cells));
-
-        for ($col = 0; $col <= $maxCol; ++$col) {
-            $char = $cells[$col]['char'] ?? ' ';
-            // Skip wide character continuation cells (empty string placeholders)
-            if ('' === $char) {
-                continue;
-            }
-            $line .= $char;
-        }
-
-        return $line;
-    }
-
-    /**
      * Convert ANSI escape sequence to CSS style string.
      */
     private function ansiToCss(string $ansi): string
@@ -171,7 +148,7 @@ final class ScreenBufferHtmlRenderer
                 $css['opacity'] = '0.7'; // Dim
             } elseif (3 === $code) {
                 $css['font-style'] = 'italic';
-            } elseif (4 === $code) {
+            } elseif (4 === $code || 21 === $code) {
                 $css['--underline'] = true;
             } elseif (7 === $code) {
                 $css['--reverse'] = true; // Mark for fg/bg swap

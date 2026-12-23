@@ -27,6 +27,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageSkipEvent;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\MessageDecodingFailedStamp;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
@@ -247,7 +248,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             }
 
             if ('skip' === $choice) {
-                $event = $this->eventDispatcher->dispatch(new WorkerMessageSkipEvent($envelope, $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
+                $event = $this->eventDispatcher->dispatch(new WorkerMessageSkipEvent($envelope->with(new ReceivedStamp($failureTransportName)), $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
                 $this->skippedIds[(string) $this->getMessageId($event->getEnvelope())] = true;
             }
 

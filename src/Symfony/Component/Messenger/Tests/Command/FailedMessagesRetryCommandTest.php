@@ -372,6 +372,39 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
     }
 
+    public function testSkipRequeuesMessageWhoseOriginalTransportDoesNotExistAnymore()
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('find')->willReturn(new Envelope(new \stdClass(), [new SentToFailureTransportStamp('old_name')]));
+        $receiver->expects($this->once())->method('reject');
+
+        $sender = $this->createMock(SenderInterface::class);
+        $sender->expects($this->once())->method('send')
+            ->with($this->callback(static fn (Envelope $envelope) => 'old_name' === $envelope->last(SentToFailureTransportStamp::class)->getOriginalReceiverName()))
+            ->willReturnArgument(0);
+        $otherSender = $this->createMock(SenderInterface::class);
+        $otherSender->expects($this->never())->method('send');
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator([
+            'other' => static fn () => $otherSender,
+            'new_name' => static fn () => $sender,
+        ]), null, ['other' => 'other_failed', 'new_name' => 'failed']));
+
+        $command = new FailedMessagesRetryCommand(
+            'failed',
+            new ServiceLocator(['failed' => static fn () => $receiver]),
+            new MessageBus(),
+            $dispatcher
+        );
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['skip']);
+
+        $tester->execute(['id' => ['10']]);
+        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
     public function testInteractiveRunAsksOnlyOnceForSkippedMessages()
     {
         $transport = new class implements ListableReceiverInterface, SenderInterface {

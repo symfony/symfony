@@ -40,7 +40,7 @@ class IdempotencyListenerTest extends TestCase
         $this->kernel = new HttpKernel($dispatcher, new ControllerResolver());
     }
 
-    public function testReplaysControllerResponseBeforeResponseListenersModifyIt(): void
+    public function testReplaysControllerResponseBeforeResponseListenersModifyIt()
     {
         $request = $this->request();
         $first = $this->kernel->handle($request);
@@ -58,7 +58,7 @@ class IdempotencyListenerTest extends TestCase
     }
 
     #[DataProvider('invalidKeys')]
-    public function testRequiresOneStructuredString(array $keys): void
+    public function testRequiresOneStructuredString(array $keys)
     {
         $request = $this->request();
         $request->headers->set('Idempotency-Key', $keys);
@@ -78,7 +78,7 @@ class IdempotencyListenerTest extends TestCase
         yield [['"a", "b"']];
     }
 
-    public function testRejectsKeyReuseWithDifferentPayload(): void
+    public function testRejectsKeyReuseWithDifferentPayload()
     {
         $this->kernel->handle($this->request());
 
@@ -86,7 +86,7 @@ class IdempotencyListenerTest extends TestCase
         $this->kernel->handle($this->request('different'));
     }
 
-    public function testScopesKeysToTheCallerAndResource(): void
+    public function testScopesKeysToTheCallerAndResource()
     {
         $this->kernel->handle($this->request());
         $other = $this->request();
@@ -96,7 +96,7 @@ class IdempotencyListenerTest extends TestCase
         self::assertSame('order 1', $this->kernel->handle($this->request())->getContent());
     }
 
-    public function testIgnoresUnscopedRequestsAndSubRequests(): void
+    public function testIgnoresUnscopedRequestsAndSubRequests()
     {
         $request = $this->request();
         $request->headers->remove('Idempotency-Key');
@@ -106,7 +106,7 @@ class IdempotencyListenerTest extends TestCase
         self::assertSame(2, $this->calls);
     }
 
-    public function testConcurrentRequestConflictsAndLockIsReleasedAfterException(): void
+    public function testConcurrentRequestConflictsAndLockIsReleasedAfterException()
     {
         $request = $this->request();
         $request->attributes->set('_controller', fn () => $this->kernel->handle($this->request()));
@@ -121,7 +121,7 @@ class IdempotencyListenerTest extends TestCase
         self::assertSame('order 1', $this->kernel->handle($this->request())->getContent());
     }
 
-    public function testRejectsAnUnavailableRequestBody(): void
+    public function testRejectsAnUnavailableRequestBody()
     {
         $request = $this->request('');
         $request->request->set('amount', 42);
@@ -130,7 +130,7 @@ class IdempotencyListenerTest extends TestCase
         $this->kernel->handle($request);
     }
 
-    public function testFailedSaveIsReported(): void
+    public function testFailedSaveIsReported()
     {
         $pool = $this->createStub(ArrayAdapter::class);
         $pool->method('getItem')->willReturn((new ArrayAdapter())->getItem('order'));
@@ -144,7 +144,7 @@ class IdempotencyListenerTest extends TestCase
         $kernel->handle($this->request());
     }
 
-    public function testRejectsStreamedResponses(): void
+    public function testRejectsStreamedResponses()
     {
         $request = $this->request();
         $request->attributes->set('_controller', static fn () => new StreamedResponse());

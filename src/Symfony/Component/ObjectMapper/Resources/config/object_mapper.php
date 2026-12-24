@@ -52,6 +52,7 @@ return static function (ContainerConfigurator $container) {
                 service('.inner'),
                 service('property_accessor')->ignoreOnInvalid(),
                 service(PropertyReadInfoExtractorInterface::class)->ignoreOnInvalid(),
+                service(PropertyWriteInfoExtractorInterface::class)->ignoreOnInvalid(),
             ])
 
         ->set('object_mapper.metadata_factory.property_type', PropertyTypeMappingMetadataFactory::class)

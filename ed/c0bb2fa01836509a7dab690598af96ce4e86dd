@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T13:34:56Z
+
+I pushed a small change: `inflate()` now computes the offset only when a member ends. On 32-bit PHP the counter overflows after 2 GB, and the subtraction then gave a float to `substr()`, which throws a `TypeError`.

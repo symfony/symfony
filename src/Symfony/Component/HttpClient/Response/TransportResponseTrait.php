@@ -270,7 +270,7 @@ trait TransportResponseTrait
                                 ]);
                             }
 
-                            $response->inflate = \extension_loaded('zlib') && $response->inflate && 'gzip' === ($response->headers['content-encoding'][0] ?? null) ? inflate_init(\ZLIB_ENCODING_GZIP) : null;
+                            $response->inflate = \extension_loaded('zlib') && $response->inflate && \in_array(strtolower($response->headers['content-encoding'][0] ?? ''), ['gzip', 'x-gzip'], true) ? inflate_init(\ZLIB_ENCODING_GZIP) : null;
 
                             if ($response->shouldBuffer instanceof \Closure) {
                                 try {

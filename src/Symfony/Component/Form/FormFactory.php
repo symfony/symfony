@@ -90,9 +90,7 @@ class FormFactory implements FormFactoryInterface
     public function createBuilderForProperty(string $class, string $property, mixed $data = null, array $options = []): FormBuilderInterface
     {
         if (null === $guesser = $this->registry->getTypeGuesser()) {
-            $options = $this->addEmptyDataGuess($class, $property, TextType::class, $options);
-
-            return $this->createNamedBuilder($property, TextType::class, $data, $options);
+            return $this->createBuilderWithEmptyDataGuess($class, $property, TextType::class, $data, $options);
         }
 
         $guessProperty = isset($options['property_path']) ? self::resolveWriteProperty($options['property_path']) ?? $property : $property;
@@ -130,9 +128,20 @@ class FormFactory implements FormFactoryInterface
             $options = array_merge($typeGuessOptions, $options, $attrs);
         }
 
-        $options = $this->addEmptyDataGuess($class, $property, $type, $options);
+        return $this->createBuilderWithEmptyDataGuess($class, $property, $type, $data, $options);
+    }
 
-        return $this->createNamedBuilder($property, $type, $data, $options);
+    private function createBuilderWithEmptyDataGuess(string $class, string $property, string $type, mixed $data, array $options): FormBuilderInterface
+    {
+        $guessedOptions = $this->addEmptyDataGuess($class, $property, $type, $options);
+        $builder = $this->createNamedBuilder($property, $type, $data, $guessedOptions);
+
+        if ($guessedOptions !== $options) {
+            // read by Form, for which a field left empty stays empty
+            $builder->setAttribute('empty_data_guessed', true);
+        }
+
+        return $builder;
     }
 
     /**

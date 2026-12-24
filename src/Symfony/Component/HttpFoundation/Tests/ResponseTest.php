@@ -999,6 +999,14 @@ class ResponseTest extends ResponseTestCase
         $this->assertFalse($response->isInformational());
     }
 
+    public function testIsRedirectComparesNumericLocationsAsStrings()
+    {
+        $response = new Response('', 302, ['Location' => '01']);
+
+        $this->assertTrue($response->isRedirect('01'));
+        $this->assertFalse($response->isRedirect('1'));
+    }
+
     public function testIsRedirectRedirection()
     {
         foreach ([301, 302, 303, 307] as $code) {

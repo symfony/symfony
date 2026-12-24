@@ -22,10 +22,13 @@ use Symfony\Component\Mailer\Event\FailedMessageEvent;
 use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mailer\Event\SentMessageEvent;
 use Symfony\Component\Mailer\Exception\LogicException;
+use Symfony\Component\Mailer\Header\TrackingHeader;
 use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\BodyRendererInterface;
+use Symfony\Component\Mime\Header\Headers;
+use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
@@ -72,6 +75,7 @@ abstract class AbstractTransport implements TransportInterface
         try {
             if (!$this->dispatcher) {
                 $this->ensureRemoteTemplateSupport($message);
+                $message = $this->mapTracking($message);
                 $sentMessage = new SentMessage($message, $envelope);
 
                 $rateLimiter?->consume(1)->ensureAccepted();
@@ -96,6 +100,8 @@ abstract class AbstractTransport implements TransportInterface
 
             $this->ensureRemoteTemplateSupport($message);
 
+            // after the listeners, as they can add the default tracking flags
+            $message = $this->mapTracking($message);
             $sentMessage = new SentMessage($message, $envelope);
 
             try {
@@ -146,6 +152,25 @@ abstract class AbstractTransport implements TransportInterface
     protected function getLogger(): LoggerInterface
     {
         return $this->logger;
+    }
+
+    /**
+     * Replaces the X-Track header with the headers of the provider, for the transports that send the flags this way.
+     */
+    protected function addTrackingHeaders(Headers $headers): void
+    {
+    }
+
+    private function mapTracking(RawMessage $message): RawMessage
+    {
+        if (!$message instanceof Message || !$message->getHeaders()->has(TrackingHeader::NAME)) {
+            return $message;
+        }
+
+        $message = clone $message;
+        $this->addTrackingHeaders($message->getHeaders());
+
+        return $message;
     }
 
     private function ensureRemoteTemplateSupport(RawMessage $message): void

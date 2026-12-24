@@ -13,12 +13,9 @@ namespace Symfony\Component\Mailer\Bridge\Mailjet\Transport;
 
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Header\TrackingHeader;
-use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
-use Symfony\Component\Mime\Message;
-use Symfony\Component\Mime\RawMessage;
+use Symfony\Component\Mime\Header\Headers;
 
 class MailjetSmtpTransport extends EsmtpTransport
 {
@@ -31,20 +28,8 @@ class MailjetSmtpTransport extends EsmtpTransport
         $this->setPassword($password);
     }
 
-    public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
+    protected function addTrackingHeaders(Headers $headers): void
     {
-        if ($message instanceof Message) {
-            $message = clone $message;
-            $this->addMailjetHeaders($message);
-        }
-
-        return parent::send($message, $envelope);
-    }
-
-    private function addMailjetHeaders(Message $message): void
-    {
-        $headers = $message->getHeaders();
-
         if ($tracking = TrackingHeader::fromHeaders($headers)) {
             // an explicit X-Mailjet-Track* header wins over the generic one
             if (null !== $tracking->getOpens() && !$headers->has('X-Mailjet-TrackOpen')) {

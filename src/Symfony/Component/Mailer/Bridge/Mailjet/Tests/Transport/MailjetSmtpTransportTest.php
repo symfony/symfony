@@ -21,18 +21,18 @@ class MailjetSmtpTransportTest extends TestCase
     public function testTrackingHeader()
     {
         $transport = new MailjetSmtpTransport('USERNAME', 'PASSWORD');
-        $method = new \ReflectionMethod(MailjetSmtpTransport::class, 'addMailjetHeaders');
+        $method = new \ReflectionMethod(MailjetSmtpTransport::class, 'addTrackingHeaders');
 
         $enabled = new Email();
         $enabled->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $enabled);
+        $method->invoke($transport, $enabled->getHeaders());
         $this->assertSame('X-Mailjet-TrackOpen: 1', $enabled->getHeaders()->get('X-Mailjet-TrackOpen')->toString());
         $this->assertSame('X-Mailjet-TrackClick: 1', $enabled->getHeaders()->get('X-Mailjet-TrackClick')->toString());
         $this->assertFalse($enabled->getHeaders()->has('X-Track'));
 
         $disabled = new Email();
         $disabled->getHeaders()->add(new TrackingHeader(opens: false, clicks: false));
-        $method->invoke($transport, $disabled);
+        $method->invoke($transport, $disabled->getHeaders());
         $this->assertSame('X-Mailjet-TrackOpen: 0', $disabled->getHeaders()->get('X-Mailjet-TrackOpen')->toString());
         $this->assertSame('X-Mailjet-TrackClick: 0', $disabled->getHeaders()->get('X-Mailjet-TrackClick')->toString());
     }
@@ -40,11 +40,11 @@ class MailjetSmtpTransportTest extends TestCase
     public function testTrackingHeaderControlsOpensAndClicksIndependently()
     {
         $transport = new MailjetSmtpTransport('USERNAME', 'PASSWORD');
-        $method = new \ReflectionMethod(MailjetSmtpTransport::class, 'addMailjetHeaders');
+        $method = new \ReflectionMethod(MailjetSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->add(new TrackingHeader(opens: false));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame('X-Mailjet-TrackOpen: 0', $email->getHeaders()->get('X-Mailjet-TrackOpen')->toString());
         $this->assertNull($email->getHeaders()->get('X-Mailjet-TrackClick'));
@@ -53,12 +53,12 @@ class MailjetSmtpTransportTest extends TestCase
     public function testExplicitMailjetTrackingHeaderWinsOverTrackingHeader()
     {
         $transport = new MailjetSmtpTransport('USERNAME', 'PASSWORD');
-        $method = new \ReflectionMethod(MailjetSmtpTransport::class, 'addMailjetHeaders');
+        $method = new \ReflectionMethod(MailjetSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->addTextHeader('X-Mailjet-TrackClick', '0');
         $email->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame(1, iterator_count($email->getHeaders()->all('X-Mailjet-TrackClick')));
         $this->assertSame('X-Mailjet-TrackClick: 0', $email->getHeaders()->get('X-Mailjet-TrackClick')->toString());

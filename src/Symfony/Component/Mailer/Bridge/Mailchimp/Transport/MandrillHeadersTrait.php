@@ -16,6 +16,7 @@ use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mailer\Header\TagHeader;
 use Symfony\Component\Mailer\Header\TrackingHeader;
 use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\RawMessage;
 
@@ -34,22 +35,8 @@ trait MandrillHeadersTrait
         return parent::send($message, $envelope);
     }
 
-    private function addMandrillHeaders(Message $message): void
+    protected function addTrackingHeaders(Headers $headers): void
     {
-        $headers = $message->getHeaders();
-        $metadata = [];
-        $tags = [];
-
-        foreach ($headers->all() as $name => $header) {
-            if ($header instanceof TagHeader) {
-                $tags[] = $header->getValue();
-                $headers->remove($name);
-            } elseif ($header instanceof MetadataHeader) {
-                $metadata[$header->getKey()] = $header->getValue();
-                $headers->remove($name);
-            }
-        }
-
         if ($tracking = TrackingHeader::fromHeaders($headers)) {
             // an explicit X-MC-Track header wins over the generic one, and a header with
             // both flags null asks for the account defaults, which need no header at all
@@ -67,6 +54,23 @@ trait MandrillHeadersTrait
                 $headers->addTextHeader('X-MC-Track', $enabledAspects ? implode(',', $enabledAspects) : 'none');
             }
             $headers->remove(TrackingHeader::NAME);
+        }
+    }
+
+    private function addMandrillHeaders(Message $message): void
+    {
+        $headers = $message->getHeaders();
+        $metadata = [];
+        $tags = [];
+
+        foreach ($headers->all() as $name => $header) {
+            if ($header instanceof TagHeader) {
+                $tags[] = $header->getValue();
+                $headers->remove($name);
+            } elseif ($header instanceof MetadataHeader) {
+                $metadata[$header->getKey()] = $header->getValue();
+                $headers->remove($name);
+            }
         }
 
         if ($tags) {

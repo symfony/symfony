@@ -67,6 +67,7 @@ final class DkimSigner
         }
         $headersToIgnore['return-path'] = true;
         $headersToIgnore['x-transport'] = true;
+        $headersToIgnore['x-track'] = true;
         foreach ($options['headers_to_ignore'] as $name) {
             $headersToIgnore[strtolower($name)] = true;
         }

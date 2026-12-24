@@ -44,17 +44,17 @@ class MailgunSmtpTransportTest extends TestCase
     public function testTrackingHeader()
     {
         $transport = new MailgunSmtpTransport('user', 'password');
-        $method = new \ReflectionMethod(MailgunSmtpTransport::class, 'addMailgunHeaders');
+        $method = new \ReflectionMethod(MailgunSmtpTransport::class, 'addTrackingHeaders');
 
         $enabled = new Email();
         $enabled->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $enabled);
+        $method->invoke($transport, $enabled->getHeaders());
         $this->assertSame('X-Mailgun-Track-Opens: yes', $enabled->getHeaders()->get('X-Mailgun-Track-Opens')->toString());
         $this->assertSame('X-Mailgun-Track-Clicks: yes', $enabled->getHeaders()->get('X-Mailgun-Track-Clicks')->toString());
 
         $disabled = new Email();
         $disabled->getHeaders()->add(new TrackingHeader(opens: false, clicks: false));
-        $method->invoke($transport, $disabled);
+        $method->invoke($transport, $disabled->getHeaders());
         $this->assertSame('X-Mailgun-Track-Opens: no', $disabled->getHeaders()->get('X-Mailgun-Track-Opens')->toString());
         $this->assertSame('X-Mailgun-Track-Clicks: no', $disabled->getHeaders()->get('X-Mailgun-Track-Clicks')->toString());
     }
@@ -62,11 +62,11 @@ class MailgunSmtpTransportTest extends TestCase
     public function testTrackingHeaderControlsOpensAndClicksIndependently()
     {
         $transport = new MailgunSmtpTransport('user', 'password');
-        $method = new \ReflectionMethod(MailgunSmtpTransport::class, 'addMailgunHeaders');
+        $method = new \ReflectionMethod(MailgunSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->add(new TrackingHeader(clicks: false));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertNull($email->getHeaders()->get('X-Mailgun-Track-Opens'));
         $this->assertSame('X-Mailgun-Track-Clicks: no', $email->getHeaders()->get('X-Mailgun-Track-Clicks')->toString());
@@ -75,12 +75,12 @@ class MailgunSmtpTransportTest extends TestCase
     public function testExplicitMailgunTrackingHeaderWinsOverTrackingHeader()
     {
         $transport = new MailgunSmtpTransport('user', 'password');
-        $method = new \ReflectionMethod(MailgunSmtpTransport::class, 'addMailgunHeaders');
+        $method = new \ReflectionMethod(MailgunSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->addTextHeader('X-Mailgun-Track-Opens', 'no');
         $email->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame(1, iterator_count($email->getHeaders()->all('X-Mailgun-Track-Opens')));
         $this->assertSame('X-Mailgun-Track-Opens: no', $email->getHeaders()->get('X-Mailgun-Track-Opens')->toString());

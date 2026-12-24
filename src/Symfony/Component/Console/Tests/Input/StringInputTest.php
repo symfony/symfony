@@ -53,6 +53,7 @@ class StringInputTest extends TestCase
             ["'a'\r'b'\n'c'\t'd'", ['a', 'b', 'c', 'd'], '->tokenize() parses whitespace chars between args as spaces'],
             ['\"quoted\"', ['"quoted"'], '->tokenize() parses escaped-quoted arguments'],
             ["\'quoted\'", ['\'quoted\''], '->tokenize() parses escaped-quoted arguments'],
+            ['--title=foo\:bar" baz"', ['--title=foo:bar baz'], '->tokenize() handles escapes before a quoted part'],
             ['-a', ['-a'], '->tokenize() parses short options'],
             ['-azc', ['-azc'], '->tokenize() parses aggregated short options'],
             ['-awithavalue', ['-awithavalue'], '->tokenize() parses short options with a value'],

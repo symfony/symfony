@@ -100,6 +100,11 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
     private mixed $viewData = null;
 
     /**
+     * The normalized data given by a guessed "empty_data", when the submitted value is empty.
+     */
+    private mixed $guessedNormData = null;
+
+    /**
      * The submitted values that don't belong to any children.
      */
     private array $extraData = [];
@@ -558,7 +563,7 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
                 // If the form is not compound, the view data is assigned to the submitted data.
                 $viewData = $this->config->getCompound() ? $this->viewData : $submittedData;
 
-                if (FormUtil::isEmpty($viewData)) {
+                if ($isEmpty = FormUtil::isEmpty($viewData)) {
                     $emptyData = $this->config->getEmptyData();
 
                     if ($emptyData instanceof \Closure) {
@@ -584,6 +589,10 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
 
                 // Normalize data to unified representation
                 $normData = $this->viewToNorm($viewData);
+
+                if ($isEmpty && $this->config->getAttribute('empty_data_guessed')) {
+                    $this->guessedNormData = $normData;
+                }
 
                 // Hook to change content of the data in the normalized
                 // representation
@@ -658,6 +667,11 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
             if (!$child->isEmpty()) {
                 return false;
             }
+        }
+
+        // a guessed "empty_data" stands for null in a property that refuses it, the field was still left empty
+        if (null !== $this->guessedNormData && $this->guessedNormData === $this->normData) {
+            return true;
         }
 
         if (null !== $isEmptyCallback = $this->config->getIsEmptyCallback()) {

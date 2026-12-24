@@ -12,6 +12,7 @@
 namespace Symfony\Bridge\Doctrine\Form\ChoiceList;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\DBAL\Types\GuidType;
 use Doctrine\DBAL\Types\Type;
@@ -73,6 +74,12 @@ class ORMQueryBuilderLoader implements EntityLoaderInterface
             // Filter out non-integer values (e.g. ""). If we don't, some
             // databases such as PostgreSQL fail.
             $values = array_values(array_filter($values, static fn ($v) => \is_string($v) && ctype_digit($v) || (string) $v === (string) (int) $v));
+
+            if ($values && $qb->getEntityManager()->getConnection()->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+                // PostgreSQL also fails on integers that don't fit in the column
+                [$min, $max] = ['smallint' => ['-32768', '32767'], 'integer' => ['-2147483648', '2147483647'], 'bigint' => ['-9223372036854775808', '9223372036854775807']][$type];
+                $values = array_values(array_filter($values, static fn ($v) => $min === (string) $v || 0 >= strnatcmp(ltrim((string) $v, '-0'), $max)));
+            }
         } elseif (null !== $type && (\in_array($type, ['ulid', 'uuid', 'guid'], true) || ($types->has($type) && is_subclass_of($types->get($type), AbstractUidType::class)))) {
             $parameterType = ArrayParameterType::STRING;
 

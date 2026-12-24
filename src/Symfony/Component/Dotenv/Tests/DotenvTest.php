@@ -176,6 +176,21 @@ class DotenvTest extends TestCase
             ["FOO=BAR\nBAR='\$FOO'", ['FOO' => 'BAR', 'BAR' => '$FOO']],
             ["FOO_BAR9=BAR\nBAR=\$FOO_BAR9", ['FOO_BAR9' => 'BAR', 'BAR' => 'BAR']],
             ["FOO=BAR\nBAR=\${FOO}Z", ['FOO' => 'BAR', 'BAR' => 'BARZ']],
+            ["FOO=BAR\nBAR=\"\$FOO\"_Z", ['FOO' => 'BAR', 'BAR' => 'BAR_Z']],
+            ["FOO=BAR\nBAR=\$FOO\"_Z\"", ['FOO' => 'BAR', 'BAR' => 'BAR_Z']],
+            ["FOO=BAR\nBAR=\$FOO'_Z'", ['FOO' => 'BAR', 'BAR' => 'BAR_Z']],
+            ["FOO=BAR\nBAR=\"\$FOO\"''_Z", ['FOO' => 'BAR', 'BAR' => 'BAR_Z']],
+            ["FOO=BAR\nBAR=\"\$FOO\"_Z\"\$FOO\"9", ['FOO' => 'BAR', 'BAR' => 'BAR_ZBAR9']],
+            ["FOO=BAR\nBAR=\"\\\\\$FOO\"_Z", ['FOO' => 'BAR', 'BAR' => '\\BAR_Z']],
+            ["FOO=BAR\nBAR=\"\\\$FOO\"_Z", ['FOO' => 'BAR', 'BAR' => '$FOO_Z']],
+            ["FOO=BAR\nBAR='\$FOO'_Z", ['FOO' => 'BAR', 'BAR' => '$FOO_Z']],
+            ["FOO=\nBAR=\"\$FOO\":-Z", ['FOO' => '', 'BAR' => ':-Z']],
+            ["FOO=\nBAR=\${FOO:-\"Z\"}", ['FOO' => '', 'BAR' => 'Z']],
+            ["FOO=BAR\nBAR=\${FOO:-\"pa$\"\"{Z}\"}", ['FOO' => 'BAR', 'BAR' => 'BAR']],
+            ["FOO=BAR\nBAR=\"\${FOO}\$FOO\"_Z", ['FOO' => 'BAR', 'BAR' => 'BARBAR_Z']],
+            ["FOO=BAR\nBAR=\"pa$\"FOO", ['FOO' => 'BAR', 'BAR' => 'pa$FOO']],
+            ["FOO=BAR\nBAR=\"pa$\"'{FOO}'", ['FOO' => 'BAR', 'BAR' => 'pa${FOO}']],
+            ["FOO=BAR\nBAR=\"pa$\"\"\$FOO\"", ['FOO' => 'BAR', 'BAR' => 'pa$BAR']],
             ["FOO=BAR\nBAR=\$FOO}", ['FOO' => 'BAR', 'BAR' => 'BAR}']],
             ["FOO=BAR\nBAR=\\\$FOO", ['FOO' => 'BAR', 'BAR' => '$FOO']],
             ['FOO=" \\$ "', ['FOO' => ' $ ']],
@@ -227,6 +242,9 @@ class DotenvTest extends TestCase
                 ['FOO=$(echo foo)', ['FOO' => 'foo']],
                 ['FOO=$((1+2))', ['FOO' => '3']],
                 ['FOO=FOO$((1+2))BAR', ['FOO' => 'FOO3BAR']],
+                ["FOO=BAR\nBAR=\"\$(echo \"$\"FOO)\"", ['FOO' => 'BAR', 'BAR' => 'BAR']],
+                ["BAR=\"\$(echo '\$FOO\"\"' | tr '\${' 'xy')\"", ['BAR' => 'xFOO']],
+                ["FOO=BAR\nBAR=\"\$(echo \$FOO)\$FOO\"_Z", ['FOO' => 'BAR', 'BAR' => 'BARBAR_Z']],
                 ['FOO=$(echo "$(echo "$(echo "$(echo foo)")")")', ['FOO' => 'foo']],
                 ["FOO=$(echo \"Quotes won't be a problem\")", ['FOO' => 'Quotes won\'t be a problem']],
                 ["FOO=bar\nBAR=$(echo \"FOO is \$FOO\")", ['FOO' => 'bar', 'BAR' => 'FOO is bar']],
@@ -1077,6 +1095,16 @@ class DotenvTest extends TestCase
         // Base file sets original value, override file appends suffix
         file_put_contents($basePath, 'MY_VAR=original');
         file_put_contents($overridePath, 'MY_VAR="${MY_VAR}_suffix"');
+
+        $resetContext();
+        $dotenv = (new Dotenv())->usePutenv();
+        $dotenv->load($basePath);
+        $dotenv->load($overridePath);
+
+        $this->assertSame('original_suffix', getenv('MY_VAR'));
+
+        // Test with the suffix out of the quotes
+        file_put_contents($overridePath, 'MY_VAR="$MY_VAR"_suffix');
 
         $resetContext();
         $dotenv = (new Dotenv())->usePutenv();

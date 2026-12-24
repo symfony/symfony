@@ -425,7 +425,7 @@ final class Dotenv
                 // In single-quoted strings, $ is literal and \ has no special meaning.
                 // Double backslashes so they survive the unescape in resolveValue(),
                 // and mark $ as \x00 so it's not treated as a variable reference.
-                $v .= str_replace(['\\', '$'], ['\\\\', "\x00"], substr($this->data, 1 + $this->cursor, $len - 1));
+                $v = $this->appendSegment($v, str_replace(['\\', '$'], ['\\\\', "\x00"], substr($this->data, 1 + $this->cursor, $len - 1)));
                 $this->lineno += substr_count($this->data, "\n", $this->cursor, $len);
                 $this->cursor += 1 + $len;
             } elseif ('"' === $this->data[$this->cursor]) {
@@ -450,7 +450,7 @@ final class Dotenv
                 $this->lineno += substr_count($value, "\n");
                 $value = strtr($value, ['\\\\' => '\\\\', '\\"' => '"', '\r' => "\r", '\n' => "\n"]);
                 // Mark escaped $ (\$) as \x00 so it's treated as literal
-                $v .= $this->protectEscapedDollars($value);
+                $v = $this->appendSegment($v, $this->protectEscapedDollars($value));
             } else {
                 $value = '';
                 $prevChr = $this->data[$this->cursor - 1];
@@ -475,7 +475,7 @@ final class Dotenv
                     throw $this->createFormatException('A value containing spaces must be surrounded by quotes');
                 }
 
-                $v .= $resolvedValue;
+                $v = $this->appendSegment($v, $resolvedValue);
 
                 if ($this->cursor < $this->end && '#' === $this->data[$this->cursor]) {
                     break;
@@ -486,6 +486,34 @@ final class Dotenv
         $this->skipEmptyLines();
 
         return $v;
+    }
+
+    /**
+     * Appends a quoted or unquoted segment to a raw value, keeping the variable
+     * reference that ends the value apart from the text that starts the segment.
+     */
+    private function appendSegment(string $value, string $segment): string
+    {
+        if ('' === $segment || !str_contains($value, '$')) {
+            return $value.$segment;
+        }
+
+        // leave the content of an unfinished $(...) or ${...} as is
+        foreach (['(' => ')', '{' => '}'] as $open => $close) {
+            if (false !== ($pos = strpos($value, '$'.$open)) && substr_count($value, $open, $pos) > substr_count($value, $close, $pos)) {
+                return $value.$segment;
+            }
+        }
+
+        // "$FOO"bar → ${FOO}bar
+        $value = preg_replace('/\$('.self::VARNAME_REGEX.')$/D', '${$1}', $value);
+
+        // "$"FOO → literal $ followed by FOO
+        if (str_ends_with($value, '$') && preg_match('/[A-Z_{(]/Ai', $segment)) {
+            $value = substr($value, 0, -1)."\x00";
+        }
+
+        return $value.$segment;
     }
 
     /**

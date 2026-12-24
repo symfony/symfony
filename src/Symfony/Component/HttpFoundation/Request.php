@@ -1685,7 +1685,7 @@ class Request
     public function getETags(): array
     {
         // A comma inside an opaque tag is part of the tag (RFC 9110, section 8.8.3).
-        return preg_split('/"[^"]*+"(*SKIP)(*F)|\s*,\s*/', $this->headers->get('If-None-Match', ''), -1, \PREG_SPLIT_NO_EMPTY);
+        return preg_split('/"[^"]*+"(*SKIP)(*F)|\s*,\s*/', implode(',', $this->headers->all('If-None-Match')), -1, \PREG_SPLIT_NO_EMPTY);
     }
 
     public function isNoCache(): bool

@@ -155,7 +155,8 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
             WorkerMessageReceivedEvent::class => ['onMessageReceived', -1024],
             WorkerMessageHandledEvent::class => 'onMessageSettled',
             WorkerMessageFailedEvent::class => 'onMessageSettled',
-            WorkerRunningEvent::class => 'onWorkerRunning',
+            // before the listeners that stop the worker, so that they check their condition once the wait is over
+            WorkerRunningEvent::class => ['onWorkerRunning', 1024],
         ];
     }
 

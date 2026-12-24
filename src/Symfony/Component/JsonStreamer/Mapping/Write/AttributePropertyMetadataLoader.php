@@ -20,6 +20,7 @@ use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\Transformer\PropertyValueTransformerInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\TypeInfo\Exception\ExceptionInterface as TypeInfoExceptionInterface;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
 
@@ -36,6 +37,7 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
         private PropertyMetadataLoaderInterface $decorated,
         private ContainerInterface $transformers,
         private TypeResolverInterface $typeResolver,
+        private ?NameConverterInterface $nameConverter = null,
     ) {
     }
 
@@ -61,7 +63,7 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
             }
 
             $attributesMetadata = $this->getPropertyAttributesMetadata($propertyReflection);
-            $streamedName = $attributesMetadata['name'] ?? $initialStreamedName;
+            $streamedName = $attributesMetadata['name'] ?? $this->nameConverter?->normalize($initialStreamedName, $className, 'json') ?? $initialStreamedName;
 
             if (isset($result[$streamedName])) {
                 throw new InvalidArgumentException(\sprintf('The "%s" and "%s" properties of "%s" have the same "%s" streamed name.', $result[$streamedName]->getName(), $initialName, $className, $streamedName));
@@ -92,7 +94,7 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
             try {
                 $type = $this->typeResolver->resolve($valueTransformerReflection);
             } catch (TypeInfoExceptionInterface $e) {
-                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s" from its nativeToStream callable: %s', $className, $initialName, $e->getMessage()), 0, $e);
+                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s" from its nativeToStream callable: "%s"', $className, $initialName, $e->getMessage()), 0, $e);
             }
 
             $result[$streamedName] = $initialMetadata

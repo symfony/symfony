@@ -45,6 +45,18 @@ final class DiscordTransportTest extends TransportTestCase
         yield [new DummyMessage()];
     }
 
+    public function testSendReportsNestedValidationErrors()
+    {
+        $error = ['message' => 'Invalid Form Body', 'errors' => ['content' => ['_errors' => [['message' => 'Content is too long.']]]]];
+        $response = new MockResponse(json_encode($error), ['http_code' => 400]);
+        $transport = self::createTransport(new MockHttpClient($response));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Content is too long.');
+
+        $transport->send(new ChatMessage('testMessage'));
+    }
+
     public function testSendWithErrorResponseThrows()
     {
         $client = new MockHttpClient(new MockResponse(json_encode(['message' => 'testDescription', 'code' => 'testErrorCode']), ['http_code' => 400]));

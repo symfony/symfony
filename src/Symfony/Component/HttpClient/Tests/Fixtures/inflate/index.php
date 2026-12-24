@@ -9,6 +9,11 @@ switch (parse_url($_SERVER['REQUEST_URI'], \PHP_URL_PATH)) {
     default:
         exit;
 
+    case '/content-encoding':
+        header('Content-Encoding: '.$_SERVER['QUERY_STRING']);
+        echo gzencode('foo');
+        exit;
+
     case '/tiny-chunks':
         header('Transfer-Encoding: chunked');
         echo str_repeat("1\r\nx\r\n", 100000)."0\r\n\r\n";

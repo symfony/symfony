@@ -81,6 +81,15 @@ class QueryParameterValueResolverTest extends TestCase
         $this->assertFalse($request->attributes->has($metadata->getName()));
     }
 
+    public function testMissingParameterForAStagedArgumentType()
+    {
+        $nullable = new ArgumentMetadata('standardClass', \stdClass::class, false, false, null, true, [new MapQueryParameter()]);
+        $withDefault = new ArgumentMetadata('standardClass', \stdClass::class, false, true, $default = new \stdClass(), false, [new MapQueryParameter()]);
+
+        $this->assertSame([null], $this->resolver->resolve(Request::create('/'), $nullable));
+        $this->assertSame([$default], $this->resolver->resolve(Request::create('/'), $withDefault));
+    }
+
     public function testResolvingVariadicOfUnsupportedType()
     {
         $request = Request::create('/', 'GET', ['standardClass' => 'test']);

@@ -46,6 +46,7 @@ EOF
 
 <?php echo $view['translator']->trans('default domain', [], null); ?>
 <?php echo $view['translator']?->trans('nullsafe-method-call'); ?>
+<?php echo $view['translator']->trans(id: '0'); ?>
 <?php echo $view['translator']->trans(id: 'ordered-named-arguments-in-trans-method', parameters: [], domain: 'not_messages'); ?>
 <?php echo $view['translator']->trans(domain: 'not_messages', id: 'disordered-named-arguments-in-trans-method', parameters: []); ?>
 <?php echo $view['translator']?->trans(id: 'nullsafe-method-call-with-named-arguments', domain: 'not_messages'); ?>

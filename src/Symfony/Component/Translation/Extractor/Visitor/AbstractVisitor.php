@@ -94,7 +94,7 @@ abstract class AbstractVisitor
             }
         }
 
-        return array_filter($argumentValues);
+        return array_filter($argumentValues, static fn (?string $value) => null !== $value && '' !== $value);
     }
 
     private function getStringValue(Node $node): ?string

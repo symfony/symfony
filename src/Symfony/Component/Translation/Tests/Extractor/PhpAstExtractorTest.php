@@ -104,6 +104,7 @@ final class PhpAstExtractorTest extends TestCase
                 $expectedNowdoc => 'prefix'.$expectedNowdoc,
                 'concatenated message with heredoc and nowdoc' => 'prefixconcatenated message with heredoc and nowdoc',
                 'default domain' => 'prefixdefault domain',
+                '0' => 'prefix0',
                 'nullsafe-method-call' => 'prefixnullsafe-method-call',
                 'mix-named-arguments' => 'prefixmix-named-arguments',
                 'mix-named-arguments-locale' => 'prefixmix-named-arguments-locale',

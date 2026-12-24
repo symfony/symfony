@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T12:13:26Z
+
+I pushed a small change. PostgreSQL accepts `-2147483648` in an integer column, so the filter now keeps the lowest value of each type.

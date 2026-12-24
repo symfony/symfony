@@ -18,6 +18,7 @@ use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Kernel\RequiredBundle;
 use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 use Symfony\Component\JsonStreamer\Attribute\JsonStreamable;
 use Symfony\Component\JsonStreamer\DependencyInjection\CheckTypeInfoPass;
@@ -53,6 +54,11 @@ class JsonStreamerBundle extends AbstractBundle
         $definition->rootNode()
             ->canBeDisabled()
             ->children()
+                ->stringNode('name_converter')->resolvesAtCompileTime()
+                    ->info('The service id of the name converter applied to the names of the properties without "#[StreamedName]"')
+                    ->example('json_streamer.name_converter.snake_case')
+                    ->defaultNull()
+                ->end()
                 ->arrayNode('default_options')
                     ->addDefaultsIfNotSet()
                     ->ignoreExtraKeys(false)
@@ -83,8 +89,17 @@ class JsonStreamerBundle extends AbstractBundle
         $configurator->import('Resources/config/json_streamer.php');
 
         $container->setParameter('.json_streamer.default_options', $config['default_options']);
-        $container->setParameter('.json_streamer.stream_writers_dir', '%kernel.cache_dir%/json_streamer/stream_writer');
-        $container->setParameter('.json_streamer.stream_readers_dir', '%kernel.cache_dir%/json_streamer/stream_reader');
+
+        // the converted names are hardcoded in the generated code, so each name converter needs its own directories
+        $dirSuffix = null !== $config['name_converter'] ? '/'.hash('xxh128', $config['name_converter']) : '';
+        $container->setParameter('.json_streamer.stream_writers_dir', '%kernel.cache_dir%/json_streamer/stream_writer'.$dirSuffix);
+        $container->setParameter('.json_streamer.stream_readers_dir', '%kernel.cache_dir%/json_streamer/stream_reader'.$dirSuffix);
+
+        if (null !== $config['name_converter']) {
+            foreach (['write', 'read'] as $direction) {
+                $container->getDefinition(".json_streamer.$direction.property_metadata_loader.attribute")->setArgument(3, new Reference($config['name_converter']));
+            }
+        }
 
         if (!interface_exists(CacheWarmerInterface::class)) {
             $container->removeDefinition('.json_streamer.cache_warmer.streamer');

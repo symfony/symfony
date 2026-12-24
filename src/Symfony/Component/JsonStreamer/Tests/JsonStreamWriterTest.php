@@ -20,11 +20,13 @@ use Symfony\Component\JsonStreamer\Exception\ExceptionInterface;
 use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
 use Symfony\Component\JsonStreamer\JsonStreamWriter;
+use Symfony\Component\JsonStreamer\NameConverter\SnakeCaseNameConverter;
 use Symfony\Component\JsonStreamer\StreamerDumper;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnumWithInterface;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyJsonSerializableBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Mapping\SyntheticPropertyMetadataLoader;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\CamelCaseDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummyChild;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyInterface;
@@ -115,6 +117,28 @@ class JsonStreamWriterTest extends TestCase
             $this->assertNotEmpty(glob($dir.'/*.php'));
         } finally {
             $filesystem->remove($dir);
+        }
+    }
+
+    public function testCreateWithNameConverterUsesItsOwnDirectoryByDefault()
+    {
+        $dirs = array_map(static fn (string $class): string => sys_get_temp_dir().'/json_streamer_'.hash('xxh128', \dirname(__DIR__).$class).'/write', ['', SnakeCaseNameConverter::class]);
+        $filesystem = new Filesystem();
+        $filesystem->remove($dirs);
+
+        try {
+            $dummy = new CamelCaseDummy();
+            $dummy->firstName = 'Jane';
+            $dummy->owner = 1;
+            $type = Type::object(CamelCaseDummy::class);
+
+            $this->assertSame('{"firstName":"Jane","ownerId":1}', (string) JsonStreamWriter::create()->write($dummy, $type));
+            $this->assertSame('{"first_name":"Jane","ownerId":1}', (string) JsonStreamWriter::create(nameConverter: new SnakeCaseNameConverter())->write($dummy, $type));
+
+            $this->assertNotEmpty(glob($dirs[0].'/*.php'));
+            $this->assertNotEmpty(glob($dirs[1].'/*.php'));
+        } finally {
+            $filesystem->remove($dirs);
         }
     }
 

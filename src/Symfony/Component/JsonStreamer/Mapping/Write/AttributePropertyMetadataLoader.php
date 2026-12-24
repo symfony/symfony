@@ -18,8 +18,10 @@ use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
 use Symfony\Component\JsonStreamer\Exception\RuntimeException;
 use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
+use Symfony\Component\JsonStreamer\NameConverter\NameConverterInterface;
 use Symfony\Component\JsonStreamer\Transformer\PropertyValueTransformerInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface as SerializerNameConverterInterface;
 use Symfony\Component\TypeInfo\Exception\ExceptionInterface as TypeInfoExceptionInterface;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
 
@@ -36,6 +38,7 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
         private PropertyMetadataLoaderInterface $decorated,
         private ContainerInterface $transformers,
         private TypeResolverInterface $typeResolver,
+        private NameConverterInterface|SerializerNameConverterInterface|null $nameConverter = null,
     ) {
     }
 
@@ -61,7 +64,7 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
             }
 
             $attributesMetadata = $this->getPropertyAttributesMetadata($propertyReflection);
-            $streamedName = $attributesMetadata['name'] ?? $initialStreamedName;
+            $streamedName = $attributesMetadata['name'] ?? ($initialStreamedName === $initialName ? $this->convertName($initialName, $className) : $initialStreamedName);
 
             if (isset($result[$streamedName])) {
                 throw new InvalidArgumentException(\sprintf('The "%s" and "%s" properties of "%s" have the same "%s" streamed name.', $result[$streamedName]->getName(), $initialName, $className, $streamedName));
@@ -101,6 +104,18 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
         }
 
         return $result;
+    }
+
+    /**
+     * @param class-string $className
+     */
+    private function convertName(string $name, string $className): string
+    {
+        return match (true) {
+            null === $this->nameConverter => $name,
+            $this->nameConverter instanceof NameConverterInterface => $this->nameConverter->convert($name, $className),
+            default => $this->nameConverter->normalize($name, $className, 'json'),
+        };
     }
 
     /**

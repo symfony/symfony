@@ -18,6 +18,7 @@ use Symfony\Component\JsonStreamer\Mapping\GenericTypePropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\Mapping\Write\AttributePropertyMetadataLoader;
+use Symfony\Component\JsonStreamer\NameConverter\NameConverterInterface;
 use Symfony\Component\JsonStreamer\Transformer\BcMathNumberValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\DateIntervalValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\DateTimeValueObjectTransformer;
@@ -28,6 +29,7 @@ use Symfony\Component\JsonStreamer\Transformer\UlidValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\UuidValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
 use Symfony\Component\JsonStreamer\Write\StreamWriterGenerator;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface as SerializerNameConverterInterface;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
@@ -116,9 +118,9 @@ final class JsonStreamWriter implements StreamWriterInterface
     /**
      * @param array<string, PropertyValueTransformerInterface|ValueObjectTransformerInterface> $transformers
      */
-    public static function create(array $transformers = [], ?string $streamWritersDir = null): self
+    public static function create(array $transformers = [], ?string $streamWritersDir = null, NameConverterInterface|SerializerNameConverterInterface|null $nameConverter = null): self
     {
-        $streamWritersDir ??= sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__).'/write';
+        $streamWritersDir ??= sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__.($nameConverter ? $nameConverter::class : '')).'/write';
         $transformers += [
             \DateTimeInterface::class => new DateTimeValueObjectTransformer(),
             \DateInterval::class => new DateIntervalValueObjectTransformer(),
@@ -153,6 +155,7 @@ final class JsonStreamWriter implements StreamWriterInterface
                 new PropertyMetadataLoader(TypeResolver::create()),
                 $transformersContainer,
                 TypeResolver::create(),
+                $nameConverter,
             ),
             $typeContextFactory,
         );

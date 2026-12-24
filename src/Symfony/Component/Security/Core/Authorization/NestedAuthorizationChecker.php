@@ -61,6 +61,10 @@ final class NestedAuthorizationChecker implements AuthorizationCheckerInterface,
             return true;
         }
 
+        if ($attribute instanceof \BackedEnum) {
+            $attribute = $attribute->value;
+        }
+
         // like the firewall does, only the voter of the checked attribute can request a re-authentication for it
         foreach ($accessDecision->votes as $vote) {
             if (VoterInterface::ACCESS_DENIED === $vote->result && $attribute === $vote->reAuthenticationAttribute) {

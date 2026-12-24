@@ -138,4 +138,35 @@ class ClosureVoterTest extends TestCase
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($admin, null, [$isAdmin]));
         $this->assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($user, null, [$isAdmin]));
     }
+
+    public function testADeniedBackedEnumAttributeRequestsTheReAuthentication()
+    {
+        $token = new UsernamePasswordToken(new InMemoryUser('john', 'password'), 'main');
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken($token);
+        $voter = new ClosureVoter(new AuthorizationChecker($tokenStorage, new AccessDecisionManager([new AuthenticatedVoter(new AuthenticationTrustResolver(300))], null, true)));
+
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($token, null, [static fn (IsGrantedContext $context): bool => $context->isGranted(DummyRole::Recent)], $vote = new Vote()));
+        $this->assertSame(AuthenticatedVoter::IS_AUTHENTICATED_RECENTLY, $vote->reAuthenticationAttribute);
+    }
+
+    public function testBackedEnumAttributesAreNormalizedForAnotherUser()
+    {
+        $tokenStorage = new TokenStorage();
+        $voters = new \ArrayObject([new RoleVoter()]);
+        $accessDecisionManager = new AccessDecisionManager($voters, null, true);
+        $authorizationChecker = new AuthorizationChecker($tokenStorage, $accessDecisionManager);
+        $voters[] = new ClosureVoter($authorizationChecker, $accessDecisionManager, $tokenStorage);
+
+        $this->assertTrue($authorizationChecker->isGrantedForUser(
+            new InMemoryUser('bob', null, ['ROLE_ADMIN']),
+            static fn (IsGrantedContext $context) => $context->isGranted(DummyRole::Admin),
+        ));
+    }
+}
+
+enum DummyRole: string
+{
+    case Admin = 'ROLE_ADMIN';
+    case Recent = 'IS_AUTHENTICATED_RECENTLY';
 }

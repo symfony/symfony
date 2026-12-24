@@ -415,6 +415,26 @@ class AccessDecisionManagerTest extends TestCase
         $this->assertTrue($manager->decide(new NullToken(), ['ROLE_FOO'], null, true));
     }
 
+    #[DataProvider('provideBackedEnumAttributes')]
+    public function testBackedEnumAttributes(bool $normalize, \BackedEnum $attribute, mixed $expected)
+    {
+        $token = new NullToken();
+        $voter = $this->createMock(VoterInterface::class);
+        $voter->expects($this->once())
+            ->method('vote')
+            ->with($token, null, $this->identicalTo([$expected]))
+            ->willReturn(VoterInterface::ACCESS_GRANTED);
+
+        $this->assertTrue(new AccessDecisionManager([$voter], null, $normalize)->decide($token, [$attribute]));
+    }
+
+    public static function provideBackedEnumAttributes(): iterable
+    {
+        yield 'disabled' => [false, StringBackedAttribute::Edit, StringBackedAttribute::Edit];
+        yield 'string-backed' => [true, StringBackedAttribute::Edit, 'post_edit'];
+        yield 'int-backed' => [true, IntBackedAttribute::Edit, IntBackedAttribute::Edit];
+    }
+
     private function getExpectedVoter(int $vote): VoterInterface
     {
         $voter = $this->createMock(VoterInterface::class);
@@ -432,4 +452,14 @@ class AccessDecisionManagerTest extends TestCase
 
         return $voter;
     }
+}
+
+enum StringBackedAttribute: string
+{
+    case Edit = 'post_edit';
+}
+
+enum IntBackedAttribute: int
+{
+    case Edit = 1;
 }

@@ -37,6 +37,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\RoleVoter;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Core\Exception\LogicException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Security\Http\EventListener\IsGrantedAttributeListener;
 use Symfony\Component\Security\Http\Tests\Fixtures\IsGrantedAttributeController;
@@ -115,6 +116,46 @@ class IsGrantedAttributeListenerTest extends TestCase
 
         $listener = new IsGrantedAttributeListener($authChecker);
         $listener->onKernelControllerArguments($event);
+    }
+
+    public function testIsGrantedWithBackedEnumAttribute()
+    {
+        $authChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authChecker->expects($this->once())
+            ->method('isGranted')
+            ->with(DummyPermission::Edit)
+            ->willReturn(true);
+
+        $event = new ControllerArgumentsEvent(
+            $this->createStub(HttpKernelInterface::class),
+            #[IsGranted(DummyPermission::Edit)] static fn () => null,
+            [],
+            new Request(),
+            null
+        );
+
+        new IsGrantedAttributeListener($authChecker, null, null, true)->onKernelControllerArguments($event);
+    }
+
+    #[DataProvider('provideUnsupportedBackedEnumAttributes')]
+    public function testIsGrantedWithUnsupportedBackedEnumAttribute(bool $normalize, \BackedEnum $attribute, string $message)
+    {
+        $authChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authChecker->expects($this->never())->method('isGranted');
+
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn () => null, [], new Request(), null);
+        $listener = new IsGrantedAttributeListener($authChecker, null, null, $normalize);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($message);
+
+        $listener->onKernelControllerAttribute(new ControllerAttributeEvent(new IsGranted($attribute), $event));
+    }
+
+    public static function provideUnsupportedBackedEnumAttributes(): iterable
+    {
+        yield 'disabled' => [false, DummyPermission::Edit, 'DummyPermission::Edit" enum case cannot be used with the #[IsGranted] attribute: enable the "security.normalize_backed_enum_attributes" option'];
+        yield 'int-backed' => [true, DummyIntPermission::Edit, 'DummyIntPermission::Edit" enum case cannot be used with the #[IsGranted] attribute: only string-backed enums are supported.'];
     }
 
     public function testIsGrantedSubjectFromArguments()
@@ -814,4 +855,14 @@ class IsGrantedAttributeListenerTest extends TestCase
         $listener = new IsGrantedAttributeListener($authChecker);
         $listener->onKernelControllerAttribute(new ControllerAttributeEvent(new IsGranted('ROLE_ADMIN'), $event));
     }
+}
+
+enum DummyPermission: string
+{
+    case Edit = 'edit';
+}
+
+enum DummyIntPermission: int
+{
+    case Edit = 1;
 }

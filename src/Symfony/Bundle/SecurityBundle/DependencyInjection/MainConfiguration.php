@@ -82,6 +82,10 @@ class MainConfiguration implements ConfigurationInterface
                     ->cannotBeEmpty()
                     ->defaultValue(ExposeSecurityLevel::None)
                 ->end()
+                ->booleanNode('normalize_backed_enum_attributes')
+                    ->info('Pass string-backed enum attributes to the voters as their value.')
+                    ->defaultFalse()
+                ->end()
                 ->booleanNode('erase_credentials')
                     ->defaultTrue()
                     ->setDeprecated('symfony/security-bundle', '8.1', 'Setting the "%path%.%node%" configuration option is deprecated. It will be removed in Symfony 9.0, as the "eraseCredentials()" method was removed in Symfony 8.0.')
@@ -111,6 +115,10 @@ class MainConfiguration implements ConfigurationInterface
                         ->thenInvalid('"service" and "strategy_service" cannot be used together.')
                     ->end()
                 ->end()
+            ->end()
+            ->validate()
+                ->ifTrue(static fn ($v) => $v['normalize_backed_enum_attributes'] && isset($v['access_decision_manager']['service']))
+                ->thenInvalid('"normalize_backed_enum_attributes" cannot be used with a custom "access_decision_manager.service".')
             ->end()
         ;
 

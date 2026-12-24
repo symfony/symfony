@@ -7,6 +7,7 @@ CHANGELOG
  * Show in the profiler the access decisions a voter asks for under its own decision
  * Add the `is_granted` option to access control rules and deprecate their `roles` option
  * Add the `request_attributes` option to access control rules and deprecate their `attributes` option
+ * Add the `normalize_backed_enum_attributes` option to pass string-backed enum attributes to voters as their value
 
 8.2
 ---

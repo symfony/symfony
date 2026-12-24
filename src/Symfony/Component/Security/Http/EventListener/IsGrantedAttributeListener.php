@@ -27,6 +27,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Core\Authorization\AccessDecision;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Core\Exception\LogicException;
 use Symfony\Component\Security\Core\Exception\RuntimeException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -38,12 +39,14 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class IsGrantedAttributeListener implements EventSubscriberInterface
 {
     /**
-     * @param (\Closure(ControllerArgumentsEvent): void)|null $mapRequestPayload Maps the arguments of the event that #[MapRequestPayload], #[MapQueryString] or #[MapUploadedFile] did not map yet
+     * @param (\Closure(ControllerArgumentsEvent): void)|null $mapRequestPayload             Maps the arguments of the event that #[MapRequestPayload], #[MapQueryString] or #[MapUploadedFile] did not map yet
+     * @param bool                                            $normalizeBackedEnumAttributes Whether the access decision manager passes string-backed enum attributes to the voters as their value
      */
     public function __construct(
         private readonly AuthorizationCheckerInterface $authChecker,
         private ?ExpressionLanguage $expressionLanguage = null,
         private ?\Closure $mapRequestPayload = null,
+        private bool $normalizeBackedEnumAttributes = false,
     ) {
     }
 
@@ -81,6 +84,10 @@ class IsGrantedAttributeListener implements EventSubscriberInterface
 
     private function processAttribute(IsGranted $attribute, ControllerArgumentsEvent $event): void
     {
+        if (($enum = $attribute->attribute) instanceof \BackedEnum && !($this->normalizeBackedEnumAttributes && \is_string($enum->value))) {
+            throw new LogicException(\sprintf('The "%s::%s" enum case cannot be used with the #[IsGranted] attribute: ', $enum::class, $enum->name).(\is_string($enum->value) ? 'enable the "security.normalize_backed_enum_attributes" option to pass its value to the voters.' : 'only string-backed enums are supported.'));
+        }
+
         $request = $event->getRequest();
 
         if ($attribute->methods && !\in_array($request->getMethod(), array_map('strtoupper', $attribute->methods), true)) {

@@ -456,6 +456,23 @@ class ExceptionListenerTest extends TestCase
         $this->assertSame($exception, $event->getThrowable());
     }
 
+    public function testReAuthenticationEntryPointStartsWhenTheDeniedAttributeIsABackedEnum()
+    {
+        $exception = $this->decide([AuthenticatedVoter::IS_AUTHENTICATED_RECENTLY]);
+        $exception->setAttributes([DummyAuthentication::Recent]);
+        $event = $this->createEvent($exception);
+
+        $entryPoint = $this->createMock(ReAuthenticationEntryPointInterface::class);
+        $entryPoint->expects($this->once())
+            ->method('startReAuthentication')
+            ->willReturn(new Response('Confirm your password', 200));
+
+        $listener = $this->createExceptionListener($this->createTokenStorageWithAToken(), $this->createFullFledgedTrustResolver(), null, null, null, null, $entryPoint);
+        $listener->onKernelException($event);
+
+        $this->assertSame('Confirm your password', $event->getResponse()->getContent());
+    }
+
     public function testReAuthenticationEntryPointStartsWhenAVeryRecentAuthenticationIsRequired()
     {
         $exception = $this->decide([AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY]);
@@ -783,6 +800,11 @@ class ExceptionListenerTest extends TestCase
 
         $this->assertInstanceOf(AccessDeniedHttpException::class, $event->getThrowable());
     }
+}
+
+enum DummyAuthentication: string
+{
+    case Recent = 'IS_AUTHENTICATED_RECENTLY';
 }
 
 interface ReAuthenticatingEntryPoint extends AuthenticationEntryPointInterface, ReAuthenticationEntryPointInterface

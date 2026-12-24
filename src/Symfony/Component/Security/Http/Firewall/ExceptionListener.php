@@ -266,10 +266,11 @@ class ExceptionListener
             return null;
         }
 
-        $checksApart = $attributes[0] instanceof Expression || $attributes[0] instanceof \Closure;
+        $attribute = $attributes[0] instanceof \BackedEnum ? $attributes[0]->value : $attributes[0];
+        $checksApart = $attribute instanceof Expression || $attribute instanceof \Closure;
 
         foreach ($exception->getAccessDecision()?->votes ?? [] as $vote) {
-            if (VoterInterface::ACCESS_DENIED === $vote->result && null !== $vote->reAuthenticationAttribute && ($checksApart || $attributes[0] === $vote->reAuthenticationAttribute)) {
+            if (VoterInterface::ACCESS_DENIED === $vote->result && null !== $vote->reAuthenticationAttribute && ($checksApart || $attribute === $vote->reAuthenticationAttribute)) {
                 return $vote->reAuthenticationAttribute;
             }
         }

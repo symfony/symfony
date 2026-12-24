@@ -106,6 +106,37 @@ class SecurityExtensionTest extends TestCase
      */
     private const OIDC_SIGNING_KEY = '{"kty":"EC","crv":"P-256","x":"0QEAsI1wGI-dmYatdUZoWSRWggLEpyzopuhwk-YUnA4","y":"KYl-qyZ26HobuYwlQh-r0iHX61thfP82qqEku7i0woo","d":"iA_TV2zvftni_9aFAQwFO_9aypfJFCSpcCyevDvz220"}';
 
+    #[TestWith([[], false])]
+    #[TestWith([['normalize_backed_enum_attributes' => true], true])]
+    public function testNormalizeBackedEnumAttributes(array $config, bool $expected)
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', $config + [
+            'providers' => ['default' => ['id' => 'foo']],
+            'firewalls' => ['main' => ['http_basic' => null]],
+        ]);
+        $container->compile();
+
+        $this->assertSame($expected, $container->getDefinition('security.access.decision_manager')->getArgument(2));
+        $this->assertSame($expected, $container->getDefinition('controller.is_granted_attribute_listener')->getArgument(3));
+    }
+
+    public function testNormalizeBackedEnumAttributesWithCustomAccessDecisionManager()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'normalize_backed_enum_attributes' => true,
+            'access_decision_manager' => ['service' => 'foo'],
+            'providers' => ['default' => ['id' => 'foo']],
+            'firewalls' => ['main' => ['http_basic' => null]],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('"normalize_backed_enum_attributes" cannot be used with a custom "access_decision_manager.service".');
+
+        $container->compile();
+    }
+
     public function testLdapAndNonLdapVariantsOfTheSameAuthenticatorCanShareAFirewall()
     {
         $container = $this->getRawContainer();

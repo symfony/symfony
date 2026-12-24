@@ -166,7 +166,7 @@ final class Locales extends ResourceBundle
     {
         $defaultFallback = Locale::getDefaultFallback();
 
-        if (null !== $defaultFallback && $defaultFallback === Locale::getFallback(strstr($displayLocale.'_', '_', true))) {
+        if (null !== $defaultFallback && $defaultFallback === Locale::getFallback(substr($displayLocale, 0, strcspn($displayLocale, '_-')))) {
             return [$displayLocale, $defaultFallback];
         }
 

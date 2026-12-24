@@ -205,6 +205,31 @@ class MailerSendApiTransportTest extends TestCase
         $transport->send($mail);
     }
 
+    public function testSendThrowsWhenAllSuppressedWithoutMessage()
+    {
+        $client = new MockHttpClient(static fn (string $method, string $url, array $options): ResponseInterface => new JsonMockResponse([
+            'warnings' => [
+                [
+                    'type' => 'ALL_SUPPRESSED',
+                ],
+            ],
+        ], [
+            'http_code' => 202,
+        ]));
+
+        $transport = new MailerSendApiTransport('ACCESS_KEY', $client);
+
+        $mail = new Email();
+        $mail->subject('Test subject')
+            ->to(new Address('test_to@example.com', 'Test to name'))
+            ->from(new Address('test_from@example.com', 'Test from name'))
+            ->text('Lorem ipsum.');
+
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('Unable to send an email: All suppressed');
+        $transport->send($mail);
+    }
+
     public function testSendThrowsForBadResponse()
     {
         $client = new MockHttpClient(static fn (string $method, string $url, array $options): ResponseInterface => new MockResponse('test', [

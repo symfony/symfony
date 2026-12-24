@@ -71,7 +71,7 @@ final class MailerSendApiTransport extends AbstractApiTransport
         }
 
         if (isset($result['warnings'][0]['type']) && 'ALL_SUPPRESSED' === $result['warnings'][0]['type']) {
-            throw new HttpTransportException('Unable to send an email: '.$result['message'] ?? 'All suppressed', $response);
+            throw new HttpTransportException('Unable to send an email: '.($result['message'] ?? 'All suppressed'), $response);
         }
 
         if (isset($headers['x-message-id'][0])) {

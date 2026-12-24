@@ -17,12 +17,14 @@ use Fabpot\Amp\Sqlite\SqliteConnectionPool;
 use Fabpot\Amp\Sqlite\SqliteConnector;
 use Fabpot\Amp\Sqlite\SqliteTransactionMode;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Bridge\AmpSql\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransport;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\Backend\SqliteBackend;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\Connection;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
@@ -172,6 +174,47 @@ final class AmpSqlTransportTest extends TestCase
             self::assertSame([], iterator_to_array($transport->get()));
             $transport->ack($received);
         } finally {
+            $transport->close();
+        }
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    public function testKeepaliveFromASignalHandler()
+    {
+        $transport = $this->createTransport(['redeliver_timeout' => 4]);
+        $asyncSignals = pcntl_async_signals(true);
+        $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
+        $errors = [];
+
+        try {
+            $transport->send(new Envelope(new DummyMessage('kept-alive')));
+            $received = iterator_to_array($transport->get())[0];
+            pcntl_signal(\SIGUSR1, static function () use ($transport, $received, &$errors) {
+                try {
+                    $transport->keepalive($received, 4);
+                } catch (TransportException $e) {
+                    $errors[] = $e->getMessage();
+                }
+            });
+
+            delay(2.0);
+            posix_kill(getmypid(), \SIGUSR1);
+            delay(2.5);
+
+            self::assertSame([], $errors);
+            self::assertSame([], iterator_to_array($transport->get()));
+
+            // nothing runs the event loop between these requests
+            posix_kill(getmypid(), \SIGUSR1);
+            posix_kill(getmypid(), \SIGUSR1);
+
+            self::assertSame(['Could not keep the AMPHP SQL message alive: the event loop is blocked.'], $errors);
+            $transport->ack($received);
+            self::assertNull($transport->find($received->last(TransportMessageIdStamp::class)->getId()));
+        } finally {
+            pcntl_signal(\SIGUSR1, $previousHandler);
+            pcntl_async_signals($asyncSignals);
             $transport->close();
         }
     }

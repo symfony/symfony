@@ -1143,6 +1143,55 @@ class DotenvTest extends TestCase
         @rmdir($tmpdir);
     }
 
+    #[DataProvider('getVariablesReferencingSelfReferencingVariables')]
+    public function testLoadVariableReferencingSelfReferencingVariable(string $data, array $expected, array $env = [])
+    {
+        $resetContext = static function (): void {
+            foreach (['SYMFONY_DOTENV_VARS', 'FOO', 'BAR', 'BAZ'] as $name) {
+                unset($_ENV[$name], $_SERVER[$name]);
+                putenv($name);
+            }
+        };
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+
+        try {
+            foreach ([$data, implode("\n", array_reverse(explode("\n", $data)))] as $content) {
+                file_put_contents($path, $content);
+
+                $resetContext();
+                foreach ($env as $name => $value) {
+                    $_ENV[$name] = $_SERVER[$name] = $value;
+                }
+                (new Dotenv())->usePutenv()->overload($path);
+
+                foreach ($expected as $name => $value) {
+                    $this->assertSame($value, $_ENV[$name]);
+                    $this->assertSame($value, $_SERVER[$name]);
+                    $this->assertSame($value, getenv($name));
+                }
+            }
+        } finally {
+            $resetContext();
+            unlink($path);
+            @rmdir($tmpdir);
+        }
+    }
+
+    public static function getVariablesReferencingSelfReferencingVariables(): iterable
+    {
+        yield 'default value' => ["FOO=\${FOO:-app}_test\nBAR=db/\${FOO}", ['FOO' => 'app_test', 'BAR' => 'db/app_test']];
+        yield 'external value' => ["FOO=\${FOO}_test\nBAR=db/\${FOO}", ['FOO' => 'app_test', 'BAR' => 'db/app_test'], ['FOO' => 'app']];
+        yield 'external value with a $' => ["FOO=\${FOO}_test\nBAR=db/\${FOO}", ['FOO' => 'a$BAZ_test', 'BAR' => 'db/a$BAZ_test'], ['FOO' => 'a$BAZ']];
+        yield 'no value' => ["FOO=\$FOO:a\nBAR=\$FOO", ['FOO' => ':a', 'BAR' => ':a']];
+        yield 'without braces' => ["FOO=\${FOO:-a}b\nBAZ=c\nBAR=\$FOO\$BAZ", ['FOO' => 'ab', 'BAR' => 'abc']];
+        yield 'with a closing brace' => ["FOO=\${FOO:-a}b\nBAR=\"{\$FOO}\"", ['FOO' => 'ab', 'BAR' => '{ab}']];
+        yield 'with an unused default value' => ["FOO=\${FOO:-a}b\nBAR=\${FOO:-c}", ['FOO' => 'ab', 'BAR' => 'ab']];
+        yield 'with a used default value' => ["FOO=\${FOO}\nBAR=\${FOO:-c}", ['FOO' => '', 'BAR' => 'c']];
+        yield 'several self-references' => ["FOO=\${FOO:-a}b\nBAR=\${BAR:-c}\$FOO\nBAZ=\$BAR", ['FOO' => 'ab', 'BAR' => 'cab', 'BAZ' => 'cab']];
+    }
+
     public function testLoadEnvSelfReferencingEnvKeyControlsFileLoading()
     {
         $resetContext = static function (): void {

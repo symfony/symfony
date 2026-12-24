@@ -614,7 +614,7 @@ final class Dotenv
         }, $value);
     }
 
-    private function resolveVariables(string $value, array $loadedVars, array $rawVars = []): string
+    private function resolveVariables(string $value, array $loadedVars, array $rawVars = [], ?string $onlyVar = null): string
     {
         if (!str_contains($value, '$')) {
             return $value;
@@ -636,7 +636,7 @@ final class Dotenv
             )?
         /x';
 
-        return preg_replace_callback($regex, function ($matches) use ($loadedVars, $rawVars) {
+        return preg_replace_callback($regex, function ($matches) use ($loadedVars, $rawVars, $onlyVar) {
             // odd number of backslashes means the $ character is escaped
             if (1 === \strlen($matches['backslashes']) % 2) {
                 return substr($matches[0], 1);
@@ -652,6 +652,12 @@ final class Dotenv
             }
 
             $name = $matches['name'];
+
+            if (null !== $onlyVar && $name !== $onlyVar) {
+                // the braces keep the name apart from the text that follows
+                return $matches['backslashes'].'${'.$name.($matches['default_value'] ?? '').'}'.($matches['opening_brace'] ? '' : $matches['closing_brace'] ?? '');
+            }
+
             $isRaw = false;
             if (isset($loadedVars[$name]) && isset($this->values[$name])) {
                 $value = $this->values[$name];
@@ -867,9 +873,10 @@ final class Dotenv
                 }
             }
 
-            for ($pass = 0; $pass < 5; ++$pass) {
+            // Start with a pass that resolves only the self-references, so that they are not expanded again in the vars that use them
+            for ($pass = $selfReferencingVars ? -1 : 0; $pass < 5; ++$pass) {
                 $resolved = [];
-                foreach ($rawVars as $name => $_) {
+                foreach (0 > $pass ? $selfReferencingVars : $rawVars as $name => $_) {
                     if (!str_contains($value = $_ENV[$name] ?? '', '$')) {
                         continue;
                     }
@@ -894,7 +901,7 @@ final class Dotenv
                     }
 
                     $resolvedValue = $this->resolveCommands($value, $loadedVars);
-                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars, $rawVars);
+                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars, $rawVars, 0 > $pass ? $name : null);
 
                     if (isset($selfReferencingVars[$name])) {
                         if (null !== $envBackup) {
@@ -914,10 +921,11 @@ final class Dotenv
                         $resolved[$name] = $resolvedValue;
                     }
                 }
-                if (!$resolved) {
+                if ($resolved) {
+                    $this->populate($resolved, true);
+                } elseif (0 <= $pass) {
                     break;
                 }
-                $this->populate($resolved, true);
             }
             if (5 === $pass && $resolved) {
                 throw new VariableCircularReferenceException('Too many levels of variable indirection in env vars: '.implode(', ', array_keys($resolved)).'.');

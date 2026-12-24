@@ -279,6 +279,22 @@ class TranslatorTest extends TestCase
         $this->assertSame(['enabled'], $enabled);
     }
 
+    public function testCheckedMatchesInputTypesCaseInsensitively()
+    {
+        $translator = new Translator();
+        $translator->registerExtension(new HtmlExtension($translator));
+        $document = new \DOMDocument();
+        $document->loadHTML('<input id="a" type="CHECKBOX" checked><input id="b" type="Radio" checked><input id="c" type="TEXT" checked><input id="d" type="RADIO">');
+        $xpath = new \DOMXPath($document);
+
+        $checked = [];
+        foreach ($xpath->query($translator->cssToXPath('input:checked')) as $node) {
+            $checked[] = $node->getAttribute('id');
+        }
+
+        $this->assertSame(['a', 'b'], $checked);
+    }
+
     public function testCheckedMatchesSelectedOptions()
     {
         $translator = new Translator();

@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mailer\Bridge\Mailchimp\RemoteEvent\MailchimpPayloadConverter;
 use Symfony\Component\Mailer\Bridge\Mailchimp\Webhook\MailchimpRequestParser;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
+use Symfony\Component\Webhook\Exception\RejectWebhookException;
 use Symfony\Component\Webhook\Test\AbstractRequestParserTestCase;
 
 class MailchimpRequestParserTest extends AbstractRequestParserTestCase
@@ -53,6 +54,16 @@ class MailchimpRequestParserTest extends AbstractRequestParserTestCase
 
         $parser = $this->createRequestParser();
 
-        $this->assertNull($parser->parse($request, $this->getSecret()));
+        try {
+            $parser->parse($request, $this->getSecret());
+            $this->fail('A RejectWebhookException with a 200 status code should have been thrown.');
+        } catch (RejectWebhookException $e) {
+            $this->assertSame(200, $e->getStatusCode());
+        }
+    }
+
+    public function testSuccessfulResponseIsA200()
+    {
+        $this->assertSame(200, $this->createRequestParser()->createSuccessfulResponse()->getStatusCode());
     }
 }

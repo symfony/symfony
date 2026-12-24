@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\ChainRequestMatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\MethodRequestMatcher;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Bridge\Mailchimp\RemoteEvent\MailchimpPayloadConverter;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\RemoteEvent\Exception\ParseException;
@@ -29,6 +30,14 @@ final class MailchimpRequestParser extends AbstractRequestParser
     ) {
     }
 
+    /**
+     * Mailchimp sends the events again when the status code is not 200.
+     */
+    public function createSuccessfulResponse(?Request $request = null): Response
+    {
+        return new Response();
+    }
+
     protected function getRequestMatcher(): RequestMatcherInterface
     {
         return new ChainRequestMatcher([
@@ -36,7 +45,7 @@ final class MailchimpRequestParser extends AbstractRequestParser
         ]);
     }
 
-    protected function doParse(Request $request, #[\SensitiveParameter] string $secret): RemoteEvent|array|null
+    protected function doParse(Request $request, #[\SensitiveParameter] string $secret): RemoteEvent|array
     {
         if (!$secret) {
             throw new InvalidArgumentException('A non-empty secret is required.');
@@ -51,7 +60,7 @@ final class MailchimpRequestParser extends AbstractRequestParser
 
         // Mailchimp sends an empty array to verify the webhook URL is reachable.
         if ([] === $events = json_decode($content['mandrill_events'], true)) {
-            return null;
+            throw new RejectWebhookException(200);
         }
 
         if (!isset($events[0]['event']) || !isset($events[0]['msg'])) {

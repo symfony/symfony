@@ -1501,6 +1501,17 @@ class TuiTest extends TestCase
         $this->assertStringNotContainsString('[run returned]', $output);
     }
 
+    public function testAFatalErrorRestoresTheTitle()
+    {
+        [$output, $status] = $this->runFixture('fatal_error_with_title.php');
+
+        $this->assertSame(255, $status, $output);
+        $this->assertStringContainsString("\x1b[22;0t\x1b]0;App\x07[fatal]", $output);
+        [, $afterError] = explode('[fatal]', $output, 2);
+        $this->assertStringContainsString('Allowed memory size', $afterError);
+        $this->assertStringContainsString("\x1b[23;0t", $afterError);
+    }
+
     public function testKeepsRunningOnceStdinIsGone()
     {
         $process = proc_open([\PHP_BINARY, __DIR__.'/Fixtures/run_with_stdin_at_eof.php'], [

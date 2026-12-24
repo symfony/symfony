@@ -25,7 +25,9 @@ use Symfony\Component\Tui\Input\StdinBuffer;
  */
 final class Terminal implements TerminalInterface
 {
-    use TerminalEscapeTrait;
+    use TerminalEscapeTrait {
+        setTitle as private writeTitle;
+    }
 
     // How long an incomplete escape sequence waits for the rest of its bytes, in seconds
     private const float PENDING_INPUT_TIMEOUT = 0.05;
@@ -44,6 +46,8 @@ final class Terminal implements TerminalInterface
     private string $initialSttyState = '';
     private bool $kittyProtocolActive = false;
     private bool $started = false;
+    private ?string $title = null;
+    private bool $titleSaved = false;
     private ?string $stdinCallbackId = null;
     private ?string $signalCallbackId = null;
     private ?string $pendingInputTimerId = null;
@@ -106,6 +110,11 @@ final class Terminal implements TerminalInterface
 
         // Enable bracketed paste mode
         $this->write("\x1b[?2004h");
+
+        // stop() gave the terminal its own title back
+        if (null !== $this->title && !$this->titleSaved) {
+            $this->setTitle($this->title);
+        }
 
         // Set up signal handlers for resize using Revolt's event loop
         if (\defined('SIGWINCH')) {
@@ -171,6 +180,12 @@ final class Terminal implements TerminalInterface
         // Disable bracketed paste mode
         $this->write("\x1b[?2004l");
 
+        // Restore the title saved by setTitle() (XTWINOPS)
+        if ($this->titleSaved) {
+            $this->write("\x1b[23;0t");
+            $this->titleSaved = false;
+        }
+
         // Disable Kitty keyboard protocol if we enabled it
         if ($this->kittyProtocolActive) {
             $this->write("\x1b[<u");
@@ -213,6 +228,18 @@ final class Terminal implements TerminalInterface
         }
 
         fflush(\STDOUT);
+    }
+
+    public function setTitle(string $title): void
+    {
+        // Save the title of the terminal, for stop() to restore it (XTWINOPS)
+        if (!$this->titleSaved) {
+            $this->write("\x1b[22;0t");
+            $this->titleSaved = true;
+        }
+
+        $this->title = $title;
+        $this->writeTitle($title);
     }
 
     public function getColumns(): int

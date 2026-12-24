@@ -1,0 +1,19 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T17:41:41Z
+
+This also changes some cases that work on 7.4. When only the alias `A $foo` exists, `#[Target('foo')] A|B $service` gets that service, and it's a valid `A|B`. With this PR, the container doesn't compile anymore.
+
+It's the same for `A&B` when the service implements both types but has an alias only for `A`.
+
+What about keeping the service when its class matches the whole type, and refusing only the wrong ones?
+
+(the `Target` import isn't sorted in the test, Fabbot is right)
+
+---------------------------------------------------------------------------
+
+by skybleak333 at 2026-12-24T07:24:12Z
+
+You're right, both cases stopped working. The service found for one of the types is now kept when its class matches the whole type, and only the others are refused.
+
+I compared the result with 7.4 for combinations of targets, argument names and aliases: the services that match the type stay the same and the others are refused. A target in snake case also finds the matching service now in some cases where 7.4 gives an error. Your two cases are in the tests, for a target and for an argument name, and the import is sorted.

@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\ExpressionLanguage\Expression;
@@ -258,6 +259,20 @@ class LockAttributeListenerTest extends TestCase
         }
 
         $this->assertTrue($lockedWhileStreaming);
+        $this->assertFalse($this->isLocked('foo'));
+    }
+
+    #[TestWith(['HEAD', 200])]
+    #[TestWith(['GET', 304])]
+    public function testKernelReleasesTheLockWhenTheStreamedContentIsNotSent(string $method, int $status)
+    {
+        $request = Request::create('/', $method);
+        $request->attributes->set('_controller', #[Lock('foo')] static fn () => new StreamedResponse(static fn () => null, $status));
+
+        $response = $this->makeKernel()->handle($request);
+        $response->prepare($request);
+        $response->sendContent();
+
         $this->assertFalse($this->isLocked('foo'));
     }
 

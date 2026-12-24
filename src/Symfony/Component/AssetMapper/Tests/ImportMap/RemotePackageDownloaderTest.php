@@ -166,6 +166,28 @@ class RemotePackageDownloaderTest extends TestCase
         );
     }
 
+    public function testInstalledPackageIsDownloadedAgainWhenAnExtraFileIsAdded()
+    {
+        $vendorDir = self::$writableRoot.'/assets/vendor';
+        $this->filesystem->dumpFile($vendorDir.'/installed.php', '<?php return '.var_export(['kernel' => ['version' => '1.0.0', 'dependencies' => [], 'extraFiles' => []]], true).';');
+        $this->filesystem->dumpFile($vendorDir.'/kernel/kernel.index.js', 'kernel content');
+
+        $entry = ImportMapEntry::createRemote('kernel', ImportMapType::JS, '/any', '1.0.0', 'kernel', false, true, ['dist/kernel.wasm']);
+        $configReader = $this->createStub(ImportMapConfigReader::class);
+        $configReader->method('getEntries')->willReturn(new ImportMapEntries([$entry]));
+        $packageResolver = $this->createMock(PackageResolverInterface::class);
+        $packageResolver->expects($this->once())
+            ->method('downloadPackages')
+            ->with(['kernel' => $entry])
+            ->willReturn(['kernel' => ['content' => 'kernel content', 'dependencies' => [], 'extraFiles' => ['/dist/kernel.wasm' => 'wasm content']]]);
+
+        $downloader = new RemotePackageDownloader(new RemotePackageStorage($vendorDir), $configReader, $packageResolver);
+
+        $this->assertSame(['kernel'], $downloader->downloadPackages());
+        $this->assertStringEqualsFile($vendorDir.'/kernel/dist/kernel.wasm', 'wasm content');
+        $this->assertSame([], $downloader->downloadPackages());
+    }
+
     #[BackupGlobals(true)]
     #[TestWith([true])]
     #[TestWith([false])]

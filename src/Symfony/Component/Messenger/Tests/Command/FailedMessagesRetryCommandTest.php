@@ -12,6 +12,7 @@
 namespace Symfony\Component\Messenger\Tests\Command;
 
 use PHPUnit\Framework\Attributes\BackupGlobals;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -751,6 +752,23 @@ class FailedMessagesRetryCommandTest extends TestCase
         $tester->execute(['id' => ['failed-id'], '--force' => true]);
 
         $this->assertSame([false, 128 + \SIGINT, 3, false], $exitCodes);
+    }
+
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testSecondCtrlCForcesTheQuitOnWindows()
+    {
+        $exitCodes = [];
+        $tester = $this->createSignalableCommandTester(static function (FailedMessagesRetryCommand $command) use (&$exitCodes) {
+            $exitCodes[] = $command->getSubscribedSignals();
+            $exitCodes[] = $command->handleSignal(2);
+            $exitCodes[] = $command->handleSignal(2);
+            $exitCodes[] = $command->handleSignal(2, 3);
+            $exitCodes[] = $command->handleSignal(2, false);
+        });
+
+        $tester->execute(['id' => ['failed-id'], '--force' => true]);
+
+        $this->assertSame([[2], false, 130, 3, false], $exitCodes);
     }
 
     #[RequiresPhpExtension('pcntl')]

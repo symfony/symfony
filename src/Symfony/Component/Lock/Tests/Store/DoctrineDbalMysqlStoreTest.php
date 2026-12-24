@@ -13,6 +13,7 @@ namespace Symfony\Component\Lock\Tests\Store;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Platforms\MariaDBPlatform;
@@ -224,6 +225,28 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $storeB->delete($key);
         $this->assertFalse($storeB->exists($key));
         $this->assertFalse($storeA->exists($key));
+    }
+
+    public function testLockIsHeldOnThePrimaryServer()
+    {
+        $primary = $this->createMysqlConnection();
+        $conn = DriverManager::getConnection([
+            'wrapperClass' => PrimaryReadReplicaConnection::class,
+            'driver' => 'pdo_mysql',
+            'primary' => $primary->getParams(),
+            'replica' => [$primary->getParams()],
+        ], $primary->getConfiguration());
+        $store = new DoctrineDbalMysqlStore($conn);
+
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $this->assertTrue($conn->isConnectedToPrimary());
+
+        $conn->executeStatement('DO 1');
+        $this->assertTrue($store->exists($key));
+
+        $store->delete($key);
+        $this->assertFalse($store->exists($key));
     }
 
     public function testDsnConstructor()

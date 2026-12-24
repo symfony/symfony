@@ -62,7 +62,7 @@ final class DiscordTransport extends AbstractTransport
 
         $endpoint = \sprintf('https://%s/api/webhooks/%s/%s', $this->getEndpoint(), $this->webhookId, $this->token);
         $response = $this->client->request('POST', $endpoint, [
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value) => $value || '0' === $value),
         ]);
 
         try {

@@ -29,6 +29,16 @@ final class DiscordTransportTest extends TransportTestCase
         return (new DiscordTransport('testToken', 'testWebhookId', $client ?? new MockHttpClient()))->setHost('host.test');
     }
 
+    public function testSendPreservesZeroContent()
+    {
+        $response = new MockResponse('', ['http_code' => 204]);
+        $transport = self::createTransport(new MockHttpClient($response));
+
+        $transport->send(new ChatMessage('0'));
+
+        $this->assertJsonStringEqualsJsonString('{"content":"0"}', $response->getRequestOptions()['body']);
+    }
+
     public static function toStringProvider(): iterable
     {
         yield ['discord://host.test?webhook_id=testWebhookId', self::createTransport()];

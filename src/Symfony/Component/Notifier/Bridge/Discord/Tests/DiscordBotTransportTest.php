@@ -32,6 +32,16 @@ final class DiscordBotTransportTest extends TransportTestCase
         return (new DiscordBotTransport('testToken', $client ?? new MockHttpClient()))->setHost('host.test');
     }
 
+    public function testSendPreservesZeroContent()
+    {
+        $response = new JsonMockResponse([]);
+        $transport = self::createTransport(new MockHttpClient($response));
+
+        $transport->send(new ChatMessage('0', (new DiscordOptions())->recipient('channel_id')));
+
+        $this->assertJsonStringEqualsJsonString('{"content":"0"}', $response->getRequestOptions()['body']);
+    }
+
     public static function toStringProvider(): iterable
     {
         yield ['discord+bot://host.test', self::createTransport()];

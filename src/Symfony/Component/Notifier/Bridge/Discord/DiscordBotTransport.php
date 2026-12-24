@@ -72,7 +72,7 @@ final class DiscordBotTransport extends AbstractTransport
             'headers' => [
                 'Authorization' => 'Bot '.$this->token,
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value) => $value || '0' === $value),
         ]);
 
         try {

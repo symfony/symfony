@@ -245,6 +245,18 @@ class TranslatorTest extends TestCase
         $this->assertSame(['first-legend-input', 'standalone', 'standalone-input'], $enabled);
     }
 
+    public function testOptionsInDisabledOptgroups()
+    {
+        $translator = new Translator();
+        $translator->registerExtension(new HtmlExtension($translator));
+        $document = new \DOMDocument();
+        $document->loadHTML('<select><optgroup disabled><option id="a">A</option></optgroup><optgroup><option id="b">B</option></optgroup></select>');
+        $xpath = new \DOMXPath($document);
+
+        $this->assertSame('a', $xpath->evaluate('string('.$translator->cssToXPath('option:disabled').'/@id)'));
+        $this->assertSame('b', $xpath->evaluate('string('.$translator->cssToXPath('option:enabled').'/@id)'));
+    }
+
     public function testDisabledAndEnabledMatchInputsWithoutType()
     {
         $translator = new Translator();

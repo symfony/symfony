@@ -102,6 +102,7 @@ class HtmlExtension extends AbstractExtension
                 ." or name(.) = 'fieldset'"
             .')'
             .' and '.self::DISABLING_FIELDSET
+            ." or (name(.) = 'option' and ancestor::optgroup[@disabled])"
         );
     }
 

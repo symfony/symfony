@@ -237,6 +237,15 @@ class ResponseTest extends ResponseTestCase
         $this->assertTrue($response->isNotModified($request));
     }
 
+    public function testIfNoneMatchWithCommaInsideEtag()
+    {
+        $request = new Request();
+        $request->headers->set('If-None-Match', '"old", W/"rev,42", "other"');
+
+        $this->assertSame(['"old"', 'W/"rev,42"', '"other"'], $request->getETags());
+        $this->assertTrue((new Response())->setEtag('rev,42')->isNotModified($request));
+    }
+
     public function testIsNotModifiedWeakEtag()
     {
         $etag = 'randomly_generated_etag';

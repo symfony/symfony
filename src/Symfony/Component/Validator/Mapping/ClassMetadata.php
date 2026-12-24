@@ -404,7 +404,7 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
             }
         }
         if ($groups !== $groupSequence->groups) {
-            $groupSequence = new GroupSequence($groups);
+            $groupSequence = new GroupSequence($groups, $groupSequence->cascadeCurrentGroup);
         }
 
         if (\in_array(Constraint::DEFAULT_GROUP, $groupSequence->groups, true)) {

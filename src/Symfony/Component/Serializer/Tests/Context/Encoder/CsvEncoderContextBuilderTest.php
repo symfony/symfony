@@ -43,6 +43,7 @@ class CsvEncoderContextBuilderTest extends TestCase
             ->withEscapedFormulas($values[CsvEncoder::ESCAPE_FORMULAS_KEY])
             ->withAsCollection($values[CsvEncoder::AS_COLLECTION_KEY])
             ->withNoHeaders($values[CsvEncoder::NO_HEADERS_KEY])
+            ->withRejectDuplicateHeaders($values[CsvEncoder::REJECT_DUPLICATE_HEADERS])
             ->withEndOfLine($values[CsvEncoder::END_OF_LINE])
             ->withOutputUtf8Bom($values[CsvEncoder::OUTPUT_UTF8_BOM_KEY])
             ->toArray();
@@ -63,6 +64,7 @@ class CsvEncoderContextBuilderTest extends TestCase
             CsvEncoder::ESCAPE_FORMULAS_KEY => true,
             CsvEncoder::AS_COLLECTION_KEY => true,
             CsvEncoder::NO_HEADERS_KEY => false,
+            CsvEncoder::REJECT_DUPLICATE_HEADERS => true,
             CsvEncoder::END_OF_LINE => 'EOL',
             CsvEncoder::OUTPUT_UTF8_BOM_KEY => false,
         ]];
@@ -75,6 +77,7 @@ class CsvEncoderContextBuilderTest extends TestCase
             CsvEncoder::ESCAPE_FORMULAS_KEY => null,
             CsvEncoder::AS_COLLECTION_KEY => null,
             CsvEncoder::NO_HEADERS_KEY => null,
+            CsvEncoder::REJECT_DUPLICATE_HEADERS => null,
             CsvEncoder::END_OF_LINE => null,
             CsvEncoder::OUTPUT_UTF8_BOM_KEY => null,
         ]];
@@ -90,6 +93,7 @@ class CsvEncoderContextBuilderTest extends TestCase
             ->withEscapedFormulas(null)
             ->withAsCollection(null)
             ->withNoHeaders(null)
+            ->withRejectDuplicateHeaders(null)
             ->withEndOfLine(null)
             ->withOutputUtf8Bom(null)
             ->toArray();
@@ -102,6 +106,7 @@ class CsvEncoderContextBuilderTest extends TestCase
             CsvEncoder::ESCAPE_FORMULAS_KEY => null,
             CsvEncoder::AS_COLLECTION_KEY => null,
             CsvEncoder::NO_HEADERS_KEY => null,
+            CsvEncoder::REJECT_DUPLICATE_HEADERS => null,
             CsvEncoder::END_OF_LINE => null,
             CsvEncoder::OUTPUT_UTF8_BOM_KEY => null,
         ], $context);

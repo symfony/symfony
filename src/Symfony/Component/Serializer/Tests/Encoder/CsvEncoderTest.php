@@ -803,6 +803,32 @@ class CsvEncoderTest extends TestCase
         ));
     }
 
+    #[DataProvider('provideDuplicateHeaders')]
+    public function testRejectDuplicateHeaders(string $csv, array $context = [])
+    {
+        $this->expectException(NotEncodableValueException::class);
+
+        $this->encoder->decode($csv, 'csv', $context + [CsvEncoder::REJECT_DUPLICATE_HEADERS => true]);
+    }
+
+    public static function provideDuplicateHeaders(): iterable
+    {
+        yield ["price,price\n12,99\n"];
+        yield ["user.id,user.id\n12,99\n"];
+        yield [",0\n12,99\n"];
+        yield ["12,99\n", [CsvEncoder::NO_HEADERS_KEY => true, CsvEncoder::HEADERS_KEY => ['price', 'price']]];
+    }
+
+    public function testDuplicateHeadersKeepLastValueByDefault()
+    {
+        $this->assertSame([['price' => '99']], $this->encoder->decode("price,price\n12,99\n", 'csv'));
+    }
+
+    public function testRejectDuplicateHeadersAllowsDistinctPaths()
+    {
+        $this->assertSame([['user' => ['id' => '12', 'name' => 'Jane']]], $this->encoder->decode("user.id,user.name\n12,Jane\n", 'csv', [CsvEncoder::REJECT_DUPLICATE_HEADERS => true]));
+    }
+
     #[DataProvider('provideConflictingHeaders')]
     public function testDecodeRejectsConflictingHeaders(string $headers)
     {

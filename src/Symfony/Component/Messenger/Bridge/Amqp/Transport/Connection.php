@@ -159,7 +159,10 @@ class Connection
      *   * read_timeout: Timeout in for income activity. Note: 0 or greater seconds. May be fractional.
      *   * write_timeout: Timeout in for outcome activity. Note: 0 or greater seconds. May be fractional.
      *   * connect_timeout: Connection timeout. Note: 0 or greater seconds. May be fractional.
-     *   * confirm_timeout: Timeout in seconds for confirmation, if none specified transport will not wait for message confirmation. Note: 0 or greater seconds. May be fractional.
+     *   * rpc_timeout: Timeout in seconds for each synchronous AMQP operation, such as declaring a queue or closing a channel.
+     *     Defaults to the amqp.rpc_timeout INI setting. Zero means no timeout. Positive values may be fractional.
+     *   * confirm_timeout: Timeout in seconds for publisher confirmations. Omit to skip confirmations or use 0 to wait indefinitely.
+     *     Positive values may be fractional.
      *   * prefetch_count: Number of messages the broker may push per queue ahead of the acknowledgments (Default: 0).
      *     Any value greater than zero makes the transport consume messages instead of fetching them one by one, which
      *     is faster but lets the broker decide in which order the queues are served. The value should be greater than

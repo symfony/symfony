@@ -831,6 +831,12 @@ class FormTest extends TestCase
                 '/foo?foo=foo',
             ],
             [
+                'preserves numeric field names and query keys',
+                '<form action="/foo?7=bar&amp;42=red"><input name="42" value="blue" /><input type="submit" /></form>',
+                [],
+                '/foo?7=bar&42=blue',
+            ],
+            [
                 'appends the form values and merges the submitted values',
                 '<form action="/foo"><input type="text" name="foo" value="foo" /><input type="submit" /></form>',
                 ['foo' => 'bar'],

@@ -13,6 +13,7 @@ namespace Symfony\Component\Lock\Tests\Store;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
@@ -94,6 +95,28 @@ class DoctrineDbalPostgreSqlStoreTest extends AbstractStoreTestCase
 
         $store2->save($key);
         $this->assertTrue($store2->exists($key));
+    }
+
+    public function testLockIsHeldOnThePrimaryServer()
+    {
+        $primary = $this->createPostgreSqlConnection();
+        $conn = DriverManager::getConnection([
+            'wrapperClass' => PrimaryReadReplicaConnection::class,
+            'driver' => 'pdo_pgsql',
+            'primary' => $primary->getParams(),
+            'replica' => [$primary->getParams()],
+        ], $primary->getConfiguration());
+        $store = new DoctrineDbalPostgreSqlStore($conn);
+
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $this->assertTrue($conn->isConnectedToPrimary());
+
+        $conn->executeStatement('SELECT 1');
+        $this->assertTrue($store->exists($key));
+
+        $store->delete($key);
+        $this->assertFalse($store->exists($key));
     }
 
     public function testInternalStoreIsFreedWithTheConnection()

@@ -1178,6 +1178,46 @@ class OidcLoginFactoryTest extends TestCase
         $this->assertSame(['token_endpoint', 'userinfo_endpoint'], $discovery->getArgument(7), 'the authorization endpoint is reached by the browser, which presents no certificate');
     }
 
+    public function testThePushedAuthorizationRequestsReachTheAuthenticatorAndTheirEndpointIsChecked()
+    {
+        $container = new ContainerBuilder();
+
+        $config = [
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_certificate' => '/certs/client.pem',
+            'client_authentication' => 'tls_client_auth',
+            'user_data_source' => 'id_token',
+            'pushed_authorization_requests' => true,
+        ];
+
+        $factory = new OidcLoginFactory();
+        $factory->createAuthenticator($container, 'main', $this->processConfig($config, $factory), 'userprovider');
+
+        $this->assertTrue($container->getDefinition('security.authenticator.oidc_login.main')->getArgument(8)['pushed_authorization_requests']);
+        $discovery = $container->getDefinition('security.authenticator.oidc_login.discovery.main');
+        $this->assertSame(['authorization_endpoint', 'token_endpoint', 'pushed_authorization_request_endpoint'], $discovery->getArgument(6));
+        $this->assertSame(['token_endpoint', 'pushed_authorization_request_endpoint'], $discovery->getArgument(7));
+    }
+
+    public function testTheAuthorizationRequestIsNotPushedByDefault()
+    {
+        $container = new ContainerBuilder();
+
+        $config = [
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => ['client_secret_post' => 'my-secret'],
+            'user_data_source' => 'id_token',
+        ];
+
+        $factory = new OidcLoginFactory();
+        $factory->createAuthenticator($container, 'main', $this->processConfig($config, $factory), 'userprovider');
+
+        $this->assertFalse($container->getDefinition('security.authenticator.oidc_login.main')->getArgument(8)['pushed_authorization_requests']);
+        $this->assertSame(['authorization_endpoint', 'token_endpoint'], $container->getDefinition('security.authenticator.oidc_login.discovery.main')->getArgument(6));
+    }
+
     public function testNoAliasIsCheckedWithoutAClientCertificate()
     {
         $container = new ContainerBuilder();

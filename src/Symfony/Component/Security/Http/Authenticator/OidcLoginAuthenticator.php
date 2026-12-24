@@ -37,6 +37,7 @@ use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 
 /**
  * Authenticator for the OpenID Connect Authorization Code Flow.
@@ -96,6 +97,7 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
             'pkce_method' => 'S256',
             'user_data_source' => 'userinfo',
             'user_identifier_claim' => 'sub',
+            'pushed_authorization_requests' => false,
         ], $options);
 
         if (!\in_array($this->options['pkce_method'], ['S256', 'plain'], true)) {
@@ -224,6 +226,10 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
         // no-op and leave the user looping through the provider
         $params = array_merge($params, $forcedParams);
 
+        if ($this->options['pushed_authorization_requests'] || true === ($this->discovery->getConfiguration()['require_pushed_authorization_requests'] ?? false)) {
+            $params = $this->pushAuthorizationRequest($params);
+        }
+
         // each pending attempt lives under its own session key, carrying the state, so
         // that concurrent logins started from several tabs write distinct entries instead
         // of rewriting a shared one; the count is capped, oldest attempts dropped first,
@@ -245,6 +251,41 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
             .http_build_query($params, '', '&', \PHP_QUERY_RFC3986);
 
         return new RedirectResponse($authorizationUrl);
+    }
+
+    /**
+     * Pushes the authorization request to the provider, so that the browser only carries the reference it answers with.
+     *
+     * @param array<string, string> $params
+     *
+     * @return array{client_id: string, request_uri: string}
+     *
+     * @see https://datatracker.ietf.org/doc/html/rfc9126#section-2
+     */
+    private function pushAuthorizationRequest(array $params): array
+    {
+        unset($params['client_id']);
+
+        try {
+            $response = $this->oidcClient->request('pushed_authorization_request_endpoint', $params);
+            $statusCode = $response->getStatusCode();
+            $result = $response->toArray(false);
+        } catch (HttpClientExceptionInterface $e) {
+            throw new AuthenticationException(\sprintf('The OIDC pushed authorization request failed: "%s"', $e->getMessage()), previous: $e);
+        }
+
+        if (201 !== $statusCode) {
+            throw new AuthenticationException(\sprintf('The OIDC provider refused the pushed authorization request with HTTP %d%s.', $statusCode, \is_string($result['error'] ?? null) ? \sprintf(' and the "%s" error', $result['error']) : ''));
+        }
+
+        if (!\is_string($result['request_uri'] ?? null) || '' === $result['request_uri']) {
+            throw new AuthenticationException('The OIDC provider answered the pushed authorization request without a "request_uri".');
+        }
+
+        return [
+            'client_id' => $this->clientId,
+            'request_uri' => $result['request_uri'],
+        ];
     }
 
     public function authenticate(Request $request): Passport

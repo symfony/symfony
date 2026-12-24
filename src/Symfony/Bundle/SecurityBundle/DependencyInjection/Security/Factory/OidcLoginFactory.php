@@ -305,6 +305,10 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
                     ->end()
                 ->end()
             ->end()
+            ->booleanNode('pushed_authorization_requests')
+                ->defaultFalse()
+                ->info('Whether to push the authorization request to the provider (RFC 9126), the browser then carrying only the "request_uri" the provider answers with. The request is pushed anyway when the provider announces "require_pushed_authorization_requests".')
+            ->end()
             ->integerNode('max_age')
                 ->min(0)
                 ->info('Maximum elapsed seconds since the end-user authentication, sent as the "max_age" authorization parameter; the ID token must then carry an "auth_time" claim, which is checked against this value, "allowed_time_drift" included.')
@@ -515,6 +519,9 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
         if ('userinfo' === $config['user_data_source']) {
             $checkedEndpoints[] = 'userinfo_endpoint';
         }
+        if ($config['pushed_authorization_requests']) {
+            $checkedEndpoints[] = 'pushed_authorization_request_endpoint';
+        }
 
         // only the aliases this client requests with its certificate: the browser reaches the authorization endpoint
         $checkedMtlsAliases = [];
@@ -522,6 +529,9 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
             $checkedMtlsAliases = ['token_endpoint'];
             if ('userinfo' === $config['user_data_source']) {
                 $checkedMtlsAliases[] = 'userinfo_endpoint';
+            }
+            if ($config['pushed_authorization_requests']) {
+                $checkedMtlsAliases[] = 'pushed_authorization_request_endpoint';
             }
         }
 
@@ -622,6 +632,7 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
         $options['user_identifier_claim'] = $config['user_identifier_claim'];
         $options['pkce_enabled'] = $config['pkce']['enabled'];
         $options['pkce_method'] = $config['pkce']['method'];
+        $options['pushed_authorization_requests'] = $config['pushed_authorization_requests'];
         if (isset($config['max_age'])) {
             $options['max_age'] = $config['max_age'];
         }

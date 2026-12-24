@@ -596,6 +596,17 @@ class FormTest extends TestCase
         $this->assertSame(['choice' => 'foo'], $form->getValues());
     }
 
+    public function testMultipleSelectPreservesNestedListIndices()
+    {
+        $form = $this->createForm('<form>
+            <select name="teams[][roles][]" multiple><option selected>admin</option></select>
+            <select name="teams[][roles][]" multiple><option selected>user</option></select>
+            <input type="submit" />
+        </form>');
+
+        $this->assertSame(['teams' => [['roles' => ['admin']], ['roles' => ['user']]]], $form->getPhpValues());
+    }
+
     public function testMultipleSelectSkipsSelectedDisabledOptions()
     {
         $form = $this->createForm('<form><select name="choice[]" multiple><option selected disabled>foo</option><optgroup disabled><option selected>bar</option></optgroup><option selected>baz</option><option>qux</option></select><input type="submit" /></form>');

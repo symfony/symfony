@@ -83,6 +83,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 service('security.token_storage'),
                 service('security.access.decision_manager'),
+                abstract_arg('normalize backed enum attributes'),
             ])
         ->alias(AuthorizationCheckerInterface::class, 'security.authorization_checker')
         ->alias(UserAuthorizationCheckerInterface::class, 'security.authorization_checker')

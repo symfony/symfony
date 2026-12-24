@@ -37,11 +37,16 @@ class AuthorizationChecker implements AuthorizationCheckerInterface, GuestAuthor
     public function __construct(
         private TokenStorageInterface $tokenStorage,
         private AccessDecisionManagerInterface $accessDecisionManager,
+        private bool $normalizeBackedEnumAttributes = false,
     ) {
     }
 
     final public function isGranted(mixed $attribute, mixed $subject = null, ?AccessDecision $accessDecision = null): bool
     {
+        if ($this->normalizeBackedEnumAttributes && $attribute instanceof \BackedEnum && \is_string($attribute->value)) {
+            $attribute = $attribute->value;
+        }
+
         if (!$token = end($this->tokenStack)) {
             $token = $this->tokenStorage->getToken();
 

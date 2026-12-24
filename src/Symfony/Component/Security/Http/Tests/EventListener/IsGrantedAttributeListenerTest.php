@@ -117,6 +117,25 @@ class IsGrantedAttributeListenerTest extends TestCase
         $listener->onKernelControllerArguments($event);
     }
 
+    public function testIsGrantedWithBackedEnumAttribute()
+    {
+        $authChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authChecker->expects($this->once())
+            ->method('isGranted')
+            ->with(DummyPermission::Edit)
+            ->willReturn(true);
+
+        $event = new ControllerArgumentsEvent(
+            $this->createStub(HttpKernelInterface::class),
+            #[IsGranted(DummyPermission::Edit)] static fn () => null,
+            [],
+            new Request(),
+            null
+        );
+
+        new IsGrantedAttributeListener($authChecker)->onKernelControllerArguments($event);
+    }
+
     public function testIsGrantedSubjectFromArguments()
     {
         $authChecker = $this->createMock(AuthorizationCheckerInterface::class);
@@ -814,4 +833,9 @@ class IsGrantedAttributeListenerTest extends TestCase
         $listener = new IsGrantedAttributeListener($authChecker);
         $listener->onKernelControllerAttribute(new ControllerAttributeEvent(new IsGranted('ROLE_ADMIN'), $event));
     }
+}
+
+enum DummyPermission: string
+{
+    case Edit = 'edit';
 }

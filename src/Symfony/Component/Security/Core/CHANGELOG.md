@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add argument `$normalizeBackedEnumAttributes` to `AuthorizationChecker` to pass string-backed enum attributes to voters as their value
+
 8.2
 ---
 

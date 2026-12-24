@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `normalize_backed_enum_attributes` option to pass string-backed enum attributes to voters as their value
+
 8.2
 ---
 

@@ -97,7 +97,7 @@ class Process implements \IteratorAggregate
 
     private WindowsPipes|UnixPipes $processPipes;
 
-    private ?int $latestSignal = null;
+    private array $sentSignals = [];
 
     private static ?bool $sigchild = null;
     private static array $executables = [];
@@ -514,7 +514,7 @@ class Process implements \IteratorAggregate
             usleep(1000);
         }
 
-        if ($this->processInformation['signaled'] && $this->processInformation['termsig'] !== $this->latestSignal) {
+        if ($this->processInformation['signaled'] && !isset($this->sentSignals[$this->processInformation['termsig']])) {
             throw new ProcessSignaledException($this);
         }
 
@@ -1550,7 +1550,7 @@ class Process implements \IteratorAggregate
         $this->stdout = fopen('php://temp/maxmemory:'.(1024 * 1024), 'w+');
         $this->stderr = fopen('php://temp/maxmemory:'.(1024 * 1024), 'w+');
         $this->process = null;
-        $this->latestSignal = null;
+        $this->sentSignals = [];
         $this->startOutput = [];
         $this->status = self::STATUS_READY;
         $this->incrementalOutputOffset = 0;
@@ -1608,10 +1608,10 @@ class Process implements \IteratorAggregate
             }
         }
 
-        $this->latestSignal = $signal;
+        $this->sentSignals[$signal] = true;
         $this->fallbackStatus['signaled'] = true;
         $this->fallbackStatus['exitcode'] = -1;
-        $this->fallbackStatus['termsig'] = $this->latestSignal;
+        $this->fallbackStatus['termsig'] = $signal;
 
         return true;
     }

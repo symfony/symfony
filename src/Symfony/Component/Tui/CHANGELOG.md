@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `Tui::all()` to get the widgets added to the root container
  * Add `InputWidget::setPlaceholder()`, `setReadOnly()`, `setMaxLength()` and `setMasked()`, with their getters, and `InputWidget::getPrompt()`
+ * Break lines at zero-width spaces and soft hyphens, the latter drawn as a hyphen only where a line breaks
 
 8.2
 ---

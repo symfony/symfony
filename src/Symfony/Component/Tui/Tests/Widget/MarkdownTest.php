@@ -616,6 +616,15 @@ class MarkdownTest extends TestCase
             '│       │ three four │',
             '└───────┴────────────┘',
         ]];
+        yield 'word with soft hyphens' => ["| Word | Role |\n|---|---|\n| inter\u{AD}national\u{AD}ization | configuration of widgets |", 30, [
+            '┌────────────┬───────────────┐',
+            '│ Word       │ Role          │',
+            '├────────────┼───────────────┤',
+            '│ inter-     │ configuration │',
+            '│ national-  │ of widgets    │',
+            '│ ization    │               │',
+            '└────────────┴───────────────┘',
+        ]];
         yield 'wide character next to a word that does not fit' => ["| Flag | 值 |\n|---|---|\n| ENABLE_EXPERIMENTAL_FEATURE | 否 |", 24, [
             '┌─────────────────┬────┐',
             '│ Flag            │ 值 │',

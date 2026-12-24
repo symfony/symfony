@@ -88,8 +88,8 @@ class MysqlStore implements BlockingStoreInterface
 
     public function waitAndSave(Key $key): void
     {
-        // timeout -1 will wait forever
-        $this->saveWithTimeout($key, -1);
+        // MySQL turns a negative timeout into this one, MariaDB returns NULL instead of waiting
+        $this->saveWithTimeout($key, 0x7FFFFFFF);
     }
 
     public function putOffExpiration(Key $key, float $ttl): void

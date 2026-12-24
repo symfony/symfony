@@ -69,6 +69,33 @@ class MysqlStoreTest extends AbstractStoreTestCase
         new MysqlStore($pdo);
     }
 
+    public function testWaitAndSaveOnMariaDb()
+    {
+        $timeout = 0;
+        $stmt = $this->createStub(\PDOStatement::class);
+        $stmt->method('bindValue')->willReturnCallback(static function (string $name, string|int $value) use (&$timeout): bool {
+            if ('timeout' === $name) {
+                $timeout = $value;
+            }
+
+            return true;
+        });
+        // MariaDB returns NULL when the timeout of GET_LOCK() is negative
+        $stmt->method('fetchColumn')->willReturnCallback(static function () use (&$timeout): ?int { return 0 > $timeout ? null : 1; });
+
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')->willReturnMap([
+            [\PDO::ATTR_DRIVER_NAME, 'mysql'],
+            [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+        ]);
+        $pdo->method('prepare')->willReturn($stmt);
+
+        $store = new MysqlStore($pdo);
+        $store->waitAndSave($key = new Key(__METHOD__));
+
+        $this->assertTrue($store->exists($key));
+    }
+
     public function testOtherConnConflictException()
     {
         $storeA = $this->getStore();

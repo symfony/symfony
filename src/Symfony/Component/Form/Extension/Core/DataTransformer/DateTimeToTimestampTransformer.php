@@ -54,7 +54,7 @@ class DateTimeToTimestampTransformer extends BaseDateTimeTransformer
             if ($this->inputTimezone !== $this->outputTimezone) {
                 $dateTime->setTimezone(new \DateTimeZone($this->inputTimezone));
             }
-        } catch (\Exception $e) {
+        } catch (\Exception|\TypeError $e) {
             throw new TransformationFailedException($e->getMessage(), $e->getCode(), $e);
         }
 

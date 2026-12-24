@@ -287,6 +287,14 @@ class ClassMetadataTest extends TestCase
         $this->assertSame(['Foo', 'Entity'], $this->metadata->getGroupSequence()->groups);
     }
 
+    public function testGroupSequenceWithTheClassConstantKeepsCascadingTheCurrentGroup()
+    {
+        $this->metadata->setGroupSequence(new GroupSequence([Entity::class, 'Foo'], true));
+
+        $this->assertSame(['Entity', 'Foo'], $this->metadata->getGroupSequence()->groups);
+        $this->assertTrue($this->metadata->getGroupSequence()->cascadeCurrentGroup);
+    }
+
     public function testGroupSequenceLeavesForeignClassNamesUntouched()
     {
         $this->expectException(GroupDefinitionException::class);

@@ -16,6 +16,7 @@ use Symfony\Bridge\Twig\Extension\CsrfExtension;
 use Symfony\Bridge\Twig\Extension\RoutingExtension;
 use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Symfony\Bundle\TwigBundle\DependencyInjection\Compiler\LazyExtensionPass;
+use Symfony\Bundle\TwigBundle\Extension\AttributeCallablesExtension;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -178,9 +179,15 @@ class LazyExtensionPassTest extends TestCase
 
         (new LazyExtensionPass())->process($container);
 
-        $this->assertEquals([['addExtension', [new Reference('token_parsers')]], ['addExtension', [new Reference('globals')]]], $container->getDefinition('twig')->getMethodCalls());
+        $this->assertEquals([
+            ['addExtension', [new Reference('token_parsers')]],
+            ['addExtension', [new Reference('globals')]],
+            ['addExtension', [new Definition(AttributeCallablesExtension::class, [[AttributeExtensionWithTokenParsers::class, AttributeExtensionWithGlobals::class]])]],
+        ], $container->getDefinition('twig')->getMethodCalls());
         $this->assertTrue($container->getDefinition('token_parsers')->isLazy());
+        $this->assertTrue($container->getDefinition('token_parsers')->hasTag('twig.runtime'));
         $this->assertTrue($container->getDefinition('globals')->isLazy());
+        $this->assertTrue($container->getDefinition('globals')->hasTag('twig.runtime'));
     }
 
     public function testSubclassesOfAttributeExtensionAreRegisteredAsRuntimes()

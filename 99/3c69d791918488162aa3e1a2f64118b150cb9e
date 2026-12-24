@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T14:06:45Z
+
+Thanks! I pushed a different fix. Doctrine returns the scalar value of an enum identifier, but the DTO contains the enum. So `getIdentifierValues()` would report a violation for these entities, and they work today.
+
+The validator now looks for the property in the parent classes, and still reads it the same way.

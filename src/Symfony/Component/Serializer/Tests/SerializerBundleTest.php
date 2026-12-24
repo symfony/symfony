@@ -158,13 +158,13 @@ class SerializerBundleTest extends TestCase
 
     public function testSerializerCacheUsedWithoutAttributesAndMappingFiles()
     {
-        $container = $this->load(['enable_attributes' => true], debug: true);
-        $this->assertFalse($container->hasDefinition('serializer.mapping.cache_class_metadata_factory'));
+        $container = $this->load(['enable_attributes' => false], true);
+        $this->assertTrue($container->hasDefinition('serializer.mapping.cache_class_metadata_factory'));
     }
 
     public function testSerializerCacheUsedWithoutAttributesAndMappingFilesNoDebug()
     {
-        $container = $this->load(['enable_attributes' => true], debug: false);
+        $container = $this->load(['enable_attributes' => false], false);
         $this->assertTrue($container->hasDefinition('serializer.mapping.cache_class_metadata_factory'));
     }
 

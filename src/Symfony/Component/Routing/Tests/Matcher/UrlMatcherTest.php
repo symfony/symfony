@@ -1446,6 +1446,7 @@ class UrlMatcherTest extends TestCase
 
         try {
             $matcher->match('/test/foo-');
+            $this->fail('The route should not match.');
         } catch (ResourceNotFoundException $e) {
             $this->assertStringContainsString('No routes found', $e->getMessage());
         }

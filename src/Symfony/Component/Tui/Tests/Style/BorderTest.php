@@ -13,6 +13,7 @@ namespace Symfony\Component\Tui\Tests\Style;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Exception\InvalidArgumentException;
 use Symfony\Component\Tui\Style\Border;
 use Symfony\Component\Tui\Style\BorderPattern;
@@ -230,6 +231,30 @@ class BorderTest extends TestCase
         yield 'normal' => [BorderPattern::NORMAL, '│', ['─'], ['─']];
         yield 'double' => [BorderPattern::DOUBLE, '║', ['═'], ['═']];
         yield 'rounded' => [BorderPattern::ROUNDED, '│', ['╭', '╮'], ['╰', '╯']];
+    }
+
+    /**
+     * @param string[] $expected
+     */
+    #[DataProvider('linePatternProvider')]
+    public function testLinePatternsDrawOneColumnPerGlyph(string $pattern, array $expected)
+    {
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), Border::all(1, $pattern)->wrapLines(['text'], 4, new Style()));
+
+        $this->assertSame($expected, $lines);
+        foreach ($lines as $line) {
+            $this->assertSame(6, AnsiUtils::visibleWidth($line));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string[]}>
+     */
+    public static function linePatternProvider(): iterable
+    {
+        yield 'heavy' => [BorderPattern::HEAVY, ['┏━━━━┓', '┃text┃', '┗━━━━┛']];
+        yield 'dashed' => [BorderPattern::DASHED, ['┌╌╌╌╌┐', '╎text╎', '└╌╌╌╌┘']];
+        yield 'dotted' => [BorderPattern::DOTTED, ['┌┈┈┈┈┐', '┊text┊', '└┈┈┈┈┘']];
     }
 
     public function testWrapLinesWithOuterStyle()

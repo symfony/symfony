@@ -34,7 +34,7 @@ use Symfony\Component\Tui\Widget\AbstractWidget;
  *     border-t border-r border-b border-l             Individual side, width 1
  *     border-t-{n} border-r-{n} border-b-{n} border-l-{n}  Individual side, width n
  *     border-none          Remove border
- *     border-{pattern}     Pattern: normal, rounded, double, tall, wide, tall-medium, wide-medium, tall-large, wide-large
+ *     border-{pattern}     Pattern: normal, rounded, double, heavy, dashed, dotted, tall, wide, tall-medium, wide-medium, tall-large, wide-large
  *     border-{color}       Color: {family}-{shade}, [#hex], or palette index
  *
  * ### Background color
@@ -299,7 +299,7 @@ class TailwindStylesheet extends StyleSheet
         if (preg_match('/^border-(t|r|b|l)-(\d+)$/', $class, $m)) {
             return ['b'.$m[1] => (int) $m[2]];
         }
-        if (preg_match('/^border-(normal|rounded|double|tall|wide|tall-medium|wide-medium|tall-large|wide-large)$/', $class, $m)) {
+        if (preg_match('/^border-(normal|rounded|double|heavy|dashed|dotted|tall|wide|tall-medium|wide-medium|tall-large|wide-large)$/', $class, $m)) {
             return ['border-pattern' => $m[1]];
         }
         if (preg_match('/^border-(.+)$/', $class, $m)) {

@@ -172,8 +172,11 @@ final class LockAttributeListener implements EventSubscriberInterface, ResetInte
             return;
         }
 
+        // the callback never runs for HEAD requests and empty responses
         if ($kernelEvent instanceof ResponseEvent
             && ($response = $kernelEvent->getResponse()) instanceof StreamedResponse
+            && !$request->isMethod('HEAD')
+            && !$response->isEmpty()
             && $callback = $response->getCallback()
         ) {
             $this->streamedRequests[$request] = true;

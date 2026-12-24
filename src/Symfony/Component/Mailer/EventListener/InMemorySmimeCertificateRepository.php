@@ -18,16 +18,18 @@ namespace Symfony\Component\Mailer\EventListener;
  */
 final class InMemorySmimeCertificateRepository implements SmimeCertificateRepositoryInterface
 {
+    private readonly array $certificates;
+
     /**
-     * @param array<string, string> $certificates Certificate file paths indexed by email address
+     * @param array<string, string> $certificates Certificate file paths indexed by email address (case-insensitive)
      */
-    public function __construct(
-        private readonly array $certificates = [],
-    ) {
+    public function __construct(array $certificates = [])
+    {
+        $this->certificates = array_change_key_case($certificates);
     }
 
     public function findCertificatePathFor(string $email): ?string
     {
-        return $this->certificates[$email] ?? null;
+        return $this->certificates[strtolower($email)] ?? null;
     }
 }

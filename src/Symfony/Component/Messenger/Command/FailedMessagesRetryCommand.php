@@ -22,6 +22,7 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\SignalRegistry\SignalRegistry;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\EventDispatcher\ScopedEventDispatcher;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
@@ -196,20 +197,29 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
     public function getSubscribedSignals(): array
     {
-        return $this->signals ?? (\extension_loaded('pcntl') ? [\SIGTERM, \SIGINT, \SIGQUIT, \SIGALRM] : []);
+        if (null !== $this->signals) {
+            return $this->signals;
+        }
+
+        if (SignalRegistry::isSupported()) {
+            return [\SIGTERM, \SIGINT, \SIGQUIT, \SIGALRM];
+        }
+
+        // Windows doesn't define the SIG* constants, 2 is SIGINT
+        return SignalRegistry::isSupported(2) ? [2] : [];
     }
 
     public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
         if (!$this->worker) {
-            if (\SIGALRM !== $signal) {
+            if (!\defined('SIGALRM') || \SIGALRM !== $signal) {
                 $this->shouldStop = true;
             }
 
             return false;
         }
 
-        if (\SIGALRM === $signal) {
+        if (\defined('SIGALRM') && \SIGALRM === $signal) {
             $this->logger?->info('Sending keepalive request.', ['transport_names' => $this->worker->getMetadata()->getTransportNames()]);
 
             $this->worker->keepalive($this->getApplication()->getAlarmInterval());
@@ -217,7 +227,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             return false;
         }
 
-        if ($this->shouldStop && \SIGINT === $signal) {
+        if ($this->shouldStop && 2 === $signal /* SIGINT */) {
             $this->logger?->info('Received signal {signal} again, forcing exit.', ['signal' => $signal, 'transport_names' => $this->worker->getMetadata()->getTransportNames()]);
 
             return 0 === $previousExitCode ? 128 + $signal : $previousExitCode;

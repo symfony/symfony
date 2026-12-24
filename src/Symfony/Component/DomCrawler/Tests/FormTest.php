@@ -507,6 +507,14 @@ class FormTest extends TestCase
         $this->assertSame([], $form->getValues());
     }
 
+    public function testRadioPrefersExactNumericStringValue()
+    {
+        $form = $this->createForm('<form><input type="radio" name="code" value="01" /><input type="radio" name="code" value="1" disabled /><input type="submit" /></form>');
+        $form['code']->select('1');
+
+        $this->assertSame([], $form->getValues());
+    }
+
     public function testSelectRadioPreservesNumericValueValidation()
     {
         foreach ([['01', '1'], ['01', 1], ['01', true], ['00', 0], ['00', '0']] as [$option, $value]) {

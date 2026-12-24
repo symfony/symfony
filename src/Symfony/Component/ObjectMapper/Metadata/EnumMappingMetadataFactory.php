@@ -19,6 +19,8 @@ use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyReadInfo;
 use Symfony\Component\PropertyInfo\PropertyReadInfoExtractorInterface;
+use Symfony\Component\PropertyInfo\PropertyWriteInfo;
+use Symfony\Component\PropertyInfo\PropertyWriteInfoExtractorInterface;
 
 /**
  * @internal
@@ -32,21 +34,25 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
     private array $reflectionClassCache = [];
     private array $backingTypeCache = [];
     private array $sourceTypeCache = [];
+    private array $targetTypeCache = [];
     private readonly ?PropertyReadInfoExtractorInterface $readInfoExtractor;
+    private readonly ?PropertyWriteInfoExtractorInterface $writeInfoExtractor;
 
     /**
-     * @param ?PropertyAccessorInterface          $propertyAccessor  The accessor the mapper reads the source with
-     * @param ?PropertyReadInfoExtractorInterface $readInfoExtractor The extractor that the property accessor uses to read
+     * @param ?PropertyAccessorInterface           $propertyAccessor   The accessor the mapper reads the source and writes the target with
+     * @param ?PropertyReadInfoExtractorInterface  $readInfoExtractor  The extractor that the property accessor uses to read
+     * @param ?PropertyWriteInfoExtractorInterface $writeInfoExtractor The extractor that the property accessor uses to write
      */
     public function __construct(
         private readonly ObjectMapperMetadataFactoryInterface $inner,
         ?PropertyAccessorInterface $propertyAccessor = null,
         ?PropertyReadInfoExtractorInterface $readInfoExtractor = null,
+        ?PropertyWriteInfoExtractorInterface $writeInfoExtractor = null,
     ) {
-        // the extractor describes what the accessor reads only when it is not decorated or extended
-        $this->readInfoExtractor = null !== $propertyAccessor && PropertyAccessor::class === $propertyAccessor::class
-            ? $readInfoExtractor ?? new ReflectionExtractor([], null, null, false)
-            : null;
+        // the extractors describe what the accessor does only when it is not decorated or extended
+        $isPropertyAccessor = null !== $propertyAccessor && PropertyAccessor::class === $propertyAccessor::class;
+        $this->readInfoExtractor = $isPropertyAccessor ? $readInfoExtractor ?? new ReflectionExtractor([], null, null, false) : null;
+        $this->writeInfoExtractor = $isPropertyAccessor ? $writeInfoExtractor ?? new ReflectionExtractor(['set'], null, null, false) : null;
     }
 
     public function create(object $object, ?string $property = null, array $context = []): array
@@ -80,7 +86,7 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
             ;
 
             $sourceType = $this->getSourceTypeName($context['source'], $sourceProperty);
-            $targetType = $this->getPropertyTypeName($context['target'], $targetProperty);
+            $targetType = $this->getTargetTypeName($context['target'], $targetProperty);
 
             if (!$sourceType || !$targetType) {
                 continue;
@@ -103,7 +109,7 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
     private function createEnumMappingIfNeeded(string $sourceClass, string $sourceProperty, string $targetClass, string $targetProperty): array
     {
         $sourceType = $this->getSourceTypeName($sourceClass, $sourceProperty);
-        $targetType = $this->getPropertyTypeName($targetClass, $targetProperty);
+        $targetType = $this->getTargetTypeName($targetClass, $targetProperty);
 
         if (!$sourceType || !$targetType) {
             return [];
@@ -190,6 +196,46 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
         }
 
         return $this->sourceTypeCache[$key] = $type->getName();
+    }
+
+    /**
+     * The type of the value the mapper writes: the type of the argument of the setter when the property accessor calls one.
+     */
+    private function getTargetTypeName(string $class, string $property): ?string
+    {
+        $key = $class.'::'.$property;
+        if (\array_key_exists($key, $this->targetTypeCache)) {
+            return $this->targetTypeCache[$key];
+        }
+
+        $refl = $this->reflectionClassCache[$class] ??= new \ReflectionClass($class);
+
+        // a value that is passed to the constructor is not passed to the setter
+        if (!$this->writeInfoExtractor || array_any($refl->getConstructor()?->getParameters() ?? [], static fn (\ReflectionParameter $p): bool => $property === $p->name)) {
+            return $this->targetTypeCache[$key] = $this->getPropertyTypeName($class, $property);
+        }
+
+        $writeInfo = $this->writeInfoExtractor->getWriteInfo($class, $property, [
+            'enable_getter_setter_extraction' => true,
+            'enable_magic_methods_extraction' => PropertyAccessor::MAGIC_GET | PropertyAccessor::MAGIC_SET | PropertyAccessor::MAGIC_CALL,
+            'enable_constructor_extraction' => false,
+            'enable_adder_remover_extraction' => false,
+        ]);
+
+        // a setter answered by __call() has no argument type to read
+        if (PropertyWriteInfo::TYPE_METHOD !== $writeInfo?->getType() || !$refl->hasMethod($writeInfo->getName())) {
+            return $this->targetTypeCache[$key] = $this->getPropertyTypeName($class, $property);
+        }
+
+        $type = $refl->getMethod($writeInfo->getName())->getParameters()[0]->getType();
+
+        // a setter without a precise type is expected to receive the type of the property
+        if (!$type || 'mixed' === (string) $type) {
+            return $this->targetTypeCache[$key] = $this->getPropertyTypeName($class, $property);
+        }
+
+        // a setter that accepts several types converts them itself
+        return $this->targetTypeCache[$key] = $type instanceof \ReflectionNamedType ? $type->getName() : null;
     }
 
     private function getPropertyTypeName(string $class, string $property): ?string

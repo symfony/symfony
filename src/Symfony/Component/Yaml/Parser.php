@@ -44,6 +44,7 @@ class Parser
     private array $skippedLineNumbers = [];
     private array $locallySkippedLineNumbers = [];
     private array $refsBeingParsed = [];
+    private ?string $blockAnchor = null;
     private ?ParserState $state = null;
     private ?array $nextLineNumbers = null;
     private int $linesOffset = 0;
@@ -171,6 +172,22 @@ class Parser
             if (!$this->moveToNextLine()) {
                 return null;
             }
+        }
+
+        // a collection can be more indented than the anchor on the line before it
+        if (null !== $this->blockAnchor && ' ' === $this->currentLine[0]) {
+            $this->currentLineNb = -1;
+            $this->currentLine = '';
+
+            $data = $this->parseBlock($this->getRealCurrentLineNb() + 1, $this->getNextEmbedBlock(), $flags);
+
+            while ($this->moveToNextLine()) {
+                if (!$this->isCurrentLineEmpty()) {
+                    throw new ParseException('Unable to parse.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
+                }
+            }
+
+            return $data;
         }
 
         // Resolves the tag and returns if end of the document
@@ -373,7 +390,7 @@ class Parser
                             throw new ParseException('YAML merge keys used with a scalar value instead of an array.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
                         }
 
-                        if (self::preg_match('/^(?:[ \t]*+(?:#.*+)?\n)*+[ \t]*+(?:\[|-(?:\s|$))/', $value instanceof \Closure ? $this->getBlockText($block, true) : $value)) {
+                        if (self::preg_match('/^(?:[ \t]*+(?:&[^ \t\n]++(?<!:)[ \t]*+)?+(?:#.*+)?\n)*+[ \t]*+(?:(?:&[^ \t\n]++(?<!:)[ \t]++)?+\[|-(?:\s|$))/', $value instanceof \Closure ? $this->getBlockText($block, true) : $value)) {
                             // If the value associated with the merge key is a sequence, then this sequence is expected to contain mapping nodes
                             // and each of these nodes is merged in turn according to its order in the sequence. Keys in mapping nodes earlier
                             // in the sequence override keys specified in later mapping nodes.
@@ -664,11 +681,20 @@ class Parser
 
         $this->getState()->enterNestingLevel($offset + 1, $this->currentLine, $this->filename);
 
+        $nodeCount = $this->getState()->nodeCount;
+
         try {
-            return $parser->doParse($yaml, $flags);
+            $data = $parser->doParse($yaml, $flags);
         } finally {
             $this->getState()->leaveNestingLevel();
         }
+
+        if (null !== $parser->blockAnchor) {
+            $this->refs[$parser->blockAnchor] = $data;
+            $this->getState()->anchorNodeCounts[$parser->blockAnchor] = $this->getState()->nodeCount - $nodeCount;
+        }
+
+        return $data;
     }
 
     /**
@@ -925,6 +951,22 @@ class Parser
         }
 
         $this->skipLines($lineNumber);
+
+        if ($this->getLine(0) === $line = $this->extractBlockAnchor($this->getLine(0))) {
+            return;
+        }
+
+        $this->replacedLines[0] = $line;
+
+        $lineNumber = 0;
+
+        // remove the lines left without content
+        while ($lineNumber < $this->numberOfParsedLines - 1 && self::preg_match('/^[ \t]*+(?:#.*+)?+$/', $this->getLine($lineNumber))) {
+            $lineNumber = max($lineNumber + 1, min($this->getNextContentLineNumber($lineNumber), $this->numberOfParsedLines - 1));
+        }
+
+        $this->skipLines($lineNumber);
+        $this->replacedLines[0] = $this->unindentScalar($this->getLine(0));
     }
 
     private function skipLines(int $count): void
@@ -948,7 +990,7 @@ class Parser
     }
 
     /**
-     * Returns the text of a nested block, or only its first line that is neither empty nor a comment.
+     * Returns the text of a nested block, or only its first line that is neither empty, nor a comment, nor an anchor.
      */
     private function getBlockText(array $block, bool $firstContentLineOnly = false): string
     {
@@ -966,7 +1008,7 @@ class Parser
         while ($lineNumber < $parser->numberOfParsedLines - 1) {
             $lineNumber = min($parser->getNextContentLineNumber($lineNumber), $parser->numberOfParsedLines - 1);
 
-            if ($lineNumber === $parser->numberOfParsedLines - 1 || !self::preg_match('/^[ \t]*+(?:#.*+)?$/', $parser->getLine($lineNumber))) {
+            if ($lineNumber === $parser->numberOfParsedLines - 1 || !self::preg_match('/^[ \t]*+(?:&[^ \t]++(?<!:)[ \t]*+)?+(?:#.*+)?$/', $parser->getLine($lineNumber))) {
                 break;
             }
 
@@ -1452,7 +1494,17 @@ class Parser
 
         // document markers and the properties of the root node are only found at the top level, not in nested blocks
         if (null !== $this->totalNumberOfLines) {
-            return $value;
+            $firstLine = substr($value, 0, strcspn($value, "\n"));
+
+            if ($firstLine === $line = $this->extractBlockAnchor($firstLine)) {
+                return $value;
+            }
+
+            // remove the lines left without content
+            $value = $this->removeLeadingLines('#^(?:[ \t]*+(?:\#[^\n]*+)?+\n)++#', $line.substr($value, \strlen($firstLine)));
+            $firstLine = substr($value, 0, strcspn($value, "\n"));
+
+            return $this->unindentScalar($firstLine).substr($value, \strlen($firstLine));
         }
 
         // remove start of the document marker (---), with the YAML 1.0 directives, or the node properties and block scalar header that can follow it alone, as they were always ignored
@@ -1504,6 +1556,49 @@ class Parser
         }
 
         return preg_replace('#^'.self::TAG_PATTERN.' ++(&[^ ]++)#u', '$2 $1', $value);
+    }
+
+    /**
+     * Removes the anchor of a nested block from its first line, and remembers it.
+     *
+     * The line is left alone when the anchor belongs to the first key of a mapping.
+     */
+    private function extractBlockAnchor(string $line): string
+    {
+        if (!str_contains($line, '&') || !self::preg_match('#^(?P<tag>(?:![^! \t][^ \t]*+[ \t]++)?+)&(?P<ref>[^ \t]++)(?<!:)(?:[ \t]++(?P<value>.*+))?+$#', $line, $matches)) {
+            return $line;
+        }
+
+        $value = $matches['value'] ?? '';
+
+        // block scalars are only supported on the line of the key or of the dash
+        if ($this->startsBlockCollection($value) || self::preg_match('/^(?:'.self::TAG_PATTERN.'[ \t]++)?+'.self::BLOCK_SCALAR_HEADER_PATTERN.'$/', $value)) {
+            return $line;
+        }
+
+        $this->refsBeingParsed[] = $this->blockAnchor = $matches['ref'];
+
+        return '' === $value ? rtrim($matches['tag']) : $matches['tag'].$value;
+    }
+
+    /**
+     * Tells whether a line starts with a sequence item or a mapping key.
+     */
+    private function startsBlockCollection(string $line): bool
+    {
+        $keyCharacters = '(?:[^ \t:]++|[ \t]++(?!\#|:(?:[ \t]|$))|:(?![ \t]|$))*+';
+
+        return 1 === self::preg_match('#^(?:-(?:[ \t]|$)|(?:'.Inline::REGEX_QUOTED_STRING.$keyCharacters.'|[\[\{](?:.*[\]\}])?+(?!.*,)'.$keyCharacters.'|(?![\'"\[\{\#])'.$keyCharacters.')[ \t]*+:(?:[ \t]|$))#', $line);
+    }
+
+    /**
+     * Removes the indentation of a line that follows the anchor of a nested block, unless it starts a collection.
+     */
+    private function unindentScalar(string $line): string
+    {
+        $content = ltrim($line, ' ');
+
+        return '' === $content || '!' === $content[0] || $this->startsBlockCollection($content) ? $line : $content;
     }
 
     private function removeLeadingLines(string $pattern, string $value): string

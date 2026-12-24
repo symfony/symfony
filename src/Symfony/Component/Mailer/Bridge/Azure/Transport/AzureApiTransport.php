@@ -77,6 +77,11 @@ final class AzureApiTransport extends AbstractApiTransport
         if (202 !== $statusCode) {
             try {
                 $result = $response->toArray(false);
+
+                if (!isset($result['error']['code'], $result['error']['message'])) {
+                    throw new HttpTransportException('Unable to send an email: '.$response->getContent(false).\sprintf(' (code %d).', $statusCode), $response, $statusCode);
+                }
+
                 throw new HttpTransportException('Unable to send an email (.'.$result['error']['code'].'): '.$result['error']['message'], $response, $statusCode);
             } catch (DecodingExceptionInterface $e) {
                 throw new HttpTransportException('Unable to send an email: '.$response->getContent(false).\sprintf(' (code %d).', $statusCode), $response, 0, $e);

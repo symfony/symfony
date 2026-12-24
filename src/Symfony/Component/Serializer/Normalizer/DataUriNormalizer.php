@@ -100,6 +100,12 @@ final class DataUriNormalizer implements NormalizerInterface, DenormalizerInterf
         // PHP opens a "data:" URI as a local path when its scheme is not lowercase
         $data = 'data:'.substr($data, 5);
 
+        // PHP's data stream wrapper decodes literal plus signs as spaces outside Base64.
+        if (!preg_match('/^[^,]*;base64,/i', $data) && str_contains($data, '+')) {
+            $offset = strpos($data, ',') + 1;
+            $data = substr($data, 0, $offset).str_replace('+', '%2B', substr($data, $offset));
+        }
+
         try {
             switch ($type) {
                 case File::class:

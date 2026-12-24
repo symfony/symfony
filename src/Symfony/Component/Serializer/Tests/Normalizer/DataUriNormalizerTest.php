@@ -113,6 +113,20 @@ class DataUriNormalizerTest extends TestCase
         $this->assertSame(file_get_contents(self::TEST_TXT_DATA), $this->getContent($file));
     }
 
+    public function testDenormalizePreservesPlusSigns()
+    {
+        $file = $this->normalizer->denormalize('data:text/plain,C++%20and%20C%2B%2B', \SplFileObject::class);
+
+        $this->assertSame('C++ and C++', $this->getContent($file));
+    }
+
+    public function testDenormalizePreservesPlusSignsInBase64()
+    {
+        $file = $this->normalizer->denormalize('data:application/octet-stream;base64,+w==', \SplFileObject::class);
+
+        $this->assertSame("\xFB", $this->getContent($file));
+    }
+
     public function testDenormalizeSplFileObject()
     {
         $file = $this->normalizer->denormalize(self::TEST_TXT_DATA, 'SplFileObject');

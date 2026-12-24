@@ -128,6 +128,28 @@ class SerializerTest extends TestCase
         $this->assertEquals('{"foo":"foo","bar":"bar"}', $result);
     }
 
+    public function testNormalizeGeneratorWithRepeatedKeys()
+    {
+        $generator = (static function () {
+            yield from ['a', 'b'];
+            yield from ['c', 'd', 'e'];
+        })();
+
+        $this->assertSame(['a', 'b', 'c', 'd', 'e'], (new Serializer())->normalize($generator));
+    }
+
+    public function testNormalizeTraversableKeepsItsKeys()
+    {
+        $generator = (static function () {
+            yield 3 => 'a';
+            yield 'foo' => 'b';
+            yield 0 => 'c';
+            yield 'foo' => 'd';
+        })();
+
+        $this->assertSame([3 => 'a', 'foo' => 'd', 0 => 'c'], (new Serializer())->normalize($generator));
+    }
+
     public function testNormalizeGivesPriorityToInterfaceOverTraversable()
     {
         $serializer = new Serializer([new CustomNormalizer()], ['json' => new JsonEncoder()]);

@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Require a role, a group or an entitlement of the access token with an `OAUTH2_ROLE(...)`, `OAUTH2_GROUP(...)` or `OAUTH2_ENTITLEMENT(...)` attribute
 
 8.2
 ---

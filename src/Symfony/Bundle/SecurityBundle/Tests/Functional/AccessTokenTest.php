@@ -275,6 +275,29 @@ class AccessTokenTest extends AbstractWebTestCase
         $this->assertFalse($response->headers->has('WWW-Authenticate'));
     }
 
+    public function testIsGrantedOnTheRoleAndTheGroupTheTokenHolds()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_scope.yml']);
+        $client->request('GET', '/claimed', [], [], ['HTTP_AUTHORIZATION' => 'Bearer CLAIMED_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['message' => 'Welcome @dunglas!'], json_decode($response->getContent(), true));
+    }
+
+    /**
+     * A role is not a scope, so its denial keeps the plain response rather than the insufficient_scope challenge.
+     */
+    public function testIsGrantedDeniedOnARoleTheTokenDoesNotHold()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_scope.yml']);
+        $client->request('GET', '/claimed', [], [], ['HTTP_AUTHORIZATION' => 'Bearer SCOPED_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertFalse($response->headers->has('WWW-Authenticate'));
+    }
+
     public function testAnonymousAccessIsGranted()
     {
         $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_anonymous.yml']);

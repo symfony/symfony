@@ -24,6 +24,7 @@ class AccessTokenHandler implements AccessTokenHandlerInterface
             'VALID_ACCESS_TOKEN' => new UserBadge('dunglas'),
             'SELF_CONTAINED_ACCESS_TOKEN' => new UserBadge('dunglas', static fn () => new InMemoryUser('dunglas', null, ['ROLE_USER'])),
             'SCOPED_ACCESS_TOKEN' => new UserBadge('dunglas', static fn () => new InMemoryUser('dunglas', null, ['ROLE_USER']), ['scope' => 'openid profile:read']),
+            'CLAIMED_ACCESS_TOKEN' => new UserBadge('dunglas', static fn () => new InMemoryUser('dunglas', null, ['ROLE_USER']), ['roles' => ['editor'], 'groups' => [['value' => 'e9e30dba', 'display' => 'Tour Guides']]]),
             default => throw new BadCredentialsException('Invalid credentials.'),
         };
     }

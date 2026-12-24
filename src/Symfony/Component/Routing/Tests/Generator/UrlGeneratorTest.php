@@ -1518,6 +1518,15 @@ class UrlGeneratorTest extends TestCase
         $this->assertSame('/app.php/user/123?id=456', $url);
     }
 
+    public function testFragmentAndQueryParameterWithSameName()
+    {
+        $routes = $this->getRoutes('test', new Route('/product'));
+
+        $url = $this->getGenerator($routes)->generate('test', ['_fragment' => 'reviews', '_query' => ['_fragment' => 'card']]);
+
+        $this->assertSame('/app.php/product?_fragment=card#reviews', $url);
+    }
+
     public function testQueryParameterCannotSubstituteRouteParameter()
     {
         $routes = $this->getRoutes('user', new Route('/user/{id}'));

@@ -285,6 +285,8 @@ class TranslatorTest extends TestCase
                 <input id="enabled">
                 <input id="disabled" disabled>
                 <input type="hidden" id="hidden">
+                <input type="Hidden" id="mixed-case-hidden">
+                <input type="HIDDEN" id="uppercase-hidden" disabled>
                 <input type="hidden" id="disabled-hidden" disabled>
                 <fieldset id="fieldset" disabled><input id="fieldset-input"></fieldset>
               </body>

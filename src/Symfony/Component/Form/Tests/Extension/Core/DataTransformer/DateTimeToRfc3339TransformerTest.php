@@ -122,6 +122,7 @@ class DateTimeToRfc3339TransformerTest extends BaseDateTimeTransformerTestCase
         return [
             'invalid month' => ['2010-2010-01'],
             'invalid day' => ['2010-10-2010'],
+            'invalid hour' => ['2010-05-01T24:00:00Z'],
             'no date' => ['x'],
             'cookie format' => ['Saturday, 01-May-2010 04:05:00 Z'],
             'RFC 822 format' => ['Sat, 01 May 10 04:05:00 +0000'],

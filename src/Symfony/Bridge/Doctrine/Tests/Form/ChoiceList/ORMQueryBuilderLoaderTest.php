@@ -117,6 +117,22 @@ class ORMQueryBuilderLoaderTest extends TestCase
         $loader->getEntitiesByIds('id', [1, '', 2, 3, 'foo', '9223372036854775808']);
     }
 
+    public function testFilterOutOfRangeIntegersOnPostgreSql()
+    {
+        $em = $this->createEntityManagerWithPlatform(new PostgreSQLPlatform());
+        $loader = $this->createLoader($em, SingleIntIdEntity::class, [1, '0', '-5', '2147483647', '-2147483648'], ArrayParameterType::INTEGER);
+
+        $loader->getEntitiesByIds('id', [1, '0', '-5', '2147483647', '-2147483648', '-2147483649', '2147483648', '4397945181', '-4397945181', '9223372036854775808']);
+    }
+
+    public function testReturnEmptyWhenAllIntegersAreOutOfRangeOnPostgreSql()
+    {
+        $em = $this->createEntityManagerWithPlatform(new PostgreSQLPlatform());
+        $loader = $this->createLoader($em, SingleIntIdEntity::class);
+
+        $this->assertSame([], $loader->getEntitiesByIds('id', ['4397945181']));
+    }
+
     #[DataProvider('provideGuidEntityClasses')]
     public function testFilterEmptyUuids(string $entityClass)
     {
@@ -305,7 +321,7 @@ class ORMQueryBuilderLoaderTest extends TestCase
         return new EntityManager($connection, $config, $eventManager);
     }
 
-    private function createLoader(EntityManager $em, string $entityClass, ?array $expectedIds = null): ORMQueryBuilderLoader
+    private function createLoader(EntityManager $em, string $entityClass, ?array $expectedIds = null, $parameterType = ArrayParameterType::STRING): ORMQueryBuilderLoader
     {
         $qb = $this->getMockBuilder(QueryBuilder::class)
             ->setConstructorArgs([$em])
@@ -323,7 +339,7 @@ class ORMQueryBuilderLoaderTest extends TestCase
 
             $query->expects($this->once())
                 ->method('setParameter')
-                ->with('ORMQueryBuilderLoader_getEntitiesByIds_id', $expectedIds, ArrayParameterType::STRING)
+                ->with('ORMQueryBuilderLoader_getEntitiesByIds_id', $expectedIds, $parameterType)
                 ->willReturn($query);
 
             $qb->expects($this->once())

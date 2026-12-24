@@ -212,6 +212,15 @@ class ResponseTest extends ResponseTestCase
         }
     }
 
+    public function testRepeatedIfNoneMatchHeaders()
+    {
+        $request = new Request();
+        $request->headers->set('If-None-Match', ['"old"', '"other", "current"']);
+
+        $this->assertSame(['"old"', '"other"', '"current"'], $request->getETags());
+        $this->assertTrue((new Response())->setEtag('current')->isNotModified($request));
+    }
+
     public function testIsNotModifiedEtag()
     {
         $etagOne = 'randomly_generated_etag';
@@ -999,6 +1008,14 @@ class ResponseTest extends ResponseTestCase
 
         $response = new Response('', 200);
         $this->assertFalse($response->isInformational());
+    }
+
+    public function testIsRedirectComparesNumericLocationsAsStrings()
+    {
+        $response = new Response('', 302, ['Location' => '01']);
+
+        $this->assertTrue($response->isRedirect('01'));
+        $this->assertFalse($response->isRedirect('1'));
     }
 
     public function testIsRedirectRedirection()

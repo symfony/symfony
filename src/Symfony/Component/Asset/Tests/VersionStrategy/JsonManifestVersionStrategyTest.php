@@ -62,6 +62,17 @@ class JsonManifestVersionStrategyTest extends TestCase
         $this->assertSame('css/other.css?x=1', $strategy->applyVersion('css/other.css?x=1'));
     }
 
+    #[DataProvider('provideValidStrategies')]
+    public function testApplyVersionWithFragmentInManifest(JsonManifestVersionStrategy $strategy)
+    {
+        $this->assertSame('icons.abc.svg?dark=1#home', $strategy->applyVersion('icons.svg?dark=1'));
+        $this->assertSame('map.svg?v=3&lang=en#start', $strategy->applyVersion('map.svg?lang=en'));
+        $this->assertSame('icons.abc.svg#other', $strategy->applyVersion('icons.svg#other'));
+        $this->assertSame('map.svg?v=3&lang=en#other', $strategy->applyVersion('map.svg?lang=en#other'));
+        $this->assertSame('sprites/a%231.abc.svg?x=1', $strategy->applyVersion('sprites/a#1.svg?x=1'));
+        $this->assertSame('sprites/a%231.abc.svg?x=1#other', $strategy->applyVersion('sprites/a#1.svg?x=1#other'));
+    }
+
     #[DataProvider('provideValidStrictStrategies')]
     public function testApplyVersionKeepsTheQueryStringInStrictMode(JsonManifestVersionStrategy $strategy)
     {

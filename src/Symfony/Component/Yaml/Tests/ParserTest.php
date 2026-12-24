@@ -4155,6 +4155,7 @@ class ParserTest extends TestCase
     {
         $flowSequences = "a0: &a0 [x]\n";
         $blockSequences = "a0: &a0\n    - x\n";
+        $nextLineAnchors = "a0:\n    &a0\n    - x\n";
         $flowMappings = "a0: &a0 {x: 1}\n";
         $mergeKeys = "a0: &a0 {x: 1}\n";
         $taggedSequences = "a0: &a0 !t [x]\n";
@@ -4164,6 +4165,7 @@ class ParserTest extends TestCase
         for ($i = 1; $i <= 40; ++$i) {
             $flowSequences .= "a$i: &a$i [*a".($i - 1).', *a'.($i - 1)."]\n";
             $blockSequences .= "a$i: &a$i\n    - *a".($i - 1)."\n    - *a".($i - 1)."\n";
+            $nextLineAnchors .= "a$i:\n    &a$i\n    - *a".($i - 1)."\n    - *a".($i - 1)."\n";
             $flowMappings .= "a$i: &a$i {x: *a".($i - 1).', y: *a'.($i - 1)."}\n";
             $mergeKeys .= "a$i: &a$i\n    <<: *a".($i - 1)."\n    k$i: *a".($i - 1)."\n";
             $taggedSequences .= "a$i: &a$i !t [*a".($i - 1).', *a'.($i - 1)."]\n";
@@ -4173,6 +4175,7 @@ class ParserTest extends TestCase
 
         yield 'flow sequences' => [$flowSequences.'items: *a40'];
         yield 'block sequences' => [$blockSequences.'items: *a40'];
+        yield 'block sequences with the anchor on the next line' => [$nextLineAnchors.'items: *a40'];
         yield 'flow mappings' => [$flowMappings.'items: *a40'];
         yield 'flow mappings as objects' => [$flowMappings.'items: *a40', Yaml::PARSE_OBJECT_FOR_MAP];
         yield 'merge keys' => [$mergeKeys.'items: *a40'];
@@ -4468,6 +4471,98 @@ class ParserTest extends TestCase
         $this->assertSame('foo', $this->parser->parse('--- &a foo'));
         $this->assertSame(['foo' => 'bar'], $this->parser->parse("&a\nfoo: bar\n"));
         $this->assertSameData(new TaggedValue('custom', 'x'), $this->parser->parse('!custom &a x', Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    #[DataProvider('provideAnchorsOnTheFirstLineOfANestedBlock')]
+    public function testAnchorOnTheFirstLineOfANestedBlock(mixed $expected, string $value)
+    {
+        $expected = ['k' => $expected, 'items' => [$expected, $expected]];
+
+        $this->assertSameData($expected, $this->parser->parse("k:\n  $value\nitems:\n  - *a\n  -\n    *a\n", Yaml::PARSE_CUSTOM_TAGS));
+
+        // a long run of comment lines makes the parser read the block in place
+        $this->assertSameData($expected, $this->parser->parse("k:\n  $value".str_repeat("\n  # comment", 2000)."\nitems:\n  - *a\n  - *a\n", Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    public static function provideAnchorsOnTheFirstLineOfANestedBlock(): iterable
+    {
+        yield 'scalar' => ['foo', '&a foo'];
+        yield 'scalar with a comment' => ['foo', '&a foo # bar'];
+        yield 'scalar with a colon' => ['http://example.com', '&a http://example.com'];
+        yield 'quoted scalar' => ['foo: bar', '&a "foo: bar"'];
+        yield 'multi-line quoted scalar' => ['foo bar', "&a 'foo\n  bar'"];
+        yield 'flow sequence' => [[1, 2], '&a [1, 2]'];
+        yield 'multi-line flow mapping' => [['x' => 1, 'y' => 2], "&a {x: 1,\n    y: 2}"];
+        yield 'built-in tag' => ['12', '&a !!str 12'];
+        yield 'custom tag after the anchor' => [new TaggedValue('custom', 'foo'), '&a !custom foo'];
+        yield 'custom tag before the anchor' => [new TaggedValue('custom', 'foo'), '!custom &a foo'];
+        yield 'custom tag of a mapping' => [new TaggedValue('custom', ['x' => 1]), "!custom &a\n  x: 1"];
+        yield 'scalar on the next line' => ['foo', "&a\n  foo"];
+        yield 'mapping on the next line' => [['x' => 1, 'y' => ['z' => 2]], "&a\n  x: 1\n  y:\n    z: 2"];
+        yield 'sequence on the next line' => [[1, 2], "&a\n  - 1\n  - 2"];
+        yield 'comments' => [['x' => 1], "# comment\n\n  &a # comment\n\n  # comment\n  x: 1"];
+        yield 'nested anchor' => [['x' => 'foo', 'y' => 'foo'], "&a\n  x:\n    &b foo\n  y: *b"];
+        yield 'mapping that is more indented' => [['x' => 1, 'y' => ['z' => 2]], "&a\n    x: 1\n    y:\n      z: 2"];
+        yield 'sequence that is more indented' => [[1, 2], "&a # comment\n\n      - 1\n      - 2"];
+        yield 'flow mapping that is more indented' => [['x' => 1], "&a\n    {x: 1}"];
+        yield 'scalar with a less indented second line' => ['foo bar', "&a\n    foo\n  bar"];
+        yield 'quoted scalar with a less indented second line' => ['foo: bar', "&a\n    \"foo:\n  bar\""];
+        yield 'flow sequence with a less indented last line' => [[['x' => [1]]], "&a\n    [\n      {x: [1]}\n  ]"];
+        yield 'multi-line flow mapping with a nested sequence' => [['x' => [1], 'y' => 2, 'z' => 3], "&a {x: [1], y: 2,\n    z: 3}"];
+        yield 'line with only a tab' => [['x' => 1], "&a\n  \t\n  x: 1"];
+        yield 'escaped space at the end of a line' => ['foo  bar', "&a \"foo\\ \n  bar\""];
+        yield 'no value' => [null, '&a'];
+    }
+
+    public function testKeyThatStartsWithAnAmpersandInANestedBlock()
+    {
+        $this->assertSame(['k' => ['&:hover' => 'x', '&:focus' => ['y' => 1]]], $this->parser->parse("k:\n  &:hover: x\n  &:focus:\n    y: 1\n"));
+        $this->assertSame(['k' => ['&:hover' => ['y' => 1]]], $this->parser->parse("k:\n  &:hover:\n    y: 1\n"));
+        $this->assertSame(['k' => ['&a' => 'foo']], $this->parser->parse("k:\n  &a : foo\n"));
+        $this->assertSame(['k' => ['&a foo' => 'bar']], $this->parser->parse("k:\n  &a foo: bar\n"));
+        $this->assertSame(['k' => ['&a :foo' => 'bar']], $this->parser->parse("k:\n  &a :foo: bar\n"));
+        $this->assertSame(['k' => ['&:hover [disabled]' => 'x']], $this->parser->parse("k:\n  &:hover [disabled]: x\n"));
+        $this->assertSame(['k' => ['&a "x" y' => 1]], $this->parser->parse("k:\n  &a \"x\" y: 1\n"));
+        $this->assertSame(['k' => ['&a - x' => 1]], $this->parser->parse("k:\n  <<:\n    &a - x: 1\n"));
+    }
+
+    public function testLessIndentedLineAfterTheContentOfAnAnchoredBlock()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Unable to parse at line 4 (near "y: 2").');
+
+        $this->parser->parse("k:\n  &a\n    x: 1\n  y: 2\n");
+    }
+
+    public function testAnchorOnTheFirstLineOfANestedBlockInASequence()
+    {
+        $this->assertSame(['foo', ['x' => 1], 'foo', ['x' => 1]], $this->parser->parse("-\n  &a foo\n-\n  &b\n  x: 1\n- *a\n- *b\n"));
+    }
+
+    public function testAnchorOnTheFirstLineOfAMergedBlock()
+    {
+        $expected = ['foo' => ['x' => 1, 'y' => 2], 'bar' => 3];
+
+        $this->assertSame($expected, $this->parser->parse("foo:\n  <<:\n    &a\n    x: 1\n    y: 2\nbar: 3\n"));
+        $this->assertSame($expected, $this->parser->parse("foo:\n  <<:\n    &a\n    - x: 1\n    - y: 2\nbar: 3\n"));
+        $this->assertSame($expected, $this->parser->parse("foo:\n  <<:\n    &a # comment\n    - x: 1\n    - y: 2\n".str_repeat("    # comment\n", 2000)."bar: 3\n"));
+        $this->assertSame($expected, $this->parser->parse("foo:\n  <<:\n    &a [{x: 1}, {y: 2}]\nbar: 3\n"));
+    }
+
+    public function testCircularReferenceToTheAnchorOfANestedBlock()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Circular reference [a, a] detected for reference "a" at line 3 (near "x: *a").');
+
+        $this->parser->parse("k:\n  &a\n  x: *a\n");
+    }
+
+    public function testErrorLineAfterTheAnchorOfANestedBlock()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Reference "b" does not exist at line 5 (near "y: *b").');
+
+        $this->parser->parse("k:\n  &a\n  # comment\n  x: 1\n  y: *b\n");
     }
 
     public function testEmptyLinesBeforeTheDocumentStartMarker()

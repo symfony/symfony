@@ -63,6 +63,10 @@ class CharsetValidatorTest extends ConstraintValidatorTestCase
         yield ['my ûtf 8', ['ASCII', 'UTF-8']];
         yield ['my ûtf 8', ['UTF-8']];
         yield ['string', ['ISO-8859-1']];
+        yield ['my ûtf 8', 'utf-8'];
+        yield ['my ûtf 8', ['ascii', 'utf8']];
+        yield ["my latin 1 \xE9", ['latin1']];
+        yield ['my ascii string', 'UTF-8, ASCII'];
         yield [new StringableValue('my ûtf 8'), ['UTF-8']];
     }
 

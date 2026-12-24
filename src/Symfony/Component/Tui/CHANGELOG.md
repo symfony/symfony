@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `Tui::all()` to get the widgets added to the root container
+ * Add `InputWidget::setPlaceholder()`, `setReadOnly()`, `setMaxLength()` and `setMasked()`, with their getters, and `InputWidget::getPrompt()`
 
 8.2
 ---

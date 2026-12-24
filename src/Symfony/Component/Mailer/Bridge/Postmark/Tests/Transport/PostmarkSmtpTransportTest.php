@@ -75,17 +75,17 @@ class PostmarkSmtpTransportTest extends TestCase
     public function testTrackingHeader()
     {
         $transport = new PostmarkSmtpTransport('ACCESS_KEY');
-        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addPostmarkHeaders');
+        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addTrackingHeaders');
 
         $enabled = new Email();
         $enabled->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $enabled);
+        $method->invoke($transport, $enabled->getHeaders());
         $this->assertSame('X-PM-TrackOpens: true', $enabled->getHeaders()->get('X-PM-TrackOpens')->toString());
         $this->assertSame('X-PM-TrackLinks: HtmlAndText', $enabled->getHeaders()->get('X-PM-TrackLinks')->toString());
 
         $disabled = new Email();
         $disabled->getHeaders()->add(new TrackingHeader(opens: false, clicks: false));
-        $method->invoke($transport, $disabled);
+        $method->invoke($transport, $disabled->getHeaders());
         $this->assertSame('X-PM-TrackOpens: false', $disabled->getHeaders()->get('X-PM-TrackOpens')->toString());
         $this->assertSame('X-PM-TrackLinks: None', $disabled->getHeaders()->get('X-PM-TrackLinks')->toString());
     }
@@ -93,11 +93,11 @@ class PostmarkSmtpTransportTest extends TestCase
     public function testTrackingHeaderControlsOpensAndClicksIndependently()
     {
         $transport = new PostmarkSmtpTransport('ACCESS_KEY');
-        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addPostmarkHeaders');
+        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->add(new TrackingHeader(opens: false));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame('X-PM-TrackOpens: false', $email->getHeaders()->get('X-PM-TrackOpens')->toString());
         $this->assertNull($email->getHeaders()->get('X-PM-TrackLinks'));
@@ -106,12 +106,12 @@ class PostmarkSmtpTransportTest extends TestCase
     public function testExplicitPostmarkTrackingHeaderWinsOverTrackingHeader()
     {
         $transport = new PostmarkSmtpTransport('ACCESS_KEY');
-        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addPostmarkHeaders');
+        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->addTextHeader('X-PM-TrackOpens', 'false');
         $email->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame(1, iterator_count($email->getHeaders()->all('X-PM-TrackOpens')));
         $this->assertSame('X-PM-TrackOpens: false', $email->getHeaders()->get('X-PM-TrackOpens')->toString());
@@ -122,11 +122,11 @@ class PostmarkSmtpTransportTest extends TestCase
     public function testPlainTextTrackingHeaderIsResolved()
     {
         $transport = new PostmarkSmtpTransport('ACCESS_KEY');
-        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addPostmarkHeaders');
+        $method = new \ReflectionMethod(PostmarkSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->addTextHeader('X-Track', 'opens=false; clicks=false');
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame('X-PM-TrackOpens: false', $email->getHeaders()->get('X-PM-TrackOpens')->toString());
         $this->assertSame('X-PM-TrackLinks: None', $email->getHeaders()->get('X-PM-TrackLinks')->toString());

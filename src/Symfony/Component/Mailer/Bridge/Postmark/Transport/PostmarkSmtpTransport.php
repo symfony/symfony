@@ -20,6 +20,7 @@ use Symfony\Component\Mailer\Header\TagHeader;
 use Symfony\Component\Mailer\Header\TrackingHeader;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\RawMessage;
 
@@ -49,6 +50,20 @@ class PostmarkSmtpTransport extends EsmtpTransport
         return parent::send($message, $envelope);
     }
 
+    protected function addTrackingHeaders(Headers $headers): void
+    {
+        if ($tracking = TrackingHeader::fromHeaders($headers)) {
+            // an explicit X-PM-Track* header wins over the generic one
+            if (null !== $tracking->getOpens() && !$headers->has('X-PM-TrackOpens')) {
+                $headers->addTextHeader('X-PM-TrackOpens', $tracking->getOpens() ? 'true' : 'false');
+            }
+            if (null !== $tracking->getClicks() && !$headers->has('X-PM-TrackLinks')) {
+                $headers->addTextHeader('X-PM-TrackLinks', $tracking->getClicks() ? 'HtmlAndText' : 'None');
+            }
+            $headers->remove(TrackingHeader::NAME);
+        }
+    }
+
     private function addPostmarkHeaders(Message $message): void
     {
         $message->getHeaders()->addTextHeader('X-PM-KeepID', 'true');
@@ -69,17 +84,6 @@ class PostmarkSmtpTransport extends EsmtpTransport
                 $headers->addTextHeader('X-PM-Metadata-'.$header->getKey(), $header->getValue());
                 $headers->remove($name);
             }
-        }
-
-        if ($tracking = TrackingHeader::fromHeaders($headers)) {
-            // an explicit X-PM-Track* header wins over the generic one
-            if (null !== $tracking->getOpens() && !$headers->has('X-PM-TrackOpens')) {
-                $headers->addTextHeader('X-PM-TrackOpens', $tracking->getOpens() ? 'true' : 'false');
-            }
-            if (null !== $tracking->getClicks() && !$headers->has('X-PM-TrackLinks')) {
-                $headers->addTextHeader('X-PM-TrackLinks', $tracking->getClicks() ? 'HtmlAndText' : 'None');
-            }
-            $headers->remove(TrackingHeader::NAME);
         }
 
         if (null !== $this->messageStream && !$message->getHeaders()->has('X-PM-Message-Stream')) {

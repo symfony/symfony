@@ -690,6 +690,43 @@ class PriorityTaggedServiceTraitTest extends TestCase
         $this->assertSame(['b', 'a.decorator'], $this->getTaggedIds($container));
     }
 
+    public function testAConstraintCanTargetTheClassOfADecoratedService()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a', HelloNamedService2::class)->addTag('my_tag');
+        $container->register('a.decorator', \stdClass::class)->setDecoratedService('a');
+        $container->register('a.outer_decorator', \stdClass::class)->setDecoratedService('a', null, -1);
+        $container->register('b')->addTag('my_tag', ['before' => HelloNamedService2::class]);
+
+        (new DecoratorServicePass())->process($container);
+
+        $this->assertSame(['b', 'a.outer_decorator'], $this->getTaggedIds($container));
+    }
+
+    public function testADecoratorTakesTheConstraintsOfTheDecoratedService()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a', HelloNamedService2::class)->addTag('my_tag');
+        $container->register('b', OrderedAfterHelloService::class)->setAutoconfigured(true)->addTag('my_tag');
+        $container->register('b.decorator', \stdClass::class)->setDecoratedService('b');
+
+        (new DecoratorServicePass())->process($container);
+
+        $this->assertSame(['b.decorator', 'a'], $this->getTaggedIds($container));
+    }
+
+    public function testADecoratorThatDeclaresItsPlaceIgnoresTheConstraintsOfTheDecoratedService()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a', HelloNamedService2::class)->addTag('my_tag');
+        $container->register('b', OrderedAfterHelloService::class)->setAutoconfigured(true)->addTag('my_tag');
+        $container->register('b.decorator', DecoratorOrderedByPriority::class)->setAutoconfigured(true)->setDecoratedService('b');
+
+        (new DecoratorServicePass())->process($container);
+
+        $this->assertSame(['a', 'b.decorator'], $this->getTaggedIds($container));
+    }
+
     #[IgnoreDeprecations]
     public function testAConstraintTargetingADeprecatedAliasTriggersItsDeprecation()
     {
@@ -904,6 +941,11 @@ class ServiceWithDefaultPriority
     {
         return 42;
     }
+}
+
+#[AsTaggedItem(priority: -1)]
+class DecoratorOrderedByPriority
+{
 }
 
 #[AsTaggedItem]

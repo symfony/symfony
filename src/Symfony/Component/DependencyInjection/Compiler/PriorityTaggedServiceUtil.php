@@ -21,11 +21,11 @@ class PriorityTaggedServiceUtil
 {
     /**
      * @param array<array{0: int, 1: int, 2: string|null, 3: string, 4: string|null, 5: array, 6: int|null}> $services
-     * @param array<string, string|null>                                                                     $classById
+     * @param array<string, string|list<string|null>|null>                                                   $classesById The class of each service, followed by the ones it decorates
      *
      * @return list<array{0: int, 1: int, 2: string|null, 3: string, 4: string|null, 5: array, 6: int|null}>
      */
-    public static function applyConstraints(array $services, array $classById, string $tagName, ContainerBuilder $container): array
+    public static function applyConstraints(array $services, array $classesById, string $tagName, ContainerBuilder $container): array
     {
         $entries = [];
         $priorities = [];
@@ -49,7 +49,7 @@ class PriorityTaggedServiceUtil
                 $constraints[$key] = $serviceConstraints;
             }
 
-            if (null !== $class = $classById[$serviceId] ?? null) {
+            foreach (array_unique(array_filter((array) ($classesById[$serviceId] ?? []))) as $class) {
                 $aliases[$class][] = $key;
             }
         }

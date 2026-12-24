@@ -22,6 +22,7 @@ use Symfony\Component\Cache\Traits\PdoTrait;
 class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInterface
 {
     use PdoTrait {
+        doClear as private doClearItems;
         doSave as private doSaveItem;
         prune as private pruneItems;
     }
@@ -114,6 +115,12 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
     public function prune(): bool
     {
         return $this->pruneItems() && $this->pruneOrphanedTags();
+    }
+
+    protected function doClear(string $namespace): bool
+    {
+        // otherwise the tags would delete the items that are saved again under the same keys
+        return $this->doClearItems($namespace) && $this->pruneOrphanedTags();
     }
 
     protected function doSave(array $values, int $lifetime, array $addTagData = [], array $removeTagData = []): array
@@ -268,7 +275,7 @@ class PdoTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableInt
     private function pruneOrphanedTags(): bool
     {
         try {
-            $stmt = $this->prepareStatementWithFallback("DELETE FROM $this->tagsTable WHERE $this->idCol NOT IN (SELECT $this->idCol FROM $this->table)", function () {
+            $stmt = $this->prepareStatementWithFallback("DELETE FROM $this->tagsTable WHERE NOT EXISTS (SELECT 1 FROM $this->table WHERE $this->table.$this->idCol = $this->tagsTable.$this->idCol)", function () {
                 $this->createTagsTable();
             });
             $this->executeStatementWithFallback($stmt, function () {

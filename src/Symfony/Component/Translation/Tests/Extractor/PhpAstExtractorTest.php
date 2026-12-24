@@ -233,6 +233,19 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertSame(['message from a valid file' => 'message from a valid file'], $catalogue->all('messages'));
     }
 
+    public function testExtractionSkipsConstantsReadFromObjects()
+    {
+        $extractor = new PhpAstExtractor([new TransMethodVisitor()]);
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract(__DIR__.'/../Fixtures/extractor-ast-object-constants/', $catalogue);
+
+        $this->assertSame([
+            'message using a constant as domain' => 'message using a constant as domain',
+            'message after the constants' => 'message after the constants',
+        ], $catalogue->all('messages'));
+    }
+
     public static function resourcesProvider(): array
     {
         $directory = __DIR__.'/../Fixtures/extractor-ast/';

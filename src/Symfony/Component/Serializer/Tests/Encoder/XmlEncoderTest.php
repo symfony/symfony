@@ -431,6 +431,16 @@ class XmlEncoderTest extends TestCase
         $this->assertSame($expected, $data);
     }
 
+    public function testIntegerAttributesOutsideTheIntegerRangeCanStayStrings()
+    {
+        $data = $this->encoder->decode('<order id="9223372036854775809" offset="-9223372036854775809" quantity="42" scale="1e2"/>', 'xml', [XmlEncoder::BIGINT_AS_STRING => true]);
+
+        $this->assertSame('9223372036854775809', $data['@id']);
+        $this->assertSame('-9223372036854775809', $data['@offset']);
+        $this->assertSame(42, $data['@quantity']);
+        $this->assertSame(100.0, $data['@scale']);
+    }
+
     public function testDoesNotTypeCastStringsStartingWith0()
     {
         $source = <<<XML

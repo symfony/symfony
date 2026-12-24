@@ -1085,7 +1085,7 @@ class Response
 
         $ret = [];
         foreach ($vary as $item) {
-            $ret[] = preg_split('/[\s,]+/', $item);
+            $ret[] = preg_split('/[\s,]+/', $item, -1, \PREG_SPLIT_NO_EMPTY);
         }
 
         return array_merge([], ...$ret);

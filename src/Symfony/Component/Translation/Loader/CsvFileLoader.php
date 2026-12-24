@@ -36,6 +36,10 @@ class CsvFileLoader extends FileLoader
         }
 
         try {
+            if ("\xEF\xBB\xBF" !== fread($file, 3)) {
+                rewind($file);
+            }
+
             while (false !== $data = fgetcsv($file, null, $this->delimiter, $this->enclosure, $this->escape)) {
                 // empty lines are read as [null]
                 if (isset($data[1]) && 2 === \count($data) && !str_starts_with($data[0], '#')) {

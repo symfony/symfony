@@ -32,6 +32,13 @@ class CsvFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLoadWithUtf8Bom()
+    {
+        $catalogue = (new CsvFileLoader())->load(__DIR__.'/../Fixtures/utf8-bom.csv', 'fr');
+
+        $this->assertSame(['hello;world' => 'Bonjour', 'next' => 'Suite'], $catalogue->all('messages'));
+    }
+
     public function testLoadDoesNothingIfEmpty()
     {
         $loader = new CsvFileLoader();

@@ -346,7 +346,13 @@ abstract class AbstractUnicodeString extends AbstractString
             $replace = 'preg_replace';
         }
 
-        set_error_handler(static fn ($t, $m) => throw new InvalidArgumentException($m));
+        $previous = set_error_handler(static function ($type, $msg, $file, $line) use (&$previous) {
+            if (\E_WARNING === $type && __FILE__ === $file) {
+                throw new InvalidArgumentException($msg);
+            }
+
+            return $previous ? $previous($type, $msg, $file, $line) : false;
+        });
 
         try {
             if (null === $string = $replace($fromRegexp.'u', $to, $this->string)) {

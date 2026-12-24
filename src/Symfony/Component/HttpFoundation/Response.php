@@ -1084,7 +1084,7 @@ class Response
 
         $ret = [];
         foreach ($vary as $item) {
-            $ret[] = preg_split('/[\s,]+/', $item);
+            $ret[] = preg_split('/[\s,]+/', $item, -1, \PREG_SPLIT_NO_EMPTY);
         }
 
         return array_merge([], ...$ret);
@@ -1143,7 +1143,7 @@ class Response
             }
         }
         // Only do If-Modified-Since date comparison when If-None-Match is not present as per https://tools.ietf.org/html/rfc7232#section-3.3.
-        elseif ($modifiedSince && $lastModified) {
+        elseif (!$ifNoneMatchEtags && $modifiedSince && $lastModified) {
             try {
                 $notModified = $request->headers->getDate('If-Modified-Since') >= $this->getLastModified();
             } catch (\RuntimeException) {

@@ -1818,16 +1818,16 @@ class FinderTest extends Iterator\RealIteratorTestCase
         return [
             ['', '', []],
             ['foo', 'bar', []],
-            ['', 'foobar', ['dolor.txt', 'ipsum.txt', 'lorem.txt']],
+            ['', 'foobar', ['dolor.txt', 'ipsum.txt', 'lorem.txt', 'with space/foo.txt']],
             ['lorem ipsum dolor sit amet', 'foobar', ['lorem.txt']],
             ['sit', 'bar', ['dolor.txt', 'ipsum.txt', 'lorem.txt']],
             ['dolor sit amet', '@^L@m', ['dolor.txt', 'ipsum.txt']],
             ['/^lorem ipsum dolor sit amet$/m', 'foobar', ['lorem.txt']],
             ['lorem', 'foobar', ['lorem.txt']],
-            ['', 'lorem', ['dolor.txt', 'ipsum.txt']],
+            ['', 'lorem', ['dolor.txt', 'ipsum.txt', 'with space/foo.txt']],
             ['ipsum dolor sit amet', '/^IPSUM/m', ['lorem.txt']],
             [['lorem', 'dolor'], [], ['lorem.txt', 'ipsum.txt', 'dolor.txt']],
-            ['', ['lorem', 'ipsum'], ['dolor.txt']],
+            ['', ['lorem', 'ipsum'], ['dolor.txt', 'with space/foo.txt']],
         ];
     }
 

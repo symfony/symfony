@@ -94,7 +94,7 @@ abstract class AbstractVisitor
             }
         }
 
-        return array_filter($argumentValues);
+        return array_filter($argumentValues, static fn (?string $value) => null !== $value && '' !== $value);
     }
 
     private function getStringValue(Node $node): ?string
@@ -119,7 +119,7 @@ abstract class AbstractVisitor
             return $node->expr->value;
         }
 
-        if ($node instanceof Node\Expr\ClassConstFetch) {
+        if ($node instanceof Node\Expr\ClassConstFetch && $node->class instanceof Node\Name && $node->name instanceof Node\Identifier) {
             try {
                 $reflection = new \ReflectionClass($node->class->toString());
                 $constant = $reflection->getReflectionConstant($node->name->toString());

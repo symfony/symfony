@@ -62,7 +62,7 @@ final class DiscordTransport extends AbstractTransport
 
         $endpoint = \sprintf('https://%s/api/webhooks/%s/%s', $this->getEndpoint(), $this->webhookId, $this->token);
         $response = $this->client->request('POST', $endpoint, [
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value) => $value || '0' === $value),
         ]);
 
         try {
@@ -92,7 +92,9 @@ final class DiscordTransport extends AbstractTransport
 
                 $errorMessage = '';
                 foreach ($result as $fieldName => $message) {
-                    $message = \is_array($message) ? implode(' ', $message) : $message;
+                    if (\is_array($message)) {
+                        $message = array_filter($message, 'is_array') ? json_encode($message, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES) : implode(' ', $message);
+                    }
                     $errorMessage .= $fieldName.': '.$message.' ';
                 }
 

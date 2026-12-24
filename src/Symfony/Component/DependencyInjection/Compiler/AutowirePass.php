@@ -780,19 +780,49 @@ class AutowirePass extends AbstractRecursivePass
 
         $alias = null;
 
-        foreach ($types as $type) {
-            if (!$this->container->hasAlias($prefix.$type.$suffix)) {
-                return $prefix || $name !== $parsedName && ($name = $parsedName) ? $this->getCombinedAlias($type, $name) : null;
+        foreach ($types as $t) {
+            if ($this->container->hasAlias($prefix.$t.$suffix)) {
+                $id = (string) $this->container->getAlias($prefix.$t.$suffix);
+
+                if ($id === ($alias ??= $id) || $this->resolveAlias($prefix.$t.$suffix) === $this->resolveAlias($alias)) {
+                    continue;
+                }
             }
 
-            if (null === $alias) {
-                $alias = (string) $this->container->getAlias($prefix.$type.$suffix);
-            } elseif ((string) $this->container->getAlias($prefix.$type.$suffix) !== $alias && $this->resolveAlias($prefix.$type.$suffix) !== $this->resolveAlias($alias)) {
-                return $prefix || $name !== $parsedName && ($name = $parsedName) ? $this->getCombinedAlias($type, $name) : null;
+            if (!$prefix && ($name === $parsedName || !$name = $parsedName)) {
+                return null;
             }
+
+            // the alias of only one of the types is fine when its service matches the whole type
+            if (null !== ($alias = $this->getCombinedAlias($t, $name)) && $this->matchesCombinedType($alias, $type)) {
+                return $alias;
+            }
+
+            return $this->getCombinedAlias($type, $name);
         }
 
         return $alias;
+    }
+
+    private function matchesCombinedType(string $id, string $type): bool
+    {
+        $class = $this->container->getParameterBag()->resolveValue($this->container->findDefinition($id)->getClass());
+
+        if (!$class || !$this->container->getReflectionClass($class, false)) {
+            return true;
+        }
+
+        foreach (explode('|', $type) as $types) {
+            foreach (explode('&', trim($types, '()')) as $t) {
+                if (!is_a($class, $t, true)) {
+                    continue 2;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     /**

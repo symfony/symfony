@@ -15,7 +15,9 @@ use Symfony\Component\Lock\Exception\InvalidArgumentException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
+use Symfony\Component\Lock\Store\CombinedStore;
 use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Component\Lock\Strategy\ConsensusStrategy;
 use Symfony\Component\Lock\Test\AbstractStoreTestCase;
 
 /**
@@ -89,6 +91,32 @@ class FlockStoreTest extends AbstractStoreTestCase
         $this->assertTrue($store->exists($key1));
 
         $store->delete($key1);
+    }
+
+    public function testCombinedStoreLocksEachDirectory()
+    {
+        $directories = array_map(static fn ($name) => sys_get_temp_dir().'/sf_lock_combined_'.$name.'_'.hash('xxh32', __FILE__), ['a', 'b', 'c']);
+        $store = new CombinedStore(array_map(static fn ($directory) => new FlockStore($directory), $directories), new ConsensusStrategy());
+
+        $key1 = new Key(__METHOD__);
+        $key2 = new Key(__METHOD__);
+
+        try {
+            $store->save($key1);
+            $this->assertTrue($store->exists($key1));
+
+            $this->expectException(LockConflictedException::class);
+
+            $store->save($key2);
+        } finally {
+            $store->delete($key1);
+            $store->delete($key2);
+
+            foreach ($directories as $directory) {
+                array_map('unlink', glob($directory.'/*'));
+                rmdir($directory);
+            }
+        }
     }
 
     public function testSaveSanitizeName()

@@ -76,11 +76,30 @@ class FilecontentFilterIteratorTest extends IteratorTestCase
             'mode' => 'r+', ]
         );
 
+        $falsyInner = new MockFileListIterator();
+
+        $falsyInner[] = new MockSplFileInfo([
+            'name' => 'empty.txt',
+            'contents' => '',
+            'type' => 'file',
+            'mode' => 'r+', ]
+        );
+
+        $falsyInner[] = new MockSplFileInfo([
+            'name' => 'zero.txt',
+            'contents' => '0',
+            'type' => 'file',
+            'mode' => 'r+', ]
+        );
+
         return [
             [$inner, ['.'], [], ['a.txt', 'b.yml', 'some/other/dir/third.php']],
             [$inner, ['ipsum'], [], ['a.txt']],
             [$inner, ['i', 'amet'], ['Lorem', 'amet'], ['b.yml']],
             [$inner, ['...'], [], ['a.txt', 'b.yml', 'some/other/dir/third.php']],
+            [$falsyInner, [], ['ipsum'], ['empty.txt', 'zero.txt']],
+            [$falsyInner, ['0'], [], ['zero.txt']],
+            [$falsyInner, ['ipsum'], [], []],
         ];
     }
 }

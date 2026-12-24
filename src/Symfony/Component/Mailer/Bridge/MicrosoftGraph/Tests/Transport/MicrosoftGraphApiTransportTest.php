@@ -21,6 +21,7 @@ use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class MicrosoftGraphApiTransportTest extends TestCase
@@ -200,6 +201,63 @@ class MicrosoftGraphApiTransportTest extends TestCase
             ->embed('content', 'Embedded content', 'text/plain');
 
         $transport->send($mail);
+    }
+
+    public function testInlineAttachmentWithContentId()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $message = json_decode($options['body'], true)['message'];
+
+            $this->assertSame('logo.png', $message['attachments'][0]['name']);
+            $this->assertSame('test_cid@symfony', $message['attachments'][0]['contentId']);
+
+            return new MockResponse('', ['http_code' => 202]);
+        });
+
+        $transport = new MicrosoftGraphApiTransport('graph', new TokenManagerMock(), false, $client);
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to(new Address('bob@symfony.com', 'Bob'))
+            ->from(new Address('fabpot@symfony.com', 'Fabien'))
+            ->html('<img src="cid:test_cid@symfony">')
+            ->addPart((new DataPart('content', 'logo.png', 'image/png'))->asInline()->setContentId('test_cid@symfony'));
+
+        $transport->send($mail);
+    }
+
+    #[DataProvider('provideInlineAttachmentNames')]
+    public function testInlineAttachmentWithoutContentId(?string $name, string $expectedContentId)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedContentId): ResponseInterface {
+            $message = json_decode($options['body'], true)['message'];
+
+            $this->assertMatchesRegularExpression($expectedContentId, $message['attachments'][0]['contentId']);
+
+            return new MockResponse('', ['http_code' => 202]);
+        });
+
+        $transport = new MicrosoftGraphApiTransport('graph', new TokenManagerMock(), false, $client);
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to(new Address('bob@symfony.com', 'Bob'))
+            ->from(new Address('fabpot@symfony.com', 'Fabien'))
+            ->html('<img src="cid:'.$name.'">')
+            ->embed('content', $name, 'image/png');
+
+        $transport->send($mail);
+    }
+
+    public static function provideInlineAttachmentNames(): iterable
+    {
+        yield 'word' => ['logo', '/^logo$/D'];
+        yield 'file name' => ['my-logo.min-2.png', '/^my-logo\.min-2\.png$/D'];
+        yield 'name with an at sign' => ['logo@2x-dark.min-2.png', '/^logo@2x-dark\.min-2\.png$/D'];
+        yield 'no name' => [null, '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with a space' => ['my logo.png', '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with a trailing line feed' => ["logo.png\n", '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with consecutive dots' => ['logo..png', '/^[0-9a-f]{32}@symfony$/D'];
     }
 
     public function testRespectsNoSaveParameter()

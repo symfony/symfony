@@ -535,6 +535,22 @@ class FormTest extends TestCase
         $this->assertSame(['choice' => ''], $form->getValues());
     }
 
+    public function testSelectPrefersExactNumericStringValue()
+    {
+        $form = $this->createForm('<form><select name="code"><option disabled value="01">A</option><option value="1">B</option></select><input type="submit" /></form>');
+        $form['code']->select('1');
+
+        $this->assertSame(['code' => '1'], $form->getValues());
+    }
+
+    public function testMultipleSelectPrefersExactNumericStringValue()
+    {
+        $form = $this->createForm('<form><select name="code" multiple><option disabled value="01">A</option><option value="1">B</option></select><input type="submit" /></form>');
+        $form['code']->select(['1']);
+
+        $this->assertSame(['code' => ['1']], $form->getValues());
+    }
+
     public function testDisabledOptionsWithDuplicateValues()
     {
         $form = $this->createForm('<form><select name="choice"><option disabled>foo</option><option selected>foo</option></select><input type="submit" /></form>');
@@ -813,6 +829,12 @@ class FormTest extends TestCase
                 '<form action="/foo"><input type="text" name="foo" value="foo" /><input type="submit" /></form>',
                 [],
                 '/foo?foo=foo',
+            ],
+            [
+                'preserves numeric field names and query keys',
+                '<form action="/foo?7=bar&amp;42=red"><input name="42" value="blue" /><input type="submit" /></form>',
+                [],
+                '/foo?7=bar&42=blue',
             ],
             [
                 'appends the form values and merges the submitted values',

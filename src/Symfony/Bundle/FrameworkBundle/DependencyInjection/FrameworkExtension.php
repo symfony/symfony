@@ -2675,7 +2675,7 @@ class FrameworkExtension extends Extension
                 }
             }
 
-            $messageToSendersMapping[$message] = $messageSenders;
+            $messageToSendersMapping[ltrim($message, '\\')] = $messageSenders;
         }
 
         $sendersServiceLocator = ServiceLocatorTagPass::register($container, $senderReferences);

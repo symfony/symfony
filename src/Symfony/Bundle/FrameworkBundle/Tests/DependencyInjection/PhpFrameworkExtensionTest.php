@@ -543,6 +543,25 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         $this->assertSame([['sign' => true]], $container->getDefinition('scheduler.messenger.service_call_message_handler')->getTag('messenger.message_handler'));
     }
 
+    public function testMessengerRoutingWithLeadingBackslash()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'messenger' => [
+                    'transports' => [
+                        'async' => 'in-memory://',
+                    ],
+                    'routing' => [
+                        '\\'.DummyMessage::class => 'async',
+                        'Symfony\*' => 'async',
+                    ],
+                ],
+            ]);
+        });
+
+        $this->assertSame([DummyMessage::class => ['async'], 'Symfony\*' => ['async']], $container->getDefinition('messenger.senders_locator')->getArgument(0));
+    }
+
     public function testMessengerFailureTransportGivenAsServiceId()
     {
         $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {

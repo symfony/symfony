@@ -13,6 +13,7 @@ namespace Symfony\Component\Mailer\Tests\Transport\Smtp\Stream;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
 
 class AbstractStreamTest extends TestCase
@@ -62,6 +63,38 @@ class AbstractStreamTest extends TestCase
         fclose($server);
         fclose($client);
         fclose($listener);
+    }
+
+    public function testReadLineFailureKeepsTheReasonApartFromTheHost()
+    {
+        $stream = new class(fopen($file = tempnam(sys_get_temp_dir(), 'sf_mailer_'), 'w')) extends AbstractStream {
+            public function __construct($out)
+            {
+                $this->out = $out;
+            }
+
+            public function initialize(): void
+            {
+            }
+
+            protected function getReadConnectionDescription(): string
+            {
+                return 'smtp.example.com:25';
+            }
+        };
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to read from connection to "smtp.example.com:25": fgets(): ');
+
+        // the handler of PHPUnit can change errno, and the stream would then be seen as closed
+        set_error_handler(static fn () => false);
+
+        try {
+            $stream->readLine();
+        } finally {
+            restore_error_handler();
+            unlink($file);
+        }
     }
 
     public static function provideReplace()

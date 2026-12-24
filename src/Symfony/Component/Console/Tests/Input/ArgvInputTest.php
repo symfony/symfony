@@ -414,6 +414,32 @@ class ArgvInputTest extends TestCase
         $this->assertSame(['empty' => ''], $input->getArguments(), '->parse() parses empty string arguments');
     }
 
+    #[DataProvider('provideFirstArgumentAfterOptions')]
+    public function testFirstArgumentAfterOptions(array $tokens, ?string $first, array $remaining)
+    {
+        $input = new ArgvInput(['app', ...$tokens], new InputDefinition([
+            new InputArgument('command'),
+            new InputArgument('arguments', InputArgument::IS_ARRAY),
+            new InputOption('tag', 't', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY),
+            new InputOption('env', 'e', InputOption::VALUE_REQUIRED),
+            new InputOption('verbose', 'v'),
+        ]));
+
+        $this->assertSame($first, $input->getFirstArgument());
+        $this->assertSame($remaining, $input->getRawTokens(true));
+    }
+
+    public static function provideFirstArgumentAfterOptions(): iterable
+    {
+        yield 'array option' => [['--tag', 'blue', 'run', 'task'], 'run', ['task']];
+        yield 'array option without command' => [['--tag', 'blue'], null, []];
+        yield 'short option set' => [['-vt', 'blue', 'run'], 'run', []];
+        yield 'repeated option' => [['--env', 'dev', '--env', 'prod', 'run'], 'run', []];
+        yield 'attached value' => [['-etest', 'run'], 'run', []];
+        yield 'single dash' => [['-', 'file'], '-', ['file']];
+        yield 'after separator' => [['--', '-1', 'file'], '-1', ['file']];
+    }
+
     public function testGetFirstArgument()
     {
         $input = new ArgvInput(['cli.php', '-fbbar']);

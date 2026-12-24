@@ -133,9 +133,7 @@ class TextPart extends AbstractPart
             return $this->body;
         }
 
-        if ($this->seekable) {
-            rewind($this->body);
-        }
+        $this->rewindBody();
 
         return (string) stream_get_contents($this->body);
     }
@@ -155,9 +153,7 @@ class TextPart extends AbstractPart
 
             yield from $this->getEncoder()->encodeByteStream($handle);
         } elseif (null !== $this->seekable) {
-            if ($this->seekable) {
-                rewind($this->body);
-            }
+            $this->rewindBody();
             yield from $this->getEncoder()->encodeByteStream($this->body);
         } else {
             yield $this->getEncoder()->encodeString($this->body);
@@ -233,6 +229,22 @@ class TextPart extends AbstractPart
         }
 
         return 'quoted-printable';
+    }
+
+    private function rewindBody(): void
+    {
+        if (!$this->seekable && 'form-data' !== $this->disposition) {
+            $copy = fopen('php://temp', 'r+');
+            while (!feof($this->body) && false !== $data = fread($this->body, 16372)) {
+                fwrite($copy, $data);
+            }
+            $this->body = $copy;
+            $this->seekable = true;
+        }
+
+        if ($this->seekable) {
+            rewind($this->body);
+        }
     }
 
     public function __serialize(): array

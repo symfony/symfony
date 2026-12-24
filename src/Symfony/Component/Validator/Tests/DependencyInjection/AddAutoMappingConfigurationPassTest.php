@@ -33,8 +33,9 @@ class AddAutoMappingConfigurationPassTest extends TestCase
     public function testNoValidatorBuilder()
     {
         $container = new ContainerBuilder();
+        $container->setParameter('validator.auto_mapping', []);
         (new AddAutoMappingConfigurationPass())->process($container);
-        $this->assertCount(1, $container->getDefinitions());
+        $this->assertTrue($container->hasParameter('validator.auto_mapping'));
     }
 
     #[DataProvider('mappingProvider')]

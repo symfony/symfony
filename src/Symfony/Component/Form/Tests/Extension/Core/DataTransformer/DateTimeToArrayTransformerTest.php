@@ -143,7 +143,7 @@ class DateTimeToArrayTransformerTest extends BaseDateTimeTransformerTestCase
     {
         $this->expectException(TransformationFailedException::class);
         $transformer = new DateTimeToArrayTransformer();
-        $transformer->reverseTransform('12345');
+        $transformer->transform('12345');
     }
 
     public function testReverseTransform()

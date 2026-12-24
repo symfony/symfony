@@ -1036,6 +1036,53 @@ class DotenvTest extends TestCase
         rmdir($tmpdir);
     }
 
+    #[DataProvider('getVariablesReferencingVariables')]
+    public function testLoadDoesNotMixReferencedValuesWithTheTextAroundThem(string $data, string $expected)
+    {
+        $resetContext = static function (): void {
+            foreach (['SYMFONY_DOTENV_VARS', 'FOO', 'BAR', 'BAZ'] as $name) {
+                unset($_ENV[$name], $_SERVER[$name]);
+                putenv($name);
+            }
+        };
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, $data);
+
+        try {
+            $resetContext();
+            $this->assertSame($expected, (new Dotenv())->parse($data)['BAZ']);
+
+            (new Dotenv())->usePutenv()->load($path);
+
+            $this->assertSame($expected, $_ENV['BAZ']);
+            $this->assertSame($expected, $_SERVER['BAZ']);
+            $this->assertSame($expected, getenv('BAZ'));
+        } finally {
+            $resetContext();
+            unlink($path);
+            @rmdir($tmpdir);
+        }
+    }
+
+    public static function getVariablesReferencingVariables(): iterable
+    {
+        yield 'text after a var that ends with a var' => ["FOO=app\nBAR=\$FOO\nBAZ=\${BAR}_test", 'app_test'];
+        yield 'text after a var that ends with a prefixed var' => ["FOO=app\nBAR=my-\$FOO\nBAZ=\${BAR}2", 'my-app2'];
+        yield 'text after a var that ends with a var in braces' => ["FOO=app\nBAR=\${FOO}\nBAZ=\${BAR}_test", 'app_test'];
+        yield 'text after a var that ends with a quoted $' => ["FOO=app\nBAR='\$FOO'\nBAZ=\${BAR}_test", '$FOO_test'];
+        yield 'text after a var that ends with a backslash and a var' => ["FOO=app\nBAR=\"\\\\\\\\\$FOO\"\nBAZ=\${BAR}_test", '\\\\app_test'];
+        yield 'text after a var that ends with a literal $' => ["FOO=app\nBAR=\$\nBAZ=\${BAR}FOO", '$FOO'];
+        yield 'literal $ before a var' => ["FOO=app\nBAZ=\$\$FOO", '$app'];
+        yield 'literal $ before a var in braces' => ["FOO=app\nBAZ=\$\${FOO}", '$app'];
+        yield 'several literal $ before a var' => ["FOO=app\nBAZ=\$\$\$FOO", '$$app'];
+        yield 'literal ${ before a var' => ["FOO=app\nBAZ=\"\${\$FOO}\"", '${app}'];
+        yield 'literal $ before a var that has the name of a var' => ["FOO=BAR\nBAR=app\nBAZ=\$\$FOO", '$BAR'];
+        yield 'literal ${ before a var in an unused default value' => ["FOO=app\nBAR=test\nBAZ=\"\${FOO:-\${\$BAR}}\"", 'app'];
+        yield 'literal $ before a digit' => ["FOO=\$5\nBAR=\$FOO\nBAZ=\${BAR}0", '$50'];
+    }
+
     public function testLoadEnvSelfReferencingVariableWithDefault()
     {
         $resetContext = static function (): void {

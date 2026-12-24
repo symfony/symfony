@@ -633,6 +633,7 @@ final class Dotenv
                     |[^\}]
                 )*+)?
                 (?P<closing_brace>\})?             # optional closing brace
+                |(?P<literal>(?=\$\{?'.self::VARNAME_REGEX.')) # or another reference, which makes this $ a literal one
             )?
         /x';
 
@@ -643,8 +644,8 @@ final class Dotenv
             }
 
             // unescaped $ not followed by variable name
-            if (!isset($matches['name'])) {
-                return $matches[0];
+            if ('' === ($matches['name'] ?? '')) {
+                return isset($matches['literal']) ? str_replace('$', "\x00", $matches[0]) : $matches[0];
             }
 
             if ('{' === $matches['opening_brace'] && !isset($matches['closing_brace'])) {
@@ -668,6 +669,9 @@ final class Dotenv
             if ('' !== $value && !$isRaw) {
                 // unlike the raw values of the vars being loaded, resolved values and external ones are not escaped yet
                 $value = str_replace(['\\', '$'], ['\\\\', "\x00"], $value);
+            } elseif ($isRaw) {
+                // keep the $ that ends a raw value apart from the text that follows the reference
+                $value = preg_replace(['/\$('.self::VARNAME_REGEX.')$/D', '/\$$/D'], ['${$1}', "\x00"], $value);
             }
 
             if ('' === $value && isset($matches['default_value']) && '' !== $matches['default_value']) {

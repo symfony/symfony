@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T16:12:33Z
+
+Thanks! I pushed a small change, so that the check gets a 200. [The docs](https://mailchimp.com/developer/transactional/docs/webhooks/) say that Mailchimp tries again after any other status code. That's also true for real events, so I changed their answer from 202 to 200 as well.

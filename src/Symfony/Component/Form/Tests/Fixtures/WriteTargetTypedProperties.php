@@ -37,6 +37,8 @@ class WriteTargetTypedProperties
 
     private ?string $thing = null;
 
+    private ?int $stock = null;
+
     public function __construct(int $qty = 0)
     {
         $this->qty = $qty;
@@ -61,6 +63,16 @@ class WriteTargetTypedProperties
     public function setTitle(string $title): void
     {
         $this->title = $title;
+    }
+
+    public function getStock(): ?int
+    {
+        return $this->stock;
+    }
+
+    public function setStock(int $stock): void
+    {
+        $this->stock = $stock;
     }
 
     public function getThing(): ?string

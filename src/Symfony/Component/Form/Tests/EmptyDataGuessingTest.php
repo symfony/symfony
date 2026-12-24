@@ -271,6 +271,46 @@ class EmptyDataGuessingTest extends FormIntegrationTestCase
         $this->assertSame('', $data->getTitle());
     }
 
+    public function testEmptyNumberKeepsTheNullOfANullableProperty()
+    {
+        $this->typeGuesses['stock'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $data = new WriteTargetTypedProperties();
+        $form = $this->createForm($data, 'stock');
+
+        $form->submit(['stock' => '']);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertNull($form->get('stock')->getData());
+        $this->assertNull($data->getStock());
+    }
+
+    public function testEmptyNumberKeepsTheNullOfANullablePropertyOfANewObject()
+    {
+        $this->typeGuesses['stock'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $form = $this->factory->createBuilder(options: ['data_class' => WriteTargetTypedProperties::class])->add('stock')->getForm();
+
+        $form->submit(['stock' => '']);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertNull($form->getData()->getStock());
+    }
+
+    public function testEmptyNumberReplacesTheValueOfANullablePropertyWithZero()
+    {
+        $this->typeGuesses['stock'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $data = new WriteTargetTypedProperties();
+        $data->setStock(5);
+        $form = $this->createForm($data, 'stock');
+
+        $form->submit(['stock' => '']);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame(0, $data->getStock());
+    }
+
     public function testSetHookIsTheWriteTarget()
     {
         $data = new WriteTargetTypedProperties();

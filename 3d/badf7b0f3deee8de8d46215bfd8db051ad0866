@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T13:35:01Z
+
+Thanks! I pushed a small change. A `&get` hook always returns a reference, also when the property is `private(set)`. Writing into such an array works today, so we should keep it working. I added a case for this in the test.

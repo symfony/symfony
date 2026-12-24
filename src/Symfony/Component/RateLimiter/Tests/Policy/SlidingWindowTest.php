@@ -36,7 +36,6 @@ class SlidingWindowTest extends TestCase
     {
         $window = new SlidingWindow('foo', 10);
         $this->assertSame(2 * 10, $window->getExpirationTime());
-        $this->assertSame(2 * 10, $window->getExpirationTime());
 
         $data = serialize($window);
         sleep(10);

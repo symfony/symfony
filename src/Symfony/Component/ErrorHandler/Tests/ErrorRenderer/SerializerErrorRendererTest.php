@@ -82,6 +82,15 @@ class SerializerErrorRendererTest extends TestCase
         $this->assertSame('application/json', $flattenException->getHeaders()['Content-Type']);
     }
 
+    public function testUnknownFormatFallsBackToHtml()
+    {
+        $renderer = new SerializerErrorRenderer(new Serializer(), 'unknown');
+        $exception = $renderer->render(new NotFoundHttpException());
+
+        $this->assertSame(404, $exception->getStatusCode());
+        $this->assertStringContainsString('<h2>The server returned a "404 Not Found".</h2>', $exception->getAsString());
+    }
+
     public function testXmlContentType()
     {
         $errorRenderer = new SerializerErrorRenderer(new Serializer([new ProblemNormalizer()], [new XmlEncoder()]), 'xml');

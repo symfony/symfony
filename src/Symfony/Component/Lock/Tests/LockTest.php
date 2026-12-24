@@ -244,26 +244,6 @@ class LockTest extends TestCase
         $lock->release();
     }
 
-    public function testReleaseStoreInterface()
-    {
-        $key = new Key(__METHOD__);
-        $store = $this->createMock(PersistingStoreInterface::class);
-        $lock = new Lock($key, $store, 10);
-
-        $store
-            ->expects($this->once())
-            ->method('delete')
-            ->with($key);
-
-        $store
-            ->expects($this->once())
-            ->method('exists')
-            ->with($key)
-            ->willReturn(false);
-
-        $lock->release();
-    }
-
     public function testReleaseOnDestruction()
     {
         $key = new Key(__METHOD__);

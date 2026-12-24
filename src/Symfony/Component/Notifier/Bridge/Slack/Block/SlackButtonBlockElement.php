@@ -35,7 +35,7 @@ final class SlackButtonBlockElement extends AbstractSlackBlockElement
             $this->options['style'] = $style;
         }
 
-        if ($value) {
+        if (null !== $value && '' !== $value) {
             $this->options['value'] = $value;
         }
 

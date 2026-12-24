@@ -361,9 +361,14 @@ class BicValidatorTest extends ConstraintValidatorTestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->validate('ASPKAT2LXXX', new Bic(mode: 'invalid'));
+    }
 
+    public function testRejectsLegacyOptionsArray()
+    {
         $this->expectException(InvalidArgumentException::class);
-        $this->validate('ASPKAT2LXXX', new Bic(options: ['mode' => 'invalid']));
+        $this->expectExceptionMessage('Passing an array of options');
+
+        new Bic(options: []);
     }
 }
 

@@ -968,7 +968,9 @@ class SessionListenerTest extends TestCase
 
         $requestStack = new RequestStack();
         $requestStack->push(new Request());
-        $requestStack->push(new Request());
+        $request = new Request();
+        $request->setSession($session);
+        $requestStack->push($request);
 
         $container = new Container();
         $container->set('request_stack', $requestStack);

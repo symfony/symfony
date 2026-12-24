@@ -27,6 +27,8 @@ use Twig\Environment;
 use Twig\Error\RuntimeError;
 use Twig\Extension\AbstractExtension;
 use Twig\Extension\AttributeExtension;
+use Twig\Extension\GlobalsInterface;
+use Twig\TwigFunction;
 
 class AttributeExtensionTest extends TestCase
 {
@@ -82,6 +84,34 @@ class AttributeExtensionTest extends TestCase
         $twig = $kernel->getContainer()->get('twig_test');
 
         $this->assertSame('foo is fun', $twig->createTemplate('{{ "foo"|fun }}')->render());
+    }
+
+    public function testExtensionClassWithAttributesAndOtherFeatures()
+    {
+        $kernel = new class extends AttributeExtensionKernel {
+            public function registerContainerConfiguration(LoaderInterface $loader): void
+            {
+                $loader->load(static function (ContainerBuilder $container) {
+                    $container->setParameter('kernel.secret', 'secret');
+                    $container->register(ExtensionClassWithAttributesAndGlobals::class, ExtensionClassWithAttributesAndGlobals::class)
+                        ->setAutoconfigured(true);
+                    $container->register(ExtensionClassWithAttributesAndMethods::class, ExtensionClassWithAttributesAndMethods::class)
+                        ->setLazy(true)
+                        ->setAutoconfigured(true);
+
+                    $container->setAlias('twig_test', 'twig')->setPublic(true);
+                });
+            }
+        };
+
+        $kernel->boot();
+
+        /** @var Environment $twig */
+        $twig = $kernel->getContainer()->get('twig_test');
+
+        $this->assertSame('Acme: 10.00 EUR', $twig->createTemplate('{{ shop }}: {{ price(1000) }}')->render());
+        $this->assertSame('foo bar', $twig->createTemplate('{{ foo() }} {{ "BAR"|bar }}')->render());
+        $this->assertInstanceOf(ExtensionClassWithAttributesAndGlobals::class, $twig->getExtension(ExtensionClassWithAttributesAndGlobals::class));
     }
 
     #[Before, After]
@@ -153,5 +183,33 @@ class ExtensionClassWithAttributes extends AbstractExtension
     public function funFilter(string $value): string
     {
         return $value.' is fun';
+    }
+}
+
+class ExtensionClassWithAttributesAndGlobals extends AbstractExtension implements GlobalsInterface
+{
+    public function getGlobals(): array
+    {
+        return ['shop' => 'Acme'];
+    }
+
+    #[AsTwigFunction('price')]
+    public function formatPrice(int $cents): string
+    {
+        return \sprintf('%.2f EUR', $cents / 100);
+    }
+}
+
+class ExtensionClassWithAttributesAndMethods extends AbstractExtension
+{
+    public function getFunctions(): array
+    {
+        return [new TwigFunction('foo', static fn () => 'foo')];
+    }
+
+    #[AsTwigFilter('bar')]
+    public function bar(string $value): string
+    {
+        return strtolower($value);
     }
 }

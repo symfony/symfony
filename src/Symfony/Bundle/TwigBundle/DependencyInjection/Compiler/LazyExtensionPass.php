@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\TwigBundle\DependencyInjection\Compiler;
 
+use Symfony\Bundle\TwigBundle\Extension\AttributeCallablesExtension;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -42,6 +43,8 @@ final class LazyExtensionPass implements CompilerPassInterface
 
         $twig = $container->getDefinition('twig');
         $calls = $twig->getMethodCalls();
+        $classes = [];
+        $last = 0;
 
         foreach ($calls as $i => [$method, $arguments]) {
             if ('addExtension' !== $method || !($arguments[0] ?? null) instanceof Reference || !$container->has($arguments[0])) {
@@ -50,19 +53,27 @@ final class LazyExtensionPass implements CompilerPassInterface
 
             $definition = $container->findDefinition($arguments[0]);
 
-            // Keep the laziness that the service declares, including "lazy: false"
-            if ($definition->isLazy() || isset($definition->getChanges()['lazy'])) {
-                continue;
-            }
-
             if (!$r = $container->getReflectionClass($definition->getClass(), false)) {
                 continue;
             }
 
-            if (self::declaresOnlyAttributeCallables($r)) {
+            // Keep the laziness that the service declares, including "lazy: false"
+            $keepLaziness = $definition->isLazy() || isset($definition->getChanges()['lazy']);
+
+            if (!$keepLaziness && self::declaresOnlyAttributeCallables($r)) {
                 $calls[$i][1][0] = new Definition(AttributeExtension::class, [$r->name]);
                 $definition->addTag('twig.runtime');
 
+                continue;
+            }
+
+            if (self::declaresAttributeCallables($r) && !$r->isSubclassOf(AttributeExtension::class) && !self::isBridgeExtension($r)) {
+                $classes[] = $r->name;
+                $last = $i;
+                $definition->addTag('twig.runtime');
+            }
+
+            if ($keepLaziness) {
                 continue;
             }
 
@@ -84,6 +95,11 @@ final class LazyExtensionPass implements CompilerPassInterface
             } while ($r = $r->getParentClass());
 
             $definition->setLazy(true);
+        }
+
+        if ($classes) {
+            // Twig never reads the attributes of an extension registered as is
+            array_splice($calls, $last + 1, 0, [['addExtension', [new Definition(AttributeCallablesExtension::class, [$classes])]]]);
         }
 
         $twig->setMethodCalls($calls);
@@ -124,12 +140,23 @@ final class LazyExtensionPass implements CompilerPassInterface
             $declaresCallables = true;
         }
 
+        // The methods can return callables that the attributes don't declare, except the ones of TwigBridge which always match.
         // On older Twig versions, Environment::getExtension() would return the AttributeExtension instead of the extension,
         // so only extensions that have no other way to declare their callables are registered this way
-        if ($declaresCallables && !self::supportsRuntimeExtensions()) {
+        if ($declaresCallables && (!self::isBridgeExtension($r) || !self::supportsRuntimeExtensions())) {
             return false;
         }
 
+        return self::declaresAttributeCallables($r);
+    }
+
+    private static function isBridgeExtension(\ReflectionClass $r): bool
+    {
+        return str_starts_with($r->name, 'Symfony\Bridge\Twig\Extension\\');
+    }
+
+    private static function declaresAttributeCallables(\ReflectionClass $r): bool
+    {
         foreach ($r->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
             if ($method->getAttributes(AsTwigFunction::class) || $method->getAttributes(AsTwigFilter::class) || $method->getAttributes(AsTwigTest::class)) {
                 return true;

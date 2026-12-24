@@ -185,9 +185,9 @@ class CodeExtensionTest extends TestCase
 
         yield 'php file excerpt with selected line and custom source context' => [
             'expected' => <<<'HTML'
-                <ol start="2"><li class="selected"><a class="anchor" id="line3"></a><code><span style="color: #0000BB"></span><span style="color: #007700">echo </span><span style="color: #DD0000">'Hello'</span><span style="color: #007700">;</span></code></li>
-                <li><a class="anchor" id="line4"></a><code><span style="color: #007700">echo </span><span style="color: #DD0000">'World!'</span><span style="color: #007700">;</span></code></li>
-                <li><a class="anchor" id="line5"></a><code><span style="color: #007700"></span></code></li></ol>
+                <ol start="2"><li><a class="anchor" id="line2"></a><code><span style="color: #0000BB"></span></code></li>
+                <li class="selected"><a class="anchor" id="line3"></a><code><span style="color: #0000BB"></span><span style="color: #007700">echo </span><span style="color: #DD0000">'Hello'</span><span style="color: #007700">;</span></code></li>
+                <li><a class="anchor" id="line4"></a><code><span style="color: #007700">echo </span><span style="color: #DD0000">'World!'</span><span style="color: #007700">;</span></code></li></ol>
                 HTML,
             'data' => [
                 'file_path' => $fixturesPath.\DIRECTORY_SEPARATOR.'hello_world.php',
@@ -221,6 +221,26 @@ class CodeExtensionTest extends TestCase
                 'src_context' => 3,
             ],
         ];
+    }
+
+    #[DataProvider('provideExcerptBounds')]
+    public function testFileExcerptBounds(int $line, int $context, array $expectedLines)
+    {
+        $file = \dirname(__DIR__).'/Fixtures/hello_world.json';
+        $html = $this->getExtension()->fileExcerpt($file, $line, $context);
+
+        $this->assertStringStartsWith('<ol start="'.$expectedLines[0].'">', $html);
+        preg_match_all('/id="line(\d+)"/', $html, $matches);
+        $this->assertSame($expectedLines, array_map('intval', $matches[1]));
+        $this->assertStringContainsString('<li class="selected"><a class="anchor" id="line'.$line.'">', $html);
+    }
+
+    public static function provideExcerptBounds(): iterable
+    {
+        yield 'zero context' => [3, 0, [3]];
+        yield 'first line' => [1, 1, [1, 2]];
+        yield 'last line' => [5, 1, [4, 5]];
+        yield 'whole file' => [5, -1, [1, 2, 3, 4, 5]];
     }
 
     public function testFileExcerptEscapesNonPhpContents()

@@ -59,6 +59,35 @@ class StringToDateTimeValueTransformerTest extends TestCase
         }
     }
 
+    public function testTransformUnusualDates()
+    {
+        $valueTransformer = new StringToDateTimeValueTransformer();
+
+        $this->assertEquals(new \DateTimeImmutable('2021-03-01'), $valueTransformer->transform('2021-02-28T24:00:00', []));
+        $this->assertEquals(new \DateTimeImmutable('2021-03-01'), $valueTransformer->transform('2021-02-28 24:00:00', [StringToDateTimeValueTransformer::FORMAT_KEY => 'Y-m-d H:i:s']));
+        $this->assertEquals(new \DateTimeImmutable('2020-02-29'), $valueTransformer->transform('2020-060', []));
+        $this->assertSame('03-31', $valueTransformer->transform('last day of march', [])->format('m-d'));
+    }
+
+    public function testTransformThrowWhenDateDoesNotExist()
+    {
+        $valueTransformer = new StringToDateTimeValueTransformer();
+
+        try {
+            $valueTransformer->transform('2021-02-29', []);
+            $this->fail(\sprintf('A "%s" exception must have been thrown.', InvalidArgumentException::class));
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Parsing datetime string "2021-02-29" failed: the date does not exist.', $e->getMessage());
+        }
+
+        try {
+            $valueTransformer->transform('2021-02-29', [StringToDateTimeValueTransformer::FORMAT_KEY => 'Y-m-d']);
+            $this->fail(\sprintf('A "%s" exception must have been thrown.', InvalidArgumentException::class));
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Parsing datetime string "2021-02-29" using format "Y-m-d" failed: the date does not exist.', $e->getMessage());
+        }
+    }
+
     public function testTransformThrowWhenDateTimeStringContainsNullByte()
     {
         $this->expectException(InvalidArgumentException::class);

@@ -232,7 +232,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
 
         if ($reflectionProperty?->isPromoted() && [$docBlock, $declaringClass, $inherited] = $this->getDocBlockFromConstructor($reflectionProperty->class, $property, $inherit)) {
             $data = [$docBlock, self::MUTATOR, null, $declaringClass, $inherited];
-        } elseif ($inherit && $reflectionProperty && !$reflectionProperty->isPromoted() && !str_contains((string) $reflectionProperty->getDocComment(), '@var') && [$docBlock, $source, $declaringClass] = $this->getInheritedDocBlock($reflectionProperty)) {
+        } elseif ($inherit && $reflectionProperty && !$reflectionProperty->isPromoted() && !str_contains((string) $reflectionProperty->getDocComment(), '@var') && [$docBlock, $source, $declaringClass] = $this->getInheritedDocBlock($reflectionProperty) ?: null) {
             $data = [$docBlock, $source, null, $declaringClass, true];
         } elseif ([$docBlock, $declaringClass] = $this->getDocBlockFromProperty($class, $property)) {
             $data = [$docBlock, self::PROPERTY, null, $declaringClass, false];
@@ -287,9 +287,11 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
     }
 
     /**
+     * @param bool $inherit Whether a method without a type tag of its own inherits the docblock of the method that it overrides; set to false when the native type of the accessor is more precise than the type that it inherits
+     *
      * @return array{DocBlock, int, ?string, string, bool}|null
      */
-    private function getDocBlockFromMethod(string $class, string $ucFirstProperty, int $type, bool $inherit = false): ?array
+    private function getDocBlockFromMethod(string $class, string $ucFirstProperty, int $type, bool &$inherit): ?array
     {
         $prefixes = self::ACCESSOR === $type ? $this->accessorPrefixes : $this->mutatorPrefixes;
         $prefix = null;
@@ -337,6 +339,8 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
                 if ($inheritedDocBlock = $this->getInheritedDocBlock(self::ACCESSOR === $type ? $method : $method->getParameters()[0])) {
                     return [$inheritedDocBlock[0], $type, $prefix, $inheritedDocBlock[2], true];
                 }
+
+                $inherit = false !== $inheritedDocBlock;
             } else {
                 // a method that implements an abstract trait method uses the docblock of the trait when its own docblock has no tag for the type, for example when PHP gives it the docblock of a "use" statement
                 foreach ($method->getDeclaringClass()->getTraits() as $trait) {
@@ -367,9 +371,9 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
     /**
      * Returns the docblock that a member without a type tag of its own inherits, with the tag to read and the class that "self" refers to in it.
      *
-     * @return array{DocBlock, int, string}|null
+     * @return array{DocBlock, int, string}|false|null False when the native type of the member is more precise than the type of the docblock
      */
-    private function getInheritedDocBlock(\ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member): ?array
+    private function getInheritedDocBlock(\ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member): array|false|null
     {
         foreach (PhpDocInheritance::getOverriddenMembers($member) as [$overriddenMember, $docClass, $selfClass]) {
             try {
@@ -389,7 +393,13 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
             }
 
             if ($docBlock->hasTag($tag)) {
-                return PhpDocInheritance::hasSameNativeType($member, $overriddenMember, $selfClass) ? [$docBlock, $source, $selfClass] : null;
+                if (!PhpDocInheritance::hasSameNativeType($member, $overriddenMember, $selfClass)) {
+                    return null;
+                }
+
+                $type = $this->getTypeFromDocBlock($docBlock, $source, $member->getDeclaringClass()->name, $selfClass, null, true);
+
+                return !$type || PhpDocInheritance::fitsAddedNativeType($type, $member, $overriddenMember) ? [$docBlock, $source, $selfClass] : false;
             }
         }
 

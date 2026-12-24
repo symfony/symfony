@@ -300,6 +300,61 @@ interface UndocumentedInterface
     public function getItems(): array;
 }
 
+interface WithoutNativeTypesInterface
+{
+    /**
+     * @return mixed
+     */
+    public function getId();
+
+    /**
+     * @return object|null
+     */
+    public function getOwner();
+
+    /**
+     * @param object|null $owner
+     */
+    public function setOwner($owner): void;
+
+    /**
+     * @return iterable<Item>
+     */
+    public function getLines();
+
+    /**
+     * @return \Traversable<int, Item>|null
+     */
+    public function getCollection();
+}
+
+class AddsNativeTypes implements WithoutNativeTypesInterface
+{
+    public function getId(): ?int
+    {
+        return null;
+    }
+
+    public function getOwner(): ?Item
+    {
+        return null;
+    }
+
+    public function setOwner($owner): void
+    {
+    }
+
+    public function getLines(): array
+    {
+        return [];
+    }
+
+    public function getCollection(): ?\Traversable
+    {
+        return null;
+    }
+}
+
 class ImplementsInterface implements ItemsInterface
 {
     public function getItems(): array

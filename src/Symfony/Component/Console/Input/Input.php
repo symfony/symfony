@@ -153,7 +153,7 @@ abstract class Input implements InputInterface, StreamableInputInterface
      */
     public function escapeToken(string $token): string
     {
-        return preg_match('{^[\w-]+$}', $token) ? $token : escapeshellarg($token);
+        return preg_match('{^[\w-]+$}D', $token) ? $token : escapeshellarg($token);
     }
 
     /**

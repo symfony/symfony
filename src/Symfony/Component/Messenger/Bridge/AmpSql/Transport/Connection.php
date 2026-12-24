@@ -25,6 +25,8 @@ use Fabpot\Amp\Sqlite\SqliteConnectionPool;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\Backend\BackendInterface;
 use Symfony\Component\Messenger\Exception\TransportException;
 
+use function Amp\async;
+
 /**
  * @internal
  */
@@ -50,6 +52,8 @@ final class Connection
     private bool $versionValidated = false;
     private ?SqlConnection $connection = null;
     private ?Future $closing = null;
+    /** @var array<int|string, true> The keepalive requests that wait for the event loop to run, by message ID */
+    private array $queuedKeepalives = [];
 
     /**
      * @param \Closure(): (SqlConnection|MysqlConnectionPool|PostgresConnectionPool|SqliteConnectionPool) $connectionFactory Creates the connection on first use and after close()
@@ -187,6 +191,25 @@ final class Connection
     {
         if (null !== $seconds && $this->redeliverTimeout < $seconds) {
             throw new TransportException(\sprintf('AMPHP SQL redeliver_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $this->redeliverTimeout, $seconds));
+        }
+
+        try {
+            // PHP refuses to switch fibers in a signal handler, where the worker calls this method
+            (new \Fiber(static fn () => null))->start();
+        } catch (\FiberError) {
+            if (isset($this->queuedKeepalives[$id])) {
+                throw new TransportException('Could not keep the AMPHP SQL message alive: the event loop is blocked.');
+            }
+
+            $this->queuedKeepalives[$id] = true;
+            async(function () use ($id): void {
+                if (isset($this->queuedKeepalives[$id])) {
+                    unset($this->queuedKeepalives[$id]);
+                    $this->keepalive($id);
+                }
+            })->ignore();
+
+            return;
         }
 
         $this->ensureSetup();
@@ -328,6 +351,7 @@ final class Connection
         }
 
         $this->connection = null;
+        $this->queuedKeepalives = [];
         $closed = new DeferredFuture();
         $connection->onClose(static fn () => $closed->complete());
         $connection->close();
@@ -347,6 +371,7 @@ final class Connection
 
     private function delete(int|string $id, string $operation): void
     {
+        unset($this->queuedKeepalives[$id]);
         $this->ensureSetup();
         try {
             $this->getConnection()->execute(\sprintf('DELETE FROM %s WHERE id = ? AND queue_name = ?', $this->tableName), [$id, $this->queueName]);

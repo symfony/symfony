@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+ * Expose the claims an access token handler verified as the `oauth2_claims` token attribute (`AccessTokenAuthenticator::CLAIMS_ATTRIBUTE`)
 
 8.2
 ---

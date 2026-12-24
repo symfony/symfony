@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `Tui::all()` to get the widgets added to the root container
  * Add `InputWidget::setPlaceholder()`, `setReadOnly()`, `setMaxLength()` and `setMasked()`, with their getters, and `InputWidget::getPrompt()`
+ * Add the `SteadyBlock`, `SteadyUnderline` and `SteadyBar` cases to `CursorShape` for a cursor that does not blink
 
 8.2
 ---

@@ -23,6 +23,7 @@ use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
+use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Style\Direction;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
@@ -32,6 +33,7 @@ use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
 use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
+use Symfony\Component\Tui\Widget\EditorWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
 use Symfony\Component\Tui\Widget\MarkdownWidget;
 use Symfony\Component\Tui\Widget\ParentInterface;
@@ -298,6 +300,29 @@ class TuiTest extends TestCase
         $tui->add($input);
 
         $this->assertSame($input, $tui->getFocus());
+    }
+
+    #[DataProvider('provideSteadyCursorShapes')]
+    public function testFocusedWidgetSetsASteadyCursor(AbstractWidget $widget, CursorShape $shape, string $expected)
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(new StyleSheet([$widget::class.'::cursor' => new Style(cursorShape: $shape)]), $terminal);
+        $tui->add($widget);
+
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertStringContainsString($expected, $terminal->getOutput());
+    }
+
+    /**
+     * @return iterable<string, array{AbstractWidget, CursorShape, string}>
+     */
+    public static function provideSteadyCursorShapes(): iterable
+    {
+        yield 'block in an input' => [new InputWidget(), CursorShape::SteadyBlock, "\x1b[2 q"];
+        yield 'underline in an input' => [new InputWidget(), CursorShape::SteadyUnderline, "\x1b[4 q"];
+        yield 'bar in an editor' => [new EditorWidget(), CursorShape::SteadyBar, "\x1b[6 q"];
     }
 
     public function testRequestRenderForce()

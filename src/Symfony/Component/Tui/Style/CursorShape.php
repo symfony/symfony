@@ -16,9 +16,8 @@ namespace Symfony\Component\Tui\Style;
  *
  * These values correspond to the parameter N in `ESC [ N SP q`
  * (DECSCUSR: Set Cursor Style). Odd values produce a blinking
- * cursor; even values produce a steady one. We use the blinking
- * variants so the terminal provides native cursor animation at
- * zero CPU cost.
+ * cursor; even values produce a steady one. Blinking is done by
+ * the terminal, at zero CPU cost.
  *
  * @experimental
  *
@@ -27,6 +26,9 @@ namespace Symfony\Component\Tui\Style;
 enum CursorShape: int
 {
     case Block = 1;
+    case SteadyBlock = 2;
     case Underline = 3;
+    case SteadyUnderline = 4;
     case Bar = 5;
+    case SteadyBar = 6;
 }

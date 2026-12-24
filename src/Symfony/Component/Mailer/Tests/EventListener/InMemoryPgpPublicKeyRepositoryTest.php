@@ -27,6 +27,17 @@ class InMemoryPgpPublicKeyRepositoryTest extends TestCase
         $this->assertSame('/path/to/john.asc', $repository->findPublicKeyPathFor('john@example.com'));
     }
 
+    public function testIgnoresTheCaseOfTheAddress()
+    {
+        $repository = new InMemoryPgpPublicKeyRepository([
+            'jane@example.com' => '/path/to/jane.asc',
+            'John@example.com' => '/path/to/john.asc',
+        ]);
+
+        $this->assertSame('/path/to/jane.asc', $repository->findPublicKeyPathFor('Jane@Example.com'));
+        $this->assertSame('/path/to/john.asc', $repository->findPublicKeyPathFor('john@example.com'));
+    }
+
     public function testReturnsNullForUnknownAddress()
     {
         $repository = new InMemoryPgpPublicKeyRepository(['jane@example.com' => '/path/to/jane.asc']);

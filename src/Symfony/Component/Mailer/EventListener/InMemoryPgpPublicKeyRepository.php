@@ -20,16 +20,18 @@ namespace Symfony\Component\Mailer\EventListener;
  */
 final class InMemoryPgpPublicKeyRepository implements PgpPublicKeyRepositoryInterface
 {
+    private readonly array $publicKeys;
+
     /**
-     * @param array<string, string> $publicKeys Public key file paths indexed by email address
+     * @param array<string, string> $publicKeys Public key file paths indexed by email address (case-insensitive)
      */
-    public function __construct(
-        private readonly array $publicKeys = [],
-    ) {
+    public function __construct(array $publicKeys = [])
+    {
+        $this->publicKeys = array_change_key_case($publicKeys);
     }
 
     public function findPublicKeyPathFor(string $email): ?string
     {
-        return $this->publicKeys[$email] ?? null;
+        return $this->publicKeys[strtolower($email)] ?? null;
     }
 }

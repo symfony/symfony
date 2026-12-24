@@ -65,5 +65,6 @@ EOF
 
 <?php
 use Symfony\Component\Translation\Tests\Extractor\PhpAstExtractorTest;
+echo $view['translator']->trans($type::LABEL);
 echo $view['translator']->trans('const-domain', [], PhpAstExtractorTest::OTHER_DOMAIN);
 ?>

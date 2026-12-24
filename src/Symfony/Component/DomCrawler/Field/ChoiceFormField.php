@@ -145,12 +145,8 @@ class ChoiceFormField extends FormField
                 $this->value = $value;
                 $this->selectedOptions = [];
                 foreach ($value as $key => $v) {
-                    foreach ($this->options as $i => $option) {
-                        if ($option['value'] == $v && !\in_array($i, $this->selectedOptions, true)) {
-                            $this->selectedOptions[$key] = $i;
-
-                            break;
-                        }
+                    if (null !== $i = $this->findOption($v, $this->selectedOptions)) {
+                        $this->selectedOptions[$key] = $i;
                     }
                 }
             } else {
@@ -159,14 +155,7 @@ class ChoiceFormField extends FormField
                 if ('radio' === $this->type) {
                     $this->checkRadio($this->value);
                 } elseif ('select' === $this->type) {
-                    $this->selectedOption = null;
-                    foreach ($this->options as $i => $option) {
-                        if ($option['value'] == $this->value) {
-                            $this->selectedOption = $i;
-
-                            break;
-                        }
-                    }
+                    $this->selectedOption = $this->findOption($this->value);
                 }
             }
         }
@@ -388,6 +377,24 @@ class ChoiceFormField extends FormField
         $this->validationDisabled = true;
 
         return $this;
+    }
+
+    private function findOption(string $value, array $selected = []): ?int
+    {
+        $fallback = null;
+        foreach ($this->options as $i => $option) {
+            if ($option['value'] != $value || \in_array($i, $selected, true)) {
+                continue;
+            }
+
+            if ($option['value'] === $value) {
+                return $i;
+            }
+
+            $fallback ??= $i;
+        }
+
+        return $fallback;
     }
 
     /**

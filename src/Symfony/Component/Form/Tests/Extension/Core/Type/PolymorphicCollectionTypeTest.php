@@ -395,6 +395,18 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $this->assertEquals(['foo@bar.com', new Author('Bob'), 'bar@bar.com', new Author('Alice')], $form->getData());
     }
 
+    public function testPrototypesReferenceTheForm()
+    {
+        $view = $this->factory
+            ->createNamedBuilder('parent', FormTypeTest::TESTED_TYPE, null, ['form_attr' => true])
+            ->add('children', static::TESTED_TYPE, $this->getTestOptions() + ['allow_add' => true])
+            ->getForm()
+            ->createView();
+
+        $this->assertSame('form_parent', $view['children']->vars['prototypes']['text']->vars['attr']['form']);
+        $this->assertSame('form_parent', $view['children']->vars['prototypes']['number']->vars['attr']['form']);
+    }
+
     public function testPrototypeMultipartPropagation()
     {
         $form = $this->factory

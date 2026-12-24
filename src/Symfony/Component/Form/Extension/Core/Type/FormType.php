@@ -272,22 +272,37 @@ class FormType extends BaseType
      */
     private static function collectFormAttr(FormView $view, FormInterface $form, bool $all, ?string &$identifier, array &$referencing): void
     {
-        foreach ($form as $name => $child) {
-            if (!isset($view->children[$name])) {
-                continue;
-            }
+        $children = [];
 
+        foreach ($form as $name => $child) {
+            if (isset($view->children[$name])) {
+                $children[] = [$view->children[$name], $child];
+            }
+        }
+
+        // the prototypes of a collection are not among its children
+        if (isset($view->vars['prototype']) && $prototype = $form->getConfig()->getAttribute('prototype')) {
+            $children[] = [$view->vars['prototype'], $prototype];
+        }
+
+        foreach ($form->getConfig()->getAttribute('prototypes', []) as $name => $prototype) {
+            if (isset($view->vars['prototypes'][$name])) {
+                $children[] = [$view->vars['prototypes'][$name], $prototype];
+            }
+        }
+
+        foreach ($children as [$childView, $child]) {
             $formAttr = $child->getConfig()->getOption('form_attr', false);
 
             if ($all || $formAttr) {
-                $referencing[] = $view->children[$name];
+                $referencing[] = $childView;
             }
 
             if (null === $identifier && \is_string($formAttr) && '' !== $formAttr) {
                 $identifier = $formAttr;
             }
 
-            self::collectFormAttr($view->children[$name], $child, $all, $identifier, $referencing);
+            self::collectFormAttr($childView, $child, $all, $identifier, $referencing);
         }
     }
 }

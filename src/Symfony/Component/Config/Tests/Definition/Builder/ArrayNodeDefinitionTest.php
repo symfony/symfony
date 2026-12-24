@@ -13,12 +13,14 @@ namespace Symfony\Component\Config\Tests\Definition\Builder;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\BaseNode;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\BooleanNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\NodeDefinition;
 use Symfony\Component\Config\Definition\Builder\ScalarNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Exception\InvalidDefinitionException;
+use Symfony\Component\Config\Definition\Exception\InvalidTypeException;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\Definition\PrototypedArrayNode;
 
@@ -603,6 +605,96 @@ class ArrayNodeDefinitionTest extends TestCase
         ;
 
         $this->assertSame(['string', 'any', 'array'], $node->getNode()->getNormalizedTypes());
+    }
+
+    public function testAcceptAndWrapAcceptsAPlaceholderThatResolvesToAListOfScalars()
+    {
+        BaseNode::setPlaceholder('%env(csv:RECIPIENTS)%', ['array' => []]);
+
+        try {
+            $node = (new ArrayNodeDefinition('root'))
+                ->children()
+                    ->arrayNode('recipients')
+                        ->prototype('scalar')->end()
+                        ->acceptAndWrap(['string'])
+                    ->end()
+                ->end()
+            ;
+
+            $config = (new Processor())->process($node->getNode(), [['recipients' => '%env(csv:RECIPIENTS)%']]);
+
+            $this->assertSame(['recipients' => ['%env(csv:RECIPIENTS)%']], $config);
+        } finally {
+            BaseNode::resetPlaceholders();
+        }
+    }
+
+    public function testAcceptAndWrapAcceptsAPlaceholderResolvingToAScalarOrAList()
+    {
+        BaseNode::setPlaceholder('%env(default:app.default_recipients:csv:RECIPIENTS)%', ['string' => '', 'array' => []]);
+
+        try {
+            $node = (new ArrayNodeDefinition('root'))
+                ->children()
+                    ->arrayNode('recipients')
+                        ->prototype('scalar')->end()
+                        ->acceptAndWrap(['string'])
+                    ->end()
+                ->end()
+            ;
+
+            $config = (new Processor())->process($node->getNode(), [['recipients' => '%env(default:app.default_recipients:csv:RECIPIENTS)%']]);
+
+            $this->assertSame(['recipients' => ['%env(default:app.default_recipients:csv:RECIPIENTS)%']], $config);
+        } finally {
+            BaseNode::resetPlaceholders();
+        }
+    }
+
+    public function testAcceptAndWrapRejectsPlaceholdersOfOtherTypes()
+    {
+        BaseNode::setPlaceholder('%env(json:PORTS)%', ['array' => []]);
+
+        try {
+            $node = (new ArrayNodeDefinition('root'))
+                ->children()
+                    ->arrayNode('ports')
+                        ->prototype('integer')->end()
+                        ->acceptAndWrap(['string'])
+                    ->end()
+                ->end()
+            ;
+
+            $this->expectException(InvalidTypeException::class);
+            $this->expectExceptionMessage('Invalid type for path "root.ports.0". Expected "int", but got "array".');
+
+            (new Processor())->process($node->getNode(), [['ports' => '%env(json:PORTS)%']]);
+        } finally {
+            BaseNode::resetPlaceholders();
+        }
+    }
+
+    public function testAcceptAndWrapIsRequiredToAcceptPlaceholdersThatResolveToAList()
+    {
+        BaseNode::setPlaceholder('%env(csv:RECIPIENTS)%', ['array' => []]);
+
+        try {
+            $node = (new ArrayNodeDefinition('root'))
+                ->children()
+                    ->arrayNode('recipients')
+                        ->prototype('scalar')->end()
+                        ->beforeNormalization()->ifString()->then(static fn ($v) => [$v])->end()
+                    ->end()
+                ->end()
+            ;
+
+            $this->expectException(InvalidTypeException::class);
+            $this->expectExceptionMessage('Invalid type for path "root.recipients.0". Expected one of "bool", "int", "float", "string", but got "array".');
+
+            (new Processor())->process($node->getNode(), [['recipients' => '%env(csv:RECIPIENTS)%']]);
+        } finally {
+            BaseNode::resetPlaceholders();
+        }
     }
 
     public function testAcceptElementsAtParentLevel()

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Accept the `form_post` responses of an `oidc_login` provider on another site with the default `SameSite=Lax` session cookie
+
 8.2
 ---
 

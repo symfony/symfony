@@ -306,6 +306,19 @@ class ResponseTest extends ResponseTestCase
         $this->assertFalse($response->isNotModified($request));
     }
 
+    public function testIfNoneMatchTakesPrecedenceWithoutResponseEtag()
+    {
+        $request = new Request();
+        $request->headers->set('If-None-Match', '"old"');
+        $request->headers->set('If-Modified-Since', 'Sun, 25 Aug 2013 19:33:31 GMT');
+
+        $response = new Response('updated');
+        $response->setLastModified(new \DateTimeImmutable('2013-08-25 18:33:31 GMT'));
+
+        $this->assertFalse($response->isNotModified($request));
+        $this->assertSame('updated', $response->getContent());
+    }
+
     public function testIfNoneMatchWithoutETag()
     {
         $request = new Request();

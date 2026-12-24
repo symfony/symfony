@@ -77,7 +77,7 @@ final class MessageBirdTransport extends AbstractTransport
 
             $error = $response->toArray(false)['errors'];
 
-            throw new TransportException('Unable to send the SMS: '.$error[0]['description'] ?? 'Unknown reason', $response);
+            throw new TransportException('Unable to send the SMS: '.($error[0]['description'] ?? 'Unknown reason'), $response);
         }
 
         $success = $response->toArray(false);

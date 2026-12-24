@@ -12,7 +12,9 @@
 namespace Symfony\Component\Notifier\Bridge\Telnyx\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Telnyx\TelnyxTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -40,5 +42,16 @@ final class TelnyxTransportTest extends TransportTestCase
     {
         yield [new ChatMessage('Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendWithErrorWithoutDetail()
+    {
+        $client = new MockHttpClient(new JsonMockResponse(['errors' => [['code' => '10015']]], ['http_code' => 422]));
+        $transport = new TelnyxTransport('api_key', '+12345678901', null, $client);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: Unknown reason');
+
+        $transport->send(new SmsMessage('+0611223344', 'Hello!'));
     }
 }

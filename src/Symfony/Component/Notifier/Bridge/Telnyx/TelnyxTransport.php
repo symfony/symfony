@@ -96,7 +96,7 @@ final class TelnyxTransport extends AbstractTransport
                 throw new TransportException('Unable to send the SMS.', $response);
             }
 
-            throw new TransportException('Unable to send the SMS: '.$error['errors'][0]['detail'] ?? 'Unknown reason', $response);
+            throw new TransportException('Unable to send the SMS: '.($error['errors'][0]['detail'] ?? 'Unknown reason'), $response);
         }
 
         $success = $response->toArray(false);

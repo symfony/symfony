@@ -166,9 +166,10 @@ final class UrlSanitizer
                 } elseif (str_starts_with($url, '//')) {
                     $i = 2 + strcspn($url, '/?#', 2);
                 } elseif (preg_match('#^[a-z][a-z0-9+.\-]*:#i', $url)) {
-                    // Hostless scheme (data:, mailto:, …): leave the URL untouched
-                    // and let the whitespace check reject it.
-                    $i = \strlen($url);
+                    // Hostless scheme (data:, mailto:, …): browsers percent-encode spaces
+                    // in the query, as in "mailto:a@b.c?subject=Hello World". Leave the
+                    // path untouched and let the whitespace check reject it.
+                    $i = strcspn($url, '?');
                 } else {
                     $i = 0;
                 }

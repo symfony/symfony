@@ -35,7 +35,7 @@ final class CharsetValidator extends ConstraintValidator
             throw new UnexpectedValueException($value, 'string');
         }
 
-        if (!\in_array(mb_detect_encoding($value, $constraint->encodings, true), (array) $constraint->encodings, true)) {
+        if (false === mb_detect_encoding($value, $constraint->encodings, true)) {
             $this->context->buildViolation($constraint->message)
                 ->setParameter('{{ detected }}', mb_detect_encoding($value, strict: true))
                 ->setParameter('{{ encodings }}', implode(', ', (array) $constraint->encodings))

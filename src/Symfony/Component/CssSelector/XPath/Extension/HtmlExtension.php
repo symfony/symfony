@@ -28,6 +28,9 @@ use Symfony\Component\CssSelector\XPath\XPathExpr;
  */
 class HtmlExtension extends AbstractExtension
 {
+    private const INPUT_TYPE = "translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')";
+    private const NON_HIDDEN_INPUT = "(name(.) = 'input' and not(".self::INPUT_TYPE." = 'hidden'))";
+
     // Each disabled fieldset ancestor disables the element, except the one whose first legend
     // child the element sits in. Those excepted fieldsets are exactly the parents of the
     // ancestors-or-self that are a first legend child of a disabled fieldset, one for one, so
@@ -66,7 +69,7 @@ class HtmlExtension extends AbstractExtension
 
     public function translateChecked(XPathExpr $xpath): XPathExpr
     {
-        $type = "translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')";
+        $type = self::INPUT_TYPE;
 
         return $xpath->addCondition(
             "(@selected and name(.) = 'option') or "
@@ -87,7 +90,7 @@ class HtmlExtension extends AbstractExtension
             '('
                 .'@disabled and'
                 .'('
-                    ."(name(.) = 'input' and not(@type = 'hidden'))"
+                    .self::NON_HIDDEN_INPUT
                     ." or name(.) = 'button'"
                     ." or name(.) = 'select'"
                     ." or name(.) = 'textarea'"
@@ -97,7 +100,7 @@ class HtmlExtension extends AbstractExtension
                     ." or name(.) = 'option'"
                 .')'
             .') or ('
-                ."(name(.) = 'input' and not(@type = 'hidden'))"
+                .self::NON_HIDDEN_INPUT
                 ." or name(.) = 'button'"
                 ." or name(.) = 'select'"
                 ." or name(.) = 'textarea'"
@@ -125,7 +128,7 @@ class HtmlExtension extends AbstractExtension
                 .' and not(@disabled)'
             .') or ('
                 .'('
-                    ."(name(.) = 'input' and not(@type = 'hidden'))"
+                    .self::NON_HIDDEN_INPUT
                     ." or name(.) = 'button'"
                     ." or name(.) = 'select'"
                     ." or name(.) = 'textarea'"

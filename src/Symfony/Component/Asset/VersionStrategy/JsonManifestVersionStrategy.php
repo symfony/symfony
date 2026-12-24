@@ -98,20 +98,36 @@ class JsonManifestVersionStrategy implements VersionStrategyInterface
             return $this->manifestData[$path];
         }
 
+        $file = $path;
+        $fragment = null;
         if (false !== $pos = strpos($path, '#')) {
             $file = substr($path, 0, $pos);
+            $fragment = substr($path, $pos);
+        }
 
-            if (isset($this->manifestData[$file])) {
-                return $this->manifestData[$file].substr($path, $pos);
+        $query = null;
+        if (!isset($this->manifestData[$file]) && false !== $pos = strpos($path, '?')) {
+            // search in the full path, as the name of the file can contain a "#"
+            $file = substr($path, 0, $pos);
+            $query = substr($path, $pos + 1);
+            $fragment = null;
+            if (false !== $pos = strpos($query, '#')) {
+                $fragment = substr($query, $pos);
+                $query = substr($query, 0, $pos);
             }
         }
 
-        if (false !== $pos = strpos($path, '?')) {
-            $file = substr($path, 0, $pos);
-
-            if (isset($this->manifestData[$file])) {
-                return $this->manifestData[$file].(str_contains($this->manifestData[$file], '?') ? '&' : '?').substr($path, $pos + 1);
+        if (isset($this->manifestData[$file])) {
+            $url = $this->manifestData[$file];
+            if (false !== $pos = strpos($url, '#')) {
+                $fragment ??= substr($url, $pos);
+                $url = substr($url, 0, $pos);
             }
+            if (null !== $query) {
+                $url .= (str_contains($url, '?') ? '&' : '?').$query;
+            }
+
+            return $url.$fragment;
         }
 
         if ($this->strictMode) {

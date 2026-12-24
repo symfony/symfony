@@ -407,25 +407,24 @@ class Form extends Link implements \ArrayAccess
 
         $xpath = new \DOMXPath($this->node->ownerDocument);
 
-        // add submitted button if it has a valid name
-        if ('form' !== $this->button->nodeName && $this->button->hasAttribute('name') && '' !== $this->button->getAttribute('name')) {
-            if ('input' == $this->button->nodeName && 'image' == strtolower($this->button->getAttribute('type'))) {
-                $name = $this->button->getAttribute('name');
-                $this->button->setAttribute('value', '0');
+        if ('input' === $this->button->nodeName && 'image' === strtolower($this->button->getAttribute('type'))) {
+            $name = $this->button->hasAttribute('name') ? $this->button->getAttribute('name') : null;
+            $prefix = null === $name || '' === $name ? '' : $name.'.';
 
-                // temporarily change the name of the input node for the x coordinate
-                $this->button->setAttribute('name', $name.'.x');
-                $this->set(new Field\InputFormField($this->button));
-
-                // temporarily change the name of the input node for the y coordinate
-                $this->button->setAttribute('name', $name.'.y');
-                $this->set(new Field\InputFormField($this->button));
-
-                // restore the original name of the input node
-                $this->button->setAttribute('name', $name);
-            } else {
-                $this->set(new Field\InputFormField($this->button));
+            foreach (['x', 'y'] as $axis) {
+                $this->button->setAttribute('name', $prefix.$axis);
+                $field = new Field\InputFormField($this->button);
+                $field->setValue('0');
+                $this->set($field);
             }
+
+            if (null === $name) {
+                $this->button->removeAttribute('name');
+            } else {
+                $this->button->setAttribute('name', $name);
+            }
+        } elseif ('form' !== $this->button->nodeName && '' !== $this->button->getAttribute('name')) {
+            $this->set(new Field\InputFormField($this->button));
         }
 
         $root = $this->node;

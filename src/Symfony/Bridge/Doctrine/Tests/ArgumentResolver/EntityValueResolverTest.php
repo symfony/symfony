@@ -11,6 +11,8 @@
 
 namespace Symfony\Bridge\Doctrine\Tests\ArgumentResolver;
 
+use Doctrine\DBAL\Driver\AbstractException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
@@ -249,6 +251,77 @@ class EntityValueResolverTest extends TestCase
         $this->expectExceptionMessage('Test');
 
         $resolver->resolve($request, $argument);
+    }
+
+    #[DataProvider('provideInvalidValueSqlStates')]
+    public function testResolveWithIdRejectedByTheDatabase(string $sqlState)
+    {
+        $repository = $this->createStub(ObjectRepository::class);
+        $repository->method('find')->willThrowException($this->createDriverException($sqlState));
+
+        $manager = $this->createStub(ObjectManager::class);
+        $manager->method('getRepository')->willReturn($repository);
+
+        $request = new Request();
+        $request->attributes->set('id', '4397945181');
+
+        $this->expectException(NotFoundHttpException::class);
+
+        (new EntityValueResolver($this->createRegistry($manager)))->resolve($request, $this->createArgument('stdClass'));
+    }
+
+    #[DataProvider('provideInvalidValueSqlStates')]
+    public function testResolveWithCriteriaRejectedByTheDatabase(string $sqlState)
+    {
+        $repository = $this->createStub(ObjectRepository::class);
+        $repository->method('findOneBy')->willThrowException($this->createDriverException($sqlState));
+
+        $manager = $this->createStub(ObjectManager::class);
+        $manager->method('getRepository')->willReturn($repository);
+
+        $request = new Request();
+        $request->attributes->set('number', '4397945181');
+
+        $this->expectException(NotFoundHttpException::class);
+
+        (new EntityValueResolver($this->createRegistry($manager)))->resolve($request, $this->createArgument('stdClass', new MapEntity(mapping: ['number' => 'number'])));
+    }
+
+    #[DataProvider('provideInvalidValueSqlStates')]
+    public function testResolveArrayWithCriteriaRejectedByTheDatabase(string $sqlState)
+    {
+        $repository = $this->createStub(ObjectRepository::class);
+        $repository->method('findBy')->willThrowException($this->createDriverException($sqlState));
+
+        $manager = $this->createStub(ObjectManager::class);
+        $manager->method('getRepository')->willReturn($repository);
+
+        $request = new Request();
+        $request->attributes->set('number', '4397945181');
+
+        $this->assertSame([[]], (new EntityValueResolver($this->createRegistry($manager)))->resolve($request, $this->createArgument('array', new MapEntity(class: \stdClass::class, mapping: ['number' => 'number']))));
+    }
+
+    public static function provideInvalidValueSqlStates(): iterable
+    {
+        yield 'numeric value out of range' => ['22003'];
+        yield 'invalid text representation' => ['22P02'];
+    }
+
+    public function testResolveRethrowsOtherDriverExceptions()
+    {
+        $repository = $this->createStub(ObjectRepository::class);
+        $repository->method('find')->willThrowException($exception = $this->createDriverException('42P01'));
+
+        $manager = $this->createStub(ObjectManager::class);
+        $manager->method('getRepository')->willReturn($repository);
+
+        $request = new Request();
+        $request->attributes->set('id', '1');
+
+        $this->expectExceptionObject($exception);
+
+        (new EntityValueResolver($this->createRegistry($manager)))->resolve($request, $this->createArgument('stdClass'));
     }
 
     public function testUsedProperIdentifier()
@@ -728,6 +801,11 @@ class EntityValueResolverTest extends TestCase
 
         $this->expectException(NearMissValueResolverException::class);
         $resolver->resolve($request, $argument);
+    }
+
+    private function createDriverException(string $sqlState): DriverException
+    {
+        return new DriverException(new class('The query failed.', $sqlState) extends AbstractException {}, null);
     }
 
     private function createArgument(?string $class = null, ?MapEntity $entity = null, string $name = 'arg', bool $isNullable = false): ArgumentMetadata

@@ -1548,6 +1548,28 @@ class ProcessTest extends TestCase
         $this->assertTrue(true, 'A call to signal() is not expected to cause wait() to throw a RuntimeException');
     }
 
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    public function testWaitDoesNotThrowWhenTheProcessDiesFromAnEarlierSignal()
+    {
+        if (self::$sigchild) {
+            $this->markTestSkipped('PHP is compiled with --enable-sigchild.');
+        }
+
+        $input = new InputStream();
+        $process = $this->getProcessForCode('pcntl_sigprocmask(SIG_BLOCK, [SIGUSR2]); pcntl_signal(SIGUSR1, SIG_IGN); echo "ready"; fgets(STDIN); pcntl_sigprocmask(SIG_UNBLOCK, [SIGUSR2]); sleep(34);');
+        $process->setInput($input);
+        $process->start();
+        $process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready'));
+
+        $process->signal(\SIGUSR2);
+        $process->signal(\SIGUSR1);
+        $input->write("\n");
+        $process->wait();
+
+        $this->assertSame(\SIGUSR2, $process->getTermSignal());
+    }
+
     public static function responsesCodeProvider()
     {
         return [

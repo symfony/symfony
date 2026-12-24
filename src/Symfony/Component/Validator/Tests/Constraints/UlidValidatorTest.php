@@ -61,6 +61,13 @@ class UlidValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    public function testLargestBase58Ulid()
+    {
+        $this->validator->validate('YcVfxkQb6JRzqk5kF2tNLv', new Ulid(format: Ulid::FORMAT_BASE_58));
+
+        $this->assertNoViolation();
+    }
+
     public function testValidUlidAsRfc4122()
     {
         $this->validate('01912bf3-feff-fa6c-00f2-90d2f2e00564', new Ulid(format: Ulid::FORMAT_RFC_4122));
@@ -116,6 +123,7 @@ class UlidValidatorTest extends ConstraintValidatorTestCase
         return [
             ['1CCD2w4mK2m455S2BAXFh', Ulid::TOO_SHORT_ERROR],
             ['1CCD2w4mK2m455S2BAXFhttt', Ulid::TOO_LONG_ERROR],
+            ['YcVfxkQb6JRzqk5kF2tNLw', Ulid::TOO_LARGE_ERROR],
             ['1CCD2w4mK2m455S2BAXFhO', Ulid::INVALID_CHARACTERS_ERROR],
             ['not-even-ulid-like', Ulid::TOO_SHORT_ERROR],
         ];

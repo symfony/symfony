@@ -267,6 +267,19 @@ class InputDefinitionTest extends TestCase
         $definition->addOption(new InputOption('foo', null, InputOption::VALUE_NEGATABLE));
     }
 
+    public function testConflictingNegationDoesNotRegisterTheOptionOrItsShortcut()
+    {
+        $definition = new InputDefinition([new InputOption('no-color')]);
+
+        try {
+            $definition->addOption(new InputOption('color', 'c', InputOption::VALUE_NEGATABLE));
+            $this->fail('Expected a conflicting option to be rejected.');
+        } catch (\LogicException) {
+            $this->assertFalse($definition->hasOption('color'));
+            $this->assertFalse($definition->hasShortcut('c'));
+        }
+    }
+
     public function testAddDuplicateNegatedReverseOption()
     {
         $this->expectException(\LogicException::class);

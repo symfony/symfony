@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T16:13:09Z
+
+Thanks for the split, this is much easier to review!
+
+I pushed a small change: `setValue()` keeps its signature. Nothing uses `$dispatch` now that the suggestions are gone, and the new argument is a fatal error for classes that override `setValue()`. Apps can call their listener after `setValue()`.
+
+Could you also remove it from the docs PR?

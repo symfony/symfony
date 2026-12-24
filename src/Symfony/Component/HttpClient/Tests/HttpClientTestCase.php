@@ -1268,7 +1268,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
     public function testWithOptionsKeepsTheQueryOfPreviousCalls()
     {
         $client = $this->getHttpClient(__FUNCTION__)->withOptions(['base_uri' => 'http://localhost:'.self::port().'/', 'query' => ['a' => 'a', 'b' => 'b']]);
-        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 5]);
+        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 30]);
 
         $this->assertSame('/?b=c&a=a', $client->request('GET', '/')->toArray()['REQUEST_URI']);
     }

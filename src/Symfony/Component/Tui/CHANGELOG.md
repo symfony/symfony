@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `Tui::all()` to get the widgets added to the root container
  * Add `InputWidget::setPlaceholder()`, `setReadOnly()`, `setMaxLength()` and `setMasked()`, with their getters, and `InputWidget::getPrompt()`
+ * Add `InputWidget::setSuggestions()`, `getSuggestions()` and `getCompletion()` to complete the value while typing, with an `accept_suggestion` keybinding
 
 8.2
 ---

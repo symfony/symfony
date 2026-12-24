@@ -191,7 +191,7 @@ class OidcUserTest extends TestCase
 
     public function testCreateFullUserWithAdditionalClaims()
     {
-        $this->assertEquals(new OidcUser(
+        $user = new OidcUser(
             'john.doe',
             ['ROLE_USER', 'ROLE_ADMIN'],
             'e21bf182-1538-406e-8ccb-e25a17aba39f',
@@ -225,41 +225,9 @@ class OidcUserTest extends TestCase
                 'username' => 'jane.doe@example.com',
             ],
             12345,
-        ), new OidcUser(
-            'john.doe',
-            ['ROLE_USER', 'ROLE_ADMIN'],
-            'e21bf182-1538-406e-8ccb-e25a17aba39f',
-            'John DOE',
-            'John',
-            'DOE',
-            'Fitzgerald',
-            'Johnny',
-            'john.doe',
-            'https://www.example.com/john-doe',
-            'https://www.example.com/pics/john-doe.jpg',
-            'https://www.example.com',
-            'john.doe@example.com',
-            true,
-            'male',
-            '1980-05-15',
-            'Europe/Paris',
-            'fr-FR',
-            '+33 (0) 6 12 34 56 78',
-            false,
-            [
-                'formatted' => '1 Rue des Moulins 75000 Paris - France',
-                'street_address' => '1 Rue des Moulins',
-                'locality' => 'Paris',
-                'region' => 'Île-de-France',
-                'postal_code' => '75000',
-                'country' => 'France',
-            ],
-            \DateTimeImmutable::createFromTimestamp(1669628917),
-            [
-                'username' => 'jane.doe@example.com',
-            ],
-            12345
-        ));
+        );
+
+        $this->assertSame([['username' => 'jane.doe@example.com'], 12345], $user->getAdditionalClaims());
     }
 }
 

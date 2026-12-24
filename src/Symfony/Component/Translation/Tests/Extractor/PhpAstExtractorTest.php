@@ -104,6 +104,7 @@ final class PhpAstExtractorTest extends TestCase
                 $expectedNowdoc => 'prefix'.$expectedNowdoc,
                 'concatenated message with heredoc and nowdoc' => 'prefixconcatenated message with heredoc and nowdoc',
                 'default domain' => 'prefixdefault domain',
+                '0' => 'prefix0',
                 'nullsafe-method-call' => 'prefixnullsafe-method-call',
                 'mix-named-arguments' => 'prefixmix-named-arguments',
                 'mix-named-arguments-locale' => 'prefixmix-named-arguments-locale',
@@ -244,10 +245,10 @@ final class PhpAstExtractorTest extends TestCase
         $filename = str_replace(\DIRECTORY_SEPARATOR, '/', __DIR__).'/../Fixtures/extractor-ast/translation.html.php';
         $this->assertEquals(['sources' => [$filename.':2']], $catalogue->getMetadata('single-quoted key'));
         $this->assertEquals(['sources' => [$filename.':37']], $catalogue->getMetadata('other-domain-test-no-params-short-array', 'not_messages'));
-        $this->assertEquals(['sources' => [$filename.':77']], $catalogue->getMetadata('ternary-duplicate'));
-        $this->assertEquals(['sources' => [$filename.':80']], $catalogue->getMetadata('concat-dup'));
-        $this->assertEquals(['sources' => [$filename.':91']], $catalogue->getMetadata('match-variable-draft'));
-        $this->assertEquals(['sources' => [$filename.':173']], $catalogue->getMetadata('variable-reused-first'));
+        $this->assertEquals(['sources' => [$filename.':79']], $catalogue->getMetadata('ternary-duplicate'));
+        $this->assertEquals(['sources' => [$filename.':82']], $catalogue->getMetadata('concat-dup'));
+        $this->assertEquals(['sources' => [$filename.':93']], $catalogue->getMetadata('match-variable-draft'));
+        $this->assertEquals(['sources' => [$filename.':175']], $catalogue->getMetadata('variable-reused-first'));
     }
 
     public function testExtractionFromIndentedHeredocNowdoc()

@@ -32,6 +32,16 @@ final class DiscordBotTransportTest extends TransportTestCase
         return (new DiscordBotTransport('testToken', $client ?? new MockHttpClient()))->setHost('host.test');
     }
 
+    public function testSendPreservesZeroContent()
+    {
+        $response = new JsonMockResponse([]);
+        $transport = self::createTransport(new MockHttpClient($response));
+
+        $transport->send(new ChatMessage('0', (new DiscordOptions())->recipient('channel_id')));
+
+        $this->assertJsonStringEqualsJsonString('{"content":"0"}', $response->getRequestOptions()['body']);
+    }
+
     public static function toStringProvider(): iterable
     {
         yield ['discord+bot://host.test', self::createTransport()];
@@ -56,6 +66,18 @@ final class DiscordBotTransportTest extends TransportTestCase
         $this->expectExceptionMessage('Missing configured recipient id on Discord message.');
 
         $transport->send(new ChatMessage('testMessage'));
+    }
+
+    public function testSendReportsNestedValidationErrors()
+    {
+        $error = ['message' => 'Invalid Form Body', 'errors' => ['content' => ['_errors' => [['message' => 'Content is too long.']]]]];
+        $response = new JsonMockResponse($error, ['http_code' => 400]);
+        $transport = self::createTransport(new MockHttpClient($response));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Content is too long.');
+
+        $transport->send(new ChatMessage('testMessage', (new DiscordOptions())->recipient('channel_id')));
     }
 
     public function testSendWithErrorResponseThrows()

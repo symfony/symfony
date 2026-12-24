@@ -13,8 +13,10 @@ namespace Symfony\Component\Lock\Store;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Lock\BlockingSharedLockStoreInterface;
@@ -82,9 +84,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
 
         try {
             $sql = 'SELECT pg_try_advisory_lock(:key)';
-            $result = $this->conn->executeQuery($sql, [
-                'key' => $this->getHashedKey($key),
-            ]);
+            $result = $this->executeQuery($sql, $key);
 
             // Check if lock is acquired
             if (true === $result->fetchOne()) {
@@ -119,9 +119,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
 
         try {
             $sql = 'SELECT pg_try_advisory_lock_shared(:key)';
-            $result = $this->conn->executeQuery($sql, [
-                'key' => $this->getHashedKey($key),
-            ]);
+            $result = $this->executeQuery($sql, $key);
 
             // Check if lock is acquired
             if (true === $result->fetchOne()) {
@@ -180,9 +178,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
     public function exists(Key $key): bool
     {
         $sql = "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=:key AND pid=pg_backend_pid()";
-        $result = $this->conn->executeQuery($sql, [
-            'key' => $this->getHashedKey($key),
-        ]);
+        $result = $this->executeQuery($sql, $key);
 
         if ($result->fetchOne() > 0) {
             // connection is locked, check for lock in internal store
@@ -268,9 +264,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
     {
         do {
             $sql = "SELECT pg_advisory_unlock(objid::bigint) FROM pg_locks WHERE locktype='advisory' AND mode='ExclusiveLock' AND objid=:key AND pid=pg_backend_pid()";
-            $result = $this->conn->executeQuery($sql, [
-                'key' => $this->getHashedKey($key),
-            ]);
+            $result = $this->executeQuery($sql, $key);
         } while (0 !== $result->rowCount());
     }
 
@@ -278,9 +272,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
     {
         do {
             $sql = "SELECT pg_advisory_unlock_shared(objid::bigint) FROM pg_locks WHERE locktype='advisory' AND mode='ShareLock' AND objid=:key AND pid=pg_backend_pid()";
-            $result = $this->conn->executeQuery($sql, [
-                'key' => $this->getHashedKey($key),
-            ]);
+            $result = $this->executeQuery($sql, $key);
         } while (0 !== $result->rowCount());
     }
 
@@ -316,5 +308,15 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
     {
         // the in-memory store tracks the locks acquired on the connection, and it equals a new instance when it holds none
         return $this->getInternalStore() != new InMemoryStore();
+    }
+
+    private function executeQuery(string $sql, Key $key): Result
+    {
+        // an advisory lock is only known to the server that holds it: with replicas, each process could get the lock on another one
+        if ($this->conn instanceof PrimaryReadReplicaConnection) {
+            $this->conn->ensureConnectedToPrimary();
+        }
+
+        return $this->conn->executeQuery($sql, ['key' => $this->getHashedKey($key)]);
     }
 }

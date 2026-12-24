@@ -154,7 +154,7 @@ final class AzureApiTransport extends AbstractApiTransport
             ];
 
             if ('inline' === $disposition) {
-                $att['contentId'] = $attachment->getContentId();
+                $att['contentId'] = !$attachment->hasContentId() && preg_match('/^[\w-]+([.@][\w-]+)*$/D', $filename) ? $filename : $attachment->getContentId();
             }
 
             $attachments[] = $att;

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mime\Tests\Header;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Group;
@@ -49,6 +50,27 @@ class MailboxListHeaderTest extends TestCase
     {
         $header = new MailboxListHeader('From', [new Address('chris@swiftmailer.org', 'Chris Corbyn, "DHE"')]);
         $this->assertEquals(['"Chris Corbyn, \"DHE\"" <chris@swiftmailer.org>'], $header->getAddressStrings());
+    }
+
+    #[DataProvider('provideNamesWithQuotedParts')]
+    public function testQuotedPartsOfNameAreKept(string $name, string $expected)
+    {
+        $header = new MailboxListHeader('From', [new Address('jane@example.com', $name)]);
+        $this->assertSame([$expected.' <jane@example.com>'], $header->getAddressStrings());
+    }
+
+    public static function provideNamesWithQuotedParts(): iterable
+    {
+        yield 'in the middle' => ['Jane "JD" Doe', '"Jane \"JD\" Doe"'];
+        yield 'at the end' => ['Restaurant "Adler"', '"Restaurant \"Adler\""'];
+        yield 'at the start' => ['"Adler" Restaurant', '"\"Adler\" Restaurant"'];
+        yield 'at both ends' => ['"Adler" and "Krone"', '"\"Adler\" and \"Krone\""'];
+    }
+
+    public function testFullyQuotedNameIsNotQuotedAgain()
+    {
+        $header = new MailboxListHeader('From', [new Address('jane@example.com', '"Doe, Jane"')]);
+        $this->assertSame(['"Doe, Jane" <jane@example.com>'], $header->getAddressStrings());
     }
 
     public function testEscapeCharsInNameAreQuoted()

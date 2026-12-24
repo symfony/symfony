@@ -517,6 +517,20 @@ class DateTimeNormalizerTest extends TestCase
         $this->assertSame('2020-01-01', $denormalizedDate->format('Y-m-d'));
     }
 
+    public function testDenormalizeDateTimeStringNotInDefaultFormatWithClassThrowingOnFormatMismatch()
+    {
+        $denormalizedDate = $this->normalizer->denormalize('2026-03-29T01:30:00.123Z', ThrowingDateTimeImmutable::class, null, [DateTimeNormalizer::FORMAT_KEY => null]);
+
+        $this->assertInstanceOf(ThrowingDateTimeImmutable::class, $denormalizedDate);
+        $this->assertSame('2026-03-29T01:30:00.123+00:00', $denormalizedDate->format(\DateTimeInterface::RFC3339_EXTENDED));
+    }
+
+    public function testDenormalizeFormatMismatchWithClassThrowingOnFormatMismatchThrowsException()
+    {
+        $this->expectException(NotNormalizableValueException::class);
+        $this->normalizer->denormalize('2016-01-01T00:00:00+00:00', ThrowingDateTimeImmutable::class, null, [DateTimeNormalizer::FORMAT_KEY => 'Y-m-d|']);
+    }
+
     public function testDenormalizeFormatMismatchThrowsException()
     {
         $this->expectException(UnexpectedValueException::class);
@@ -542,4 +556,12 @@ class DateTimeChild extends \DateTime
 
 class DateTimeImmutableChild extends \DateTimeImmutable
 {
+}
+
+class ThrowingDateTimeImmutable extends \DateTimeImmutable
+{
+    public static function createFromFormat(string $format, string $datetime, ?\DateTimeZone $timezone = null): static
+    {
+        return parent::createFromFormat($format, $datetime, $timezone) ?: throw new \InvalidArgumentException('Invalid date.');
+    }
 }

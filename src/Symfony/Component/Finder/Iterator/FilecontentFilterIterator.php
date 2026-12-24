@@ -38,12 +38,7 @@ class FilecontentFilterIterator extends MultiplePcreFilterIterator
             return false;
         }
 
-        $content = $fileinfo->getContents();
-        if (!$content) {
-            return false;
-        }
-
-        return $this->isAccepted($content);
+        return $this->isAccepted($fileinfo->getContents());
     }
 
     /**

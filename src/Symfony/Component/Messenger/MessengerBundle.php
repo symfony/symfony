@@ -820,7 +820,7 @@ class MessengerBundle extends AbstractBundle
                 }
             }
 
-            $messageToSendersMapping[$message] = $messageSenders;
+            $messageToSendersMapping[ltrim($message, '\\')] = $messageSenders;
         }
 
         $sendersServiceLocator = ServiceLocatorTagPass::register($container, $senderReferences);

@@ -141,7 +141,7 @@ final class CloudflareApiTransport extends AbstractApiTransport
         ];
 
         if ('inline' === $disposition) {
-            $formattedPart['content_id'] = $attachment->getContentId();
+            $formattedPart['content_id'] = !$attachment->hasContentId() && preg_match('/^[\w-]+([.@][\w-]+)*$/D', $attachment->getFilename() ?? '') ? $attachment->getFilename() : $attachment->getContentId();
         }
 
         return $formattedPart;

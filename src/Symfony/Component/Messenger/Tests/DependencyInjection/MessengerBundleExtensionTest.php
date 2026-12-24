@@ -1090,6 +1090,23 @@ class MessengerBundleExtensionTest extends TestCase
         $this->assertEquals(new Reference('messenger.transport.audit'), $sendersLocator->getArgument(0)['messenger.transport.audit']->getValues()[0]);
     }
 
+    public function testMessengerRoutingWithLeadingBackslash()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('messenger', [
+                'transports' => [
+                    'async' => 'in-memory://',
+                ],
+                'routing' => [
+                    '\\'.DummyMessage::class => 'async',
+                    'Symfony\*' => 'async',
+                ],
+            ]);
+        });
+
+        $this->assertSame([DummyMessage::class => ['async'], 'Symfony\*' => ['async']], $container->getDefinition('messenger.senders_locator')->getArgument(0));
+    }
+
     public function testMessengerRoutingSingle()
     {
         $container = $this->createContainerFromFile('messenger_routing_single');

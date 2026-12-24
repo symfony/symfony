@@ -16,6 +16,14 @@ use Symfony\Component\Notifier\Bridge\Slack\Block\SlackActionsBlock;
 
 final class SlackActionsBlockTest extends TestCase
 {
+    public function testButtonPreservesZeroValue()
+    {
+        $actions = new SlackActionsBlock();
+        $actions->button('Reject', null, null, '0');
+
+        $this->assertSame('0', $actions->toArray()['elements'][0]['value']);
+    }
+
     public function testCanBeInstantiated()
     {
         $actions = new SlackActionsBlock();

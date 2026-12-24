@@ -318,6 +318,14 @@ class StringTypeResolverTest extends TestCase
         yield [Type::int(), 'CustomInt', $typeContextFactory->createFromClassName(DummyWithTypeAliases::class)];
         yield [Type::string(), 'CustomString', $typeContextFactory->createFromClassName(DummyWithTypeAliases::class)];
         yield [Type::template('T'), 'AliasWithTemplate', $typeContextFactory->createFromClassName(DummyWithTemplateTypeAlias::class)];
+
+        // type aliases and templates of collection objects
+        $collection = Type::collection(Type::object(DummyCollection::class), Type::string(), Type::int());
+        yield [$collection, 'Items', new TypeContext(Dummy::class, Dummy::class, null, [], [], ['Items' => $collection])];
+        yield [Type::nullable($collection), 'Items', new TypeContext(Dummy::class, Dummy::class, null, [], [], ['Items' => Type::nullable($collection)])];
+        yield [Type::union($collection, Type::int()), 'Items', new TypeContext(Dummy::class, Dummy::class, null, [], [], ['Items' => Type::union($collection, Type::int())])];
+        yield [Type::list($collection), 'list<Items>', new TypeContext(Dummy::class, Dummy::class, null, [], [], ['Items' => $collection])];
+        yield [Type::template('T', $collection), 'T', new TypeContext(Dummy::class, Dummy::class, null, [], ['T' => $collection])];
     }
 
     public function testResolveWithExtraTypeAlias()

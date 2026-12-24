@@ -285,31 +285,35 @@ class ArgvInput extends Input
 
     private function getFirstArgumentPosition(): ?int
     {
-        $isOption = false;
-        foreach ($this->tokens as $i => $token) {
-            if ($token && '-' === $token[0]) {
-                if (str_contains($token, '=') || !isset($this->tokens[$i + 1])) {
-                    continue;
-                }
+        for ($i = 0; isset($this->tokens[$i]); ++$i) {
+            $token = $this->tokens[$i];
+            if ('--' === $token) {
+                return isset($this->tokens[$i + 1]) ? $i + 1 : null;
+            }
+            if ('-' === $token || !str_starts_with($token, '-')) {
+                return $i;
+            }
 
-                // If it's a long option, consider that everything after "--" is the option name.
-                // Otherwise, use the last char (if it's a short option set, only the last one can take a value with space separator)
-                $name = '-' === $token[1] ? substr($token, 2) : substr($token, -1);
-                if (!isset($this->options[$name]) && !$this->definition->hasShortcut($name)) {
-                    // noop
-                } elseif ((isset($this->options[$name]) || isset($this->options[$name = $this->definition->shortcutToName($name)])) && $this->tokens[$i + 1] === $this->options[$name]) {
-                    $isOption = true;
-                }
-
+            if (!isset($this->tokens[$i + 1]) || str_starts_with($this->tokens[$i + 1], '-') || str_contains($token, '=')) {
                 continue;
             }
 
-            if ($isOption) {
-                $isOption = false;
-                continue;
-            }
+            if (str_starts_with($token, '--')) {
+                $name = substr($token, 2);
+                if ($this->definition->hasOption($name) && $this->definition->getOption($name)->acceptValue()) {
+                    ++$i;
+                }
+            } else {
+                for ($j = 1; isset($token[$j]); ++$j) {
+                    if ($this->definition->hasShortcut($token[$j]) && $this->definition->getOptionForShortcut($token[$j])->acceptValue()) {
+                        if (!isset($token[$j + 1])) {
+                            ++$i;
+                        }
 
-            return $i;
+                        break;
+                    }
+                }
+            }
         }
 
         return null;

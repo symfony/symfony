@@ -216,7 +216,12 @@ class ContentSecurityPolicyHandler
             return false;
         }
 
-        return self::hasSource($directives, '\'unsafe-inline\'') && !$this->hasHashOrNonce($directives);
+        if (!self::hasSource($directives, '\'unsafe-inline\'') || $this->hasHashOrNonce($directives)) {
+            return false;
+        }
+
+        // 'strict-dynamic' makes browsers ignore 'unsafe-inline' for scripts, but not for styles
+        return !str_starts_with($type, 'script-') || !self::hasSource($directives, '\'strict-dynamic\'');
     }
 
     private function hasHashOrNonce(array $directives): bool

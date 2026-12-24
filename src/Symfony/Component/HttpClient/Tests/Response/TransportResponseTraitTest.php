@@ -68,6 +68,15 @@ class TransportResponseTraitTest extends TestCase
         $this->assertSame(json_encode(array_fill(0, 1500, array_fill(0, 1500, 0))), $e->getResponse()->getContent(false));
     }
 
+    #[DataProvider('provideClients')]
+    public function testNamesOfTheGzipContentCoding(string $clientClass)
+    {
+        $client = $this->createClient($clientClass);
+
+        $this->assertSame('foo', $client->request('GET', $this->url('/content-encoding?GZIP'))->getContent());
+        $this->assertSame('foo', $client->request('GET', $this->url('/content-encoding?x-gzip'))->getContent());
+    }
+
     public function testManyTinyChunksAreReadInLinearTime()
     {
         $client = $this->createClient(CurlHttpClient::class);

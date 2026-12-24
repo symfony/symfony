@@ -224,4 +224,48 @@ class AbstractApiTransportTest extends TestCase
         yield 'envelope with the recipients of the email' => [['bob@example.com', 'alice@example.com'], ['dave@example.com', 'carol@example.com', 'bob@example.com', 'alice@example.com']];
         yield 'envelope with other recipients' => [['staging@example.com'], ['staging@example.com', 'dave@example.com']];
     }
+
+    #[DataProvider('provideSenders')]
+    public function testFromIsPreferredOverReturnPathAsSender(string $expected, string $expectedInSentMessage, Email $email, ?Envelope $envelope = null)
+    {
+        $transport = new class(new MockHttpClient()) extends AbstractApiTransport {
+            public ?Envelope $envelope = null;
+
+            protected function doSendApi(SentMessage $sentMessage, Email $email, Envelope $envelope): ResponseInterface
+            {
+                $this->envelope = $envelope;
+
+                return new MockResponse();
+            }
+
+            public function __toString(): string
+            {
+                return 'api://test';
+            }
+        };
+
+        $sentMessage = $transport->send($email->to(new Address('alice@example.com', 'Alice'))->text('content'), $envelope);
+
+        $this->assertSame($expected, $transport->envelope->getSender()->toString());
+        $this->assertSame($expectedInSentMessage, $sentMessage->getEnvelope()->getSender()->toString());
+        $this->assertEquals($sentMessage->getEnvelope()->getRecipients(), $transport->envelope->getRecipients());
+    }
+
+    public static function provideSenders(): iterable
+    {
+        $from = new Address('app@example.com', 'App');
+        $bounces = new Address('bounces@example.com');
+
+        yield 'From' => ['"App" <app@example.com>', '"App" <app@example.com>', (new Email())->from($from)];
+        yield 'From and Return-Path' => ['"App" <app@example.com>', 'bounces@example.com', (new Email())->from($from, 'other@example.com')->returnPath($bounces)];
+        yield 'From with a non-ASCII local part and Return-Path' => ['bounces@example.com', 'bounces@example.com', (new Email())->from('dømi@example.com')->returnPath($bounces)];
+        yield 'Sender' => ['sender@example.com', 'sender@example.com', (new Email())->sender('sender@example.com')->returnPath($bounces)];
+        yield 'Sender with the address of Return-Path' => ['bounces@example.com', 'bounces@example.com', (new Email())->from($from)->sender($bounces)->returnPath($bounces)];
+        yield 'explicit envelope' => ['bounces@example.com', 'bounces@example.com', (new Email())->from($from)->returnPath($bounces), new Envelope($bounces, [new Address('alice@example.com')])];
+
+        $email = (new Email())->from($from)->returnPath($bounces);
+        $envelope = Envelope::create($email);
+        $envelope->setSender(new Address('bounces@example.com'));
+        yield 'sender set on the envelope created from the email' => ['bounces@example.com', 'bounces@example.com', $email, $envelope];
+    }
 }

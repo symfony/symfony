@@ -476,6 +476,7 @@ class DateTimeValueResolverTest extends TestCase
     {
         return [
             'invalid date' => ['Invalid DateTime Format'],
+            'nonexistent date' => ['2021-02-29'],
             'invalid format' => ['2012-07-21', 'd.m.Y'],
             'invalid ymd format' => ['2012-21-07', 'Y-m-d'],
             'null byte with format' => ["2012-07-21\0", 'Y-m-d'],
@@ -514,6 +515,27 @@ class DateTimeValueResolverTest extends TestCase
         $resolver->resolve('createdAt', $input, $member);
     }
 
+    public function testInvalidFormatWithDatePoint()
+    {
+        $input = new ArrayInput(['created-at' => '2012-07-21'], new InputDefinition([
+            new InputArgument('created-at'),
+        ]));
+
+        $command = new class {
+            public function __invoke(
+                #[MapDateTime(format: 'd.m.Y')]
+                DatePoint $createdAt,
+            ) {
+            }
+        };
+        $member = new ReflectionMember((new \ReflectionMethod($command, '__invoke'))->getParameters()[0]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Invalid date given for parameter "$createdAt".');
+
+        (new DateTimeValueResolver())->resolve('createdAt', $input, $member);
+    }
+
     public static function provideRelativeDates()
     {
         yield [\DateTimeImmutable::class, 'yesterday', '2022-02-19 00:00:00.000000'];
@@ -522,6 +544,9 @@ class DateTimeValueResolverTest extends TestCase
         yield [DatePoint::class, 'first day of next month', '2022-03-01 22:20:02.123456'];
         yield [\DateTimeInterface::class, '2016-09-08', '2016-09-08 00:00:00.000000'];
         yield [\DateTimeInterface::class, '2016-09-08 +1 hour', '2016-09-08 01:00:00.000000'];
+        yield [\DateTimeInterface::class, '2016-09-08 24:00', '2016-09-09 00:00:00.000000'];
+        yield [\DateTimeInterface::class, '2016-060', '2016-02-29 00:00:00.000000'];
+        yield [\DateTimeInterface::class, 'last day of february', '2022-02-28 00:00:00.000000'];
     }
 
     #[DataProvider('provideRelativeDates')]

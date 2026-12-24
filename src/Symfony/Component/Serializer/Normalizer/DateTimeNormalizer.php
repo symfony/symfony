@@ -148,8 +148,11 @@ final class DateTimeNormalizer implements NormalizerInterface, DenormalizerInter
             $defaultDateTimeFormat = $this->defaultContext[self::FORMAT_KEY] ?? null;
 
             if (null !== $defaultDateTimeFormat) {
-                if (false !== $object = $type::createFromFormat($defaultDateTimeFormat, $data, $timezone)) {
-                    return $this->enforceTimezone($object, $context);
+                try {
+                    if (false !== $object = $type::createFromFormat($defaultDateTimeFormat, $data, $timezone)) {
+                        return $this->enforceTimezone($object, $context);
+                    }
+                } catch (\Exception) {
                 }
             }
 

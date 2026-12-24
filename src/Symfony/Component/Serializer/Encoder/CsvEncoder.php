@@ -105,7 +105,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         }
         unset($value);
 
-        $headers = array_merge(array_values($headers), array_diff($this->extractHeaders($data), $headers));
+        $headers = array_unique(array_merge(array_values($headers), $this->extractHeaders($data)));
         $endOfLine = $context[self::END_OF_LINE] ?? $this->defaultContext[self::END_OF_LINE];
 
         if (!($context[self::NO_HEADERS_KEY] ?? $this->defaultContext[self::NO_HEADERS_KEY])) {

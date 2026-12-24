@@ -351,6 +351,14 @@ class CsvEncoderTest extends TestCase
         );
     }
 
+    public function testEncodeDuplicateHeaders()
+    {
+        $context = [CsvEncoder::HEADERS_KEY => ['name', 'id', 'name']];
+        $rows = [['id' => 1, 'name' => 'Alice', 'city' => 'Paris']];
+
+        $this->assertSame("name,id,city\nAlice,1,Paris\n", $this->encoder->encode($rows, 'csv', $context));
+    }
+
     public function testEncodeFormulasInHeaders()
     {
         $this->encoder = new CsvEncoder([CsvEncoder::ESCAPE_FORMULAS_KEY => true]);

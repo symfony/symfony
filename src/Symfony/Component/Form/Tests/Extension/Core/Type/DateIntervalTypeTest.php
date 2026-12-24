@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Form\Extension\Core\Type\DateIntervalType;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
@@ -59,6 +60,28 @@ class DateIntervalTypeTest extends BaseTypeTestCase
         $form->submit($input);
 
         $this->assertSame($input, $form->getData());
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testSubmitIntegersInALocaleWithOtherDigits()
+    {
+        $previousLocale = \Locale::getDefault();
+        \Locale::setDefault('ar@numbers=arab');
+
+        try {
+            $form = $this->factory->create(static::TESTED_TYPE, null, ['widget' => 'integer']);
+            $form->submit([
+                'years' => '7',
+                'months' => '6',
+                'days' => '5',
+            ]);
+
+            $this->assertTrue($form->isSynchronized());
+            $this->assertDateIntervalEquals(new \DateInterval('P7Y6M5D'), $form->getData());
+            $this->assertSame('7', $form->createView()['years']->vars['value']);
+        } finally {
+            \Locale::setDefault($previousLocale);
+        }
     }
 
     public function testSubmitWithoutMonths()

@@ -108,6 +108,10 @@ class Connection
             throw new LogicException(\sprintf('You cannot use the "%s" as the "amqp" extension is not installed.', __CLASS__));
         }
 
+        if (0 > (float) ($connectionOptions['confirm_timeout'] ?? 0)) {
+            throw new InvalidArgumentException('Option "confirm_timeout" of the AMQP Messenger transport must be greater than or equal to zero.');
+        }
+
         if (isset($connectionOptions['user'])) {
             $connectionOptions['login'] ??= $connectionOptions['user'];
             unset($connectionOptions['user']);

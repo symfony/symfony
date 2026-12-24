@@ -1,0 +1,21 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T15:15:01Z
+
+Thanks for the PR!
+
+This message is shown when the only video stream of a file is a cover image, for example an mp3 file with cover art. The file itself is not an image, so saying "this file is a thumbnail image" could confuse the person who uploaded it.
+
+Could you keep the stream in the sentence? The other messages already use 스트림. Maybe `이 파일의 동영상 스트림은 동영상이 아닌 썸네일입니다.`? But you are the native speaker :)
+
+---------------------------------------------------------------------------
+
+by jinwovo at 2026-12-23T23:19:00Z
+
+Good point, the file itself isn't an image, so I've changed that.
+
+About 스트림: it is used in Korean, but mostly as a technical term in video editing and development. I hadn't come across "동영상 스트림" myself before this, so I think many people uploading a file wouldn't know it either. So I went with:
+
+`이 파일에는 동영상이 없고 썸네일 이미지만 있습니다.` ("This file has no video, only a thumbnail image.")
+
+If you'd still rather keep 스트림 for consistency with the other messages, I'm happy to use your sentence.

@@ -1,0 +1,19 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:52Z
+
+Thanks for the numbers. This is the second fast path in this method after #69653, and dotted or non-ASCII names would need a third one. What about a memo instead, like `normalize()` already has?
+```php
+if (isset($this->denormalizeCache[$propertyName])) {
+    return $this->denormalizeCache[$propertyName];
+}
+```
+Placed after the `REQUIRE_SNAKE_CASE_PROPERTIES` check and capped like `$normalizeCache`, it covers every name. Per snake_case key, I measured 1.43µs on 8.3, 0.53µs with this PR and 0.14µs with the memo. WDYT?
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-23T04:59:01Z
+
+Thanks @nicolas-grekas, I replaced the fast path with the memo in 3e50bac81e8. The lookup comes after the snake case check, and I added a test that first accepts `lastName` and then rejects the same input in strict mode.
+
+With 100 products, converting the keys took 50 µs instead of 233 µs and full deserialization took 1.76 ms instead of 1.96 ms. There is a trade-off for high-cardinality input. Cycling through 2,000 distinct names with no hits took 28% longer. I used the same eviction policy as `normalize()` and skipped caching keys longer than 256 bytes to bound retained input. I updated the table with both workloads.

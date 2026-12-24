@@ -360,6 +360,16 @@ abstract class AbstractBrowser
 
         $server = array_merge($this->server, $server);
 
+        if (!$this->isMainRequest && 'GET' === strtoupper($method)) {
+            // Avoid restoring default body headers on subsequent redirects.
+            $previous = 'GET' === strtoupper($this->internalRequest->getMethod()) ? $this->internalRequest->getServer() : [];
+            foreach ($server as $key => $value) {
+                if (!isset($previous[$key]) && preg_match('/^(?:HTTP_)?CONTENT_(?:TYPE|LENGTH|ENCODING|LANGUAGE|LOCATION)$/i', $key)) {
+                    unset($server[$key]);
+                }
+            }
+        }
+
         if (!empty($server['HTTP_HOST']) && !parse_url($originalUri, \PHP_URL_HOST)) {
             $uri = preg_replace('{^(https?\://)'.preg_quote($this->extractHost($uri)).'}', '${1}'.$server['HTTP_HOST'], $uri);
         }

@@ -710,6 +710,25 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame(['foo' => 'bar'], $client->getRequest()->getCookies());
     }
 
+    public function testRedirectToGetDropsRequestBodyHeaders()
+    {
+        $client = $this->getBrowser(['CONTENT_TYPE' => 'application/json']);
+        $client->followRedirects(false);
+        $client->setNextResponse(new Response('', 303, ['Location' => '/target']));
+        $client->jsonRequest('POST', '/start', ['id' => 1], ['CONTENT_LENGTH' => '8', 'HTTP_CONTENT_ENCODING' => 'identity']);
+
+        $client->setNextResponse(new Response('', 302, ['Location' => '/end']));
+        $client->followRedirect();
+        $server = $client->getRequest()->getServer();
+        $this->assertArrayNotHasKey('CONTENT_TYPE', $server);
+        $this->assertArrayNotHasKey('CONTENT_LENGTH', $server);
+        $this->assertArrayNotHasKey('HTTP_CONTENT_ENCODING', $server);
+        $this->assertSame('application/json', $server['HTTP_ACCEPT']);
+
+        $client->followRedirect();
+        $this->assertArrayNotHasKey('CONTENT_TYPE', $client->getRequest()->getServer());
+    }
+
     public function testFollowRedirectWithHeaders()
     {
         $headers = [

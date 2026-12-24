@@ -29,6 +29,7 @@ use Symfony\Component\Lock\SharedLockStoreInterface;
 class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
 {
     private ?string $lockPath;
+    private string $stateKey;
 
     /**
      * @param string|null $lockPath the directory to store the lock, defaults to the system's temporary directory
@@ -46,6 +47,8 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
         }
 
         $this->lockPath = $lockPath;
+        // A CombinedStore can lock the same key in several directories
+        $this->stateKey = __CLASS__.':'.$lockPath;
     }
 
     public function save(Key $key): void
@@ -72,14 +75,14 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
     {
         $handle = null;
         // The lock is maybe already acquired.
-        if ($key->hasState(__CLASS__)) {
-            [$stateRead, $handle] = $key->getState(__CLASS__);
+        if ($key->hasState($this->stateKey)) {
+            [$stateRead, $handle] = $key->getState($this->stateKey);
             // Check for promotion or demotion
             if ($stateRead === $read) {
                 return;
             }
 
-            $key->removeState(__CLASS__);
+            $key->removeState($this->stateKey);
         }
 
         if (!$handle) {
@@ -116,7 +119,7 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
             throw new LockConflictedException();
         }
 
-        $key->setState(__CLASS__, [$read, $handle]);
+        $key->setState($this->stateKey, [$read, $handle]);
         $key->markUnserializable();
     }
 
@@ -128,20 +131,20 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
     public function delete(Key $key): void
     {
         // The lock is maybe not acquired.
-        if (!$key->hasState(__CLASS__)) {
+        if (!$key->hasState($this->stateKey)) {
             return;
         }
 
-        $handle = $key->getState(__CLASS__)[1];
+        $handle = $key->getState($this->stateKey)[1];
 
         flock($handle, \LOCK_UN | \LOCK_NB);
         fclose($handle);
 
-        $key->removeState(__CLASS__);
+        $key->removeState($this->stateKey);
     }
 
     public function exists(Key $key): bool
     {
-        return $key->hasState(__CLASS__);
+        return $key->hasState($this->stateKey);
     }
 }

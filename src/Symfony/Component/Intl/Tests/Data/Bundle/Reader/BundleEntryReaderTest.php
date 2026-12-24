@@ -507,6 +507,14 @@ class BundleEntryReaderTest extends TestCase
         $this->assertSame('Lah', $reader->readEntry(self::RES_DIR, 'hi_Latn', ['Entries', 'Bam'], true, false));
     }
 
+    public function testFollowParentOfHyphenatedLocaleIfDefaultFallbackDisabled()
+    {
+        $readerImpl = $this->createStub(BundleEntryReaderInterface::class);
+        $readerImpl->method('read')->willReturnCallback(static fn (string $path, string $locale) => 'pt' === $locale ? self::DATA : throw new ResourceBundleNotFoundException());
+
+        $this->assertSame('Baz', $this->getReader($readerImpl)->readEntry(self::RES_DIR, 'pt-BR', ['Entries', 'Bar'], true, false));
+    }
+
     private function getReader(?BundleEntryReaderInterface $entryReader = null): BundleEntryReader
     {
         return new BundleEntryReader($entryReader ?? $this->createStub(BundleEntryReaderInterface::class));

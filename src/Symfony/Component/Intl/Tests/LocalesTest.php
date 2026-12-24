@@ -130,6 +130,21 @@ class LocalesTest extends ResourceBundleTestCase
         $this->assertSame('bosnio (Bosnia y Herzegovina)', Locales::getName('bs_BA', 'es_MX'));
     }
 
+    public function testGetNamesWithHyphenatedDisplayLocale()
+    {
+        $this->assertSame(Locales::getNames('pt'), Locales::getNames('pt-BR'));
+        $this->assertSame('francês (França)', Locales::getName('fr_FR', 'pt-BR'));
+        $this->assertSame('Buriat (Russia)', Locales::getName('bua_RU', 'af-ZA'));
+    }
+
+    public function testExistsWithHyphenatedDefaultLocale()
+    {
+        \Locale::setDefault('pt-BR');
+
+        $this->assertTrue(Locales::exists('nl_NL'));
+        $this->assertFalse(Locales::exists('zxx_ZZ'));
+    }
+
     public function testExists()
     {
         $this->assertTrue(Locales::exists('nl_NL'));

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T16:03:59Z
+
+I pushed a small change. A manifest can have a file name with a `#`, and `sprites/a#1.svg?x=1` was not found anymore. I also added this case to the test.

@@ -416,15 +416,15 @@
             </trans-unit>
             <trans-unit id="107">
                 <source>Using invisible characters is not allowed.</source>
-                <target>Görünmez karakterlerin kullanılması izin verilmez.</target>
+                <target>Görünmez karakterlerin kullanılmasına izin verilmez.</target>
             </trans-unit>
             <trans-unit id="108">
                 <source>Mixing numbers from different scripts is not allowed.</source>
-                <target>Farklı yazı türlerinden sayıların karıştırılması izin verilmez.</target>
+                <target>Farklı yazı sistemlerine ait rakamların bir arada kullanılmasına izin verilmez.</target>
             </trans-unit>
             <trans-unit id="109">
                 <source>Using hidden overlay characters is not allowed.</source>
-                <target>Gizli üstü kaplama karakterlerinin kullanılması izin verilmez.</target>
+                <target>Gizli bindirme karakterlerinin kullanılmasına izin verilmez.</target>
             </trans-unit>
             <trans-unit id="110">
                 <source>The extension of the file is invalid ({{ extension }}). Allowed extensions are {{ extensions }}.</source>

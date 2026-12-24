@@ -23,7 +23,7 @@ class Person
 {
     public function __construct(
         #[Id, Column]
-        protected int $id,
+        private int $id,
 
         #[Column]
         public string $name,

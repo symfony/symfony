@@ -1153,6 +1153,24 @@ class UniqueEntityValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    public function testValidateDTOUniquenessWhenTheParentOfTheEntityHasAPrivateIdentifier()
+    {
+        $constraint = new UniqueEntity(
+            message: 'myMessage',
+            fields: ['name'],
+            em: self::EM_NAME,
+            entityClass: Employee::class,
+            identifierFieldNames: ['id'],
+        );
+
+        $this->em->persist(new Employee(1, 'Foo'));
+        $this->em->flush();
+
+        $this->validator->validate(new UpdateEmployeeProfile(1, 'Foo'), $constraint);
+
+        $this->assertNoViolation();
+    }
+
     #[IgnoreDeprecations]
     #[Group('legacy')]
     public function testValidateDTOUniquenessWhenUpdatingEntityDoctrineStyle()

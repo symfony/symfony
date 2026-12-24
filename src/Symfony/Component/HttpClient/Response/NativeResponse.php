@@ -203,10 +203,11 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
 
         if ('HEAD' === $context['http']['method'] || \in_array($this->info['http_code'], [204, 304], true)) {
             $this->remaining = 0;
+        } elseif ('chunked' === strtolower($this->headers['transfer-encoding'][0] ?? '')) {
+            // Transfer-Encoding overrides Content-Length, see RFC 9112 section 6.3
+            $this->remaining = -1;
         } elseif (isset($this->headers['content-length'])) {
             $this->remaining = (int) $this->headers['content-length'][0];
-        } elseif ('chunked' === ($this->headers['transfer-encoding'][0] ?? null)) {
-            $this->remaining = -1;
         } else {
             $this->remaining = -2;
         }

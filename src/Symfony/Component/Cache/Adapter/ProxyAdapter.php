@@ -99,7 +99,8 @@ class ProxyAdapter implements AdapterInterface, NamespacedPoolInterface, CacheIn
         return $this->pool->get($this->getId($key), function ($innerItem, bool &$save) use ($key, $callback) {
             $item = (self::$createCacheItem)($key, $innerItem, $this->poolHash);
             $item->set($value = $callback($item, $save));
-            (self::$setInnerItem)($innerItem, $item);
+            $expiry = ((array) $item)["\0*\0expiry"] ?? (0 < $this->defaultLifetime ? microtime(true) + $this->defaultLifetime : null);
+            (self::$setInnerItem)($innerItem, $item, $expiry);
 
             return $value;
         }, $beta, $metadata);

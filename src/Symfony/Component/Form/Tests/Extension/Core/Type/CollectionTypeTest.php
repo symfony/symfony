@@ -549,6 +549,38 @@ class CollectionTypeTest extends BaseTypeTestCase
         $this->assertTrue($form->createView()->vars['multipart']);
     }
 
+    public function testPrototypeReferencesTheForm()
+    {
+        $view = $this->factory
+            ->createNamedBuilder('parent', FormTypeTest::TESTED_TYPE, null, ['form_attr' => true])
+            ->add('children', static::TESTED_TYPE, [
+                'entry_type' => AuthorType::class,
+                'allow_add' => true,
+            ])
+            ->getForm()
+            ->createView();
+
+        $prototype = $view['children']->vars['prototype'];
+
+        $this->assertSame('form_parent', $prototype->vars['attr']['form']);
+        $this->assertSame('form_parent', $prototype['firstName']->vars['attr']['form']);
+    }
+
+    public function testFormIdIsSetWhenOnlyThePrototypeReferencesIt()
+    {
+        $view = $this->factory
+            ->createNamedBuilder('parent', FormTypeTest::TESTED_TYPE)
+            ->add('children', static::TESTED_TYPE, [
+                'entry_options' => ['form_attr' => true],
+                'allow_add' => true,
+            ])
+            ->getForm()
+            ->createView();
+
+        $this->assertSame('form_parent', $view->vars['form_id']);
+        $this->assertSame('form_parent', $view['children']->vars['prototype']->vars['attr']['form']);
+    }
+
     public function testGetDataDoesNotContainsPrototypeNameBeforeDataAreSet()
     {
         $form = $this->factory->create(static::TESTED_TYPE, [], [

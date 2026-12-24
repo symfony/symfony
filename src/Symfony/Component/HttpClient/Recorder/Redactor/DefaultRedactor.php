@@ -27,6 +27,9 @@ namespace Symfony\Component\HttpClient\Recorder\Redactor;
  *   - SAML 2.0 Bindings: SAMLRequest, SAMLResponse, SAMLart
  * plus common non-standard names (api_key, x-api-key, x-auth-token, secret, key).
  * See https://www.iana.org/assignments/oauth-parameters/oauth-parameters.xhtml
+ *
+ * Bodies are masked when they are forms (urlencoded or multipart), JSON documents, JSON lines or server-sent events
+ * with JSON data. Any other format is recorded as is.
  */
 final class DefaultRedactor implements RedactorInterface
 {
@@ -89,6 +92,7 @@ final class DefaultRedactor implements RedactorInterface
     private readonly array $headerDenyList;
     private readonly array $queryParamDenyList;
     private readonly array $bodyFieldDenyList;
+    private readonly array $formFieldDenyList;
 
     /**
      * @param string[] $names  header, query-string, form and JSON field names to mask, added to the built-in lists (case-insensitive)
@@ -102,6 +106,7 @@ final class DefaultRedactor implements RedactorInterface
         $this->headerDenyList = array_values(array_diff(array_merge(self::DEFAULT_HEADERS, $names), $except));
         $this->queryParamDenyList = array_values(array_diff(array_merge(self::DEFAULT_QUERY_PARAMS, $names), $except));
         $this->bodyFieldDenyList = array_values(array_diff(array_merge(self::DEFAULT_BODY_FIELDS, $names), $except));
+        $this->formFieldDenyList = array_merge($this->bodyFieldDenyList, $this->queryParamDenyList);
     }
 
     public function redactUrl(string $url): string
@@ -150,18 +155,84 @@ final class DefaultRedactor implements RedactorInterface
             return $body;
         }
 
-        if (!\in_array($body[strspn($body, " \t\n\r")] ?? '', ['{', '['], true) || !json_validate($body)) {
-            return $this->redactFormEncodedBody($body);
+        if (self::isJson($body)) {
+            return $this->maskJson($body);
         }
 
-        return $this->maskJson($body);
+        if (preg_match('/^--([^\r\n]++)(\r?\n)(?=[\w-]++:|\r?\n)/', $body, $m)) {
+            return $this->redactMultipartBody($body, $m[1], $m[2]);
+        }
+
+        return $this->redactFormEncodedBody($this->redactJsonLines($body));
+    }
+
+    private static function isJson(string $body): bool
+    {
+        return \in_array($body[strspn($body, " \t\n\r")] ?? '', ['{', '['], true) && json_validate($body);
+    }
+
+    /**
+     * Masks the content of the parts that have a deny-listed name. The other ones are redacted as a body of their own.
+     */
+    private function redactMultipartBody(string $body, string $boundary, string $eol): string
+    {
+        $parts = explode($eol.'--'.$boundary, $eol.$body);
+
+        foreach ($parts as $i => $part) {
+            if (0 === $i || false === $contentAt = strpos($part, $eol.$eol)) {
+                continue;
+            }
+
+            $contentAt += 2 * \strlen($eol);
+            $headers = substr($part, 0, $contentAt);
+            $content = substr($part, $contentAt);
+
+            if (preg_match('/^Content-Disposition:[^\r\n]*?;\s*+name=(?|"([^"\r\n]*+)"|([^\s;]++))/im', $headers, $m) && self::isDenied($m[1], $this->formFieldDenyList)) {
+                $parts[$i] = $headers.self::MASK;
+            } else {
+                $parts[$i] = $headers.$this->redactBody($content);
+            }
+        }
+
+        return substr(implode($eol.'--'.$boundary, $parts), \strlen($eol));
+    }
+
+    /**
+     * Masks the JSON documents found on lines of their own (JSON lines) and in the data of server-sent events.
+     */
+    private function redactJsonLines(string $body): string
+    {
+        $lines = explode("\n", $body);
+        $redacted = [];
+
+        for ($i = 0, $count = \count($lines); $i < $count; ++$i) {
+            $prefix = str_starts_with($lines[$i], 'data:') ? 'data:' : '';
+            $json = [substr($lines[$i], \strlen($prefix))];
+
+            // the data of an event can span several lines
+            while ($prefix && str_starts_with($lines[$i + 1] ?? '', $prefix)) {
+                $json[] = substr($lines[++$i], \strlen($prefix));
+            }
+
+            if (self::isJson($document = implode("\n", $json))) {
+                $json = explode("\n", $this->maskJson($document));
+            } else {
+                $json = array_map(fn ($line) => self::isJson($line) ? $this->maskJson($line) : $line, $json);
+            }
+
+            foreach ($json as $line) {
+                $redacted[] = $prefix.$line;
+            }
+        }
+
+        return implode("\n", $redacted);
     }
 
     /**
      * Masks deny-listed members in place, so that everything else stays byte-identical:
      * decoding and re-encoding would turn {} into [], 1.0 into 1 and lose the precision of big integers.
      *
-     * The body must be valid JSON; it is scanned once, without regular expressions, so that large bodies are handled too.
+     * The document must be valid JSON; it is scanned once, without regular expressions, so that large bodies are handled too.
      */
     private function maskJson(string $json): string
     {
@@ -269,18 +340,19 @@ final class DefaultRedactor implements RedactorInterface
 
     private function redactFormEncodedBody(string $body): string
     {
-        if (!preg_match('/^(?:[^=&\s]+=[^&\s]*)(?:&[^=&\s]+=[^&\s]*)*$/', $body)) {
+        $form = rtrim($body, "\r\n");
+
+        // a text with URLs in it, e.g. an HTML page, is not a form: everything up to the next "&" would be masked
+        if (!preg_match('/^(?:[^=&\s<>(){}"\']*+[=&]|\S++$)/D', $form)) {
             return $body;
         }
 
-        return $this->maskPairs($body, array_merge($this->bodyFieldDenyList, $this->queryParamDenyList));
+        return $this->maskPairs($form, $this->formFieldDenyList).substr($body, \strlen($form));
     }
 
     /**
      * Masks the values of deny-listed "name=value" pairs in place, so that everything else stays byte-identical:
      * parsing and rebuilding would merge repeated names, rename "a.b" to "a_b" and turn "flag" into "flag=".
-     *
-     * A nested name like "user[password]" is masked when any of its segments is deny-listed.
      */
     private function maskPairs(string $pairs, array $denyList): string
     {
@@ -291,14 +363,25 @@ final class DefaultRedactor implements RedactorInterface
                 continue;
             }
 
-            foreach (preg_split('/[\[\]]++/', urldecode(substr($pair, 0, $eq)), -1, \PREG_SPLIT_NO_EMPTY) as $name) {
-                if (\in_array(strtolower($name), $denyList, true)) {
-                    $pairs[$i] = substr($pair, 0, $eq + 1).urlencode(self::MASK);
-                    break;
-                }
+            if (self::isDenied(urldecode(substr($pair, 0, $eq)), $denyList)) {
+                $pairs[$i] = substr($pair, 0, $eq + 1).urlencode(self::MASK);
             }
         }
 
         return implode('&', $pairs);
+    }
+
+    /**
+     * A nested name like "user[password]" is deny-listed when any of its segments is.
+     */
+    private static function isDenied(string $name, array $denyList): bool
+    {
+        foreach (preg_split('/[\[\]]++/', $name, -1, \PREG_SPLIT_NO_EMPTY) as $segment) {
+            if (\in_array(strtolower($segment), $denyList, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

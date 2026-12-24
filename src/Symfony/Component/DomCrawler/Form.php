@@ -216,7 +216,7 @@ class Form extends Link implements \ArrayAccess
                 parse_str($query, $currentParameters);
             }
 
-            $queryString = http_build_query(array_merge($currentParameters, $this->getValues()), '', '&');
+            $queryString = http_build_query(array_replace($currentParameters, $this->getValues()), '', '&');
 
             $base = substr($uri, 0, strcspn($uri, '?#'));
             $fragment = strstr($uri, '#') ?: '';

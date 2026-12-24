@@ -251,7 +251,7 @@ class Parser
                         $subTag,
                         $this->parseNextChildBlock($flags, true)
                     );
-                } elseif (self::preg_match('/^'.self::TAG_PATTERN.'[ \t]+'.self::BLOCK_SCALAR_HEADER_PATTERN.'$/', $values['value'])) {
+                } elseif (self::preg_match('/^(?:'.self::TAG_PATTERN.'[ \t]+)?'.self::BLOCK_SCALAR_HEADER_PATTERN.'$/', $values['value'])) {
                     $data[] = $this->parseValue($values['value'], $flags, $context);
                 } else {
                     if (
@@ -590,7 +590,7 @@ class Parser
                                 throw new ParseException('Unable to parse.', $this->offset + $firstLineNb + 1, $firstLine, $this->filename);
                             }
 
-                            if (str_contains($line, ': ')) {
+                            if ($this->containsMappingIndicator($line)) {
                                 throw new ParseException('Mapping values are not allowed in multi-line blocks.', $this->offset + $firstLineNb + 1, $firstLine, $this->filename);
                             }
 
@@ -1028,7 +1028,7 @@ class Parser
                             break;
                         }
 
-                        if ('mapping' === $context && str_contains($this->currentLine, ': ')) {
+                        if ('mapping' === $context && $this->containsMappingIndicator($this->currentLine)) {
                             throw new ParseException('A colon cannot be used in an unquoted mapping value.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
                         }
 
@@ -1075,6 +1075,14 @@ class Parser
 
             throw $e;
         }
+    }
+
+    /**
+     * Returns whether a line of a multi-line unquoted scalar contains a colon followed by a space, outside of its comment.
+     */
+    private function containsMappingIndicator(string $line): bool
+    {
+        return false !== ($colon = strpos($line, ': ')) && !self::preg_match('/[ \t]#/', substr($line, 0, $colon));
     }
 
     /**

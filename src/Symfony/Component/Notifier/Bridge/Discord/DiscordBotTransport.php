@@ -72,7 +72,7 @@ final class DiscordBotTransport extends AbstractTransport
             'headers' => [
                 'Authorization' => 'Bot '.$this->token,
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value) => $value || '0' === $value),
         ]);
 
         try {
@@ -96,7 +96,9 @@ final class DiscordBotTransport extends AbstractTransport
 
                 $errorMessage = '';
                 foreach ($result as $fieldName => $message) {
-                    $message = \is_array($message) ? implode(' ', $message) : $message;
+                    if (\is_array($message)) {
+                        $message = array_filter($message, 'is_array') ? json_encode($message, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES) : implode(' ', $message);
+                    }
                     $errorMessage .= $fieldName.': '.$message.' ';
                 }
 

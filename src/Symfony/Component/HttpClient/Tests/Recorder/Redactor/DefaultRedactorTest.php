@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpClient\Tests\Recorder\Redactor;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 
@@ -356,5 +357,95 @@ class DefaultRedactorTest extends TestCase
         $body = 'a.b=1&a.b=2&foo=bar';
 
         $this->assertSame($body, $redactor->redactBody($body));
+    }
+
+    #[DataProvider('provideFormBodies')]
+    public function testRedactBodyMasksFormsWithAnyKindOfPairs(string $expected, string $body)
+    {
+        $this->assertSame($expected, (new DefaultRedactor())->redactBody($body));
+    }
+
+    public static function provideFormBodies(): iterable
+    {
+        yield 'field without a value' => ['user=a&password=%5BREDACTED%5D&remember', 'user=a&password=x&remember'];
+        yield 'field without a value first' => ['remember&password=%5BREDACTED%5D', 'remember&password=x'];
+        yield 'empty pairs' => ['&user=a&&password=%5BREDACTED%5D&', '&user=a&&password=x&'];
+        yield 'final newline' => ["password=%5BREDACTED%5D\r\n", "password=x\r\n"];
+        yield 'unencoded spaces' => ['message=a b&password=%5BREDACTED%5D&user=a', 'message=a b&password=x y&user=a'];
+        yield 'many fields' => [str_repeat('a=b&', 20000).'password=%5BREDACTED%5D', str_repeat('a=b&', 20000).'password=x'];
+    }
+
+    #[DataProvider('provideTextsWithUrls')]
+    public function testRedactBodyLeavesTextsWithUrlsUntouched(string $body)
+    {
+        $this->assertSame($body, (new DefaultRedactor())->redactBody($body));
+    }
+
+    public static function provideTextsWithUrls(): iterable
+    {
+        yield 'HTML' => ["<!DOCTYPE html>\n<script src=\"https://example.com/js?v=3&key=x\"></script>\n<p>Hello</p>"];
+        yield 'HTML without spaces before the first "&"' => ['<title>a&b</title><a href="/?a=1&token=x">c</a> <p>Hello</p>'];
+        yield 'script' => ['(()=>{var u="/?a=1&token=x";f(u)})()'];
+        yield 'plain text' => ['See https://example.com/?a=1&token=x for more'];
+    }
+
+    #[DataProvider('provideEndOfLines')]
+    public function testRedactBodyMasksMultipartFields(string $eol)
+    {
+        $body = <<<'EOF'
+            --boundary
+            Content-Disposition: form-data; name="user[name]"
+
+            bob
+            --boundary
+            Content-Type: text/plain; charset=utf-8
+            Content-Disposition: form-data; name="user[password]"
+
+            x
+
+            y
+            --boundary
+            content-disposition: form-data; filename="token"; name=file
+            Content-Type: application/json
+
+            {"id": 1, "access_token": "x"}
+            --boundary--
+
+            EOF;
+        $expected = str_replace(["x\n\ny", '"x"'], ['[REDACTED]', '"[REDACTED]"'], $body);
+
+        $this->assertSame(str_replace("\n", $eol, $expected), (new DefaultRedactor())->redactBody(str_replace("\n", $eol, $body)));
+    }
+
+    public static function provideEndOfLines(): iterable
+    {
+        yield ["\r\n"];
+        yield ["\n"];
+    }
+
+    #[DataProvider('provideBodiesWithSeveralJsonDocuments')]
+    public function testRedactBodyMasksEachJsonDocument(string $expected, string $body)
+    {
+        $this->assertSame($expected, (new DefaultRedactor())->redactBody($body));
+    }
+
+    public static function provideBodiesWithSeveralJsonDocuments(): iterable
+    {
+        yield 'JSON lines' => [
+            "{\"id\": 1}\n{\"password\": \"[REDACTED]\"}\r\n\n[{\"token\": \"[REDACTED]\"}]\nnot json\n",
+            "{\"id\": 1}\n{\"password\": \"x\"}\r\n\n[{\"token\": \"x\"}]\nnot json\n",
+        ];
+        yield 'server-sent events' => [
+            "event: login\ndata: {\"access_token\": \"[REDACTED]\"}\n\ndata:{\"token\":\"[REDACTED]\"}\n\ndata: [DONE]\n\n",
+            "event: login\ndata: {\"access_token\": \"x\"}\n\ndata:{\"token\":\"x\"}\n\ndata: [DONE]\n\n",
+        ];
+        yield 'server-sent event with data on several lines' => [
+            "data: {\ndata:   \"token\": \"[REDACTED]\",\ndata:   \"id\": 1\ndata: }\n\n",
+            "data: {\ndata:   \"token\": {\ndata:     \"value\": \"x\"\ndata:   },\ndata:   \"id\": 1\ndata: }\n\n",
+        ];
+        yield 'server-sent events without an empty line in between' => [
+            "data: {\"token\": \"[REDACTED]\"}\ndata: {\"token\": \"[REDACTED]\"}\n",
+            "data: {\"token\": \"x\"}\ndata: {\"token\": \"x\"}\n",
+        ];
     }
 }

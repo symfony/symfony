@@ -269,6 +269,17 @@ class RequestHeaderValueResolverTest extends TestCase
 
         $resolver = new RequestHeaderValueResolver();
 
-        $this->assertSame([], $resolver->resolve(Request::create('/'), $metadata));
+        $this->assertSame([null], $resolver->resolve(Request::create('/'), $metadata));
+    }
+
+    public function testMissingHeaderForAStagedArgumentTypeWithDefaultValue()
+    {
+        $metadata = new ArgumentMetadata('since', \DateTimeImmutable::class, false, true, $default = new \DateTimeImmutable('2026-01-15'), false, [
+            new MapRequestHeader('x-since'),
+        ]);
+
+        $resolver = new RequestHeaderValueResolver();
+
+        $this->assertSame([$default], $resolver->resolve(Request::create('/'), $metadata));
     }
 }

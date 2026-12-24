@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpKernel\Tests\Controller\ArgumentResolver;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\MapDateTime;
@@ -255,6 +256,9 @@ class DateTimeValueResolverTest extends TestCase
         yield [\DateTimeInterface::class, 'first day of next month', '2022-03-01 22:20:02.123456'];
         yield [\DateTimeInterface::class, '2016-09-08', '2016-09-08 00:00:00.000000'];
         yield [\DateTimeInterface::class, '2016-09-08 +1 hour', '2016-09-08 01:00:00.000000'];
+        yield [\DateTimeInterface::class, '2016-09-08 24:00', '2016-09-09 00:00:00.000000'];
+        yield [\DateTimeInterface::class, '2016-060', '2016-02-29 00:00:00.000000'];
+        yield [\DateTimeInterface::class, 'last day of february', '2022-02-28 00:00:00.000000'];
     }
 
     #[DataProvider('provideRelativeDates')]
@@ -329,6 +333,14 @@ class DateTimeValueResolverTest extends TestCase
                 new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null),
                 self::requestWithAttributes(['dummy' => 'Invalid DateTime Format']),
             ],
+            'nonexistent date' => [
+                new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null),
+                self::requestWithAttributes(['dummy' => '2021-02-29']),
+            ],
+            'nonexistent date with DatePoint' => [
+                new ArgumentMetadata('dummy', DatePoint::class, false, false, null),
+                self::requestWithAttributes(['dummy' => '2021-02-29']),
+            ],
             'invalid format' => [
                 new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null, false, [new MapDateTime(format: 'd.m.Y')]),
                 self::requestWithAttributes(['dummy' => '2012-07-21']),
@@ -336,6 +348,14 @@ class DateTimeValueResolverTest extends TestCase
             'invalid ymd format' => [
                 new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null, false, [new MapDateTime(format: 'Y-m-d')]),
                 self::requestWithAttributes(['dummy' => '2012-21-07']),
+            ],
+            'invalid format with DatePoint' => [
+                new ArgumentMetadata('dummy', DatePoint::class, false, false, null, false, [new MapDateTime(format: 'd.m.Y')]),
+                self::requestWithAttributes(['dummy' => '2012-07-21']),
+            ],
+            'invalid format with a class that throws' => [
+                new ArgumentMetadata('dummy', ThrowingDateTimeImmutable::class, false, false, null, false, [new MapDateTime(format: 'd.m.Y')]),
+                self::requestWithAttributes(['dummy' => '2012-07-21']),
             ],
             'null byte with format' => [
                 new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null, false, [new MapDateTime(format: 'Y-m-d')]),
@@ -369,4 +389,12 @@ class DateTimeValueResolverTest extends TestCase
 
 class FooDateTime extends \DateTimeImmutable
 {
+}
+
+class ThrowingDateTimeImmutable extends \DateTimeImmutable
+{
+    public static function createFromFormat(string $format, string $datetime, ?\DateTimeZone $timezone = null): static
+    {
+        return parent::createFromFormat($format, $datetime, $timezone) ?: throw new \InvalidArgumentException('Invalid date.');
+    }
 }

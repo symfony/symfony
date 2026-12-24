@@ -125,7 +125,7 @@ class DateIntervalType extends AbstractType
                     if ('integer' === $options['widget']) {
                         $childForm->addModelTransformer(
                             new ReversedTransformer(
-                                new IntegerToLocalizedStringTransformer()
+                                new IntegerToLocalizedStringTransformer(false, \NumberFormatter::ROUND_DOWN, 'en')
                             )
                         );
                     }

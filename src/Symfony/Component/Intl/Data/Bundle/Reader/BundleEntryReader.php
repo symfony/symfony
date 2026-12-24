@@ -164,7 +164,7 @@ class BundleEntryReader implements BundleEntryReaderInterface
             // Then determine fallback locale
             if (isset($this->localeParents[$currentLocale])) {
                 $currentLocale = $this->localeParents[$currentLocale];
-            } elseif (str_contains($currentLocale, '_')) {
+            } elseif (false !== strpbrk($currentLocale, '_-')) {
                 $currentLocale = $this->fallbackLocales[$currentLocale] ??= Locale::getFallback($currentLocale);
             } elseif ($defaultFallback) {
                 $currentLocale = Locale::getFallback($currentLocale);

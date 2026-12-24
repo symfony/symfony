@@ -648,11 +648,11 @@
             </trans-unit>
             <trans-unit id="166">
                 <source>This value is not valid YAML.</source>
-                <target state="needs-review-translation">ערך זה אינו YAML תקין.</target>
+                <target>ערך זה אינו YAML תקין.</target>
             </trans-unit>
             <trans-unit id="167">
                 <source>The video stream is a thumbnail, not a video.</source>
-                <target state="needs-review-translation">זרם הווידאו הוא תמונה ממוזערת, לא וידאו.</target>
+                <target>זרם הווידאו הוא תמונה ממוזערת, ולא וידאו.</target>
             </trans-unit>
         </body>
     </file>

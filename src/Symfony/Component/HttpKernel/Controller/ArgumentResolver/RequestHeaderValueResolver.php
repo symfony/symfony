@@ -38,7 +38,8 @@ final class RequestHeaderValueResolver implements ValueResolverInterface, Source
 
             if (!$request->headers->has($name)) {
                 if ($argument->isNullable() || $argument->hasDefaultValue()) {
-                    return [];
+                    // don't let the next resolvers look for a value elsewhere, as EntityValueResolver does with the "id" attribute
+                    return [$argument->hasDefaultValue() ? $argument->getDefaultValue() : null];
                 }
 
                 throw HttpException::fromStatusCode($attribute->validationFailedStatusCode, \sprintf('Missing header "%s".', $name));

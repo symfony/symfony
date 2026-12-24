@@ -115,7 +115,7 @@ final class StringTypeResolver implements TypeResolverInterface
 
     private function getTypeFromNode(TypeNode $node, ?TypeContext $typeContext): Type
     {
-        $typeIsCollectionObject = static fn (Type $type): bool => $type->isIdentifiedBy(\Traversable::class) || $type->isIdentifiedBy(\ArrayAccess::class);
+        $typeIsCollectionObject = static fn (Type $type): bool => $type instanceof ObjectType && ($type->isIdentifiedBy(\Traversable::class) || $type->isIdentifiedBy(\ArrayAccess::class));
 
         if ($node instanceof CallableTypeNode) {
             return Type::callable();

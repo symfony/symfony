@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mailer\Transport;
 
+use Symfony\Component\Mailer\DelayedEnvelope;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\LogicException;
 use Symfony\Component\Mailer\Exception\RuntimeException;
@@ -42,7 +43,7 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
             throw new RuntimeException(\sprintf('Unable to send message with the "%s" transport: ', static::class).$e->getMessage(), 0, $e);
         }
 
-        $envelope = $message->getEnvelope();
+        $envelope = $this->preferFromOverReturnPath($email, $message->getEnvelope());
 
         return $this->doSendApi($message, $this->readBodies($this->removeCopiesNotInEnvelope($email, $envelope)), $envelope);
     }
@@ -58,6 +59,20 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
         $ccAndBccAddresses = array_diff(array_map($getAddress, $ccAndBcc), array_map($getAddress, $email->getTo()));
 
         return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
+    }
+
+    private function preferFromOverReturnPath(Email $email, Envelope $envelope): Envelope
+    {
+        $from = $email->getFrom()[0] ?? null;
+
+        if (!$envelope instanceof DelayedEnvelope || !$from || $from->hasUnicodeLocalpart() || $email->getSender() || $envelope->getSender() !== $email->getReturnPath()) {
+            return $envelope;
+        }
+
+        $envelope = clone $envelope;
+        $envelope->setSender($from);
+
+        return $envelope;
     }
 
     /**

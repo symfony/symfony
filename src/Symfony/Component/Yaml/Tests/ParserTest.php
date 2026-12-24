@@ -1622,6 +1622,20 @@ class ParserTest extends TestCase
         $this->assertSame(['foo' => ['bar' => 'foobar']], $this->parser->parse($yaml));
     }
 
+    #[DataProvider('provideCommentsWithAColon')]
+    public function testColonInACommentIsNotAMappingIndicator(string $yaml, string|array $expected)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideCommentsWithAColon(): iterable
+    {
+        yield 'block scalar in a sequence' => ["- | # note: bar\n  foo\n- >- # note: baz\n  foo", ["foo\n", 'foo']];
+        yield 'last line of a multi-line scalar' => ["foo: bar\n  baz # note: qux", ['foo' => 'bar baz']];
+        yield 'last line of a multi-line scalar that starts on its own line' => ["foo:\n  bar\n  baz #note: qux", ['foo' => 'bar baz']];
+        yield 'last line of a multi-line root scalar' => ["foo\nbar\t# note: qux", 'foo bar'];
+    }
+
     #[DataProvider('getCommentLikeStringInScalarBlockData')]
     public function testCommentLikeStringsAreNotStrippedInBlockScalars($yaml, $expectedParserResult)
     {

@@ -12,8 +12,10 @@
 namespace Symfony\Component\Notifier\Bridge\SmsFactor\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\SmsFactor\SmsFactorPushType;
 use Symfony\Component\Notifier\Bridge\SmsFactor\SmsFactorTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -41,5 +43,32 @@ final class SmsFactorTransportTest extends TransportTestCase
     {
         yield [new ChatMessage('Hello World!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendSuccessfully()
+    {
+        $transport = self::createTransport(new MockHttpClient(new JsonMockResponse(['status' => 1, 'message' => 'OK', 'sent' => 1, 'invalid' => 0])));
+
+        $sentMessage = $transport->send(new SmsMessage('+33611223344', 'Hello World!'));
+
+        $this->assertSame('sms-factor://host.test?sender=MY_COMPANY&push_type=alert', $sentMessage->getTransport());
+    }
+
+    public function testSendWithErrorResponseWithoutDetails()
+    {
+        $transport = self::createTransport(new MockHttpClient(new JsonMockResponse(['status' => -8, 'message' => 'Not enough credits'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: Not enough credits');
+        $transport->send(new SmsMessage('+33611223344', 'Hello World!'));
+    }
+
+    public function testSendWithErrorStatusCode()
+    {
+        $transport = self::createTransport(new MockHttpClient(new JsonMockResponse(['status' => 1, 'sent' => 1, 'invalid' => 0], ['http_code' => 500])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: Unknown error');
+        $transport->send(new SmsMessage('+33611223344', 'Hello World!'));
     }
 }

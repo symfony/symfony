@@ -21,6 +21,7 @@ use Symfony\Component\ObjectMapper\Metadata\ReverseClassObjectMapperMetadataFact
 use Symfony\Component\ObjectMapper\ObjectMapper;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ComputedStatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\EnumFormatter;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\EnumSetterStatusTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\EnumSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\EnumTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\EnumWithExplicitMapSource;
@@ -34,6 +35,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\IntPriority;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\MixedGetterStatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\PureColor;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarGetterStatusSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarSetterStatusTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusAndLabelTarget;
@@ -41,6 +43,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusLabelTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StringStatus;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\UnionSetterStatusTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\UntypedEnumGetterStatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\UntypedGetterStatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\UntypedScalarGetterStatusSource;
@@ -494,6 +497,39 @@ final class ObjectMapperWithEnumTest extends TestCase
         foreach ($mappers as $mapper) {
             $this->assertSame(StringStatus::Active, $mapper->map(new UntypedEnumGetterStatusSource(), ImplicitEnum::class)->status);
         }
+    }
+
+    public function testKeepsTheBackedEnumThatTheSetterOfAScalarPropertyExpects()
+    {
+        $mapper = new ObjectMapper(propertyAccessor: PropertyAccess::createPropertyAccessor());
+
+        $this->assertSame(StringStatus::Active, $mapper->map(new ComputedStatusSource(), EnumSetterStatusTarget::class)->getStatus());
+    }
+
+    public function testKeepsTheScalarThatTheSetterOfABackedEnumPropertyExpects()
+    {
+        $mapper = new ObjectMapper(propertyAccessor: PropertyAccess::createPropertyAccessor());
+
+        $this->assertSame(StringStatus::Active, $mapper->map(new ScalarGetterStatusSource(), ScalarSetterStatusTarget::class)->getStatus());
+    }
+
+    public function testConvertsToTheTypeThatTheSetterExpects()
+    {
+        $mapper = new ObjectMapper(propertyAccessor: PropertyAccess::createPropertyAccessor());
+
+        $this->assertSame(StringStatus::Active, $mapper->map(new ScalarGetterStatusSource(), EnumSetterStatusTarget::class)->getStatus());
+        $this->assertSame(StringStatus::Active, $mapper->map(new ComputedStatusSource(), ScalarSetterStatusTarget::class)->getStatus());
+    }
+
+    public function testDoesNotConvertTheValueOfASetterThatAcceptsSeveralTypes()
+    {
+        $source = new class {
+            public string $status = 'unknown';
+        };
+
+        $target = (new ObjectMapper(propertyAccessor: PropertyAccess::createPropertyAccessor()))->map($source, UnionSetterStatusTarget::class);
+
+        $this->assertSame(StringStatus::Inactive, $target->getStatus());
     }
 
     private function createMapper(): ObjectMapper

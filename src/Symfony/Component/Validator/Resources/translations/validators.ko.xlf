@@ -652,7 +652,7 @@
             </trans-unit>
             <trans-unit id="167">
                 <source>The video stream is a thumbnail, not a video.</source>
-                <target state="needs-review-translation">동영상 스트림이 동영상이 아니라 썸네일입니다.</target>
+                <target>이 파일에는 동영상이 없고 썸네일 이미지만 있습니다.</target>
             </trans-unit>
         </body>
     </file>

@@ -312,7 +312,10 @@ trait PdoTrait
             } else {
                 $this->executeInSavepoint(static fn () => $conn->exec($sql));
             }
-        } catch (\PDOException) {
+        } catch (\PDOException $e) {
+            if (!$this->isTableMissing($e)) {
+                throw $e;
+            }
         }
 
         return true;
@@ -325,7 +328,10 @@ trait PdoTrait
         try {
             $stmt = $this->getConnection()->prepare($sql);
             $this->executeInSavepoint(static fn () => $stmt->execute(array_values($ids)));
-        } catch (\PDOException) {
+        } catch (\PDOException $e) {
+            if (!$this->isTableMissing($e)) {
+                throw $e;
+            }
         }
 
         return true;
@@ -392,7 +398,7 @@ trait PdoTrait
             'pgsql' => '42P01' === $sqlState,
             'sqlite' => str_contains($exception->getMessage(), 'no such table:'),
             'oci' => 942 === $code,
-            'sqlsrv' => 208 === $code,
+            'sqlsrv' => \in_array($code, [208, 4701], true),
             'mysql' => 1146 === $code,
             default => false,
         };
@@ -410,8 +416,8 @@ trait PdoTrait
 
         try {
             $delete = $connection->prepare($deleteSql);
-        } catch (\PDOException) {
-            return true;
+        } catch (\PDOException $e) {
+            return $this->isTableMissing($e);
         }
         $delete->bindValue(':time', time(), \PDO::PARAM_INT);
 
@@ -420,8 +426,8 @@ trait PdoTrait
         }
         try {
             return $this->executeInSavepoint($delete->execute(...));
-        } catch (\PDOException) {
-            return true;
+        } catch (\PDOException $e) {
+            return $this->isTableMissing($e);
         }
     }
 

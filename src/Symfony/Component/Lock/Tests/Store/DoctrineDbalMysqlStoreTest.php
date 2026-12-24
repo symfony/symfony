@@ -13,9 +13,11 @@ namespace Symfony\Component\Lock\Tests\Store;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Platforms\MariaDBPlatform;
+use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -142,6 +144,24 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $this->assertTrue($store2->exists($store2Key));
     }
 
+    public function testWaitAndSaveOnMariaDb()
+    {
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn(new MariaDBPlatform());
+        $conn->method('executeQuery')->willReturnCallback(function (string $sql, array $params): Result {
+            $result = $this->createStub(Result::class);
+            // MariaDB returns NULL when the timeout of GET_LOCK() is negative
+            $result->method('fetchOne')->willReturn(0 > ($params['timeout'] ?? 0) ? null : 1);
+
+            return $result;
+        });
+
+        $store = new DoctrineDbalMysqlStore($conn);
+        $store->waitAndSave($key = new Key(__METHOD__));
+
+        $this->assertTrue($store->exists($key));
+    }
+
     public function testOtherConnConflictException()
     {
         $storeA = $this->getStore();
@@ -205,6 +225,28 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $storeB->delete($key);
         $this->assertFalse($storeB->exists($key));
         $this->assertFalse($storeA->exists($key));
+    }
+
+    public function testLockIsHeldOnThePrimaryServer()
+    {
+        $primary = $this->createMysqlConnection();
+        $conn = DriverManager::getConnection([
+            'wrapperClass' => PrimaryReadReplicaConnection::class,
+            'driver' => 'pdo_mysql',
+            'primary' => $primary->getParams(),
+            'replica' => [$primary->getParams()],
+        ], $primary->getConfiguration());
+        $store = new DoctrineDbalMysqlStore($conn);
+
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $this->assertTrue($conn->isConnectedToPrimary());
+
+        $conn->executeStatement('DO 1');
+        $this->assertTrue($store->exists($key));
+
+        $store->delete($key);
+        $this->assertFalse($store->exists($key));
     }
 
     public function testDsnConstructor()

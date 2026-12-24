@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpKernel\Tests\Controller;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Request;
@@ -400,6 +401,42 @@ class ArgumentResolverTest extends TestCase
 
         $this->assertCount(1, $arguments);
         $this->assertSame('2026-01-15', $arguments[0]->format('Y-m-d'));
+    }
+
+    #[DataProvider('provideControllersWithAnOptionalSourceValue')]
+    public function testNextResolversDoNotReplaceAMissingSourceValue(callable $controller)
+    {
+        $entityResolver = new class implements ValueResolverInterface {
+            public function resolve(Request $request, ArgumentMetadata $argument): iterable
+            {
+                return [new Post($request->attributes->get($argument->getName()) ?? $request->attributes->get('id'))];
+            }
+        };
+
+        $resolver = self::getResolver(
+            [$entityResolver, new RequestAttributeValueResolver(), new DefaultValueResolver()],
+            [
+                QueryParameterValueResolver::class => new QueryParameterValueResolver(),
+                RequestHeaderValueResolver::class => new RequestHeaderValueResolver(),
+            ],
+        );
+
+        $request = Request::create('/');
+        $request->attributes->set('id', '5');
+
+        $this->assertSame([null], $resolver->getArguments($request, $controller));
+
+        $request = Request::create('/?related=7');
+        $request->attributes->set('id', '5');
+        $request->headers->set('related', '7');
+
+        $this->assertSame('7', $resolver->getArguments($request, $controller)[0]->title);
+    }
+
+    public static function provideControllersWithAnOptionalSourceValue(): iterable
+    {
+        yield 'query parameter' => [static function (#[MapQueryParameter] ?Post $related = null) {}];
+        yield 'header' => [static function (#[MapRequestHeader] ?Post $related = null) {}];
     }
 
     public function testSourceResolverStillReportsWhenNothingTypesTheValue()

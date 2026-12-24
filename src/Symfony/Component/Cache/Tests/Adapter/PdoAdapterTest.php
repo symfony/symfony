@@ -473,6 +473,68 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
         }
     }
 
+    #[DataProvider('provideOperationsOnLockedDatabase')]
+    public function testLockedDatabaseIsReported(string $lock, \Closure $operation)
+    {
+        $pool = new PdoAdapter(new \PDO('sqlite:'.self::$dbFile, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => 0]), 'ns');
+        $other = new \PDO('sqlite:'.self::$dbFile);
+        $other->exec('BEGIN '.$lock);
+
+        try {
+            $this->assertFalse($operation($pool));
+        } finally {
+            $other->exec('ROLLBACK');
+        }
+    }
+
+    public static function provideOperationsOnLockedDatabase(): iterable
+    {
+        yield 'deleteItem' => ['IMMEDIATE', static fn (PdoAdapter $pool) => $pool->deleteItem('key')];
+        yield 'deleteItems' => ['IMMEDIATE', static fn (PdoAdapter $pool) => $pool->deleteItems(['key1', 'key2'])];
+        yield 'clear' => ['IMMEDIATE', static fn (PdoAdapter $pool) => $pool->clear()];
+        yield 'prune' => ['IMMEDIATE', static fn (PdoAdapter $pool) => $pool->prune()];
+        yield 'prune, locked for reading too' => ['EXCLUSIVE', static fn (PdoAdapter $pool) => $pool->prune()];
+    }
+
+    public function testMissingTableIsNotReported()
+    {
+        $pool = new PdoAdapter('sqlite::memory:');
+
+        $this->assertTrue($pool->deleteItem('key'));
+        $this->assertTrue($pool->clear());
+        $this->assertTrue($pool->prune());
+    }
+
+    #[DataProvider('provideMissingTableErrors')]
+    public function testMissingTableIsNotReportedOnExecution(string $driver, array $errorInfo)
+    {
+        $e = new \PDOException($errorInfo[2]);
+        $e->errorInfo = $errorInfo;
+
+        $stmt = $this->createStub(\PDOStatement::class);
+        $stmt->method('execute')->willThrowException($e);
+
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')->willReturnMap([[\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION], [\PDO::ATTR_DRIVER_NAME, $driver]]);
+        $pdo->method('prepare')->willReturn($stmt);
+        $pdo->method('exec')->willThrowException($e);
+
+        $pool = new PdoAdapter($pdo);
+
+        $this->assertTrue($pool->deleteItem('key'));
+        $this->assertTrue($pool->clear());
+        $this->assertTrue($pool->prune());
+    }
+
+    public static function provideMissingTableErrors(): iterable
+    {
+        yield 'mysql' => ['mysql', ['42S02', 1146, "Table 'db.cache_items' doesn't exist"]];
+        yield 'oci' => ['oci', ['HY000', 942, 'OCIStmtExecute: ORA-00942: table or view does not exist']];
+        yield 'pgsql' => ['pgsql', ['42P01', 7, 'ERROR:  relation "cache_items" does not exist']];
+        yield 'sqlsrv' => ['sqlsrv', ['42S02', 208, "Invalid object name 'cache_items'."]];
+        yield 'sqlsrv, TRUNCATE' => ['sqlsrv', ['42000', 4701, 'Cannot find the object "cache_items" because it does not exist or you do not have permissions.']];
+    }
+
     public function testLifetimeIsNotAddedToTimeOnPostgreSQL()
     {
         $pdo = new class('sqlite::memory:') extends \PDO {

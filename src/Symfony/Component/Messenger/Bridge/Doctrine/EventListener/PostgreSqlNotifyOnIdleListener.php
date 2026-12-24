@@ -19,6 +19,9 @@ use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\PostgreSqlConnection;
+use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
+use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
+use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\Messenger\Event\WorkerStartedEvent;
 
@@ -39,6 +42,7 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
     private bool $connectionLost = false;
     /** @var list<string> */
     private array $queueNames = [];
+    private int $pendingMessages = 0;
 
     public function __construct(
         private ?LoggerInterface $logger = null,
@@ -63,6 +67,7 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
         $this->connectionLost = false;
         $this->deadline = $event->getDeadline();
         $this->queueNames = [];
+        $this->pendingMessages = 0;
 
         $allTransportNames = $event->getWorker()->getMetadata()->getTransportNames();
 
@@ -90,9 +95,22 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
         }
     }
 
+    public function onMessageReceived(WorkerMessageReceivedEvent $event): void
+    {
+        if ($event->shouldHandle()) {
+            ++$this->pendingMessages;
+        }
+    }
+
+    public function onMessageSettled(): void
+    {
+        --$this->pendingMessages;
+    }
+
     public function onWorkerRunning(WorkerRunningEvent $event): void
     {
-        if (!$event->isWorkerIdle() || !$this->activeConnection) {
+        // Messages that wait in a batch or that are handled in parallel need the worker to keep looping, to flush the batch or to acknowledge them
+        if (!$event->isWorkerIdle() || !$this->activeConnection || $this->pendingMessages) {
             return;
         }
 
@@ -156,6 +174,10 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
     {
         return [
             WorkerStartedEvent::class => 'onWorkerStarted',
+            // after the listeners that can skip the message
+            WorkerMessageReceivedEvent::class => ['onMessageReceived', -1024],
+            WorkerMessageHandledEvent::class => 'onMessageSettled',
+            WorkerMessageFailedEvent::class => 'onMessageSettled',
             WorkerRunningEvent::class => 'onWorkerRunning',
         ];
     }

@@ -82,7 +82,7 @@ class NativeHttpClientTest extends HttpClientTestCase
                 return;
             }
 
-            $next = $client->request('GET', 'http://127.0.0.1:'.self::port(8067).'/', ['timeout' => 2]);
+            $next = $client->request('GET', 'http://127.0.0.1:'.self::port(8067).'/', ['timeout' => 30]);
             $this->assertSame('Success', $next->getContent());
 
             $stream = $response->toStream(false);
@@ -199,6 +199,16 @@ class NativeHttpClientTest extends HttpClientTestCase
 
         $this->assertSame($statusCode, $response->getStatusCode());
         $this->assertSame($content, $response->getContent(false));
+    }
+
+    #[TestWith(["Transfer-Encoding: Chunked\r\n"])]
+    #[TestWith(["Transfer-Encoding: chunked\r\nContent-Length: 3\r\n"])]
+    public function testChunkedBody(string $headers)
+    {
+        $server = $this->startRespondAndCloseServer("HTTP/1.1 200 OK\r\n$headers\r\n3\r\nfoo\r\n3\r\nbar\r\n0\r\n\r\n");
+        $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'http://'.$server->getOutput().'/');
+
+        $this->assertSame('foobar', $response->getContent());
     }
 
     #[TestWith(['HEAD', "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n", 200])]

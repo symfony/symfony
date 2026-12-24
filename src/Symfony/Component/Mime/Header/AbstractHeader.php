@@ -123,7 +123,9 @@ abstract class AbstractHeader implements HeaderInterface
                 }
                 $phraseStr = $this->encodeWords($header, $string, $usedLength);
             }
-        } elseif (str_contains($phraseStr, '(')) {
+        } elseif (str_contains($phraseStr, '(') || (str_contains($phraseStr, '"') && !preg_match('/^"[^"]*+"$/D', $phraseStr))) {
+            // comments and the quotes around a quoted-string are not displayed, so the name is escaped;
+            // without parentheses, a name that is one quoted-string is kept, as it can have been quoted on purpose
             foreach (['\\', '"'] as $char) {
                 $phraseStr = str_replace($char, '\\'.$char, $phraseStr);
             }

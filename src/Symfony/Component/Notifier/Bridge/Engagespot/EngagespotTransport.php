@@ -97,7 +97,7 @@ final class EngagespotTransport extends AbstractTransport
         }
 
         $jsonContents = $response->toArray(false);
-        if ('ok' !== $jsonContents['status'] ?? null) {
+        if ('ok' !== ($jsonContents['status'] ?? null)) {
             $errorMessage = $jsonContents['message'] ?? $response->getContent(false);
 
             throw new TransportException('Unable to post the Engagespot message: '.$errorMessage, $response);

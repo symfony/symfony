@@ -32,7 +32,7 @@ final class EngagespotOptions implements MessageOptionsInterface
 
     public function getRecipientId(): ?string
     {
-        return $this->options['to'];
+        return $this->options['to'] ?? null;
     }
 
     /**

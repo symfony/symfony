@@ -274,6 +274,18 @@ class TranslatorTest extends TestCase
         }
     }
 
+    public function testOptionsInDisabledOptgroups()
+    {
+        $translator = new Translator();
+        $translator->registerExtension(new HtmlExtension($translator));
+        $document = new \DOMDocument();
+        $document->loadHTML('<select><optgroup disabled><option id="a">A</option></optgroup><optgroup><option id="b">B</option></optgroup></select>');
+        $xpath = new \DOMXPath($document);
+
+        $this->assertSame('a', $xpath->evaluate('string('.$translator->cssToXPath('option:disabled').'/@id)'));
+        $this->assertSame('b', $xpath->evaluate('string('.$translator->cssToXPath('option:enabled').'/@id)'));
+    }
+
     public function testDisabledAndEnabledMatchInputsWithoutType()
     {
         $translator = new Translator();
@@ -306,6 +318,22 @@ class TranslatorTest extends TestCase
 
         $this->assertSame(['disabled', 'fieldset', 'fieldset-input'], $disabled);
         $this->assertSame(['enabled'], $enabled);
+    }
+
+    public function testCheckedMatchesInputTypesCaseInsensitively()
+    {
+        $translator = new Translator();
+        $translator->registerExtension(new HtmlExtension($translator));
+        $document = new \DOMDocument();
+        $document->loadHTML('<input id="a" type="CHECKBOX" checked><input id="b" type="Radio" checked><input id="c" type="TEXT" checked><input id="d" type="RADIO">');
+        $xpath = new \DOMXPath($document);
+
+        $checked = [];
+        foreach ($xpath->query($translator->cssToXPath('input:checked')) as $node) {
+            $checked[] = $node->getAttribute('id');
+        }
+
+        $this->assertSame(['a', 'b'], $checked);
     }
 
     public function testCheckedMatchesSelectedOptions()

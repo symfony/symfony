@@ -36,6 +36,7 @@ use Symfony\Component\Lock\SharedLockStoreInterface;
 class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
 {
     private readonly string $lockPath;
+    private readonly string $stateKey;
 
     /**
      * @param string|null $lockPath        The directory to store the lock, defaults to the system's temporary directory
@@ -54,6 +55,8 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
         }
 
         $this->lockPath = $lockPath;
+        // A CombinedStore can lock the same key in several directories
+        $this->stateKey = __CLASS__.':'.$lockPath;
     }
 
     public function save(Key $key): void
@@ -80,14 +83,14 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
     {
         $handle = null;
         // The lock is maybe already acquired.
-        if ($key->hasState(__CLASS__)) {
-            [$stateRead, $handle] = $key->getState(__CLASS__);
+        if ($key->hasState($this->stateKey)) {
+            [$stateRead, $handle] = $key->getState($this->stateKey);
             // Check for promotion or demotion
             if ($stateRead === $read) {
                 return;
             }
 
-            $key->removeState(__CLASS__);
+            $key->removeState($this->stateKey);
         }
 
         $fileName = \sprintf('%s/sf.%s.%s.lock',
@@ -137,7 +140,7 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
             }
         }
 
-        $key->setState(__CLASS__, [$read, $handle, $fileName]);
+        $key->setState($this->stateKey, [$read, $handle, $fileName]);
         $key->markUnserializable();
     }
 
@@ -149,11 +152,11 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
     public function delete(Key $key): void
     {
         // The lock is maybe not acquired.
-        if (!$key->hasState(__CLASS__)) {
+        if (!$key->hasState($this->stateKey)) {
             return;
         }
 
-        [$read, $handle, $fileName] = $key->getState(__CLASS__);
+        [$read, $handle, $fileName] = $key->getState($this->stateKey);
 
         // Removing the file while the lock is still held lets a process waiting for the lock detect the removal once it acquires it.
         // A shared lock keeps its file: other processes may hold it too, and would keep holding the removed file while a new one gets created.
@@ -164,12 +167,12 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
         flock($handle, \LOCK_UN | \LOCK_NB);
         fclose($handle);
 
-        $key->removeState(__CLASS__);
+        $key->removeState($this->stateKey);
     }
 
     public function exists(Key $key): bool
     {
-        return $key->hasState(__CLASS__);
+        return $key->hasState($this->stateKey);
     }
 
     /**

@@ -69,6 +69,10 @@ final class DateTimeValueObjectTransformer implements ValueObjectTransformerInte
             }
 
             if ($dateTime = \DateTimeImmutable::createFromFormat($dateTimeFormat, $scalar, $timezone)) {
+                if (\in_array('The parsed date was invalid', \DateTimeImmutable::getLastErrors()['warnings'] ?? [], true)) {
+                    throw new InvalidArgumentException(\sprintf('Parsing datetime string "%s" using format "%s" failed: the date does not exist.', $scalar, $dateTimeFormat));
+                }
+
                 return $dateTime;
             }
 
@@ -78,12 +82,22 @@ final class DateTimeValueObjectTransformer implements ValueObjectTransformerInte
         }
 
         try {
-            return new \DateTimeImmutable($scalar, $timezone);
+            $dateTime = new \DateTimeImmutable($scalar, $timezone);
         } catch (\Throwable) {
             $dateTimeErrors = \DateTimeImmutable::getLastErrors();
 
             throw new InvalidArgumentException(\sprintf('Parsing datetime string "%s" resulted in %d errors: ', $scalar, $dateTimeErrors['error_count'])."\n".implode("\n", $this->formatDateTimeErrors($dateTimeErrors['errors'])));
         }
+
+        if (\in_array('The parsed date was invalid', \DateTimeImmutable::getLastErrors()['warnings'] ?? [], true)) {
+            $parsed = date_parse($scalar);
+
+            if (false !== $parsed['year'] && $parsed['day'] <= 31) {
+                throw new InvalidArgumentException(\sprintf('Parsing datetime string "%s" failed: the date does not exist.', $scalar));
+            }
+        }
+
+        return $dateTime;
     }
 
     /**

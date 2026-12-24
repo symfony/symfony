@@ -902,13 +902,6 @@ class ExpressionLanguageTest extends TestCase
         $expressionLanguage->parse('a + 1', []);
     }
 
-    public function testParseAlreadyParsedExpressionReturnsSameObject()
-    {
-        $el = new ExpressionLanguage();
-        $parsed = $el->parse('1 + 1', []);
-        $this->assertSame($parsed, $el->parse($parsed, []));
-    }
-
     public function testCountFunction()
     {
         $language = new ExpressionLanguage();

@@ -124,7 +124,6 @@ class CardSchemeValidatorTest extends ConstraintValidatorTestCase
             ['MAESTRO', '6759744069209'],
             ['MAESTRO', '5020507657408074712'],
             ['MAESTRO', '5612559223580173965'],
-            ['MAESTRO', '6759744069209'],
             ['MAESTRO', '6594371785970435599'],
             ['MASTERCARD', '5555555555554444'],
             ['MASTERCARD', '5105105105105100'],

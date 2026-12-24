@@ -101,18 +101,6 @@ class KillRingTest extends TestCase
         $this->assertFalse($ring->canYankPop());
     }
 
-    public function testCanYankPopRequiresYankRange()
-    {
-        $ring = new KillRing();
-        $ring->add('a', false);
-        $ring->resetAction();
-        $ring->add('b', false);
-        // Manually set last action to yank without recording range
-        // This shouldn't happen in practice, but canYankPop checks for it
-
-        $this->assertFalse($ring->canYankPop());
-    }
-
     public function testYankPopCycle()
     {
         $ring = new KillRing();

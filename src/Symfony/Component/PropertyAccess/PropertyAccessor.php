@@ -378,6 +378,28 @@ class PropertyAccessor implements PropertyAccessorInterface
     }
 
     /**
+     * Returns whether an array held by a property can be modified through a reference from outside the class.
+     */
+    private static function isReferenceable(object $object, string $name): bool
+    {
+        if (!property_exists($object, $name)) {
+            return true;
+        }
+
+        $r = new \ReflectionProperty($object, $name);
+
+        if (\PHP_VERSION_ID < 80400) {
+            return !$r->isReadOnly();
+        }
+
+        if ($r->hasHooks()) {
+            return $r->getHook(\PropertyHookType::Get)?->returnsReference() ?? false;
+        }
+
+        return !$r->isReadOnly() && !$r->isPrivateSet() && !$r->isProtectedSet();
+    }
+
+    /**
      * Reads the value of a property from an object.
      *
      * @throws NoSuchPropertyException If $ignoreInvalidProperty is false and the property does not exist or is not public
@@ -440,7 +462,7 @@ class PropertyAccessor implements PropertyAccessorInterface
 
                     $result[self::VALUE] = $object->$name;
 
-                    if (isset($zval[self::REF]) && $access->canBeReference()) {
+                    if (isset($zval[self::REF]) && $access->canBeReference() && (\is_object($result[self::VALUE]) || self::isReferenceable($object, $name))) {
                         $result[self::REF] = &$object->$name;
                     }
                 }

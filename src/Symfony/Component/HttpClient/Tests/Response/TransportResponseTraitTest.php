@@ -53,6 +53,15 @@ class TransportResponseTraitTest extends TestCase
     }
 
     #[DataProvider('provideClients')]
+    public function testAllTheMembersOfAGzipBodyAreDecoded(string $clientClass)
+    {
+        $client = $this->createClient($clientClass);
+
+        $this->assertSame('first second ', $client->request('GET', $this->url('/members'))->getContent());
+        $this->assertSame('first second ', $client->request('GET', $this->url('/split-members'))->getContent());
+    }
+
+    #[DataProvider('provideClients')]
     public function testHighlyCompressedErrorBodyStaysReadableWhenTheResponseIsDiscarded(string $clientClass)
     {
         $client = $this->createClient($clientClass);

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Tui\Widget;
 
 use Symfony\Component\Tui\Event\AbstractEvent;
+use Symfony\Component\Tui\Exception\InvalidArgumentException;
 use Symfony\Component\Tui\Exception\RenderException;
 use Symfony\Component\Tui\Render\LineBufferInterface;
 use Symfony\Component\Tui\Render\RenderContext;
@@ -39,6 +40,9 @@ abstract class AbstractWidget
 
     /** @var string[] */
     private array $styleClasses = [];
+
+    /** @var array<string, true> */
+    private array $states = [];
 
     /** @var array<class-string<AbstractEvent>, list<callable>> */
     private array $listeners = [];
@@ -171,6 +175,54 @@ abstract class AbstractWidget
     }
 
     /**
+     * Set or remove a custom state, matched by state selectors.
+     *
+     * A widget with the "error" state matches ":error", ".field:error" and
+     * InputWidget::class.":error". When several states match, the rules of
+     * the last one set win.
+     *
+     * @param string $state A letter followed by letters, digits, "-" or "_"; "root" and "focus" are managed by the component and cannot be set
+     *
+     * @return $this
+     *
+     * @throws InvalidArgumentException When the state is not valid or managed by the component
+     */
+    final public function setState(string $state, bool $active = true): static
+    {
+        if (\in_array($state, ['root', 'focus'], true)) {
+            throw new InvalidArgumentException(\sprintf('The "%s" state is managed by the component and cannot be set.', $state));
+        }
+
+        if (!preg_match('/^[a-z][a-z0-9_-]*$/iD', $state)) {
+            throw new InvalidArgumentException(\sprintf('The state "%s" is not valid: it must be a letter followed by letters, digits, "-" or "_".', $state));
+        }
+
+        if ($active === isset($this->states[$state])) {
+            return $this;
+        }
+
+        if ($active) {
+            $this->states[$state] = true;
+        } else {
+            unset($this->states[$state]);
+        }
+
+        $this->invalidate();
+
+        return $this;
+    }
+
+    /**
+     * Check if the widget has a state, custom or built-in ("root", "focus").
+     */
+    final public function hasState(string $state): bool
+    {
+        return \in_array($state, $this->getStateFlags(), true);
+    }
+
+    /**
+     * Get the active states, the built-in ones first.
+     *
      * @return string[]
      */
     final public function getStateFlags(): array
@@ -185,7 +237,7 @@ abstract class AbstractWidget
             $flags[] = 'focus';
         }
 
-        return $flags;
+        return [...$flags, ...array_keys($this->states)];
     }
 
     final public function invalidate(): void

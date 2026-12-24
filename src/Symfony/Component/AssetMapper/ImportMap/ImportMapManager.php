@@ -139,6 +139,7 @@ class ImportMapManager
                     null,
                     $entry->isEntrypoint,
                     $entry->useEsm,
+                    $entry->extraFiles,
                 );
 
                 // remove it: then it will be re-added
@@ -209,13 +210,23 @@ class ImportMapManager
 
         $resolvedPackages = $this->resolver->resolvePackages($packagesToRequire);
         foreach ($resolvedPackages as $resolvedPackage) {
+            $requireOptions = $resolvedPackage->requireOptions;
+            $extraFiles = $requireOptions->extraFiles;
+            if (!$extraFiles && $importMapEntries->has($requireOptions->importName)) {
+                $currentEntry = $importMapEntries->get($requireOptions->importName);
+                if ($currentEntry->packageModuleSpecifier === $requireOptions->packageModuleSpecifier) {
+                    $extraFiles = $currentEntry->extraFiles;
+                }
+            }
+
             $newEntry = $this->importMapConfigReader->createRemoteEntry(
-                $resolvedPackage->requireOptions->importName,
+                $requireOptions->importName,
                 $resolvedPackage->type,
                 $resolvedPackage->version,
-                $resolvedPackage->requireOptions->packageModuleSpecifier,
-                $resolvedPackage->requireOptions->entrypoint,
-                $resolvedPackage->requireOptions->useEsm,
+                $requireOptions->packageModuleSpecifier,
+                $requireOptions->entrypoint,
+                $requireOptions->useEsm,
+                $extraFiles,
             );
             $importMapEntries->add($newEntry);
             $addedEntries[] = $newEntry;

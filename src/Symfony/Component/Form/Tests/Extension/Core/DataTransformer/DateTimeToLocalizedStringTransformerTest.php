@@ -479,12 +479,11 @@ class DateTimeToLocalizedStringTransformerTest extends BaseDateTimeTransformerTe
 
     public function testDefaultCalendarIsGregorian()
     {
-        $now = new \DateTimeImmutable();
+        \Locale::setDefault('th_TH');
+        $default = new DateTimeToLocalizedStringTransformer();
+        $gregorian = new DateTimeToLocalizedStringTransformer(null, null, null, null, \IntlDateFormatter::GREGORIAN);
 
-        $this->assertSame(
-            (new DateTimeToLocalizedStringTransformer(null, null, null, null, \IntlDateFormatter::GREGORIAN, "y-MM-dd y'w'w"))->transform($now),
-            (new DateTimeToLocalizedStringTransformer(null, null, null, null, \IntlDateFormatter::GREGORIAN, "y-MM-dd y'w'w"))->transform($now),
-        );
+        $this->assertSame($gregorian->transform($this->dateTime), $default->transform($this->dateTime));
     }
 
     public function testInvalidCalendar()

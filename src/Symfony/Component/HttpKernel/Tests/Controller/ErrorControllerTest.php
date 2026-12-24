@@ -61,6 +61,14 @@ class ErrorControllerTest extends TestCase
         ];
     }
 
+    public function testResponseIncludesExceptionHeaders()
+    {
+        $controller = new ErrorController($this->createStub(HttpKernelInterface::class), null, new HtmlErrorRenderer());
+        $response = $controller(new HttpException(405, '', null, ['Allow' => 'GET, POST']));
+
+        $this->assertSame('GET, POST', $response->headers->get('Allow'));
+    }
+
     public function testPreviewController()
     {
         $_controller = 'error_controller';

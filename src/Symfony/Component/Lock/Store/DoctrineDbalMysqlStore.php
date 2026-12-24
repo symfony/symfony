@@ -13,9 +13,11 @@ namespace Symfony\Component\Lock\Store;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Lock\BlockingStoreInterface;
@@ -120,7 +122,7 @@ class DoctrineDbalMysqlStore implements BlockingStoreInterface
     public function exists(Key $key): bool
     {
         $sql = 'SELECT IS_USED_LOCK(:key) = CONNECTION_ID()';
-        $result = $this->conn->executeQuery($sql, [
+        $result = $this->executeQuery($sql, [
             'key' => $this->getHashedKey($key),
         ])->fetchOne();
 
@@ -151,7 +153,7 @@ class DoctrineDbalMysqlStore implements BlockingStoreInterface
         try {
             $hashedKey = $this->getHashedKey($key);
             $sql = 'SELECT IF(IS_USED_LOCK(:key) = CONNECTION_ID(), -1, GET_LOCK(:key, :timeout))';
-            $maybeResult = $this->conn->executeQuery(
+            $maybeResult = $this->executeQuery(
                 $sql,
                 ['key' => $hashedKey, 'timeout' => $timeout],
                 ['timeout' => ParameterType::INTEGER],
@@ -197,7 +199,7 @@ class DoctrineDbalMysqlStore implements BlockingStoreInterface
     private function unlock(Key $key): void
     {
         $sql = 'DO RELEASE_LOCK(:key)';
-        $this->conn->executeQuery($sql, [
+        $this->executeQuery($sql, [
             'key' => $this->getHashedKey($key),
         ]);
     }
@@ -234,5 +236,15 @@ class DoctrineDbalMysqlStore implements BlockingStoreInterface
     {
         // the in-memory store tracks the locks acquired on the connection, and it equals a new instance when it holds none
         return $this->getInternalStore() != new InMemoryStore();
+    }
+
+    private function executeQuery(string $sql, array $params, array $types = []): Result
+    {
+        // an advisory lock is only known to the server that holds it: with replicas, each process could get the lock on another one
+        if ($this->conn instanceof PrimaryReadReplicaConnection) {
+            $this->conn->ensureConnectedToPrimary();
+        }
+
+        return $this->conn->executeQuery($sql, $params, $types);
     }
 }

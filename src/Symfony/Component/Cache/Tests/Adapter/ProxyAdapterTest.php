@@ -43,6 +43,25 @@ class ProxyAdapterTest extends AdapterTestCase
         return new ProxyAdapter(new ArrayAdapter(), '', $defaultLifetime);
     }
 
+    #[TestWith([60, null, 60])]
+    #[TestWith([60, 10, 10])]
+    #[TestWith([0, null, 30])]
+    public function testGetAppliesDefaultLifetime(int $defaultLifetime, ?int $lifetime, int $expected)
+    {
+        $cache = new ProxyAdapter(new ArrayAdapter(30), '', $defaultLifetime);
+        $cache->get('foo', static function (CacheItem $item) use ($lifetime) {
+            $item->expiresAfter($lifetime);
+
+            return 'bar';
+        });
+
+        sleep($expected - 1);
+        $this->assertTrue($cache->hasItem('foo'));
+
+        sleep(2);
+        $this->assertFalse($cache->hasItem('foo'));
+    }
+
     public function testProxyfiedItem()
     {
         $item = new CacheItem();

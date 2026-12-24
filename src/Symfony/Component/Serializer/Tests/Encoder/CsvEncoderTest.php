@@ -534,6 +534,16 @@ class CsvEncoderTest extends TestCase
         );
     }
 
+    public function testEncodeRowsWithRepeatedKeys()
+    {
+        $rows = (static function (): \Generator {
+            yield from [['id' => 1], ['id' => 2]];
+            yield from [['id' => 3], ['id' => 4]];
+        })();
+
+        $this->assertSame("id\n1\n2\n3\n4\n", $this->encoder->encode($rows, 'csv'));
+    }
+
     public function testEncodeArrayObject()
     {
         $value = new \ArrayObject(['foo' => 'hello', 'bar' => 'hey ho']);

@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Doctrine\ArgumentResolver;
 
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NoResultException;
@@ -79,6 +80,8 @@ final class EntityValueResolver implements ValueResolverInterface
                 $object = $manager->getRepository($options->class)->findOneBy($criteria);
             } catch (NoResultException|ConversionException) {
                 $object = null;
+            } catch (DriverException $e) {
+                $object = self::isInvalidValue($e) ? null : throw $e;
             }
         }
 
@@ -133,7 +136,17 @@ final class EntityValueResolver implements ValueResolverInterface
             return $manager->getRepository($options->class)->find($id);
         } catch (NoResultException|ConversionException) {
             return null;
+        } catch (DriverException $e) {
+            return self::isInvalidValue($e) ? null : throw $e;
         }
+    }
+
+    /**
+     * Tells whether the database rejected a value that doesn't fit the type of its column, as PostgreSQL does for "abc" or 4397945181 in an integer one.
+     */
+    private static function isInvalidValue(DriverException $e): bool
+    {
+        return \in_array($e->getSQLState(), ['22003', '22P02'], true);
     }
 
     private function getIdentifier(Request $request, MapEntity $options, ArgumentMetadata $argument): mixed

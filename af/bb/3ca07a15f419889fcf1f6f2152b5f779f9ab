@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-24T14:06:50Z
+
+Thanks! I pushed a small change to the query that removes the tags, because `clear()` runs it now. With `NOT IN`, it was very slow on PostgreSQL when another pool in the same table is big. It took more than a minute with 300,000 items. With `NOT EXISTS`, as in `doInvalidate()`, it takes 0.6 second.

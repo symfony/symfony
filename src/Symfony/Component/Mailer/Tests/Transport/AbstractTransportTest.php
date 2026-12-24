@@ -21,11 +21,14 @@ use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mailer\EventListener\MessageListener;
 use Symfony\Component\Mailer\Exception\LogicException;
+use Symfony\Component\Mailer\Header\TrackingHeader;
 use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mailer\Transport\NullTransport;
 use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
@@ -159,6 +162,39 @@ class AbstractTransportTest extends TestCase
             ->template('welcome', ['firstName' => 'Fabien']);
 
         $this->assertNotNull($transport->send($email));
+    }
+
+    public function testTrackingFlagsAddedByAListener()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new MessageListener((new Headers())->add(new TrackingHeader(false, false))));
+        $transport = new class($dispatcher) extends AbstractTransport {
+            protected function addTrackingHeaders(Headers $headers): void
+            {
+                $tracking = TrackingHeader::fromHeaders($headers);
+                $headers->addTextHeader('X-Provider-Track', json_encode([$tracking->getOpens(), $tracking->getClicks()]));
+                $headers->remove(TrackingHeader::NAME);
+            }
+
+            protected function doSend(SentMessage $message): void
+            {
+            }
+
+            public function __toString(): string
+            {
+                return 'fake://';
+            }
+        };
+
+        $email = (new Email())->from('fabien@example.com')->to('helene@example.com')->text('Hello');
+        $sentMessage = $transport->send($email);
+        $this->assertSame('[false,false]', $sentMessage->getOriginalMessage()->getHeaders()->get('X-Provider-Track')->getBody());
+        $this->assertStringNotContainsString(TrackingHeader::NAME, $sentMessage->toString());
+
+        $email->getHeaders()->add(new TrackingHeader(true));
+        $sentMessage = $transport->send($email);
+        $this->assertSame('[true,null]', $sentMessage->getOriginalMessage()->getHeaders()->get('X-Provider-Track')->getBody());
+        $this->assertTrue($email->getHeaders()->has(TrackingHeader::NAME));
     }
 
     public function testRejectMessage()

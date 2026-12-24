@@ -239,6 +239,21 @@ class DkimSignerTest extends TestCase
         $this->assertStringContainsString(' h=From: To: MIME-Version: Date: Message-ID: From: Subject: To: Cc: Reply-To;', $signedMessage->getHeaders()->get('DKIM-Signature')->getBody());
     }
 
+    public function testIgnoreTheHeaderThatTransportsReplace()
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->text('Some body');
+        $message->getHeaders()->addTextHeader('X-Track', 'opens=false; clicks=false');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $signedMessage = $signer->sign($message);
+        $signedMessage->getHeaders()->remove('X-Track');
+
+        $this->assertTrue(self::isSignatureValid($signedMessage->toString()));
+    }
+
     public function testSignWithUnsupportedAlgorithm()
     {
         $message = $this->createStub(Message::class);

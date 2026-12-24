@@ -30,6 +30,20 @@ class FormTest extends TestCase
         class_exists(Form::class);
     }
 
+    public function testImageButtonWithoutName()
+    {
+        $form = $this->createForm('<form><input type="image" /></form>');
+
+        $this->assertSame(['x' => '0', 'y' => '0'], $form->getValues());
+    }
+
+    public function testImageButtonKeepsItsValue()
+    {
+        $form = $this->createForm('<form><input type="image" name="map" value="original" /></form>');
+
+        $this->assertSame('original', $form->getNode()->firstChild->getAttribute('value'));
+    }
+
     public function testConstructorThrowsExceptionIfTheNodeHasNoFormAncestor()
     {
         $dom = new \DOMDocument();
@@ -514,6 +528,14 @@ class FormTest extends TestCase
     public function testSelectWithSizeDoesNotChooseEnabledDefault()
     {
         $form = $this->createForm('<form><select name="choice" size="2"><option disabled>foo</option><option>bar</option></select><input type="submit" /></form>');
+        $this->assertSame([], $form->getValues());
+    }
+
+    public function testRadioPrefersExactNumericStringValue()
+    {
+        $form = $this->createForm('<form><input type="radio" name="code" value="01" /><input type="radio" name="code" value="1" disabled /><input type="submit" /></form>');
+        $form['code']->select('1');
+
         $this->assertSame([], $form->getValues());
     }
 

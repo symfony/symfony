@@ -70,18 +70,21 @@ class UlidValidator extends ConstraintValidator
             return;
         }
 
-        if (Ulid::FORMAT_BASE_32 === $constraint->format) {
-            // Largest valid ULID is '7ZZZZZZZZZZZZZZZZZZZZZZZZZ'
-            // Cf https://github.com/ulid/spec#overflow-errors-when-parsing-base32-strings
-            if ($value[0] > '7') {
-                $this->context->buildViolation($constraint->message)
-                    ->setParameters([
-                        '{{ value }}' => $this->formatValue($value),
-                        '{{ format }}' => $constraint->format,
-                    ])
-                    ->setCode(Ulid::TOO_LARGE_ERROR)
-                    ->addViolation();
-            }
+        $tooLarge = match ($constraint->format) {
+            Ulid::FORMAT_BASE_32 => $value[0] > '7',
+            // The Base58 alphabet is in ASCII order, so equal-length values can be compared as strings.
+            Ulid::FORMAT_BASE_58 => strcmp($value, 'YcVfxkQb6JRzqk5kF2tNLv') > 0,
+            default => false,
+        };
+
+        if ($tooLarge) {
+            $this->context->buildViolation($constraint->message)
+                ->setParameters([
+                    '{{ value }}' => $this->formatValue($value),
+                    '{{ format }}' => $constraint->format,
+                ])
+                ->setCode(Ulid::TOO_LARGE_ERROR)
+                ->addViolation();
         } elseif (Ulid::FORMAT_RFC_4122 === $constraint->format) {
             if (!preg_match('/^[^-]{8}-[^-]{4}-[^-]{4}-[^-]{4}-[^-]{12}$/', $value)) {
                 $this->context->buildViolation($constraint->message)

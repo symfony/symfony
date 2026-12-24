@@ -44,6 +44,7 @@ class Parser
     private int $blockStartLineNb = 0;
     private bool $allowFirstLineDedent = false;
     private ?string $firstLineOverride = null;
+    private ?string $blockAnchor = null;
 
     public function __construct(int $maxNestingLevel = self::DEFAULT_MAX_NESTING_LEVEL, int $maxAliasesForCollections = self::DEFAULT_MAX_ALIASES_FOR_COLLECTIONS)
     {
@@ -130,6 +131,7 @@ class Parser
             $this->blockStartLineNb = 0;
             $this->allowFirstLineDedent = false;
             $this->firstLineOverride = null;
+            $this->blockAnchor = null;
             $state->reset();
         }
     }
@@ -147,6 +149,7 @@ class Parser
         $prevBlockStartLineNb = $this->blockStartLineNb;
         $prevAllowFirstLineDedent = $this->allowFirstLineDedent;
         $prevFirstLineOverride = $this->firstLineOverride;
+        $prevBlockAnchor = $this->blockAnchor;
 
         $this->parentIndentation = $parentIndentation;
         $this->blockIndentation = $blockIndentation;
@@ -154,10 +157,21 @@ class Parser
         $this->blockStartLineNb = $startLineNb;
         $this->allowFirstLineDedent = $allowFirstLineDedent;
         $this->firstLineOverride = $firstLineOverride;
+        $this->blockAnchor = null;
         $this->currentLineNb = $startLineNb - 1;
 
+        $nodeCount = $this->getState()->nodeCount;
+
         try {
-            return $this->doParse($flags, $hasContentOnStartMarkerLine, $isRootNode, $context);
+            $data = $this->doParse($flags, $hasContentOnStartMarkerLine, $isRootNode, $context);
+
+            if (null !== $this->blockAnchor) {
+                $this->refs[$this->blockAnchor] = $data;
+                $this->getState()->anchorNodeCounts[$this->blockAnchor] = $this->getState()->nodeCount - $nodeCount;
+                array_pop($this->refsBeingParsed);
+            }
+
+            return $data;
         } finally {
             $this->parentIndentation = $prevParentIndentation;
             $this->blockIndentation = $prevBlockIndentation;
@@ -165,6 +179,7 @@ class Parser
             $this->blockStartLineNb = $prevBlockStartLineNb;
             $this->allowFirstLineDedent = $prevAllowFirstLineDedent;
             $this->firstLineOverride = $prevFirstLineOverride;
+            $this->blockAnchor = $prevBlockAnchor;
         }
     }
 
@@ -184,6 +199,33 @@ class Parser
 
         if ($isRootNode && self::preg_match('/^(?:'.self::TAG_PATTERN.'[ \t]+)?'.self::BLOCK_SCALAR_HEADER_PATTERN.'$/', rtrim($this->currentLine)) && ($this->isNextLineIndented() || null === $this->getNextContentLineIndentation())) {
             return $this->parseRootBlockScalar($flags);
+        }
+
+        if (!$isRootNode && $this->currentLine !== $line = $this->extractBlockAnchor($this->currentLine)) {
+            if ('' === $line || '#' === $line[0]) {
+                if (!$this->moveToNextLine() || !$this->skipLeadingLines(false)) {
+                    return null;
+                }
+
+                $line = $this->unindentScalar($this->currentLine);
+            }
+
+            // a collection can be more indented than the anchor on the line before it
+            if (' ' === $line[0]) {
+                $this->moveToPreviousLine();
+                $data = $this->parseNextChildBlock($flags, false, $context);
+
+                while ($this->moveToNextLine()) {
+                    if (!$this->isCurrentLineEmpty()) {
+                        throw new ParseException('Unable to parse.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
+                    }
+                }
+
+                return $data;
+            }
+
+            $this->blockStartLineNb = $this->currentLineNb;
+            $this->firstLineOverride = $this->currentLine = $line;
         }
 
         // Resolves the tag and returns if end of the document
@@ -1361,6 +1403,49 @@ class Parser
         }
 
         return preg_replace('#^'.self::TAG_PATTERN.' ++(&[^ ]++)#', '$2 $1', $value);
+    }
+
+    /**
+     * Removes the anchor of a nested block from its first line, and remembers it.
+     *
+     * The line is left alone when the anchor belongs to the first key of a mapping.
+     */
+    private function extractBlockAnchor(string $line): string
+    {
+        if (!str_contains($line, '&') || !self::preg_match('#^(?P<tag>(?:![^! \t][^ \t]*+[ \t]++)?+)&(?P<ref>[^ \t]++)(?<!:)(?:[ \t]++(?P<value>.*+))?+$#', $line, $matches)) {
+            return $line;
+        }
+
+        $value = $matches['value'] ?? '';
+
+        // block scalars are only supported on the line of the key or of the dash
+        if ($this->startsBlockCollection($value) || self::preg_match('/^(?:'.self::TAG_PATTERN.'[ \t]++)?+'.self::BLOCK_SCALAR_HEADER_PATTERN.'$/', $value)) {
+            return $line;
+        }
+
+        $this->refsBeingParsed[] = $this->blockAnchor = $matches['ref'];
+
+        return '' === $value ? rtrim($matches['tag']) : $matches['tag'].$value;
+    }
+
+    /**
+     * Tells whether a line starts with a sequence item or a mapping key.
+     */
+    private function startsBlockCollection(string $line): bool
+    {
+        $keyCharacters = '(?:[^ \t:]++|[ \t]++(?!\#|:(?:[ \t]|$))|:(?![ \t]|$))*+';
+
+        return 1 === self::preg_match('#^(?:-(?:[ \t]|$)|(?:'.Inline::REGEX_QUOTED_STRING.$keyCharacters.'|[\[\{](?:.*[\]\}])?+(?!.*,)'.$keyCharacters.'|(?![\'"\[\{\#])'.$keyCharacters.')[ \t]*+:(?:[ \t]|$))#', $line);
+    }
+
+    /**
+     * Removes the indentation of a line that follows the anchor of a nested block, unless it starts a collection.
+     */
+    private function unindentScalar(string $line): string
+    {
+        $content = ltrim($line, ' ');
+
+        return '' === $content || '!' === $content[0] || $this->startsBlockCollection($content) ? $line : $content;
     }
 
     private function removeLeadingLines(string $pattern, string $value): string

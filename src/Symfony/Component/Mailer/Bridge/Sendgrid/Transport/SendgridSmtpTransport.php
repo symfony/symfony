@@ -18,6 +18,7 @@ use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Header\TrackingHeader;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\RawMessage;
 
@@ -50,6 +51,32 @@ class SendgridSmtpTransport extends EsmtpTransport
         return parent::send($message, $envelope);
     }
 
+    protected function addTrackingHeaders(Headers $headers): void
+    {
+        if (!$tracking = TrackingHeader::fromHeaders($headers)) {
+            return;
+        }
+
+        $filters = [];
+        if (null !== $tracking->getOpens()) {
+            $filters['opentrack']['settings']['enable'] = (int) $tracking->getOpens();
+        }
+        if (null !== $tracking->getClicks()) {
+            $filters['clicktrack']['settings'] = ['enable' => (int) $tracking->getClicks(), 'enable_text' => $tracking->getClicks()];
+        }
+
+        $payload = $headers->has('X-SMTPAPI') ? json_decode($headers->get('X-SMTPAPI')->getBody()) : new \stdClass();
+
+        if ($filters && $payload instanceof \stdClass) {
+            // the filters of an explicit X-SMTPAPI header win over the generated ones
+            $payload->filters = (object) ((array) ($payload->filters ?? []) + $filters);
+            $headers->remove('X-SMTPAPI');
+            $headers->addTextHeader('X-SMTPAPI', json_encode($payload, \JSON_UNESCAPED_SLASHES));
+        }
+
+        $headers->remove(TrackingHeader::NAME);
+    }
+
     private function addSendgridHeaders(Message $message): void
     {
         $headers = $message->getHeaders();
@@ -72,21 +99,11 @@ class SendgridSmtpTransport extends EsmtpTransport
             }
         }
 
-        if ($tracking = TrackingHeader::fromHeaders($headers)) {
-            if (null !== $tracking->getOpens()) {
-                $payload['filters']['opentrack']['settings']['enable'] = (int) $tracking->getOpens();
-            }
-            if (null !== $tracking->getClicks()) {
-                $payload['filters']['clicktrack']['settings'] = ['enable' => (int) $tracking->getClicks(), 'enable_text' => $tracking->getClicks()];
-            }
-        }
-
         if (!$payload) {
             return;
         }
 
         $headers->addTextHeader('X-SMTPAPI', json_encode($payload, \JSON_UNESCAPED_SLASHES));
         $headers->remove('X-Sendgrid-SuppressionGroup');
-        $headers->remove('X-Track');
     }
 }

@@ -77,6 +77,10 @@ class PhpDocAwareReflectionTypeResolverTest extends TestCase
         yield 'parent method' => [$items, new \ReflectionMethod(PhpDocInheritance\ChildDummy::class, 'getItems')];
         yield 'parent method without native types' => [$items, new \ReflectionMethod(PhpDocInheritance\ChildDummy::class, 'getUntyped')];
         yield 'native type added by the override' => [$items, new \ReflectionMethod(PhpDocInheritance\ChildDummy::class, 'getAddedNative')];
+        yield 'native type that fits the inherited type' => [Type::nullable(Type::collection(Type::object(\Traversable::class), Type::object(PhpDocInheritance\Item::class), Type::int())), new \ReflectionMethod(PhpDocInheritance\AddsNativeTypes::class, 'getCollection')];
+        yield 'native type more precise than mixed' => [Type::nullable(Type::int()), new \ReflectionMethod(PhpDocInheritance\AddsNativeTypes::class, 'getId')];
+        yield 'native class more precise than an inherited object' => [Type::nullable(Type::object(PhpDocInheritance\Item::class)), new \ReflectionMethod(PhpDocInheritance\AddsNativeTypes::class, 'getOwner')];
+        yield 'native array more precise than an inherited iterable' => [Type::array(), new \ReflectionMethod(PhpDocInheritance\AddsNativeTypes::class, 'getLines')];
         yield 'docblock with a description only' => [$items, new \ReflectionMethod(PhpDocInheritance\ChildDummy::class, 'getDescribed')];
         yield 'docblock with another tag' => [$items, new \ReflectionMethod(PhpDocInheritance\ChildDummy::class, 'getDeprecated')];
         yield 'inheritDoc' => [$items, new \ReflectionMethod(PhpDocInheritance\ChildDummy::class, 'getInheritDoc')];

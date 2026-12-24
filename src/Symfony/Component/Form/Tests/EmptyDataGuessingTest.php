@@ -12,10 +12,15 @@
 namespace Symfony\Component\Form\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Event\SubmitEvent;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormTypeGuesserInterface;
 use Symfony\Component\Form\Guess\Guess;
@@ -26,6 +31,7 @@ use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\PrivateReadonlyChil
 use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyPerson;
 use Symfony\Component\Form\Tests\Fixtures\TypedProperties;
 use Symfony\Component\Form\Tests\Fixtures\WriteTargetTypedProperties;
+use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\PropertyAccess\Exception\InvalidPropertyPathException;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\PropertyAccess\PropertyPathInterface;
@@ -184,6 +190,60 @@ class EmptyDataGuessingTest extends FormIntegrationTestCase
         $this->assertSame(0, $data->age);
     }
 
+    #[DataProvider('provideOptionalFormSubmissions')]
+    public function testOptionalFormLeftEmptyHasNoData(array $submittedData, ?int $expectedAge)
+    {
+        $this->typeGuesses['age'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $builder = $this->factory->createBuilder();
+        $form = $builder
+            ->add($builder->create('person', FormType::class, ['data_class' => TypedProperties::class, 'required' => false])
+                ->add('name')
+                ->add('age'))
+            ->getForm();
+
+        $form->submit(['person' => $submittedData]);
+
+        $this->assertSame($expectedAge, $form->get('person')->getData()?->age);
+    }
+
+    public static function provideOptionalFormSubmissions(): iterable
+    {
+        yield 'empty fields' => [['name' => '', 'age' => ''], null];
+        yield 'missing fields' => [[], null];
+        yield 'zero' => [['name' => '', 'age' => '0'], 0];
+        yield 'another field' => [['name' => 'foo', 'age' => ''], 0];
+    }
+
+    public function testCollectionEntriesLeftEmptyAreDeleted()
+    {
+        $this->typeGuesses['age'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $form = $this->factory->create(CollectionType::class, null, [
+            'entry_type' => TypedPropertiesType::class,
+            'entry_options' => ['required' => false],
+            'allow_add' => true,
+            'delete_empty' => true,
+        ]);
+
+        $form->submit([['name' => 'foo', 'age' => '1'], ['name' => '', 'age' => '']]);
+
+        $this->assertCount(1, $form->getData());
+    }
+
+    public function testDataSetByAListenerIsNotEmpty()
+    {
+        $builder = $this->factory->createBuilder(options: ['data_class' => TypedProperties::class])->add('age');
+        $builder->get('age')->addEventListener(FormEvents::SUBMIT, static function (SubmitEvent $event) {
+            $event->setData(18);
+        });
+
+        $form = $builder->getForm();
+        $form->submit(['age' => '']);
+
+        $this->assertFalse($form->get('age')->isEmpty());
+    }
+
     public function testUncheckedCheckboxKeepsReturningFalse()
     {
         $this->typeGuesses['active'] = new TypeGuess(CheckboxType::class, [], Guess::HIGH_CONFIDENCE);
@@ -269,6 +329,46 @@ class EmptyDataGuessingTest extends FormIntegrationTestCase
         $form->submit(['title' => '']);
 
         $this->assertSame('', $data->getTitle());
+    }
+
+    public function testEmptyNumberKeepsTheNullOfANullableProperty()
+    {
+        $this->typeGuesses['stock'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $data = new WriteTargetTypedProperties();
+        $form = $this->createForm($data, 'stock');
+
+        $form->submit(['stock' => '']);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertNull($form->get('stock')->getData());
+        $this->assertNull($data->getStock());
+    }
+
+    public function testEmptyNumberKeepsTheNullOfANullablePropertyOfANewObject()
+    {
+        $this->typeGuesses['stock'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $form = $this->factory->createBuilder(options: ['data_class' => WriteTargetTypedProperties::class])->add('stock')->getForm();
+
+        $form->submit(['stock' => '']);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertNull($form->getData()->getStock());
+    }
+
+    public function testEmptyNumberReplacesTheValueOfANullablePropertyWithZero()
+    {
+        $this->typeGuesses['stock'] = new TypeGuess(IntegerType::class, [], Guess::HIGH_CONFIDENCE);
+
+        $data = new WriteTargetTypedProperties();
+        $data->setStock(5);
+        $form = $this->createForm($data, 'stock');
+
+        $form->submit(['stock' => '']);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame(0, $data->getStock());
     }
 
     public function testSetHookIsTheWriteTarget()
@@ -385,5 +485,18 @@ class EmptyDataGuessingTest extends FormIntegrationTestCase
             ->createBuilder(options: ['data_class' => $data::class, 'data' => $data])
             ->add($property, $type, $options)
             ->getForm();
+    }
+}
+
+class TypedPropertiesType extends AbstractType
+{
+    public function buildForm(FormBuilderInterface $builder, array $options): void
+    {
+        $builder->add('name')->add('age');
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefaults(['data_class' => TypedProperties::class]);
     }
 }

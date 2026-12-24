@@ -13,11 +13,15 @@ namespace Symfony\Component\Mailer\Bridge\Sendgrid\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Mailer\Bridge\Sendgrid\Header\SuppressionGroupHeader;
 use Symfony\Component\Mailer\Bridge\Sendgrid\Transport\SendgridSmtpTransport;
+use Symfony\Component\Mailer\EventListener\MessageListener;
 use Symfony\Component\Mailer\Header\TrackingHeader;
+use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Header\Headers;
 
 class SendgridSmtpTransportTest extends TestCase
 {
@@ -73,11 +77,11 @@ class SendgridSmtpTransportTest extends TestCase
     public function testTrackingHeader()
     {
         $transport = new SendgridSmtpTransport('ACCESS_KEY');
-        $method = new \ReflectionMethod(SendgridSmtpTransport::class, 'addSendgridHeaders');
+        $method = new \ReflectionMethod(SendgridSmtpTransport::class, 'addTrackingHeaders');
 
         $enabled = new Email();
         $enabled->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $enabled);
+        $method->invoke($transport, $enabled->getHeaders());
         $this->assertFalse($enabled->getHeaders()->has('X-Track'));
         $payload = json_decode($enabled->getHeaders()->get('X-SMTPAPI')->getBodyAsString(), true);
         $this->assertSame(1, $payload['filters']['opentrack']['settings']['enable']);
@@ -86,7 +90,7 @@ class SendgridSmtpTransportTest extends TestCase
 
         $disabled = new Email();
         $disabled->getHeaders()->add(new TrackingHeader(opens: false, clicks: false));
-        $method->invoke($transport, $disabled);
+        $method->invoke($transport, $disabled->getHeaders());
         $payload = json_decode($disabled->getHeaders()->get('X-SMTPAPI')->getBodyAsString(), true);
         $this->assertSame(0, $payload['filters']['opentrack']['settings']['enable']);
         $this->assertSame(0, $payload['filters']['clicktrack']['settings']['enable']);
@@ -96,11 +100,11 @@ class SendgridSmtpTransportTest extends TestCase
     public function testTrackingHeaderControlsOpensAndClicksIndependently()
     {
         $transport = new SendgridSmtpTransport('ACCESS_KEY');
-        $method = new \ReflectionMethod(SendgridSmtpTransport::class, 'addSendgridHeaders');
+        $method = new \ReflectionMethod(SendgridSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->add(new TrackingHeader(clicks: false));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $payload = json_decode($email->getHeaders()->get('X-SMTPAPI')->getBodyAsString(), true);
         $this->assertArrayNotHasKey('opentrack', $payload['filters']);
@@ -116,6 +120,7 @@ class SendgridSmtpTransportTest extends TestCase
         $email->getHeaders()->add(new SuppressionGroupHeader(1, [1, 2]));
         $email->getHeaders()->add(new TrackingHeader(opens: false));
         $method->invoke($transport, $email);
+        (new \ReflectionMethod($transport, 'addTrackingHeaders'))->invoke($transport, $email->getHeaders());
 
         $payload = json_decode($email->getHeaders()->get('X-SMTPAPI')->getBodyAsString(), true);
         $this->assertSame(1, $payload['asm']['group_id']);
@@ -125,15 +130,47 @@ class SendgridSmtpTransportTest extends TestCase
     public function testExplicitSmtpApiHeaderWinsOverTrackingHeader()
     {
         $transport = new SendgridSmtpTransport('ACCESS_KEY');
-        $method = new \ReflectionMethod(SendgridSmtpTransport::class, 'addSendgridHeaders');
+        $method = new \ReflectionMethod(SendgridSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->addTextHeader('X-SMTPAPI', '{"filters":{"opentrack":{"settings":{"enable":0}}}}');
         $email->getHeaders()->add(new TrackingHeader(opens: true));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame(1, iterator_count($email->getHeaders()->all('X-SMTPAPI')));
         $payload = json_decode($email->getHeaders()->get('X-SMTPAPI')->getBodyAsString(), true);
         $this->assertSame(0, $payload['filters']['opentrack']['settings']['enable']);
+    }
+
+    public function testTrackingHeaderComposesWithExplicitSmtpApiHeader()
+    {
+        $transport = new SendgridSmtpTransport('ACCESS_KEY');
+        $method = new \ReflectionMethod(SendgridSmtpTransport::class, 'addTrackingHeaders');
+
+        $headers = (new Headers())
+            ->addTextHeader('X-SMTPAPI', '{"category":["news"],"sub":{},"filters":{"opentrack":{"settings":{"enable":1}}}}')
+            ->add(new TrackingHeader(opens: false, clicks: false));
+        $method->invoke($transport, $headers);
+
+        $this->assertSame('{"category":["news"],"sub":{},"filters":{"opentrack":{"settings":{"enable":1}},"clicktrack":{"settings":{"enable":0,"enable_text":false}}}}', $headers->get('X-SMTPAPI')->getBody());
+        $this->assertFalse($headers->has('X-Track'));
+    }
+
+    public function testDefaultTrackingFlagsOfTheMessageListener()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new MessageListener((new Headers())->add(new TrackingHeader(opens: false, clicks: false))));
+        $transport = new class('ACCESS_KEY', $dispatcher) extends SendgridSmtpTransport {
+            protected function doSend(SentMessage $message): void
+            {
+            }
+        };
+
+        $email = (new Email())->from('fabpot@symfony.com')->to('kevin@symfony.com')->text('Hello There!');
+        $email->getHeaders()->add(new SuppressionGroupHeader(1, [1, 2]));
+        $headers = $transport->send($email)->getOriginalMessage()->getHeaders();
+
+        $this->assertSame('{"asm":{"group_id":1,"groups_to_display":[1,2]},"filters":{"opentrack":{"settings":{"enable":0}},"clicktrack":{"settings":{"enable":0,"enable_text":false}}}}', $headers->get('X-SMTPAPI')->getBody());
+        $this->assertFalse($headers->has('X-Track'));
     }
 }

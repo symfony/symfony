@@ -23,8 +23,10 @@ use PHPStan\PhpDocParser\ParserConfig;
 use Symfony\Component\TypeInfo\Exception\ExceptionInterface;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\UnionType;
 use Symfony\Component\TypeInfo\TypeContext\TypeContext;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Resolves type on reflection prioriziting PHP documentation.
@@ -138,7 +140,9 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
                 $sourceTypeContext = $this->typeContextFactory->createFromReflection($source);
                 $sourceTypeContext = new TypeContext($calledClass, $selfClass, $sourceTypeContext->namespace, $sourceTypeContext->uses, $sourceTypeContext->templates, $sourceTypeContext->typeAliases, $this->typeContextFactory->createFromClassName($calledClass, $docClass->name)->inheritedTemplateTypes);
 
-                return $this->stringTypeResolver->resolve($tagValue, $sourceTypeContext);
+                $type = $this->stringTypeResolver->resolve($tagValue, $sourceTypeContext);
+
+                return $this->fitsAddedNativeType($type, $subject, $source) ? $type : null;
             } catch (ExceptionInterface) {
                 // unlike an own tag, an inherited tag that cannot be resolved falls back to the native type
                 return null;
@@ -257,9 +261,39 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
             return false;
         }
 
-        // PHP resolves "self" and "parent" in the members of classes since 8.5, but not in the members of traits
-        $resolve = static fn (\ReflectionType $type, string $selfClass): string => preg_replace_callback('/(?<![\w\\\\])(?:self|parent)(?![\w\\\\])/i', static fn (array $m): string => 'self' === strtolower($m[0]) ? $selfClass : (get_parent_class($selfClass) ?: $m[0]), (string) $type);
+        return $this->resolveNativeType($type, $member->getDeclaringClass()->name) === $this->resolveNativeType($sourceType, $sourceSelfClass);
+    }
 
-        return $resolve($type, $member->getDeclaringClass()->name) === $resolve($sourceType, $sourceSelfClass);
+    /**
+     * Tells whether an inherited PHPDoc type fits in the native type that a member adds to the member that it overrides.
+     */
+    private function fitsAddedNativeType(Type $type, \ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member, \ReflectionMethod|\ReflectionParameter|\ReflectionProperty $source): bool
+    {
+        if ($source instanceof \ReflectionMethod ? $source->hasReturnType() : $source->hasType()) {
+            return true;
+        }
+
+        if (!$nativeType = $member instanceof \ReflectionMethod ? $member->getReturnType() : $member->getType()) {
+            return true;
+        }
+
+        $class = $member->getDeclaringClass()->name;
+        $nativeTypes = explode('|', preg_replace(['/^\?/', '/\bstatic\b/'], ['null|', addcslashes($class, '\\')], $this->resolveNativeType($nativeType, $class)));
+
+        return array_all($type instanceof UnionType ? $type->getTypes() : [$type], static fn (Type $t): bool => array_any($nativeTypes, static fn (string $nativeType): bool => match ($nativeType) {
+            'mixed' => true,
+            'bool' => $t->isIdentifiedBy(TypeIdentifier::BOOL, TypeIdentifier::FALSE, TypeIdentifier::TRUE),
+            'iterable' => $t->isIdentifiedBy(TypeIdentifier::ITERABLE, TypeIdentifier::ARRAY, \Traversable::class),
+            'callable' => $t->isIdentifiedBy(TypeIdentifier::CALLABLE, \Closure::class),
+            default => $t->isIdentifiedBy($nativeType),
+        }));
+    }
+
+    /**
+     * Replaces "self" and "parent" with the classes they refer to, as PHP does since 8.5 for the members of classes, but not for the members of traits.
+     */
+    private function resolveNativeType(\ReflectionType $type, string $selfClass): string
+    {
+        return preg_replace_callback('/(?<![\w\\\\])(?:self|parent)(?![\w\\\\])/i', static fn (array $m): string => 'self' === strtolower($m[0]) ? $selfClass : (get_parent_class($selfClass) ?: $m[0]), (string) $type);
     }
 }

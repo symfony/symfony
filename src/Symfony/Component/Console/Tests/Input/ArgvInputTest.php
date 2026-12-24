@@ -532,6 +532,22 @@ class ArgvInputTest extends TestCase
         $this->assertFalse($input->getParameterOption(['-m', '']));
     }
 
+    public function testToStringPreservesMultilineOptionValues()
+    {
+        foreach (["first\nsecond", "first\n"] as $value) {
+            $input = new ArgvInput(['cli.php', 'send', '--message='.$value]);
+
+            $this->assertSame('send --message='.escapeshellarg($value), (string) $input);
+        }
+    }
+
+    public function testToStringPreservesEmptyArguments()
+    {
+        $input = new ArgvInput(['cli.php', 'send', '', 'end']);
+
+        $this->assertSame('send '.escapeshellarg('').' end', (string) $input);
+    }
+
     public function testToString()
     {
         $input = new ArgvInput(['cli.php', '-f', 'foo']);

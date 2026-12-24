@@ -4,6 +4,8 @@
   "css/style.css": "css/style.abcdef.css",
   "main/home.css": "main/home.css",
   "sprites/a#1.svg": "sprites/a%231.abc.svg",
+  "icons.svg": "icons.abc.svg#home",
+  "map.svg": "map.svg?v=3#start",
   "app.js": "app.js?id=123abc",
   "img.php?id=1": "img.1.abc.php"
 }

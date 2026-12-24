@@ -40,6 +40,24 @@ class PdoTagAwareAdapterTest extends AbstractPdoAdapterTestCase
         $this->assertTrue($pool->getItem('deleted_item')->isHit());
     }
 
+    public function testClearedItemIsNotInvalidatedByItsFormerTags()
+    {
+        $pool = $this->createCachePool();
+        $pool->save($pool->getItem('cleared_item')->set('foo')->tag('former_tag'));
+        $otherPool = new PdoTagAwareAdapter('sqlite:'.self::$dbFile, 'other');
+        $otherPool->save($otherPool->getItem('kept_item')->set('foo')->tag('kept_tag'));
+        $pool->clear();
+
+        $pool->save($pool->getItem('cleared_item')->set('bar'));
+        $pool->invalidateTags(['former_tag']);
+
+        $this->assertTrue($pool->getItem('cleared_item')->isHit());
+
+        $otherPool->invalidateTags(['kept_tag']);
+
+        $this->assertFalse($otherPool->getItem('kept_item')->isHit());
+    }
+
     public function testInvalidatedTagDoesNotDeleteItemSavedAgainWithoutIt()
     {
         $pool = $this->createCachePool();

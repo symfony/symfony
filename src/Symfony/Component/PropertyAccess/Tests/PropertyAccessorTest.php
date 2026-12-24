@@ -55,6 +55,7 @@ use Symfony\Component\PropertyAccess\Tests\Fixtures\TypeHinted;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\UninitializedObjectProperty;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\UninitializedPrivateProperty;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\UninitializedProperty;
+use Symfony\Component\PropertyAccess\Tests\Fixtures\UnreferenceableArrays;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\UntypedVirtualProperty;
 use Symfony\Component\PropertyInfo\PropertyReadInfo;
 use Symfony\Component\PropertyInfo\PropertyReadInfoExtractorInterface;
@@ -1628,6 +1629,28 @@ class PropertyAccessorTest extends TestCase
 
         $this->assertTrue($this->propertyAccessor->isReadable($object, 'virtualNull'));
         $this->assertNull($this->propertyAccessor->getValue($object, 'virtualNull'));
+    }
+
+    public function testSetNestedValueOfArraysThatCannotBeReferenced()
+    {
+        $object = new UnreferenceableArrays();
+
+        $this->propertyAccessor->setValue($object, 'withSetter[foo][bar]', 2);
+        $this->propertyAccessor->setValue($object, 'withSetter[baz]', 3);
+        $this->assertSame(['foo' => ['bar' => 2], 'baz' => 3], $object->withSetter);
+
+        $this->propertyAccessor->setValue($object, 'withSetHook[foo][bar]', 2);
+        $this->propertyAccessor->setValue($object, 'withSetHook[BAZ]', 3);
+        $this->assertSame(['foo' => ['bar' => 2], 'baz' => 3], $object->withSetHook);
+
+        $this->propertyAccessor->setValue($object, 'withReferenceHook[foo][bar]', 2);
+        $this->assertSame(['foo' => ['bar' => 2]], $object->withReferenceHook);
+
+        $this->assertFalse($this->propertyAccessor->isWritable($object, 'notWritable[foo][bar]'));
+
+        $this->expectException(NoSuchPropertyException::class);
+
+        $this->propertyAccessor->setValue($object, 'notWritable[foo][bar]', 2);
     }
 
     public function testGetValueOnStaticPropertyThrows()

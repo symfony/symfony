@@ -11,6 +11,10 @@
 
 namespace Symfony\Component\PropertyInfo\Util;
 
+use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\UnionType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
+
 /**
  * Finds the members that a method, a parameter or a property inherits its PHPDoc from, like PHPStan does.
  *
@@ -102,6 +106,31 @@ final class PhpDocInheritance
         }
 
         return self::resolveNativeType($type, $member->getDeclaringClass()->name) === self::resolveNativeType($sourceType, $sourceSelfClass);
+    }
+
+    /**
+     * Tells whether an inherited PHPDoc type fits in the native type that a member adds to the member that it overrides.
+     */
+    public static function fitsAddedNativeType(Type $type, \ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member, \ReflectionMethod|\ReflectionParameter|\ReflectionProperty $source): bool
+    {
+        if ($source instanceof \ReflectionMethod ? $source->hasReturnType() : $source->hasType()) {
+            return true;
+        }
+
+        if (!$nativeType = $member instanceof \ReflectionMethod ? $member->getReturnType() : $member->getType()) {
+            return true;
+        }
+
+        $class = $member->getDeclaringClass()->name;
+        $nativeTypes = explode('|', preg_replace(['/^\?/', '/\bstatic\b/'], ['null|', addcslashes($class, '\\')], self::resolveNativeType($nativeType, $class)));
+
+        return array_all($type instanceof UnionType ? $type->getTypes() : [$type], static fn (Type $t): bool => array_any($nativeTypes, static fn (string $nativeType): bool => match ($nativeType) {
+            'mixed' => true,
+            'bool' => $t->isIdentifiedBy(TypeIdentifier::BOOL, TypeIdentifier::FALSE, TypeIdentifier::TRUE),
+            'iterable' => $t->isIdentifiedBy(TypeIdentifier::ITERABLE, TypeIdentifier::ARRAY, \Traversable::class),
+            'callable' => $t->isIdentifiedBy(TypeIdentifier::CALLABLE, \Closure::class),
+            default => $t->isIdentifiedBy($nativeType),
+        }));
     }
 
     public static function getConstructorParameter(?\ReflectionMethod $constructor, string $name): ?\ReflectionParameter

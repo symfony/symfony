@@ -204,7 +204,7 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
             WorkerMessageReceivedEvent::class => ['onMessageReceived', -1024],
             WorkerMessageHandledEvent::class => 'onMessageSettled',
             WorkerMessageFailedEvent::class => 'onMessageSettled',
-            WorkerRunningEvent::class => 'onWorkerRunning',
+            WorkerRunningEvent::class => ['onWorkerRunning', 1024],
         ], PostgreSqlNotifyOnIdleListener::getSubscribedEvents());
     }
 
@@ -333,6 +333,29 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
 
         $this->assertSame([60000, 0], $capturedTimeouts->getArrayCopy());
         $this->assertTrue($event->shouldSkipSleep());
+    }
+
+    public function testTheWorkerCanBeStoppedAfterTheWait()
+    {
+        [$connection, $capturedTimeouts] = $this->createConnectionWithGetNotifyCapture([
+            'get_notify_timeout' => 60000,
+        ], null, [['message' => 'queue_table', 'pid' => 42, 'payload' => 'default']]);
+
+        $listener = new PostgreSqlNotifyOnIdleListener();
+        $listener->addConnection('async', $connection);
+
+        $waits = null;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function () use ($capturedTimeouts, &$waits) {
+            $waits = $capturedTimeouts->getArrayCopy();
+        });
+        $dispatcher->addSubscriber($listener);
+
+        $worker = $this->createWorkerWithTransports(['async']);
+        $dispatcher->dispatch(new WorkerStartedEvent($worker));
+        $dispatcher->dispatch(new WorkerRunningEvent($worker, true));
+
+        $this->assertSame([60000, 0], $waits);
     }
 
     public function testTheWorkerSleepsWhenTheNotificationIsForAnotherQueue()

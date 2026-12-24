@@ -692,6 +692,17 @@ class EmailTest extends TestCase
         $this->assertStringEndsWith('><img src="cid:'.$parts[1]->getContentId().'">', $parts[0]->getBody());
     }
 
+    public function testInlinedImageWithMixedCaseCidSchemes()
+    {
+        $email = (new Email())->html('<img src="CID:logo"><div background=Cid:logo></div>');
+        $email->embed('image', 'logo', 'image/png');
+
+        $parts = $email->getBody()->getParts();
+        $cid = 'cid:'.$parts[1]->getContentId();
+
+        $this->assertSame('<img src="'.$cid.'"><div background='.$cid.'></div>', $parts[0]->getBody());
+    }
+
     #[DataProvider('provideHtmlReferencingAnEmbeddedImage')]
     public function testGenerateBodyWithHtmlReferencingAnEmbeddedImage(string $html)
     {
@@ -703,7 +714,7 @@ class EmailTest extends TestCase
 
         $this->assertInstanceOf(RelatedPart::class, $body);
         $this->assertCount(2, $parts = $body->getParts());
-        $this->assertSame(str_replace('cid:test.gif', 'cid:'.$parts[1]->getContentId(), $html), $parts[0]->getBody());
+        $this->assertSame(str_ireplace('cid:test.gif', 'cid:'.$parts[1]->getContentId(), $html), $parts[0]->getBody());
     }
 
     public static function provideHtmlReferencingAnEmbeddedImage(): iterable

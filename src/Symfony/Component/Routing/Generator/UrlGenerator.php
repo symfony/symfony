@@ -350,6 +350,12 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
             $extra = array_udiff_assoc($extra, $defaults, static fn ($a, $b) => self::isSameValue($a, $b) ? 0 : 1);
         }
 
+        $fragment = $extra['_fragment'] ?? $defaults['_fragment'] ?? '';
+        unset($extra['_fragment']);
+        if ($fragment instanceof \Stringable) {
+            $fragment = (string) $fragment;
+        }
+
         if ($defaultQuery || $queryParameters) {
             $extra = array_replace($defaultQuery, $extra, $queryParameters);
         }
@@ -366,14 +372,6 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                     });
                 }
             }
-        }
-
-        // extract fragment
-        $fragment = $defaults['_fragment'] ?? '';
-
-        if (isset($extra['_fragment'])) {
-            $fragment = $extra['_fragment'];
-            unset($extra['_fragment']);
         }
 
         if ($extra && $query = http_build_query($extra, '', '&', \PHP_QUERY_RFC3986)) {

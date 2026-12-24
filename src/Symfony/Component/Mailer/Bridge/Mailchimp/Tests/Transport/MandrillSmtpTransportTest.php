@@ -42,27 +42,27 @@ class MandrillSmtpTransportTest extends TestCase
     public function testTrackingHeader()
     {
         $transport = new MandrillSmtpTransport('user', 'password');
-        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addMandrillHeaders');
+        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addTrackingHeaders');
 
         $enabled = new Email();
         $enabled->getHeaders()->add(new TrackingHeader(opens: true, clicks: true));
-        $method->invoke($transport, $enabled);
+        $method->invoke($transport, $enabled->getHeaders());
         $this->assertSame('X-MC-Track: opens,clicks', $enabled->getHeaders()->get('X-MC-Track')->toString());
 
         $disabled = new Email();
         $disabled->getHeaders()->add(new TrackingHeader(opens: false, clicks: false));
-        $method->invoke($transport, $disabled);
+        $method->invoke($transport, $disabled->getHeaders());
         $this->assertSame('X-MC-Track: none', $disabled->getHeaders()->get('X-MC-Track')->toString());
     }
 
     public function testTrackingHeaderOnlyEnablesExplicitAspects()
     {
         $transport = new MandrillSmtpTransport('user', 'password');
-        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addMandrillHeaders');
+        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->add(new TrackingHeader(opens: true));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame('X-MC-Track: opens', $email->getHeaders()->get('X-MC-Track')->toString());
     }
@@ -70,12 +70,12 @@ class MandrillSmtpTransportTest extends TestCase
     public function testExplicitMandrillTrackingHeaderWinsOverTrackingHeader()
     {
         $transport = new MandrillSmtpTransport('user', 'password');
-        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addMandrillHeaders');
+        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->addTextHeader('X-MC-Track', 'opens,clicks_htmlonly');
         $email->getHeaders()->add(new TrackingHeader(opens: false, clicks: false));
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertSame(1, iterator_count($email->getHeaders()->all('X-MC-Track')));
         $this->assertSame('X-MC-Track: opens,clicks_htmlonly', $email->getHeaders()->get('X-MC-Track')->toString());
@@ -85,11 +85,11 @@ class MandrillSmtpTransportTest extends TestCase
     public function testTrackingHeaderWithBothAspectsUnsetKeepsTheAccountDefaults()
     {
         $transport = new MandrillSmtpTransport('user', 'password');
-        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addMandrillHeaders');
+        $method = new \ReflectionMethod(MandrillSmtpTransport::class, 'addTrackingHeaders');
 
         $email = new Email();
         $email->getHeaders()->add(new TrackingHeader());
-        $method->invoke($transport, $email);
+        $method->invoke($transport, $email->getHeaders());
 
         $this->assertFalse($email->getHeaders()->has('X-MC-Track'));
         $this->assertFalse($email->getHeaders()->has('X-Track'));

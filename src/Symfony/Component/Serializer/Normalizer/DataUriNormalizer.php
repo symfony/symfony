@@ -93,12 +93,22 @@ final class DataUriNormalizer implements NormalizerInterface, DenormalizerInterf
             throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $type, get_debug_type($data)), $data, [$type], $context['deserialization_path'] ?? null, true);
         }
 
+        if (\is_string($data) && 0 === strncasecmp($data, 'data:;charset=', 14)) {
+            $data = 'data:text/plain'.substr($data, 5);
+        }
+
         if (!\is_string($data) || !preg_match('/^data:([a-z0-9][a-z0-9\!\#\$\&\-\^\_\+\.]{0,126}\/[a-z0-9][a-z0-9\!\#\$\&\-\^\_\+\.]{0,126}(;[a-z0-9\-]+\=[a-z0-9\-]+)?)?(;base64)?,[a-z0-9\!\$\&\\\'\,\(\)\*\+\;\=\-\.\_\~\:\@\/\?\%\s]*\s*$/i', $data)) {
             throw NotNormalizableValueException::createForUnexpectedDataType('The provided "data:" URI is not valid.', $data, ['string'], $context['deserialization_path'] ?? null, true);
         }
 
         // PHP opens a "data:" URI as a local path when its scheme is not lowercase
         $data = 'data:'.substr($data, 5);
+
+        // PHP's data stream wrapper decodes literal plus signs as spaces outside Base64.
+        if (!preg_match('/^[^,]*;base64,/i', $data) && str_contains($data, '+')) {
+            $offset = strpos($data, ',') + 1;
+            $data = substr($data, 0, $offset).str_replace('+', '%2B', substr($data, $offset));
+        }
 
         try {
             switch ($type) {

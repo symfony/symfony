@@ -475,10 +475,10 @@ class ChoiceFormField extends FormField
      */
     private function checkRadio(string $value): void
     {
-        $this->checkedRadio = null;
+        $this->checkedRadio = $fallback = null;
 
         foreach ($this->options as $i => $option) {
-            if ($option['value'] == $value) {
+            if ($option['value'] === $value) {
                 $this->checkedRadio ??= $i;
 
                 if (!$option['disabled']) {
@@ -486,7 +486,11 @@ class ChoiceFormField extends FormField
 
                     return;
                 }
+            } elseif ($option['value'] == $value && (null === $fallback || $this->options[$fallback]['disabled'])) {
+                $fallback = $i;
             }
         }
+
+        $this->checkedRadio ??= $fallback;
     }
 }

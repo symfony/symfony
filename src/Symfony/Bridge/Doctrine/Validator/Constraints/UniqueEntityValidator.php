@@ -321,6 +321,11 @@ class UniqueEntityValidator extends ConstraintValidator
 
     private function getPropertyValue(string $class, string $name, mixed $object): mixed
     {
+        // reflection doesn't see the private properties of the parent classes
+        while (!property_exists($class, $name) && $parentClass = get_parent_class($class)) {
+            $class = $parentClass;
+        }
+
         $property = new \ReflectionProperty($class, $name);
 
         return $property->getValue($object);

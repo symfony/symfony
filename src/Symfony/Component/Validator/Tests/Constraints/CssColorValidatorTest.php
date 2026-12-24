@@ -217,6 +217,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
             ['rgba(   255,      255,     255,    0.3         )'], ['rgba(255,      255,     255,    0.3)'], ['rgba(255,      255,     255,    .3)'],
             ['rgba(255, 255, 255, 0.3)'], ['rgba(0, 0, 0, 0.3)'], ['rgba(0, 0, 255, 0.3)'], ['rgba(255, 0, 0, 0.3)'], ['rgba(122, 122, 122, 0.3)'], ['rgba(66, 66, 66, 0.3)'],
             ['rgba(255,255,255,0.3)'], ['rgba(0,0,0,0.3)'], ['rgba(0,0,255,0.3)'], ['rgba(255,0,0,0.3)'], ['rgba(122,122,122,0.3)'], ['rgba(66,66,66,0.3)'],
+            ['rgba(255,0,0,1.00)'],
             ['rgba(255,255,255,1)'], ['rgba(0,0,0,0)'], ['rgba(0,0,255,1.0)'], ['rgba(255,0,0,0.3)'], ['rgba(122,122,122,.35)'], ['rgba(66,66,66,0.355)'],
         ];
     }
@@ -250,6 +251,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
             ['hsla(   0,    0%,     20%,   0.4     )'], ['hsla(0,    0%,     20%,   0.4)'], ['hsla(0,    0%,     20%,   .4)'],
             ['hsla(0, 0%, 20%, 0.4)'], ['hsla(0, 100%, 50%, 0.4)'], ['hsla(147, 50%, 47%, 0.4)'], ['hsla(46, 100%, 0%, 0.4)'],
             ['hsla(0,0%,20%,0.4)'], ['hsla(0,100%,50%,0.4)'], ['hsla(147,50%,47%,0.4)'], ['hsla(46,100%,0%,0.4)'],
+            ['hsla(120,50%,50%,1.000)'],
             ['hsla(0,0%,20%,1)'], ['hsla(0,100%,50%,0)'], ['hsla(147,50%,47%,1.0)'], ['hsla(46,100%,0%,.34)'], ['hsla(46,100%,0%,0.355)'],
         ];
     }
@@ -348,6 +350,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     public static function getInvalidRGBA(): array
     {
         return [
+            ['rgba(255,0,0,1.01)'],
             ['rgba(999,999,999,999)'],
             ['rgba(-99,-99,-99,-99)'],
             ['rgba(a,b,c,d)'],
@@ -395,6 +398,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     public static function getInvalidHSLA(): array
     {
         return [
+            ['hsla(120,50%,50%,1.001)'],
             ['hsla(1000, 1000%, 20000%, 999)'],
             ['hsla(-100, -10%, -2%, 999)'],
             ['hsla(a, b, c, d)'],

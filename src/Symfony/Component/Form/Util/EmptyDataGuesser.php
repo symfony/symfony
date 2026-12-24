@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Util;
 
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyWriteInfo;
 
@@ -26,7 +27,7 @@ final class EmptyDataGuesser
 {
     private ReflectionExtractor $writeInfoExtractor;
 
-    /** @var array<string, string|bool|null> */
+    /** @var array<string, string|bool|\Closure|null> */
     private array $guesses = [];
 
     public function __construct()
@@ -36,9 +37,9 @@ final class EmptyDataGuesser
     }
 
     /**
-     * @return string|bool|null The value to use as "empty_data", or null when nothing can be guessed
+     * @return string|bool|\Closure|null The value to use as "empty_data", or null when nothing can be guessed
      */
-    public function guess(string $class, string $property): string|bool|null
+    public function guess(string $class, string $property): string|bool|\Closure|null
     {
         // the guess does not depend on the form type, so a class and a property are enough to identify it
         $key = $class.'::'.$property;
@@ -55,7 +56,8 @@ final class EmptyDataGuesser
 
         return $this->guesses[$key] = match ($writeTargetType->getName()) {
             'string' => '',
-            'int', 'float' => '0',
+            // unlike an empty string, zero is not blank for the validator, so a property that is still null is left as is
+            'int', 'float' => $this->isNullByDefault($class, $property) ? static fn (FormInterface $form): ?string => null === $form->getData() ? null : '0' : '0',
             'bool' => false,
             default => null,
         };
@@ -107,17 +109,41 @@ final class EmptyDataGuesser
      */
     private function getPromotedReadonlyPropertyType(string $class, string $property): ?\ReflectionType
     {
+        $property = $this->getProperty($class, $property);
+
+        return $property?->isPromoted() && $property->isReadOnly() ? $property->getType() : null;
+    }
+
+    /**
+     * Tells whether the property accepts null and starts with it, although its mutator refuses null.
+     */
+    private function isNullByDefault(string $class, string $property): bool
+    {
+        if (!$property = $this->getProperty($class, $property)) {
+            return false;
+        }
+
+        if ($property->isPromoted()) {
+            $parameter = new \ReflectionParameter([$property->class, '__construct'], $property->name);
+
+            return $parameter->allowsNull() && (!$parameter->isDefaultValueAvailable() || null === $parameter->getDefaultValue());
+        }
+
+        return ($property->getType()?->allowsNull() ?? true) && null === $property->getDefaultValue();
+    }
+
+    private function getProperty(string $class, string $property): ?\ReflectionProperty
+    {
         try {
             $reflector = new \ReflectionClass($class);
             // a child class does not list the private properties of its parent classes
             while (!$reflector->hasProperty($property) && $reflector->getParentClass()) {
                 $reflector = $reflector->getParentClass();
             }
-            $property = $reflector->getProperty($property);
+
+            return $reflector->getProperty($property);
         } catch (\ReflectionException) {
             return null;
         }
-
-        return $property->isPromoted() && $property->isReadOnly() ? $property->getType() : null;
     }
 }

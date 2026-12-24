@@ -466,7 +466,7 @@ class Email extends Message
             return [new TextPart($this->html, $this->htmlCharset, 'html'), $this->attachments, []];
         }
 
-        $names = [];
+        $references = [];
         $htmlPart = null;
         $html = $this->html;
         if (null !== $html) {
@@ -475,16 +475,20 @@ class Email extends Message
 
             // (*SKIP) resumes at the end of a tag that has no reference, instead of scanning the tag again from each tag opener inside it
             $regexes = [
-                '<img\s++(?:[^>]*src\s*=\s*(?:([\'"])cid:(.+?)\\1|cid:([^>\s]+))|[^>]*+(*SKIP)(*F))',
-                '<\w+\s++(?:[^>]*background\s*=\s*(?:([\'"])cid:(.+?)\\1|cid:([^>\s]+))|[^>]*+(*SKIP)(*F))',
+                '<img\s++(?:[^>]*src\s*=\s*(?:([\'"])(cid:.+?)\\1|(cid:[^>\s]+))|[^>]*+(*SKIP)(*F))',
+                '<\w+\s++(?:[^>]*background\s*=\s*(?:([\'"])(cid:.+?)\\1|(cid:[^>\s]+))|[^>]*+(*SKIP)(*F))',
             ];
             $tmpMatches = [];
             foreach ($regexes as $regex) {
                 preg_match_all('/'.$regex.'/i', $html, $tmpMatches);
-                $names = array_merge($names, $tmpMatches[2], $tmpMatches[3]);
+                foreach (array_merge($tmpMatches[2], $tmpMatches[3]) as $reference) {
+                    if ('' !== $reference) {
+                        $references[$reference] = substr($reference, 4);
+                    }
+                }
             }
-            $names = array_filter(array_unique($names), 'strlen');
         }
+        $names = array_unique($references);
 
         $otherParts = $relatedParts = [];
         $cidReplacements = [];
@@ -497,7 +501,6 @@ class Email extends Message
                     continue 2;
                 }
 
-                $cidReplacements['cid:'.$name] = 'cid:'.$part->getContentId();
                 $relatedParts[$name] = $part;
                 $part->setName($part->getName() ?? $part->getContentId())->asInline();
 
@@ -505,6 +508,11 @@ class Email extends Message
             }
 
             $otherParts[] = $part;
+        }
+        foreach ($references as $reference => $name) {
+            if (isset($relatedParts[$name])) {
+                $cidReplacements[$reference] = 'cid:'.$relatedParts[$name]->getContentId();
+            }
         }
         if ($cidReplacements) {
             // all references are replaced at once as strtr() matches the longest name first and

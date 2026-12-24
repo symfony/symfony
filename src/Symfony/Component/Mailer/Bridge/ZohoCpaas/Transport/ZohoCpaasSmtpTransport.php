@@ -13,13 +13,9 @@ namespace Symfony\Component\Mailer\Bridge\ZohoCpaas\Transport;
 
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Header\TrackingHeader;
-use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mime\Header\Headers;
-use Symfony\Component\Mime\Message;
-use Symfony\Component\Mime\RawMessage;
 
 /**
  * Relays through the SMTP server of Zoho CPaaS, formerly ZeptoMail.
@@ -46,20 +42,10 @@ final class ZohoCpaasSmtpTransport extends EsmtpTransport
         $this->setPassword($password);
     }
 
-    public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
-    {
-        if ($message instanceof Message) {
-            $message = clone $message;
-            $this->addTrackingHeaders($message->getHeaders());
-        }
-
-        return parent::send($message, $envelope);
-    }
-
     /**
      * @see https://www.zoho.com/cpaas/help/email-tracking.html
      */
-    private function addTrackingHeaders(Headers $headers): void
+    protected function addTrackingHeaders(Headers $headers): void
     {
         if (!$tracking = TrackingHeader::fromHeaders($headers)) {
             return;

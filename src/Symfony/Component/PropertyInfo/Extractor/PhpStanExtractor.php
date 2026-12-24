@@ -392,6 +392,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
         }
 
         $ucFirstProperty = ucfirst($property);
+        $inherit = true;
 
         if ([$docBlock, $constructorDocBlock, $source, $declaringClass, $selfClass] = $this->getDocBlockFromProperty($class, $property)) {
             if (!$docBlock?->getTagsByName('@var') && $constructorDocBlock) {
@@ -405,9 +406,9 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
             }
         } elseif ($inheritedData = $this->getInheritedDocBlockFromProperty($class, $property)) {
             $data = $inheritedData;
-        } elseif ([$docBlock, $_, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::ACCESSOR)) {
+        } elseif ([$docBlock, $_, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::ACCESSOR, $inherit)) {
             $data = [$docBlock, self::ACCESSOR, null, $declaringClass, $selfClass];
-        } elseif ([$docBlock, $prefix, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::MUTATOR)) {
+        } elseif ([$docBlock, $prefix, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::MUTATOR, $inherit)) {
             $data = [$docBlock, self::MUTATOR, $prefix, $declaringClass, $selfClass];
         } else {
             $data = [null, null, null, null, null];
@@ -462,9 +463,11 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
     }
 
     /**
+     * @param bool $inherit Whether a method without a type tag of its own inherits the docblock of the method that it overrides; set to false when the native type of the accessor is more precise than the type that it inherits
+     *
      * @return array{PhpDocNode, string, string, string}|null
      */
-    private function getDocBlockFromMethod(string $class, string $ucFirstProperty, int $type): ?array
+    private function getDocBlockFromMethod(string $class, string $ucFirstProperty, int $type, bool &$inherit): ?array
     {
         $prefixes = self::ACCESSOR === $type ? $this->accessorPrefixes : $this->mutatorPrefixes;
         $prefix = null;
@@ -509,8 +512,12 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
 
         $phpDocNode = ($rawDocNode = $method->getDocComment()) ? $this->getPhpDocNode($rawDocNode) : null;
 
-        if (!(self::ACCESSOR === $type ? $phpDocNode?->getReturnTagValues() : $phpDocNode?->getParamTagValues()) && $inheritedDocBlock = $this->getInheritedDocBlock(self::ACCESSOR === $type ? $method : $method->getParameters()[0])) {
-            return [$inheritedDocBlock[0], $prefix, $inheritedDocBlock[3], $inheritedDocBlock[4]];
+        if ($inherit && !(self::ACCESSOR === $type ? $phpDocNode?->getReturnTagValues() : $phpDocNode?->getParamTagValues())) {
+            if ($inheritedDocBlock = $this->getInheritedDocBlock(self::ACCESSOR === $type ? $method : $method->getParameters()[0])) {
+                return [$inheritedDocBlock[0], $prefix, $inheritedDocBlock[3], $inheritedDocBlock[4]];
+            }
+
+            $inherit = false !== $inheritedDocBlock;
         }
 
         if (!$phpDocNode) {
@@ -531,15 +538,15 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
             return null;
         }
 
-        return $this->canAccessMemberBasedOnItsVisibility($reflectionProperty) ? $this->getInheritedDocBlock($reflectionProperty) : null;
+        return $this->canAccessMemberBasedOnItsVisibility($reflectionProperty) ? $this->getInheritedDocBlock($reflectionProperty) ?: null : null;
     }
 
     /**
      * Returns the docblock that a member without a type tag of its own inherits, with the tag to read, the class where the docblock is written and the class that "self" refers to in it.
      *
-     * @return array{PhpDocNode, int, null, string, string}|null
+     * @return array{PhpDocNode, int, null, string, string}|false|null False when the native type of the member is more precise than the type of the docblock
      */
-    private function getInheritedDocBlock(\ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member): ?array
+    private function getInheritedDocBlock(\ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member): array|false|null
     {
         foreach (PhpDocInheritance::getOverriddenMembers($member) as [$overriddenMember, $docClass, $selfClass]) {
             if (!$rawDocNode = ($overriddenMember instanceof \ReflectionParameter ? $overriddenMember->getDeclaringFunction() : $overriddenMember)->getDocComment()) {
@@ -555,7 +562,17 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
             };
 
             if ($tagValues) {
-                return PhpDocInheritance::hasSameNativeType($member, $overriddenMember, $selfClass) ? [$docNode, $source, null, $docClass->name, $selfClass] : null;
+                if (!PhpDocInheritance::hasSameNativeType($member, $overriddenMember, $selfClass)) {
+                    return null;
+                }
+
+                try {
+                    $type = $this->stringTypeResolver->resolve((string) (\is_array($tagValues) ? $tagValues[0] : $tagValues)->type, $this->createTypeContext($member->getDeclaringClass()->name, $docClass->name, $selfClass));
+                } catch (UnsupportedException|InvalidArgumentException) {
+                    $type = null;
+                }
+
+                return !$type || PhpDocInheritance::fitsAddedNativeType($type, $member, $overriddenMember) ? [$docNode, $source, null, $docClass->name, $selfClass] : false;
             }
         }
 

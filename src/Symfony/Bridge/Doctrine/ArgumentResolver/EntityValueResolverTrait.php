@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Doctrine\ArgumentResolver;
 
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NoResultException;
@@ -82,6 +83,8 @@ trait EntityValueResolverTrait
             return $manager->getRepository($options->class)->find($id);
         } catch (NoResultException|ConversionException) {
             return null;
+        } catch (DriverException $e) {
+            return self::isInvalidValue($e) ? null : throw $e;
         }
     }
 
@@ -113,6 +116,8 @@ trait EntityValueResolverTrait
             return $manager->getRepository($options->class)->findBy($criteria);
         } catch (ConversionException) {
             return [];
+        } catch (DriverException $e) {
+            return self::isInvalidValue($e) ? [] : throw $e;
         }
     }
 
@@ -137,6 +142,8 @@ trait EntityValueResolverTrait
             return $manager->getRepository($options->class)->findOneBy($criteria);
         } catch (NoResultException|ConversionException) {
             return null;
+        } catch (DriverException $e) {
+            return self::isInvalidValue($e) ? null : throw $e;
         }
     }
 
@@ -172,5 +179,13 @@ trait EntityValueResolverTrait
         }
 
         return $criteria;
+    }
+
+    /**
+     * Tells whether the database rejected a value that doesn't fit the type of its column, as PostgreSQL does for "abc" or 4397945181 in an integer one.
+     */
+    private static function isInvalidValue(DriverException $e): bool
+    {
+        return \in_array($e->getSQLState(), ['22003', '22P02'], true);
     }
 }

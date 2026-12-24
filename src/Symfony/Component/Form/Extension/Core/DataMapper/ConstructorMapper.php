@@ -14,6 +14,8 @@ namespace Symfony\Component\Form\Extension\Core\DataMapper;
 use Symfony\Component\Form\Exception\LogicException;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Util\InheritDataAwareIterator;
+use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\PropertyInfo\PropertyWriteInfo;
 
 /**
  * Passes the data of forms to the constructor of the class they are mapped to.
@@ -25,9 +27,11 @@ use Symfony\Component\Form\Util\InheritDataAwareIterator;
 final class ConstructorMapper
 {
     /**
-     * @var array<class-string, array{parameters: array<string, \ReflectionParameter>, promoted: array<string, \ReflectionProperty>, readonly: array<string, \ReflectionProperty>, required: bool, replaceable: bool}>
+     * @var array<class-string, array{parameters: array<string, \ReflectionParameter>, promoted: array<string, \ReflectionProperty>, readonly: array<string, \ReflectionProperty>, writable: array<string, true>, required: bool, replaceable: bool}>
      */
     private static array $constructors = [];
+
+    private static ReflectionExtractor $writeInfoExtractor;
 
     /**
      * Creates an instance of the class from the data of the children of the form.
@@ -142,7 +146,8 @@ final class ConstructorMapper
         $emptyForms = [];
 
         foreach ($constructor['parameters'] as $name => $parameter) {
-            $form = $forms[$name] ?? null;
+            // the data mapper writes these properties once the object is created
+            $form = isset($constructor['writable'][$name]) ? null : $forms[$name] ?? null;
 
             if (self::hasSubmittedData($form)) {
                 if (self::resolveArgument($parameter, $form, $argument)) {
@@ -218,6 +223,24 @@ final class ConstructorMapper
     }
 
     /**
+     * Tells whether a property can be written without the constructor, by its mutators or directly.
+     */
+    private static function isWritable(string $class, string $property): bool
+    {
+        // the same extractor as PropertyAccessor
+        $writeInfo = (self::$writeInfoExtractor ??= new ReflectionExtractor(['set'], null, null, false))->getWriteInfo($class, $property, [
+            'enable_getter_setter_extraction' => true,
+            'enable_constructor_extraction' => false,
+        ]);
+
+        return match ($writeInfo?->getType()) {
+            PropertyWriteInfo::TYPE_ADDER_AND_REMOVER => true,
+            PropertyWriteInfo::TYPE_METHOD, PropertyWriteInfo::TYPE_PROPERTY => PropertyWriteInfo::VISIBILITY_PUBLIC === $writeInfo->getVisibility(),
+            default => false,
+        };
+    }
+
+    /**
      * @param class-string $class
      */
     private static function getConstructor(string $class): array
@@ -230,6 +253,7 @@ final class ConstructorMapper
             'parameters' => [],
             'promoted' => [],
             'readonly' => [],
+            'writable' => [],
             'required' => false,
             'replaceable' => true,
         ];
@@ -257,6 +281,10 @@ final class ConstructorMapper
                 if ($property->isReadOnly()) {
                     $constructor['readonly'][$parameter->name] = $property;
                 }
+            }
+
+            if ($parameter->isDefaultValueAvailable() && !isset($constructor['readonly'][$parameter->name]) && self::isWritable($class, $parameter->name)) {
+                $constructor['writable'][$parameter->name] = true;
             }
         }
 

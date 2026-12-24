@@ -28,6 +28,7 @@ use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyAddress;
 use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyChild;
 use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyEntity;
 use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyPerson;
+use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyWithOptionalArguments;
 use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyWithWriteOnlyVirtual;
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
 
@@ -159,6 +160,26 @@ class ConstructorMappingTest extends FormIntegrationTestCase
         $form->submit(['name' => 'bernhard']);
 
         $this->assertSame('BERNHARD', $form->getData()->getName());
+    }
+
+    public function testMutatorsOfOptionalArgumentsAreCalled()
+    {
+        $form = $this->createReadonlyWithOptionalArgumentsForm();
+
+        $form->submit(['reference' => 'A1', 'tags' => ['a', 'b'], 'name' => 'bernhard']);
+
+        $this->assertEquals(new ReadonlyWithOptionalArguments('A1', new \ArrayObject(['a', 'b']), 'BERNHARD'), $form->getData());
+    }
+
+    public function testMutatorsOfOptionalArgumentsAreCalledWhenTheDataIsReplaced()
+    {
+        $data = new ReadonlyWithOptionalArguments('A1', new \ArrayObject(['a']), 'BERNHARD');
+        $form = $this->createReadonlyWithOptionalArgumentsForm($data);
+
+        $form->submit(['reference' => 'A2', 'tags' => ['a', 'b'], 'name' => 'fabien']);
+
+        $this->assertNotSame($data, $form->getData());
+        $this->assertEquals(new ReadonlyWithOptionalArguments('A2', new \ArrayObject(['a', 'b']), 'FABIEN'), $form->getData());
     }
 
     #[DataProvider('provideFieldsWithoutSubmittedData')]
@@ -368,6 +389,15 @@ class ConstructorMappingTest extends FormIntegrationTestCase
 
         $this->assertTrue($form->isSynchronized());
         $this->assertEquals(new ReadonlyWithWriteOnlyVirtual('Fabien'), $form->getData());
+    }
+
+    private function createReadonlyWithOptionalArgumentsForm(?ReadonlyWithOptionalArguments $data = null): FormInterface
+    {
+        return $this->factory->createBuilder(FormType::class, $data, ['data_class' => ReadonlyWithOptionalArguments::class])
+            ->add('reference', TextType::class)
+            ->add('tags', CollectionType::class, ['allow_add' => true])
+            ->add('name', TextType::class)
+            ->getForm();
     }
 
     private function createAddressForm(?ReadonlyAddress $data = null): FormInterface

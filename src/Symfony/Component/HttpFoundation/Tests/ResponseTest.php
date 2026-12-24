@@ -210,6 +210,15 @@ class ResponseTest extends ResponseTestCase
         }
     }
 
+    public function testRepeatedIfNoneMatchHeaders()
+    {
+        $request = new Request();
+        $request->headers->set('If-None-Match', ['"old"', '"other", "current"']);
+
+        $this->assertSame(['"old"', '"other"', '"current"'], $request->getETags());
+        $this->assertTrue((new Response())->setEtag('current')->isNotModified($request));
+    }
+
     public function testIsNotModifiedEtag()
     {
         $etagOne = 'randomly_generated_etag';

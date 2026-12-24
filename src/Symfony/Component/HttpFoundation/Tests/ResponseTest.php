@@ -595,6 +595,14 @@ class ResponseTest extends ResponseTestCase
         $this->assertEquals($vary, $response->getVary(), '->getVary() parses multiple header name values in arrays');
     }
 
+    public function testGetVaryIgnoresEmptyElements()
+    {
+        $response = new Response();
+        $response->setVary([' Accept-Encoding, ', '', ', Origin ']);
+
+        $this->assertSame(['Accept-Encoding', 'Origin'], $response->getVary());
+    }
+
     public function testSetVary()
     {
         $response = new Response();

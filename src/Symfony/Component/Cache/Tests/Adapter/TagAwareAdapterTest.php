@@ -21,6 +21,7 @@ use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
+use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Cache\Tests\Fixtures\PrunableAdapter;
 use Symfony\Component\Cache\Tests\Fixtures\ResettableAdapter;
@@ -119,6 +120,30 @@ class TagAwareAdapterTest extends AdapterTestCase
         }
 
         $this->assertSame(['123', '456'], $keys);
+    }
+
+    public function testDeferredItemsOnlyKeepTheirOwnTags()
+    {
+        $pool = new TagAwareAdapter(new ArrayAdapter());
+        $tagsByKey = ['foo' => ['shared', 'tag-foo'], 'bar' => ['shared', 'tag-bar', '123'], 'baz' => []];
+
+        foreach ($tagsByKey as $key => $tags) {
+            $pool->saveDeferred($pool->getItem($key)->set($key)->tag($tags));
+        }
+        $this->assertTrue($pool->commit());
+
+        foreach ($pool->getItems(['foo', 'bar', 'baz']) as $key => $item) {
+            $this->assertSame($key, $item->get());
+            $this->assertEquals($tagsByKey[$key], array_keys($item->getMetadata()[CacheItem::METADATA_TAGS]));
+        }
+
+        $pool->invalidateTags(['tag-foo']);
+        $this->assertFalse($pool->hasItem('foo'));
+        $this->assertTrue($pool->hasItem('bar'));
+
+        $pool->invalidateTags(['shared']);
+        $this->assertFalse($pool->hasItem('bar'));
+        $this->assertTrue($pool->hasItem('baz'));
     }
 
     public function testInvalidateTagsWithArrayAdapter()

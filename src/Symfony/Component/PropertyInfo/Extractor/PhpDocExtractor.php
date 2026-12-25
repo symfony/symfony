@@ -173,7 +173,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
             }
 
             try {
-                $this->constructorDocBlocks[$class] = $reflectionConstructor ? [$this->docBlockFactory->create($reflectionConstructor, $this->createFromReflector(PhpDocInheritance::getDeclaringTrait($reflectionConstructor) ?? $reflectionConstructor->getDeclaringClass())), $reflectionConstructor->class] : false;
+                $this->constructorDocBlocks[$class] = $reflectionConstructor?->getDocComment() ? [$this->docBlockFactory->create($reflectionConstructor, $this->createFromReflector(PhpDocInheritance::getDeclaringTrait($reflectionConstructor) ?? $reflectionConstructor->getDeclaringClass())), $reflectionConstructor->class] : false;
             } catch (\InvalidArgumentException) {
                 $this->constructorDocBlocks[$class] = false;
             }
@@ -259,6 +259,11 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
             return null;
         }
 
+        // creating the context parses the whole file
+        if (!$rawDoc = $reflectionProperty->getDocComment()) {
+            return null;
+        }
+
         $reflector = $reflectionProperty->getDeclaringClass();
 
         foreach ($reflector->getTraits() as $trait) {
@@ -278,7 +283,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
             return null;
         } catch (\RuntimeException) {
             // Workaround for phpdocumentor/reflection-docblock < 6 not supporting ?Type<...> syntax
-            if (($rawDoc = $reflectionProperty->getDocComment()) && $docBlock = $this->getNullableGenericDocBlock($rawDoc, $context)) {
+            if ($docBlock = $this->getNullableGenericDocBlock($rawDoc, $context)) {
                 return [$docBlock, $declaringClass ?? ($reflector->isTrait() ? $originalClass : $reflector->getName())];
             }
 
@@ -352,6 +357,10 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
             }
         }
 
+        if (!$rawDoc = $method->getDocComment()) {
+            return null;
+        }
+
         $context = $this->createFromReflector(PhpDocInheritance::getDeclaringTrait($method) ?? $method->getDeclaringClass());
 
         try {
@@ -360,7 +369,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
             return null;
         } catch (\RuntimeException) {
             // Workaround for phpdocumentor/reflection-docblock < 6 not supporting ?Type<...> syntax
-            if (($rawDoc = $method->getDocComment()) && $docBlock = $this->getNullableGenericDocBlock($rawDoc, $context)) {
+            if ($docBlock = $this->getNullableGenericDocBlock($rawDoc, $context)) {
                 return [$docBlock, $type, $prefix, $declaringClass, false];
             }
 
@@ -376,8 +385,14 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
     private function getInheritedDocBlock(\ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member): array|false|null
     {
         foreach (PhpDocInheritance::getOverriddenMembers($member) as [$overriddenMember, $docClass, $selfClass]) {
+            $documentedMember = $overriddenMember instanceof \ReflectionParameter ? $overriddenMember->getDeclaringFunction() : $overriddenMember;
+
+            if (!$documentedMember->getDocComment()) {
+                continue;
+            }
+
             try {
-                $docBlock = $this->docBlockFactory->create($overriddenMember instanceof \ReflectionParameter ? $overriddenMember->getDeclaringFunction() : $overriddenMember, $this->createFromReflector($docClass));
+                $docBlock = $this->docBlockFactory->create($documentedMember, $this->createFromReflector($docClass));
             } catch (\InvalidArgumentException|\RuntimeException) {
                 continue;
             }

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mailer\Bridge\Mailchimp\Tests\Webhook;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mailer\Bridge\Mailchimp\RemoteEvent\MailchimpPayloadConverter;
 use Symfony\Component\Mailer\Bridge\Mailchimp\Webhook\MailchimpRequestParser;
@@ -65,5 +66,61 @@ class MailchimpRequestParserTest extends AbstractRequestParserTestCase
     public function testSuccessfulResponseIsA200()
     {
         $this->assertSame(200, $this->createRequestParser()->createSuccessfulResponse()->getStatusCode());
+    }
+
+    #[DataProvider('provideUnusableEvents')]
+    public function testUnusableEventDoesNotDiscardTheOtherEventsOfTheBatch(array $unusableEvent)
+    {
+        $request = $this->createBatchRequest($unusableEvent, self::getEvent('delivered'), $unusableEvent, self::getEvent('opens'));
+
+        $events = $this->createRequestParser()->parse($request, $this->getSecret());
+
+        $this->assertSame(['delivered', 'open'], array_map(static fn ($event) => $event->getName(), $events));
+    }
+
+    public static function provideUnusableEvents(): iterable
+    {
+        yield from self::provideIgnoredEvents();
+        yield 'unsupported event' => [['event' => 'unknown'] + self::getEvent('opens')];
+    }
+
+    #[DataProvider('provideIgnoredEvents')]
+    public function testBatchWithIgnoredEventsOnlyIsAnsweredWithA200(array $ignoredEvent)
+    {
+        try {
+            $this->createRequestParser()->parse($this->createBatchRequest($ignoredEvent, $ignoredEvent), $this->getSecret());
+            $this->fail('A RejectWebhookException with a 200 status code should have been thrown.');
+        } catch (RejectWebhookException $e) {
+            $this->assertSame(200, $e->getStatusCode());
+        }
+    }
+
+    public static function provideIgnoredEvents(): iterable
+    {
+        yield 'open with an empty msg' => [['msg' => []] + self::getEvent('opens')];
+        yield 'sync event' => [['ts' => 1365109999, 'type' => 'denylist', 'action' => 'add']];
+    }
+
+    public function testBatchWithUnsupportedEventsOnlyIsRejected()
+    {
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Unsupported event "unknown".');
+
+        $this->createRequestParser()->parse($this->createBatchRequest(['event' => 'unknown'] + self::getEvent('opens')), $this->getSecret());
+    }
+
+    private static function getEvent(string $fixture): array
+    {
+        return json_decode(file_get_contents(__DIR__.'/Fixtures/'.$fixture.'.json'), true)['mandrill_events'][0];
+    }
+
+    private function createBatchRequest(array ...$events): Request
+    {
+        $signedData = 'http://localhost/mandrill_events'.json_encode($events, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
+
+        return $this->createRequest(json_encode([
+            'mandrill_events' => $events,
+            'X-Mandrill-Signature' => base64_encode(hash_hmac('sha1', $signedData, $this->getSecret(), true)),
+        ]));
     }
 }

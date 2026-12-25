@@ -15,8 +15,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Event\TabChangeEvent;
 use Symfony\Component\Tui\Render\RenderContext;
+use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
+use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
 use Symfony\Component\Tui\Widget\TabItem;
 use Symfony\Component\Tui\Widget\TabPosition;
@@ -115,6 +117,41 @@ class TabsWidgetTest extends TestCase
         $tabs->handleInput("\r");
 
         $this->assertSame($first, $tui->getFocus());
+    }
+
+    public function testHiddenContentIsNotFocused()
+    {
+        $hidden = new InputWidget()->setStyle(new Style()->withHidden());
+        $visible = new InputWidget();
+        $form = new ContainerWidget()->add(new ContainerWidget()->add($hidden))->add($visible);
+        $tabs = new TabsWidget([
+            new TabItem('first', 'First', $first = new InputWidget()),
+            new TabItem('second', 'Second', $form),
+        ])->setFocusContentOnSwitch(true);
+
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        $tui->add(new InputWidget())->add($tabs);
+        $tui->setFocus($first);
+
+        $tabs->setActiveTab(1);
+        $this->assertSame($visible, $tui->getFocus());
+
+        // Hidden after the tab was opened
+        $tui->setFocus($tabs);
+        $hidden->setStyle(null);
+        $visible->setStyle(new Style()->withHidden());
+        $tabs->handleInput("\r");
+        $this->assertSame($hidden, $tui->getFocus());
+
+        // With nothing visible to focus, the tabs get the focus
+        $tabs->setActiveTab(0);
+        $form->setStyle(new Style()->withHidden());
+        $tabs->setActiveTab(1);
+        $this->assertSame($tabs, $tui->getFocus());
+        $tabs->handleInput("\r");
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame($tabs, $tui->getFocus());
     }
 
     public function testTabChangeEventIsDispatched()

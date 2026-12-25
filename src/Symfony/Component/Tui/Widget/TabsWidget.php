@@ -72,8 +72,6 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
 
     private int $activeIndex = 0;
 
-    private (FocusableInterface&AbstractWidget)|null $activeFocusableContent = null;
-
     private bool $focusContentOnSwitch = false;
 
     /**
@@ -120,7 +118,6 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
 
         if ($isFirst) {
             $this->attachChild($widget);
-            $this->activeFocusableContent = $this->findFirstFocusable($widget);
         }
 
         $this->invalidate();
@@ -157,9 +154,6 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
             if ($wasActive && $this->tabs) {
                 $newActive = $this->tabs[$this->activeIndex]->getContent();
                 $this->attachChild($newActive);
-                $this->activeFocusableContent = $this->findFirstFocusable($newActive);
-            } elseif (!$this->tabs) {
-                $this->activeFocusableContent = null;
             }
 
             if ($focusWasInside) {
@@ -201,7 +195,6 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
 
         $this->tabs = [];
         $this->activeIndex = 0;
-        $this->activeFocusableContent = null;
 
         if ($focusWasInside) {
             $this->refocusAfterSwitch($focusManager);
@@ -285,8 +278,6 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
         $activeContent = $this->tabs[$this->activeIndex]->getContent();
 
         $this->attachChild($activeContent);
-
-        $this->activeFocusableContent = $this->findFirstFocusable($activeContent);
 
         if (null !== $focusManager && $this->isWidgetContainedIn($focusedBefore, $previousContent)) {
             $this->refocusAfterSwitch($focusManager);
@@ -374,8 +365,8 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
             }
         }
 
-        if ($kb->matches($data, 'select_confirm') && null !== $this->activeFocusableContent) {
-            $this->getContext()?->getFocusManager()->setFocus($this->activeFocusableContent);
+        if ($kb->matches($data, 'select_confirm')) {
+            $this->getContext()?->getFocusManager()->focusWithin($this->tabs[$this->activeIndex]->getContent());
         }
     }
 
@@ -411,21 +402,6 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
             'cursor_right' => [Key::RIGHT],
             'select_confirm' => [Key::ENTER],
         ];
-    }
-
-    protected function onAttach(WidgetContext $context): void
-    {
-        if (!$this->tabs) {
-            return;
-        }
-
-        $activeContent = $this->tabs[$this->activeIndex]->getContent();
-        $this->activeFocusableContent = $this->findFirstFocusable($activeContent);
-    }
-
-    protected function onDetach(): void
-    {
-        $this->activeFocusableContent = null;
     }
 
     /**
@@ -715,29 +691,9 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
 
     private function refocusAfterSwitch(FocusManager $focusManager): void
     {
-        if ($this->focusContentOnSwitch && null !== $this->activeFocusableContent) {
-            $focusManager->setFocus($this->activeFocusableContent);
-        } else {
+        if (!$this->focusContentOnSwitch || !$this->tabs || !$focusManager->focusWithin($this->tabs[$this->activeIndex]->getContent())) {
             $focusManager->setFocus($this);
         }
-    }
-
-    private function findFirstFocusable(AbstractWidget $widget): (FocusableInterface&AbstractWidget)|null
-    {
-        if ($widget instanceof FocusableInterface) {
-            return $widget;
-        }
-
-        if ($widget instanceof ParentInterface) {
-            foreach ($widget->all() as $child) {
-                $found = $this->findFirstFocusable($child);
-                if (null !== $found) {
-                    return $found;
-                }
-            }
-        }
-
-        return null;
     }
 
     private function isWidgetContainedIn(?AbstractWidget $needle, AbstractWidget $haystack): bool

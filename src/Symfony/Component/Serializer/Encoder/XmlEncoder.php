@@ -312,14 +312,27 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             return $node->nodeValue;
         }
 
-        if (1 === $node->childNodes->length && \in_array($node->firstChild->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true)) {
-            return $node->firstChild->nodeValue;
+        if (\in_array($node->firstChild->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true)) {
+            $next = $node->firstChild->nextSibling;
+            while ($next && $this->continuesCdataSection($next)) {
+                $next = $next->nextSibling;
+            }
+
+            if (!$next) {
+                return $node->textContent;
+            }
         }
 
         $value = [];
         $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];
         foreach ($node->childNodes as $subnode) {
             if (\in_array($subnode->nodeType, $decoderIgnoredNodeTypes, true)) {
+                continue;
+            }
+
+            if ($this->continuesCdataSection($subnode)) {
+                $value[$subnode->nodeName][array_key_last($value[$subnode->nodeName])] .= $subnode->nodeValue;
+
                 continue;
             }
 
@@ -340,6 +353,15 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         return $value;
+    }
+
+    /**
+     * Checks if a CDATA section directly follows another one; libxml merged such sections before version 2.14.
+     */
+    private function continuesCdataSection(\DOMNode $node): bool
+    {
+        return \XML_CDATA_SECTION_NODE === $node->nodeType
+            && \XML_CDATA_SECTION_NODE === $node->previousSibling?->nodeType;
     }
 
     private function addXmlNamespaces(array $data, \DOMNode $node, \DOMDocument $document): array

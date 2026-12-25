@@ -1468,6 +1468,29 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertTraceNotContains('miss');
     }
 
+    public function testValidationAddsTheVaryHeaderOfThe304ToTheCachedResponse()
+    {
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'Good morning', 'headers' => ['Cache-Control' => 'public', 'ETag' => '"en"', 'Vary' => 'X-Theme']],
+            ['status' => 304, 'body' => '', 'headers' => ['Cache-Control' => 'public, s-maxage=600', 'ETag' => '"en"', 'Vary' => ['Accept-Encoding', 'accept-language, x-theme']]],
+            ['status' => 200, 'body' => 'Guten Tag', 'headers' => ['Cache-Control' => 'public, s-maxage=600', 'ETag' => '"de"', 'Vary' => 'Accept-Language']],
+        ]);
+
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'en']);
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'en']);
+        $this->assertTraceContains('valid');
+        $this->assertSame('Good morning', $this->response->getContent());
+        $this->assertSame(['X-Theme', 'Accept-Encoding', 'accept-language'], $this->response->getVary());
+
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'de']);
+        $this->assertTraceContains('miss');
+        $this->assertSame('Guten Tag', $this->response->getContent());
+
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'en']);
+        $this->assertTraceContains('fresh');
+        $this->assertSame('Good morning', $this->response->getContent());
+    }
+
     public function testValidationDoesNotRefreshTheCachedEntryWithTheEtagsOfTheClient()
     {
         $version = 1;

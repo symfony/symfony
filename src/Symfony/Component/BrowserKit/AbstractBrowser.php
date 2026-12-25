@@ -623,19 +623,24 @@ abstract class AbstractBrowser
         }
 
         $request = $this->internalRequest;
+        $method = $request->getMethod();
+        $switchToGet = match ($this->internalResponse->getStatusCode()) {
+            301, 302 => 'POST' === strtoupper($method),
+            303 => !\in_array(strtoupper($method), ['GET', 'HEAD'], true),
+            default => false,
+        };
 
-        if ($isMetaRefresh || \in_array($this->internalResponse->getStatusCode(), [301, 302, 303], true)) {
+        if ($isMetaRefresh || $switchToGet) {
             $method = 'GET';
             $files = [];
             $content = null;
         } else {
-            $method = $request->getMethod();
             $files = $request->getFiles();
             $content = $request->getContent();
         }
 
-        if ('GET' === strtoupper($method)) {
-            // Don't forward parameters for GET request as it should reach the redirection URI
+        if (\in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
+            // Don't forward query parameters to the redirection URI
             $parameters = [];
         } else {
             $parameters = $request->getParameters();

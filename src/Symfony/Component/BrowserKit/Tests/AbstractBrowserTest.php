@@ -850,6 +850,29 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame(3, $client->getMaxRedirects(), '->getMaxRedirects() returns assigned value');
     }
 
+    public function testFollowRedirectPreservesHead()
+    {
+        $client = $this->getBrowser();
+        foreach ([301, 302, 303] as $code) {
+            $client->setNextResponse(new Response('', $code, ['Location' => '/target']));
+            $client->request('HEAD', '/start');
+
+            $this->assertSame('HEAD', $client->getRequest()->getMethod());
+        }
+    }
+
+    public function testFollowRedirectWithPutMethod()
+    {
+        $client = $this->getBrowser();
+        foreach ([301, 302, 303] as $code) {
+            $client->setNextResponse(new Response('', $code, ['Location' => '/target']));
+            $client->request('PUT', '/start', [], [], [], 'payload');
+
+            $this->assertSame(303 === $code ? 'GET' : 'PUT', $client->getRequest()->getMethod());
+            $this->assertSame(303 === $code ? null : 'payload', $client->getRequest()->getContent());
+        }
+    }
+
     public function testFollowRedirectWithPostMethod()
     {
         $parameters = ['foo' => 'bar'];

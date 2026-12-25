@@ -480,6 +480,33 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileDoesNotExist($basePath.'file');
     }
 
+    public function testRemoveDeletesJunctionsButNotTheirTarget()
+    {
+        if ('\\' !== \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test is specific to Windows.');
+        }
+
+        $basePath = $this->workspace.\DIRECTORY_SEPARATOR;
+
+        mkdir($basePath.'target');
+        touch($basePath.'target'.\DIRECTORY_SEPARATOR.'file');
+        mkdir($basePath.'dir'.\DIRECTORY_SEPARATOR.'sub', 0o777, true);
+        mkdir($basePath.'missing');
+
+        foreach (['junction' => 'target', 'slash' => 'target', 'dir\sub\junction' => 'target', 'dir\dangling' => 'missing'] as $junction => $target) {
+            exec(\sprintf('mklink /J "%s" "%s"', $basePath.$junction, $basePath.$target), $output, $exitCode);
+            $this->assertSame(0, $exitCode);
+        }
+
+        rmdir($basePath.'missing');
+
+        $this->filesystem->remove([$basePath.'junction', $basePath.'slash'.\DIRECTORY_SEPARATOR, $basePath.'dir']);
+
+        clearstatcache();
+        $this->assertSame(['.', '..', 'target'], scandir($this->workspace));
+        $this->assertFileExists($basePath.'target'.\DIRECTORY_SEPARATOR.'file');
+    }
+
     public function testRemoveIgnoresNonExistingFiles()
     {
         $basePath = $this->workspace.\DIRECTORY_SEPARATOR;

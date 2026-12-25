@@ -167,7 +167,7 @@ class Filesystem
     {
         $files = array_reverse($files);
         foreach ($files as $file) {
-            if (is_link($link = rtrim($file, '\\' === \DIRECTORY_SEPARATOR ? '/\\' : '/'))) {
+            if (is_link($link = rtrim($file, '\\' === \DIRECTORY_SEPARATOR ? '/\\' : '/')) || self::isJunction($link)) {
                 $file = $link;
                 // See https://bugs.php.net/52176
                 if (!(self::box('unlink', $file) || '\\' !== \DIRECTORY_SEPARATOR || self::box('rmdir', $file)) && file_exists($file)) {
@@ -855,5 +855,13 @@ class Filesystem
     public static function handleError(int $type, string $msg): void
     {
         self::$lastError = $msg;
+    }
+
+    /**
+     * PHP doesn't report junctions as links, but lstat() returns no file type for them.
+     */
+    private static function isJunction(string $file): bool
+    {
+        return '\\' === \DIRECTORY_SEPARATOR && ($stat = @lstat($file)) && 0 === ($stat['mode'] & 0o170000);
     }
 }

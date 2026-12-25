@@ -243,6 +243,69 @@ class AttributeLoaderTest extends TestCase
         $this->assertSame(['child' => _DeferredDiscriminatorChild::class], $metadata->getClassDiscriminatorMapping()->getTypesMapping());
     }
 
+    public function testLoadDiscriminatorMapTypeThroughChainWithANestedLoadOfTheSameClass()
+    {
+        $nestingLoader = new class implements LoaderInterface {
+            public LoaderInterface $chain;
+            public ?ClassMetadata $nestedMetadata = null;
+
+            public function loadClassMetadata(ClassMetadataInterface $metadata): bool
+            {
+                if (!$this->nestedMetadata) {
+                    $this->nestedMetadata = new ClassMetadata($metadata->getName());
+                    $this->chain->loadClassMetadata($this->nestedMetadata);
+                }
+
+                return false;
+            }
+        };
+        $nestingLoader->chain = new LoaderChain([
+            new AttributeLoader(false, [], [_DiscriminatorMapParent::class => ['first' => _DiscriminatorMapFirstChild::class]]),
+            $nestingLoader,
+        ]);
+        $metadata = new ClassMetadata(_DiscriminatorMapParent::class);
+
+        $nestingLoader->chain->loadClassMetadata($metadata);
+
+        $this->assertSame(['first' => _DiscriminatorMapFirstChild::class], $nestingLoader->nestedMetadata->getClassDiscriminatorMapping()->getTypesMapping());
+        $this->assertSame(['first' => _DiscriminatorMapFirstChild::class], $metadata->getClassDiscriminatorMapping()->getTypesMapping());
+    }
+
+    public function testLoadDiscriminatorMapTypeThroughChainWithANestedLoadOfAnotherClass()
+    {
+        $nestingLoader = new class implements LoaderInterface {
+            public LoaderInterface $chain;
+
+            public function loadClassMetadata(ClassMetadataInterface $metadata): bool
+            {
+                if (_DeferredDiscriminatorParent::class === $metadata->getName()) {
+                    $this->chain->loadClassMetadata(new ClassMetadata(_DiscriminatorMapFirstChild::class));
+                }
+
+                return false;
+            }
+        };
+        $nestingLoader->chain = new LoaderChain([
+            $nestingLoader,
+            new AttributeLoader(false, [], [_DeferredDiscriminatorParent::class => ['child' => _DeferredDiscriminatorChild::class]]),
+            new class implements LoaderInterface {
+                public function loadClassMetadata(ClassMetadataInterface $metadata): bool
+                {
+                    if (_DeferredDiscriminatorParent::class === $metadata->getName()) {
+                        $metadata->setClassDiscriminatorMapping(new ClassDiscriminatorMapping('type', []));
+                    }
+
+                    return true;
+                }
+            },
+        ]);
+        $metadata = new ClassMetadata(_DeferredDiscriminatorParent::class);
+
+        $nestingLoader->chain->loadClassMetadata($metadata);
+
+        $this->assertSame(['child' => _DeferredDiscriminatorChild::class], $metadata->getClassDiscriminatorMapping()->getTypesMapping());
+    }
+
     public function testLoadDiscriminatorMapTypeRejectsContributorMissingFromTheLoaderRegistry()
     {
         $loader = new AttributeLoader(true, [], []);

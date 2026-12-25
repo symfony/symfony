@@ -107,8 +107,14 @@ class IpValidator extends ConstraintValidator
             default => 0,
         };
 
-        if ($inverseFlag && filter_var($ip, \FILTER_VALIDATE_IP, $inverseFlag)) {
-            return false;
+        if ($inverseFlag) {
+            if (\in_array($version, [Ip::V4_NO_PUBLIC, Ip::V6_NO_PUBLIC, Ip::ALL_NO_PUBLIC], true) && self::isNonPublicIp($ip)) {
+                return true;
+            }
+
+            if (filter_var($ip, \FILTER_VALIDATE_IP, $inverseFlag)) {
+                return false;
+            }
         }
 
         return true;

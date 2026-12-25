@@ -224,6 +224,14 @@ class IpValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    #[DataProvider('getNonPublicIpsV6')]
+    public function testValidNoPublicIpsV6($ip)
+    {
+        $this->validator->validate($ip, new Ip(version: Ip::V6_NO_PUBLIC));
+
+        $this->assertNoViolation();
+    }
+
     public static function getValidPublicIpsV6()
     {
         return [
@@ -283,6 +291,14 @@ class IpValidatorTest extends ConstraintValidatorTestCase
             ->setParameter('{{ value }}', '"'.$ip.'"')
             ->setCode(Ip::INVALID_IP_ERROR)
             ->assertRaised();
+    }
+
+    #[DataProvider('getNonPublicIpsV4')]
+    public function testValidNoPublicIpsV4($ip)
+    {
+        $this->validator->validate($ip, new Ip(version: Ip::V4_NO_PUBLIC));
+
+        $this->assertNoViolation();
     }
 
     public static function getInvalidIpsV4()

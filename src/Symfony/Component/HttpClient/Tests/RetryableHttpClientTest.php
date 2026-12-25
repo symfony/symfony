@@ -259,6 +259,7 @@ class RetryableHttpClientTest extends TestCase
     {
         $chunks = ['pay', 'load'];
         $bodies = [
+            'non-rewindable iterator' => new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])),
             'generator' => (static function () {
                 yield 'pay';
                 yield 'load';
@@ -316,6 +317,7 @@ class RetryableHttpClientTest extends TestCase
 
         $chunks = ['foo=', '0123456789'];
         $bodies = [
+            'non-rewindable iterator' => new \NoRewindIterator(new \ArrayIterator(['foo=', '0123456789'])),
             'generator' => (static function () {
                 yield 'foo=';
                 yield '0123456789';

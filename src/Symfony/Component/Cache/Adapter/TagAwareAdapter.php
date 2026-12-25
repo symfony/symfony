@@ -84,7 +84,11 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
         self::$setTagVersions ??= \Closure::bind(
             static function (array $items, array $tagVersions) {
                 foreach ($items as $item) {
-                    $item->newMetadata[CacheItem::METADATA_TAGS] = array_intersect_key($tagVersions, $item->newMetadata[CacheItem::METADATA_TAGS] ?? []);
+                    $versions = [];
+                    foreach ($item->newMetadata[CacheItem::METADATA_TAGS] ?? [] as $tag => $v) {
+                        $versions[$tag] = $tagVersions[$tag];
+                    }
+                    $item->newMetadata[CacheItem::METADATA_TAGS] = $versions;
                 }
             },
             null,

@@ -145,11 +145,10 @@ class ImportMapVersionChecker
                 // This is a range
                 [$start, $end] = explode('-', $segment);
                 $processedSegments[] = self::cleanVersionSegment(trim($start)).' - '.self::cleanVersionSegment(trim($end));
-            } elseif (preg_match('/^~(\d+\.\d+)$/', $segment, $matches)) {
+            } elseif (preg_match('/^~(\d+)\.(\d+)$/', $segment, $matches)) {
                 // Handle the tilde when only major.minor specified
-                $baseVersion = $matches[1];
-                $processedSegments[] = '>='.$baseVersion.'.0';
-                $processedSegments[] = '<'.$baseVersion[0].'.'.($baseVersion[2] + 1).'.0';
+                $processedSegments[] = '>='.$matches[1].'.'.$matches[2].'.0';
+                $processedSegments[] = '<'.$matches[1].'.'.($matches[2] + 1).'.0';
             } else {
                 $processedSegments[] = self::cleanVersionSegment($segment);
             }

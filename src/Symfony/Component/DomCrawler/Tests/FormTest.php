@@ -30,6 +30,27 @@ class FormTest extends TestCase
         class_exists(Form::class);
     }
 
+    public function testSubmitButtonFollowsFieldOrder()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="action" value="save"><button name="action" value="publish">Publish</button></form>');
+
+        $this->assertSame(['action' => 'publish'], $form->getPhpValues());
+    }
+
+    public function testHiddenFieldAfterSubmitButtonWins()
+    {
+        $crawler = new Crawler('<form><button name="action" value="publish">Publish</button><input type="hidden" name="action" value="save"></form>', 'http://example.com/');
+
+        $this->assertSame(['action' => 'save'], $crawler->selectButton('Publish')->form()->getPhpValues());
+    }
+
+    public function testSubmitButtonWithListNameIsOnlyAddedOnce()
+    {
+        $form = $this->createForm('<form><button name="actions[]" value="publish">Publish</button></form>');
+
+        $this->assertSame(['actions' => ['publish']], $form->getPhpValues());
+    }
+
     public function testImageButtonWithoutName()
     {
         $form = $this->createForm('<form><input type="image" /></form>');

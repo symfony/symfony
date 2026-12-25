@@ -424,7 +424,8 @@ class Form extends Link implements \ArrayAccess
                 $this->button->setAttribute('name', $name);
             }
         } elseif ('form' !== $this->button->nodeName && '' !== $this->button->getAttribute('name')) {
-            $this->set(new Field\InputFormField($this->button));
+            $button = new Field\InputFormField($this->button);
+            $this->set($button);
         }
 
         $root = $this->node;
@@ -448,7 +449,12 @@ class Form extends Link implements \ArrayAccess
         }
 
         foreach ($fieldNodes as $node) {
-            $this->addField($node);
+            if ($node === $this->button && isset($button) && !str_contains($button->getName(), '[]') && !$button->isDisabled()) {
+                // A preceding field may have overwritten the button registered first.
+                $this->set($button);
+            } else {
+                $this->addField($node);
+            }
         }
 
         if ($this->baseHref && '' !== $this->getRawUri()) {

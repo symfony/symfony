@@ -29,6 +29,7 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyCollection;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyGeneric;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyIntersectionType;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyIterableType;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithSingularAndPlural;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ChildOfParentUsingTrait;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ChildOfParentWithPromotedSelfDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ChildWithConstructorOverride;
@@ -46,6 +47,7 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\InvalidDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\MultiParameterAdderDocDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\ParentDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php80Dummy;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\Php80PromotedDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\PhpDocInheritance;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\PseudoTypeDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\PseudoTypesDummy;
@@ -848,6 +850,17 @@ class PhpDocExtractorTest extends TestCase
         $this->assertSame('Returns the items.', $this->extractor->getShortDescription(PhpDocInheritance\ChildDummy::class, 'described'));
         $this->assertNull($this->extractor->getShortDescription(PhpDocInheritance\ChildDummy::class, 'items'));
         $this->assertNull($this->extractor->getDocBlock(PhpDocInheritance\ChildDummy::class, 'items'));
+    }
+
+    public function testFilesAreNotParsedWhenThereAreNoDocComments()
+    {
+        foreach ([[DummyWithSingularAndPlural::class, 'network'], [Php80PromotedDummy::class, 'promoted'], [ConstructorDummyWithoutDocBlock::class, 'timezone']] as [$class, $property]) {
+            $this->assertNull($this->extractor->getType($class, $property));
+            $this->assertNull($this->extractor->getTypeFromConstructor($class, $property));
+            $this->assertNull($this->extractor->getShortDescription($class, $property));
+        }
+
+        $this->assertSame([], \Closure::bind(fn () => $this->contexts, $this->extractor, PhpDocExtractor::class)());
     }
 }
 

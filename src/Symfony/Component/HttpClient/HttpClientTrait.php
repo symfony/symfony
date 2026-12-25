@@ -443,8 +443,10 @@ trait HttpClientTrait
 
                 if (($headers = $m['wrapper_data'] ?? []) instanceof StreamWrapper) {
                     $headers = $headers->getResponse()->getInfo('response_headers');
-                } elseif (0 < $h = fstat($v)['size'] ?? 0) {
-                    $length = $h;
+                } elseif (0 < ($h = fstat($v)['size'] ?? 0) && false !== $offset = ftell($v)) {
+                    if (0 >= $length = $h - $offset) {
+                        throw new TransportException(\sprintf('Uploaded stream ended for body part "%s".', $k));
+                    }
                 }
 
                 // Only the headers of the last response describe the stream when redirects were followed

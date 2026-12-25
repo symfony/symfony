@@ -31,6 +31,7 @@ use Symfony\Component\HttpClient\Internal\AmpBody;
 use Symfony\Component\HttpClient\Internal\AmpClientState;
 use Symfony\Component\HttpClient\Internal\Canary;
 use Symfony\Component\HttpClient\Internal\ClientState;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 use function Amp\delay;
@@ -252,7 +253,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
         try {
             /** @var Response $response */
             if (null === $response = self::getPushedResponse($request, $multi, $info, $headers, $canceller, $options, $logger)) {
-                $logger?->info(\sprintf('Request: "%s %s"', $info['http_method'], $info['url']));
+                $logger?->info(\sprintf('Request: "%s %s"', $info['http_method'], DefaultRedactor::redactUrlForMessage($info['url'])));
 
                 $response = self::followRedirects($request, $multi, $info, $headers, $canceller, $options, $onProgress, $handle, $logger, $pauseExpiry);
             }
@@ -368,7 +369,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
                 return $response;
             }
 
-            $logger?->info(\sprintf('Redirecting: "%s %s"', $status, $info['url']));
+            $logger?->info(\sprintf('Redirecting: "%s %s"', $status, DefaultRedactor::redactUrlForMessage($info['url'])));
 
             try {
                 // Discard body of redirects
@@ -517,7 +518,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
             ];
 
             $pushDeferred->complete();
-            $logger?->debug(\sprintf('Accepting pushed response: "%s %s"', $info['http_method'], $info['url']));
+            $logger?->debug(\sprintf('Accepting pushed response: "%s %s"', $info['http_method'], DefaultRedactor::redactUrlForMessage($info['url'])));
             self::addResponseHeaders($response, $info, $headers);
             unset($multi->pushedResponses[$authority][$i]);
 

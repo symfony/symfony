@@ -17,6 +17,7 @@ use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\CurlClientState;
 use Symfony\Component\HttpClient\Internal\PushedResponse;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 use Symfony\Component\HttpClient\Response\CurlResponse;
 use Symfony\Component\HttpClient\Response\ResponseStream;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -375,7 +376,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             // at the end of the request, and libcurl cannot free a share that a handle still uses.
             $share = ($options['extra']['use_persistent_connections'] ?? false) ? $this->multi->persistentShare : $this->multi->share;
             $ch = curl_init();
-            $this->logger?->info(\sprintf('Request: "%s %s"', $method, $url));
+            $this->logger?->info(\sprintf('Request: "%s %s"', $method, DefaultRedactor::redactUrlForMessage($url)));
             $curlopts += [\CURLOPT_SHARE => $share];
         }
 

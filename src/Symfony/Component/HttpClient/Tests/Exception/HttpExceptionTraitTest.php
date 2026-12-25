@@ -62,6 +62,22 @@ class HttpExceptionTraitTest extends TestCase
         $this->assertSame($expectedMessage, $e->getMessage());
     }
 
+    public function testErrorMessageRedactsSensitiveQueryParameters()
+    {
+        $response = $this->createStub(ResponseInterface::class);
+        $response
+            ->method('getInfo')
+            ->willReturnMap([
+                ['http_code', 404],
+                ['url', 'https://api.example.com/v1/places?foo=bar&api_key=secret-value'],
+                ['response_headers', ['HTTP/1.1 404 Not Found']],
+            ]);
+
+        $e = new TestException($response);
+
+        $this->assertSame('HTTP/1.1 404 Not Found returned for "https://api.example.com/v1/places?foo=bar&api_key=%5BREDACTED%5D".', $e->getMessage());
+    }
+
     public function testParseErrorOnAStreamedResponse()
     {
         $e = $this->requestError('{"title": "An error occurred", "detail": "Some details"}');

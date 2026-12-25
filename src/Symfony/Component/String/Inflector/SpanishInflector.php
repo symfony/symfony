@@ -35,8 +35,12 @@ final class SpanishInflector implements InflectorInterface
         ['/ós$/i', 'oses'],
         ['/ús$/i', 'uses'],
 
-        // Words ending in -ión must changed to -iones
-        ['/ión$/i', '\1iones'],
+        // Words ending in n lose the accent of the last vowel, unless it marks a hiatus (e.g. mohín)
+        ['/án$/i', 'anes'],
+        ['/én$/i', 'enes'],
+        ['/(?<![aeo]|[aeo]h)ín$/i', 'ines'],
+        ['/ón$/i', 'ones'],
+        ['/ún$/i', 'unes'],
 
         // Words ending in some consonants must use -es (RAE 3.2k)
         ['/(l|r|n|d|j|s|x|ch|y)$/i', '\1es'],

@@ -40,6 +40,21 @@ final class SlackHeaderBlockTest extends TestCase
         new SlackHeaderBlock(str_repeat('h', 151));
     }
 
+    public function testAcceptsMultibyteTextUpToCharacterLimit()
+    {
+        $header = new SlackHeaderBlock(str_repeat('é', 150));
+
+        $this->assertSame(str_repeat('é', 150), $header->toArray()['text']['text']);
+    }
+
+    public function testAcceptsMultibyteBlockIdUpToCharacterLimit()
+    {
+        $header = new SlackHeaderBlock('header');
+        $header->id(str_repeat('é', 255));
+
+        $this->assertSame(str_repeat('é', 255), $header->toArray()['block_id']);
+    }
+
     public function testThrowsWhenBlockIdExceedsCharacterLimit()
     {
         $this->expectException(LengthException::class);

@@ -739,6 +739,9 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
     {
         if ($this->surrogate?->needsParsing($response)) {
             $this->surrogate->process($request, $response);
+        } elseif (str_contains($response->headers->get('Surrogate-Control', ''), 'content=')) {
+            // the tags of another surrogate are only rendered for the requests that declare its capability
+            $response->setVary('Surrogate-Capability', false);
         }
     }
 

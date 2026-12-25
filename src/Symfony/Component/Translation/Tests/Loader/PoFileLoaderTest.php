@@ -62,6 +62,25 @@ class PoFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLiteralPipesInPluralForms()
+    {
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            file_put_contents($resource, <<<'PO'
+                msgid "file | view"
+                msgid_plural "files | view"
+                msgstr[0] "one | view"
+                msgstr[1] "many | view"
+                PO);
+
+            $messages = (new PoFileLoader())->load($resource, 'en')->all('messages');
+            $this->assertSame(['file || view|files || view' => 'one || view|many || view'], $messages);
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadNonExistingResource()
     {
         $this->expectException(NotFoundResourceException::class);

@@ -175,6 +175,13 @@ class FormTest extends TestCase
         $this->assertEquals($values2, $form2->getPhpValues(), 'HTML5-compliant form attribute handled incorrectly');
     }
 
+    public function testControlsInsideDatalistAreNotSubmitted()
+    {
+        $form = $this->createForm('<form><input name="city" list="cities" value="Paris"><datalist id="cities"><select name="legacy"><option>London</option></select></datalist><button>Save</button></form>');
+
+        $this->assertSame(['city' => 'Paris'], $form->getPhpValues());
+    }
+
     public function testConstructorLoadsFieldsOfADetachedForm()
     {
         $dom = new \DOMDocument();

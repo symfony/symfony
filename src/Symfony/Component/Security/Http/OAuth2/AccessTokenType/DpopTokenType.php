@@ -12,7 +12,7 @@
 namespace Symfony\Component\Security\Http\OAuth2\AccessTokenType;
 
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
-use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 

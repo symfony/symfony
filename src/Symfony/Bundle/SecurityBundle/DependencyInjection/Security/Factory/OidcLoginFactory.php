@@ -100,7 +100,7 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
             ->append(self::createClientCertificateNode())
             ->arrayNode('client_authentication')
                 ->isRequired()
-                ->info('How the client authenticates at the token endpoint, which RFC 7591, Section 2 names in its "token_endpoint_auth_method" metadata. Set the method Symfony ships with its parameters, or the id of a service implementing "Symfony\\Component\\Security\\Http\\OAuth2\\ClientAuthentication\\ClientAuthenticationInterface" for a scheme it does not. Exactly one of them.')
+                ->info('How the client authenticates at the token endpoint, which RFC 7591, Section 2 names in its "token_endpoint_auth_method" metadata. Set the method Symfony ships with its parameters, or the id of a service implementing "Symfony\\Component\\Security\\OAuth\\ClientAuthentication\\ClientAuthenticationInterface" for a scheme it does not. Exactly one of them.')
                 ->example(['client_secret_basic' => '%env(OIDC_CLIENT_SECRET)%'])
                 // a bare string is the id of a service, except "none", which is the one
                 // method taking no parameter and would otherwise have to be written as a

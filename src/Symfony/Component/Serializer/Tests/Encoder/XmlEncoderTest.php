@@ -1422,6 +1422,13 @@ class XmlEncoderTest extends TestCase
         ]));
     }
 
+    public function testNumericStringKeysSurviveXmlRoundTrip()
+    {
+        $data = ['1.1' => 'first', '1.2' => 'second', '1e2' => 'third', 100 => 'fourth'];
+
+        $this->assertSame($data, $this->encoder->decode($this->encoder->encode($data, 'xml'), 'xml'));
+    }
+
     public function testEncodeEmptyArrayWithoutPreservingKeys()
     {
         $source = ['person' => []];

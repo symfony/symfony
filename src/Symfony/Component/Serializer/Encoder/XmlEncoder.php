@@ -325,8 +325,8 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
             $val = $this->parseXml($subnode, $context);
 
-            if ('item' === $subnode->nodeName && isset($val['@key'])) {
-                $value[$val['@key']] = 2 === \count($val) && isset($val['#']) ? $val['#'] : $val;
+            if ('item' === $subnode->nodeName && $subnode instanceof \DOMElement && isset($val['@key'])) {
+                $value[$subnode->getAttribute('key')] = 2 === \count($val) && isset($val['#']) ? $val['#'] : $val;
             } else {
                 $value[$subnode->nodeName][] = $val;
             }

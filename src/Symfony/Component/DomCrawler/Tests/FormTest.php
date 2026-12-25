@@ -955,6 +955,14 @@ class FormTest extends TestCase
         $this->assertTrue($form->has('bar'), '->has() returns true if a field is in the form');
     }
 
+    public function testRemoveMissingChildOfSimpleField()
+    {
+        $form = $this->createForm('<form><input name="user" value="Alice" /><input type="submit" /></form>');
+        $form->remove('user[email]');
+
+        $this->assertSame(['user' => 'Alice'], $form->getValues());
+    }
+
     public function testRemove()
     {
         $form = $this->createForm('<form method="post"><input type="text" name="bar" value="bar" /><input type="submit" /></form>');

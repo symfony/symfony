@@ -13,6 +13,7 @@ namespace Symfony\Component\KeyManagement\Bridge\Flysystem\Tests;
 
 use League\Flysystem\FilesystemReader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -23,6 +24,7 @@ use Symfony\Component\KeyManagement\Exception\UnsupportedSchemeException;
 use Symfony\Component\KeyManagement\Local\OpenSslKms;
 use Symfony\Component\KeyManagement\Local\SealedBoxKms;
 use Symfony\Component\KeyManagement\Local\SodiumKms;
+use Symfony\Component\KeyManagement\Local\XWingKms;
 
 class FlysystemKmsFactoryTest extends TestCase
 {
@@ -31,6 +33,7 @@ class FlysystemKmsFactoryTest extends TestCase
         yield 'sodium' => ['sodium+fly://service/path'];
         yield 'openssl' => ['openssl+fly://service/path'];
         yield 'sealed-box' => ['sodium-sealed-box+fly://service/path'];
+        yield 'xwing' => ['sodium-xwing+fly://service/path'];
     }
 
     #[DataProvider('provideSupportedSchemes')]
@@ -98,6 +101,21 @@ class FlysystemKmsFactoryTest extends TestCase
         $kms = $factory->create(Dsn::fromString('sodium-sealed-box+fly://fs'));
 
         $this->assertInstanceOf(SealedBoxKms::class, $kms);
+        $this->assertSame('hello', $kms->decrypt($kms->encrypt('app', 'hello')));
+    }
+
+    #[RequiresFunction('sodium_crypto_kem_enc')]
+    public function testXWingFlysystemRoundTrip()
+    {
+        $secretKey = sodium_crypto_kem_secretkey(sodium_crypto_kem_keypair());
+        $reader = $this->createStub(FilesystemReader::class);
+        $reader->method('read')->willReturnCallback(static fn (string $path): string => 'app' === $path ? $secretKey : throw new \LogicException('Unexpected path: '.$path));
+
+        $factory = new FlysystemKmsFactory(new ServiceLocator(['fs' => static fn () => $reader]));
+
+        $kms = $factory->create(Dsn::fromString('sodium-xwing+fly://fs'));
+
+        $this->assertInstanceOf(XWingKms::class, $kms);
         $this->assertSame('hello', $kms->decrypt($kms->encrypt('app', 'hello')));
     }
 

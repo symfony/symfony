@@ -13,6 +13,8 @@ namespace Symfony\Component\Cache\Tests\Traits;
 
 use PHPUnit\Framework\TestCase;
 use Relay\Relay;
+use Symfony\Component\Cache\Traits\Redis6Proxy;
+use Symfony\Component\Cache\Traits\RedisCluster6Proxy;
 use Symfony\Component\Cache\Traits\RelayProxy;
 use Symfony\Component\VarExporter\LazyProxyTrait;
 use Symfony\Component\VarExporter\ProxyHelper;
@@ -31,23 +33,20 @@ class RedisProxiesTest extends TestCase
         $proxy = file_get_contents(\dirname(__DIR__, 2)."/Traits/{$class}{$version}Proxy.php");
         $proxy = substr($proxy, 0, 4 + strpos($proxy, '[];'));
         $expected = substr($proxy, 0, 4 + strpos($proxy, '[];'));
-        $methods = [];
+        $proxyMethods = [];
 
         foreach ((new \ReflectionClass(\sprintf('Symfony\Component\Cache\Traits\\%s%dProxy', $class, $version)))->getMethods() as $method) {
             if ('reset' === $method->name || method_exists(LazyProxyTrait::class, $method->name) || $method->isInternal()) {
                 continue;
             }
             $return = '__construct' === $method->name || $method->getReturnType() instanceof \ReflectionNamedType && 'void' === (string) $method->getReturnType() ? '' : 'return ';
-            $methods[$method->name] = "\n    ".ProxyHelper::exportSignature($method, true, $args)."\n".<<<EOPHP
+            $proxyMethods[$method->name] = "\n    ".ProxyHelper::exportSignature($method, true, $args)."\n".<<<EOPHP
                     {
                         {$return}(\$this->lazyObjectState->realInstance ??= (\$this->lazyObjectState->initializer)())->{$method->name}({$args});
                     }
 
                 EOPHP;
         }
-
-        uksort($methods, 'strnatcmp');
-        $proxy .= implode('', $methods)."}\n";
 
         $methods = [];
 
@@ -64,14 +63,80 @@ class RedisProxiesTest extends TestCase
                 EOPHP;
         }
 
+        // Proxies can mark more parameters as sensitive than the installed extension does
+        foreach ($proxyMethods as $name => $code) {
+            $proxyMethods[$name] = preg_replace_callback('/#\[\\\\SensitiveParameter\] (\$\w++)/', static fn ($m) => str_contains($methods[$name] ?? '', $m[0]) ? $m[0] : $m[1], $code);
+        }
+
+        uksort($proxyMethods, 'strnatcmp');
+        $proxy .= implode('', $proxyMethods)."}\n";
+
         uksort($methods, 'strnatcmp');
         $expected .= implode('', $methods)."}\n";
 
-        if (!str_contains($expected, '#[\SensitiveParameter] ')) {
-            $proxy = str_replace('#[\SensitiveParameter] ', '', $proxy);
+        $this->assertSame($expected, $proxy);
+    }
+
+    /**
+     * @requires extension redis
+     */
+    public function testRedisLazyProxyForwardsNewCommands()
+    {
+        if (!method_exists(\Redis::class, '_digest')) {
+            $this->markTestSkipped('The Redis extension does not support digest commands.');
         }
 
-        $this->assertSame($expected, $proxy);
+        $calls = 0;
+        $proxy = Redis6Proxy::createLazyProxy(static function () use (&$calls) {
+            ++$calls;
+
+            return new class extends \Redis {
+                public function __construct()
+                {
+                }
+
+                public function _digest($value): string
+                {
+                    return 'digest:'.$value;
+                }
+            };
+        });
+
+        $this->assertSame(0, $calls);
+        $this->assertSame('digest:first', $proxy->_digest('first'));
+        $this->assertSame('digest:second', $proxy->_digest('second'));
+        $this->assertSame(1, $calls);
+    }
+
+    /**
+     * @requires extension redis
+     */
+    public function testRedisClusterLazyProxyForwardsNewCommands()
+    {
+        if (!method_exists(\RedisCluster::class, '_digest')) {
+            $this->markTestSkipped('The Redis extension does not support digest commands.');
+        }
+
+        $calls = 0;
+        $proxy = RedisCluster6Proxy::createLazyProxy(static function () use (&$calls) {
+            ++$calls;
+
+            return new class extends \RedisCluster {
+                public function __construct()
+                {
+                }
+
+                public function _digest($value): string
+                {
+                    return 'digest:'.$value;
+                }
+            };
+        });
+
+        $this->assertSame(0, $calls);
+        $this->assertSame('digest:first', $proxy->_digest('first'));
+        $this->assertSame('digest:second', $proxy->_digest('second'));
+        $this->assertSame(1, $calls);
     }
 
     /**

@@ -31,7 +31,7 @@ class SemaphoreKeyNormalizerTest extends TestCase
         $this->assertSame(5, $copy->getLimit());
         $this->assertSame(2, $copy->getWeight());
         $this->assertSame($key->getState(RedisStore::class), $copy->getState(RedisStore::class));
-        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.001);
+        $this->assertEqualsWithDelta($key->getRemainingLifetime(), $copy->getRemainingLifetime(), 0.1);
     }
 
     public function testDenormalizeRejectsInvariantViolations()

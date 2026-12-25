@@ -283,8 +283,10 @@ class ArrayInput extends Input
                 if ($v) {
                     $tokens[] = $key;
                 }
-            } elseif (\in_array($v, [true, null, ''], true)) {
+            } elseif (true === $v || null === $v) {
                 $tokens[] = $key;
+            } elseif (false === $v) {
+                continue;
             } elseif ($short) {
                 $tokens[] = $key;
                 $tokens[] = $v;

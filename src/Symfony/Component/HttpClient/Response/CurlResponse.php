@@ -163,7 +163,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             if ($checkProtocol) {
                 if ('H' === (curl_getinfo($ch, \CURLINFO_PRIVATE)[0] ?? null)) {
                     $multi->handlesActivity[$id][] = null;
-                    $multi->handlesActivity[$id][] = new TransportException(\sprintf('Unsupported protocol for "%s"', curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL)));
+                    $multi->handlesActivity[$id][] = new TransportException(\sprintf('Unsupported protocol for "%s"', DefaultRedactor::redactUrlForMessage(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL))));
 
                     return 0;
                 }
@@ -314,7 +314,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             if ($responses) {
                 $response = $responses[array_key_first($responses)];
                 $multi->handlesActivity[(int) $response->handle][] = null;
-                $multi->handlesActivity[(int) $response->handle][] = new TransportException(\sprintf('Userland callback cannot use the client nor the response while processing "%s".', curl_getinfo($response->handle, \CURLINFO_EFFECTIVE_URL)));
+                $multi->handlesActivity[(int) $response->handle][] = new TransportException(\sprintf('Userland callback cannot use the client nor the response while processing "%s".', DefaultRedactor::redactUrlForMessage(curl_getinfo($response->handle, \CURLINFO_EFFECTIVE_URL))));
             }
 
             return;
@@ -373,7 +373,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
                 } elseif (\CURLE_OK === $result && 'H' === $waitFor[0] && (401 !== curl_getinfo($ch, \CURLINFO_RESPONSE_CODE) || !isset($multi->openHandles[$id][1]['auth_ntlm']))) {
                     // libcurl reports success when the connection closes before the end of the headers; a 401 ends in this state when curl gives up an NTLM handshake
                     $multi->handlesActivity[$id][] = null;
-                    $multi->handlesActivity[$id][] = new TransportException(\sprintf('Connection closed before the end of the response headers for "%s".', curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL)));
+                    $multi->handlesActivity[$id][] = new TransportException(\sprintf('Connection closed before the end of the response headers for "%s".', DefaultRedactor::redactUrlForMessage(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL))));
 
                     continue;
                 }
@@ -388,7 +388,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
                         && \in_array('close', array_map('strtolower', $responses[$id]->headers['connection'] ?? []), true)
                     )
                     ? null
-                    : new TransportException(ucfirst(curl_error($ch) ?: curl_strerror($result)).\sprintf(' for "%s".', curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL)));
+                    : new TransportException(ucfirst(curl_error($ch) ?: curl_strerror($result)).\sprintf(' for "%s".', DefaultRedactor::redactUrlForMessage(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL))));
             }
         } finally {
             $multi->performing = false;

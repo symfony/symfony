@@ -488,7 +488,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
                 }
 
                 // The pushed response failed, for example because its parent stream was closed: send the request instead
-                $logger?->debug(\sprintf('Skipping failed pushed response: "%s"', $info['url']));
+                $logger?->debug(\sprintf('Skipping failed pushed response: "%s"', DefaultRedactor::redactUrlForMessage($info['url'])));
                 $pushDeferred->isComplete() || $pushDeferred->error(new CancelledException());
                 unset($multi->pushedResponses[$authority][$i]);
 
@@ -500,7 +500,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
             foreach ($response->getHeaderArray('vary') as $vary) {
                 foreach (preg_split('/\s*+,\s*+/', $vary) as $v) {
                     if ('*' === $v || ($pushedRequest->getHeaderArray($v) !== $request->getHeaderArray($v) && 'accept-encoding' !== strtolower($v))) {
-                        $logger?->debug(\sprintf('Skipping pushed response: "%s"', $info['url']));
+                        $logger?->debug(\sprintf('Skipping pushed response: "%s"', DefaultRedactor::redactUrlForMessage($info['url'])));
                         continue 3;
                     }
                 }

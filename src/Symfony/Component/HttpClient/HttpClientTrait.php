@@ -15,6 +15,7 @@ use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\ArrayBodyCaster;
 use Symfony\Component\HttpClient\Internal\Dechunker;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 use Symfony\Component\HttpClient\Response\StreamableInterface;
 use Symfony\Component\HttpClient\Response\StreamWrapper;
 use Symfony\Component\Mime\MimeTypes;
@@ -658,7 +659,7 @@ trait HttpClientTrait
         }
 
         if (null === $base && '' === $url['scheme'].$url['authority']) {
-            throw new InvalidArgumentException(\sprintf('Invalid URL: no "base_uri" option was provided and host or scheme is missing in "%s".', implode('', $url)));
+            throw new InvalidArgumentException(\sprintf('Invalid URL: no "base_uri" option was provided and host or scheme is missing%s.', self::quoteUrlForMessage(implode('', $url), ' in ')));
         }
 
         if (null !== $url['scheme']) {
@@ -1065,7 +1066,7 @@ trait HttpClientTrait
      */
     private static function quoteUrlForMessage(string $url, string $prefix = ' '): string
     {
-        return str_contains($url, '@') ? '' : $prefix.'"'.$url.'"';
+        return str_contains($url, '@') ? '' : $prefix.'"'.DefaultRedactor::redactUrlForMessage($url).'"';
     }
 
     /**

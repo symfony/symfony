@@ -27,6 +27,18 @@ class DefaultRedactorTest extends TestCase
         );
     }
 
+    public function testRedactUrlForMessageMasksDenyListedQueryParamsOnly()
+    {
+        $this->assertSame(
+            'https://example.com/path?foo=bar&api_key=%5BREDACTED%5D',
+            DefaultRedactor::redactUrlForMessage('https://example.com/path?foo=bar&api_key=secret-value')
+        );
+        $this->assertSame(
+            'https://example.com/path?foo=bar',
+            DefaultRedactor::redactUrlForMessage('https://example.com/path?foo=bar')
+        );
+    }
+
     public function testRedactUrlLeavesUrlWithoutQueryUntouched()
     {
         $redactor = new DefaultRedactor();

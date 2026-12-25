@@ -76,15 +76,15 @@ class PoFileLoader extends FileLoader
         while ($line = fgets($stream)) {
             $line = trim($line);
 
-            if ('' === $line) {
-                // Whitespace indicated current item is done
+            if ('' === $line || str_starts_with($line, '#~')) {
+                // Whitespace or an obsolete entry indicates that the current item is done
                 $this->saveItem($messages, $item, $flags, $defaults);
             } elseif (str_starts_with($line, '#,')) {
                 // flags belong to the next entry, so the previous one ends here
                 if (null !== $item['translated']) {
                     $this->saveItem($messages, $item, $flags, $defaults);
                 }
-                $flags = array_map('trim', explode(',', substr($line, 2)));
+                array_push($flags, ...array_map('trim', explode(',', substr($line, 2))));
             } elseif (str_starts_with($line, 'msgctxt "')) {
                 if (null !== $item['translated']) {
                     $this->saveItem($messages, $item, $flags, $defaults);

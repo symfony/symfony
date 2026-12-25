@@ -1722,6 +1722,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context['extra_attributes_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
+        // handlers and callbacks don't change which attributes are handled, and closures cannot be serialized
+        unset($context[self::CALLBACKS], $context[self::CIRCULAR_REFERENCE_HANDLER], $context[self::MAX_DEPTH_HANDLER]);
 
         try {
             return hash('xxh128', $format.serialize([

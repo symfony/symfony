@@ -82,7 +82,16 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         } else {
             if ($data instanceof \Traversable) {
                 // Generators can only be iterated once — convert to array to allow multiple traversals
-                $data = iterator_to_array($data);
+                $iterator = $data;
+                $data = [];
+                foreach ($iterator as $key => $value) {
+                    // "yield from" can restart the numbering of the rows
+                    if (\is_int($key) && \array_key_exists($key, $data) && array_is_list($data)) {
+                        $data[] = $value;
+                    } else {
+                        $data[$key] = $value;
+                    }
+                }
             }
             // Sequential arrays of arrays are considered as collections
             $i = 0;

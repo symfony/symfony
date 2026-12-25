@@ -9,6 +9,7 @@ parameters:
     tmpDir: .github/sa-tools/phpstan-cache
     scanFiles:
         - .github/sa-tools/stubs/php-8.6.php
+        - .github/sa-tools/stubs/phpser.php
         - .github/sa-tools/stubs/phpunit-13.php
     paths:
         - src

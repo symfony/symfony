@@ -654,6 +654,10 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target state="needs-review-translation">Το stream βίντεο είναι μικρογραφία, όχι βίντεο.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">Ο κωδικός πρόσβασης είναι πολύ προβλέψιμος. Αποφύγετε ακολουθίες, επαναλαμβανόμενους χαρακτήρες, σειρές πληκτρολογίου και ημερομηνίες.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

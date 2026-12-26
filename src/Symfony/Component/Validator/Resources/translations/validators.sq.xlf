@@ -663,6 +663,10 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target>Transmetimi video është një imazh paraprak (thumbnail), jo një video.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">Fjalëkalimi është tepër i parashikueshëm. Shmangni vargjet, karakteret e përsëritura, rreshtat e tastierës dhe datat.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

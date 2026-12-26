@@ -654,6 +654,10 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target>Luồng video chỉ là ảnh thu nhỏ, không phải là video.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">Mật khẩu quá dễ đoán. Hãy tránh các chuỗi liên tiếp, ký tự lặp lại, hàng phím và ngày tháng.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -654,6 +654,10 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target state="needs-review-translation">Video tok je sličica, ne videoposnetek.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">Geslo je preveč predvidljivo. Izogibajte se zaporedjem, ponavljajočim se znakom, vrsticam tipkovnice in datumom.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

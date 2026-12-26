@@ -13,12 +13,15 @@ namespace Symfony\Component\Validator\Tests;
 
 use Opis\JsonSchema\Validator as JsonSchemaValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -33,6 +36,8 @@ use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
 use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\GreaterThan;
 use Symfony\Component\Validator\Constraints\LessThan;
+use Symfony\Component\Validator\Constraints\PasswordStrength;
+use Symfony\Component\Validator\Constraints\PasswordStrengthValidator;
 use Symfony\Component\Validator\Constraints\Range;
 use Symfony\Component\Validator\DependencyInjection\RemoveMissingDependenciesPass;
 use Symfony\Component\Validator\Tests\Fixtures\NestedAttribute\Entity;
@@ -200,6 +205,94 @@ class ValidationBundleTest extends TestCase
         yield 'enabled' => [['not_compromised_password' => ['enabled' => true]], true];
         yield 'false' => [['not_compromised_password' => false], false];
         yield 'disabled' => [['not_compromised_password' => ['enabled' => false, 'endpoint' => 'https://example.com']], false];
+    }
+
+    #[TestWith(['alphabet'])]
+    #[TestWith(['patterns'])]
+    public function testPasswordStrengthAlgorithm(string $algorithm)
+    {
+        $definition = $this->load(['password_strength' => ['algorithm' => $algorithm]])->getDefinition('validator.password_strength');
+
+        $this->assertSame(PasswordStrengthValidator::class, $definition->getClass());
+        $this->assertSame([null, $algorithm], $definition->getArguments());
+        $this->assertTrue($definition->hasTag('validator.constraint_validator'));
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['password_strength' => []]])]
+    #[TestWith([['password_strength' => ['algorithm' => null]]])]
+    public function testThePasswordStrengthValidatorIsOnlyRegisteredWhenAnAlgorithmIsChosen(array $config)
+    {
+        $this->assertFalse($this->load($config)->hasDefinition('validator.password_strength'));
+    }
+
+    public function testAnUnknownPasswordStrengthAlgorithmIsRejected()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The value "zxcvbn" is not allowed for path "validation.password_strength.algorithm".');
+
+        $this->load(['password_strength' => ['algorithm' => 'zxcvbn']]);
+    }
+
+    public function testThePasswordStrengthAlgorithmCanBeSetByAnEnvVar()
+    {
+        $_ENV['PASSWORD_STRENGTH_ALGORITHM'] = 'patterns';
+
+        try {
+            $container = $this->load(['password_strength' => ['algorithm' => '%env(PASSWORD_STRENGTH_ALGORITHM)%']]);
+        } finally {
+            unset($_ENV['PASSWORD_STRENGTH_ALGORITHM']);
+        }
+
+        $this->assertSame('patterns', $container->getDefinition('validator.password_strength')->getArgument(1));
+    }
+
+    public function testTheChosenPasswordStrengthAlgorithmIsUsedByTheValidator()
+    {
+        $container = $this->load(['password_strength' => ['algorithm' => 'patterns']], false, false);
+        $container->setAlias('validator.alias', 'validator')->setPublic(true);
+        $container->compile();
+
+        $violations = $container->get('validator.alias')->validate('Password1234567', new PasswordStrength());
+
+        $this->assertCount(1, $violations);
+        $this->assertSame(PasswordStrength::PREDICTABLE_PATTERN_ERROR, $violations->get(0)->getCode());
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testValidatingAPasswordWithoutAPasswordStrengthAlgorithmIsDeprecated()
+    {
+        $container = $this->load([], false, false);
+        $container->setAlias('validator.alias', 'validator')->setPublic(true);
+        $container->compile();
+
+        $this->expectUserDeprecationMessage('Since symfony/validator 8.3: Validating a password without choosing its strength algorithm is deprecated, the default will change from "alphabet" to "patterns" in 9.0. Set the "validation.password_strength.algorithm" option or the "$algorithm" argument of "Symfony\Component\Validator\Constraints\PasswordStrengthValidator".');
+
+        $violations = $container->get('validator.alias')->validate('Password1234567', new PasswordStrength());
+
+        $this->assertCount(0, $violations);
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[TestWith(['alphabet', true])]
+    #[TestWith(['patterns', true])]
+    #[TestWith([null, true])]
+    #[TestWith(['zxcvbn', false])]
+    public function testTheJsonSchemaDescribesThePasswordStrengthAlgorithm(?string $algorithm, bool $valid)
+    {
+        $tree = new ValidationBundle()->getContainerExtension()->getConfiguration([], new ContainerBuilder())->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_validation_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate(['password_strength' => ['algorithm' => $algorithm]], $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame($valid, [] === $errors, json_encode($errors));
     }
 
     public function testAutoMapping()

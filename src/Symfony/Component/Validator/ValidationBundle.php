@@ -102,6 +102,17 @@ class ValidationBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('password_strength')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->enumNode('algorithm')
+                            ->values([null, 'alphabet', 'patterns'])
+                            ->defaultNull()
+                            ->resolvesAtCompileTime()
+                            ->info('The estimator of the PasswordStrength constraint. Leaving it unset keeps "alphabet" and is deprecated, "patterns" is the default in 9.0.')
+                        ->end()
+                    ->end()
+                ->end()
                 ->booleanNode('disable_translation')
                     ->resolvesAtCompileTime()
                     ->defaultFalse()
@@ -269,6 +280,12 @@ class ValidationBundle extends AbstractBundle
             ->setArgument(2, $config['not_compromised_password']['enabled'] ?? !$this->frameworkTest)
             ->setArgument(3, $config['not_compromised_password']['endpoint'])
         ;
+
+        if (null === $config['password_strength']['algorithm']) {
+            $container->removeDefinition('validator.password_strength');
+        } else {
+            $container->getDefinition('validator.password_strength')->replaceArgument(1, $config['password_strength']['algorithm']);
+        }
 
         if (!class_exists(ExpressionLanguage::class)) {
             $container->removeDefinition('validator.expression_language');

@@ -282,6 +282,17 @@ Security
 Validator
 ---------
 
+ * Deprecate validating a password with `PasswordStrength` without choosing its strength algorithm.
+   The default will change from `alphabet` to `patterns` in 9.0. Passing a closure to `PasswordStrengthValidator` counts as a choice.
+   The `patterns` algorithm refuses predictable passwords that `alphabet` accepts, such as `Password1234567`, and accepts long ones that it refuses.
+   Choose it, or keep the current estimator:
+
+   ```yaml
+   validation:
+       password_strength:
+           algorithm: patterns # or alphabet
+   ```
+
  * Deprecate using `*` as a validation group name, in the `groups` option of constraints, in group sequences and in the groups passed to the validator.
    The name is reserved for future use, rename the group
  * The `Cascade` constraint now also validates the objects stored in properties typed with an interface, for example `Doctrine\Common\Collections\Collection`, or with `iterable`.

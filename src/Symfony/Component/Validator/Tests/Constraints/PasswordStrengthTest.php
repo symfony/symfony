@@ -31,6 +31,12 @@ class PasswordStrengthTest extends TestCase
         $this->assertSame('This password should be strong.', $constraint->message);
     }
 
+    public function testPatternMessage()
+    {
+        $this->assertSame('The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.', new PasswordStrength()->patternMessage);
+        $this->assertSame('Avoid patterns.', new PasswordStrength(null, null, null, null, null, 'Avoid patterns.')->patternMessage);
+    }
+
     public function testInvalidScoreOfZero()
     {
         $this->expectException(ConstraintDefinitionException::class);

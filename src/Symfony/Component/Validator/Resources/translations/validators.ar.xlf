@@ -654,6 +654,10 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target>مسار الفيديو عبارة عن صورة مصغرة وليس فيديو.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">كلمة المرور متوقعة جدًا. تجنب التسلسلات والأحرف المكررة وصفوف لوحة المفاتيح والتواريخ.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

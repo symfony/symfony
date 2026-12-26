@@ -654,6 +654,10 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target state="needs-review-translation">A videó-adatfolyam bélyegkép, nem videó.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">A jelszó túl kiszámítható. Kerülje a sorozatokat, az ismétlődő karaktereket, a billentyűzetsorokat és a dátumokat.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

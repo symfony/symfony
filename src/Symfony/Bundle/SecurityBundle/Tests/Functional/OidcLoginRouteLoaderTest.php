@@ -145,6 +145,44 @@ class OidcLoginRouteLoaderTest extends AbstractWebTestCase
     }
 
     /**
+     * Two requests that loaded the same session renew its refresh token once.
+     *
+     * The second one applies the response the first one kept in the pool, and never replays the rotated refresh token.
+     */
+    public function testConcurrentRequestsRenewTheRefreshTokenOnce()
+    {
+        $client = $this->createClient(['test_case' => 'OidcLoginRouteLoader', 'root_config' => 'config_oidc_refresh.yml']);
+        $client->disableReboot();
+        $attributes = [
+            'oauth2_access_token' => 'access-123',
+            'oauth2_refresh_token' => 'refresh-123',
+            'oauth2_access_token_expires_at' => time() - 1,
+        ];
+        $tokenRequests = 0;
+        $renewal = $this->mockProvider(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300]);
+        $replay = $this->mockProvider(['error' => 'invalid_grant'], 400);
+        $client->getContainer()->set(HttpClientInterface::class, new MockHttpClient(static function (string $method, string $url) use ($renewal, $replay, &$tokenRequests): MockResponse {
+            return str_contains($url, '/token') && 1 < ++$tokenRequests ? $replay($method, $url) : $renewal($method, $url);
+        }));
+
+        $client->loginUser(new InMemoryUser('john', 'test', ['ROLE_USER']), 'oidc', $attributes);
+        $client->getContainer()->get('security.token_storage')->setToken(null);
+        $client->request('GET', '/oidc/start');
+        $first = unserialize($client->getRequest()->getSession()->get('_security_oidc'));
+
+        $client->loginUser(new InMemoryUser('john', 'test', ['ROLE_USER']), 'oidc', $attributes);
+        $client->getContainer()->get('security.token_storage')->setToken(null);
+        $client->request('GET', '/oidc/start');
+        $second = unserialize($client->getRequest()->getSession()->get('_security_oidc'));
+
+        $this->assertSame(1, $tokenRequests);
+        $this->assertSame('refresh-456', $first->getAttribute('oauth2_refresh_token'));
+        $this->assertSame('access-456', $second->getAttribute('oauth2_access_token'));
+        $this->assertSame('refresh-456', $second->getAttribute('oauth2_refresh_token'));
+        $this->assertSame($first->getAttribute('oauth2_access_token_expires_at'), $second->getAttribute('oauth2_access_token_expires_at'));
+    }
+
+    /**
      * A lazy firewall, which is what the security recipe configures, asks every listener
      * whether it supports the request before it restores the security token, so a listener
      * that answers on the strength of that token is dropped from the chain for good.

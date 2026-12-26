@@ -18,6 +18,7 @@ use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClientInterface;
@@ -1704,6 +1705,110 @@ class OidcLoginFactoryTest extends TestCase
             'client_authentication' => 'app.client_authentication',
             'refresh_access_token' => ['enabled' => true, 'leeway' => -1],
         ], $factory);
+    }
+
+    public function testTheTokenRefresherLocksAndSharesTheRenewalByDefault()
+    {
+        $container = new ContainerBuilder();
+        $factory = new OidcLoginFactory();
+
+        $config = $this->processConfig([
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+        ], $factory);
+        $factory->createAuthenticator($container, 'main', $config, 'userprovider');
+
+        $this->assertSame('auto', $config['refresh_access_token']['lock_factory']);
+        $this->assertSame('cache.security', $config['refresh_access_token']['pool']);
+
+        $refresher = $container->getDefinition('security.authenticator.oidc_login.token_refresher.main');
+        $this->assertEquals(new Reference('lock.factory', ContainerInterface::NULL_ON_INVALID_REFERENCE), $refresher->getArgument(8));
+        $this->assertEquals(new Reference('cache.security'), $refresher->getArgument(9));
+    }
+
+    public function testTheTokenRefresherTakesTheConfiguredLockFactoryAndPool()
+    {
+        $container = new ContainerBuilder();
+        $factory = new OidcLoginFactory();
+
+        $config = $this->processConfig([
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+            'refresh_access_token' => ['enabled' => true, 'lock_factory' => 'lock.redis.factory', 'pool' => 'cache.redis'],
+        ], $factory);
+        $factory->createAuthenticator($container, 'main', $config, 'userprovider');
+
+        $refresher = $container->getDefinition('security.authenticator.oidc_login.token_refresher.main');
+        $this->assertEquals(new Reference('lock.redis.factory'), $refresher->getArgument(8));
+        $this->assertEquals(new Reference('cache.redis'), $refresher->getArgument(9));
+    }
+
+    public function testTheTokenRefresherCanShareTheRenewalWithoutALock()
+    {
+        $container = new ContainerBuilder();
+        $factory = new OidcLoginFactory();
+
+        $config = $this->processConfig([
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+            'refresh_access_token' => ['lock_factory' => null],
+        ], $factory);
+        $factory->createAuthenticator($container, 'main', $config, 'userprovider');
+
+        $refresher = $container->getDefinition('security.authenticator.oidc_login.token_refresher.main');
+        $this->assertNull($refresher->getArgument(8));
+        $this->assertEquals(new Reference('cache.security'), $refresher->getArgument(9));
+    }
+
+    #[DataProvider('provideLockFactories')]
+    public function testNoPoolTurnsTheLockOffToo(?string $lockFactory)
+    {
+        $container = new ContainerBuilder();
+        $factory = new OidcLoginFactory();
+
+        $config = $this->processConfig([
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+            'refresh_access_token' => ['enabled' => true, 'lock_factory' => $lockFactory, 'pool' => null],
+        ], $factory);
+        $factory->createAuthenticator($container, 'main', $config, 'userprovider');
+
+        $refresher = $container->getDefinition('security.authenticator.oidc_login.token_refresher.main');
+        $this->assertNull($refresher->getArgument(8));
+        $this->assertNull($refresher->getArgument(9));
+    }
+
+    public static function provideLockFactories(): iterable
+    {
+        yield 'auto' => ['auto'];
+        yield 'a lock factory' => ['lock.redis.factory'];
+        yield 'no lock factory' => [null];
+    }
+
+    #[DataProvider('provideInvalidLockFactoriesAndPools')]
+    public function testRejectsAnInvalidLockFactoryOrPool(array $refreshAccessToken, string $message)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->processConfig([
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+            'refresh_access_token' => $refreshAccessToken,
+        ], new OidcLoginFactory());
+    }
+
+    public static function provideInvalidLockFactoriesAndPools(): iterable
+    {
+        yield 'an empty lock factory' => [['lock_factory' => ''], 'The "lock_factory" option of "refresh_access_token" takes "auto", null, or the id of a lock factory, got "".'];
+        yield 'a boolean lock factory' => [['lock_factory' => false], 'The "lock_factory" option of "refresh_access_token" takes "auto", null, or the id of a lock factory, got false.'];
+        yield 'an empty pool' => [['pool' => ''], 'The "pool" option of "refresh_access_token" takes null or the id of a cache pool, got "".'];
+        yield 'a boolean pool' => [['pool' => false], 'The "pool" option of "refresh_access_token" takes null or the id of a cache pool, got false.'];
     }
 
     public function testTheConfiguredHttpClientIsUsedForEveryCallToTheProvider()

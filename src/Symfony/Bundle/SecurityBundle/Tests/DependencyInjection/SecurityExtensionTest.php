@@ -36,9 +36,11 @@ use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
+use Symfony\Component\DependencyInjection\Compiler\ResolveInvalidReferencesPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveReferencesToAliasesPass;
 use Symfony\Component\DependencyInjection\Compiler\ValidateEnvPlaceholdersPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\ExpressionLanguage\Expression;
@@ -57,6 +59,8 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Ldap\Ldap;
 use Symfony\Component\Ldap\Security\LdapAuthenticator;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
@@ -2506,6 +2510,36 @@ class SecurityExtensionTest extends TestCase
             array_search('security.context_listener.0', $firewallListeners, true),
             array_search('security.authenticator.oidc_login.token_refresh_listener.main', $firewallListeners, true),
         );
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testOidcLoginRenewsUnderTheLockOfTheLockComponentWhenItIsEnabled(bool $lockComponentEnabled)
+    {
+        $container = $this->getRawContainer();
+        $container->getCompilerPassConfig()->setOptimizationPasses([new ResolveChildDefinitionsPass(), new ResolveInvalidReferencesPass()]);
+        if ($lockComponentEnabled) {
+            $container->register('lock.factory', LockFactory::class)->setArguments([new Definition(InMemoryStore::class)]);
+        }
+
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'main' => [
+                    'oidc_login' => [
+                        'provider_uri' => 'https://provider.example.com',
+                        'client_id' => 'my-client-id',
+                        'client_authentication' => 'app.client_authentication',
+                        'refresh_access_token' => true,
+                    ],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $refresher = $container->getDefinition('security.authenticator.oidc_login.token_refresher.main');
+        $this->assertSame($lockComponentEnabled ? 'lock.factory' : null, null === $refresher->getArgument(8) ? null : (string) $refresher->getArgument(8));
+        $this->assertSame('cache.security', (string) $refresher->getArgument(9));
     }
 
     public function testOidcLoginRegistersNoTokenRefreshListenerByDefault()

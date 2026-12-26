@@ -37,6 +37,11 @@
                     "minLength": 1,
                     "description": "Custom name for serialization"
                   },
+                  "unwrapped_prefix": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Prefix for fields of an unwrapped object"
+                  },
                   "serialized_path": {
                     "type": "string",
                     "description": "Property path for serialization (e.g., '[one][two]')"

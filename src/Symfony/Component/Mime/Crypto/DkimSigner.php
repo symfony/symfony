@@ -38,11 +38,11 @@ final class DkimSigner
      * @param string $passphrase A passphrase of the private key (if any)
      */
     public function __construct(
-        string $pk,
+        #[\SensitiveParameter] string $pk,
         private string $domainName,
         private string $selector,
         private array $defaultOptions = [],
-        string $passphrase = '',
+        #[\SensitiveParameter] string $passphrase = '',
     ) {
         if (!\extension_loaded('openssl')) {
             throw new \LogicException('PHP extension "openssl" is required to use DKIM.');

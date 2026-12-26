@@ -289,6 +289,34 @@ class HttpClientTraitTest extends TestCase
         yield [['Content-Length: 9, 9'], false];
     }
 
+    public function testMultipartLengthAccountsForTheStreamOffset()
+    {
+        $file = fopen('php://memory', 'r+');
+        fwrite($file, 'skipped payload');
+        fseek($file, 8);
+
+        $headers = [];
+        $body = self::normalizeBody(['file' => $file], $headers);
+        $result = '';
+        while ('' !== $data = $body(self::$CHUNK_SIZE)) {
+            $result .= $data;
+        }
+
+        $this->assertStringContainsString("\r\n\r\npayload\r\n", $result);
+        $this->assertSame(['Content-Length: '.\strlen($result)], $headers['content-length']);
+    }
+
+    public function testMultipartStreamThatWasNotRewound()
+    {
+        $file = fopen('php://memory', 'r+');
+        fwrite($file, 'payload');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Uploaded stream ended for body part "file".');
+
+        self::normalizeBody(['file' => $file]);
+    }
+
     #[DataProvider('provideNormalizeBodyMultipartStreamNotMatchingItsLength')]
     public function testNormalizeBodyMultipartStreamNotMatchingItsLength(string $content, string $expectedMessage)
     {

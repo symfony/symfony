@@ -23,7 +23,7 @@ final class SlackHeaderBlock extends AbstractSlackBlock
 
     public function __construct(string $text)
     {
-        if (\strlen($text) > self::TEXT_LIMIT) {
+        if (mb_strlen($text, 'UTF-8') > self::TEXT_LIMIT) {
             throw new LengthException(\sprintf('Maximum length for the text is %d characters.', self::TEXT_LIMIT));
         }
 
@@ -41,7 +41,7 @@ final class SlackHeaderBlock extends AbstractSlackBlock
      */
     public function id(string $id): static
     {
-        if (\strlen($id) > self::ID_LIMIT) {
+        if (mb_strlen($id, 'UTF-8') > self::ID_LIMIT) {
             throw new LengthException(\sprintf('Maximum length for the block id is %d characters.', self::ID_LIMIT));
         }
 

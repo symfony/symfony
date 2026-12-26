@@ -324,6 +324,20 @@ final class CloudflareApiTransportTest extends TestCase
         $mailer->send($email);
     }
 
+    public function testErrorResponseWithoutErrors()
+    {
+        $email = new Email()
+            ->from('from@example.com')
+            ->to('to@example.com')
+            ->text('Test text');
+
+        $client = new MockHttpClient(static fn (): ResponseInterface => new JsonMockResponse(['error' => 'Internal Server Error'], ['http_code' => 500]));
+
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('Unable to send an email: {"error":"Internal Server Error"} (code: 500)');
+        new CloudflareApiTransport('ACCOUNT_ID', 'API_TOKEN', $client)->send($email);
+    }
+
     public function testMalformedResponse()
     {
         $email = new Email()

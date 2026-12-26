@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class BrevoTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): BrevoTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): BrevoTransport
     {
         $scheme = $dsn->getScheme();
 

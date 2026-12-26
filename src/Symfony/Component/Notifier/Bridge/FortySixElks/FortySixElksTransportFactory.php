@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class FortySixElksTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): FortySixElksTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): FortySixElksTransport
     {
         if ('forty-six-elks' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'forty-six-elks', $this->getSupportedSchemes());

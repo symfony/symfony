@@ -55,7 +55,7 @@ final class LocoProviderFactory extends AbstractProviderFactory
         $this->dumper = $dumper ?? new XliffFileDumper();
     }
 
-    public function create(Dsn $dsn): LocoProvider
+    public function create(#[\SensitiveParameter] Dsn $dsn): LocoProvider
     {
         if ('loco' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'loco', $this->getSupportedSchemes());

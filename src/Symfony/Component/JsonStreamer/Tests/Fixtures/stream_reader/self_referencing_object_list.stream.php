@@ -40,7 +40,7 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         return $collection;
     };
     $denormalizers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'] = static function ($data) use ($options, $transformers, &$denormalizers) {
-        if (!$data instanceof \stdClass) {
+        if (!$data instanceof \stdClass && [] !== $data) {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'));
         }
         $data = (array) $data;

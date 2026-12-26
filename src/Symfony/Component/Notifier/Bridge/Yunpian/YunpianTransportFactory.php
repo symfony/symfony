@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 class YunpianTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): YunpianTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): YunpianTransport
     {
         if ('yunpian' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'yunpian', $this->getSupportedSchemes());

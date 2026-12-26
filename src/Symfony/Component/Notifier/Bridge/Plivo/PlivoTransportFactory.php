@@ -22,7 +22,7 @@ final class PlivoTransportFactory extends AbstractTransportFactory
 {
     private const TRANSPORT_SCHEME = 'plivo';
 
-    public function create(Dsn $dsn): PlivoTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): PlivoTransport
     {
         $scheme = $dsn->getScheme();
 

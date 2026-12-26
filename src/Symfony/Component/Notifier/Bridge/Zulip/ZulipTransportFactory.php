@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class ZulipTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): ZulipTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): ZulipTransport
     {
         $scheme = $dsn->getScheme();
 

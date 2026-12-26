@@ -125,8 +125,10 @@ final class CalendarAlignedWindow implements LimiterStateInterface
 
     public function __unserialize(array $data): void
     {
-        if (($data['i'] ?? null) instanceof \Stringable) {
-            throw new \BadMethodCallException('Cannot unserialize '.self::class);
+        foreach (['i', 's', 'e', 'a'] as $key) {
+            if (($data[$key] ?? null) instanceof \Stringable) {
+                throw new \BadMethodCallException('Cannot unserialize '.self::class);
+            }
         }
 
         $this->id = $data['i'];

@@ -15,6 +15,12 @@ If you'd like to contribute, please read the following documents:
 * [Coding Standards][7]
 * [Conventions][8]
 
+If you work with a coding agent, ask it to follow the skills in `.agents/skills/`:
+
+* `pr-authoring` to prepare your changes;
+* `pr-review-merge-prep` to review your changes before you open a pull request,
+  and to review the pull requests of others.
+
 [0]: https://symfony.com/doc/current/contributing/community/reviews.html
 [1]: https://symfony.com/doc/current/contributing/code/bugs.html
 [2]: https://symfony.com/doc/current/contributing/code/patches.html

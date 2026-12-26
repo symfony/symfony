@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\TransportInterface;
  */
 final class KazInfoTehTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         $scheme = $dsn->getScheme();
 

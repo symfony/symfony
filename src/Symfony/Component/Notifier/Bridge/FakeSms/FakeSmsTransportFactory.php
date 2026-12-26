@@ -36,7 +36,7 @@ final class FakeSmsTransportFactory extends AbstractTransportFactory
         parent::__construct($dispatcher, $client);
     }
 
-    public function create(Dsn $dsn): FakeSmsEmailTransport|FakeSmsLoggerTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): FakeSmsEmailTransport|FakeSmsLoggerTransport
     {
         $scheme = $dsn->getScheme();
 

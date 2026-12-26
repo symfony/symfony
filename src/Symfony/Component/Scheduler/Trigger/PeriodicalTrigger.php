@@ -139,7 +139,7 @@ class PeriodicalTrigger implements StatefulTriggerInterface
             }
 
             if ($this->from > $nextRun) {
-                return $this->from;
+                $nextRun = $this->from;
             }
 
             return $this->until > $nextRun ? $nextRun : null;

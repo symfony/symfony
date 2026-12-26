@@ -29,7 +29,7 @@ final class LineNotifyTransportFactory extends AbstractTransportFactory
         return [self::SCHEME];
     }
 
-    public function create(Dsn $dsn): LineNotifyTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): LineNotifyTransport
     {
         trigger_deprecation('symfony/line-notify-notifier', '8.2', 'The "symfony/line-notify-notifier" package is deprecated as LINE Notify was shut down, use "symfony/line-bot-notifier" instead.');
 

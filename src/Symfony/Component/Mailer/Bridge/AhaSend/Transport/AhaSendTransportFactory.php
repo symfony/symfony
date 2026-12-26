@@ -22,7 +22,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
  */
 final class AhaSendTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         $transport = null;
         $scheme = $dsn->getScheme();

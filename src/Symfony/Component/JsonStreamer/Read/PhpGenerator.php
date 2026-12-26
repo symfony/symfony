@@ -25,7 +25,6 @@ use Symfony\Component\JsonStreamer\PhpGeneratorTrait;
 use Symfony\Component\TypeInfo\Type\BackedEnumType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
-use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\Type\WrappingTypeInterface;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 
@@ -175,6 +174,8 @@ final class PhpGenerator
 
             $php .= $decodeFromStream ? $this->line('$data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context) : '';
 
+            $emptyValue = null;
+
             foreach ($node->getNodes() as $i => $n) {
                 $condition = $conditions[$i];
                 $value = $this->canBeDecodedWithJsonDecode($n, $keepDecodedCollections) ? $this->generateValueFormat($n, '$data') : $this->providerAccessor($n, $context)."($arguments".($decodeFromStream && $this->isCyclic($n, $context) ? ($cyclic ? ', $nested, true' : ', [], true') : '').')';
@@ -195,8 +196,18 @@ final class PhpGenerator
                     $condition .= ' && \\'.Splitter::class.'::isList($stream, $offset, $length)';
                 }
 
+                if ('$data instanceof \\stdClass' === $condition) {
+                    $emptyValue ??= $value;
+                }
+
                 $php .= $this->line("if ($condition) {", $context)
                     .$this->line("    return $value;", $context)
+                    .$this->line('}', $context);
+            }
+
+            if (null !== $emptyValue) {
+                $php .= $this->line('if ([] === $data) {', $context)
+                    .$this->line("    return $emptyValue;", $context)
                     .$this->line('}', $context);
             }
 
@@ -236,7 +247,7 @@ final class PhpGenerator
                 $php .= $this->line('$data = \\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length'.($cyclic ? ', $nested' : '').');', $context)
                     .$this->generateTypeGuard($node, true, $context);
             } elseif ($denormalize) {
-                $php .= $this->line('if (!('.$this->generateCollectionCondition($node->getType(), '$data').')) {', $context)
+                $php .= $this->line('if (!('.$this->generateCollectionCondition($node->getType(), '$data').')'.('splitDict' === $splitMethod ? ' && [] !== $data' : '').') {', $context)
                     .$this->line('    '.$this->generateUnexpectedValueThrow($node, '$data').';', $context)
                     .$this->line('}', $context);
             } else {
@@ -345,7 +356,7 @@ final class PhpGenerator
                     .$this->line('});', $context);
             } else {
                 if ($denormalize) {
-                    $php .= $this->line('if (!$data instanceof \\stdClass) {', $context)
+                    $php .= $this->line('if (!$data instanceof \\stdClass && [] !== $data) {', $context)
                         .$this->line('    '.$this->generateUnexpectedValueThrow($node, '$data').';', $context)
                         .$this->line('}', $context)
                         .$this->line('$data = (array) $data;', $context);
@@ -676,7 +687,7 @@ final class PhpGenerator
             };
         }
 
-        if ($type instanceof ObjectType) {
+        if ($type->isIdentifiedBy(TypeIdentifier::OBJECT)) {
             return $denormalize ? "$accessor instanceof \\stdClass" : "\\is_array($accessor)";
         }
 

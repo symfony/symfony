@@ -18,7 +18,7 @@ use Symfony\Component\Notifier\Exception\UnsupportedSchemeException;
  */
 final class NullTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): NullTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): NullTransport
     {
         if ('null' === $dsn->getScheme()) {
             return new NullTransport($this->dispatcher);

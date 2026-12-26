@@ -23,7 +23,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
  */
 final class EsmtpTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if (!\in_array($dsn->getScheme(), $this->getSupportedSchemes(), true)) {
             throw new UnsupportedSchemeException($dsn, 'smtp', $this->getSupportedSchemes());

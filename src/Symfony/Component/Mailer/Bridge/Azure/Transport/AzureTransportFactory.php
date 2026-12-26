@@ -18,7 +18,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 
 final class AzureTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         $scheme = $dsn->getScheme();
 

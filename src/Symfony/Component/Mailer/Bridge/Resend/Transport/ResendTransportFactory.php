@@ -21,7 +21,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
  */
 final class ResendTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         return match ($dsn->getScheme()) {
             'resend', 'resend+smtp' => new ResendSmtpTransport($this->getPassword($dsn), $this->dispatcher, $this->logger),

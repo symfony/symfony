@@ -75,7 +75,9 @@ final class MailtrapApiTransport extends AbstractApiTransport implements RemoteT
         }
 
         if (200 !== $statusCode) {
-            throw new HttpTransportException(\sprintf('Unable to send email: "%s" (status code %d).', implode(', ', $result['errors']), $statusCode), $response);
+            $message = \is_array($result['errors'] ?? null) ? implode(', ', $result['errors']) : $response->getContent(false);
+
+            throw new HttpTransportException(\sprintf('Unable to send email: "%s" (status code %d).', $message, $statusCode), $response);
         }
 
         return $response;

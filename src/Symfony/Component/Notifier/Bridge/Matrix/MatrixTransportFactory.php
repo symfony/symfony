@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 class MatrixTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): MatrixTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): MatrixTransport
     {
         if ('matrix' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'matrix', $this->getSupportedSchemes());

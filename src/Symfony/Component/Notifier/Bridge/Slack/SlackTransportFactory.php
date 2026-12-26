@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class SlackTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): SlackTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SlackTransport
     {
         if ('slack' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'slack', $this->getSupportedSchemes());

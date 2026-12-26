@@ -37,6 +37,7 @@ class SplitterTest extends TestCase
     public function testSplitDict()
     {
         $this->assertDictBoundaries([], '{}');
+        $this->assertDictBoundaries([], '[]');
         $this->assertDictBoundaries(['k' => [5, 2]], '{"k":10}');
         $this->assertDictBoundaries(['k' => [5, 4]], '{"k":[10]}');
     }

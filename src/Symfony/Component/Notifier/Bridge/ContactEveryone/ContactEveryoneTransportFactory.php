@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class ContactEveryoneTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): ContactEveryoneTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): ContactEveryoneTransport
     {
         if ('contact-everyone' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'contact-everyone', $this->getSupportedSchemes());

@@ -1548,6 +1548,29 @@ class ConnectionTest extends TestCase
         $this->assertGreaterThan(0.0, $nextClaimProp->getValue($connection));
     }
 
+    public function testClaimSkipsPendingMessagesThatAreStillBeingHandled()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->exactly(2))->method('xreadgroup')
+            ->with('symfony', 'consumer', ['queue' => '0'], 1, 1)
+            ->willReturnOnConsecutiveCalls([], ['queue' => ['3-0' => ['message' => '{"body":"1","headers":[]}']]]);
+
+        $redis->expects($this->once())->method('xpending')->willReturn([
+            ['1-0', 'consumer-2', 3599999, 1],
+            ['2-0', 'consumer', 3600001, 1],
+            ['3-0', 'consumer-3', 3600001, 1],
+        ]);
+
+        $redis->expects($this->once())->method('xclaim')
+            ->with('queue', 'symfony', 'consumer', 3600000, ['3-0'], ['JUSTID'])
+            ->willReturn(['3-0']);
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+
+        $this->assertSame('3-0', $connection->get()[0]['id']);
+    }
+
     public function testClaimAdvancesIntervalWhenOldestPendingBelongsToOwnConsumer()
     {
         $redis = $this->createRedisMock();

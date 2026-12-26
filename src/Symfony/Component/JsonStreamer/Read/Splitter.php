@@ -141,6 +141,15 @@ final class Splitter
         $dict ??= '{' === $opening;
 
         if (($dict ? '{' : '[') !== $opening) {
+            // "json_encode()" writes an empty dict as "[]"
+            if ($dict && '[' === $opening) {
+                $scan->next();
+
+                if (!$scan->valid()) {
+                    return new \EmptyIterator();
+                }
+            }
+
             throw new InvalidStreamException('JSON is not valid.');
         }
 

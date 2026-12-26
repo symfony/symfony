@@ -22,7 +22,7 @@ final class BandwidthTransportFactory extends AbstractTransportFactory
 {
     private const TRANSPORT_SCHEME = 'bandwidth';
 
-    public function create(Dsn $dsn): BandwidthTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): BandwidthTransport
     {
         $scheme = $dsn->getScheme();
 

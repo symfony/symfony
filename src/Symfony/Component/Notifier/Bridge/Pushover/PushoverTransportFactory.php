@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\TransportInterface;
  */
 final class PushoverTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if ('pushover' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'pushover', $this->getSupportedSchemes());

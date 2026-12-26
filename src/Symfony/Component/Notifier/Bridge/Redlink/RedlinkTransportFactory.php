@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\TransportInterface;
  */
 final class RedlinkTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if ('redlink' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'redlink', $this->getSupportedSchemes());

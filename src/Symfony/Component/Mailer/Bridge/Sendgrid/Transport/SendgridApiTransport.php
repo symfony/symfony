@@ -70,8 +70,9 @@ class SendgridApiTransport extends AbstractApiTransport implements RemoteTemplat
         if (202 !== $statusCode) {
             try {
                 $result = $response->toArray(false);
+                $message = \is_array($result['errors'] ?? null) ? implode('; ', array_column($result['errors'], 'message')) : $response->getContent(false);
 
-                throw new HttpTransportException('Unable to send an email: '.implode('; ', array_column($result['errors'], 'message')).\sprintf(' (code %d).', $statusCode), $response);
+                throw new HttpTransportException('Unable to send an email: '.$message.\sprintf(' (code %d).', $statusCode), $response);
             } catch (DecodingExceptionInterface $e) {
                 throw new HttpTransportException('Unable to send an email: '.$response->getContent(false).\sprintf(' (code %d).', $statusCode), $response, 0, $e);
             }

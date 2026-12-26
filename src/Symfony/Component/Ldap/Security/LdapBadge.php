@@ -31,7 +31,7 @@ class LdapBadge implements BadgeInterface
         private string $ldapServiceId,
         private string $dnString = '{user_identifier}',
         private string $searchDn = '',
-        private string $searchPassword = '',
+        #[\SensitiveParameter] private string $searchPassword = '',
         ?string $queryString = null,
         private bool $ldapUsersOnly = false,
     ) {

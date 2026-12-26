@@ -34,7 +34,7 @@ final class LokaliseProviderFactory extends AbstractProviderFactory
     ) {
     }
 
-    public function create(Dsn $dsn): LokaliseProvider
+    public function create(#[\SensitiveParameter] Dsn $dsn): LokaliseProvider
     {
         if ('lokalise' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'lokalise', $this->getSupportedSchemes());

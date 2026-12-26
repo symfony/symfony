@@ -28,19 +28,19 @@ abstract class AbstractTransportFactory implements TransportFactoryInterface
     ) {
     }
 
-    public function supports(Dsn $dsn): bool
+    public function supports(#[\SensitiveParameter] Dsn $dsn): bool
     {
         return \in_array($dsn->getScheme(), $this->getSupportedSchemes(), true);
     }
 
     abstract protected function getSupportedSchemes(): array;
 
-    protected function getUser(Dsn $dsn): string
+    protected function getUser(#[\SensitiveParameter] Dsn $dsn): string
     {
         return $dsn->getUser() ?? throw new IncompleteDsnException('User is not set.');
     }
 
-    protected function getPassword(Dsn $dsn): string
+    protected function getPassword(#[\SensitiveParameter] Dsn $dsn): string
     {
         return $dsn->getPassword() ?? throw new IncompleteDsnException('Password is not set.');
     }

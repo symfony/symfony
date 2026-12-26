@@ -875,6 +875,11 @@ END'],
             parent::provideEqualsToIgnoreCase(),
             [
                 [true, 'Äußerst', 'äußerst'],
+                [true, 'Straße', 'STRAẞE'],
+                [true, 'STRAẞE', 'Straße'],
+                [false, 'Straße!', 'STRAẞE'],
+                [false, 'İ!', "i\u{0307}"],
+                [false, 'a', "a\xFF"],
                 [false, 'Bär', 'Bar'],
             ]
         );

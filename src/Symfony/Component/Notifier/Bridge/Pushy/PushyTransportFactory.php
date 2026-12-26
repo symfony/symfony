@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\TransportInterface;
  */
 final class PushyTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if ('pushy' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'pushy', $this->getSupportedSchemes());

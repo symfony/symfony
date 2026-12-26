@@ -167,6 +167,7 @@ class PoFileLoaderTest extends TestCase
         $messages = $catalogue->all('domain1');
         $this->assertArrayHasKey('foo1', $messages);
         $this->assertArrayNotHasKey('foo2', $messages);
+        $this->assertArrayNotHasKey('Hello %s', $messages);
         $this->assertArrayHasKey('foo3', $messages);
     }
 
@@ -179,6 +180,7 @@ class PoFileLoaderTest extends TestCase
         $this->assertEquals([
             'foo2' => 'bar2',
             'foo3' => 'bar3',
+            'after obsolete' => 'bar',
         ], $catalogue->all('domain1'));
     }
 

@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class PrimotextoTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): PrimotextoTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): PrimotextoTransport
     {
         $scheme = $dsn->getScheme();
 

@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class GatewayApiTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): GatewayApiTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): GatewayApiTransport
     {
         $scheme = $dsn->getScheme();
 

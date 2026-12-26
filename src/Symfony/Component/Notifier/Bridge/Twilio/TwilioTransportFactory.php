@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class TwilioTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TwilioTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): TwilioTransport
     {
         $scheme = $dsn->getScheme();
 

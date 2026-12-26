@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class AllMySmsTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): AllMySmsTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): AllMySmsTransport
     {
         $scheme = $dsn->getScheme();
 

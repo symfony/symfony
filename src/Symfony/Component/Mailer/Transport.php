@@ -195,7 +195,7 @@ final class Transport
         }
     }
 
-    public function fromDsnObject(Dsn $dsn): TransportInterface
+    public function fromDsnObject(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         foreach ($this->factories as $factory) {
             if ($factory->supports($dsn)) {

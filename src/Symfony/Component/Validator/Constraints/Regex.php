@@ -143,7 +143,7 @@ class Regex extends Constraint
         // Trim leading ^, otherwise prepend .*
         $pattern = '^' === $pattern[0] ? substr($pattern, 1) : '.*'.$pattern;
 
-        // Trim trailing $, otherwise append .*
-        return '$' === $pattern[\strlen($pattern) - 1] ? substr($pattern, 0, -1) : $pattern.'.*';
+        // Trim trailing $ unless it is escaped, otherwise append .*
+        return preg_match('/(?<!\\\\)(?:\\\\\\\\)*\$$/D', $pattern) ? substr($pattern, 0, -1) : $pattern.'.*';
     }
 }

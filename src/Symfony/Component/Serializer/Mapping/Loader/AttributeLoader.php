@@ -47,9 +47,12 @@ class AttributeLoader implements LoaderChainAwareInterface
         Context::class,
     ];
 
-    private bool $deferDiscriminatorMapValidation = false;
-
-    private array $deferredDiscriminatorMapTypes = [];
+    /**
+     * The types to add once the loader chain has run, for each metadata being loaded by a chain.
+     *
+     * @var \WeakMap<ClassMetadataInterface, list<array{string, class-string}>>
+     */
+    private \WeakMap $deferredDiscriminatorMapTypes;
 
     /**
      * @param array<class-string, class-string[]>                   $mappedClasses
@@ -61,6 +64,7 @@ class AttributeLoader implements LoaderChainAwareInterface
         private array $mappedClasses = [],
         private ?array $discriminatorMapTypes = null,
     ) {
+        $this->deferredDiscriminatorMapTypes = new \WeakMap();
     }
 
     /**
@@ -73,15 +77,13 @@ class AttributeLoader implements LoaderChainAwareInterface
 
     public function prepareLoading(ClassMetadataInterface $metadata): void
     {
-        $this->deferDiscriminatorMapValidation = true;
-        unset($this->deferredDiscriminatorMapTypes[$metadata->getName()]);
+        $this->deferredDiscriminatorMapTypes[$metadata] = [];
     }
 
     public function finalizeLoading(ClassMetadataInterface $metadata): void
     {
-        $this->deferDiscriminatorMapValidation = false;
-        $deferred = $this->deferredDiscriminatorMapTypes[$metadata->getName()] ?? [];
-        unset($this->deferredDiscriminatorMapTypes[$metadata->getName()]);
+        $deferred = $this->deferredDiscriminatorMapTypes[$metadata] ?? [];
+        unset($this->deferredDiscriminatorMapTypes[$metadata]);
 
         foreach ($deferred as [$type, $mappedClass]) {
             $this->addDiscriminatorMapType($type, $mappedClass, $metadata);
@@ -118,7 +120,7 @@ class AttributeLoader implements LoaderChainAwareInterface
             $this->addDiscriminatorMapType($type, $mappedClass, $classMetadata);
         }
 
-        if (!$this->deferDiscriminatorMapValidation) {
+        if (!isset($this->deferredDiscriminatorMapTypes[$classMetadata])) {
             $this->validateDiscriminatorMap($classMetadata);
         }
 
@@ -280,10 +282,10 @@ class AttributeLoader implements LoaderChainAwareInterface
             throw new MappingException(\sprintf('Class "%s" cannot add discriminator map type "%s" for "%s" because it is not a subtype of it.', $mappedClass, $type, $classMetadata->getName()));
         }
 
-        if ($this->deferDiscriminatorMapValidation) {
+        if (isset($this->deferredDiscriminatorMapTypes[$classMetadata])) {
             // wait for the whole loader chain to run, so that types are added to the
             // final discriminator map, no matter which loader declares it
-            $this->deferredDiscriminatorMapTypes[$classMetadata->getName()][] = [$type, $mappedClass];
+            $this->deferredDiscriminatorMapTypes[$classMetadata][] = [$type, $mappedClass];
 
             return;
         }

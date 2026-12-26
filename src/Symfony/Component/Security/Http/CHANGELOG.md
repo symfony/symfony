@@ -1,10 +1,10 @@
 CHANGELOG
-=========
 
 8.3
 ---
 
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+ * Dispatch `LoginFailureEvent` when an authenticator throws something else than an `AuthenticationException`, wrapped in an `AuthenticationServiceException`, before rethrowing it
 
 8.2
 ---

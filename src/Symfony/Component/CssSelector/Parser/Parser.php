@@ -126,7 +126,7 @@ class Parser implements ParserInterface
 
     private function parserSelectorNode(TokenStream $stream, bool $isArgument = false, bool $insideRelativeSelector = false): Node\SelectorNode
     {
-        [$result, $pseudoElement] = $this->parseSimpleSelector($stream, false, $isArgument, $insideRelativeSelector);
+        [$result, $pseudoElement] = $this->parseSimpleSelector($stream, $isArgument, $insideRelativeSelector);
 
         while (true) {
             $stream->skipWhitespace();
@@ -152,7 +152,7 @@ class Parser implements ParserInterface
             }
 
             $this->countPart();
-            [$nextSelector, $pseudoElement] = $this->parseSimpleSelector($stream, false, $isArgument, $insideRelativeSelector);
+            [$nextSelector, $pseudoElement] = $this->parseSimpleSelector($stream, $isArgument, $insideRelativeSelector);
             $result = new Node\CombinedSelectorNode($result, $combinator, $nextSelector);
         }
 
@@ -224,7 +224,7 @@ class Parser implements ParserInterface
      * @throws SyntaxErrorException
      * @throws InternalErrorException
      */
-    private function parseSimpleSelector(TokenStream $stream, bool $insideNegation = false, bool $isArgument = false, bool $insideRelativeSelector = false): array
+    private function parseSimpleSelector(TokenStream $stream, bool $isArgument = false, bool $insideRelativeSelector = false): array
     {
         $stream->skipWhitespace();
 
@@ -300,22 +300,7 @@ class Parser implements ParserInterface
                 $stream->skipWhitespace();
 
                 if ('not' === strtolower($identifier)) {
-                    if ($insideNegation) {
-                        throw SyntaxErrorException::nestedNot();
-                    }
-
-                    [$argument, $argumentPseudoElement] = $this->parseSimpleSelector($stream, true, true);
-                    $next = $stream->getNext();
-
-                    if (null !== $argumentPseudoElement) {
-                        throw SyntaxErrorException::pseudoElementFound($argumentPseudoElement, 'inside :not()');
-                    }
-
-                    if (!$next->isDelimiter([')'])) {
-                        throw SyntaxErrorException::unexpectedToken('")"', $next);
-                    }
-
-                    $result = new Node\NegationNode($result, $argument);
+                    $result = new Node\NegationNode($result, $this->parseNegatedSelectorList($stream));
                 } elseif ('is' === strtolower($identifier)) {
                     $selectors = $this->parseNestedSelectorList($stream, 'is');
 
@@ -396,6 +381,45 @@ class Parser implements ParserInterface
 
         // pseudo-elements are invalid in :is() and :where(), whose forgiving selector list ignores them
         return array_values(array_filter($selectors, static fn (Node\SelectorNode $selector) => null === $selector->getPseudoElement()));
+    }
+
+    /**
+     * @throws SyntaxErrorException
+     * @throws InternalErrorException
+     */
+    private function parseNegatedSelectorList(TokenStream $stream): Node\NodeInterface
+    {
+        if ($this->nestingDepth >= self::NESTING_LIMIT) {
+            throw SyntaxErrorException::nestedNot();
+        }
+
+        ++$this->nestingDepth;
+
+        try {
+            $selectors = [];
+            do {
+                $selectors[] = $selector = $this->parserSelectorNode($stream, true);
+
+                if (null !== $pseudoElement = $selector->getPseudoElement()) {
+                    throw SyntaxErrorException::pseudoElementFound($pseudoElement, 'inside :not()');
+                }
+
+                $next = $stream->getNext();
+            } while ($next->isDelimiter([',']));
+        } finally {
+            --$this->nestingDepth;
+        }
+
+        if (!$next->isDelimiter([')'])) {
+            throw SyntaxErrorException::unexpectedToken('")"', $next);
+        }
+
+        if (1 === \count($selectors) && !$selector->getTree() instanceof Node\CombinedSelectorNode) {
+            return $selector->getTree();
+        }
+
+        // :not(a, b) is the same as :not(:is(a, b)), also for the specificity
+        return new Node\MatchingNode(new Node\ElementNode(), $selectors);
     }
 
     private function parseElementNode(TokenStream $stream): Node\ElementNode

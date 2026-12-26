@@ -773,11 +773,12 @@ class GuzzleHttpHandlerTest extends TestCase
     {
         [$handler] = $this->makeHandler();
 
-        $start = microtime(true);
-        $handler(new Request('GET', 'https://example.com/'), ['delay' => 50])->wait();
+        $start = hrtime(true);
+        $handler(new Request('GET', 'https://example.com/'), ['delay' => 200])->wait();
 
-        $elapsed = (microtime(true) - $start) * 1000;
-        $this->assertGreaterThanOrEqual(40, $elapsed);
+        $elapsed = (hrtime(true) - $start) / 1E6;
+        // usleep() can end up to one clock tick (about 16 ms) early on Windows
+        $this->assertGreaterThanOrEqual(160, $elapsed);
     }
 
     public function testResponseBodyAndStatusAreReturned()

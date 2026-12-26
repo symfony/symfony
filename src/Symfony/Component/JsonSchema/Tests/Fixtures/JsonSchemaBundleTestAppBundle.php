@@ -14,19 +14,13 @@ namespace Symfony\Component\JsonSchema\Tests\Fixtures;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\JsonSchema\Tests\JsonSchemaBundleTestDescribingEnricher;
 
 class JsonSchemaBundleTestAppBundle extends AbstractBundle
 {
-    /**
-     * @param \Closure(ContainerBuilder): void $registerServices
-     */
-    public function __construct(
-        private readonly \Closure $registerServices,
-    ) {
-    }
-
     public function loadExtension(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
     {
-        ($this->registerServices)($container);
+        $container->register('app.date_resolver', IriReferenceClassSchemaResolver::class)->setArguments([\DateTimeImmutable::class])->setAutoconfigured(true);
+        $container->register('app.describing_enricher', JsonSchemaBundleTestDescribingEnricher::class)->setAutoconfigured(true);
     }
 }

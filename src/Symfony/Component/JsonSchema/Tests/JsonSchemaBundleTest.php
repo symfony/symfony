@@ -117,10 +117,7 @@ class JsonSchemaBundleTest extends TestCase
 
     public function testBuiltInExtensionsRunAroundTheOnesOfOtherBundles()
     {
-        $generator = $this->bootKernel('order', [new JsonSchemaBundleTestAppBundle(static function (ContainerBuilder $container) {
-            $container->register('app.date_resolver', IriReferenceClassSchemaResolver::class)->setArguments([\DateTimeImmutable::class])->setAutoconfigured(true);
-            $container->register('app.describing_enricher', JsonSchemaBundleTestDescribingEnricher::class)->setAutoconfigured(true);
-        })])->getContainer()->get('test.json_schema.generator');
+        $generator = $this->bootKernel('order', [new JsonSchemaBundleTestAppBundle()])->getContainer()->get('test.json_schema.generator');
 
         $properties = $generator->generate(Type::object(JsonSchemaBundleTestEvent::class))->getDefinitions()['JsonSchemaBundleTestEvent']['properties'];
 

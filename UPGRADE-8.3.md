@@ -30,6 +30,12 @@ Cache
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
  * Deprecate nesting `DeflateMarshaller` decorators. Use a single decorator and clear the affected cache pool.
 
+DependencyInjection
+-------------------
+
+ * Deprecate registering bundles that have constructor parameters, use the configuration of the bundle or container parameters instead.
+   The kernel caches the list of its bundles, and creates them by itself on the next boots.
+
 DoctrineBridge
 --------------
 

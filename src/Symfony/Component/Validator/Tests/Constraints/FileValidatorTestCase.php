@@ -871,5 +871,41 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
         ];
     }
 
+    #[DataProvider('provideDefaultFilenameCharsetWithInternalEncoding')]
+    public function testDefaultFilenameCharsetIgnoresMbInternalEncoding(string $filename, string $countUnit, string $internalEncoding, bool $isValid)
+    {
+        file_put_contents($this->path, '1');
+
+        $previousEncoding = mb_internal_encoding();
+        mb_internal_encoding($internalEncoding);
+
+        try {
+            $file = new UploadedFile($this->path, $filename, null, null, true);
+            $this->validator->validate($file, new File(filenameCountUnit: $countUnit, filenameCharsetMessage: 'myMessage'));
+        } finally {
+            mb_internal_encoding($previousEncoding);
+        }
+
+        if ($isValid) {
+            $this->assertNoViolation();
+        } else {
+            $this->buildViolation('myMessage')
+                ->setParameter('{{ name }}', '"'.$filename.'"')
+                ->setParameter('{{ charset }}', 'UTF-8')
+                ->setCode(File::FILENAME_INVALID_CHARACTERS)
+                ->assertRaised();
+        }
+    }
+
+    public static function provideDefaultFilenameCharsetWithInternalEncoding(): array
+    {
+        return [
+            'valid UTF-8 codepoints with ASCII internal encoding' => ['café.txt', File::FILENAME_COUNT_CODEPOINTS, 'ASCII', true],
+            'valid UTF-8 graphemes with ASCII internal encoding' => ['café.txt', File::FILENAME_COUNT_GRAPHEMES, 'ASCII', true],
+            'invalid UTF-8 codepoints with ISO-8859-1 internal encoding' => ["\x80\xFF.txt", File::FILENAME_COUNT_CODEPOINTS, 'ISO-8859-1', false],
+            'invalid UTF-8 graphemes with ISO-8859-1 internal encoding' => ["\x80\xFF.txt", File::FILENAME_COUNT_GRAPHEMES, 'ISO-8859-1', false],
+        ];
+    }
+
     abstract protected function getFile($filename);
 }

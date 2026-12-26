@@ -152,6 +152,29 @@ class BatchDispatcherTest extends TestCase
         $this->assertSame(['batch-a', 'one-a'], array_map(static fn (TransportMessageIdStamp $stamp) => $stamp->getId(), $envelopes[0]->all(TransportMessageIdStamp::class)));
     }
 
+    public function testEachMessageKeepsItsSenderOrderWhenRoutesOverlap()
+    {
+        $batchSender = new BatchDispatcherTestBatchSender();
+        $batchSender->failures = [1 => $failure = new TransportException('Refused.')];
+        $sender = new BatchDispatcherTestSender();
+        $bus = $this->createBus([DummyMessage::class => ['batch', 'one']], ['batch' => $batchSender, 'one' => $sender]);
+
+        try {
+            (new BatchDispatcher($bus))->dispatch([
+                new Envelope(new DummyMessage('a'), [new TransportNamesStamp('one')]),
+                new DummyMessage('b'),
+                new DummyMessage('c'),
+            ]);
+            $this->fail('An exception should have been thrown.');
+        } catch (BatchSendFailedException $e) {
+            $this->assertSame([1 => $failure], $e->getExceptions());
+        }
+
+        $this->assertSame(['a', 'c'], $sender->attempts);
+        $this->assertSame('batch-c', $sender->envelopes[1]->last(TransportMessageIdStamp::class)?->getId());
+        $this->assertCount(1, $batchSender->batches);
+    }
+
     public function testMessageSentToTransportsEventIsDispatchedOnceTheMessageIsSent()
     {
         $events = [];

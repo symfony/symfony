@@ -113,7 +113,7 @@ final class BatchCollector implements MessageBusInterface
     }
 
     /**
-     * Sends the deferred messages, each sender getting all its messages at once.
+     * Sends the deferred messages in batches, preserving the sender order of each message.
      *
      * @return list<Envelope> The envelopes, in the order the messages were dispatched
      *
@@ -122,7 +122,7 @@ final class BatchCollector implements MessageBusInterface
     public function flush(): array
     {
         ksort($this->envelopes);
-        $envelopes = $pending = $targets = $batches = $ids = [];
+        $envelopes = $pending = $lastBatch = $batches = $ids = [];
         $i = -1;
 
         // a message whose dispatch threw has an id but no envelope, so positions in the returned list are counted apart
@@ -137,20 +137,30 @@ final class BatchCollector implements MessageBusInterface
             [$envelope, $senders] = $pending[$i] = $this->pending[$id];
             $envelopes[$i] = $envelope->withoutAll(BatchStamp::class);
 
+            $previousBatch = -1;
             foreach ($senders as $alias => $sender) {
-                $targets[$target = $alias.'@'.spl_object_id($sender)] ??= [$sender, \is_string($alias) ? $alias : null];
-                $batches[$target][] = $i;
+                $target = $alias.'@'.spl_object_id($sender);
+                // Reusing an earlier batch would send this message before its preceding sender succeeded.
+                if (($lastBatch[$target] ?? -1) <= $previousBatch) {
+                    $lastBatch[$target] = \count($batches);
+                    $batches[] = [$sender, \is_string($alias) ? $alias : null, []];
+                }
+                $previousBatch = $lastBatch[$target];
+                $batches[$previousBatch][2][] = $i;
             }
         }
 
         $exceptions = [];
 
-        foreach ($batches as $target => $indexes) {
-            [$sender, $alias] = $targets[$target];
+        foreach ($batches as [$sender, $alias, $indexes]) {
             $batch = [];
 
             // like when sending a single message, a message that failed is not sent to its next transports
-            foreach (array_diff($indexes, array_keys($exceptions)) as $index) {
+            foreach ($indexes as $index) {
+                if (isset($exceptions[$index])) {
+                    continue;
+                }
+
                 $batch[$index] = $envelopes[$index]->with(new SentStamp($sender::class, $alias));
             }
 

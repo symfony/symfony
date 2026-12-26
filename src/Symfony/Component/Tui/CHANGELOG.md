@@ -7,6 +7,8 @@ CHANGELOG
  * Add `Tui::all()` to get the widgets added to the root container
  * Add `InputWidget::setPlaceholder()`, `setReadOnly()`, `setMaxLength()` and `setMasked()`, with their getters, and `InputWidget::getPrompt()`
  * Add `TextWidget::setTruncate()` to truncate or wrap the text after construction, and `TextWidget::setEllipsis()` to choose the ellipsis
+ * Add a `group` key to the items of `SelectListWidget`, drawn as headings
+ * Add `SelectListWidget::getItems()` and `SelectListWidget::getSelectedIndex()`
 
 8.2
 ---

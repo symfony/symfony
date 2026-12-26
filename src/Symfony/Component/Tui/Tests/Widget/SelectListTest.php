@@ -406,6 +406,141 @@ class SelectListTest extends TestCase
         $this->assertSame(['→ abcde', '  fgh', '  abcde', '  fgh'], array_map(AnsiUtils::stripAnsiCodes(...), $list->render(new RenderContext(9, 24))), 'A longer one wraps.');
     }
 
+    public function testGroupsHaveAHeading()
+    {
+        $list = new SelectListWidget([
+            ['value' => 'a', 'label' => 'Apple', 'group' => 'Fruits'],
+            ['value' => 'b', 'label' => 'Banana', 'group' => 'Fruits'],
+            ['value' => 'c', 'label' => 'Carrot', 'group' => 'Vegetables'],
+            ['value' => 'd', 'label' => 'Dates'],
+        ], 10);
+        $lines = array_map(static fn (string $line) => rtrim(AnsiUtils::stripAnsiCodes($line)), $list->render(new RenderContext(30, 24)));
+
+        $this->assertSame(['Fruits', '→ Apple', '  Banana', 'Vegetables', '  Carrot', '', '  Dates'], $lines);
+        $this->assertStringContainsString("\x1b[90mFruits", $list->render(new RenderContext(30, 24))[0], 'Gray by default.');
+
+        $list->handleInput("\x1b[B"); // Down: the headings are not items
+        $this->assertSame(1, $list->getSelectedIndex());
+        $this->assertSame('b', $list->getSelectedItem()['value']);
+    }
+
+    public function testInOneRowTheSelectedItemWinsOverItsHeading()
+    {
+        $list = new SelectListWidget([['value' => 'a', 'label' => 'Apple', 'group' => 'Fruits'], ['value' => 'b', 'label' => 'Banana']], 5);
+
+        $this->assertSame(['→ Apple'], array_map(static fn (string $line) => rtrim(AnsiUtils::stripAnsiCodes($line)), $list->render(new RenderContext(30, 1))));
+    }
+
+    public function testAGroupHeadingIsCutToTheWidth()
+    {
+        $list = new SelectListWidget([['value' => 'a', 'label' => 'A', 'group' => str_repeat('g', 20)]], 5);
+
+        $this->assertSame('ggggggg...', AnsiUtils::stripAnsiCodes($list->render(new RenderContext(10, 24))[0]));
+    }
+
+    public function testGroupHeadingIsOneRow()
+    {
+        $list = new SelectListWidget([
+            ['value' => 'a', 'label' => 'A', 'group' => "Two\nwords"],
+            ['value' => 'b', 'label' => 'B', 'group' => ''],
+            ['value' => 'c', 'label' => 'C', 'group' => "\x1b[1mred"],
+            ['value' => 'd', 'label' => 'D', 'group' => "\x1b[1mred\n"],
+            ['value' => 'e', 'label' => 'E', 'group' => ' '],
+        ]);
+        $lines = $list->render(new RenderContext(30, 24));
+
+        $this->assertSame(['Two words', '→ A', '', '  B', 'red', '  C', '  D', '', '  E'], array_map(AnsiUtils::stripAnsiCodes(...), $lines));
+        $this->assertStringEndsWith("\x1b[0m", $lines[4]);
+    }
+
+    public function testGroupsFollowTheFilter()
+    {
+        $list = new SelectListWidget([
+            ['value' => 'a1', 'label' => 'A1', 'group' => 'One'],
+            ['value' => 'b1', 'label' => 'B1', 'group' => 'One'],
+            ['value' => 'a2', 'label' => 'A2', 'group' => 'Two'],
+            ['value' => 'a3', 'label' => 'A3', 'group' => 'One'],
+        ])->setFilter('a');
+        $this->assertSame(['One', '→ A1', 'Two', '  A2', 'One', '  A3'], array_map(AnsiUtils::stripAnsiCodes(...), $list->render(new RenderContext(30, 24))));
+
+        $list->setFilter('b');
+        $this->assertSame(['One', '→ B1'], array_map(AnsiUtils::stripAnsiCodes(...), $list->render(new RenderContext(30, 24))));
+        $this->assertSame(0, $list->getSelectedIndex());
+        $this->assertCount(4, $list->getItems());
+    }
+
+    public function testGroupHeadingsFitTheRows()
+    {
+        $items = [];
+        for ($i = 0; $i < 6; ++$i) {
+            $items[] = ['value' => (string) $i, 'label' => 'Item '.$i, 'group' => 'Group '.intdiv($i, 2)];
+        }
+
+        for ($rows = 1; $rows <= 10; ++$rows) {
+            $list = new SelectListWidget($items);
+            for ($i = 0; $i < 6; ++$i) {
+                $lines = array_map(AnsiUtils::stripAnsiCodes(...), $list->render(new RenderContext(30, $rows)));
+                $this->assertLessThanOrEqual($rows, \count($lines));
+                $this->assertContains('→ Item '.$i, $lines);
+                $list->handleInput("\x1b[B");
+            }
+        }
+    }
+
+    #[DataProvider('scrollingGroupsProvider')]
+    public function testTheHeightDoesNotChangeWhileScrollingThroughGroups(array $groups, int $rows, int $expected)
+    {
+        $items = [];
+        foreach ($groups as $i => $group) {
+            $items[] = ['value' => (string) $i, 'label' => 'Item '.$i, 'group' => $group];
+        }
+        $list = new SelectListWidget($items, 5);
+
+        foreach ($items as $i => $item) {
+            $lines = array_map(AnsiUtils::stripAnsiCodes(...), $list->render(new RenderContext(30, $rows)));
+            $this->assertCount($expected, $lines, 'Item '.$i);
+            $this->assertContains('→ Item '.$i, $lines);
+            $this->assertSame(\sprintf('  (%d/%d)', $i + 1, \count($items)), end($lines));
+            $list->handleInput("\x1b[B");
+        }
+    }
+
+    public function testTheRoomForHeadingsFollowsTheItemsAndTheFilter()
+    {
+        $list = new SelectListWidget([
+            ['value' => 'a1', 'label' => 'A1', 'group' => 'One'],
+            ['value' => 'a2', 'label' => 'A2', 'group' => 'One'],
+            ['value' => 'a3', 'label' => 'A3', 'group' => 'Two'],
+            ['value' => 'b1', 'label' => 'B1', 'group' => 'Three'],
+        ], 2);
+        $this->assertCount(5, $list->render(new RenderContext(30, 24)));
+
+        $list->setFilter('a1');
+        $this->assertCount(2, $list->render(new RenderContext(30, 24)));
+
+        $list->setItems([['value' => 'a', 'label' => 'A'], ['value' => 'b', 'label' => 'B'], ['value' => 'c', 'label' => 'C']]);
+        $this->assertCount(3, $list->render(new RenderContext(30, 24)));
+    }
+
+    public static function scrollingGroupsProvider(): iterable
+    {
+        yield 'three items per group' => [['A', 'A', 'A', 'B', 'B', 'B', 'C', 'C', 'C'], 24, 8];
+        yield 'little room' => [['A', 'A', 'A', 'B', 'B', 'B', 'C', 'C', 'C'], 5, 5];
+        yield 'items without a group' => [['', '', 'A', 'A', '', '', '', 'B', '', '', '', ''], 24, 9];
+        yield 'one long group' => [['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'], 24, 7];
+        yield 'no groups' => [['', '', '', '', '', '', '', ''], 24, 6];
+    }
+
+    public function testTheItemsAndTheSelectedIndex()
+    {
+        $items = [['value' => 'a', 'label' => 'A'], ['value' => 'b', 'label' => 'B']];
+        $list = new SelectListWidget($items, 5);
+        $this->assertSame($items, $list->getItems());
+        $this->assertSame(0, $list->getSelectedIndex());
+        $list->setSelectedIndex(1);
+        $this->assertSame(1, $list->getSelectedIndex());
+    }
+
     private function createTestList(bool $multiselect = false): SelectListWidget
     {
         $items = [

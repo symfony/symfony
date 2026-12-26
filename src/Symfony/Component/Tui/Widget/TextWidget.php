@@ -53,7 +53,7 @@ use Symfony\Component\Tui\Widget\Figlet\FigletRenderer;
  * before passing user-supplied data here.
  *
  * The same raw-passthrough contract applies to these other surfaces:
- *  - SelectListWidget items (label, description, value)
+ *  - SelectListWidget items (label, description, group, value)
  *  - SettingItem $label and $description constructor arguments
  *  - InputWidget::setPrompt()
  *

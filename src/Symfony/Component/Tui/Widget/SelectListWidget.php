@@ -31,8 +31,13 @@ use Symfony\Component\Tui\Style\Style;
  * In multiselect mode, Space toggles the highlighted item and Enter confirms
  * all checked items.
  *
- * Item `label`, `description`, and `value` are rendered to the terminal
- * as-is and are not sanitized. See {@see TextWidget} for the raw-passthrough
+ * Consecutive items with the same `group` get a heading with its name,
+ * styled by the "group" element. An item without a group that follows a group
+ * is separated from it by an empty row. These rows are not items: they cannot
+ * be selected and do not count in the number of visible items.
+ *
+ * Item `label`, `description`, `group`, and `value` are rendered to the
+ * terminal as-is and are not sanitized. See {@see TextWidget} for the raw-passthrough
  * contract: never pass untrusted bytes here; sanitize upstream via
  * {@see Util\StringUtils::stripControlBytes()}.
  *
@@ -55,9 +60,10 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
     private int $lastWindowEnd = 0;
     private int $lastRenderColumns = 0;
     private int $lastRenderRows = 0;
+    private ?int $maxGroupRows = null;
 
     /**
-     * @param list<array{value: string, label: string, description?: string, checked?: bool}> $items
+     * @param list<array{value: string, label: string, description?: string, checked?: bool, group?: string}> $items
      */
     public function __construct(
         private array $items,
@@ -90,7 +96,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
     }
 
     /**
-     * @param list<array{value: string, label: string, description?: string, checked?: bool}> $items
+     * @param list<array{value: string, label: string, description?: string, checked?: bool, group?: string}> $items
      *
      * @return $this
      */
@@ -103,6 +109,24 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
         $this->invalidate();
 
         return $this;
+    }
+
+    /**
+     * Returns all the items, whatever the filter, with their current "checked" state.
+     *
+     * @return list<array{value: string, label: string, description?: string, checked?: bool, group?: string}>
+     */
+    public function getItems(): array
+    {
+        return $this->items;
+    }
+
+    /**
+     * Returns the index of the highlighted item among the items that match the filter.
+     */
+    public function getSelectedIndex(): int
+    {
+        return $this->selectedIndex;
     }
 
     /**
@@ -124,6 +148,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
 
         if ($filteredItemIndices !== $this->filteredItemIndices) {
             $this->filteredItemIndices = $filteredItemIndices;
+            $this->maxGroupRows = null;
             $this->selectedIndex = 0;
             $this->invalidateFittedWindow();
             $this->invalidate();
@@ -149,7 +174,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
     /**
      * Get the currently selected item.
      *
-     * @return array{value: string, label: string, description?: string, checked?: bool}|null
+     * @return array{value: string, label: string, description?: string, checked?: bool, group?: string}|null
      */
     public function getSelectedItem(): ?array
     {
@@ -157,7 +182,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
     }
 
     /**
-     * @return list<array{value: string, label: string, description?: string, checked?: bool}>
+     * @return list<array{value: string, label: string, description?: string, checked?: bool, group?: string}>
      */
     public function getSelectedItems(): array
     {
@@ -423,6 +448,11 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
         for ($i = $start; $i < $end; ++$i) {
             $rows = $rowsByIndex[$i];
             if ($i === $start && $clamp > 0) {
+                // The heading or separator is the first row to go, so that the arrow and the label stay visible
+                if (null !== $this->getGroupRow($i)) {
+                    $rows = \array_slice($rows, 1);
+                    --$clamp;
+                }
                 $rows = \array_slice($rows, 0, \count($rows) - $clamp);
             }
             // The prefix is wider than very narrow widgets, so clamp every
@@ -430,6 +460,13 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
             foreach ($rows as $row) {
                 $lines[] = AnsiUtils::truncateToWidth($row, $columns, '');
             }
+        }
+
+        // The number of headings and separators depends on the visible items: leave room for the most there can be, so that the height does not change while scrolling
+        $padding = $this->countMaxGroupRows() - $this->countGroupRows($start, $end);
+        $room = $contextRows - \count($lines) - ($indicatorRoom && ($start > 0 || $end < $total) ? 1 : 0);
+        for ($i = min($padding, $room); $i > 0; --$i) {
+            $lines[] = '';
         }
 
         return [$lines, $start, $end, $indicatorRoom];
@@ -478,8 +515,59 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
     {
         $item = $this->getFilteredItem($index);
         $description = isset($item['description']) ? $this->normalizeDescription($item['description']) : null;
+        $rows = $this->renderItemRows($item, $index === $this->selectedIndex, $description, $columns, $labelColumnWidth);
 
-        return $this->renderItemRows($item, $index === $this->selectedIndex, $description, $columns, $labelColumnWidth);
+        // The heading or separator scrolls with the item below it
+        if (null !== $group = $this->getGroupRow($index)) {
+            if ('' !== $group) {
+                $group = $this->applyElement('group', AnsiUtils::truncateToWidth($group, $columns));
+                $group .= $this->fieldStyleBoundary($group, null);
+            }
+            array_unshift($rows, $group);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Returns the text of the row to draw above an item: the heading of the group it starts,
+     * an empty string to separate it from the group it follows, or null for no row.
+     */
+    private function getGroupRow(int $index): ?string
+    {
+        $group = $this->normalizeDescription($this->getFilteredItem($index)['group'] ?? '');
+
+        return $group !== $this->normalizeDescription($this->getFilteredItem($index - 1)['group'] ?? '') ? $group : null;
+    }
+
+    private function countGroupRows(int $start, int $end): int
+    {
+        $count = 0;
+        for ($i = $start; $i < $end; ++$i) {
+            $count += null !== $this->getGroupRow($i) ? 1 : 0;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Returns the highest number of headings and separators among as many consecutive items as can be visible.
+     */
+    private function countMaxGroupRows(): int
+    {
+        if (null !== $this->maxGroupRows) {
+            return $this->maxGroupRows;
+        }
+
+        $max = $count = 0;
+        $groupRows = [];
+        foreach ($this->filteredItemIndices as $index => $_) {
+            $groupRows[$index] = null !== $this->getGroupRow($index) ? 1 : 0;
+            $count += $groupRows[$index] - ($groupRows[$index - $this->maxVisible] ?? 0);
+            $max = max($max, $count);
+        }
+
+        return $this->maxGroupRows = $max;
     }
 
     /**
@@ -487,7 +575,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
      * their side-by-side columns. Continuation rows keep the arrow only on
      * the first physical row and align under each column.
      *
-     * @param array{value: string, label: string, description?: string, checked?: bool} $item
+     * @param array{value: string, label: string, description?: string, checked?: bool, group?: string} $item
      *
      * @return list<string>
      */
@@ -661,6 +749,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
     private function resetFilteredItems(): void
     {
         $this->filteredItemIndices = array_keys($this->items);
+        $this->maxGroupRows = null;
     }
 
     private function normalizeDescription(string $description): string
@@ -709,7 +798,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
     }
 
     /**
-     * @return array{value: string, label: string, description?: string, checked?: bool}|null
+     * @return array{value: string, label: string, description?: string, checked?: bool, group?: string}|null
      */
     private function getFilteredItem(int $index): ?array
     {

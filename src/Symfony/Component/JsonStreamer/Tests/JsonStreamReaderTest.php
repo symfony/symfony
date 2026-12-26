@@ -108,6 +108,10 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, [['foo' => 1, 'bar' => 2], ['foo' => 3]], '[{"foo": 1, "bar": 2}, {"foo": 3}]', Type::builtin(TypeIdentifier::ARRAY));
         $this->assertRead($reader, [['foo' => 1, 'bar' => 2], ['foo' => 3]], '[{"foo": 1, "bar": 2}, {"foo": 3}]', Type::builtin(TypeIdentifier::ITERABLE));
         $this->assertRead($reader, (object) ['foo' => 'bar'], '{"foo": "bar"}', Type::object());
+        $this->assertRead($reader, (object) ['foo' => 'bar'], '{"foo": "bar"}', Type::nullable(Type::object()));
+        $this->assertRead($reader, null, 'null', Type::nullable(Type::object()));
+        $this->assertRead($reader, (object) ['foo' => 'bar'], '{"foo": "bar"}', Type::union(Type::object(), Type::string()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame('baz', $read), '"baz"', Type::union(Type::object(), Type::string()));
         $this->assertRead($reader, DummyBackedEnum::ONE, '1', Type::enum(DummyBackedEnum::class, Type::string()));
     }
 

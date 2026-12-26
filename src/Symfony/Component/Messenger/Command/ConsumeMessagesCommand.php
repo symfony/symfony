@@ -419,20 +419,29 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
 
     public function getSubscribedSignals(): array
     {
-        return $this->signals ?? (SignalRegistry::isSupported() ? [\SIGTERM, \SIGINT, \SIGQUIT, \SIGALRM] : []);
+        if (null !== $this->signals) {
+            return $this->signals;
+        }
+
+        if (SignalRegistry::isSupported()) {
+            return [\SIGTERM, \SIGINT, \SIGQUIT, \SIGALRM];
+        }
+
+        // Windows doesn't define the SIG* constants, 2 is SIGINT
+        return SignalRegistry::isSupported(2) ? [2] : [];
     }
 
     public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
         if (!$this->worker) {
-            if (\SIGALRM !== $signal) {
+            if (!\defined('SIGALRM') || \SIGALRM !== $signal) {
                 $this->shouldStop = true;
             }
 
             return false;
         }
 
-        if (\SIGALRM === $signal) {
+        if (\defined('SIGALRM') && \SIGALRM === $signal) {
             $this->logger?->debug('Sending keepalive request.', ['transport_names' => $this->worker->getMetadata()->getTransportNames()]);
 
             $this->worker->keepalive($this->getApplication()->getAlarmInterval());
@@ -440,7 +449,7 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
             return false;
         }
 
-        if ($this->shouldStop && \SIGINT === $signal) {
+        if ($this->shouldStop && 2 === $signal /* SIGINT */) {
             $this->logger?->info('Received signal {signal} again, forcing exit.', ['signal' => $signal, 'transport_names' => $this->worker->getMetadata()->getTransportNames()]);
 
             return 0 === $previousExitCode ? 128 + $signal : $previousExitCode;

@@ -21,7 +21,7 @@ class SignalMap
     public static function getSignalName(int $signal): ?string
     {
         if (!\extension_loaded('pcntl')) {
-            return null;
+            return 2 === $signal && SignalRegistry::isSupported($signal) ? 'SIGINT' : null;
         }
 
         if (!isset(self::$map)) {

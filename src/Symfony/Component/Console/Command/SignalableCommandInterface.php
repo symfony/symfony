@@ -14,6 +14,9 @@ namespace Symfony\Component\Console\Command;
 /**
  * Interface for command reacting to signal.
  *
+ * On Windows, where the SIG* constants are not defined, only 2 (SIGINT) is supported.
+ * It is received on Ctrl+C and Ctrl+Break, except while a question waits for its answer.
+ *
  * @author Grégoire Pineau <lyrixx@lyrix.info>
  */
 interface SignalableCommandInterface

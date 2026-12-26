@@ -27,6 +27,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Question\ChoiceQuestion;
 use Symfony\Component\Console\Question\FileQuestion;
 use Symfony\Component\Console\Question\Question;
+use Symfony\Component\Console\SignalRegistry\SignalRegistry;
 use Symfony\Component\Console\Terminal;
 use Symfony\Component\Validator\Validation;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -70,6 +71,9 @@ class QuestionHelper extends Helper
 
         ProgressBar::pauseAll();
 
+        // On Windows, a handler would not run before the pending read returns: let Ctrl+C end the process while waiting for an answer
+        $windowsHandler = SignalRegistry::setWindowsHandler(null);
+
         try {
             if (!$question->getValidator() && !$question->getConstraints()) {
                 return $this->doAsk($inputStream, $output, $question);
@@ -87,6 +91,7 @@ class QuestionHelper extends Helper
 
             return $fallbackOutput;
         } finally {
+            SignalRegistry::setWindowsHandler($windowsHandler);
             ProgressBar::resumeAll();
         }
     }

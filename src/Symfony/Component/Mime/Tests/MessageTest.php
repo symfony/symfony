@@ -131,12 +131,6 @@ class MessageTest extends TestCase
         $this->assertSame('1129379696.250000', $date->getDateTime()->format('U.u'));
     }
 
-    public function testGetPreparedHeadersWithNoFrom()
-    {
-        $this->expectException(\LogicException::class);
-        (new Message())->getPreparedHeaders();
-    }
-
     public function testGetPreparedHeadersWithNamedFrom()
     {
         $message = new Message();

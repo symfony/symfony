@@ -389,6 +389,26 @@ class ImportMapVersionCheckerTest extends TestCase
             '1.2.3-alpha.1',
         ];
 
+        yield 'pre-release without number' => [
+            '^18 || ^19 || ^19.0.0-rc',
+            '^18 || ^19 || ^19.0.0-rc',
+        ];
+
+        yield 'pre-release unknown to Composer' => [
+            '^3.5.34 || ^3.6.0-0 || ^4.0.0-next.1',
+            '^3.5.34 || ^3.6.0-dev || ^4.0.0-dev',
+        ];
+
+        yield 'hyphen range with pre-release versions' => [
+            '1.0.0-beta.1 - 2.0.0-0',
+            '1.0.0-beta.1 - 2.0.0-dev',
+        ];
+
+        yield 'hyphen range with major versions' => [
+            '1 - 2',
+            '1 - 2',
+        ];
+
         // Constraints that don't translate to Composer
         yield 'latest tag' => [
             'latest',

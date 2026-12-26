@@ -55,6 +55,49 @@ $schema = $generator->generateForParameters((new \ReflectionMethod(SearchBooks::
 echo json_encode($schema);
 ```
 
+Attributes refine the schema of a property or of a parameter:
+
+```php
+use Symfony\Component\JsonSchema\Attribute\JsonSchemaConstraint;
+use Symfony\Component\JsonSchema\Attribute\JsonSchemaFile;
+use Symfony\Component\JsonSchema\Attribute\JsonSchemaFragment;
+use Symfony\Component\JsonSchema\SchemaFragmentProvider\SchemaFragmentProviderInterface;
+
+class SearchBooks
+{
+    public function __invoke(
+        // keywords written in the code
+        #[JsonSchemaConstraint(minLength: 3)]
+        string $query,
+
+        // keywords kept in a JSON file
+        #[JsonSchemaFile(__DIR__.'/schema/filters.json')]
+        array $filters,
+
+        // keywords only known when the schema is generated
+        #[JsonSchemaFragment(GenreProvider::class)]
+        string $genre,
+    ) {
+    }
+}
+
+class GenreProvider implements SchemaFragmentProviderInterface
+{
+    public function __construct(
+        private GenreRepository $genreRepository,
+    ) {
+    }
+
+    public function getSchemaFragment(array $context = []): array
+    {
+        return ['enum' => $this->genreRepository->findNames()];
+    }
+}
+
+// without the bundle, pass the providers indexed by name; with it, they are autoconfigured and referenced by their service ID
+$generator = SchemaGenerator::create(schemaFragmentProviders: [GenreProvider::class => new GenreProvider($genreRepository)]);
+```
+
 Resources
 ---------
 

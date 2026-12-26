@@ -19,11 +19,14 @@ use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\BundleInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\JsonSchema\Attribute\JsonSchemaConstraint;
+use Symfony\Component\JsonSchema\Attribute\JsonSchemaFragment;
 use Symfony\Component\JsonSchema\Configuration;
+use Symfony\Component\JsonSchema\Exception\LogicException;
 use Symfony\Component\JsonSchema\JsonSchemaBundle;
 use Symfony\Component\JsonSchema\PropertySchemaEnricher\PropertySchema;
 use Symfony\Component\JsonSchema\PropertySchemaEnricher\PropertySchemaEnricherInterface;
 use Symfony\Component\JsonSchema\SchemaDocument;
+use Symfony\Component\JsonSchema\SchemaFragmentProvider\SchemaFragmentProviderInterface;
 use Symfony\Component\JsonSchema\SchemaGeneratorInterface;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Author;
 use Symfony\Component\JsonSchema\Tests\Fixtures\BookWithAuthors;
@@ -35,6 +38,8 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\IriReferenceClassSchemaResolver;
 use Symfony\Component\JsonSchema\Tests\Fixtures\JsonSchemaBundleTestAppBundle;
 use Symfony\Component\JsonSchema\Tests\Fixtures\JsonSchemaBundleTestKernel;
 use Symfony\Component\JsonSchema\Tests\Fixtures\MarkingPropertySchemaEnricher;
+use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingSchemaFragmentProvider;
+use Symfony\Component\JsonSchema\Tests\Fixtures\TicketTool;
 use Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor;
 use Symfony\Component\PropertyInfo\PropertyInfoBundle;
 use Symfony\Component\Serializer\Attribute\SerializedName;
@@ -113,6 +118,32 @@ class JsonSchemaBundleTest extends TestCase
         $this->assertSame(['type' => 'string', 'format' => 'isbn', 'x-enriched' => true], $properties['title']);
         $this->assertSame(['type' => 'string', 'format' => 'iri-reference', 'x-enriched' => true], $properties['author']);
         $this->assertSame(['type' => 'string'], $properties['@id']);
+    }
+
+    public function testUnregisteredSchemaFragmentProviderIsRejected()
+    {
+        $generator = $this->bootKernel('unregistered_fragment_provider')->getContainer()->get('test.json_schema.generator');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The schema fragment provider "'.RecordingSchemaFragmentProvider::class.'" used on "'.JsonSchemaBundleTestTicket::class.'::$status" is not registered');
+
+        $generator->generate(Type::object(JsonSchemaBundleTestTicket::class));
+    }
+
+    public function testSchemaFragmentProvidersAreIndexedByServiceIdOrKey()
+    {
+        $generator = $this->bootKernel('fragment_providers', build: static function (ContainerBuilder $container) {
+            $container->register(RecordingSchemaFragmentProvider::class)->setArguments([['enum' => ['open', 'closed']]])->setAutoconfigured(true);
+            $container->register('app.status_provider', RecordingSchemaFragmentProvider::class)->setArguments([['enum' => ['draft']]])->addTag('json_schema.schema_fragment_provider', ['key' => 'status']);
+            // the providers that are not referenced are not instantiated
+            $container->register('app.unused_provider', JsonSchemaBundleTestUnusedProvider::class)->addTag('json_schema.schema_fragment_provider');
+        })->getContainer()->get('test.json_schema.generator');
+
+        $properties = $generator->generate(Type::object(JsonSchemaBundleTestTicket::class))->getDefinitions()['JsonSchemaBundleTestTicket']['properties'];
+        $this->assertSame(['type' => 'string', 'enum' => ['open', 'closed']], $properties['status']);
+
+        $properties = $generator->generateForParameters((new \ReflectionMethod(TicketTool::class, '__invoke'))->getParameters())->getRoot()['properties'];
+        $this->assertSame(['draft', null], $properties['status']['enum']);
     }
 
     public function testBuiltInExtensionsRunAroundTheOnesOfOtherBundles()
@@ -207,4 +238,23 @@ final class JsonSchemaBundleTestArticle
 {
     #[SerializedName('published_on')]
     public \DateTimeImmutable $publishedOn;
+}
+
+final class JsonSchemaBundleTestTicket
+{
+    #[JsonSchemaFragment(RecordingSchemaFragmentProvider::class)]
+    public string $status;
+}
+
+final class JsonSchemaBundleTestUnusedProvider implements SchemaFragmentProviderInterface
+{
+    public function __construct()
+    {
+        throw new \LogicException('The providers that are not referenced must not be instantiated.');
+    }
+
+    public function getSchemaFragment(array $context = []): array
+    {
+        return [];
+    }
 }

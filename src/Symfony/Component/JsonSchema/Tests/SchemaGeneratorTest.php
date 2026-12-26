@@ -15,6 +15,7 @@ use PHPStan\PhpDocParser\ParserConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\JsonSchema\ClassSchemaResolver\NativeClassSchemaResolver;
 use Symfony\Component\JsonSchema\Configuration;
@@ -72,6 +73,7 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingDefinitionPolicy;
 use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingDefinitionProcessor;
 use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingNameConverter;
 use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingPropertyListExtractor;
+use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingSchemaFragmentProvider;
 use Symfony\Component\JsonSchema\Tests\Fixtures\RepeatedConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ScalarProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\SearchTool;
@@ -82,8 +84,12 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\SerializerMappedAccount;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ServiceDefaults;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Shape;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Shelf;
+use Symfony\Component\JsonSchema\Tests\Fixtures\ShipmentWithSchemaAttributes;
 use Symfony\Component\JsonSchema\Tests\Fixtures\StrictInput;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Ticket;
+use Symfony\Component\JsonSchema\Tests\Fixtures\TicketTool;
+use Symfony\Component\JsonSchema\Tests\Fixtures\TicketWithInvalidSchemaFiles;
+use Symfony\Component\JsonSchema\Tests\Fixtures\TicketWithSchemaAttributes;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnboundedDistance;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnconstrainedConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnionProperties;
@@ -1194,6 +1200,105 @@ class SchemaGeneratorTest extends TestCase
         $this->assertSameSchema(['type' => 'string', 'enum' => ['article']], $properties['kind']);
         $this->assertSame('hello-world', $properties['slug']['example']);
         $this->assertArrayNotHasKey('examples', $properties['slug']);
+    }
+
+    public function testSchemaFilesAndFragmentProvidersRefineProperties()
+    {
+        $provider = new RecordingSchemaFragmentProvider(['enum' => ['open', 'closed']]);
+        $definition = SchemaGenerator::create(schemaFragmentProviders: ['status' => $provider])->generate(Type::object(TicketWithSchemaAttributes::class))->getDefinitions()['TicketWithSchemaAttributes'];
+
+        $this->assertSameSchema(['type' => 'string', 'enum' => ['low', 'normal'], 'x-ui' => ['widget' => 'select']], $definition['properties']['priority']);
+        $this->assertSameSchema(['type' => 'string', 'enum' => ['open', 'closed']], $definition['properties']['status']);
+        // the constraint comes first, then the file and finally the provider; lists are replaced as a whole
+        $this->assertSameSchema(['type' => 'string', 'description' => 'The severity.', 'enum' => ['open', 'closed'], 'x-ui' => ['widget' => 'select']], $definition['properties']['severity']);
+        $this->assertSame(['severity'], $definition['required']);
+        $this->assertSame([['scope' => 'ticket'], []], $provider->contexts);
+    }
+
+    public function testSchemaFilesAndFragmentProvidersRefineParameters()
+    {
+        $provider = new RecordingSchemaFragmentProvider(['enum' => ['open', 'closed'], 'x-ui' => ['widget' => 'radio']]);
+        $generator = new SchemaGenerator(self::createReflectionPropertyInfo(), propertySchemaEnrichers: [new AttributePropertySchemaEnricher(['status' => $provider])]);
+
+        $properties = $generator->generateForParameters((new \ReflectionMethod(TicketTool::class, '__invoke'))->getParameters())->getRoot()['properties'];
+
+        $this->assertSameSchema(['type' => 'string', 'enum' => ['low', 'normal'], 'x-ui' => ['widget' => 'select']], $properties['priority']);
+        $this->assertSameSchema(['type' => ['string', 'null'], 'enum' => ['open', 'closed', null], 'x-ui' => ['widget' => 'radio']], $properties['status']);
+        $this->assertSame([['scope' => 'tool']], $provider->contexts);
+    }
+
+    public function testFragmentsReplaceKeywordsAsAWhole()
+    {
+        $base = ['type' => 'array', 'items' => ['type' => 'string', 'minLength' => 1], 'default' => ['a'], 'x-ui' => ['widget' => 'select', 'label' => 'State']];
+        $generator = SchemaGenerator::create(
+            propertySchemaProviders: [new FixedPropertySchemaProvider(TicketWithSchemaAttributes::class, 'status', $base)],
+            schemaFragmentProviders: ['status' => new RecordingSchemaFragmentProvider(['items' => ['enum' => ['open']], 'x-ui' => ['label' => 'Status']])],
+        );
+
+        $properties = $generator->generate(Type::object(TicketWithSchemaAttributes::class))->getDefinitions()['TicketWithSchemaAttributes']['properties'];
+
+        $this->assertSameSchema(['type' => 'array', 'items' => ['enum' => ['open']], 'default' => ['a'], 'x-ui' => ['label' => 'Status']], $properties['status']);
+    }
+
+    public function testFragmentsOfClassTypedAndNullableTargetsKeepReferencesAndNull()
+    {
+        $generator = SchemaGenerator::create(schemaFragmentProviders: ['carrier' => new RecordingSchemaFragmentProvider(['enum' => ['dhl', 'ups']])]);
+        $address = ['description' => 'Where to ship.', 'enum' => [['street' => 'Main Street']]];
+
+        $properties = $generator->generate(Type::object(ShipmentWithSchemaAttributes::class))->getDefinitions()['ShipmentWithSchemaAttributes']['properties'];
+        $this->assertSameSchema(['$ref' => '#/$defs/Author', ...$address], $properties['sender']);
+        $this->assertSameSchema(['anyOf' => [['$ref' => '#/$defs/Author'], ['type' => 'null']], 'description' => 'Where to ship.', 'enum' => [['street' => 'Main Street'], null]], $properties['recipient']);
+        $this->assertSameSchema(['type' => ['string', 'null'], 'enum' => ['dhl', 'ups', null]], $properties['carrier']);
+
+        $properties = $generator->generate(Type::object(ShipmentWithSchemaAttributes::class), new Configuration(dialect: Dialect::openApi30()))->getDefinitions()['ShipmentWithSchemaAttributes']['properties'];
+        $this->assertSameSchema(['allOf' => [['$ref' => '#/components/schemas/Author']], ...$address], $properties['sender']);
+
+        $properties = $generator->generateForParameters((new \ReflectionMethod(ShipmentWithSchemaAttributes::class, 'ship'))->getParameters())->getRoot()['properties'];
+        $this->assertSameSchema(['anyOf' => [['$ref' => '#/$defs/Author'], ['type' => 'null']], 'description' => 'Where to ship.', 'enum' => [['street' => 'Main Street'], null]], $properties['recipient']);
+        $this->assertSameSchema(['type' => ['string', 'null'], 'enum' => ['dhl', 'ups', null]], $properties['carrier']);
+    }
+
+    public function testFragmentEnumsOnlyKeepNullWhenTheTargetAllowsIt()
+    {
+        $providers = (static fn () => yield 'status' => new RecordingSchemaFragmentProvider(['enum' => ['open']]))();
+        $generator = SchemaGenerator::create(
+            propertySchemaProviders: [new FixedPropertySchemaProvider(TicketWithSchemaAttributes::class, 'status', ['enum' => ['a', 'b']])],
+            schemaFragmentProviders: $providers,
+        );
+
+        $properties = $generator->generate(Type::object(TicketWithSchemaAttributes::class))->getDefinitions()['TicketWithSchemaAttributes']['properties'];
+        $this->assertSameSchema(['enum' => ['open']], $properties['status']);
+
+        $properties = $generator->generateForParameters((new \ReflectionMethod(TicketTool::class, '__invoke'))->getParameters(), new Configuration(dialect: Dialect::openApi30()))->getRoot()['properties'];
+        $this->assertSameSchema(['type' => 'string', 'nullable' => true, 'enum' => ['open', null]], $properties['status']);
+    }
+
+    public function testUnregisteredFragmentProviderOfAPropertyIsRejected()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The schema fragment provider "status" used on "'.TicketWithSchemaAttributes::class.'::$status" is not registered');
+
+        SchemaGenerator::create()->generate(Type::object(TicketWithSchemaAttributes::class));
+    }
+
+    public function testUnregisteredFragmentProviderOfAParameterIsRejected()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The schema fragment provider "status" used on "'.TicketTool::class.'::__invoke($status)" is not registered');
+
+        SchemaGenerator::create()->generateForParameters((new \ReflectionMethod(TicketTool::class, '__invoke'))->getParameters());
+    }
+
+    #[TestWith(['relative', 'The schema file "schema/priority.fragment.json" used on "'.TicketWithInvalidSchemaFiles::class.'::relative($priority)" must be an absolute path'])]
+    #[TestWith(['missing', 'missing.json" used on "'.TicketWithInvalidSchemaFiles::class.'::missing($priority)" is not readable.'])]
+    #[TestWith(['notJson', 'TicketWithInvalidSchemaFiles.php" used on "'.TicketWithInvalidSchemaFiles::class.'::notJson($priority)" does not contain valid JSON: Syntax error'])]
+    #[TestWith(['notAnObject', 'list.fragment.json" used on "'.TicketWithInvalidSchemaFiles::class.'::notAnObject($priority)" must contain a JSON object.'])]
+    public function testInvalidSchemaFilesAreRejected(string $method, string $message)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        SchemaGenerator::create()->generateForParameters((new \ReflectionMethod(TicketWithInvalidSchemaFiles::class, $method))->getParameters());
     }
 
     public function testShortDescriptionIsEmittedWithoutAnyEnricher()

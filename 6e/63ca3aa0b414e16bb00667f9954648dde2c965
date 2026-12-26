@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-26T19:25:00Z
+
+Thanks! I pushed a small simplification. The references are now taken once before the loop, instead of checking `isset()` for each voter. I measure the same gain with it.

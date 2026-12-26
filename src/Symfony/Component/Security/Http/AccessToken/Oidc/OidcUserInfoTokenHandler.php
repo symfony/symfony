@@ -44,7 +44,7 @@ final class OidcUserInfoTokenHandler implements AccessTokenHandlerInterface
         $this->oidcConfigurationCacheKey = $oidcConfigurationCacheKey;
     }
 
-    public function getUserBadgeFrom(string $accessToken): UserBadge
+    public function getUserBadgeFrom(#[\SensitiveParameter] string $accessToken): UserBadge
     {
         $userInfoEndpoint = '';
 

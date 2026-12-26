@@ -29,18 +29,46 @@ final class EsmtpTransportFactory extends AbstractTransportFactory
             throw new UnsupportedSchemeException($dsn, 'smtp', $this->getSupportedSchemes());
         }
 
-        $autoTls = '' === $dsn->getOption('auto_tls') || $dsn->getBooleanOption('auto_tls', true);
+        $requireTls = $dsn->getBooleanOption('require_tls');
+        $unixSocket = $dsn->getOption('unix_socket', '');
+        $sourceIp = $dsn->getOption('source_ip', '');
+        if ('' !== $unixSocket) {
+            if (!\is_string($unixSocket) || str_contains($unixSocket, "\0")) {
+                throw new InvalidArgumentException('The "unix_socket" option must be a valid socket path.');
+            }
+
+            if ('smtps' === $dsn->getScheme() || $requireTls) {
+                throw new InvalidArgumentException('The "unix_socket" option cannot be used with "smtps" or "require_tls".');
+            }
+
+            if (null !== $dsn->getPort()) {
+                throw new InvalidArgumentException('The "unix_socket" option cannot be used with a port.');
+            }
+
+            if ('' !== $sourceIp) {
+                throw new InvalidArgumentException('The "unix_socket" option cannot be used with "source_ip".');
+            }
+
+            if ($dsn->getBooleanOption('auto_tls')) {
+                throw new InvalidArgumentException('The "unix_socket" option cannot be used with "auto_tls" enabled.');
+            }
+        }
+
+        $autoTls = '' === $unixSocket && ('' === $dsn->getOption('auto_tls') || $dsn->getBooleanOption('auto_tls', true));
         $tls = 'smtps' === $dsn->getScheme() ? true : ($autoTls ? null : false);
         $port = $dsn->getPort(0);
         $host = $dsn->getHost();
 
         $transport = new EsmtpTransport($host, $port, $tls, $this->dispatcher, $this->logger);
         $transport->setAutoTls($autoTls);
-        $transport->setRequireTls($dsn->getBooleanOption('require_tls'));
+        $transport->setRequireTls($requireTls);
 
         /** @var SocketStream $stream */
         $stream = $transport->getStream();
-        if ('' !== $sourceIp = $dsn->getOption('source_ip', '')) {
+        if ('' !== $unixSocket) {
+            $stream->setUnixSocket($unixSocket);
+        }
+        if ('' !== $sourceIp) {
             $stream->setSourceIp($sourceIp);
         }
 

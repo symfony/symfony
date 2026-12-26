@@ -64,10 +64,20 @@ final class MailtrapRequestParser extends AbstractRequestParser
             throw new RejectWebhookException(406, 'Payload is malformed.');
         }
 
-        try {
-            return array_map($this->converter->convert(...), $payload['events']);
-        } catch (ParseException $e) {
-            throw new RejectWebhookException(406, $e->getMessage(), $e);
+        $events = [];
+        $exception = null;
+        foreach ($payload['events'] as $event) {
+            try {
+                $events[] = $this->converter->convert($event);
+            } catch (ParseException $e) {
+                $exception ??= $e;
+            }
         }
+
+        if (!$events) {
+            throw new RejectWebhookException(406, $exception->getMessage(), $exception);
+        }
+
+        return $events;
     }
 }

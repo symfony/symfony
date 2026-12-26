@@ -134,6 +134,10 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
         }
         // use `get_class` to handle anonymous classes
         $keyObject = \is_object($object) ? $object::class : get_debug_type($object);
+        if (null !== $singleAttribute) {
+            $attributeCache = &$this->votersCacheAttributes[$singleAttribute];
+        }
+        $typeCache = &$this->votersCacheObject[$keyObject];
         foreach ($this->voters as $key => $voter) {
             if (!$voter instanceof CacheableVoterInterface) {
                 yield $voter;
@@ -141,7 +145,9 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
             }
 
             if (null !== $singleAttribute) {
-                $supports = $this->votersCacheAttributes[$singleAttribute][$key] ??= $voter->supportsAttribute($singleAttribute);
+                if (!($attributeCache[$key] ??= $voter->supportsAttribute($singleAttribute))) {
+                    continue;
+                }
             } else {
                 $supports = true;
                 // The voter supports the attributes if it supports at least one attribute of the list
@@ -151,13 +157,12 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
                         break;
                     }
                 }
-            }
-            if (!$supports) {
-                continue;
+                if (!$supports) {
+                    continue;
+                }
             }
 
-            $supports = $this->votersCacheObject[$keyObject][$key] ??= $voter->supportsType($keyObject);
-            if (!$supports) {
+            if (!($typeCache[$key] ??= $voter->supportsType($keyObject))) {
                 continue;
             }
             yield $voter;

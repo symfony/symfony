@@ -106,7 +106,7 @@ class ExceptionListener
             }
 
             if ($exception instanceof LazyResponseException) {
-                $event->setResponse($exception->getResponse());
+                $event->setResponse($this->makePrivate($exception->getResponse()));
 
                 return;
             }
@@ -124,7 +124,7 @@ class ExceptionListener
         $this->logger?->info('An AuthenticationException was thrown; redirecting to authentication entry point.', ['exception' => $exception]);
 
         try {
-            $event->setResponse($this->startAuthentication($event->getRequest(), $exception));
+            $event->setResponse($this->makePrivate($this->startAuthentication($event->getRequest(), $exception)));
             $event->allowCustomResponseCode();
         } catch (\Exception $e) {
             $event->setThrowable($e);
@@ -145,7 +145,7 @@ class ExceptionListener
                     $insufficientAuthenticationException->setToken($token);
                 }
 
-                $event->setResponse($this->startAuthentication($event->getRequest(), $insufficientAuthenticationException));
+                $event->setResponse($this->makePrivate($this->startAuthentication($event->getRequest(), $insufficientAuthenticationException)));
             } catch (\Exception $e) {
                 $event->setThrowable($e);
             }
@@ -160,13 +160,13 @@ class ExceptionListener
                 $response = $this->accessDeniedHandler->handle($event->getRequest(), $exception);
 
                 if ($response instanceof Response) {
-                    $event->setResponse($response);
+                    $event->setResponse($this->makePrivate($response));
                 }
             } elseif (null !== $this->errorPage) {
                 $subRequest = $this->httpUtils->createRequest($event->getRequest(), $this->errorPage);
                 $subRequest->attributes->set(SecurityRequestAttributes::ACCESS_DENIED_ERROR, $exception);
 
-                $event->setResponse($event->getKernel()->handle($subRequest, HttpKernelInterface::SUB_REQUEST, true));
+                $event->setResponse($this->makePrivate($event->getKernel()->handle($subRequest, HttpKernelInterface::SUB_REQUEST, true)));
                 $event->allowCustomResponseCode();
             }
         } catch (\Exception $e) {
@@ -230,5 +230,13 @@ class ExceptionListener
         $this->logger?->notice(\sprintf('No Authentication entry point configured, returning a %s HTTP response. Configure "entry_point" on the firewall "%s" if you want to modify the response.', Response::HTTP_UNAUTHORIZED, $this->firewallName));
 
         throw new HttpException(Response::HTTP_UNAUTHORIZED, $authException->getMessage(), $authException, [], $authException->getCode());
+    }
+
+    private function makePrivate(Response $response): Response
+    {
+        // Set the computed header explicitly, so that nothing makes the response public after the listener
+        $response->headers->set('Cache-Control', $response->headers->get('Cache-Control', 'private'));
+
+        return $response->setPrivate();
     }
 }

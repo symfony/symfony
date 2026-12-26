@@ -237,6 +237,10 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                 $schedule->addMethodCall('processOnlyLastMissedRun', [true]);
             }
 
+            if (null !== $maxRunDelay = $schedulesConfig[$scheduleName]['max_run_delay'] ?? null) {
+                $schedule->addMethodCall('maxRunDelay', [$maxRunDelay]);
+            }
+
             if (isset($scheduleProviderIds[$scheduleName])) {
                 $schedule
                     ->setFactory([new Reference('.inner'), 'getSchedule'])

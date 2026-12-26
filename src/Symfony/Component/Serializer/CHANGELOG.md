@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `csv_reject_duplicate_headers` option to reject duplicate headers when decoding CSV
  * Tag the default and named serializer services with `serializer`
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
 

@@ -40,6 +40,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
     public const ESCAPE_FORMULAS_KEY = 'csv_escape_formulas';
     public const AS_COLLECTION_KEY = 'as_collection';
     public const NO_HEADERS_KEY = 'no_headers';
+    public const REJECT_DUPLICATE_HEADERS = 'csv_reject_duplicate_headers';
     public const END_OF_LINE = 'csv_end_of_line';
     public const OUTPUT_UTF8_BOM_KEY = 'output_utf8_bom';
 
@@ -62,6 +63,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         self::HEADERS_KEY => [],
         self::KEY_SEPARATOR_KEY => '.',
         self::NO_HEADERS_KEY => false,
+        self::REJECT_DUPLICATE_HEADERS => false,
         self::AS_COLLECTION_KEY => true,
         self::OUTPUT_UTF8_BOM_KEY => false,
     ];
@@ -256,6 +258,19 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                             $headers[$i][$j] = $i;
                         }
                     }
+                }
+
+                if ($context[self::REJECT_DUPLICATE_HEADERS] ?? $this->defaultContext[self::REJECT_DUPLICATE_HEADERS]) {
+                    $seen = [];
+                    foreach ($headers as $header) {
+                        $name = $flat ? $header : implode($keySeparator, $header);
+                        if (isset($seen[$name])) {
+                            throw new NotEncodableValueException(\sprintf('Duplicate CSV header "%s".', $name));
+                        }
+
+                        $seen[$name] = true;
+                    }
+                    unset($seen);
                 }
 
                 if (!$noHeaders) {

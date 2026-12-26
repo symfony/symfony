@@ -181,10 +181,10 @@ class NativeHttpClientTest extends HttpClientTestCase
     public function testConnectionClosedBeforeTheEndOfTheHeadersIsATransportError(string $method, string $reply)
     {
         $server = $this->startRespondAndCloseServer($reply);
-        $response = $this->getHttpClient(__FUNCTION__)->request($method, 'http://'.$server->getOutput().'/', ['body' => 'POST' === $method ? 'foo=bar' : '']);
+        $response = $this->getHttpClient(__FUNCTION__)->request($method, 'http://'.$server->getOutput().'/?token=secret', ['body' => 'POST' === $method ? 'foo=bar' : '']);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Connection closed before the end of the response headers');
+        $this->expectExceptionMessage('Connection closed before the end of the response headers for "http://'.$server->getOutput().'/?token=REDACTED".');
 
         $response->getStatusCode();
     }
@@ -234,10 +234,10 @@ class NativeHttpClientTest extends HttpClientTestCase
     public function testIdleTimeoutBeforeTheEndOfTheHeadersIsATransportError(string $method, string $reply)
     {
         $server = $this->startRespondAndCloseServer($reply, 5);
-        $response = $this->getHttpClient(__FUNCTION__)->request($method, 'http://'.$server->getOutput().'/', ['body' => 'POST' === $method ? 'foo=bar' : '', 'timeout' => 0.5]);
+        $response = $this->getHttpClient(__FUNCTION__)->request($method, 'http://'.$server->getOutput().'/?token=secret', ['body' => 'POST' === $method ? 'foo=bar' : '', 'timeout' => 0.5]);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Idle timeout reached for "http://'.$server->getOutput().'/".');
+        $this->expectExceptionMessage('Idle timeout reached for "http://'.$server->getOutput().'/?token=REDACTED".');
 
         $response->getStatusCode();
     }
@@ -334,6 +334,26 @@ class NativeHttpClientTest extends HttpClientTestCase
         yield ['user:pass', ['Cookie' => 'foo=proxy-authorization:']];
         yield ['user:pass', ['X-Proxy-Authorization' => 'foo']];
         yield ['foo:bar', ['Proxy-Authorization' => 'Basic '.base64_encode('user:pass')]];
+    }
+
+    #[TestWith(['0'])]
+    #[TestWith(['1'])]
+    public function testSensitiveQueryParametersAreNotReportedWhenTheConnectionFails(string $htmlErrors)
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $url = 'http://'.stream_socket_get_name($server, false).'/?foo=bar&token=secret';
+        fclose($server);
+
+        $previous = ini_set('html_errors', $htmlErrors);
+
+        try {
+            $this->getHttpClient(__FUNCTION__)->request('GET', $url)->getStatusCode();
+            $this->fail(TransportException::class.' expected');
+        } catch (TransportException $e) {
+            $this->assertStringNotContainsString('secret', $e->getMessage());
+        } finally {
+            ini_set('html_errors', $previous);
+        }
     }
 
     private function assertNativePendingDataIsBounded(NativeClientState $state): void

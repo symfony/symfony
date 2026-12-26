@@ -255,7 +255,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface, ResetInte
      *
      * @return array{claims: array<string, mixed>, signed: bool} The members of the introspection response, and whether they were read from a signed one
      */
-    private function introspect(string $accessToken): array
+    private function introspect(#[\SensitiveParameter] string $accessToken): array
     {
         if (null === $this->cache) {
             return $this->requestIntrospection($accessToken);
@@ -292,7 +292,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface, ResetInte
      *
      * @return array{claims: array<string, mixed>, signed: bool}
      */
-    private function requestIntrospection(string $accessToken): array
+    private function requestIntrospection(#[\SensitiveParameter] string $accessToken): array
     {
         if (!$this->verifiesSignedResponses()) {
             $accept = 'application/json';

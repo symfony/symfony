@@ -44,4 +44,12 @@ class ClientSecretPostTest extends TestCase
 
         new ClientSecretPost('');
     }
+
+    public function testTheOptionsAreASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(ClientSecretPost::class, 'authenticate');
+
+        $this->assertNotEmpty($method->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+    }
 }

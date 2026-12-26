@@ -36,7 +36,7 @@ final class NoClientAuthentication implements ClientAuthenticationInterface
      * secret of its own that no interception of the redirect yields: a refresh token, a device
      * code, or the token it asks a provider to revoke.
      */
-    public function authenticate(string $clientId, string $tokenEndpoint, array $options): array
+    public function authenticate(string $clientId, string $tokenEndpoint, #[\SensitiveParameter] array $options): array
     {
         $body = $options['body'] ?? [];
         $redeemsACode = 'authorization_code' === ($body['grant_type'] ?? null) || isset($body['code']);

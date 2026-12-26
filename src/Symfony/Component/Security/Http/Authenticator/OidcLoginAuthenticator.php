@@ -487,7 +487,7 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
      *
      * @return array<string, mixed>
      */
-    private function exchangeAuthorizationCode(string $redirectUri, string $code, ?string $codeVerifier): array
+    private function exchangeAuthorizationCode(string $redirectUri, #[\SensitiveParameter] string $code, #[\SensitiveParameter] ?string $codeVerifier): array
     {
         $tokenData = $this->oidcClient->exchangeCode($code, $redirectUri, $codeVerifier);
 
@@ -512,7 +512,7 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
      *
      * @return array<string, mixed>
      */
-    private function fetchUserClaims(string $accessToken, array $idTokenClaims): array
+    private function fetchUserClaims(#[\SensitiveParameter] string $accessToken, array $idTokenClaims): array
     {
         if ('userinfo' === $this->options['user_data_source']) {
             $claims = $this->oidcClient->fetchUserInfo($accessToken);
@@ -564,7 +564,7 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
         return bin2hex(random_bytes(32));
     }
 
-    private function deriveCodeChallenge(string $codeVerifier): string
+    private function deriveCodeChallenge(#[\SensitiveParameter] string $codeVerifier): string
     {
         return match ($this->options['pkce_method']) {
             // BASE64URL(SHA256(verifier)) without padding, per RFC 7636, Section 4.2

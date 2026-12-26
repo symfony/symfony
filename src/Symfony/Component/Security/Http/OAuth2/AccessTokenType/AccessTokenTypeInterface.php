@@ -55,7 +55,7 @@ interface AccessTokenTypeInterface
      *
      * @throws AuthenticationException When the response holds no token this type can use
      */
-    public function checkTokenResponse(array $tokenResponse): void;
+    public function checkTokenResponse(#[\SensitiveParameter] array $tokenResponse): void;
 
     /**
      * The options of a request made to the authorization server itself.
@@ -67,7 +67,7 @@ interface AccessTokenTypeInterface
      *
      * @return array<string, mixed>
      */
-    public function prepareTokenRequest(string $url, array $options): array;
+    public function prepareTokenRequest(string $url, #[\SensitiveParameter] array $options): array;
 
     /**
      * The options of a request presenting the access token to a protected resource.

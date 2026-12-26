@@ -72,7 +72,7 @@ final class OidcSignatureVerifier
      *
      * @throws AuthenticationException If the signature cannot be verified
      */
-    public function verify(string $idToken): array
+    public function verify(#[\SensitiveParameter] string $idToken): array
     {
         if (!class_exists(JWSVerifier::class) || !class_exists(Checker\HeaderCheckerManager::class)) {
             throw new \LogicException('You cannot verify OIDC ID token signatures since the "web-token/jwt-library" package is not installed. Try running "composer require web-token/jwt-library".');

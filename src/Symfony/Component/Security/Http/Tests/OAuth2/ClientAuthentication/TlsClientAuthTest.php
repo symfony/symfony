@@ -38,4 +38,12 @@ class TlsClientAuthTest extends TestCase
     {
         $this->assertSame('tls_client_auth', (new TlsClientAuth())->getMethod());
     }
+
+    public function testTheOptionsAreASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(TlsClientAuth::class, 'authenticate');
+
+        $this->assertNotEmpty($method->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+    }
 }

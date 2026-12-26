@@ -25,7 +25,7 @@ namespace Symfony\Component\Security\Http\OAuth2\ClientAuthentication;
  */
 abstract class AbstractTlsClientAuth implements ClientAuthenticationInterface
 {
-    final public function authenticate(string $clientId, string $tokenEndpoint, array $options): array
+    final public function authenticate(string $clientId, string $tokenEndpoint, #[\SensitiveParameter] array $options): array
     {
         return $options;
     }

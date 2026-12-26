@@ -27,11 +27,12 @@ class Redis6Proxy extends \Redis implements ResetInterface, LazyObjectInterface
     use Redis61ProxyTrait;
     use Redis62ProxyTrait;
     use Redis63ProxyTrait;
+    use Redis64ProxyTrait;
     use RedisProxyTrait {
         resetLazyObject as reset;
     }
 
-    public function __construct($options = null)
+    public function __construct(#[\SensitiveParameter] $options = null)
     {
         $this->initializeLazyObject()->__construct(...\func_get_args());
     }
@@ -181,7 +182,7 @@ class Redis6Proxy extends \Redis implements ResetInterface, LazyObjectInterface
         return $this->initializeLazyObject()->config(...\func_get_args());
     }
 
-    public function connect($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, $context = null): bool
+    public function connect($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, #[\SensitiveParameter] $context = null): bool
     {
         return $this->initializeLazyObject()->connect(...\func_get_args());
     }
@@ -666,12 +667,12 @@ class Redis6Proxy extends \Redis implements ResetInterface, LazyObjectInterface
         return $this->initializeLazyObject()->object(...\func_get_args());
     }
 
-    public function open($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, $context = null): bool
+    public function open($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, #[\SensitiveParameter] $context = null): bool
     {
         return $this->initializeLazyObject()->open(...\func_get_args());
     }
 
-    public function pconnect($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, $context = null): bool
+    public function pconnect($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, #[\SensitiveParameter] $context = null): bool
     {
         return $this->initializeLazyObject()->pconnect(...\func_get_args());
     }
@@ -716,7 +717,7 @@ class Redis6Proxy extends \Redis implements ResetInterface, LazyObjectInterface
         return $this->initializeLazyObject()->pipeline(...\func_get_args());
     }
 
-    public function popen($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, $context = null): bool
+    public function popen($host, $port = 6379, $timeout = 0, $persistent_id = null, $retry_interval = 0, $read_timeout = 0, #[\SensitiveParameter] $context = null): bool
     {
         return $this->initializeLazyObject()->popen(...\func_get_args());
     }

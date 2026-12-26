@@ -27,11 +27,12 @@ class RedisCluster6Proxy extends \RedisCluster implements ResetInterface, LazyOb
     use RedisCluster61ProxyTrait;
     use RedisCluster62ProxyTrait;
     use RedisCluster63ProxyTrait;
+    use RedisCluster64ProxyTrait;
     use RedisProxyTrait {
         resetLazyObject as reset;
     }
 
-    public function __construct($name, $seeds = null, $timeout = 0, $read_timeout = 0, $persistent = false, #[\SensitiveParameter] $auth = null, $context = null)
+    public function __construct($name, $seeds = null, $timeout = 0, $read_timeout = 0, $persistent = false, #[\SensitiveParameter] $auth = null, #[\SensitiveParameter] $context = null)
     {
         $this->initializeLazyObject()->__construct(...\func_get_args());
     }

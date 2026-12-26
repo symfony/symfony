@@ -198,7 +198,7 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
             }
 
             $dependencies = [];
-            $extraFiles = [];
+            $extraFiles = array_map(static fn (string $file) => Path::canonicalize('/'.$file), $entry->extraFiles);
             $contents[$package] = [
                 'content' => $this->makeImportsBare($response->getContent(), $dependencies, $extraFiles, $entry->type, $entry->getPackagePathString(), $entry->useEsm),
                 'dependencies' => $dependencies,

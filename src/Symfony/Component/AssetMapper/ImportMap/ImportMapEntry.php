@@ -35,17 +35,21 @@ final class ImportMapEntry
          */
         public readonly ?string $packageModuleSpecifier,
         public readonly bool $useEsm,
+        public readonly array $extraFiles,
     ) {
     }
 
     public static function createLocal(string $importName, ImportMapType $importMapType, string $path, bool $isEntrypoint): self
     {
-        return new self($importName, $importMapType, $path, $isEntrypoint, null, null, true);
+        return new self($importName, $importMapType, $path, $isEntrypoint, null, null, true, []);
     }
 
-    public static function createRemote(string $importName, ImportMapType $importMapType, string $path, string $version, string $packageModuleSpecifier, bool $isEntrypoint, bool $useEsm = true): self
+    /**
+     * @param string[] $extraFiles
+     */
+    public static function createRemote(string $importName, ImportMapType $importMapType, string $path, string $version, string $packageModuleSpecifier, bool $isEntrypoint, bool $useEsm = true, array $extraFiles = []): self
     {
-        return new self($importName, $importMapType, $path, $isEntrypoint, $version, $packageModuleSpecifier, $useEsm);
+        return new self($importName, $importMapType, $path, $isEntrypoint, $version, $packageModuleSpecifier, $useEsm, $extraFiles);
     }
 
     public function getPackageName(): string

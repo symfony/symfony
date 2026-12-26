@@ -802,6 +802,39 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
         ];
 
+        yield 'extra files of the importmap entry are downloaded' => [
+            ['kernel' => self::createRemoteEntry('kernel', version: '1.2.3', extraFiles: ['dist/kernel.wasm', '/dist/worker.js'])],
+            [
+                [
+                    'url' => '/kernel@1.2.3/+esm',
+                    'body' => 'console.log()',
+                ],
+                [
+                    'url' => '/kernel@1.2.3/dist/kernel.wasm',
+                    'body' => "\0asm\x01\0\0\0",
+                ],
+                [
+                    'url' => '/kernel@1.2.3/dist/worker.js',
+                    'body' => 'import "./tasks.js";',
+                ],
+                [
+                    'url' => '/kernel@1.2.3/dist/tasks.js',
+                    'body' => 'console.log()',
+                ],
+            ],
+            [
+                'kernel' => [
+                    'content' => 'console.log()',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/dist/kernel.wasm' => "\0asm\x01\0\0\0",
+                        '/dist/worker.js' => 'import "./tasks.js";',
+                        '/dist/tasks.js' => 'console.log()',
+                    ],
+                ],
+            ],
+        ];
+
         yield 'make imports point to file and relative' => [
             [
                 'twig' => self::createRemoteEntry('twig', version: '1.16.0'),
@@ -1179,10 +1212,10 @@ class JsDelivrEsmResolverTest extends TestCase
         ];
     }
 
-    private static function createRemoteEntry(string $importName, string $version, ImportMapType $type = ImportMapType::JS, ?string $packageSpecifier = null, bool $useEsm = true): ImportMapEntry
+    private static function createRemoteEntry(string $importName, string $version, ImportMapType $type = ImportMapType::JS, ?string $packageSpecifier = null, bool $useEsm = true, array $extraFiles = []): ImportMapEntry
     {
         $packageSpecifier ??= $importName;
 
-        return ImportMapEntry::createRemote($importName, $type, 'does not matter', $version, $packageSpecifier, false, $useEsm);
+        return ImportMapEntry::createRemote($importName, $type, 'does not matter', $version, $packageSpecifier, false, $useEsm, $extraFiles);
     }
 }

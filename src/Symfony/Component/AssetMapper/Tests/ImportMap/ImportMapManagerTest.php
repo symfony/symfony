@@ -12,6 +12,7 @@
 namespace Symfony\Component\AssetMapper\Tests\ImportMap;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
@@ -710,6 +711,33 @@ class ImportMapManagerTest extends TestCase
         $manager->update();
     }
 
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testExtraFilesArePreserved(bool $update)
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('resolvePackages')->willReturnCallback(static fn (array $packages) => array_map(
+            static fn (PackageRequireOptions $options) => new ResolvedImportMapPackage($options, '2.0.0', ImportMapType::JS),
+            $packages,
+        ));
+        $manager = $this->createImportMapManager();
+
+        $this->mockImportMap([
+            ImportMapEntry::createRemote('kernel', ImportMapType::JS, '/vendor/any-path.js', '1.0.0', 'kernel', false, true, ['dist/kernel.wasm']),
+        ]);
+
+        $this->configReader->expects($this->once())
+            ->method('writeEntries')
+            ->with($this->callback(function (ImportMapEntries $entries) {
+                $this->assertSame('2.0.0', $entries->get('kernel')->version);
+                $this->assertSame(['dist/kernel.wasm'], $entries->get('kernel')->extraFiles);
+
+                return true;
+            }));
+
+        $update ? $manager->update() : $manager->require([new PackageRequireOptions('kernel')]);
+    }
+
     private function createImportMapManager(?ImportMapUpdateChecker $updateChecker = null): ImportMapManager
     {
         $this->assetMapper = $this->createStub(AssetMapperInterface::class);
@@ -720,10 +748,10 @@ class ImportMapManagerTest extends TestCase
         // mock this to behave like normal
         $this->configReader
             ->method('createRemoteEntry')
-            ->willReturnCallback(static function (string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint, bool $useEsm = true) {
+            ->willReturnCallback(static function (string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint, bool $useEsm = true, array $extraFiles = []) {
                 $path = '/path/to/vendor/'.$packageModuleSpecifier.'.js';
 
-                return ImportMapEntry::createRemote($importName, $type, $path, $version, $packageModuleSpecifier, $isEntrypoint, $useEsm);
+                return ImportMapEntry::createRemote($importName, $type, $path, $version, $packageModuleSpecifier, $isEntrypoint, $useEsm, $extraFiles);
             });
 
         return new ImportMapManager(

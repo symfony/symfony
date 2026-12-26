@@ -137,4 +137,36 @@ class AuthorizationCheckerTest extends TestCase
             ->willReturn(true);
         $this->assertTrue($this->authorizationChecker->isGrantedForUser($user, $attribute));
     }
+
+    #[DataProvider('provideBackedEnumAttributes')]
+    public function testBackedEnumAttributes(bool $normalize, \BackedEnum $attribute, mixed $expected)
+    {
+        $this->accessDecisionManager
+            ->expects($this->exactly(2))
+            ->method('decide')
+            ->with($this->anything(), $this->identicalTo([$expected]))
+            ->willReturn(true);
+
+        $authorizationChecker = new AuthorizationChecker($this->tokenStorage, $this->accessDecisionManager, $normalize);
+
+        $this->assertTrue($authorizationChecker->isGranted($attribute));
+        $this->assertTrue($authorizationChecker->isGrantedForUser(null, $attribute));
+    }
+
+    public static function provideBackedEnumAttributes(): iterable
+    {
+        yield 'disabled' => [false, StringBackedAttribute::Edit, StringBackedAttribute::Edit];
+        yield 'string-backed' => [true, StringBackedAttribute::Edit, 'post_edit'];
+        yield 'int-backed' => [true, IntBackedAttribute::Edit, IntBackedAttribute::Edit];
+    }
+}
+
+enum StringBackedAttribute: string
+{
+    case Edit = 'post_edit';
+}
+
+enum IntBackedAttribute: int
+{
+    case Edit = 1;
 }

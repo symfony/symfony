@@ -197,6 +197,8 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
                 ));
         }
 
+        $container->getDefinition('security.authorization_checker')->replaceArgument(2, $config['normalize_backed_enum_attributes']);
+
         $container->setParameter('.security.authentication.expose_security_errors', $config['expose_security_errors']);
 
         if (class_exists(Application::class)) {

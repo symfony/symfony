@@ -104,6 +104,20 @@ class SecurityExtensionTest extends TestCase
      */
     private const OIDC_SIGNING_KEY = '{"kty":"EC","crv":"P-256","x":"0QEAsI1wGI-dmYatdUZoWSRWggLEpyzopuhwk-YUnA4","y":"KYl-qyZ26HobuYwlQh-r0iHX61thfP82qqEku7i0woo","d":"iA_TV2zvftni_9aFAQwFO_9aypfJFCSpcCyevDvz220"}';
 
+    #[TestWith([[], false])]
+    #[TestWith([['normalize_backed_enum_attributes' => true], true])]
+    public function testNormalizeBackedEnumAttributes(array $config, bool $expected)
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', $config + [
+            'providers' => ['default' => ['id' => 'foo']],
+            'firewalls' => ['main' => ['http_basic' => null]],
+        ]);
+        $container->compile();
+
+        $this->assertSame($expected, $container->getDefinition('security.authorization_checker')->getArgument(2));
+    }
+
     public function testLdapAndNonLdapVariantsOfTheSameAuthenticatorCanShareAFirewall()
     {
         $container = $this->getRawContainer();

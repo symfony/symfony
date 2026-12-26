@@ -291,7 +291,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
         // Navigation
         if ($kb->matches($data, 'cursor_up')) {
             if (!$this->document->moveCursorUp($this->lastColumns)) {
-                $this->document->moveToLineStart();
+                $this->document->moveToLineEdgeByRows(false);
             }
             $this->invalidate();
 
@@ -300,7 +300,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
 
         if ($kb->matches($data, 'cursor_down')) {
             if (!$this->document->moveCursorDown($this->lastColumns)) {
-                $this->document->moveToLineEnd();
+                $this->document->moveToLineEdgeByRows(true);
             }
             $this->invalidate();
 

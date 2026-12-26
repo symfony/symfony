@@ -291,7 +291,7 @@ class QuestionHelper extends Helper
                     // parameter and intermediate bytes; consume them all so that none leaks into the answer
                     if ('[' === ($c[1] ?? '')) {
                         while (($o = \ord($c[\strlen($c) - 1])) >= 0x20 && $o <= 0x3F) {
-                            if (!$next = fread($inputStream, 1)) {
+                            if (false === ($next = fread($inputStream, 1)) || '' === $next) {
                                 break;
                             }
 

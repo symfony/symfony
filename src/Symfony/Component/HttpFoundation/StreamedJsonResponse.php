@@ -99,6 +99,12 @@ class StreamedJsonResponse extends StreamedResponse
 
         $data = $this->prepareArray($data, $generators);
 
+        if (!$generators) {
+            echo json_encode($data, $jsonEncodingOptions);
+
+            return;
+        }
+
         $jsonParts = explode('"'.$this->placeholder.'"', json_encode($data, $jsonEncodingOptions));
 
         foreach ($generators as $index => $generator) {
@@ -118,8 +124,9 @@ class StreamedJsonResponse extends StreamedResponse
             throw new \JsonException('Maximum stack depth exceeded.', \JSON_ERROR_DEPTH);
         }
 
-        // Build a separate array so replacing an object never writes through a reference in the input.
-        $result = [];
+        // Copy only when a placeholder is needed, without writing through references in the input.
+        $result = null;
+        $i = 0;
         foreach ($data as $key => $item) {
             if (\is_array($item)) {
                 $item = $this->prepareArray($item, $generators, $depth + 1);
@@ -128,10 +135,16 @@ class StreamedJsonResponse extends StreamedResponse
                 $item = $this->placeholder;
             }
 
-            $result[$key] = $item;
+            if (null === $result && $item !== $data[$key]) {
+                $result = \array_slice($data, 0, $i, true);
+            }
+            if (null !== $result) {
+                $result[$key] = $item;
+            }
+            ++$i;
         }
 
-        return $result;
+        return $result ?? $data;
     }
 
     private function streamIterable(iterable $iterable, int $jsonEncodingOptions, int $keyEncodingOptions): void

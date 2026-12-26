@@ -207,4 +207,22 @@ class MailomatApiTransportTest extends TestCase
         $this->expectExceptionMessage('Unable to send an email: You must specify either text or html; (from) Dieser Wert sollte nicht null sein.; (to[1].email) Dieser Wert sollte nicht leer sein.; (subject) Dieser Wert sollte nicht leer sein. (code 422)');
         $transport->send($mail);
     }
+
+    public function testSendThrowsForErrorResponseWithoutViolations()
+    {
+        $client = new MockHttpClient(static fn (string $method, string $url, array $options): ResponseInterface => new JsonMockResponse(['error' => 'Internal Server Error'], [
+            'http_code' => 500,
+        ]));
+        $transport = new MailomatApiTransport(self::KEY, $client);
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to(new Address('saif.gmati@symfony.com', 'Saif Eddin'))
+            ->from(new Address('fabpot@symfony.com', 'Fabien'))
+            ->text('Hello There!');
+
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('Unable to send an email: {"error":"Internal Server Error"} (code 500).');
+        $transport->send($mail);
+    }
 }

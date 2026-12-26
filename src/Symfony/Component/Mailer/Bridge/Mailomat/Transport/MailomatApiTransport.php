@@ -62,6 +62,10 @@ final class MailomatApiTransport extends AbstractApiTransport
         }
 
         if (202 !== $statusCode) {
+            if (!\is_array($result['violations'] ?? null)) {
+                throw new HttpTransportException(\sprintf('Unable to send an email: %s (code %d).', $response->getContent(false), $statusCode), $response);
+            }
+
             $violations = array_map(static fn (array $violation) => ($violation['propertyPath'] ? '('.$violation['propertyPath'].') ' : '').$violation['message'], $result['violations']);
 
             throw new HttpTransportException(\sprintf('Unable to send an email: %s (code %d).', implode('; ', $violations), $statusCode), $response);

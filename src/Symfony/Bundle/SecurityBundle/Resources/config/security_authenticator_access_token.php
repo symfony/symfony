@@ -46,6 +46,7 @@ use Symfony\Component\Security\Http\AccessToken\QueryAccessTokenExtractor;
 use Symfony\Component\Security\Http\Authenticator\AccessTokenAuthenticator;
 use Symfony\Component\Security\Http\Authorization\InsufficientScopeAccessDeniedHandler;
 use Symfony\Component\Security\Http\Authorization\OAuth2ScopeVoter;
+use Symfony\Component\Security\Http\Authorization\OAuth2UserAuthenticationVoter;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 return static function (ContainerConfigurator $container) {
@@ -107,6 +108,12 @@ return static function (ContainerConfigurator $container) {
             ])
 
         ->set('security.access.oauth2_scope_voter', OAuth2ScopeVoter::class)
+            ->tag('security.voter', ['priority' => 245])
+
+        ->set('security.access.oauth2_user_authentication_voter', OAuth2UserAuthenticationVoter::class)
+            ->args([
+                service('clock')->nullOnInvalid(),
+            ])
             ->tag('security.voter', ['priority' => 245])
 
         ->set('security.access_token.access_denied_handler', InsufficientScopeAccessDeniedHandler::class)

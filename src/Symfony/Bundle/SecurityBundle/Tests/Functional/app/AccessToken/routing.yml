@@ -13,3 +13,6 @@ scoped_route:
 all_scopes_route:
     path: /all-scopes
     defaults: { _controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Controller\AllScopesController::__invoke }
+recent_route:
+    path: /recent
+    defaults: { _controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Controller\RecentController::__invoke }

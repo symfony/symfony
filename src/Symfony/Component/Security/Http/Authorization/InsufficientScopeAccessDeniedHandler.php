@@ -21,11 +21,15 @@ use Symfony\Component\Security\Http\AccessToken\SenderConstraintInterface;
 /**
  * Answers the RFC 6750 §3.1 "insufficient_scope" challenge when access was denied for a missing OAuth2 scope.
  *
- * Access denials that no OAuth2 scope took part in are handed to the handler the application configured,
+ * A denial of "OAUTH2_ACR(...)" or "OAUTH2_MAX_AGE(...)" gets the RFC 9470 "insufficient_user_authentication"
+ * challenge instead, which also names the missing scopes, so that one authorization request can fix both.
+ *
+ * Any other access denial is handed to the handler the application configured,
  * or left to the regular handling when it configured none, so that a firewall mixing scopes with roles
  * keeps answering the latter the way the application asked for.
  *
  * @see https://datatracker.ietf.org/doc/html/rfc6750#section-3.1
+ * @see https://datatracker.ietf.org/doc/html/rfc9470#section-3
  *
  * @author Florent Morselli <florent.morselli@spomky-labs.com>
  */
@@ -35,6 +39,11 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
      * The description RFC 6750 §3.1 gives for the "insufficient_scope" error code.
      */
     private const ERROR_DESCRIPTION = 'The request requires higher privileges than provided by the access token.';
+
+    /**
+     * The description RFC 9470 §3 gives for the "insufficient_user_authentication" error code.
+     */
+    private const USER_AUTHENTICATION_ERROR_DESCRIPTION = 'The authentication event associated with the access token presented with the request does not meet the authentication requirements of the protected resource.';
 
     /**
      * @param SenderConstraintInterface|null $senderConstraint What the firewall binds its access tokens to, which
@@ -51,7 +60,28 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
 
     public function handle(Request $request, AccessDeniedException $accessDeniedException): ?Response
     {
-        $scopes = self::getRequiredScopes($accessDeniedException->getAttributes()) ?: self::getDeniedScopes($accessDeniedException->getAccessDecision()->votes ?? []);
+        $attributes = $accessDeniedException->getAttributes();
+        $votes = $accessDeniedException->getAccessDecision()->votes ?? [];
+        $scopes = self::getRequiredScopes($attributes) ?: self::getDeniedScopes($votes);
+        [$acrValues, $maxAges] = self::getRequiredAuthentication($attributes);
+
+        if (!$acrValues && !$maxAges) {
+            [$acrValues, $maxAges] = self::getDeniedAuthentication($votes);
+        }
+
+        if ($acrValues || $maxAges) {
+            return new Response(
+                self::USER_AUTHENTICATION_ERROR_DESCRIPTION,
+                Response::HTTP_UNAUTHORIZED,
+                [
+                    'Content-Type' => 'text/plain',
+                    'WWW-Authenticate' => $this->getAuthenticateHeader($request, 'insufficient_user_authentication', self::USER_AUTHENTICATION_ERROR_DESCRIPTION, $scopes, [
+                        'acr_values' => implode(' ', array_unique($acrValues)),
+                        'max_age' => $maxAges ? (string) min($maxAges) : null,
+                    ]),
+                ]
+            );
+        }
 
         if (!$scopes) {
             return $this->inner?->handle($request, $accessDeniedException);
@@ -62,7 +92,7 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
             Response::HTTP_FORBIDDEN,
             [
                 'Content-Type' => 'text/plain',
-                'WWW-Authenticate' => $this->getAuthenticateHeader($request, $scopes),
+                'WWW-Authenticate' => $this->getAuthenticateHeader($request, 'insufficient_scope', self::ERROR_DESCRIPTION, $scopes),
             ]
         );
     }
@@ -106,24 +136,72 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
     }
 
     /**
-     * @param string[] $scopes
+     * Reads the classes and the ages the denying votes accept, down to the checks a denying expression or closure made, for a denial whose attributes require none.
      *
+     * @param Vote[] $votes
+     *
+     * @return array{string[], int[]}
+     */
+    private static function getDeniedAuthentication(array $votes): array
+    {
+        $acrValues = [];
+        $maxAges = [];
+        foreach ($votes as $vote) {
+            if (VoterInterface::ACCESS_DENIED !== $vote->result) {
+                continue;
+            }
+
+            [$nestedAcrValues, $nestedMaxAges] = self::getDeniedAuthentication($vote->nestedVotes);
+            $acrValues = array_merge($acrValues, $vote->extraData[OAuth2UserAuthenticationVoter::REQUIRED_ACR_VALUES] ?? [], $nestedAcrValues);
+            $maxAges = array_merge($maxAges, isset($vote->extraData[OAuth2UserAuthenticationVoter::REQUIRED_MAX_AGE]) ? [$vote->extraData[OAuth2UserAuthenticationVoter::REQUIRED_MAX_AGE]] : [], $nestedMaxAges);
+        }
+
+        return [$acrValues, $maxAges];
+    }
+
+    /**
+     * Reads the classes and the ages the denied attributes accept.
+     *
+     * @return array{string[], int[]}
+     */
+    private static function getRequiredAuthentication(array $attributes): array
+    {
+        $acrValues = [];
+        $maxAges = [];
+        foreach ($attributes as $attribute) {
+            if (!\is_string($attribute)) {
+                continue;
+            }
+
+            if (null !== $requiredAcrValues = OAuth2UserAuthenticationVoter::getRequiredAcrValues($attribute)) {
+                $acrValues = array_merge($acrValues, $requiredAcrValues);
+            } elseif (null !== $maxAge = OAuth2UserAuthenticationVoter::getRequiredMaxAge($attribute)) {
+                $maxAges[] = $maxAge;
+            }
+        }
+
+        return [$acrValues, $maxAges];
+    }
+
+    /**
      * RFC 9728 §5.1 does not restrict "resource_metadata" to a 401, and a client denied for a
-     * missing scope is the one that most needs to find the authorization server again.
+     * missing scope is the one that most needs to find the authorization server again. A denial
+     * is no failure of the proof of possession, so the sender constraint only names the scheme.
+     *
+     * @param string[]                   $scopes
+     * @param array<string, string|null> $parameters
      *
      * @see https://datatracker.ietf.org/doc/html/rfc6750#section-3
      * @see https://datatracker.ietf.org/doc/html/rfc9728#section-5.1
      */
-    private function getAuthenticateHeader(Request $request, array $scopes): string
+    private function getAuthenticateHeader(Request $request, string $error, string $errorDescription, array $scopes, array $parameters = []): string
     {
-        // a denial is no failure of the proof of possession, so the constraint answers it with its scheme
-        // and with nothing else; "insufficient_scope" describes the token, which is a valid one
         [$scheme] = $this->senderConstraint?->getChallenge(null) ?? ['Bearer'];
 
         $data = [
             'realm' => $this->realm,
-            'error' => 'insufficient_scope',
-            'error_description' => self::ERROR_DESCRIPTION,
+            'error' => $error,
+            'error_description' => $errorDescription,
             'scope' => implode(' ', array_unique($scopes)),
             'resource_metadata' => match (true) {
                 null === $this->resourceMetadataUri => null,
@@ -132,7 +210,7 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
             },
         ];
         $values = [];
-        foreach ($data as $k => $v) {
+        foreach ($data + $parameters as $k => $v) {
             if (null === $v || '' === $v) {
                 continue;
             }

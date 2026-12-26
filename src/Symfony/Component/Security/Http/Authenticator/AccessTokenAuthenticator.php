@@ -46,6 +46,20 @@ class AccessTokenAuthenticator implements AuthenticatorInterface, FallbackAuthen
     public const SCOPE_ATTRIBUTE = 'oauth2_scope';
 
     /**
+     * The token attribute holding the "acr" claim of the access token, a non-empty string; unset when the token has none.
+     *
+     * @see https://datatracker.ietf.org/doc/html/rfc9470#section-6
+     */
+    public const ACR_ATTRIBUTE = 'oauth2_acr';
+
+    /**
+     * The token attribute holding the "auth_time" claim of the access token, a timestamp; unset when the token has none.
+     *
+     * @see https://datatracker.ietf.org/doc/html/rfc9470#section-6
+     */
+    public const AUTH_TIME_ATTRIBUTE = 'oauth2_auth_time';
+
+    /**
      * The claims a scope is read from, in order of precedence: "scope" is the one RFC 9068 §2.2.3
      * and RFC 7662 §2.2 define, "scp" is the spelling some providers use instead.
      */
@@ -109,10 +123,23 @@ class AccessTokenAuthenticator implements AuthenticatorInterface, FallbackAuthen
         return new SelfValidatingPassport($userBadge);
     }
 
+    /**
+     * An "auth_time" is a NumericDate of RFC 7519, a JSON number, and an "acr" a non-empty string;
+     * a claim of another type is left out, as is one the token does not have.
+     */
     public function createToken(Passport $passport, string $firewallName): TokenInterface
     {
         $token = new PostAuthenticationToken($passport->getUser(), $firewallName, $passport->getUser()->getRoles());
-        $token->setAttribute(self::SCOPE_ATTRIBUTE, self::extractScopes($passport->getBadge(UserBadge::class)?->getAttributes() ?? []));
+        $claims = $passport->getBadge(UserBadge::class)?->getAttributes() ?? [];
+        $token->setAttribute(self::SCOPE_ATTRIBUTE, self::extractScopes($claims));
+
+        if (\is_string($acr = $claims['acr'] ?? null) && '' !== $acr) {
+            $token->setAttribute(self::ACR_ATTRIBUTE, $acr);
+        }
+
+        if (\is_int($authTime = $claims['auth_time'] ?? null) || \is_float($authTime) && is_finite($authTime)) {
+            $token->setAttribute(self::AUTH_TIME_ATTRIBUTE, $authTime);
+        }
 
         return $token;
     }

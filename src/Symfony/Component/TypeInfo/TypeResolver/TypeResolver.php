@@ -61,11 +61,12 @@ final class TypeResolver implements TypeResolverInterface
 
     /**
      * @param array<string, TypeResolverInterface>|null $resolvers
+     * @param bool                                      $refinements Whether the default resolvers keep types more specific than their builtin type, such as "int<0, 100>" or "float<0.0, 1.0>"; ignored when $resolvers is given
      */
-    public static function create(?array $resolvers = null): self
+    public static function create(?array $resolvers = null, bool $refinements = false): self
     {
         if (null === $resolvers) {
-            $stringTypeResolver = class_exists(PhpDocParser::class) ? new StringTypeResolver() : null;
+            $stringTypeResolver = class_exists(PhpDocParser::class) ? new StringTypeResolver(null, null, [], $refinements) : null;
             $typeContextFactory = new TypeContextFactory($stringTypeResolver);
             $reflectionTypeResolver = new ReflectionTypeResolver();
 

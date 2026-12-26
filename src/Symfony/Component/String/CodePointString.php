@@ -113,6 +113,7 @@ class CodePointString extends AbstractUnicodeString
 
         if ('' !== $string && $this->ignoreCase) {
             return preg_match('//u', $string)
+                && mb_strlen($string, 'UTF-8') === mb_strlen($this->string, 'UTF-8')
                 && 0 === mb_stripos($this->string, $string, 0, 'UTF-8')
                 && 0 === mb_stripos($string, $this->string, 0, 'UTF-8');
         }

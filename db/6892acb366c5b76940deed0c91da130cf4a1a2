@@ -1,0 +1,75 @@
+---------------------------------------------------------------------------
+
+by DerManoMann at 2026-11-30T19:50:15Z
+
+@nicolas-grekas Thanks for the review - did all the changes as suggested.
+
+I added a new commit for the fix to the `PropertyInfoLoader` to reduce unions of a single type back to a `BuildinType`. I figured it is small enough and easier to justify here than as a stand-alone PR.
+
+Itching to fix the `PhpStanExtractorTest` too, but that is probably too much for now.
+
+---------------------------------------------------------------------------
+
+by DerManoMann at 2026-12-01T19:43:16Z
+
+> `(new StringTypeResolver(null, null, [], true))->resolve('int<min, max>')` does not resolve to `IntRangeType`. Is that intended? It looks confusing to me.
+
+Not sure I'd go as far as confusing, but I guess technically you are right. But then, an `int` range without bounds is just an `int`?
+I checked phpstan and it also resolves it to a plain `int`.
+
+Ultimately, I guess it comes down to whether you really need the fact that it was declared as a int range or not. I do not care much either way, but changing it would mean regular users would then need to do the `null/null` check themselfs which could also be surprising...
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-04T21:12:04Z
+
+Intended on my side: `int<min, max>` is exactly `int`, PHPStan resolves it the same way, and one form per type keeps comparisons simple.
+
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-08T06:13:15Z
+
+Should we integrate float ranges (https://github.com/symfony/symfony/pull/68964) right away?
+
+---------------------------------------------------------------------------
+
+by DerManoMann at 2026-12-08T06:20:21Z
+
+Would make sense to me, I guess. Also not that much more work now :)
+
+---------------------------------------------------------------------------
+
+by DerManoMann at 2026-12-08T21:57:45Z
+
+I've rebased on `8.3` and added float ranges as a separate commit, so it is easy to drop again.
+
+- `float<0.0, 1.0>`, `non-negative-float` and `non-positive-float` resolve to the new `FloatRangeType`. `positive-float`, `negative-float` and `finite-float` stay `float` - they would need exclusive bounds.
+- The rebase also picked up the string types from #68990, as new `StringRefinement` cases. `enum-string<Foo>` resolves to a `ClassStringType`.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T07:19:28Z
+
+I pushed a few changes to match PHPStan. `positive-float`, `negative-float` and `finite-float` now resolve to float ranges. `float<min, max>` stays a range, because NAN is in no range. Integer bounds are cast to float before comparing them, and `min`/`max` are case-sensitive. I also shortened the CHANGELOG to one line per new API.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T16:37:56Z
+
+I pushed a fix for the x86 job. In a float range, an integer bound that doesn't fit in an integer is now read as a float, as PHP does.
+
+@xabbuh does the answer about `int<min, max>` above address your concern?
+
+---------------------------------------------------------------------------
+
+by DerManoMann at 2026-12-20T23:08:39Z
+
+Yes, makes sense to me. The keys of a list are always `0..n-1`, so a narrower key type adds nothing. `Type::list()` and `list<T>` both use a plain `int` already.
+
+Pushed as a separate commit, with a test.
+
+---------------------------------------------------------------------------
+
+by DerManoMann at 2026-12-21T00:26:23Z
+
+Rebased on `8.3`. #69255's new shortcut for plain built-in names resolved `positive-int` and the other refined names to their builtin type, which broke the refinement tests. It now goes through `resolveKeyword()`, as the parser does.

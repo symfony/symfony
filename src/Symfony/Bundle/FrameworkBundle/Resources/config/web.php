@@ -46,6 +46,7 @@ use Symfony\Component\HttpKernel\EventListener\CacheAttributeListener;
 use Symfony\Component\HttpKernel\EventListener\ControllerAttributesListener;
 use Symfony\Component\HttpKernel\EventListener\DisallowRobotsIndexingListener;
 use Symfony\Component\HttpKernel\EventListener\ErrorListener;
+use Symfony\Component\HttpKernel\EventListener\IdempotencyListener;
 use Symfony\Component\HttpKernel\EventListener\IsSignatureValidAttributeListener;
 use Symfony\Component\HttpKernel\EventListener\LocaleListener;
 use Symfony\Component\HttpKernel\EventListener\LockAttributeListener;
@@ -188,6 +189,20 @@ return static function (ContainerConfigurator $container) {
                 service('uri_signer'),
             ])
             ->tag('kernel.event_subscriber')
+
+        ->set('cache.idempotency')
+            ->parent('cache.app')
+            ->private()
+            ->tag('cache.pool')
+
+        ->set('idempotency.listener', IdempotencyListener::class)
+            ->args([
+                service('lock.factory'),
+                service('cache.idempotency'),
+            ])
+            ->arg('$logger', service('logger')->nullOnInvalid())
+            ->tag('kernel.event_subscriber')
+            ->tag('container.remove_if_missing', ['service' => 'lock.factory'])
 
         ->set('lock.attribute_listener', LockAttributeListener::class)
             ->args([

@@ -737,6 +737,15 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertSame('lock.default.factory', (string) $container->getAlias('lock.factory'));
     }
 
+    public function testIdempotencyListener()
+    {
+        $container = $this->createContainerFromFile('legacy_lock');
+        $definition = $container->getDefinition('idempotency.listener');
+        $this->assertSame('lock.factory', (string) $definition->getArgument(0));
+        $this->assertSame('cache.idempotency', (string) $definition->getArgument(1));
+        $this->assertTrue($definition->hasTag('kernel.event_subscriber'));
+    }
+
     public function testLockAttributeListener()
     {
         $container = $this->createContainerFromFile('legacy_lock');

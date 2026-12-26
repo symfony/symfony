@@ -13,13 +13,18 @@ namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Attribute\Idempotent;
+use Symfony\Component\HttpKernel\Attribute\Serialize;
 use Symfony\Component\HttpKernel\Controller\ControllerResolver;
+use Symfony\Component\HttpKernel\EventListener\ControllerAttributesListener;
 use Symfony\Component\HttpKernel\EventListener\IdempotencyListener;
+use Symfony\Component\HttpKernel\EventListener\SerializeControllerResultAttributeListener;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -27,6 +32,8 @@ use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\InMemoryStore;
+use Symfony\Component\Serializer\Encoder\JsonEncoder;
+use Symfony\Component\Serializer\Serializer;
 
 class IdempotencyListenerTest extends TestCase
 {
@@ -154,26 +161,74 @@ class IdempotencyListenerTest extends TestCase
         $this->kernel->handle($request);
     }
 
-    public function testFailedSaveIsReported()
+    public function testReplaysResponseCreatedByViewListener()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), new ArrayAdapter()));
+        $dispatcher->addSubscriber(new ControllerAttributesListener(['kernel.view' => [Serialize::class => true]]));
+        $dispatcher->addSubscriber(new SerializeControllerResultAttributeListener(new Serializer([], [new JsonEncoder()])));
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver());
+
+        foreach (['alice', 'alice', 'bob'] as $account) {
+            $request = $this->request();
+            $request->attributes->set('account', $account);
+            $request->attributes->set('_controller', #[Idempotent('account'), Serialize] fn () => ['result' => (string) ++$this->calls]);
+            self::assertSame('alice' === $account ? '{"result":"1"}' : '{"result":"2"}', $kernel->handle($request)->getContent());
+        }
+    }
+
+    public function testMissingScopePreventsExecution()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), new ArrayAdapter()));
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver());
+        $request = $this->request();
+        $request->attributes->set('_controller', #[Idempotent('missing')] static fn () => new Response());
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('authorized caller identifier');
+        $kernel->handle($request);
+    }
+
+    public function testServerErrorsAreNotReplayed()
+    {
+        $request = $this->request();
+        $request->attributes->set('_controller', static fn () => new Response('', 503));
+        self::assertSame(503, $this->kernel->handle($request)->getStatusCode());
+        self::assertSame(201, $this->kernel->handle($this->request())->getStatusCode());
+    }
+
+    #[DataProvider('failedSaves')]
+    public function testFailedSaveIsLoggedAndPreservesResponse(bool $throws)
     {
         $pool = $this->createStub(ArrayAdapter::class);
         $pool->method('getItem')->willReturn((new ArrayAdapter())->getItem('order'));
-        $pool->method('save')->willReturn(false);
+        if ($throws) {
+            $pool->method('save')->willThrowException(new \RuntimeException('Unavailable'));
+        } else {
+            $pool->method('save')->willReturn(false);
+        }
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning');
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), $pool, static fn () => 'alice'));
+        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), $pool, static fn () => 'alice', 60, $logger));
         $kernel = new HttpKernel($dispatcher, new ControllerResolver());
 
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Failed to store the response');
-        $kernel->handle($this->request());
+        self::assertSame(201, $kernel->handle($this->request())->getStatusCode());
     }
 
-    public function testRejectsStreamedResponses()
+    public static function failedSaves(): iterable
+    {
+        yield [false];
+        yield [true];
+    }
+
+    public function testSkipsStreamedResponses()
     {
         $request = $this->request();
         $request->attributes->set('_controller', static fn () => new StreamedResponse());
-        $this->expectException(\LogicException::class);
-        $this->kernel->handle($request);
+        self::assertInstanceOf(StreamedResponse::class, $this->kernel->handle($request));
+        self::assertSame(201, $this->kernel->handle($this->request())->getStatusCode());
     }
 
     private function request(string $body = 'body', string $uri = '/orders'): Request

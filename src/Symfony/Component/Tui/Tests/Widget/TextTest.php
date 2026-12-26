@@ -130,6 +130,61 @@ class TextTest extends TestCase
         $this->assertStringContainsString('...', $lines[0]);
     }
 
+    public function testTruncationCanBeTurnedOnAndOff()
+    {
+        $text = new TextWidget('A line too long for the room');
+        $this->assertCount(3, $text->render(new RenderContext(12, 24)));
+
+        $text->setTruncate(true);
+        $this->assertSame(['A line to...'], array_map(AnsiUtils::stripAnsiCodes(...), $text->render(new RenderContext(12, 24))));
+
+        $text->setEllipsis('…');
+        $this->assertSame(['A line too …'], array_map(AnsiUtils::stripAnsiCodes(...), $text->render(new RenderContext(12, 24))));
+
+        $text->setTruncate(false);
+        $this->assertCount(3, $text->render(new RenderContext(12, 24)));
+
+        $text->setTruncate(true);
+        $this->assertSame(['A line too …'], array_map(AnsiUtils::stripAnsiCodes(...), $text->render(new RenderContext(12, 24))), 'The ellipsis is kept.');
+
+        $text->setEllipsis('');
+        $this->assertSame(['A line too l'], array_map(AnsiUtils::stripAnsiCodes(...), $text->render(new RenderContext(12, 24))));
+    }
+
+    public function testTruncationSettersInvalidateOnlyOnChange()
+    {
+        $text = new TextWidget('text');
+        $revision = $text->getRenderRevision();
+        $text->setTruncate(false)->setEllipsis('...');
+        $this->assertSame($revision, $text->getRenderRevision());
+
+        $text->setTruncate(true);
+        $this->assertGreaterThan($revision, $revision = $text->getRenderRevision());
+        $text->setEllipsis('…');
+        $this->assertGreaterThan($revision, $text->getRenderRevision());
+    }
+
+    #[DataProvider('ellipsisProvider')]
+    public function testEllipsisNeverExceedsTheWidth(string $ellipsis, int $columns, string $expected)
+    {
+        $lines = new TextWidget("abcdef\n日本語\nab")->setTruncate(true)->setEllipsis($ellipsis)->render(new RenderContext($columns, 24));
+
+        $this->assertSame($expected, implode('|', array_map(AnsiUtils::stripAnsiCodes(...), $lines)));
+    }
+
+    public static function ellipsisProvider(): iterable
+    {
+        yield ['…', 1, '…|…|…'];
+        yield ['…', 2, 'a…|…|ab'];
+        yield ['...', 2, '..|..|ab'];
+        yield ['', 1, 'a||a'];
+        yield ['', 3, 'abc|日|ab'];
+        yield ['日', 1, '||'];
+        yield ["\r\n…", 4, 'ab …|日 …|ab'];
+        yield ['日', 3, 'a日|日|ab'];
+        yield ["\e[2m…\e[22m", 3, 'ab…|日…|ab'];
+    }
+
     #[DataProvider('crLineEndingsProvider')]
     public function testRenderSplitsLinesAtCrLineEndings(bool $truncate)
     {

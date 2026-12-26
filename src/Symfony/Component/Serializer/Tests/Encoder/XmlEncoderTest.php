@@ -466,6 +466,27 @@ class XmlEncoderTest extends TestCase
         $this->assertEquals($expected, $this->encoder->decode($xml, 'xml'));
     }
 
+    public function testCdataSectionEndsAreKept()
+    {
+        $data = ['body' => 'if (a[b[0]]>1) {}', 'title' => ['@lang' => 'en', '#' => '<a>]]>]]>'], 'mixed' => ['#' => ']]>', 'b' => 'two']];
+
+        $xml = $this->encoder->encode($data, 'xml');
+
+        $this->assertSame('<?xml version="1.0"?>'."\n".'<response><body><![CDATA[if (a[b[0]]]]><![CDATA[>1) {}]]></body><title lang="en"><![CDATA[<a>]]]]><![CDATA[>]]]]><![CDATA[>]]></title><mixed><![CDATA[]]]]><![CDATA[>]]><b>two</b></mixed></response>'."\n", $xml);
+        $this->assertSame(['body' => $data['body'], 'title' => $data['title'], 'mixed' => ['#cdata-section' => ']]>', 'b' => 'two']], $this->encoder->decode($xml, 'xml'));
+        $this->assertSame(']]>', $this->encoder->decode($this->encoder->encode(']]>', 'xml'), 'xml'));
+    }
+
+    public function testDecodeAdjacentCdataSections()
+    {
+        $xml = '<root><a><![CDATA[one]]> <![CDATA[two]]></a><b><![CDATA[one]]><c/><![CDATA[two]]><![CDATA[three]]></b></root>';
+
+        $this->assertSame([
+            'a' => 'onetwo',
+            'b' => ['#cdata-section' => ['one', 'twothree'], 'c' => ''],
+        ], $this->encoder->decode($xml, 'xml'));
+    }
+
     public function testCarriageReturnsAreKept()
     {
         $data = ['plain' => "Paul\r\nMartha", 'special' => "Paul &\r\n<Martha>\r"];

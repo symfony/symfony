@@ -183,19 +183,23 @@ final class BatchCollector implements MessageBusInterface
             }
         }
 
-        foreach ($pending as $index => [, $senders, $eventDispatcher]) {
-            if (!isset($exceptions[$index])) {
-                $eventDispatcher?->dispatch(new MessageSentToTransportsEvent($envelopes[$index], $senders));
+        try {
+            foreach ($pending as $index => [, $senders, $eventDispatcher]) {
+                if (!isset($exceptions[$index])) {
+                    $eventDispatcher?->dispatch(new MessageSentToTransportsEvent($envelopes[$index], $senders));
+                }
+            }
+        } finally {
+            if ($exceptions) {
+                ksort($exceptions);
+
+                foreach ($exceptions as $index => $e) {
+                    $this->fail($ids[$index], $e);
+                }
             }
         }
 
         if ($exceptions) {
-            ksort($exceptions);
-
-            foreach ($exceptions as $index => $e) {
-                $this->fail($ids[$index], $e);
-            }
-
             throw new BatchSendFailedException(array_diff_key($envelopes, $exceptions), $exceptions);
         }
 

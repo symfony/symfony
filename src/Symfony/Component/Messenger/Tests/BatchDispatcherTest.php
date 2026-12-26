@@ -410,6 +410,32 @@ class BatchDispatcherTest extends TestCase
         yield 'another message fails to go through the bus' => [[$message, new SecondMessage()], null];
     }
 
+    public function testFailedMessagesCanBeDispatchedAgainWhenASentListenerThrows()
+    {
+        $events = new EventDispatcher();
+        $events->addListener(MessageSentToTransportsEvent::class, $listener = static function () {
+            throw new \RuntimeException('Listener failed.');
+        });
+        $sender = new BatchDispatcherTestBatchSender();
+        $sender->failures = [1 => new TransportException('Refused.')];
+        $bus = $this->createBus([DummyMessage::class => ['batch']], ['batch' => $sender], [], $events, [new DeduplicateMiddleware(new LockFactory(new InMemoryStore()))]);
+        $dispatcher = new BatchDispatcher($bus);
+        $message = new Envelope(new DummyMessage('b'), [new DeduplicateStamp('key')]);
+
+        try {
+            $dispatcher->dispatch([new DummyMessage('a'), $message]);
+            $this->fail('An exception should have been thrown.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Listener failed.', $e->getMessage());
+        }
+
+        $events->removeListener(MessageSentToTransportsEvent::class, $listener);
+        $sender->failures = [];
+        $dispatcher->dispatch([$message]);
+
+        $this->assertCount(2, $sender->batches);
+    }
+
     public function testFailureMessagesAreDispatchedForTheMessagesThatFailedToBeSent()
     {
         $sender = new BatchDispatcherTestBatchSender();

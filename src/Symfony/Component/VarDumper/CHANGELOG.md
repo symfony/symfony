@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `HtmlDumper::setDefaultDisplayOptions()` to configure the display options of the dumpers created afterwards
+ * Allow copying array key and object property paths with Ctrl/Cmd+click in HTML dumps
 
 8.2
 ---

@@ -33,9 +33,6 @@ class_exists(ResponseHeaderBag::class);
  */
 final class HttpClientKernel implements HttpKernelInterface
 {
-    // RFC 9651 bare items: decimal, integer, string, token, byte sequence, boolean, date and display string
-    private const SF_BARE_ITEM = '-?\d{1,12}\.\d{1,3}|-?\d{1,15}|"(?:[\x20\x21\x23-\x5B\x5D-\x7E]|\\\\["\\\\])*"|[A-Za-z*][-!#$%&\'*+.^_`|~0-9A-Za-z:/]*|:[A-Za-z0-9+/=]*:|\?[01]|@-?\d{1,15}|%"(?:[\x20\x21\x23\x24\x26-\x7E]|%[0-9a-f]{2})*"';
-
     private HttpClientInterface $client;
 
     public function __construct(?HttpClientInterface $client = null)
@@ -121,7 +118,7 @@ final class HttpClientKernel implements HttpKernelInterface
     private static function isIncremental(array $values): bool
     {
         // RFC 10036: the field is a Boolean Item, true is "?1" with optional parameters, and any other value is ignored
-        return 1 === \count($values) && preg_match('{^ *\?1(?:; *[a-z*][-a-z0-9_.*]*(?:=(?:'.self::SF_BARE_ITEM.'))?)* *$}D', $values[0]);
+        return 1 === \count($values) && preg_match('{^ *\?1(?:'.StructuredField::PARAMETER.')* *$}D', $values[0]);
     }
 
     private function streamContent(ResponseInterface $response): \Generator

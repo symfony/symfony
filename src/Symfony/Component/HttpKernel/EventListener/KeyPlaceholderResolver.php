@@ -26,8 +26,9 @@ final class KeyPlaceholderResolver
 {
     /**
      * @template T of object
+     * @template U of ControllerEvent|ControllerArgumentsEvent
      *
-     * @param ControllerAttributeEvent<T, ControllerEvent|ControllerArgumentsEvent> $event
+     * @param ControllerAttributeEvent<T, U> $event
      */
     public static function resolve(string $key, ControllerAttributeEvent $event): string
     {

@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class SpotHitTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): SpotHitTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SpotHitTransport
     {
         $scheme = $dsn->getScheme();
 

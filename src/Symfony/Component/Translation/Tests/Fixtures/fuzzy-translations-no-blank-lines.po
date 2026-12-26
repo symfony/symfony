@@ -9,3 +9,9 @@ msgstr "bar3"
 #, fuzzy
 msgid "foo4"
 msgstr "fuzzy bar4"
+#, fuzzy
+#~ msgid "obsolete"
+#~ msgstr "obsolete"
+#, php-format
+msgid "after obsolete"
+msgstr "bar"

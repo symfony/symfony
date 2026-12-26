@@ -28,7 +28,7 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         return $collection;
     };
     $denormalizers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy'] = static function ($data) use ($options, $transformers, &$denormalizers) {
-        if (!$data instanceof \stdClass) {
+        if (!$data instanceof \stdClass && [] !== $data) {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy'));
         }
         $data = (array) $data;
@@ -60,6 +60,9 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         }
         if (null === $data) {
             return null;
+        }
+        if ([] === $data) {
+            return $denormalizers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($data);
         }
         throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null'));
     };

@@ -72,7 +72,7 @@ final class MailerSendApiTransport extends AbstractApiTransport implements Remot
         }
 
         if (202 !== $statusCode) {
-            throw new HttpTransportException('Unable to send an email: '.($result['message'] ?? '').\sprintf(' (code %d).', $statusCode), $response);
+            throw new HttpTransportException('Unable to send an email: '.($result['message'] ?? $content).\sprintf(' (code %d).', $statusCode), $response);
         }
 
         if (isset($result['warnings'][0]['type']) && 'ALL_SUPPRESSED' === $result['warnings'][0]['type']) {

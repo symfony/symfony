@@ -21,7 +21,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 
 class MicrosoftGraphTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if ('microsoftgraph+api' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'microsoft graph api', $this->getSupportedSchemes());

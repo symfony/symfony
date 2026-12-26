@@ -18,7 +18,7 @@ use Symfony\Component\Mailer\Exception\UnsupportedSchemeException;
  */
 final class SendmailTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if ('sendmail+smtp' === $dsn->getScheme() || 'sendmail' === $dsn->getScheme()) {
             return new SendmailTransport($dsn->getOption('command'), $this->dispatcher, $this->logger);

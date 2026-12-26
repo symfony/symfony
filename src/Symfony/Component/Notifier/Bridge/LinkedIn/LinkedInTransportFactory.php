@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class LinkedInTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): LinkedInTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): LinkedInTransport
     {
         $scheme = $dsn->getScheme();
 

@@ -27,7 +27,7 @@ class NovuTransportFactory extends AbstractTransportFactory
         return [self::SCHEME];
     }
 
-    public function create(Dsn $dsn): NovuTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): NovuTransport
     {
         $scheme = $dsn->getScheme();
         if (self::SCHEME !== $scheme) {

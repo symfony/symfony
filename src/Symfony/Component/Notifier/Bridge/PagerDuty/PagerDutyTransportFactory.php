@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class PagerDutyTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): PagerDutyTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): PagerDutyTransport
     {
         $scheme = $dsn->getScheme();
 
@@ -40,7 +40,7 @@ final class PagerDutyTransportFactory extends AbstractTransportFactory
         return ['pagerduty'];
     }
 
-    private function getHost(Dsn $dsn): string
+    private function getHost(#[\SensitiveParameter] Dsn $dsn): string
     {
         $host = $dsn->getHost();
         if ('default' === $host) {

@@ -40,6 +40,13 @@ class Uuid47TransformerTest extends TestCase
         new Uuid47Transformer($secret);
     }
 
+    public function testTransformMarksSecretAsSensitive()
+    {
+        $parameter = new \ReflectionParameter([Uuid47Transformer::class, 'transform'], 'secret');
+
+        $this->assertNotEmpty($parameter->getAttributes(\SensitiveParameter::class));
+    }
+
     public function testConstructorAcceptsExactly16Bytes()
     {
         $key = str_repeat('a', 15).'b';

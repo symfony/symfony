@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class OneSignalTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): OneSignalTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): OneSignalTransport
     {
         if ('onesignal' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'onesignal', $this->getSupportedSchemes());

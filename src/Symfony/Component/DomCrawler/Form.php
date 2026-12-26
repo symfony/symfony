@@ -25,6 +25,11 @@ class Form extends Link implements \ArrayAccess
     private FormFieldRegistry $fields;
 
     /**
+     * @var \WeakMap<FormField, FormField>
+     */
+    private \WeakMap $previousFields;
+
+    /**
      * @param \DOMElement $node       A \DOMElement instance
      * @param string|null $currentUri The URI of the page where the form is embedded
      * @param string|null $method     The method to use for the link (if null, it defaults to the method defined by the form)
@@ -76,11 +81,12 @@ class Form extends Link implements \ArrayAccess
     {
         $values = [];
         foreach ($this->fields->all() as $name => $field) {
-            if ($field->isDisabled()) {
-                continue;
+            // when several fields have the same name, the last one that has a value to submit wins
+            while ($field && ($field->isDisabled() || $field instanceof Field\FileFormField || !$field->hasValue())) {
+                $field = $this->previousFields[$field] ?? null;
             }
 
-            if (!$field instanceof Field\FileFormField && $field->hasValue()) {
+            if ($field) {
                 $values[$name] = $field instanceof ChoiceFormField ? $field->getSubmittedValue() : $field->getValue();
             }
         }
@@ -419,6 +425,7 @@ class Form extends Link implements \ArrayAccess
     private function initialize(): void
     {
         $this->fields = new FormFieldRegistry();
+        $this->previousFields = new \WeakMap();
 
         $xpath = new \DOMXPath($this->node->ownerDocument);
 
@@ -485,21 +492,32 @@ class Form extends Link implements \ArrayAccess
 
         $nodeName = $node->nodeName;
         if ('select' == $nodeName || 'input' == $nodeName && 'checkbox' == strtolower($node->getAttribute('type'))) {
-            $this->set(new ChoiceFormField($node));
+            $this->setField(new ChoiceFormField($node));
         } elseif ('input' == $nodeName && 'radio' == strtolower($node->getAttribute('type'))) {
             // there may be other fields with the same name that are no choice
             // fields already registered (see https://github.com/symfony/symfony/issues/11689)
             if ($this->has($name) && ($field = $this->get($name)) instanceof ChoiceFormField) {
                 $field->addChoice($node);
             } else {
-                $this->set(new ChoiceFormField($node));
+                $this->setField(new ChoiceFormField($node));
             }
         } elseif ('input' == $nodeName && 'file' == strtolower($node->getAttribute('type'))) {
-            $this->set(new Field\FileFormField($node));
+            $this->setField(new Field\FileFormField($node));
         } elseif ('input' == $nodeName && !\in_array(strtolower($node->getAttribute('type')), ['submit', 'button', 'image', 'reset'], true)) {
-            $this->set(new Field\InputFormField($node));
+            $this->setField(new Field\InputFormField($node));
         } elseif ('textarea' == $nodeName) {
-            $this->set(new Field\TextareaFormField($node));
+            $this->setField(new Field\TextareaFormField($node));
         }
+    }
+
+    private function setField(FormField $field): void
+    {
+        $name = $field->getName();
+
+        if (!str_contains($name, '[]') && $this->has($name) && ($previous = $this->get($name)) instanceof FormField) {
+            $this->previousFields[$field] = $previous;
+        }
+
+        $this->set($field);
     }
 }

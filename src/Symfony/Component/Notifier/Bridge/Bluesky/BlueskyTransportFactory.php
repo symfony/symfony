@@ -34,7 +34,7 @@ final class BlueskyTransportFactory extends AbstractTransportFactory
         parent::__construct($dispatcher, $client);
     }
 
-    public function create(Dsn $dsn): BlueskyTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): BlueskyTransport
     {
         $scheme = $dsn->getScheme();
 

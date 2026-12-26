@@ -21,7 +21,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
  */
 final class MailerSendTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         return match ($dsn->getScheme()) {
             'mailersend+api' => (new MailerSendApiTransport($this->getUser($dsn), $this->client, $this->dispatcher, $this->logger))

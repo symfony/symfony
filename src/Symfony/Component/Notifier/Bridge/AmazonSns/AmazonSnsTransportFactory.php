@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class AmazonSnsTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): AmazonSnsTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): AmazonSnsTransport
     {
         $scheme = $dsn->getScheme();
 

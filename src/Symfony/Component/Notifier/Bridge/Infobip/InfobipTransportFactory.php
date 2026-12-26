@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class InfobipTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): InfobipTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): InfobipTransport
     {
         $scheme = $dsn->getScheme();
 

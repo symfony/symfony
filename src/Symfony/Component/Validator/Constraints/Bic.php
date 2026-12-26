@@ -47,6 +47,7 @@ class Bic extends Constraint
         self::INVALID_CHARACTERS_ERROR => 'INVALID_CHARACTERS_ERROR',
         self::INVALID_COUNTRY_CODE_ERROR => 'INVALID_COUNTRY_CODE_ERROR',
         self::INVALID_CASE_ERROR => 'INVALID_CASE_ERROR',
+        self::INVALID_IBAN_COUNTRY_CODE_ERROR => 'INVALID_IBAN_COUNTRY_CODE_ERROR',
     ];
 
     public string $message = 'This is not a valid Business Identifier Code (BIC).';

@@ -171,6 +171,21 @@ class SlidingWindowTest extends TestCase
         $this->assertEqualsWithDelta(10, $window->calculateTimeForTokens(10, 3), 0.01);
     }
 
+    public function testGetHitCountIncreasesByExactHitsAdded()
+    {
+        ClockMock::register(SlidingWindow::class);
+        $window = new SlidingWindow('foo', 10);
+        $window->add(10);
+
+        sleep(19);
+        $window = SlidingWindow::createFromPreviousWindow($window, 10);
+
+        $before = $window->getHitCount();
+        $window->add(10);
+
+        $this->assertSame($before + 10, $window->getHitCount());
+    }
+
     public function testUnserializeRejectsObjectInTypedIdProperty()
     {
         $data = [

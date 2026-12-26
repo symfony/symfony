@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class OvhCloudTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): OvhCloudTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): OvhCloudTransport
     {
         $scheme = $dsn->getScheme();
 

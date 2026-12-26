@@ -11,8 +11,15 @@
 
 namespace Symfony\Component\Validator\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Constraints\Audio;
+use Symfony\Component\Validator\Constraints\Bic;
+use Symfony\Component\Validator\Constraints\Image;
+use Symfony\Component\Validator\Constraints\NoSuspiciousCharacters;
+use Symfony\Component\Validator\Constraints\Uuid;
+use Symfony\Component\Validator\Constraints\Video;
 use Symfony\Component\Validator\Exception\InvalidArgumentException;
 use Symfony\Component\Validator\Tests\Fixtures\ClassConstraint;
 use Symfony\Component\Validator\Tests\Fixtures\ConstraintA;
@@ -74,6 +81,28 @@ class ConstraintTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         Constraint::getErrorName(1);
+    }
+
+    /**
+     * @param class-string<Constraint> $class
+     */
+    #[DataProvider('provideErrorCodes')]
+    public function testGetErrorNameReturnsTheConstantName(string $class, string $constant)
+    {
+        $this->assertSame($constant, $class::getErrorName(\constant($class.'::'.$constant)));
+    }
+
+    public static function provideErrorCodes(): iterable
+    {
+        yield [NoSuspiciousCharacters::class, 'HIDDEN_OVERLAY_ERROR'];
+        yield [Bic::class, 'INVALID_IBAN_COUNTRY_CODE_ERROR'];
+        yield [Uuid::class, 'INVALID_TIME_BASED_VERSION_ERROR'];
+        yield [Image::class, 'INVALID_EXTENSION_ERROR'];
+        yield [Image::class, 'FILENAME_INVALID_CHARACTERS'];
+        yield [Video::class, 'INVALID_EXTENSION_ERROR'];
+        yield [Video::class, 'FILENAME_INVALID_CHARACTERS'];
+        yield [Audio::class, 'INVALID_EXTENSION_ERROR'];
+        yield [Audio::class, 'FILENAME_INVALID_CHARACTERS'];
     }
 
     public function testChildConstraintCanSatisfyRequiredOptionsOfParent()

@@ -44,6 +44,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidTypeAliasImport;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithIterable;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNestedDictDummies;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNestedGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNonNullableProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNullableProperties;
@@ -125,6 +126,10 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, [['foo' => 1, 'bar' => 2], ['foo' => 3]], '[{"foo": 1, "bar": 2}, {"foo": 3}]', Type::builtin(TypeIdentifier::ARRAY));
         $this->assertRead($reader, [['foo' => 1, 'bar' => 2], ['foo' => 3]], '[{"foo": 1, "bar": 2}, {"foo": 3}]', Type::builtin(TypeIdentifier::ITERABLE));
         $this->assertRead($reader, (object) ['foo' => 'bar'], '{"foo": "bar"}', Type::object());
+        $this->assertRead($reader, (object) ['foo' => 'bar'], '{"foo": "bar"}', Type::nullable(Type::object()));
+        $this->assertRead($reader, null, 'null', Type::nullable(Type::object()));
+        $this->assertRead($reader, (object) ['foo' => 'bar'], '{"foo": "bar"}', Type::union(Type::object(), Type::string()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame('baz', $read), '"baz"', Type::union(Type::object(), Type::string()));
         $this->assertRead($reader, DummyBackedEnum::ONE, '1', Type::enum(DummyBackedEnum::class, Type::string()));
     }
 
@@ -247,6 +252,27 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, function (mixed $read) {
             $this->assertSame([5 => ['a', 'b'], 9 => [3 => 'c']], $read);
         }, '{"5": ["a", "b"], "9": {"3": "c"}}', Type::array(Type::array(Type::string(), Type::int()), Type::int()));
+    }
+
+    public function testReadEmptyArrayAsDictOrObject()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, ['a' => []], '{"a": []}', Type::dict(Type::dict(Type::int())));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame([], $read->dummies);
+        }, '{"dummies": []}', Type::object(DummyWithNestedDictDummies::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame(1, $read->id);
+        }, '[]', Type::object(ClassicDummy::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame(1, $read['a']->id);
+        }, '{"a": []}', Type::dict(Type::object(ClassicDummy::class)));
+
+        $this->assertRead($reader, [[], null], '[[], null]', Type::list(Type::nullable(Type::dict(Type::int()))));
     }
 
     public function testReadArrayShapeWithQuotedKey()
@@ -1073,12 +1099,12 @@ class JsonStreamReaderTest extends TestCase
     public static function readStreamCollectionItemsAtOnceWithInvalidItemDataProvider(): iterable
     {
         yield ['[1]', Type::list(Type::object(ClassicDummy::class)), \sprintf('Unexpected "int" value for "%s".', ClassicDummy::class)];
-        yield ['[[]]', Type::list(Type::object(ClassicDummy::class)), \sprintf('Unexpected "array" value for "%s".', ClassicDummy::class)];
-        yield ['[{"dummy":[]}]', Type::list(Type::object(DummyWithDummyAndDummies::class)), \sprintf('Unexpected "array" value for "%s".', ClassicDummy::class)];
+        yield ['[[1]]', Type::list(Type::object(ClassicDummy::class)), \sprintf('Unexpected "array" value for "%s".', ClassicDummy::class)];
+        yield ['[{"dummy":[1]}]', Type::list(Type::object(DummyWithDummyAndDummies::class)), \sprintf('Unexpected "array" value for "%s".', ClassicDummy::class)];
         yield ['[{"dummies":{"a":{}}}]', Type::list(Type::object(DummyWithDummyAndDummies::class)), \sprintf('Unexpected "stdClass" value for "list<%s>".', ClassicDummy::class)];
         yield ['[{"0":1}]', Type::list(Type::list(Type::int())), 'Unexpected "stdClass" value for "list<int>".'];
         yield ['[[1]]', Type::list(Type::dict(Type::int())), 'Unexpected "array" value for "array<string, int>".'];
-        yield ['[[]]', Type::list(Type::nullable(Type::object(ClassicDummy::class))), \sprintf('Unexpected "array" value for "%s|null".', ClassicDummy::class)];
+        yield ['[[1]]', Type::list(Type::nullable(Type::object(ClassicDummy::class))), \sprintf('Unexpected "array" value for "%s|null".', ClassicDummy::class)];
         yield ['[{"id":{"a":1}}]', Type::list(Type::object(ClassicDummy::class)), 'Unexpected "stdClass" value for "int".'];
         yield ['[[{"a":1}]]', Type::list(Type::list(Type::int())), 'Unexpected "stdClass" value for "int".'];
         yield ['[[[{"a":1}]]]', Type::list(Type::list(Type::int())), 'Unexpected "array" value for "int".'];

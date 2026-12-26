@@ -53,6 +53,13 @@ class HttpOptionsTest extends TestCase
         $this->assertSame('foobar', (new HttpOptions())->setAuthBearer('foobar')->toArray()['auth_bearer']);
     }
 
+    public function testSetPassphraseMarksPassphraseAsSensitive()
+    {
+        $parameter = (new \ReflectionMethod(HttpOptions::class, 'setPassphrase'))->getParameters()[0];
+
+        $this->assertNotEmpty($parameter->getAttributes(\SensitiveParameter::class));
+    }
+
     public function testSetHeader()
     {
         $options = new HttpOptions();

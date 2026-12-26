@@ -27,7 +27,7 @@ class ChatworkTransportFactory extends AbstractTransportFactory
         return [self::SCHEME];
     }
 
-    public function create(Dsn $dsn): ChatworkTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): ChatworkTransport
     {
         $scheme = $dsn->getScheme();
         if (self::SCHEME !== $scheme) {

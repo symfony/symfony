@@ -152,6 +152,15 @@ final class Splitter
         }
 
         if ((($dict ?? '{' === $opening) ? '{' : '[') !== $opening) {
+            // "json_encode()" writes an empty dict as "[]"
+            if ($dict && '[' === $opening) {
+                $scan->next();
+
+                if (!$scan->valid()) {
+                    return new \EmptyIterator();
+                }
+            }
+
             // scalars are not read entirely, so a malformed one is reported by its first char
             $message = match ($opening[0]) {
                 '{' => 'Unexpected JSON object, expected a JSON array.',

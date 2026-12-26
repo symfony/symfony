@@ -17,6 +17,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\AccessToken\AccessTokenHandlerInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
+use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -44,11 +46,18 @@ final class Cas2Handler implements AccessTokenHandlerInterface
     /**
      * @throws AuthenticationException
      */
-    public function getUserBadgeFrom(string $accessToken): UserBadge
+    public function getUserBadgeFrom(#[\SensitiveParameter] string $accessToken): UserBadge
     {
-        $response = $this->client->request('GET', $this->getValidationUrl($accessToken), ['max_redirects' => 0]);
+        try {
+            $response = $this->client->request('GET', $this->getValidationUrl($accessToken), ['max_redirects' => 0]);
+            $content = $response->getContent();
+        } catch (HttpExceptionInterface $e) {
+            throw new AuthenticationException(\sprintf('The CAS validation request failed with the HTTP status code %d.', $e->getResponse()->getStatusCode()));
+        } catch (TransportExceptionInterface) {
+            throw new AuthenticationException('The CAS validation request failed.');
+        }
 
-        $xml = new \SimpleXMLElement($response->getContent(), 0, false, $this->prefix, true);
+        $xml = new \SimpleXMLElement($content, 0, false, $this->prefix, true);
 
         if (isset($xml->authenticationSuccess)) {
             return new UserBadge((string) $xml->authenticationSuccess->user);
@@ -61,7 +70,7 @@ final class Cas2Handler implements AccessTokenHandlerInterface
         throw new AuthenticationException('Invalid CAS response.');
     }
 
-    private function getValidationUrl(string $accessToken): string
+    private function getValidationUrl(#[\SensitiveParameter] string $accessToken): string
     {
         $request = $this->requestStack->getCurrentRequest();
 

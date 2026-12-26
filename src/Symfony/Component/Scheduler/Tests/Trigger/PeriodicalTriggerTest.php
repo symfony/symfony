@@ -406,6 +406,30 @@ class PeriodicalTriggerTest extends TestCase
             new \DateTimeImmutable('2020-02-20T03:00:00Z'),
             null,
         ];
+
+        $trigger = new PeriodicalTrigger(
+            600,
+            new \DateTimeImmutable('2020-02-20T02:00:00Z'),
+            new \DateTimeImmutable('2020-02-20T02:00:00Z')
+        );
+
+        yield 'from equals until, run more than one interval before from' => [
+            $trigger,
+            new \DateTimeImmutable('2020-02-20T01:40:00Z'),
+            null,
+        ];
+
+        $trigger = new PeriodicalTrigger(
+            600,
+            new \DateTimeImmutable('2020-02-20T03:00:00Z'),
+            new \DateTimeImmutable('2020-02-20T02:00:00Z')
+        );
+
+        yield 'from after until, run before until' => [
+            $trigger,
+            new \DateTimeImmutable('2020-02-20T01:40:00Z'),
+            null,
+        ];
     }
 
     public function testFloatInterval()

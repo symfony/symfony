@@ -22,7 +22,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class MicrosoftTeamsTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): MicrosoftTeamsTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): MicrosoftTeamsTransport
     {
         $scheme = $dsn->getScheme();
 

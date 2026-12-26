@@ -46,7 +46,7 @@ final class OidcUserInfoTokenHandler implements AccessTokenHandlerInterface, Res
         $this->discovery = new OidcDiscovery($this->client, $cache, cacheTtl: null, cacheKey: $oidcConfigurationCacheKey.'.document', checkedEndpoints: ['userinfo_endpoint']);
     }
 
-    public function getUserBadgeFrom(string $accessToken): UserBadge
+    public function getUserBadgeFrom(#[\SensitiveParameter] string $accessToken): UserBadge
     {
         $userInfoEndpoint = '';
 

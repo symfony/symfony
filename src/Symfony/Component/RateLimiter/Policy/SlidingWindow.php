@@ -99,7 +99,7 @@ final class SlidingWindow implements LimiterStateInterface
         $startOfWindow = $this->windowEndAt - $this->intervalInSeconds;
         $percentOfCurrentTimeFrame = min((microtime(true) - $startOfWindow) / $this->intervalInSeconds, 1);
 
-        return (int) floor($this->hitCountForLastWindow * (1 - $percentOfCurrentTimeFrame) + $this->hitCount);
+        return (int) floor($this->hitCountForLastWindow * (1 - $percentOfCurrentTimeFrame)) + $this->hitCount;
     }
 
     /**

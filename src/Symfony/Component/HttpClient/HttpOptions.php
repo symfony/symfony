@@ -316,7 +316,7 @@ class HttpOptions
     /**
      * @return $this
      */
-    public function setPassphrase(string $passphrase): static
+    public function setPassphrase(#[\SensitiveParameter] string $passphrase): static
     {
         $this->options['passphrase'] = $passphrase;
 

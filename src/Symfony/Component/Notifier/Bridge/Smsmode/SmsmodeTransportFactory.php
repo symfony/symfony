@@ -22,7 +22,7 @@ final class SmsmodeTransportFactory extends AbstractTransportFactory
 {
     private const TRANSPORT_SCHEME = 'smsmode';
 
-    public function create(Dsn $dsn): SmsmodeTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SmsmodeTransport
     {
         $scheme = $dsn->getScheme();
 

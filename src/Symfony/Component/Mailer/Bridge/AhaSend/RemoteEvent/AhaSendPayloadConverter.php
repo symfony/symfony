@@ -54,10 +54,9 @@ final class AhaSendPayloadConverter implements PayloadConverterInterface
             throw new ParseException(\sprintf('Unsupported event "%s".', $payload['type']));
         }
 
-        // AhaSend sends timestamps with 9 decimal places for nanosecond precision,
-        // truncate to 6 decimal places for microseconds.
-        $truncatedTimestamp = substr($payload['timestamp'], 0, 26).'Z';
-        $date = \DateTimeImmutable::createFromFormat(\DateTimeImmutable::ATOM, $payload['timestamp']) ?: \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uT', $truncatedTimestamp);
+        // AhaSend sends up to 9 fraction digits (trailing zeros trimmed), PHP parses up to 6
+        $timestamp = preg_replace('/(\.\d{6})\d+/', '$1', $payload['timestamp']);
+        $date = \DateTimeImmutable::createFromFormat(\DateTimeImmutable::ATOM, $timestamp) ?: \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uP', $timestamp);
         if (!$date) {
             throw new ParseException(\sprintf('Invalid date "%s".', $payload['timestamp']));
         }

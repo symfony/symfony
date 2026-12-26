@@ -67,11 +67,7 @@ class MandrillApiTransport extends AbstractApiTransport implements RemoteTemplat
         }
 
         if (200 !== $statusCode) {
-            if ('error' === ($result['status'] ?? false)) {
-                throw new HttpTransportException('Unable to send an email: '.$result['message'].\sprintf(' (code %d).', $result['code']), $response);
-            }
-
-            throw new HttpTransportException(\sprintf('Unable to send an email (code %d).', $result['code']), $response);
+            throw new HttpTransportException('Unable to send an email: '.($result['message'] ?? $response->getContent(false)).\sprintf(' (code %d).', $result['code'] ?? $statusCode), $response);
         }
 
         $firstRecipient = reset($result);

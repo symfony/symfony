@@ -69,7 +69,7 @@ final class CloudflareApiTransport extends AbstractApiTransport
             try {
                 $result = $response->toArray(false);
 
-                $errorMessages = implode('; ', array_column($result['errors'], 'message'));
+                $errorMessages = \is_array($result['errors'] ?? null) ? implode('; ', array_column($result['errors'], 'message')) : $response->getContent(false);
                 $message = \sprintf('Unable to send an email: %1$s (code: %2$d)', $errorMessages, $statusCode);
                 throw new HttpTransportException($message, $response);
             } catch (DecodingExceptionInterface $e) {

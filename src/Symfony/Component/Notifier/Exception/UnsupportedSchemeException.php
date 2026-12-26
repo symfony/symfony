@@ -104,6 +104,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\GoogleChat\GoogleChatTransportFactory::class,
             'package' => 'symfony/google-chat-notifier',
         ],
+        'gotify' => [
+            'class' => Bridge\Gotify\GotifyTransportFactory::class,
+            'package' => 'symfony/gotify-notifier',
+        ],
         'infobip' => [
             'class' => Bridge\Infobip\InfobipTransportFactory::class,
             'package' => 'symfony/infobip-notifier',

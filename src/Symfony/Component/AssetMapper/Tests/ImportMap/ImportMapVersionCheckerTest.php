@@ -435,6 +435,16 @@ class ImportMapVersionCheckerTest extends TestCase
             '>=1.2.0 <1.3.0',
         ];
 
+        yield 'tilde constraint with multi-digit minor version' => [
+            '~1.10',
+            '>=1.10.0 <1.11.0',
+        ];
+
+        yield 'tilde constraint with multi-digit major version' => [
+            '~10.2',
+            '>=10.2.0 <10.3.0',
+        ];
+
         yield 'tilde constraint with major version no change' => [
             '~1',
             '~1',

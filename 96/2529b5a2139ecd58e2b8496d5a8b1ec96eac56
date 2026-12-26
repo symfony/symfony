@@ -1,0 +1,23 @@
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-23T09:43:21Z
+
+It doesn't seem a Symfony bug to me. Here the phpdoc and the type are contradicting each other, so it doesn't make sense in the first place, WDYT?
+
+---------------------------------------------------------------------------
+
+by thunderer at 2026-12-23T09:55:24Z
+
+@mtarld Such property currently ends up with a wrong value and a PHP warning, and reading throws. Sounds important enough for me to fix :smile: From what I see, JsonStreamer uses the information that already comes wrong (not nullable) from TypeInfo. Would you like me to rework this there?
+
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-23T14:38:53Z
+
+Yes, I think it's a better place 🙂
+
+---------------------------------------------------------------------------
+
+by thunderer at 2026-12-23T15:19:55Z
+
+@mtarld Done, it's now in TypeInfo.

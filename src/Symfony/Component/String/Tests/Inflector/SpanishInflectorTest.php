@@ -86,6 +86,17 @@ class SpanishInflectorTest extends TestCase
             ['avión', 'aviones'],
             ['camión', 'camiones'],
 
+            // ending in -n with an accented last vowel
+            ['alemán', 'alemanes'],
+            ['andén', 'andenes'],
+            ['jardín', 'jardines'],
+            ['corazón', 'corazones'],
+            ['atún', 'atunes'],
+
+            // the accent marks a hiatus and must be kept
+            ['mohín', 'mohínes'],
+            ['saín', 'saínes'],
+
             // ending in some letters (RAE 3.2k)
             ['amor', 'amores'],
             ['antifaz', 'antifaces'],

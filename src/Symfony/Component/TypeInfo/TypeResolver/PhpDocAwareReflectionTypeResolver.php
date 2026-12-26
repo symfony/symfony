@@ -70,10 +70,14 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
         $typeContext ??= $this->typeContextFactory->createFromReflection($subject);
 
         if (null !== $tagValue = $this->getTagValue($subject)) {
-            return $this->stringTypeResolver->resolve($tagValue, $typeContext);
+            return $this->addNativeNull($this->stringTypeResolver->resolve($tagValue, $typeContext), $subject);
         }
 
-        return $this->resolveInheritedType($subject, $typeContext) ?? $this->reflectionTypeResolver->resolve($subject);
+        if ($type = $this->resolveInheritedType($subject, $typeContext)) {
+            return $this->addNativeNull($type, $subject);
+        }
+
+        return $this->reflectionTypeResolver->resolve($subject);
     }
 
     private function getTagValue(\ReflectionProperty|\ReflectionParameter|\ReflectionFunctionAbstract $subject): ?string
@@ -295,5 +299,16 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
     private function resolveNativeType(\ReflectionType $type, string $selfClass): string
     {
         return preg_replace_callback('/(?<![\w\\\\])(?:self|parent)(?![\w\\\\])/i', static fn (array $m): string => 'self' === strtolower($m[0]) ? $selfClass : (get_parent_class($selfClass) ?: $m[0]), (string) $type);
+    }
+
+    private function addNativeNull(Type $type, \ReflectionProperty|\ReflectionParameter|\ReflectionFunctionAbstract $subject): Type
+    {
+        $nativeType = $subject instanceof \ReflectionFunctionAbstract ? $subject->getReturnType() : $subject->getType();
+
+        if (!$nativeType?->allowsNull() || 'mixed' === (string) $nativeType || $type->isIdentifiedBy(TypeIdentifier::NEVER, TypeIdentifier::VOID)) {
+            return $type;
+        }
+
+        return Type::nullable($type);
     }
 }

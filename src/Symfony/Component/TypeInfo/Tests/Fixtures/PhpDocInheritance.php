@@ -483,7 +483,7 @@ trait AbstractItemsTrait
     /**
      * @return self
      */
-    abstract public function getNativeSelf(): ?self;
+    abstract public function getNativeSelf(): self|int;
 
     /**
      * @return list<Item>
@@ -559,7 +559,7 @@ class ImplementsAbstractTrait
         return [];
     }
 
-    public function getNativeSelf(): ?self
+    public function getNativeSelf(): self|int
     {
         return $this;
     }

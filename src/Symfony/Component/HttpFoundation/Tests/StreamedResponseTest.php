@@ -129,12 +129,12 @@ class StreamedResponseTest extends TestCase
     public function testReturnThis()
     {
         $response = new StreamedResponse(static function () {});
-        $this->assertInstanceOf(StreamedResponse::class, $response->sendContent());
-        $this->assertInstanceOf(StreamedResponse::class, $response->sendContent());
+        $this->assertSame($response, $response->sendContent());
+        $this->assertSame($response, $response->sendContent());
 
         $response = new StreamedResponse(static function () {});
-        $this->assertInstanceOf(StreamedResponse::class, $response->sendHeaders());
-        $this->assertInstanceOf(StreamedResponse::class, $response->sendHeaders());
+        $this->assertSame($response, $response->sendHeaders());
+        $this->assertSame($response, $response->sendHeaders());
     }
 
     public function testSetNotModified()

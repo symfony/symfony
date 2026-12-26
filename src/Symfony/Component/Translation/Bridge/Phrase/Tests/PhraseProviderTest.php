@@ -380,6 +380,7 @@ class PhraseProviderTest extends TestCase
     #[DataProvider('cacheKeyProvider')]
     public function testCacheKeyOptionsSort(array $options, string $expectedKey)
     {
+        $this->readConfig = $options;
         $this->cache = $this->createMock(CacheItemPoolInterface::class);
         $this->getCache()->expects(self::once())->method('getItem')->with($expectedKey);
         $this->getLoader()->method('load')->willReturn(new MessageCatalogue('en'));

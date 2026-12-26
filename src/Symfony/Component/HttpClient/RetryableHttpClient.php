@@ -214,7 +214,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
         $body = $options['body'] ?? '';
         $read = false;
 
-        if ($body instanceof \Generator) {
+        if ($body instanceof \Generator || $body instanceof \NoRewindIterator) {
             $options['body'] = static function () use ($body, &$read) {
                 $read = true;
 

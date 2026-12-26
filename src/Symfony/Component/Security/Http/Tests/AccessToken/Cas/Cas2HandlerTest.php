@@ -76,6 +76,42 @@ final class Cas2HandlerTest extends TestCase
         $cas2Handler->getUserBadgeFrom('should-not-work');
     }
 
+    public function testTransportErrorsDoNotLeakTheTicket()
+    {
+        $ticket = 'ST-1856339-secret';
+        $httpClient = new MockHttpClient([new MockResponse('', ['error' => \sprintf('Connection could not be established for "https://www.example.com/cas?ticket=%s&service=..."', $ticket)])]);
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request(['ticket' => $ticket]));
+
+        $cas2Handler = new Cas2Handler($requestStack, 'https://www.example.com/cas', 'cas', $httpClient);
+
+        try {
+            $cas2Handler->getUserBadgeFrom($ticket);
+            $this->fail('An AuthenticationException was expected.');
+        } catch (AuthenticationException $e) {
+            $this->assertSame('The CAS validation request failed.', $e->getMessage());
+            $this->assertStringNotContainsString($ticket, $e->getMessage());
+            $this->assertNull($e->getPrevious());
+        }
+    }
+
+    public function testHttpErrorsDoNotLeakTheTicket()
+    {
+        $ticket = 'ST-1856339-secret';
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request(['ticket' => $ticket]));
+
+        $cas2Handler = new Cas2Handler($requestStack, 'https://www.example.com/cas', 'cas', new MockHttpClient(new MockResponse('', ['http_code' => 500])));
+
+        try {
+            $cas2Handler->getUserBadgeFrom($ticket);
+            $this->fail('An AuthenticationException was expected.');
+        } catch (AuthenticationException $e) {
+            $this->assertSame('The CAS validation request failed with the HTTP status code 500.', $e->getMessage());
+            $this->assertNull($e->getPrevious());
+        }
+    }
+
     public function testWithInvalidCasResponse()
     {
         $this->expectException(AuthenticationException::class);

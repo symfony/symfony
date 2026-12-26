@@ -1084,14 +1084,16 @@ class ProcessTest extends TestCase
     public function testIdleTimeoutNotExceededWhenOutputIsSent()
     {
         $process = $this->getProcessForCode('while (true) {echo \'foo \'; usleep(1000);}');
-        $process->setTimeout(1);
         $process->start();
 
         while (!str_contains($process->getOutput(), 'foo')) {
             usleep(1000);
         }
 
-        $process->setIdleTimeout(0.5);
+        // the general timeout ends just after the idle one, so that only a stall that starts in between can exceed the latter
+        $timeout = $process->getLastOutputTime() - $process->getStartTime() + 1.1;
+        $process->setTimeout($timeout);
+        $process->setIdleTimeout(1);
 
         try {
             $process->wait();
@@ -1099,7 +1101,7 @@ class ProcessTest extends TestCase
         } catch (ProcessTimedOutException $e) {
             $this->assertTrue($e->isGeneralTimeout(), 'A general timeout is expected.');
             $this->assertFalse($e->isIdleTimeout(), 'No idle timeout is expected.');
-            $this->assertEquals(1, $e->getExceededTimeout());
+            $this->assertEquals($timeout, $e->getExceededTimeout());
         }
     }
 

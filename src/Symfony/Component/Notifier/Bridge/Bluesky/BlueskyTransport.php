@@ -25,8 +25,10 @@ use Symfony\Component\String\AbstractString;
 use Symfony\Component\String\ByteString;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * @author Tobias Nyholm <tobias.nyholm@gmail.com>
@@ -67,8 +69,25 @@ final class BlueskyTransport extends AbstractTransport
 
         if (!$this->authSession) {
             $this->authenticate();
+
+            return $this->createPost($message);
         }
 
+        try {
+            return $this->createPost($message);
+        } catch (TransportException $e) {
+            if (!$this->isSessionExpired($e->getResponse())) {
+                throw $e;
+            }
+        }
+
+        $this->authenticate();
+
+        return $this->createPost($message);
+    }
+
+    private function createPost(ChatMessage $message): SentMessage
+    {
         $post = [
             '$type' => 'app.bsky.feed.post',
             'text' => $message->getSubject(),
@@ -166,6 +185,15 @@ final class BlueskyTransport extends AbstractTransport
             $this->authSession = $response->toArray(false) ?? [];
         } catch (DecodingExceptionInterface $e) {
             throw new TransportException('Unexpected response from bluesky server.', $response, 0, $e);
+        }
+    }
+
+    private function isSessionExpired(ResponseInterface $response): bool
+    {
+        try {
+            return 'ExpiredToken' === ($response->toArray(false)['error'] ?? null);
+        } catch (HttpClientExceptionInterface) {
+            return false;
         }
     }
 

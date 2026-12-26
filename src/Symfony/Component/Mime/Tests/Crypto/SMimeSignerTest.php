@@ -38,6 +38,17 @@ class SMimeSignerTest extends SMimeTestCase
         $this->assertMessageSignatureIsValid($signedMessage, $message);
     }
 
+    public function testSignedMessageCanBeSentMoreThanOnce()
+    {
+        $message = new Message((new Headers())->addMailboxListHeader('From', ['fabien@symfony.com']), new TextPart('content'));
+        $signedMessage = (new SMimeSigner($this->samplesDir.'sign.crt', $this->samplesDir.'sign.key'))->sign($message);
+
+        $first = clone $signedMessage;
+        $second = clone $signedMessage;
+
+        $this->assertSame(implode('', iterator_to_array($first->getBody()->toIterable(), false)), $second->getBody()->toString());
+    }
+
     public function testSignedMessageDoesNotSplitCrlfAcrossChunks()
     {
         // The signed output is read back in 16372-byte chunks.

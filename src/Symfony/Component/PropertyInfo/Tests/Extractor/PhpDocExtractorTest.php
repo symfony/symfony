@@ -658,6 +658,8 @@ class PhpDocExtractorTest extends TestCase
         yield ['intMaskOf', class_exists(IntMaskOf::class) ? Type::int() : null];
         yield ['conditional', null];
         yield ['offsetAccess', null];
+        yield ['nullableArrayShape', null];
+        yield ['nullableNonEmptyList', null];
     }
 
     #[DataProvider('promotedPropertyProvider')]

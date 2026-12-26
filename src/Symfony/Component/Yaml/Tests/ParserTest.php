@@ -4473,6 +4473,42 @@ class ParserTest extends TestCase
         $this->assertSameData(new TaggedValue('custom', 'x'), $this->parser->parse('!custom &a x', Yaml::PARSE_CUSTOM_TAGS));
     }
 
+    #[DataProvider('provideIndentedDocuments')]
+    public function testIndentedDocument(array $expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideIndentedDocuments(): iterable
+    {
+        yield 'mapping' => [['a' => 1, 'b' => ['c' => 2]], "  a: 1\n  b:\n    c: 2\n"];
+        yield 'sequence' => [[1, 2], "  - 1\n  - 2\n"];
+        yield 'mapping after an empty line' => [['a' => 1, 'b' => 2], "\n  a: 1\n  b: 2\n"];
+        yield 'sequence after an empty line' => [[1, 2], "\n  - 1\n  - 2\n"];
+        yield 'mapping after the document start marker' => [['a' => 1, 'b' => 2], "---\n  a: 1\n  b: 2\n...\n"];
+        yield 'sequence after the document start marker' => [[1, 2], "---\n  - 1\n  - 2\n"];
+        yield 'less indented comments' => [['a' => 1, 'b' => 2], "# comment\n  a: 1\n# comment\n\n  b: 2\n # comment\n"];
+        yield 'mapping after an anchor' => [['a' => 1, 'b' => 2], "&a\n  a: 1\n  b: 2\n"];
+        yield 'block scalar' => [['a' => "foo\n  bar\n", 'b' => 1], "  a: |\n    foo\n      bar\n  b: 1\n"];
+    }
+
+    #[DataProvider('provideInvalidIndentedDocuments')]
+    public function testInvalidIndentedDocument(string $message, string $yaml)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function provideInvalidIndentedDocuments(): iterable
+    {
+        yield 'unindented key' => ['Unable to parse at line 3 (near "b: 2").', "\n  a: 1\nb: 2\n"];
+        yield 'less indented key' => ['Indentation problem at line 2 (near " b: 2").', "  a: 1\n b: 2\n"];
+        yield 'less indented item' => ['Indentation problem at line 3 (near " - 2").', "---\n  - 1\n - 2\n"];
+        yield 'error in a nested block' => ['The reserved indicator "@" cannot start a plain scalar; you need to quote the scalar at line 4 (near "c: @d").', "\n  a:\n    b: 1\n    c: @d\n"];
+    }
+
     #[DataProvider('provideAnchorsOnTheFirstLineOfANestedBlock')]
     public function testAnchorOnTheFirstLineOfANestedBlock(mixed $expected, string $value)
     {

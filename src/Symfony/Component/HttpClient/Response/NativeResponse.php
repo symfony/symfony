@@ -161,8 +161,23 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                     throw new TransportException(\sprintf('Connection could not be established for "%s".', implode('', $this->info['url'])));
                 }
 
+                self::addResponseHeaders(stream_get_meta_data($h)['wrapper_data'], $this->info, $this->headers, $this->info['debug']);
+
+                // fopen() skips one informational response at most
+                while (100 <= $this->info['http_code'] && 200 > $this->info['http_code'] && 101 !== $this->info['http_code']) {
+                    $responseHeaders = [];
+                    while (false !== ($line = fgets($h)) && '' !== $line = rtrim($line, "\r\n")) {
+                        $responseHeaders[] = $line;
+                    }
+
+                    if (!$responseHeaders) {
+                        break;
+                    }
+
+                    self::addResponseHeaders($responseHeaders, $this->info, $this->headers, $this->info['debug']);
+                }
+
                 $meta = stream_get_meta_data($h);
-                self::addResponseHeaders($meta['wrapper_data'], $this->info, $this->headers, $this->info['debug']);
 
                 // fopen() doesn't fail when the connection closes or times out before the end of the headers
                 if ($meta['eof']) {

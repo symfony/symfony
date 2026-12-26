@@ -52,7 +52,12 @@ class PdoStoreTest extends AbstractStoreTestCase
 
     public function getStore(): PersistingStoreInterface
     {
-        return new PdoStore('sqlite:'.self::$dbFile);
+        $pdo = new \PDO('sqlite:'.self::$dbFile);
+        // On a busy disk, the flushes and the journal file can take longer than the TTL of the locks
+        $pdo->exec('PRAGMA synchronous = OFF');
+        $pdo->exec('PRAGMA journal_mode = MEMORY');
+
+        return new PdoStore($pdo);
     }
 
     protected function createMysqlStore(array $params): array

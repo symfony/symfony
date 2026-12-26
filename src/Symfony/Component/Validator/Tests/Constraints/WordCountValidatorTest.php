@@ -45,6 +45,7 @@ class WordCountValidatorTest extends ConstraintValidatorTestCase
             ->setParameter('{{ min }}', 4)
             ->setPlural(4)
             ->setInvalidValue('my ascii string')
+            ->setCode(WordCount::TOO_SHORT_ERROR)
             ->assertRaised();
     }
 
@@ -57,6 +58,7 @@ class WordCountValidatorTest extends ConstraintValidatorTestCase
             ->setParameter('{{ min }}', 1)
             ->setPlural(1)
             ->setInvalidValue('...')
+            ->setCode(WordCount::TOO_SHORT_ERROR)
             ->assertRaised();
     }
 
@@ -70,6 +72,7 @@ class WordCountValidatorTest extends ConstraintValidatorTestCase
             ->setParameter('{{ max }}', 3)
             ->setPlural(3)
             ->setInvalidValue('my beautiful ascii string')
+            ->setCode(WordCount::TOO_LONG_ERROR)
             ->assertRaised();
     }
 

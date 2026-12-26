@@ -20,6 +20,7 @@ use Symfony\Component\Mime\Part\File;
 use Symfony\Component\Notifier\Bridge\Bluesky\BlueskyOptions;
 use Symfony\Component\Notifier\Bridge\Bluesky\BlueskyTransport;
 use Symfony\Component\Notifier\Exception\LogicException;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SmsMessage;
@@ -430,6 +431,85 @@ final class BlueskyTransportTest extends TransportTestCase
 
         $this->assertSame($recordUri, $message->getMessageId());
         $this->assertSame($recordCid, $message->getInfo('cid'));
+    }
+
+    #[DataProvider('provideExpiredSessionOptions')]
+    public function testExpiredSessionIsRenewed(?BlueskyOptions $options, array $expectedRequests)
+    {
+        $requests = [];
+        $validToken = 'token1';
+        $sessions = 0;
+        $transport = self::createTransport(new MockHttpClient(static function (string $method, string $url, array $requestOptions) use (&$requests, &$validToken, &$sessions) {
+            $requests[] = $endpoint = substr(strrchr($url, '.'), 1);
+
+            if ('createSession' === $endpoint) {
+                return new JsonMockResponse(['accessJwt' => $validToken = 'token'.++$sessions, 'did' => 'did:plc:foo']);
+            }
+
+            if ('Authorization: Bearer '.$validToken !== $requestOptions['normalized_headers']['authorization'][0]) {
+                return new JsonMockResponse(['error' => 'ExpiredToken', 'message' => 'Token has expired'], ['http_code' => 400]);
+            }
+
+            return new JsonMockResponse('uploadBlob' === $endpoint ? ['blob' => ['$type' => 'blob']] : ['cid' => 'cid', 'uri' => 'at://post']);
+        }));
+
+        $transport->send(new ChatMessage('First post'));
+        $validToken = null;
+        $requests = [];
+
+        $this->assertSame('at://post', $transport->send(new ChatMessage('Second post', $options))->getMessageId());
+        $this->assertSame($expectedRequests, $requests);
+    }
+
+    public static function provideExpiredSessionOptions(): iterable
+    {
+        yield 'text' => [null, ['createRecord', 'createSession', 'createRecord']];
+        yield 'media' => [(new BlueskyOptions())->attachMedia(new File(__DIR__.'/fixtures.gif'), 'A fixture'), ['uploadBlob', 'createSession', 'uploadBlob', 'createRecord']];
+        yield 'card' => [(new BlueskyOptions())->attachCard('https://example.com', new File(__DIR__.'/fixtures.gif')), ['uploadBlob', 'createSession', 'uploadBlob', 'createRecord']];
+    }
+
+    public function testExpiredSessionIsRenewedOnlyOnce()
+    {
+        $requests = 0;
+        $transport = self::createTransport(new MockHttpClient(static function (string $method, string $url) use (&$requests) {
+            ++$requests;
+
+            return match (true) {
+                str_ends_with($url, 'createSession') => new JsonMockResponse(['accessJwt' => 'foo']),
+                2 === $requests => new JsonMockResponse(['cid' => 'cid', 'uri' => 'at://post']),
+                default => new JsonMockResponse(['error' => 'ExpiredToken', 'message' => 'Token has expired'], ['http_code' => 400]),
+            };
+        }));
+        $transport->send(new ChatMessage('First post'));
+
+        try {
+            $transport->send(new ChatMessage('Second post'));
+            $this->fail('A TransportException should have been thrown.');
+        } catch (TransportException $e) {
+            $this->assertStringContainsString('ExpiredToken', $e->getMessage());
+        }
+
+        $this->assertSame(5, $requests);
+    }
+
+    public function testSessionIsNotRenewedOnOtherErrors()
+    {
+        $client = new MockHttpClient([
+            new JsonMockResponse(['accessJwt' => 'foo']),
+            new JsonMockResponse(['cid' => 'cid', 'uri' => 'at://post']),
+            new JsonMockResponse(['error' => 'InvalidRequest', 'message' => 'Invalid record'], ['http_code' => 400]),
+        ]);
+        $transport = self::createTransport($client);
+        $transport->send(new ChatMessage('First post'));
+
+        try {
+            $transport->send(new ChatMessage('Second post'));
+            $this->fail('A TransportException should have been thrown.');
+        } catch (TransportException $e) {
+            $this->assertStringContainsString('InvalidRequest', $e->getMessage());
+        }
+
+        $this->assertSame(3, $client->getRequestsCount());
     }
 
     public function testCreatedAtIsSentInUtc()

@@ -57,6 +57,7 @@ final class WordCountValidator extends ConstraintValidator
                 ->setParameter('{{ min }}', $constraint->min)
                 ->setPlural($constraint->min)
                 ->setInvalidValue($value)
+                ->setCode(WordCount::TOO_SHORT_ERROR)
                 ->addViolation();
         } elseif (null !== $constraint->max && $wordsCount > $constraint->max) {
             $this->context->buildViolation($constraint->maxMessage)
@@ -64,6 +65,7 @@ final class WordCountValidator extends ConstraintValidator
                 ->setParameter('{{ max }}', $constraint->max)
                 ->setPlural($constraint->max)
                 ->setInvalidValue($value)
+                ->setCode(WordCount::TOO_LONG_ERROR)
                 ->addViolation();
         }
     }

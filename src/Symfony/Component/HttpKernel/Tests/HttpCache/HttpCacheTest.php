@@ -24,6 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\HttpCache\Esi;
 use Symfony\Component\HttpKernel\HttpCache\HttpCache;
+use Symfony\Component\HttpKernel\HttpCache\Ssi;
 use Symfony\Component\HttpKernel\HttpCache\Store;
 use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -1468,6 +1469,29 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertTraceNotContains('miss');
     }
 
+    public function testValidationAddsTheVaryHeaderOfThe304ToTheCachedResponse()
+    {
+        $this->setNextResponses([
+            ['status' => 200, 'body' => 'Good morning', 'headers' => ['Cache-Control' => 'public', 'ETag' => '"en"', 'Vary' => 'X-Theme']],
+            ['status' => 304, 'body' => '', 'headers' => ['Cache-Control' => 'public, s-maxage=600', 'ETag' => '"en"', 'Vary' => ['Accept-Encoding', 'accept-language, x-theme']]],
+            ['status' => 200, 'body' => 'Guten Tag', 'headers' => ['Cache-Control' => 'public, s-maxage=600', 'ETag' => '"de"', 'Vary' => 'Accept-Language']],
+        ]);
+
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'en']);
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'en']);
+        $this->assertTraceContains('valid');
+        $this->assertSame('Good morning', $this->response->getContent());
+        $this->assertSame(['X-Theme', 'Accept-Encoding', 'accept-language'], $this->response->getVary());
+
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'de']);
+        $this->assertTraceContains('miss');
+        $this->assertSame('Guten Tag', $this->response->getContent());
+
+        $this->request('GET', '/', ['HTTP_ACCEPT_LANGUAGE' => 'en']);
+        $this->assertTraceContains('fresh');
+        $this->assertSame('Good morning', $this->response->getContent());
+    }
+
     public function testValidationDoesNotRefreshTheCachedEntryWithTheEtagsOfTheClient()
     {
         $version = 1;
@@ -2729,6 +2753,42 @@ class HttpCacheTest extends HttpCacheTestCase
 
         // Surrogate request
         $cache->handle($request, HttpKernelInterface::SUB_REQUEST);
+    }
+
+    public function testDoesNotServeTheTagsOfAnotherSurrogateToClientsWithoutItsCapability()
+    {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=60'], '', static function ($request, $response) {
+            $ssi = new Ssi();
+            $response->setContent($ssi->hasSurrogateCapability($request) ? $ssi->renderIncludeTag('/foo') : 'Inlined');
+            $ssi->addSurrogateControl($response);
+        });
+
+        $this->request('GET', '/', [], [], true, ['Surrogate-Capability' => 'client="SSI/1.0"']);
+        $this->assertSame('<!--#include virtual="/foo" -->', $this->response->getContent());
+        $this->assertSame(['Surrogate-Capability'], $this->response->getVary());
+        $this->assertTraceContains('store');
+
+        $this->request('GET', '/', [], [], true, ['Surrogate-Capability' => 'client="SSI/1.0"']);
+        $this->assertHttpKernelIsNotCalled();
+        $this->assertSame('<!--#include virtual="/foo" -->', $this->response->getContent());
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertHttpKernelIsCalled();
+        $this->assertSame('Inlined', $this->response->getContent());
+        $this->assertFalse($this->response->hasVary());
+    }
+
+    public function testDoesNotVaryOnTheCapabilityOfItsOwnSurrogate()
+    {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=60'], '', static function ($request, $response) {
+            $response->setContent('Hello <!--esi foo -->');
+            $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
+        });
+
+        $this->request('GET', '/', [], [], true);
+
+        $this->assertFalse($this->response->hasVary());
+        $this->assertFalse($this->response->headers->has('Surrogate-Control'));
     }
 
     public function testStaleIfErrorMustNotResetLifetime()

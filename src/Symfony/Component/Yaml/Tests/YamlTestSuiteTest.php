@@ -59,7 +59,6 @@ class YamlTestSuiteTest extends TestCase
         '7W2P',
         '7Z25',
         '8G76',
-        '93JH',
         '98YD',
         '9BXH',
         '9C9N',

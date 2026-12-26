@@ -215,7 +215,8 @@ final class Splitter
             }
         }
 
-        if (-1 !== $level || !isset($value, $position) || '}' !== $value) {
+        // "json_encode()" writes an empty dict as "[]"
+        if (-1 !== $level || !isset($value, $position) || ('}' !== $value && 1 !== $i)) {
             throw new UnexpectedValueException('JSON is not valid.');
         }
 

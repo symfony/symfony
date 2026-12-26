@@ -291,6 +291,23 @@ class HttpClientBundleTest extends TestCase
         yield 'disabled' => [['enabled' => false, 'redact' => ['pin']], false];
     }
 
+    public function testRetryBudgetIsIndependentOfRequestThrottling()
+    {
+        $container = $this->loadExtension([
+            'default_options' => [
+                'rate_limiter' => 'requests',
+                'retry_failed' => ['rate_limiter' => 'retries'],
+            ],
+            'scoped_clients' => ['scoped_client' => ['base_uri' => 'https://example.com/']],
+        ]);
+
+        foreach (['http_client', 'scoped_client'] as $name) {
+            $budget = $container->getDefinition($name.'.retryable')->getArgument(4);
+            $this->assertSame('limiter.retries', (string) $container->getDefinition((string) $budget)->getFactory()[0]);
+            $this->assertSame('limiter.requests', (string) $container->getDefinition($name.'.throttling.limiter')->getFactory()[0]);
+        }
+    }
+
     private function loadExtension(array $config, array $frameworkConfigs = []): ContainerBuilder
     {
         $container = new ContainerBuilder();

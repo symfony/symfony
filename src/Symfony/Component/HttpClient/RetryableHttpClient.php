@@ -19,6 +19,7 @@ use Symfony\Component\HttpClient\Response\AsyncContext;
 use Symfony\Component\HttpClient\Response\AsyncResponse;
 use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
 use Symfony\Component\HttpClient\Retry\RetryStrategyInterface;
+use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Contracts\HttpClient\ChunkInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -39,13 +40,15 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
     private array $baseUris = [];
 
     /**
-     * @param int $maxRetries The maximum number of times to retry
+     * @param int                   $maxRetries  The maximum number of retries per request
+     * @param LimiterInterface|null $retryBudget A shared limiter consumed once per retry, including retries against another base URI
      */
     public function __construct(
         HttpClientInterface $client,
         ?RetryStrategyInterface $strategy = null,
         private int $maxRetries = 3,
         private ?LoggerInterface $logger = null,
+        private ?LimiterInterface $retryBudget = null,
     ) {
         $this->client = $client;
         $this->strategy = $strategy ?? new GenericRetryStrategy();
@@ -158,7 +161,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
                 }
             }
 
-            if (!$rewindBody()) {
+            if (!$rewindBody() || false === $this->retryBudget?->consume()->isAccepted()) {
                 yield from $this->passthru($context, $firstChunk, $content, $chunk);
 
                 return;

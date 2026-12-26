@@ -29,6 +29,10 @@ use Symfony\Component\HttpClient\Retry\RetryStrategyInterface;
 use Symfony\Component\HttpClient\RetryableHttpClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ResettableClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ShutdownAwareClient;
+use Symfony\Component\RateLimiter\LimiterInterface;
+use Symfony\Component\RateLimiter\RateLimit;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -52,6 +56,65 @@ class RetryableHttpClientTest extends TestCase
         $response = $client->request('GET', 'http://example.com/foo-bar');
 
         self::assertSame(200, $response->getStatusCode());
+    }
+
+    public function testRetryBudgetIsSharedAcrossRequests()
+    {
+        $budget = (new RateLimiterFactory([
+            'id' => 'retries',
+            'policy' => 'fixed_window',
+            'limit' => 1,
+            'interval' => '1 hour',
+        ], new InMemoryStorage()))->create();
+
+        $transport = new MockHttpClient([
+            new MockResponse('first', ['http_code' => 503]),
+            new MockResponse('second', ['http_code' => 503]),
+            new MockResponse('third', ['http_code' => 503]),
+        ]);
+        $client = new RetryableHttpClient($transport, new GenericRetryStrategy([503], 0), 3, null, $budget);
+
+        $client = $client->withOptions(['base_uri' => ['https://a.example.com/', 'https://b.example.com/']]);
+
+        $response = $client->request('GET', 'first');
+        self::assertSame('second', $response->getContent(false));
+        self::assertSame('https://b.example.com/first', $response->getInfo('url'));
+        self::assertSame(1, $response->getInfo('retry_count'));
+
+        $response = $client->withOptions([])->request('GET', 'second');
+        self::assertSame('https://a.example.com/second', $response->getInfo('url'));
+        self::assertSame(503, $response->getStatusCode());
+        self::assertSame('third', $response->getContent(false));
+    }
+
+    public function testExhaustedRetryBudgetPreservesBufferedResponse()
+    {
+        $strategy = new class extends GenericRetryStrategy {
+            public function shouldRetry(AsyncContext $context, ?string $responseContent, ?TransportExceptionInterface $exception): ?bool
+            {
+                return null === $responseContent ? null : 'retry me' === $responseContent;
+            }
+        };
+        $budget = $this->createMock(LimiterInterface::class);
+        $budget->expects($this->once())->method('consume')->willReturn(new RateLimit(0, new \DateTimeImmutable(), false, 1));
+        $transport = new MockHttpClient(new MockResponse(['retry ', 'me'], ['http_code' => 503]));
+        $client = new RetryableHttpClient($transport, $strategy, 3, null, $budget);
+
+        $response = $client->request('GET', 'https://example.com/');
+        self::assertSame('retry me', $response->getContent(false));
+        self::assertSame(1, $transport->getRequestsCount());
+    }
+
+    public function testExhaustedRetryBudgetPreservesDnsError()
+    {
+        $budget = $this->createMock(LimiterInterface::class);
+        $budget->expects($this->once())->method('consume')->willReturn(new RateLimit(0, new \DateTimeImmutable(), false, 1));
+        $transport = new MockHttpClient(new MockResponse('', ['error' => 'Could not resolve host', 'primary_ip' => '']));
+        $client = new RetryableHttpClient($transport, new GenericRetryStrategy([], 0), 3, null, $budget);
+
+        $this->expectException(TransportExceptionInterface::class);
+        $this->expectExceptionMessage('Could not resolve host');
+        $client->request('GET', 'https://example.com/')->getContent();
     }
 
     public function testRetryRespectStrategy()
@@ -295,12 +358,14 @@ class RetryableHttpClientTest extends TestCase
         ];
 
         foreach ($bodies as $type => $body) {
+            $budget = $this->createMock(LimiterInterface::class);
+            $budget->expects($this->never())->method('consume');
             $sentBodies = [];
             $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
                 $sentBodies[] = self::readBody($options['body']);
 
                 return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
-            }), new GenericRetryStrategy([503], 0), 1);
+            }), new GenericRetryStrategy([503], 0), 1, null, $budget);
 
             $this->assertSame(503, $client->request('PUT', 'http://example.com/', ['body' => $body])->getStatusCode(), $type);
             $this->assertSame(['payload'], $sentBodies, $type);

@@ -26,6 +26,11 @@ final class ProfilerExtension extends BaseProfilerExtension
      */
     private \SplObjectStorage $events;
 
+    /**
+     * @var Profile[]
+     */
+    private array $activeProfiles = [];
+
     public function __construct(
         Profile $profile,
         private ?Stopwatch $stopwatch = null,
@@ -41,16 +46,28 @@ final class ProfilerExtension extends BaseProfilerExtension
             $this->events[$profile] = $this->stopwatch->start($profile->getName(), 'template');
         }
 
+        $this->activeProfiles[] = $profile;
         parent::enter($profile);
     }
 
     public function leave(Profile $profile): void
     {
+        array_pop($this->activeProfiles);
         parent::leave($profile);
 
         if ($this->stopwatch && $profile->isTemplate()) {
             $this->events[$profile]->stop();
             unset($this->events[$profile]);
         }
+    }
+
+    public function reset(): void
+    {
+        // Twig doesn't leave the profiles of the templates that throw
+        while ($profile = array_pop($this->activeProfiles)) {
+            parent::leave($profile);
+        }
+
+        $this->events = new \SplObjectStorage();
     }
 }

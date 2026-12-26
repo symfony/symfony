@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add support for selector lists, combinators and nested `:not()` in `:not()`
+
 8.1
 ---
 

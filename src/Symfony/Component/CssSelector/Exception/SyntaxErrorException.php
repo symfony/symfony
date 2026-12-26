@@ -40,7 +40,7 @@ class SyntaxErrorException extends ParseException
 
     public static function nestedNot(): self
     {
-        return new self('Got nested :not().');
+        return new self('Got too deeply nested :not().');
     }
 
     public static function nestedHas(): self

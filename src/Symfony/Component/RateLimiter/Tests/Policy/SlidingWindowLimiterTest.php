@@ -55,6 +55,18 @@ class SlidingWindowLimiterTest extends TestCase
         $this->assertSame(0, $rateLimit->getRemainingTokens());
     }
 
+    public function testConsumeDoesNotReturnNegativeRemainingTokensOnFloatBoundary()
+    {
+        $limiter = new SlidingWindowLimiter('test', 10, new \DateInterval('PT10S'), $this->storage);
+        $limiter->consume(10);
+
+        sleep(19);
+
+        $rateLimit = $limiter->consume(10);
+        $this->assertTrue($rateLimit->isAccepted());
+        $this->assertSame(0, $rateLimit->getRemainingTokens());
+    }
+
     public function testWaitIntervalOnConsumeOverLimit()
     {
         $limiter = $this->createLimiter();

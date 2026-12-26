@@ -17,11 +17,15 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\Deadline;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
+use Symfony\Component\HttpClient\Exception\TimeoutException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\HttpClientTrait;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NativeHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Tests\Fixtures\QueryValueEnum;
 use Symfony\Component\Process\PhpExecutableFinder;
@@ -34,6 +38,37 @@ class HttpClientTraitTest extends TestCase
     use TestServerPortTrait;
 
     private const RFC3986_BASE = 'http://a/b/c/d;p?q';
+
+    public function testDeadlineCapsEachRequestDuration()
+    {
+        $clock = new MockClock();
+        $client = (new MockHttpClient())->withOptions(['deadline' => Deadline::after(15, $clock), 'max_duration' => 10]);
+
+        self::assertSame(10.0, $client->request('GET', '/first')->getInfo('max_duration'));
+        $clock->sleep(12);
+        self::assertSame(3.0, $client->request('GET', '/second')->getInfo('max_duration'));
+        self::assertSame(3.0, $client->request('GET', '/third', ['max_duration' => 0])->getInfo('max_duration'));
+    }
+
+    public function testExpiredDeadlinePreventsDispatch()
+    {
+        $client = new MockHttpClient();
+
+        try {
+            $client->request('GET', '/', ['deadline' => Deadline::after(0)]);
+            self::fail('An expired deadline must prevent dispatch.');
+        } catch (TimeoutException) {
+            self::assertSame(0, $client->getRequestsCount());
+        }
+    }
+
+    public function testSubMillisecondDeadlineDoesNotDisableTimeout()
+    {
+        $client = new NativeHttpClient(['deadline' => Deadline::after(0.000999, new MockClock())]);
+
+        $this->expectException(TimeoutException::class);
+        $client->request('GET', 'https://example.com');
+    }
 
     #[DataProvider('providePrepareRequestUrl')]
     public function testPrepareRequestUrl(string $expected, string $url, array $query = [])

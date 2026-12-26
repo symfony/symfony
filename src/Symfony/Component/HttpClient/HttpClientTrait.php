@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\HttpClient;
 
+use Symfony\Component\Clock\Deadline;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
+use Symfony\Component\HttpClient\Exception\TimeoutException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\ArrayBodyCaster;
 use Symfony\Component\HttpClient\Internal\Dechunker;
@@ -209,6 +211,19 @@ trait HttpClientTrait
         }
 
         $options['max_duration'] = isset($options['max_duration']) ? (float) $options['max_duration'] : 0;
+        if (null !== $method && isset($options['deadline'])) {
+            if (!$options['deadline'] instanceof Deadline) {
+                throw new InvalidArgumentException(\sprintf('Option "deadline" must be an instance of "%s", "%s" given.', Deadline::class, get_debug_type($options['deadline'])));
+            }
+
+            $remaining = $options['deadline']->remaining();
+            $options['max_duration'] = 0 < $options['max_duration'] ? min($remaining, $options['max_duration']) : $remaining;
+
+            // A timeout rounded down to zero milliseconds disables the timeout in cURL.
+            if ($options['max_duration'] < 0.001) {
+                throw new TimeoutException('Less than one millisecond remains for the request.');
+            }
+        }
         $options['max_connect_duration'] = isset($options['max_connect_duration']) ? (float) $options['max_connect_duration'] : 0;
         $options['headers'] = array_merge(...array_values($options['normalized_headers']));
 
@@ -305,7 +320,7 @@ trait HttpClientTrait
 
         // Look for unsupported options
         foreach ($options as $name => $v) {
-            if (\array_key_exists($name, $defaultOptions) || 'normalized_headers' === $name) {
+            if (\array_key_exists($name, $defaultOptions) || 'normalized_headers' === $name || 'deadline' === $name) {
                 continue;
             }
 

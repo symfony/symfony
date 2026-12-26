@@ -25,7 +25,8 @@ final class Deadline
     }
 
     /**
-     * The clock must advance monotonically. Durations are rounded down to whole microseconds.
+     * Uses Clock::get() by default. Pass a MonotonicClock to ignore system clock adjustments.
+     * Durations are rounded down to whole microseconds.
      */
     public static function after(float $seconds, ?ClockInterface $clock = null): self
     {
@@ -33,7 +34,7 @@ final class Deadline
             throw new \InvalidArgumentException('The duration must be a finite, non-negative number of seconds within the supported range.');
         }
 
-        $now = ($clock ??= new MonotonicClock())->now();
+        $now = ($clock ??= Clock::get())->now();
         $seconds = round($seconds, 6, \RoundingMode::NegativeInfinity);
         $us = $now->getMicrosecond() + (int) round(fmod($seconds, 1) * 1e6);
         $timestamp = $now->getTimestamp();

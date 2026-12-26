@@ -16,9 +16,21 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\Deadline;
 use Symfony\Component\Clock\Exception\DeadlineExceededException;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 class DeadlineTest extends TestCase
 {
+    use ClockSensitiveTrait;
+
+    public function testUsesTheGlobalClockByDefault()
+    {
+        $clock = self::mockTime();
+        $deadline = Deadline::after(15);
+        $clock->sleep(10);
+
+        self::assertSame(5.0, $deadline->remaining());
+    }
+
     public function testSequentialOperationsShareTheSameBudget()
     {
         $clock = new MockClock();

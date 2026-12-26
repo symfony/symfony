@@ -55,6 +55,8 @@ class Connection
         'cluster' => false, // force use of cluster
     ];
 
+    private const PENDING_PAGE_SIZE = 100;
+
     private const CLAIM_DELAYED_MESSAGE_SCRIPT = <<<'LUA'
         local message = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'WITHSCORES', 'LIMIT', 0, 1)
         if message[1] then
@@ -424,35 +426,13 @@ class Connection
 
     private function claimOldPendingMessages(): void
     {
+        if (null === $id = $this->findAbandonedMessage()) {
+            $this->nextClaim = microtime(true) + $this->claimInterval;
+
+            return;
+        }
+
         $redis = $this->getRedis();
-
-        try {
-            $pendingMessages = $redis->xpending($this->stream, $this->group, '-', '+', 1) ?: [];
-        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
-            $this->redis = null;
-
-            throw new TransportException($e->getMessage(), 0, $e);
-        }
-
-        if (!$pendingMessages) {
-            $this->nextClaim = microtime(true) + $this->claimInterval;
-
-            return;
-        }
-
-        $pendingMessage = $pendingMessages[0];
-
-        if ($pendingMessage[1] === $this->consumer) {
-            $this->nextClaim = microtime(true) + $this->claimInterval;
-
-            return;
-        }
-
-        if ($pendingMessage[2] < $this->redeliverTimeout) {
-            $this->nextClaim = microtime(true) + $this->claimInterval;
-
-            return;
-        }
 
         try {
             $redis->xclaim(
@@ -460,11 +440,45 @@ class Connection
                 $this->group,
                 $this->consumer,
                 $this->redeliverTimeout,
-                [$pendingMessage[0]],
+                [$id],
                 ['JUSTID']
             );
 
             $this->lastPendingMessageId = '0';
+        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
+            $this->redis = null;
+
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+    }
+
+    private function findAbandonedMessage(): ?string
+    {
+        $start = '-';
+
+        do {
+            $pendingMessages = $this->getPendingMessages($start);
+
+            foreach ($pendingMessages as [$id, $consumer, $idle]) {
+                // Messages that are still being handled must not hide the abandoned ones that come after them
+                if ($consumer !== $this->consumer && $idle >= $this->redeliverTimeout) {
+                    return $id;
+                }
+            }
+
+            // Exclusive ranges need Redis 6.2: the next page starts with the last message of this one
+            $start = $id ?? $start;
+        } while (self::PENDING_PAGE_SIZE === \count($pendingMessages));
+
+        return null;
+    }
+
+    private function getPendingMessages(string $start): array
+    {
+        $redis = $this->getRedis();
+
+        try {
+            return \is_array($messages = $redis->xpending($this->stream, $this->group, $start, '+', self::PENDING_PAGE_SIZE)) ? $messages : [];
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
 

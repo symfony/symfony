@@ -33,23 +33,9 @@ final class QpContentEncoder implements ContentEncoderInterface
 
     public function encodeString(string $string, ?string $charset = 'utf-8', int $firstLineOffset = 0, int $maxLineLength = 0): string
     {
-        return $this->standardize(quoted_printable_encode($string));
-    }
+        // quoted_printable_encode() only starts a new line and encodes the space before it at CRLF
+        $string = preg_replace('~\r\n?|\n~', "\r\n", $string);
 
-    /**
-     * Make sure CRLF is correct and HT/SPACE are in valid places.
-     */
-    private function standardize(string $string): string
-    {
-        // transform CR or LF to CRLF
-        $string = preg_replace('~=0D(?!=0A)|(?<!=0D)=0A~', '=0D=0A', $string);
-        // transform =0D=0A to CRLF
-        $string = str_replace(["\t=0D=0A", ' =0D=0A', '=0D=0A'], ["=09\r\n", "=20\r\n", "\r\n"], $string);
-
-        return match ($string[-1] ?? '') {
-            "\x09" => substr_replace($string, '=09', -1),
-            "\x20" => substr_replace($string, '=20', -1),
-            default => $string,
-        };
+        return substr(quoted_printable_encode($string."\r\n"), 0, -2);
     }
 }

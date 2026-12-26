@@ -136,6 +136,14 @@ final class XmlEncoderContextBuilder implements ContextBuilderInterface
     }
 
     /**
+     * Keeps integer attributes outside the PHP integer range as strings.
+     */
+    public function withBigintAsString(?bool $bigintAsString): static
+    {
+        return $this->with(XmlEncoder::BIGINT_AS_STRING, $bigintAsString);
+    }
+
+    /**
      * Configures the version number of the document.
      *
      * @see https://php.net/class.domdocument#domdocument.props.xmlversion

@@ -18,9 +18,12 @@ use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClientInterface;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\NoClientAuthentication;
 
 class OidcLoginFactoryTest extends TestCase
@@ -210,6 +213,69 @@ class OidcLoginFactoryTest extends TestCase
         $factory->createAuthenticator($container, 'main', $finalizedConfig, 'userprovider');
 
         $this->assertFalse($container->hasDefinition('security.authenticator.oidc_login.end_session_listener.main'));
+    }
+
+    #[DataProvider('provideEndSessionOptions')]
+    public function testTokenRevocationListenerRegistration(bool $endSession)
+    {
+        $container = new ContainerBuilder();
+
+        $config = [
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+            'enable_end_session' => $endSession,
+            'enable_token_revocation' => true,
+        ];
+
+        $factory = new OidcLoginFactory();
+        $factory->createAuthenticator($container, 'main', $this->processConfig($config, $factory), 'userprovider');
+
+        $listener = $container->getDefinition('security.authenticator.oidc_login.token_revocation_listener.main');
+        $this->assertInstanceOf(ChildDefinition::class, $listener);
+        $this->assertSame('security.authenticator.oidc_login.token_revocation_listener', $listener->getParent());
+        $this->assertEquals(new Reference('security.authenticator.oidc_login.client.main'), $listener->getArgument(0));
+        $this->assertSame('main', $listener->getArgument(1));
+        $this->assertSame([
+            ['event' => LogoutEvent::class, 'method' => 'onLogout', 'dispatcher' => 'security.event_dispatcher.main'],
+            ['event' => KernelEvents::TERMINATE, 'method' => 'onKernelTerminate'],
+        ], $listener->getTag('kernel.event_listener'));
+        $this->assertSame([['method' => 'reset']], $listener->getTag('kernel.reset'));
+        $this->assertSame($endSession, $container->hasDefinition('security.authenticator.oidc_login.end_session_listener.main'));
+    }
+
+    public static function provideEndSessionOptions(): iterable
+    {
+        yield 'without end session' => [false];
+        yield 'with end session' => [true];
+    }
+
+    #[DataProvider('provideOptionsWithoutTokenRevocation')]
+    public function testTokenRevocationListenerNotRegisteredUnlessEnabled(array $options)
+    {
+        $container = new ContainerBuilder();
+
+        $config = $options + [
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+        ];
+
+        $factory = new OidcLoginFactory();
+        $finalizedConfig = $this->processConfig($config, $factory);
+        $factory->createAuthenticator($container, 'main', $finalizedConfig, 'userprovider');
+
+        $this->assertFalse($finalizedConfig['enable_token_revocation']);
+        $this->assertSame([], array_keys(array_filter($container->getDefinitions(), static fn (Definition $definition): bool => $definition instanceof ChildDefinition && 'security.authenticator.oidc_login.token_revocation_listener' === $definition->getParent())));
+        $this->assertSame($options['enable_end_session'] ?? false, $container->hasDefinition('security.authenticator.oidc_login.end_session_listener.main'));
+    }
+
+    public static function provideOptionsWithoutTokenRevocation(): iterable
+    {
+        yield 'absent' => [[]];
+        yield 'false' => [['enable_token_revocation' => false]];
+        yield 'absent, with end session' => [['enable_end_session' => true]];
+        yield 'false, with end session' => [['enable_token_revocation' => false, 'enable_end_session' => true]];
     }
 
     public function testGetKey()

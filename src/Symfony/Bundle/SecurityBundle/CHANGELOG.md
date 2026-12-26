@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Add the `enable_token_revocation` option to `oidc_login`, revoking the refresh token, or else the access token, at the provider on logout (RFC 7009)
 
 8.2
 ---

@@ -20,8 +20,10 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClientInterface;
 use Symfony\Component\Security\Http\Event\CheckRefreshedUserEvent;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -340,6 +342,11 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
                 ->defaultValue('/')
                 ->info('Path or route to redirect to after OIDC logout.')
             ->end()
+            ->booleanNode('enable_token_revocation')
+                ->resolvesAtCompileTime()
+                ->defaultFalse()
+                ->info('Revoke the refresh token, or else the access token, at the OIDC revocation_endpoint once the logout response is sent (RFC 7009).')
+            ->end()
             ->arrayNode('backchannel_logout')
                 ->canBeEnabled()
                 ->info('Accept the logout tokens the OIDC provider posts when one of its sessions ends.')
@@ -650,6 +657,17 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
                 ->replaceArgument(2, $config['post_logout_redirect_path'])
                 ->replaceArgument(4, $firewallName)
                 ->addTag('kernel.event_subscriber', ['dispatcher' => 'security.event_dispatcher.'.$firewallName])
+            ;
+        }
+
+        if ($config['enable_token_revocation']) {
+            $container
+                ->setDefinition('security.authenticator.oidc_login.token_revocation_listener.'.$firewallName, new ChildDefinition('security.authenticator.oidc_login.token_revocation_listener'))
+                ->replaceArgument(0, new Reference($oidcClientId))
+                ->replaceArgument(1, $firewallName)
+                ->addTag('kernel.event_listener', ['event' => LogoutEvent::class, 'method' => 'onLogout', 'dispatcher' => 'security.event_dispatcher.'.$firewallName])
+                ->addTag('kernel.event_listener', ['event' => KernelEvents::TERMINATE, 'method' => 'onKernelTerminate'])
+                ->addTag('kernel.reset', ['method' => 'reset'])
             ;
         }
 

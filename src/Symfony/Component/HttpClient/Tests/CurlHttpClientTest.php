@@ -674,6 +674,16 @@ class CurlHttpClientTest extends HttpClientTestCase
         $this->assertSame('', $response->getContent(false));
     }
 
+    public function testHeadersThatEndWithLineFeedsOnly()
+    {
+        $response = $this->respondAndClose('GET', "HTTP/1.1 103 Early Hints\nLink: </style.css>\n\nHTTP/1.1 302 Found\nLocation: /foo\nX-Foo: bar\nContent-Length: 3\n\nfoo", ['max_redirects' => 0]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(['location' => ['/foo'], 'x-foo' => ['bar'], 'content-length' => ['3']], $response->getHeaders(false));
+        $this->assertStringEndsWith('/foo', $response->getInfo('redirect_url'));
+        $this->assertSame('foo', $response->getContent(false));
+    }
+
     public function testNtlmChallengeThatCompletesWhileAnotherResponseIsAwaitedIsNotATransportError()
     {
         self::skipIfNtlmIsNotSupported();

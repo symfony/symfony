@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add a `deadline` option to cap `max_duration` at the time remaining on a shared `Deadline`
  * Deprecate sending credentials from the default options to an origin other than the one of the default `base_uri` option
  * Deprecate setting the `Authorization` and `Cookie` headers in the `http_client.default_options` configuration
 

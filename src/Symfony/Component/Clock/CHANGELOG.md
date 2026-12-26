@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `Deadline` to share a time limit across operations and cap child timeouts
+
 8.2
 ---
 

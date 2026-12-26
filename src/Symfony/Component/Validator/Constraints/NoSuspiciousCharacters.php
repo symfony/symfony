@@ -34,7 +34,7 @@ class NoSuspiciousCharacters extends Constraint
         self::RESTRICTION_LEVEL_ERROR => 'RESTRICTION_LEVEL_ERROR',
         self::INVISIBLE_ERROR => 'INVISIBLE_ERROR',
         self::MIXED_NUMBERS_ERROR => 'MIXED_NUMBERS_ERROR',
-        self::HIDDEN_OVERLAY_ERROR => 'INVALID_CASE_ERROR',
+        self::HIDDEN_OVERLAY_ERROR => 'HIDDEN_OVERLAY_ERROR',
     ];
 
     /**

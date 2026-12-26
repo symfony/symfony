@@ -21,7 +21,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
  */
 final class PostmarkTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         $transport = null;
         $scheme = $dsn->getScheme();

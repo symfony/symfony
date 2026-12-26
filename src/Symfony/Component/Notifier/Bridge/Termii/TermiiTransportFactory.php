@@ -22,7 +22,7 @@ final class TermiiTransportFactory extends AbstractTransportFactory
 {
     private const TRANSPORT_SCHEME = 'termii';
 
-    public function create(Dsn $dsn): TermiiTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): TermiiTransport
     {
         $scheme = $dsn->getScheme();
 

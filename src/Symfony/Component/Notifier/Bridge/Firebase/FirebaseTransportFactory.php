@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class FirebaseTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): FirebaseTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): FirebaseTransport
     {
         $scheme = $dsn->getScheme();
 

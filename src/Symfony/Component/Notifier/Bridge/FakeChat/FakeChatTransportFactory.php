@@ -35,7 +35,7 @@ final class FakeChatTransportFactory extends AbstractTransportFactory
         parent::__construct($dispatcher, $client);
     }
 
-    public function create(Dsn $dsn): FakeChatEmailTransport|FakeChatLoggerTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): FakeChatEmailTransport|FakeChatLoggerTransport
     {
         $scheme = $dsn->getScheme();
 

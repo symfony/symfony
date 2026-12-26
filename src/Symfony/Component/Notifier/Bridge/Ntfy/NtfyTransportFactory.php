@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\TransportInterface;
  */
 final class NtfyTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if ('ntfy' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'ntfy', $this->getSupportedSchemes());

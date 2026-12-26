@@ -41,7 +41,7 @@ class TranslationProviderCollectionFactory
         return new TranslationProviderCollection($providers);
     }
 
-    public function fromDsnObject(Dsn $dsn, array $locales, array $domains = []): ProviderInterface
+    public function fromDsnObject(#[\SensitiveParameter] Dsn $dsn, array $locales, array $domains = []): ProviderInterface
     {
         foreach ($this->factories as $factory) {
             if ($factory->supports($dsn)) {

@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class RocketChatTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): RocketChatTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): RocketChatTransport
     {
         $scheme = $dsn->getScheme();
 

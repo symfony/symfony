@@ -17,7 +17,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
 
 final class EsendexTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): EsendexTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): EsendexTransport
     {
         $scheme = $dsn->getScheme();
 

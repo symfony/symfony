@@ -19,7 +19,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 
 final class InfobipTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         $schema = $dsn->getScheme();
         $apiKey = $this->getUser($dsn);

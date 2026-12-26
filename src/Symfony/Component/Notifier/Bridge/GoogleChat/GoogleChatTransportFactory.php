@@ -23,7 +23,7 @@ final class GoogleChatTransportFactory extends AbstractTransportFactory
     /**
      * @param Dsn $dsn Format: googlechat://<key>:<token>@default/<space>?thread_key=<thread>
      */
-    public function create(Dsn $dsn): GoogleChatTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): GoogleChatTransport
     {
         $scheme = $dsn->getScheme();
 

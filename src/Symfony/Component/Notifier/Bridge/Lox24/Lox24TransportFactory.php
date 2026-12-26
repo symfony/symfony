@@ -29,7 +29,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class Lox24TransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): Lox24Transport
+    public function create(#[\SensitiveParameter] Dsn $dsn): Lox24Transport
     {
         $scheme = $dsn->getScheme();
 

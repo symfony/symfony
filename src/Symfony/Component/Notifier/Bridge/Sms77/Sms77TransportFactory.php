@@ -22,7 +22,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class Sms77TransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): Sms77Transport
+    public function create(#[\SensitiveParameter] Dsn $dsn): Sms77Transport
     {
         trigger_deprecation('symfony/sms77-notifier', '7.3', 'The "symfony/sms77-notifier" package is deprecated, use "symfony/sevenio-notifier" instead.');
 

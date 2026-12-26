@@ -45,7 +45,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface
      * member is compared to true: nothing else states that the token can be used, the string
      * "false" an authorization server may answer with least of all.
      */
-    public function getUserBadgeFrom(string $accessToken): UserBadge
+    public function getUserBadgeFrom(#[\SensitiveParameter] string $accessToken): UserBadge
     {
         try {
             // Call the Authorization server to retrieve the resource owner details

@@ -44,7 +44,7 @@ final class Cas2Handler implements AccessTokenHandlerInterface
     /**
      * @throws AuthenticationException
      */
-    public function getUserBadgeFrom(string $accessToken): UserBadge
+    public function getUserBadgeFrom(#[\SensitiveParameter] string $accessToken): UserBadge
     {
         $response = $this->client->request('GET', $this->getValidationUrl($accessToken), ['max_redirects' => 0]);
 
@@ -61,7 +61,7 @@ final class Cas2Handler implements AccessTokenHandlerInterface
         throw new AuthenticationException('Invalid CAS response.');
     }
 
-    private function getValidationUrl(string $accessToken): string
+    private function getValidationUrl(#[\SensitiveParameter] string $accessToken): string
     {
         $request = $this->requestStack->getCurrentRequest();
 

@@ -35,7 +35,9 @@ Image / video (public HTTPS URL required):
 use Symfony\Component\Notifier\Bridge\Threads\ThreadsOptions;
 use Symfony\Component\Notifier\Message\ChatMessage;
 
-$options = (new ThreadsOptions())->imageUrl('https://example.com/photo.jpg');
+$options = (new ThreadsOptions())
+    ->imageUrl('https://example.com/photo.jpg')
+    ->altText('A red bicycle against a white wall');
 
 $chatter->send((new ChatMessage('Caption'))->options($options));
 ```

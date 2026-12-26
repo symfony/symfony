@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by haraldpdl at 2026-12-24T13:09:44Z
+
+Thanks, I dropped the window and kept the FIFO check.
+
+I compared both options on AWS with `messenger:consume --limit=1 --fetch-size=3`. "Released" means the two unhandled messages were visible again right after the worker stopped:
+
+| | FIFO check only | window only, restarted by each keepalive |
+|---|---|---|
+| FIFO, `visibility_timeout=30` | released | released |
+| FIFO, `--keepalive=5`, 7 s handler | released | released |
+| FIFO, no `visibility_timeout` option | released | not released |
+| FIFO, stopped after more than half of the timeout | released | not released |
+| standard, `visibility_timeout=30` (also with `--keepalive=5`) | not released | released |
+
+The FIFO check needs no state and works in all four FIFO cases. Its cost is that standard queues keep waiting for the visibility timeout, as today. If you prefer to cover them too, I can add the window for standard queues only, so that each queue type has one guard.

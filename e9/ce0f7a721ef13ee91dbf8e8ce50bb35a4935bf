@@ -1,0 +1,19 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T11:30:37Z
+
+Rejecting nonexistent dates on 7.4 is fine with me. The input is invalid and today we silently turn it into another date.
+
+I'd leave the time warnings out of this PR. `23:59:60` is a valid leap second in RFC 3339, and `24:00` is valid ISO 8601. Both are accepted today. Can you limit the check to "The parsed date was invalid"?
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-26T07:48:02Z
+
+Done, only "The parsed date was invalid" is checked now, and a test covers that `23:59:60` and `24:00` are still accepted. I also closed two gaps: a nonexistent date that matches the default format is now rejected at once, because the constructor could read it as another date (`30-02-20` with `d-m-y` became 2030-02-20), and the constructor fallback uses `date_parse()`, because `DatePoint` parses a second date and the warning was lost. Rebased on 7.4.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-26T17:15:53Z
+
+Thanks, and good catch with `DatePoint`. I pushed one small change: ordinal dates like `2020-060` are still accepted. PHP gives the same warning for them, but reads them correctly.

@@ -440,7 +440,7 @@ final class PhpGenerator
             return '\\is_'.$type->getBackingType()->getTypeIdentifier()->value."($accessor)";
         }
 
-        if ($type instanceof ObjectType) {
+        if ($type instanceof ObjectType || $type->isIdentifiedBy(TypeIdentifier::OBJECT)) {
             return "\\is_array($accessor)";
         }
 

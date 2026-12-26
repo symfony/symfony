@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class SmsenseTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): SmsenseTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SmsenseTransport
     {
         if ('smsense' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'smsense', $this->getSupportedSchemes());

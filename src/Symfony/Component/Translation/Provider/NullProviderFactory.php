@@ -18,7 +18,7 @@ use Symfony\Component\Translation\Exception\UnsupportedSchemeException;
  */
 final class NullProviderFactory extends AbstractProviderFactory
 {
-    public function create(Dsn $dsn): ProviderInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): ProviderInterface
     {
         if ('null' === $dsn->getScheme()) {
             return new NullProvider();

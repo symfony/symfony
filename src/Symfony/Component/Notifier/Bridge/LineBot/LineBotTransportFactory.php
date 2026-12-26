@@ -28,7 +28,7 @@ final class LineBotTransportFactory extends AbstractTransportFactory
         return [self::SCHEME];
     }
 
-    public function create(Dsn $dsn): LineBotTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): LineBotTransport
     {
         if (self::SCHEME !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, self::SCHEME, $this->getSupportedSchemes());

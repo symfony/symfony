@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class TelegramTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TelegramTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): TelegramTransport
     {
         $scheme = $dsn->getScheme();
 
@@ -42,7 +42,7 @@ final class TelegramTransportFactory extends AbstractTransportFactory
         return ['telegram'];
     }
 
-    private function getToken(Dsn $dsn): string
+    private function getToken(#[\SensitiveParameter] Dsn $dsn): string
     {
         if (null === $dsn->getUser() && null === $dsn->getPassword()) {
             throw new IncompleteDsnException('Missing token.', 'telegram://'.$dsn->getHost());

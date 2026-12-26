@@ -36,7 +36,7 @@ final class CrowdinProviderFactory extends AbstractProviderFactory
     ) {
     }
 
-    public function create(Dsn $dsn): CrowdinProvider
+    public function create(#[\SensitiveParameter] Dsn $dsn): CrowdinProvider
     {
         if ('crowdin' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'crowdin', $this->getSupportedSchemes());

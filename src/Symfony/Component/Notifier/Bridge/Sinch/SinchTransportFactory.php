@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class SinchTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): SinchTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SinchTransport
     {
         $scheme = $dsn->getScheme();
 

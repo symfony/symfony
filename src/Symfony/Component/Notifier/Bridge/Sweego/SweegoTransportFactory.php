@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class SweegoTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): SweegoTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SweegoTransport
     {
         $scheme = $dsn->getScheme();
 

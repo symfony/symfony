@@ -22,7 +22,7 @@ final class SimpleTextinTransportFactory extends AbstractTransportFactory
 {
     private const TRANSPORT_SCHEME = 'simpletextin';
 
-    public function create(Dsn $dsn): SimpleTextinTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SimpleTextinTransport
     {
         $scheme = $dsn->getScheme();
 

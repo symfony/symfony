@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class TwitterTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TwitterTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): TwitterTransport
     {
         $scheme = $dsn->getScheme();
 

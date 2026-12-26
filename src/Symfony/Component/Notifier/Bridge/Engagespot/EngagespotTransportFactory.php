@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class EngagespotTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): EngagespotTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): EngagespotTransport
     {
         $scheme = $dsn->getScheme();
 

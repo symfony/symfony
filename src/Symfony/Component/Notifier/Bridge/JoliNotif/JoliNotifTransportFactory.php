@@ -23,7 +23,7 @@ final class JoliNotifTransportFactory extends AbstractTransportFactory
 {
     private const SCHEME_NAME = 'jolinotif';
 
-    public function create(Dsn $dsn): JoliNotifTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): JoliNotifTransport
     {
         if (self::SCHEME_NAME !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, self::SCHEME_NAME, $this->getSupportedSchemes());

@@ -1293,9 +1293,9 @@ class CrawlerTest extends TestCase
     public function testInvalidLinks()
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('The selected node should be instance of DOMElement');
+        $this->expectExceptionMessage('The current node list should contain only DOMElement instances');
         $crawler = $this->createTestCrawler('http://example.com/bar/');
-        $crawler->filterXPath('//li/text()')->link();
+        $crawler->filterXPath('//li/text()')->links();
     }
 
     public function testImage()
@@ -1369,7 +1369,7 @@ class CrawlerTest extends TestCase
         $images = $crawler->images();
         $this->assertContainsOnlyInstancesOf('Symfony\\Component\\DomCrawler\\Image', $images, '->images() returns an array of Image instances');
 
-        $this->assertEquals([], $this->createTestCrawler()->filterXPath('//ol')->links(), '->links() returns an empty array if the node selection is empty');
+        $this->assertEquals([], $this->createTestCrawler()->filterXPath('//ol')->images(), '->images() returns an empty array if the node selection is empty');
     }
 
     public function testForm()

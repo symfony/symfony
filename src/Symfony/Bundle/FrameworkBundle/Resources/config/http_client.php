@@ -33,6 +33,7 @@ return static function (ContainerConfigurator $container) {
         ->set('cache.http_client', TagAwareAdapter::class)
             ->args([service('cache.http_client.pool')])
             ->tag('cache.taggable', ['pool' => 'cache.http_client.pool'])
+            ->tag('kernel.reset', ['method' => 'reset'])
 
         ->set('http_client.transport', HttpClientInterface::class)
             ->factory([HttpClient::class, 'create'])

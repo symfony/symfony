@@ -809,7 +809,6 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
 
         (new DoctrineDbalStore($conn))->createTable();
 
-        $this->assertCount(1, $queries);
         $this->assertStringContainsString($column, $queries[0]);
     }
 
@@ -820,6 +819,35 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         yield 'SQL Server' => [SQLServerPlatform::class, 'key_expiration BIGINT NOT NULL'];
         yield 'Oracle' => [OraclePlatform::class, 'key_expiration NUMBER(20) NOT NULL'];
         yield 'SQLite' => [SQLitePlatform::class, 'key_expiration BIGINT UNSIGNED NOT NULL'];
+    }
+
+    /**
+     * @param class-string<AbstractPlatform> $platform
+     */
+    #[DataProvider('provideExpirationIndexes')]
+    public function testCreateTableIndexesTheExpirationColumn(string $platform, string $index)
+    {
+        $queries = [];
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn(new $platform());
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        new DoctrineDbalStore($conn)->createTable();
+
+        $this->assertMatchesRegularExpression($index, implode("\n", $queries));
+    }
+
+    public static function provideExpirationIndexes(): iterable
+    {
+        yield 'MySQL' => [MySQLPlatform::class, '/INDEX \w+ \(key_expiration\)/'];
+        yield 'PostgreSQL' => [PostgreSQLPlatform::class, '/CREATE INDEX \w+ ON lock_keys \(key_expiration\)/'];
+        yield 'SQL Server' => [SQLServerPlatform::class, '/CREATE INDEX \w+ ON lock_keys \(key_expiration\)/'];
+        yield 'Oracle' => [OraclePlatform::class, '/CREATE INDEX \w+ ON lock_keys \(key_expiration\)/'];
+        yield 'SQLite' => [SQLitePlatform::class, '/CREATE INDEX \w+ ON lock_keys \(key_expiration\)/'];
     }
 
     public function testPutOffExpirationKeepsTheFractionalPartOfTheTtl()

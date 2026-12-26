@@ -236,6 +236,15 @@ Lock
 
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their column can store timestamps until 2106 at least.
 
+ * `DoctrineDbalStore` and `PdoStore` now create an index on the expiration column.
+   Existing tables are not changed.
+   If you use `DoctrineDbalStore` and the table is managed by Doctrine Migrations or `doctrine:schema:update`, they generate the index for you.
+   Otherwise, create it yourself (adapt `lock_keys` and `key_expiration` if you configured other names):
+
+   ```sql
+   CREATE INDEX idx_lock_keys_key_expiration ON lock_keys (key_expiration);
+   ```
+
 Messenger
 ---------
 

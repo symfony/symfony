@@ -119,6 +119,21 @@ class RoleHierarchyTest extends TestCase
         $this->assertSame(['ROLE_A/B_READ', 'ROLE_USER'], $role->getReachableRoleNames(['ROLE_A/B_READ']));
     }
 
+    public function testGetParentRoleNamesWithPlaceholders()
+    {
+        $role = new RoleHierarchy([
+            'ROLE_*' => ['ROLE_USER'],
+            'ROLE_BLOG_*' => ['ROLE_READER'],
+            'ROLE_BLOG_EDITOR' => ['ROLE_WRITER'],
+            'ROLE_ADMIN' => ['ROLE_BLOG_EDITOR', 'ROLE_BLOG_MODERATOR'],
+            'GUEST' => ['ROLE_READER'],
+        ]);
+
+        $this->assertEqualsCanonicalizing(['ROLE_USER', 'ROLE_READER', 'ROLE_BLOG_EDITOR', 'ROLE_WRITER', 'ROLE_ADMIN', 'ROLE_BLOG_MODERATOR', 'GUEST'], $role->getParentRoleNames(['ROLE_USER']));
+        $this->assertEqualsCanonicalizing(['ROLE_READER', 'ROLE_BLOG_EDITOR', 'ROLE_BLOG_MODERATOR', 'ROLE_ADMIN', 'GUEST'], $role->getParentRoleNames(['ROLE_READER']));
+        $this->assertEqualsCanonicalizing(['ROLE_WRITER', 'ROLE_BLOG_EDITOR', 'ROLE_ADMIN'], $role->getParentRoleNames(['ROLE_WRITER']));
+    }
+
     public function testGetParentRoleNamesDoesNotReturnPlaceholders()
     {
         $role = new RoleHierarchy([

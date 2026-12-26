@@ -3,6 +3,15 @@ Fake Chat Notifier
 
 Provides Fake Chat (as email or log during development) integration for Symfony Notifier.
 
+This bridge is deprecated since Symfony 8.3.
+
+| Legacy scheme | Replacement scheme | Package |
+|---------------|--------------------|---------|
+| `fakechat+email://` | `mailer://` | `symfony/mailer-notifier` |
+| `fakechat+logger://` | `logger://` | `symfony/logger-notifier` |
+
+Keep the existing DSN host and query options when changing the scheme.
+
 #### DSN example for email
 
 ```

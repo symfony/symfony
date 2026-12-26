@@ -25,6 +25,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * @author James Hemery <james@yieldstudio.fr>
  * @author Oskar Stark <oskarstark@googlemail.com>
+ *
+ * @deprecated since Symfony 8.3, use MailerTransport instead
  */
 final class FakeSmsEmailTransport extends AbstractTransport
 {

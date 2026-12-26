@@ -24,6 +24,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * @author James Hemery <james@yieldstudio.fr>
  * @author Oskar Stark <oskarstark@googlemail.com>
  * @author Antoine Makdessi <amakdessi@me.com>
+ *
+ * @deprecated since Symfony 8.3, use the Mailer or Logger bridge instead
  */
 final class FakeSmsTransportFactory extends AbstractTransportFactory
 {
@@ -41,6 +43,8 @@ final class FakeSmsTransportFactory extends AbstractTransportFactory
         $scheme = $dsn->getScheme();
 
         if ('fakesms+email' === $scheme) {
+            trigger_deprecation('symfony/fake-sms-notifier', '8.3', 'The "fakesms+email" scheme is deprecated, use the "mailer" scheme from "symfony/mailer-notifier" instead.');
+
             if (null === $this->mailer) {
                 $this->throwMissingDependencyException($scheme, MailerInterface::class, 'symfony/mailer');
             }
@@ -53,6 +57,8 @@ final class FakeSmsTransportFactory extends AbstractTransportFactory
         }
 
         if ('fakesms+logger' === $scheme) {
+            trigger_deprecation('symfony/fake-sms-notifier', '8.3', 'The "fakesms+logger" scheme is deprecated, use the "logger" scheme from "symfony/logger-notifier" instead.');
+
             if (null === $this->logger) {
                 $this->throwMissingDependencyException($scheme, LoggerInterface::class, 'psr/log');
             }

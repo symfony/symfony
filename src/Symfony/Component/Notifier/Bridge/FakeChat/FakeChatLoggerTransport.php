@@ -22,6 +22,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * @author Antoine Makdessi <amakdessi@me.com>
+ *
+ * @deprecated since Symfony 8.3, use LoggerTransport instead
  */
 final class FakeChatLoggerTransport extends AbstractTransport
 {

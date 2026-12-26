@@ -245,6 +245,12 @@ Messenger
  * The Redis transport now requires permission to execute `EVAL` when keeping messages alive or releasing them.
    If you restrict Redis commands using ACLs, allow `EVAL` (`+eval`) for the transport user.
 
+Notifier
+--------
+
+ * Deprecate `symfony/fake-chat-notifier` and `symfony/fake-sms-notifier`, use `symfony/mailer-notifier` or `symfony/logger-notifier` instead.
+   Replace `fakechat+email://` or `fakesms+email://` with `mailer://`, and `fakechat+logger://` or `fakesms+logger://` with `logger://`. Keep the DSN host and query options.
+
 Process
 -------
 

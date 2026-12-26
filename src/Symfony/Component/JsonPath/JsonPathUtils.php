@@ -52,7 +52,7 @@ final class JsonPathUtils
         foreach (\array_slice($tokens, 0, self::MAX_REDUCED_TOKENS) as $token) {
             $boundaries = [];
 
-            if (TokenType::Name === $token->type) {
+            if (TokenType::Name === $token->type && '*' !== $token->value) {
                 foreach (Splitter::splitDict($json, $currentOffset, $currentLength) ?? [] as $key => $bound) {
                     if ($key === $token->value) {
                         // JsonStreamer < 8.2 also splits a list as a dict, with values that start at the beginning of the stream

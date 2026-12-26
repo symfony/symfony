@@ -170,11 +170,14 @@ class XmlUtils
             $empty = false;
         }
 
+        $text = '';
         $nodeValue = false;
         foreach ($element->childNodes as $node) {
             if ($node instanceof \DOMText) {
-                if ('' !== trim($node->nodeValue)) {
-                    $nodeValue = trim($node->nodeValue);
+                // libxml doesn't merge consecutive CDATA sections anymore since version 2.14
+                $text = $node instanceof \DOMCdataSection && $node->previousSibling instanceof \DOMCdataSection ? $text.$node->nodeValue : $node->nodeValue;
+                if ('' !== trim($text)) {
+                    $nodeValue = trim($text);
                     $empty = false;
                 }
             } elseif ($checkPrefix && $prefix != $node->prefix) {

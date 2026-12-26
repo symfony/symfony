@@ -83,6 +83,10 @@ class PoFileLoader extends FileLoader
     {
         $stream = fopen($resource, 'r');
 
+        if ("\xEF\xBB\xBF" !== fread($stream, 3)) {
+            rewind($stream);
+        }
+
         $defaults = [
             'ids' => [],
             'translated' => null,
@@ -162,11 +166,12 @@ class PoFileLoader extends FileLoader
     {
         if (isset($item['ids']['singular'][0])) {
             $id = stripcslashes($item['ids']['singular']);
+            $translated = array_map('stripcslashes', (array) $item['translated']);
             if (isset($item['ids']['plural'])) {
-                $id .= '|'.stripcslashes($item['ids']['plural']);
+                $id = str_replace('|', '||', $id).'|'.str_replace('|', '||', stripcslashes($item['ids']['plural']));
+                $translated = str_replace('|', '||', $translated);
             }
 
-            $translated = (array) $item['translated'];
             // PO are by definition indexed so sort by index.
             ksort($translated);
             // Make sure every index is filled.
@@ -185,7 +190,7 @@ class PoFileLoader extends FileLoader
             }
             $this->contexts[$id] = $context;
 
-            $messages[$id] = stripcslashes(implode('|', $translated));
+            $messages[$id] = implode('|', $translated);
 
             if (null !== $context) {
                 $this->metadata[$id] = ['context' => $context];

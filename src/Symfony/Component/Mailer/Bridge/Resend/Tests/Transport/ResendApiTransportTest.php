@@ -201,6 +201,72 @@ class ResendApiTransportTest extends TestCase
         $this->assertSame('foobar', $message->getMessageId());
     }
 
+    public function testInlineAttachmentWithContentId()
+    {
+        $payload = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$payload): ResponseInterface {
+            $payload = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['id' => 'foobar'], [
+                'http_code' => 200,
+            ]);
+        });
+        $transport = new ResendApiTransport('ACCESS_KEY', $client);
+
+        $image = (new DataPart('image', 'logo.png', 'image/png'))->asInline();
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to('tony.stark@marvel.com')
+            ->from('fabpot@symfony.com')
+            ->html('<img src="cid:'.$image->getContentId().'">')
+            ->addPart($image)
+            ->attach('attachment', 'invoice.txt', 'text/plain');
+
+        $transport->send($mail);
+
+        $this->assertSame([
+            ['filename' => 'logo.png', 'content' => base64_encode('image'), 'content_id' => $image->getContentId()],
+            ['filename' => 'invoice.txt', 'content' => base64_encode('attachment')],
+        ], $payload['attachments']);
+    }
+
+    #[DataProvider('provideInlineAttachmentNames')]
+    public function testInlineAttachmentWithoutContentId(?string $name, string $expectedContentId)
+    {
+        $payload = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$payload): ResponseInterface {
+            $payload = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['id' => 'foobar'], [
+                'http_code' => 200,
+            ]);
+        });
+        $transport = new ResendApiTransport('ACCESS_KEY', $client);
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to('tony.stark@marvel.com')
+            ->from('fabpot@symfony.com')
+            ->html('<img src="cid:'.$name.'">')
+            ->embed('content', $name, 'image/png');
+
+        $transport->send($mail);
+
+        $this->assertMatchesRegularExpression($expectedContentId, $payload['attachments'][0]['content_id'] ?? '');
+    }
+
+    public static function provideInlineAttachmentNames(): iterable
+    {
+        yield 'word' => ['logo', '/^logo$/D'];
+        yield 'file name' => ['my-logo.min-2.png', '/^my-logo\.min-2\.png$/D'];
+        yield 'name with an at sign' => ['logo@2x-dark.min-2.png', '/^logo@2x-dark\.min-2\.png$/D'];
+        yield 'longest name' => [str_repeat('a', 127), '/^a{127}$/D'];
+        yield 'name that is too long' => [str_repeat('a', 128), '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'no name' => [null, '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with a space' => ['my logo.png', '/^[0-9a-f]{32}@symfony$/D'];
+        yield 'name with a trailing line feed' => ["logo.png\n", '/^[0-9a-f]{32}@symfony$/D'];
+    }
+
     public function testSendQuotesTheNamesOfAddresses()
     {
         $payload = null;

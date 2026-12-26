@@ -59,7 +59,9 @@ class FormFieldRegistry
             }
             $target = &$target[$path];
         }
-        unset($target[array_shift($segments)]);
+        if (\is_array($target)) {
+            unset($target[array_shift($segments)]);
+        }
     }
 
     /**

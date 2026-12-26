@@ -59,7 +59,10 @@ abstract class SMime
 
         fseek($stream, $headersPosEnd + \strlen($headerBodySeparator));
 
-        return new SMimePart($this->getStreamIterator($stream), $type, $subtype, $this->getParametersFromHeader($headers['content-type']));
+        $part = new SMimePart($this->getStreamIterator($stream), $type, $subtype, $this->getParametersFromHeader($headers['content-type']));
+        $part->bodyToString(); // read the stream now, as clones of the part would share its generator
+
+        return $part;
     }
 
     protected function getStreamIterator($stream): iterable

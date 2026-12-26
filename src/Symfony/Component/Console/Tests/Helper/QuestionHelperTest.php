@@ -279,7 +279,7 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         // Zzz<DELETE><NEWLINE>
         // Zzz<PAGE UP><NEWLINE>
         // Zzz<CTRL+LEFT><NEWLINE>
-        $inputStream = $this->getInputStream("Zzz\033[3~\nZzz\033[5~\nZzz\033[1;5D\n");
+        $inputStream = $this->getInputStream("Zzz\033[3~\nZzz\033[5~\nZzz\033[1;5D\n\033[200~pasted\033[201~\n");
 
         $dialog = new QuestionHelper();
         $dialog->setHelperSet(new HelperSet([new FormatterHelper()]));
@@ -290,6 +290,7 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         $this->assertSame('Zzz', $dialog->ask($this->createStreamableInputInterfaceMock($inputStream), $this->createOutputInterface(), $question));
         $this->assertSame('Zzz', $dialog->ask($this->createStreamableInputInterfaceMock($inputStream), $this->createOutputInterface(), $question));
         $this->assertSame('Zzz', $dialog->ask($this->createStreamableInputInterfaceMock($inputStream), $this->createOutputInterface(), $question));
+        $this->assertSame('pasted', $dialog->ask($this->createStreamableInputInterfaceMock($inputStream), $this->createOutputInterface(), $question));
     }
 
     public function testAskWithAutocompleteTrimmable()

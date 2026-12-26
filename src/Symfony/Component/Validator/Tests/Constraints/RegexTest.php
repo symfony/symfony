@@ -47,6 +47,12 @@ class RegexTest extends TestCase
             // Unescape escaped delimiters
             ['/^[0-9]+\/$/', '[0-9]+/'],
             ['#^[0-9]+\#$#', '[0-9]+#'],
+            // An escaped $ is a literal character, not an anchor
+            ['/^[0-9]+\\$/', '[0-9]+\\$.*'],
+            ['/^[0-9]+\\$$/', '[0-9]+\\$'],
+            ['/[0-9]+\\$/', '.*[0-9]+\\$.*'],
+            // An escaped backslash does not escape the $ that follows it
+            ['/^[0-9]+\\\\$/', '[0-9]+\\\\'],
             // Cannot be converted
             ['/^[0-9]+$/i', null],
 

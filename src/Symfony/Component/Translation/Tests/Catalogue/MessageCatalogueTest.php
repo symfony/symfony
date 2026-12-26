@@ -16,6 +16,17 @@ use Symfony\Component\Translation\MessageCatalogue;
 
 class MessageCatalogueTest extends TestCase
 {
+    public function testDomainMetadataIncludesRegularAndIcuMessages()
+    {
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->setMetadata('greeting', 'hello');
+        $catalogue->setMetadata('count', 'regular');
+        $catalogue->setMetadata('count', 'icu', 'messages+intl-icu');
+
+        $this->assertEquals(['greeting' => 'hello', 'count' => 'icu'], $catalogue->getMetadata());
+        $this->assertSame(['count' => 'icu'], $catalogue->getMetadata('', 'messages+intl-icu'));
+    }
+
     public function testIcuMetadataKept()
     {
         $mc = new MessageCatalogue('en', ['messages' => ['a' => 'new_a']]);

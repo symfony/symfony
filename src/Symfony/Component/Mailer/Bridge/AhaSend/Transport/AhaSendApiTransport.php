@@ -270,13 +270,13 @@ final class AhaSendApiTransport extends AbstractApiTransport
             $headers = $attachment->getPreparedHeaders();
 
             $contentType = $headers->get('Content-Type')->getBody();
-            $base64 = 'text/plain' !== $contentType;
+            $body = $attachment->getBody();
+            // Without base64, AhaSend reads the data as UTF-8 text
+            $base64 = 'text/plain' !== $contentType || !preg_match('//u', $body);
             $disposition = $headers->getHeaderBody('Content-Disposition');
 
             if ($base64) {
-                $body = base64_encode($attachment->getBody());
-            } else {
-                $body = $attachment->getBody();
+                $body = base64_encode($body);
             }
 
             $att = [

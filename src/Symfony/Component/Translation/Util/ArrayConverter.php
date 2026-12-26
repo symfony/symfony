@@ -101,6 +101,10 @@ class ArrayConverter
      */
     private static function getKeyParts(string $key): array
     {
+        if (str_contains($key, '..')) {
+            return [$key];
+        }
+
         $parts = explode('.', $key);
         $partsCount = \count($parts);
 

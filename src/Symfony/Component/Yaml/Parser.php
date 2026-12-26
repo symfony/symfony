@@ -180,8 +180,8 @@ class Parser
             return $this->parseRootBlockScalar($flags);
         }
 
-        // a collection can be more indented than the anchor on the line before it
-        if (null !== $this->blockAnchor && ' ' === $this->currentLine[0]) {
+        // the root collection can be indented, and a collection can be more indented than the anchor on the line before it
+        if (' ' === $this->currentLine[0] && (null !== $this->blockAnchor || $isRootNode && $this->startsBlockCollection(ltrim($this->currentLine, ' ')))) {
             $this->currentLineNb = -1;
             $this->currentLine = '';
 

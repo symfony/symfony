@@ -194,6 +194,28 @@ class RetryableHttpClientTest extends TestCase
         $this->assertStringContainsString("\r\n\r\npayload\r\n", $sentBodies[1]);
     }
 
+    public function testRetryPreservesMultipartStreamsPassedByReference()
+    {
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, 'payload');
+        rewind($file);
+        $body = ['form' => ['file' => &$file]];
+
+        $sentBodies = [];
+        $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+            $sentBodies[] = self::readBody($options['body']);
+
+            return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+        }), new GenericRetryStrategy([503], 0), 1);
+
+        $this->assertSame(200, $client->request('POST', 'http://example.com/', ['body' => $body])->getStatusCode());
+        $this->assertIsResource($file);
+        $this->assertCount(2, $sentBodies);
+        foreach ($sentBodies as $sentBody) {
+            $this->assertStringContainsString("\r\n\r\npayload\r\n", $sentBody);
+        }
+    }
+
     public function testRetrySendsTheStreamsNestedInObjectsAgain()
     {
         $form = new \stdClass();
@@ -261,6 +283,7 @@ class RetryableHttpClientTest extends TestCase
     {
         $chunks = ['pay', 'load'];
         $bodies = [
+            'non-rewindable iterator' => new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])),
             'generator' => (static function () {
                 yield 'pay';
                 yield 'load';
@@ -318,6 +341,7 @@ class RetryableHttpClientTest extends TestCase
 
         $chunks = ['foo=', '0123456789'];
         $bodies = [
+            'non-rewindable iterator' => new \NoRewindIterator(new \ArrayIterator(['foo=', '0123456789'])),
             'generator' => (static function () {
                 yield 'foo=';
                 yield '0123456789';

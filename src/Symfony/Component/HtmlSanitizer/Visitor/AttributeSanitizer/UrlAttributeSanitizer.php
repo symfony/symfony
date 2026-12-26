@@ -58,7 +58,8 @@ final class UrlAttributeSanitizer implements AttributeSanitizerInterface
             return self::sanitizeSrcset($value, $allowedSchemes, $config->getForceHttpsUrls(), $allowedHosts, $allowRelative);
         }
 
-        return UrlSanitizer::sanitize($value, $allowedSchemes, $config->getForceHttpsUrls(), $allowedHosts, $allowRelative);
+        // Browsers strip the spaces around the URL
+        return UrlSanitizer::sanitize(trim($value, " \t\n\f\r"), $allowedSchemes, $config->getForceHttpsUrls(), $allowedHosts, $allowRelative);
     }
 
     /**

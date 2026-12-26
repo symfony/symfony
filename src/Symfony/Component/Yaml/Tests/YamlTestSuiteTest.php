@@ -21,7 +21,6 @@ class YamlTestSuiteTest extends TestCase
     private const SKIP = [
         // Test cases that are known to fail or are not supported
         '26DV',
-        '2AUY',
         '2G84-00',
         '2G84-01',
         '2JQS',
@@ -51,7 +50,6 @@ class YamlTestSuiteTest extends TestCase
         '7FWL',
         '7W2P',
         '7Z25',
-        '93JH',
         '9BXH',
         '9C9N',
         '9DXL',

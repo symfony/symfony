@@ -137,10 +137,8 @@ class FunctionExtension extends AbstractExtension
     public function translateContains(XPathExpr $xpath, FunctionNode $function): XPathExpr
     {
         $arguments = $function->getArguments();
-        foreach ($arguments as $token) {
-            if (!($token->isString() || $token->isIdentifier())) {
-                throw new ExpressionErrorException('Expected a single string or identifier for :contains(), got '.implode(', ', $arguments));
-            }
+        if (1 !== \count($arguments) || !($arguments[0]->isString() || $arguments[0]->isIdentifier())) {
+            throw new ExpressionErrorException('Expected a single string or identifier for :contains(), got '.implode(', ', $arguments));
         }
 
         return $xpath->addCondition(\sprintf(
@@ -155,10 +153,8 @@ class FunctionExtension extends AbstractExtension
     public function translateLang(XPathExpr $xpath, FunctionNode $function): XPathExpr
     {
         $arguments = $function->getArguments();
-        foreach ($arguments as $token) {
-            if (!($token->isString() || $token->isIdentifier())) {
-                throw new ExpressionErrorException('Expected a single string or identifier for :lang(), got '.implode(', ', $arguments));
-            }
+        if (1 !== \count($arguments) || !($arguments[0]->isString() || $arguments[0]->isIdentifier())) {
+            throw new ExpressionErrorException('Expected a single string or identifier for :lang(), got '.implode(', ', $arguments));
         }
 
         return $xpath->addCondition(\sprintf(

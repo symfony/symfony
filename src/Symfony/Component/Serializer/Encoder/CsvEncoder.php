@@ -82,7 +82,16 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         } else {
             if ($data instanceof \Traversable) {
                 // Generators can only be iterated once — convert to array to allow multiple traversals
-                $data = iterator_to_array($data);
+                $iterator = $data;
+                $data = [];
+                foreach ($iterator as $key => $value) {
+                    // "yield from" can restart the numbering of the rows
+                    if (\is_int($key) && \array_key_exists($key, $data) && array_is_list($data)) {
+                        $data[] = $value;
+                    } else {
+                        $data[$key] = $value;
+                    }
+                }
             }
             // Sequential arrays of arrays are considered as collections
             $i = 0;
@@ -119,7 +128,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             unset($value);
             $headers = array_keys($headers);
         } else {
-            $headers = array_merge(array_values($headers), array_diff($this->extractHeaders($data), $headers));
+            $headers = array_unique(array_merge(array_values($headers), $this->extractHeaders($data)));
         }
         $endOfLine = $context[self::END_OF_LINE] ?? $this->defaultContext[self::END_OF_LINE];
 

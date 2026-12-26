@@ -266,8 +266,12 @@ final class Path
 
         if (null !== $extension) {
             $filename = basename($path);
-            if (str_starts_with($extension, '.') || str_ends_with($filename, '.'.$extension)) {
-                $filename = basename($filename, $extension);
+            if (!str_starts_with($extension, '.')) {
+                $extension = '.'.$extension;
+            }
+
+            if (str_ends_with($filename, $extension)) {
+                $filename = substr($filename, 0, -\strlen($extension));
             }
 
             return rtrim($filename, '.');

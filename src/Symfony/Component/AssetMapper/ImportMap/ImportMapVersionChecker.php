@@ -135,21 +135,22 @@ class ImportMapVersionChecker
             return null;
         }
 
-        // remove whitespace around hyphens
-        $versionConstraint = preg_replace('/\s?-\s?/', '-', $versionConstraint);
+        // mark ranges with a slash: other hyphens follow a full version and start a pre-release
+        $versionConstraint = preg_replace('/\s+-\s*|-\s+|(?<![^\s|])(v?\d+(?:\.[\dx*]+)?)-/', '$1/', $versionConstraint);
+        // use the lowest stability for the pre-releases that Composer can't parse
+        $versionConstraint = preg_replace('/(\d+\.\d+\.\d+)-(?!(?:alpha|beta|rc)(?:[.-]?\d+)*(?![\w.-]))[\w.-]+/i', '$1-dev', $versionConstraint);
         $segments = explode(' ', $versionConstraint);
         $processedSegments = [];
 
         foreach ($segments as $segment) {
-            if (str_contains($segment, '-') && !preg_match('/-(alpha|beta|rc)\./', $segment)) {
+            if (str_contains($segment, '/')) {
                 // This is a range
-                [$start, $end] = explode('-', $segment);
+                [$start, $end] = explode('/', $segment);
                 $processedSegments[] = self::cleanVersionSegment(trim($start)).' - '.self::cleanVersionSegment(trim($end));
-            } elseif (preg_match('/^~(\d+\.\d+)$/', $segment, $matches)) {
+            } elseif (preg_match('/^~(\d+)\.(\d+)$/', $segment, $matches)) {
                 // Handle the tilde when only major.minor specified
-                $baseVersion = $matches[1];
-                $processedSegments[] = '>='.$baseVersion.'.0';
-                $processedSegments[] = '<'.$baseVersion[0].'.'.($baseVersion[2] + 1).'.0';
+                $processedSegments[] = '>='.$matches[1].'.'.$matches[2].'.0';
+                $processedSegments[] = '<'.$matches[1].'.'.($matches[2] + 1).'.0';
             } else {
                 $processedSegments[] = self::cleanVersionSegment($segment);
             }
@@ -201,7 +202,7 @@ class ImportMapVersionChecker
 
     private static function cleanVersionSegment(string $segment): string
     {
-        return str_replace(['v', '.x'], ['', '.*'], $segment);
+        return str_replace('.x', '.*', preg_replace('/\bv(?=\d)/', '', $segment));
     }
 
     private function isVersionSatisfied(string $versionConstraint, ?string $version): bool

@@ -674,6 +674,15 @@ class UrlSanitizerTest extends TestCase
         ];
 
         yield [
+            'input' => 'mailto:someone@trusted.com?subject=Hello world',
+            'allowedSchemes' => ['https', 'mailto'],
+            'allowedHosts' => ['trusted.com'],
+            'forceHttps' => false,
+            'allowRelative' => false,
+            'expected' => 'mailto:someone@trusted.com?subject=Hello%20world',
+        ];
+
+        yield [
             'input' => 'mailto:someone@trusted.com',
             'allowedSchemes' => ['https', 'mailto'],
             'allowedHosts' => ['trusted.com'],
@@ -1229,6 +1238,8 @@ class UrlSanitizerTest extends TestCase
             // fragment of hostless schemes (RFC 6068 requires %0D%0A in a mailto body)
             'mailto:infobot@example.com?body=send%20current-issue%0D%0Asend%20index' => ['scheme' => 'mailto', 'host' => null],
             'mailto:x@example.com?body=line1%0d%0aline2' => ['scheme' => 'mailto', 'host' => null],
+            'mailto:x@example.com?subject=Hello world&body=foo bar' => ['scheme' => 'mailto', 'host' => null],
+            'mailto:x y@example.com?subject=Hello' => null,
             'mailto:x@example.com?body=col1%09col2' => ['scheme' => 'mailto', 'host' => null],
             'mailto:x@example.com#line1%0D%0Aline2' => ['scheme' => 'mailto', 'host' => null],
             'sms:+15105550101?body=line1%0D%0Aline2' => ['scheme' => 'sms', 'host' => null],

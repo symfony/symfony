@@ -37,6 +37,17 @@ class SMimeEncrypterTest extends SMimeTestCase
         $this->assertMessageIsEncryptedProperly($encryptedMessage, $message);
     }
 
+    public function testEncryptedMessageCanBeSentMoreThanOnce()
+    {
+        $message = (new Email())->from('noreply@example.com')->to('fabien@symfony.com')->text('El Barto was not here');
+        $encryptedMessage = (new SMimeEncrypter($this->samplesDir.'encrypt.crt'))->encrypt($message);
+
+        $first = clone $encryptedMessage;
+        $second = clone $encryptedMessage;
+
+        $this->assertSame(implode('', iterator_to_array($first->getBody()->toIterable(), false)), $second->getBody()->toString());
+    }
+
     public function testEncryptSignedMessage()
     {
         $message = (new Email())

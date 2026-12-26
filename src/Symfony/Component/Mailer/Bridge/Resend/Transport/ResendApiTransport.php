@@ -140,10 +140,20 @@ final class ResendApiTransport extends AbstractApiTransport implements RemoteTem
     {
         $attachments = [];
         foreach ($email->getAttachments() as $attachment) {
-            $attachments[] = [
-                'filename' => $attachment->getPreparedHeaders()->getHeaderParameter('Content-Disposition', 'filename'),
+            $headers = $attachment->getPreparedHeaders();
+            $filename = $headers->getHeaderParameter('Content-Disposition', 'filename');
+
+            $att = [
+                'filename' => $filename,
                 'content' => str_replace("\r\n", '', $attachment->bodyToString()),
             ];
+
+            if ('inline' === $headers->getHeaderBody('Content-Disposition')) {
+                // Resend requires content ids to be shorter than 128 characters
+                $att['content_id'] = !$attachment->hasContentId() && preg_match('/^(?!.{128})[\w-]+([.@][\w-]+)*$/D', $filename) ? $filename : $attachment->getContentId();
+            }
+
+            $attachments[] = $att;
         }
 
         return $attachments;

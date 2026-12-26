@@ -89,7 +89,9 @@ class AsyncResponse implements ResponseInterface, StreamableInterface
             $this->info['user_data'] = $options['user_data'];
         }
         if (\array_key_exists('max_duration', $options)) {
-            $this->info['max_duration'] = $options['max_duration'];
+            // Keep the initial duration across retries, including a shorter deadline set on the decorated client.
+            $duration = $this->response->getInfo('max_duration');
+            $this->info['max_duration'] = 0 < $duration && (0 >= $options['max_duration'] || $duration < $options['max_duration']) ? $duration : $options['max_duration'];
         }
     }
 

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpClient;
 
+use Symfony\Component\Clock\Deadline;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -229,6 +230,16 @@ class HttpOptions
     public function setMaxDuration(float $maxDuration): static
     {
         $this->options['max_duration'] = $maxDuration;
+
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
+    public function setDeadline(Deadline $deadline): static
+    {
+        $this->options['deadline'] = $deadline;
 
         return $this;
     }

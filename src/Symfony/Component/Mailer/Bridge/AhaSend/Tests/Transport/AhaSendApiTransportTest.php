@@ -314,5 +314,29 @@ class AhaSendApiTransportTest extends TestCase
         $this->assertArrayHasKey('base64', $payload['content']['attachments'][0]);
 
         $this->assertFalse($payload['content']['attachments'][0]['base64']);
+        $this->assertSame('text-contents', $payload['content']['attachments'][0]['data']);
+    }
+
+    public function testNonUtf8TextAttachmentIsSentWithBase64Encoding()
+    {
+        $contents = "caf\xE9";
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('content')
+            ->attach($contents, 'latin1.txt', 'text/plain');
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($contents): ResponseInterface {
+            $attachment = json_decode($options['body'], true)['content']['attachments'][0];
+            $this->assertSame('text/plain', $attachment['content_type']);
+            $this->assertTrue($attachment['base64']);
+            $this->assertSame(base64_encode($contents), $attachment['data']);
+
+            return new JsonMockResponse(['success_count' => 1, 'fail_count' => 0, 'failed_recipients' => [], 'errors' => []], ['http_code' => 201]);
+        });
+
+        (new AhaSendApiTransport('foo', $client))->send($email);
+
+        $this->assertSame(1, $client->getRequestsCount());
     }
 }

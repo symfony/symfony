@@ -63,6 +63,10 @@ class PoFileLoader extends FileLoader
     {
         $stream = fopen($resource, 'r');
 
+        if ("\xEF\xBB\xBF" !== fread($stream, 3)) {
+            rewind($stream);
+        }
+
         $defaults = [
             'ids' => [],
             'translated' => null,

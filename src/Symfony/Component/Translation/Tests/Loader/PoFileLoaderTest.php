@@ -29,6 +29,13 @@ class PoFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLoadWithUtf8Bom()
+    {
+        $catalogue = (new PoFileLoader())->load(__DIR__.'/../Fixtures/utf8-bom.po', 'en');
+
+        $this->assertSame(['foo' => 'bar', 'bar' => 'foo'], $catalogue->all('messages'));
+    }
+
     public function testLoadPlurals()
     {
         $loader = new PoFileLoader();

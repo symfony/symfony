@@ -617,6 +617,18 @@ class StoreTest extends TestCase
         return $m->invoke($this->store, $key);
     }
 
+    public function testDoesNotKeepRequestsInMemory()
+    {
+        $request = Request::create('/');
+        $this->store->write($request, new Response('test', 200, ['Cache-Control' => 'max-age=420']));
+        $this->assertNotNull($this->store->lookup($request));
+
+        $ref = \WeakReference::create($request);
+        unset($request);
+
+        $this->assertNull($ref->get());
+    }
+
     public function testQueryMethodCacheKeyIncludesBody()
     {
         $response = new Response('test', 200, ['Cache-Control' => 'max-age=420']);

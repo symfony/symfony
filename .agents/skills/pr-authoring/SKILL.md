@@ -11,23 +11,23 @@ description: >
 
 ## Consult the review standard first
 
-- Read `.agents/skills/pr-review-merge-prep/SKILL.md` in full before writing code. It states what a change must satisfy to be merged here.
-- That skill speaks from the reviewer's seat, and every requirement in it applies to the code you write yourself. A reviewer will check your pull request against it, so check your work against it first.
-- This skill says when to consult the review skill and what to do with the answer. It repeats only the rules that apply to every keystroke, listed under House rules below, so that they apply even before that skill is open. When the two seem to disagree, the review skill decides.
+- Read `.agents/skills/pr-review/SKILL.md` and `.agents/skills/pr-review-merge-prep/SKILL.md` in full before writing code. The first one contains the method for any project, the second one the rules of this repository. Together they state what a change must satisfy to be merged here.
+- These skills speak from the reviewer's seat, and every requirement in them applies to the code you write yourself. A reviewer will check your pull request against them, so check your work against them first.
+- This skill says when to consult the review skills and what to do with the answer. It repeats only the rules that apply to every keystroke, listed under House rules below, so that they apply even before those skills are open. When they seem to disagree with this skill, `pr-review-merge-prep` decides.
 
 ## Before writing code
 
-- Choose the target branch before the first commit, with the branch rules of the review skill. The target decides which APIs the code may use, which test style it follows, and where the changelog entry goes. Changing it later means rewriting the change, not rebasing it.
+- Choose the target branch before the first commit, with the branch rules of `pr-review-merge-prep`. The target decides which APIs the code may use, which test style it follows, and where the changelog entry goes. Changing it later means rewriting the change, not rebasing it.
 - Re-derive the problem from the code, whatever the issue or the request says it is. A report describes a symptom. Work from the cause you found yourself.
 - Look for an open pull request on the same bug or feature, by any author. A bug that only shows on a higher branch may already be fixed on a lower one, waiting for the next merge-up. Check the recent merges there.
 - Reproduce the current behavior with a probe or a failing test before changing anything. A fix for a problem you never saw happen cannot be verified.
-- Run the public-API challenge of the review skill against your own design before you build it, not after. Dropping a method that is not needed costs nothing at that point. Defending one that is not justified costs a whole discussion later.
+- Run the public-API challenge of `pr-review` against your own design before you build it, not after. Dropping a method that is not needed costs nothing at that point. Defending one that is not justified costs a whole discussion later.
 
 ## While working
 
 - Keep the diff to what the request needs. Unrelated cleanups make the change harder to review, and they can pull it toward another target branch. Report what you find outside that scope, or send it as its own pull request.
 - Group your own fixes. When you already have an open pull request on the same branch and topic, add a commit to it instead of opening another one. The topic can be one component, or one kind of bug across components. Never stack a pull request on another open one of yours.
-- Apply the house rules of the review skill to everything you produce. That covers tests first, comments, tone, attribution, the order of methods and plain English.
+- Apply the house rules of the review skills to everything you produce. That covers tests first, comments, tone, attribution, the order of methods and plain English.
 
 ## Running the tests
 
@@ -39,7 +39,7 @@ description: >
 
 ## Before opening it
 
-- Review your own diff with the review skill, as if someone else had written it. Run the checks it asks a reviewer to run. Revert-verify each new test, probe the edge cases, and check every borrowed symbol against the declared version constraints. Check that the changelog and upgrade entries are in the unreleased section. Run the full suite of every touched component, and the style tool.
+- Review your own diff with the review skills, as if someone else had written it. Run the checks they ask a reviewer to run. Revert-verify each new test, probe the edge cases, and check every borrowed symbol against the declared version constraints. Check that the changelog and upgrade entries are in the unreleased section. Run the full suite of every touched component, and the style tool.
 - Apply what that pass finds. Do not file the findings in the description as known limitations, because a reviewer reads them as work left undone.
 - Shape the commits before pushing. Each message matches its diff, and the structure has a meaning, such as a failing test followed by the fix.
 - Write the title as `[Component] Verb the rest`, in the imperative and without a final period.
@@ -58,7 +58,7 @@ description: >
 
 ## House rules
 
-These apply whether or not the review skill is open. They cover inherited content too, such as a commit you amend or a patch you rebase.
+These apply whether or not the review skills are open. They cover inherited content too, such as a commit you amend or a patch you rebase.
 
 - Use TDD. The failing test comes first, the implementation second, and the full suite of the touched component last.
 - Write code comments sparingly, only where they add value the code cannot express. A test method or a test helper has no docblock and no narrating comment. The test name and the assertions say what the test checks. The comment that stays in a test explains why a fixture looks wrong on purpose. Never reference an issue or a pull request from code or from tests.

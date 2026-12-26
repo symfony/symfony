@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "pr-review": {
+      "commit": "1105a9725f97f236c5915def7a36dbf2c206c9db",
+      "computedHash": "9a1b2127c291fe63ffa408621881b9e13bbeaaeb3e1544ac335859ed887660e0",
+      "skillPath": "skills/pr-review/SKILL.md",
+      "source": "symfony/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -199,8 +199,8 @@ final class EnglishInflector implements InflectorInterface
         // axes (axis), axes (ax), axes (axe)
         ['sexa', 4, false, false, ['ax', 'axe', 'axis']],
 
-        // indexes (index), matrixes (matrix)
-        ['sex', 3, true, false, 'x'],
+        // indexes (index), matrixes (matrix), lynxes (lynx), sphinxes (sphinx)
+        ['sex', 3, true, true, 'x'],
 
         // quizzes (quiz)
         ['sezz', 4, true, false, 'z'],
@@ -441,6 +441,9 @@ final class EnglishInflector implements InflectorInterface
 
         // indexes (index), matrixes (matrix), appendices (appendix)
         ['x', 1, true, false, ['ces', 'xes']],
+
+        // lynxes (lynx), sphinxes (sphinx)
+        ['x', 1, false, true, 'xes'],
 
         // colloquies (colloquy), soliloquies (soliloquy)
         ['yuq', 3, true, true, 'quies'],

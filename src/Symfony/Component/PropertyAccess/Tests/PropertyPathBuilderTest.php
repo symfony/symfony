@@ -177,6 +177,23 @@ class PropertyPathBuilderTest extends TestCase
         $this->assertEquals($path, $this->builder->getPropertyPath());
     }
 
+    public function testReplaceByPropertyEscapesIndexName()
+    {
+        $builder = new PropertyPathBuilder('data[unit.price]');
+        $builder->replaceByProperty(1);
+
+        $this->assertSame(['data', 'unit.price'], $builder->getPropertyPath()->getElements());
+        $this->assertFalse($builder->getPropertyPath()->isIndex(1));
+    }
+
+    public function testReplaceByPropertyWithEscapedName()
+    {
+        $builder = new PropertyPathBuilder('data[old]');
+        $builder->replaceByProperty(1, 'unit\\.price');
+
+        $this->assertSame(['data', 'unit.price'], $builder->getPropertyPath()->getElements());
+    }
+
     public function testReplaceByPropertyWithoutName()
     {
         $this->builder->replaceByProperty(1);

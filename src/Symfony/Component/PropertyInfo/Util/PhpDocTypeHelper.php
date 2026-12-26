@@ -165,7 +165,9 @@ final class PhpDocTypeHelper
                 $nullable = true;
             }
 
-            $type = $this->createType($varType);
+            if (!$type = $this->createType($varType)) {
+                return null;
+            }
 
             return $nullable ? Type::nullable($type) : $type;
         }

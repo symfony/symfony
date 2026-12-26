@@ -20,6 +20,7 @@ use Symfony\Component\Cache\Adapter\PhpArrayAdapter;
 use Symfony\Component\ExpressionLanguage\ConstantFunctionProvider;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpKernel\Attribute\Cache;
+use Symfony\Component\HttpKernel\Attribute\Idempotent;
 use Symfony\Component\HttpKernel\Attribute\Lock;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -56,6 +57,24 @@ use Symfony\Component\HttpKernel\EventListener\SerializeControllerResultAttribut
 use Symfony\Component\HttpKernel\EventListener\ValidateRequestListener;
 
 return static function (ContainerConfigurator $container) {
+    if (class_exists(IdempotencyListener::class)) {
+        $container->services()
+            ->set('cache.idempotency')
+                ->parent('cache.app')
+                ->private()
+                ->tag('cache.pool')
+
+            ->set('idempotency.listener', IdempotencyListener::class)
+                ->args([
+                    tagged_locator('lock.factory', 'name'),
+                    service('cache.idempotency'),
+                    service('controller.expression_language')->nullOnInvalid(),
+                    service('logger')->nullOnInvalid(),
+                ])
+                ->tag('kernel.event_subscriber')
+        ;
+    }
+
     $container->services()
         ->set('controller_resolver', ControllerResolver::class)
             ->args([
@@ -190,20 +209,6 @@ return static function (ContainerConfigurator $container) {
             ])
             ->tag('kernel.event_subscriber')
 
-        ->set('cache.idempotency')
-            ->parent('cache.app')
-            ->private()
-            ->tag('cache.pool')
-
-        ->set('idempotency.listener', IdempotencyListener::class)
-            ->args([
-                service('lock.factory'),
-                service('cache.idempotency'),
-            ])
-            ->arg('$logger', service('logger')->nullOnInvalid())
-            ->tag('kernel.event_subscriber')
-            ->tag('container.remove_if_missing', ['service' => 'lock.factory'])
-
         ->set('lock.attribute_listener', LockAttributeListener::class)
             ->args([
                 tagged_locator('lock.factory', 'name'),
@@ -240,6 +245,7 @@ return static function (ContainerConfigurator $container) {
                     MapRequestPayload::class => ['validationGroups'],
                     RateLimit::class => ['key', 'if'],
                     Lock::class => ['key'],
+                    Idempotent::class => ['key'],
                 ],
                 'variables' => ['request', 'args', 'this'],
             ])

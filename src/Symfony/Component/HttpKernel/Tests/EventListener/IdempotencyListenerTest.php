@@ -13,15 +13,20 @@ namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Cache\CacheItemInterface;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Attribute\Idempotent;
 use Symfony\Component\HttpKernel\Attribute\Serialize;
 use Symfony\Component\HttpKernel\Controller\ControllerResolver;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\EventListener\ControllerAttributesListener;
 use Symfony\Component\HttpKernel\EventListener\IdempotencyListener;
 use Symfony\Component\HttpKernel\EventListener\SerializeControllerResultAttributeListener;
@@ -34,6 +39,7 @@ use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Serializer;
+use Symfony\Contracts\Service\ServiceProviderInterface;
 
 class IdempotencyListenerTest extends TestCase
 {
@@ -42,9 +48,26 @@ class IdempotencyListenerTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->kernel = $this->createKernel();
+    }
+
+    private function createKernel(?CacheItemPoolInterface $pool = null, ?LoggerInterface $logger = null, string $factory = 'default', ?Idempotent $attribute = null): HttpKernel
+    {
+        $locator = $this->createStub(ServiceProviderInterface::class);
+        $locator->method('has')->willReturnCallback(static fn ($name) => $name === $factory);
+        $locator->method('get')->willReturn(new LockFactory(new InMemoryStore()));
+        $locator->method('getProvidedServices')->willReturn([$factory => LockFactory::class]);
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), new ArrayAdapter(0, false), static fn (Request $request) => $request->attributes->get('account')));
-        $this->kernel = new HttpKernel($dispatcher, new ControllerResolver());
+        if ($attribute) {
+            $dispatcher->addListener('kernel.controller', static function (ControllerEvent $event) use ($attribute) {
+                $event->setController($event->getController(), [$attribute]);
+            });
+        }
+        $dispatcher->addSubscriber(new IdempotencyListener($locator, $pool ?? new ArrayAdapter(0, false), new ExpressionLanguage(), $logger));
+        $dispatcher->addSubscriber(new ControllerAttributesListener(['kernel.view' => [Serialize::class => true]]));
+        $dispatcher->addSubscriber(new SerializeControllerResultAttributeListener(new Serializer([], [new JsonEncoder()])));
+
+        return new HttpKernel($dispatcher, new ControllerResolver());
     }
 
     public function testReplaysControllerResponseBeforeResponseListenersModifyIt()
@@ -132,7 +155,8 @@ class IdempotencyListenerTest extends TestCase
         $request = $this->request();
         $request->headers->remove('Idempotency-Key');
         $this->kernel->handle($request, HttpKernelInterface::SUB_REQUEST);
-        $request->attributes->remove('account');
+        $request = Request::create('/unprotected');
+        $request->attributes->set('_controller', fn () => new Response((string) ++$this->calls));
         $this->kernel->handle($request);
         self::assertSame(2, $this->calls);
     }
@@ -140,7 +164,7 @@ class IdempotencyListenerTest extends TestCase
     public function testConcurrentRequestConflictsAndLockIsReleasedAfterException()
     {
         $request = $this->request();
-        $request->attributes->set('_controller', fn () => $this->kernel->handle($this->request()));
+        $request->attributes->set('_controller', #[Idempotent('{account}')] fn () => $this->kernel->handle($this->request()));
 
         try {
             $this->kernel->handle($request);
@@ -163,37 +187,85 @@ class IdempotencyListenerTest extends TestCase
 
     public function testReplaysResponseCreatedByViewListener()
     {
-        $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), new ArrayAdapter()));
-        $dispatcher->addSubscriber(new ControllerAttributesListener(['kernel.view' => [Serialize::class => true]]));
-        $dispatcher->addSubscriber(new SerializeControllerResultAttributeListener(new Serializer([], [new JsonEncoder()])));
-        $kernel = new HttpKernel($dispatcher, new ControllerResolver());
-
         foreach (['alice', 'alice', 'bob'] as $account) {
             $request = $this->request();
             $request->attributes->set('account', $account);
-            $request->attributes->set('_controller', #[Idempotent('account'), Serialize] fn () => ['result' => (string) ++$this->calls]);
-            self::assertSame('alice' === $account ? '{"result":"1"}' : '{"result":"2"}', $kernel->handle($request)->getContent());
+            $request->attributes->set('_controller', #[Idempotent('{account}'), Serialize] fn () => ['result' => (string) ++$this->calls]);
+            self::assertSame('alice' === $account ? '{"result":"1"}' : '{"result":"2"}', $this->kernel->handle($request)->getContent());
         }
     }
 
     public function testMissingScopePreventsExecution()
     {
-        $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), new ArrayAdapter()));
-        $kernel = new HttpKernel($dispatcher, new ControllerResolver());
         $request = $this->request();
-        $request->attributes->set('_controller', #[Idempotent('missing')] static fn () => new Response());
-
+        $request->attributes->remove('account');
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('authorized caller identifier');
-        $kernel->handle($request);
+        $this->expectExceptionMessage('Cannot resolve the "{account}" placeholder');
+        $this->kernel->handle($request);
+    }
+
+    public function testOptionalHeaderSkipsReplayOnlyWhenAbsent()
+    {
+        foreach ([1, 2] as $i) {
+            $request = $this->request();
+            $request->attributes->set('_controller', #[Idempotent('{missing}', required: false)] fn () => new Response('order '.++$this->calls));
+            $request->headers->remove('Idempotency-Key');
+            self::assertSame('order '.$i, $this->kernel->handle($request)->getContent());
+        }
+
+        $request = $this->request();
+        $request->attributes->set('_controller', #[Idempotent('{account}', required: false)] static fn () => new Response());
+        $request->headers->set('Idempotency-Key', 'invalid');
+        $this->expectException(BadRequestHttpException::class);
+        $this->kernel->handle($request);
+    }
+
+    public function testKeyUsesControllerArguments()
+    {
+        foreach ([new Expression('args["user"]'), static fn (array $args) => $args['user']] as $key) {
+            $kernel = $this->createKernel(attribute: new Idempotent($key, required: false));
+            $this->calls = 0;
+            foreach (['alice', 'alice', 'bob'] as $user) {
+                $request = $this->request();
+                $request->attributes->set('_controller', fn (string $user) => new Response((string) ++$this->calls));
+                $request->attributes->set('user', $user);
+                self::assertSame('alice' === $user ? '1' : '2', $kernel->handle($request)->getContent());
+            }
+        }
+    }
+
+    public function testMissingDefaultFactoryPreventsExecution()
+    {
+        $kernel = $this->createKernel(factory: 'orders');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Lock factory "default" does not exist');
+        $kernel->handle($this->request());
+    }
+
+    public function testNamedFactoryAndResponseLifetime()
+    {
+        $item = $this->createMock(CacheItemInterface::class);
+        $item->method('isHit')->willReturn(false);
+        $item->method('set')->willReturnSelf();
+        $item->expects($this->once())->method('expiresAfter')->with(60)->willReturnSelf();
+        $pool = $this->createStub(CacheItemPoolInterface::class);
+        $pool->method('getItem')->willReturn($item);
+        $pool->method('save')->willReturn(true);
+        $request = $this->request();
+        $request->attributes->set('_controller', #[Idempotent('{account}', factory: 'orders', ttl: 60)] static fn () => new Response());
+        $this->createKernel($pool, factory: 'orders')->handle($request);
+    }
+
+    public function testInvalidLifetime()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new Idempotent('orders', ttl: 0);
     }
 
     public function testServerErrorsAreNotReplayed()
     {
         $request = $this->request();
-        $request->attributes->set('_controller', static fn () => new Response('', 503));
+        $request->attributes->set('_controller', #[Idempotent('{account}')] static fn () => new Response('', 503));
         self::assertSame(503, $this->kernel->handle($request)->getStatusCode());
         self::assertSame(201, $this->kernel->handle($this->request())->getStatusCode());
     }
@@ -210,11 +282,7 @@ class IdempotencyListenerTest extends TestCase
         }
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning');
-        $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new IdempotencyListener(new LockFactory(new InMemoryStore()), $pool, static fn () => 'alice', 60, $logger));
-        $kernel = new HttpKernel($dispatcher, new ControllerResolver());
-
-        self::assertSame(201, $kernel->handle($this->request())->getStatusCode());
+        self::assertSame(201, $this->createKernel($pool, $logger)->handle($this->request())->getStatusCode());
     }
 
     public static function failedSaves(): iterable
@@ -226,7 +294,10 @@ class IdempotencyListenerTest extends TestCase
     public function testSkipsStreamedResponses()
     {
         $request = $this->request();
-        $request->attributes->set('_controller', static fn () => new StreamedResponse());
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning');
+        $this->kernel = $this->createKernel(logger: $logger);
+        $request->attributes->set('_controller', #[Idempotent('{account}')] static fn () => new StreamedResponse());
         self::assertInstanceOf(StreamedResponse::class, $this->kernel->handle($request));
         self::assertSame(201, $this->kernel->handle($this->request())->getStatusCode());
     }
@@ -236,7 +307,7 @@ class IdempotencyListenerTest extends TestCase
         $request = Request::create($uri, 'POST', content: $body);
         $request->attributes->set('account', 'alice');
         $request->headers->set('Idempotency-Key', '"a\"b"');
-        $request->attributes->set('_controller', fn () => new Response('order '.++$this->calls, 201, ['Location' => '/orders/'.$this->calls]));
+        $request->attributes->set('_controller', #[Idempotent('{account}')] fn () => new Response('order '.++$this->calls, 201, ['Location' => '/orders/'.$this->calls]));
 
         return $request;
     }

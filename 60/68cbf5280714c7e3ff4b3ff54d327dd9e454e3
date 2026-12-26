@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-23T19:59:20Z
+
+Yes, two setters are better. I split them: `setTruncate(bool $truncate)` and `setEllipsis(string $ellipsis)`. The ellipsis is now kept when truncation is turned off and on again, with a test for it. I updated the title and the description.

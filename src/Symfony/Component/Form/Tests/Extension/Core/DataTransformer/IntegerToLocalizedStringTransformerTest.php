@@ -170,13 +170,39 @@ class IntegerToLocalizedStringTransformerTest extends TestCase
     {
         return [
             ['12345.912', 'en'],
+            ['1.0', 'en'],
+            ['1.', 'en'],
             ['1.234,5', 'de_DE'],
+            ['1,0', 'de_DE'],
             ['1,5', 'en'],
             ['1.5', 'de_DE'],
             ['1.5', 'fr'],
             ['15e-1', 'en'],
             ['15E-1', 'en'],
         ];
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testReverseTransformUsesTheFormatterOfChildClassesOnce()
+    {
+        $this->assertSame(1234, (new IntegerToLocalizedStringTransformer(true))->reverseTransform('1,234'));
+
+        $transformer = new class(true) extends IntegerToLocalizedStringTransformer {
+            public int $formatterCalls = 0;
+
+            protected function getNumberFormatter(): \NumberFormatter
+            {
+                ++$this->formatterCalls;
+
+                $formatter = parent::getNumberFormatter();
+                $formatter->setSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL, '_');
+
+                return $formatter;
+            }
+        };
+
+        $this->assertSame(1234, $transformer->reverseTransform('1_234'));
+        $this->assertSame(1, $transformer->formatterCalls);
     }
 
     public function testReverseTransformDisallowsNaN()

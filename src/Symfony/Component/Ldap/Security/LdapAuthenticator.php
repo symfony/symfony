@@ -39,7 +39,7 @@ class LdapAuthenticator implements AuthenticationEntryPointInterface, Interactiv
         private string $ldapServiceId,
         private string $dnString = '{user_identifier}',
         private string $searchDn = '',
-        private string $searchPassword = '',
+        #[\SensitiveParameter] private string $searchPassword = '',
         private string $queryString = '',
     ) {
     }

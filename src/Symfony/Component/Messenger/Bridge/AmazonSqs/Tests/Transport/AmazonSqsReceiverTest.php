@@ -22,6 +22,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Serializer as SerializerComponent;
@@ -144,6 +145,27 @@ class AmazonSqsReceiverTest extends TestCase
 
         $receiver = new AmazonSqsReceiver($connection, $serializer);
         $receiver->keepalive(new Envelope(new DummyMessage('foo'), [new AmazonSqsReceivedStamp('123')]), 10);
+    }
+
+    public function testRelease()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('release')->with('123');
+
+        $receiver = new AmazonSqsReceiver($connection, $this->createSerializer());
+        $this->assertInstanceOf(ReleasableReceiverInterface::class, $receiver);
+        $receiver->release(new Envelope(new DummyMessage('foo'), [new AmazonSqsReceivedStamp('123')]));
+    }
+
+    public function testItConvertsNetworkExceptionDuringReleaseIntoTransportException()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('release')->with('123')->willThrowException(new NetworkException('Could not contact remote server.'));
+
+        $receiver = new AmazonSqsReceiver($connection, $this->createSerializer());
+
+        $this->expectException(TransportException::class);
+        $receiver->release(new Envelope(new DummyMessage('foo'), [new AmazonSqsReceivedStamp('123')]));
     }
 
     public function testReject()

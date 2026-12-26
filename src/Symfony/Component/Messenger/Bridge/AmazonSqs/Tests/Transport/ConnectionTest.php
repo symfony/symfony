@@ -32,6 +32,7 @@ use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Bridge\PhpUnit\ClockMock;
@@ -901,6 +902,30 @@ class ConnectionTest extends TestCase
         $connection->keepalive('123', 2);
     }
 
+    #[TestWith([['visibility_timeout' => 30]])]
+    #[TestWith([[]])]
+    public function testRelease(array $options)
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('changeMessageVisibility')->with([
+            'QueueUrl' => 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo',
+            'ReceiptHandle' => '123',
+            'VisibilityTimeout' => 0,
+        ])->willReturn(ResultMockFactory::create(Result::class));
+
+        $connection = new Connection(['queue_name' => 'MyQueue.fifo'] + $options, $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
+        $connection->release('123');
+    }
+
+    public function testReleaseDoesNothingOnAStandardQueue()
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->never())->method($this->anything());
+
+        $connection = new Connection(['queue_name' => 'queue', 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/queue');
+        $connection->release('123');
+    }
+
     public function testSetupDoesNotAskStsWhenNoAccountIsConfigured()
     {
         $client = $this->createMock(SqsClient::class);
@@ -1135,7 +1160,7 @@ class ConnectionTest extends TestCase
 
             $httpClient = new MockHttpClient(new MockResponse($body));
             $client = new SqsClient(['region' => 'eu-west-1', 'accessKeyId' => 'key', 'accessKeySecret' => 'secret'], null, $httpClient);
-            $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'visibility_timeout' => 30, 'delete_on_rejection' => false], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue');
+            $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30, 'delete_on_rejection' => false], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue.fifo');
 
             $call($connection);
 
@@ -1155,6 +1180,7 @@ class ConnectionTest extends TestCase
         yield 'reject' => [static fn (Connection $connection) => $connection->reject('receipt-handle')];
         yield 'keepalive' => [static fn (Connection $connection) => $connection->keepalive('receipt-handle', 10)];
         yield 'send' => [static fn (Connection $connection) => $connection->send('body', ['type' => 'foo'])];
+        yield 'release' => [static fn (Connection $connection) => $connection->release('receipt-handle')];
     }
 
     #[RequiresPhpExtension('pcntl')]

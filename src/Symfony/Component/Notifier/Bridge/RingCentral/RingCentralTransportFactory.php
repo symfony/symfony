@@ -22,7 +22,7 @@ final class RingCentralTransportFactory extends AbstractTransportFactory
 {
     private const TRANSPORT_SCHEME = 'ringcentral';
 
-    public function create(Dsn $dsn): RingCentralTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): RingCentralTransport
     {
         $scheme = $dsn->getScheme();
         if (self::TRANSPORT_SCHEME !== $scheme) {

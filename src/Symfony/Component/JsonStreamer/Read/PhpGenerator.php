@@ -24,7 +24,6 @@ use Symfony\Component\JsonStreamer\PhpGeneratorTrait;
 use Symfony\Component\TypeInfo\Type\BackedEnumType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
-use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\Type\WrappingTypeInterface;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 
@@ -459,7 +458,7 @@ final class PhpGenerator
             };
         }
 
-        if ($type instanceof ObjectType) {
+        if ($type->isIdentifiedBy(TypeIdentifier::OBJECT)) {
             return "\\is_array($accessor)";
         }
 

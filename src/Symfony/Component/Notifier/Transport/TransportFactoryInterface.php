@@ -25,7 +25,7 @@ interface TransportFactoryInterface
      * @throws IncompleteDsnException
      * @throws MissingRequiredOptionException
      */
-    public function create(Dsn $dsn): TransportInterface;
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface;
 
-    public function supports(Dsn $dsn): bool;
+    public function supports(#[\SensitiveParameter] Dsn $dsn): bool;
 }

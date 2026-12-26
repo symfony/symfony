@@ -20,7 +20,7 @@ interface ProviderFactoryInterface
      * @throws UnsupportedSchemeException
      * @throws IncompleteDsnException
      */
-    public function create(Dsn $dsn): ProviderInterface;
+    public function create(#[\SensitiveParameter] Dsn $dsn): ProviderInterface;
 
-    public function supports(Dsn $dsn): bool;
+    public function supports(#[\SensitiveParameter] Dsn $dsn): bool;
 }

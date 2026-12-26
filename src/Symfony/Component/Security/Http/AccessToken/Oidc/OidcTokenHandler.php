@@ -90,7 +90,7 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface
         $this->enforceKeyUsageVerification = $enforceKeyUsageVerification;
     }
 
-    public function getUserBadgeFrom(string $accessToken): UserBadge
+    public function getUserBadgeFrom(#[\SensitiveParameter] string $accessToken): UserBadge
     {
         if (!class_exists(JWSVerifier::class) || !class_exists(Checker\HeaderCheckerManager::class)) {
             throw new \LogicException('You cannot use the "oidc" token handler since "web-token/jwt-signature" and "web-token/jwt-checker" are not installed. Try running "composer require web-token/jwt-signature web-token/jwt-checker".');
@@ -252,7 +252,7 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface
         }));
     }
 
-    private function loadAndVerifyJws(string $accessToken, array|JWKSet $jwkset): array
+    private function loadAndVerifyJws(#[\SensitiveParameter] string $accessToken, array|JWKSet $jwkset): array
     {
         // Decode the token
         $jwsVerifier = new JWSVerifier($this->signatureAlgorithm);
@@ -307,7 +307,7 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface
         return $claimCheckerManager->check($claims, ['iat', 'exp', 'aud', 'iss']);
     }
 
-    private function decryptIfNeeded(string $accessToken): string
+    private function decryptIfNeeded(#[\SensitiveParameter] string $accessToken): string
     {
         if (null === $this->decryptionKeyset || null === $this->decryptionAlgorithms) {
             $this->logger?->debug('The encrypted tokens (JWE) are not supported. Skipping.');

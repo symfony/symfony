@@ -23,7 +23,7 @@ use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
  */
 final class NativeTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         if (!\in_array($dsn->getScheme(), $this->getSupportedSchemes(), true)) {
             throw new UnsupportedSchemeException($dsn, 'native', $this->getSupportedSchemes());

@@ -144,7 +144,7 @@ class FileValidator extends ConstraintValidator
 
         if ($invalidFilenameCharset = null !== $filenameCharset) {
             try {
-                $invalidFilenameCharset = !@mb_check_encoding($basename, $constraint->filenameCharset);
+                $invalidFilenameCharset = !@mb_check_encoding($basename, $filenameCharset);
             } catch (\ValueError $e) {
                 if (!str_starts_with($e->getMessage(), 'mb_check_encoding(): Argument #2 ($encoding) must be a valid encoding')) {
                     throw $e;

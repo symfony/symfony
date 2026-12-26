@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class ClickatellTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): ClickatellTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): ClickatellTransport
     {
         $scheme = $dsn->getScheme();
 

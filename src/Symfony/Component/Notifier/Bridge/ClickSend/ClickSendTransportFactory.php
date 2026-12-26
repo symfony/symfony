@@ -22,7 +22,7 @@ final class ClickSendTransportFactory extends AbstractTransportFactory
 {
     private const TRANSPORT_SCHEME = 'clicksend';
 
-    public function create(Dsn $dsn): ClickSendTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): ClickSendTransport
     {
         $scheme = $dsn->getScheme();
         if (self::TRANSPORT_SCHEME !== $scheme) {

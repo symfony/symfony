@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class MattermostTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): MattermostTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): MattermostTransport
     {
         $scheme = $dsn->getScheme();
 

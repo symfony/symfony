@@ -17,7 +17,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
 
 final class IsendproTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): IsendproTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): IsendproTransport
     {
         if ('isendpro' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'isendpro', $this->getSupportedSchemes());

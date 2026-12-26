@@ -50,7 +50,7 @@ class PhraseProviderFactory extends AbstractProviderFactory
     ) {
     }
 
-    public function create(Dsn $dsn): ProviderInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): ProviderInterface
     {
         if ('phrase' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'phrase', $this->getSupportedSchemes());
@@ -81,14 +81,14 @@ class PhraseProviderFactory extends AbstractProviderFactory
         return ['phrase'];
     }
 
-    private function isFallbackLocaleEnabled(Dsn $dsn): bool
+    private function isFallbackLocaleEnabled(#[\SensitiveParameter] Dsn $dsn): bool
     {
         $options = $dsn->getOptions()['read'] ?? [];
 
         return filter_var($options['fallback_locale_enabled'] ?? false, \FILTER_VALIDATE_BOOL);
     }
 
-    private function readConfigFromDsn(Dsn $dsn): array
+    private function readConfigFromDsn(#[\SensitiveParameter] Dsn $dsn): array
     {
         $options = $dsn->getOptions()['read'] ?? [];
 
@@ -104,7 +104,7 @@ class PhraseProviderFactory extends AbstractProviderFactory
         return array_merge(self::READ_CONFIG_DEFAULT, $options);
     }
 
-    private function writeConfigFromDsn(Dsn $dsn): array
+    private function writeConfigFromDsn(#[\SensitiveParameter] Dsn $dsn): array
     {
         $options = $dsn->getOptions()['write'] ?? [];
 

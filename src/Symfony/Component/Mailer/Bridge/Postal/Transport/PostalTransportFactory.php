@@ -19,7 +19,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 
 final class PostalTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TransportInterface
+    public function create(#[\SensitiveParameter] Dsn $dsn): TransportInterface
     {
         $scheme = $dsn->getScheme();
 
@@ -39,7 +39,7 @@ final class PostalTransportFactory extends AbstractTransportFactory
         return ['postal', 'postal+api'];
     }
 
-    protected function getPassword(Dsn $dsn): string
+    protected function getPassword(#[\SensitiveParameter] Dsn $dsn): string
     {
         return $dsn->getPassword() ?? $dsn->getUser() ?? throw new IncompleteDsnException('Password is not set.');
     }

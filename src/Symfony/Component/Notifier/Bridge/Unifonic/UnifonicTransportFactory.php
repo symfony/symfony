@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class UnifonicTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): UnifonicTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): UnifonicTransport
     {
         if ('unifonic' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'unifonic', $this->getSupportedSchemes());

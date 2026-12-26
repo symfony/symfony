@@ -148,6 +148,8 @@ class PropertyPathBuilder
 
         if (null !== $name) {
             $this->elements[$offset] = $name;
+        } elseif ($this->isIndex[$offset]) {
+            $this->elements[$offset] = self::escapeProperty($this->elements[$offset]);
         }
 
         $this->isIndex[$offset] = false;
@@ -196,14 +198,21 @@ class PropertyPathBuilder
         $element = $path->getElement($offset);
 
         if (!$path->isIndex($offset)) {
-            $element = addcslashes($element, '.[');
-
-            if (str_ends_with($element, '\\')) {
-                $element .= '\\';
-            }
+            $element = self::escapeProperty($element);
         }
 
         return $element.($path->isNullSafe($offset) ? '?' : '');
+    }
+
+    private static function escapeProperty(string $element): string
+    {
+        $element = addcslashes($element, '.[');
+
+        if (str_ends_with($element, '\\')) {
+            $element .= '\\';
+        }
+
+        return $element;
     }
 
     /**

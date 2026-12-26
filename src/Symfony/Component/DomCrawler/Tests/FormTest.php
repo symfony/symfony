@@ -1165,6 +1165,31 @@ class FormTest extends TestCase
         $registry->set('bar', ['baz']);
     }
 
+    public function testUncheckedCheckboxKeepsPrecedingHiddenValue()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="settings[active]" value="0"><input type="checkbox" name="settings[active]" value="1"><button>Save</button></form>');
+
+        $this->assertSame(['settings' => ['active' => '0']], $form->getPhpValues());
+        $form['settings[active]']->tick();
+        $this->assertSame(['settings' => ['active' => '1']], $form->getPhpValues());
+        $form['settings[active]']->untick();
+        $this->assertSame(['settings' => ['active' => '0']], $form->getPhpValues());
+    }
+
+    public function testDisabledCheckboxKeepsPrecedingHiddenValue()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" checked disabled><button>Save</button></form>');
+
+        $this->assertSame(['active' => '0'], $form->getPhpValues());
+    }
+
+    public function testDisabledFieldsKeepPrecedingValue()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="country" value="fr"><select name="country" disabled><option value="fr">France</option></select><input name="country" value="be" disabled><button>Save</button></form>');
+
+        $this->assertSame(['country' => 'fr'], $form->getPhpValues());
+    }
+
     public function testDifferentFieldTypesWithSameName()
     {
         $dom = new \DOMDocument();

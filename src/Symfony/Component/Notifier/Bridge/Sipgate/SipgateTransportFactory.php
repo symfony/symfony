@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class SipgateTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): SipgateTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SipgateTransport
     {
         if ('sipgate' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'sipgate', $this->getSupportedSchemes());

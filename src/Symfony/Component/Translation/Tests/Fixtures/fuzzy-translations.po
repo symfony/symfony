@@ -6,5 +6,10 @@ msgstr "bar1"
 msgid "foo2"
 msgstr "fuzzy bar2"
 
+#, fuzzy
+#, php-format
+msgid "Hello %s"
+msgstr "Old translation %s"
+
 msgid "foo3"
 msgstr "bar3"

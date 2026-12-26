@@ -17,7 +17,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
 
 final class OrangeSmsTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): OrangeSmsTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): OrangeSmsTransport
     {
         $scheme = $dsn->getScheme();
 

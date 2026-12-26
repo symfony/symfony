@@ -23,7 +23,7 @@ final class GoIpTransportFactory extends AbstractTransportFactory
 {
     private const SCHEME_NAME = 'goip';
 
-    public function create(Dsn $dsn): GoIpTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): GoIpTransport
     {
         if (self::SCHEME_NAME !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, self::SCHEME_NAME, $this->getSupportedSchemes());

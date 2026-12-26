@@ -27,7 +27,7 @@ final class LineNotifyTransportFactory extends AbstractTransportFactory
         return [self::SCHEME];
     }
 
-    public function create(Dsn $dsn): LineNotifyTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): LineNotifyTransport
     {
         if (self::SCHEME !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, self::SCHEME, $this->getSupportedSchemes());

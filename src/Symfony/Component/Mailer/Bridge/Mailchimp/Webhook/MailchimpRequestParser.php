@@ -63,15 +63,38 @@ final class MailchimpRequestParser extends AbstractRequestParser
             throw new RejectWebhookException(200);
         }
 
-        if (!isset($events[0]['event']) || !isset($events[0]['msg'])) {
+        if (!\is_array($events)) {
             throw new RejectWebhookException(400, 'Payload malformed.');
         }
 
-        try {
-            return array_map($this->converter->convert(...), $events);
-        } catch (ParseException $e) {
-            throw new RejectWebhookException(406, $e->getMessage(), $e);
+        $remoteEvents = [];
+        $exception = null;
+        $ignored = false;
+        foreach ($events as $event) {
+            if (!isset($event['event'], $event['msg']['_id'])) {
+                // Sync events have a "type" but no "event", and "msg" can be empty for an old open or click.
+                $ignored = $ignored || isset($event['event']) || isset($event['type']);
+
+                continue;
+            }
+
+            try {
+                $remoteEvents[] = $this->converter->convert($event);
+            } catch (ParseException $e) {
+                $exception ??= $e;
+            }
         }
+
+        if ($remoteEvents) {
+            return $remoteEvents;
+        }
+
+        if ($exception) {
+            throw new RejectWebhookException(406, $exception->getMessage(), $exception);
+        }
+
+        // Mailchimp doesn't send the next batches until this one is answered with a 200.
+        throw $ignored ? new RejectWebhookException(200) : new RejectWebhookException(400, 'Payload malformed.');
     }
 
     /**

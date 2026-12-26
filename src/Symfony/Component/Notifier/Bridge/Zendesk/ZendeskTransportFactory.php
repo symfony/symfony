@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class ZendeskTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): ZendeskTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): ZendeskTransport
     {
         $scheme = $dsn->getScheme();
 
@@ -41,7 +41,7 @@ final class ZendeskTransportFactory extends AbstractTransportFactory
         return ['zendesk'];
     }
 
-    private function getHost(Dsn $dsn): string
+    private function getHost(#[\SensitiveParameter] Dsn $dsn): string
     {
         $host = $dsn->getHost();
         if ('default' === $host) {

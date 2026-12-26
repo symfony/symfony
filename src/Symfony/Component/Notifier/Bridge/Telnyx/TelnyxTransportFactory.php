@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class TelnyxTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): TelnyxTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): TelnyxTransport
     {
         $scheme = $dsn->getScheme();
 

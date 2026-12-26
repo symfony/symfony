@@ -457,4 +457,15 @@ class ArrayInputTest extends TestCase
             "A\nB'C",
         );
     }
+
+    public function testToStringSkipsFalseOptions()
+    {
+        $this->assertSame('foo --verbose', (string) new ArrayInput(['name' => 'foo', '--force' => false, '-f' => false, '--verbose' => true]));
+    }
+
+    public function testToStringKeepsEmptyOptionValues()
+    {
+        $this->assertSame('--foo='.escapeshellarg('').' -b '.escapeshellarg(''), (string) new ArrayInput(['--foo' => '', '-b' => '']));
+        $this->assertSame('--foo='.escapeshellarg('').' --foo=bar', (string) new ArrayInput(['--foo' => ['', 'bar']]));
+    }
 }

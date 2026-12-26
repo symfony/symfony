@@ -38,7 +38,7 @@ final class LocoProviderFactory extends AbstractProviderFactory
     ) {
     }
 
-    public function create(Dsn $dsn): LocoProvider
+    public function create(#[\SensitiveParameter] Dsn $dsn): LocoProvider
     {
         if ('loco' !== $dsn->getScheme()) {
             throw new UnsupportedSchemeException($dsn, 'loco', $this->getSupportedSchemes());

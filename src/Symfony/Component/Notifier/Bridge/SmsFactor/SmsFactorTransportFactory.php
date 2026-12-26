@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class SmsFactorTransportFactory extends AbstractTransportFactory
 {
-    public function create(Dsn $dsn): SmsFactorTransport
+    public function create(#[\SensitiveParameter] Dsn $dsn): SmsFactorTransport
     {
         $scheme = $dsn->getScheme();
 
@@ -43,7 +43,7 @@ final class SmsFactorTransportFactory extends AbstractTransportFactory
         return ['sms-factor'];
     }
 
-    private function getPushType(Dsn $dsn): ?SmsFactorPushType
+    private function getPushType(#[\SensitiveParameter] Dsn $dsn): ?SmsFactorPushType
     {
         $pushType = $dsn->getOption('push_type');
 

@@ -351,6 +351,35 @@ class RedisExtIntegrationTest extends TestCase
         $connection->ack($message[0]['id']);
     }
 
+    #[DataProvider('olderPendingMessages')]
+    public function testClaimAbandonedMessageBehindMessagesThatCannotBeClaimed(int $count, string $holder)
+    {
+        $stream = $this->getConnectionStream($this->connection);
+        $group = $this->getConnectionGroup($this->connection);
+        $connection = new Connection(['stream' => $stream, 'group' => $group, 'consumer' => 'consumer', 'claim_interval' => 0], $this->redis);
+        $holder = 'consumer' === $holder ? $connection : new Connection(['stream' => $stream, 'group' => $group, 'consumer' => $holder], $this->redis);
+
+        for ($i = 0; $i < $count; ++$i) {
+            $connection->add('{"message": "held"}', ['type' => DummyMessage::class]);
+            $this->assertNotNull($holder->get());
+        }
+
+        $id = $connection->add('{"message": "abandoned"}', ['type' => DummyMessage::class]);
+        $this->redis->xreadgroup($group, 'dead-consumer', [$stream => '>'], 1);
+        $this->redis->xclaim($stream, $group, 'dead-consumer', 0, [$id], ['IDLE' => 3600001, 'JUSTID']);
+
+        $this->assertSame($id, $connection->get()[0]['id'] ?? null);
+        $this->assertNull($connection->get());
+        $this->assertCount($holder === $connection ? $count + 1 : $count, $this->redis->xpending($stream, $group, '-', '+', 1000, $holder === $connection ? 'consumer' : 'busy-consumer') ?: [], 'The messages that are being handled stay with their consumer.');
+    }
+
+    public static function olderPendingMessages(): iterable
+    {
+        yield 'handled by another consumer' => [1, 'busy-consumer'];
+        yield 'handled by the same consumer' => [1, 'consumer'];
+        yield 'more than one page' => [250, 'busy-consumer'];
+    }
+
     public function testKeepaliveDoesNotTakeBackAMessageThatAnotherConsumerClaimed()
     {
         $stream = $this->getConnectionStream($this->connection);

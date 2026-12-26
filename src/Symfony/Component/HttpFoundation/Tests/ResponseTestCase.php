@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 abstract class ResponseTestCase extends TestCase
 {
-    public function testNoCacheControlHeaderOnAttachmentUsingHTTPSAndMSIE()
+    public function testPrivateCacheControlHeaderOnAttachmentUsingHTTPSAndMSIE()
     {
         // Check for HTTPS and IE 8
         $request = new Request();
@@ -25,9 +25,10 @@ abstract class ResponseTestCase extends TestCase
 
         $response = $this->provideResponse();
         $response->headers->set('Content-Disposition', 'attachment; filename="fname.ext"');
+        $response->headers->set('Cache-Control', 'no-store');
         $response->prepare($request);
 
-        $this->assertFalse($response->headers->has('Cache-Control'));
+        $this->assertSame('private', $response->headers->get('Cache-Control'));
 
         // Check for IE 10 and HTTPS
         $request->server->set('HTTP_USER_AGENT', 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.1; WOW64; Trident/6.0)');

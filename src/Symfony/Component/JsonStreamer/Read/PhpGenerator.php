@@ -24,7 +24,6 @@ use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
 use Symfony\Component\TypeInfo\Type\BackedEnumType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
-use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\Type\WrappingTypeInterface;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 
@@ -440,7 +439,7 @@ final class PhpGenerator
             return '\\is_'.$type->getBackingType()->getTypeIdentifier()->value."($accessor)";
         }
 
-        if ($type instanceof ObjectType || $type->isIdentifiedBy(TypeIdentifier::OBJECT)) {
+        if ($type->isIdentifiedBy(TypeIdentifier::OBJECT)) {
             return "\\is_array($accessor)";
         }
 

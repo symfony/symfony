@@ -1,0 +1,16 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-26T19:21:19Z
+
+The budget makes sense to me. I have two questions:
+
+1. With several base URIs, a retry is also how the client moves to the next host. When the budget is empty, a healthy second host is never tried. Is this what we want?
+2. How would apps configure this? I'd add a `rate_limiter` option under `retry_failed`, next to `max_retries`.
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-26T19:50:42Z
+
+I kept host switches within the budget. Otherwise every failed request could still hit the fallback host during an outage. The trade-off is that an exhausted budget can prevent a healthy fallback from being tried. I added a test where the first request reaches host B and the second returns host A’s 503 once the single token is spent.
+
+There’s now a `rate_limiter` option next to `max_retries` under `retry_failed` for both default and scoped clients.

@@ -112,6 +112,7 @@ return static function (ContainerConfigurator $container) {
 
         ->set('twig.extension.profiler', ProfilerExtension::class)
             ->args([service('twig.profile'), service('debug.stopwatch')->ignoreOnInvalid()])
+            ->tag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore'])
 
         ->set('twig.profile', Profile::class)
 

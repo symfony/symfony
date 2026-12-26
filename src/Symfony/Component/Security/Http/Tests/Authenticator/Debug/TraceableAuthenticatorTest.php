@@ -13,6 +13,7 @@ namespace Symfony\Component\Security\Http\Tests\Authenticator\Debug;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Http\Authenticator\AuthenticatorInterface;
 use Symfony\Component\Security\Http\Authenticator\Debug\TraceableAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
@@ -58,5 +59,30 @@ class TraceableAuthenticatorTest extends TestCase
         $this->assertNull($traceable->getInfo()['passport']);
         $this->assertIsArray($traceable->getInfo()['badges']);
         $this->assertSame([], $traceable->getInfo()['badges']);
+    }
+
+    public function testGetInfoForgetsThePreviousRequest()
+    {
+        $authenticator = $this->createStub(AuthenticatorInterface::class);
+        $authenticator->method('supports')->willReturn(true, false);
+        $authenticator->method('authenticate')->willReturn(new SelfValidatingPassport(new UserBadge('robin')));
+
+        $traceable = new TraceableAuthenticator($authenticator);
+        $traceable->supports($request = new Request());
+        $traceable->authenticate($request);
+        $traceable->onAuthenticationFailure($request, $exception = new BadCredentialsException());
+
+        $this->assertFalse($traceable->getInfo()['authenticated']);
+        $this->assertSame($exception, $traceable->getInfo()['exception']);
+
+        $traceable->supports(new Request());
+        $info = $traceable->getInfo();
+
+        $this->assertFalse($info['supports']);
+        $this->assertNull($info['passport']);
+        $this->assertNull($info['duration']);
+        $this->assertNull($info['authenticated']);
+        $this->assertSame([], $info['badges']);
+        $this->assertNull($info['exception']);
     }
 }

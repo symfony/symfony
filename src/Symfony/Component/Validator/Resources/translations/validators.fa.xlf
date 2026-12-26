@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">رمز عبور بیش از حد قابل پیش‌بینی است. از دنباله‌ها، نویسه‌های تکراری، ردیف‌های صفحه‌کلید و تاریخ‌ها پرهیز کنید.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">این رمزعبور شامل اطلاعات شخصی یا یک واژه‌ی ممنوع است. لطفاً از یک رمزعبور دیگر استفاده کنید.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

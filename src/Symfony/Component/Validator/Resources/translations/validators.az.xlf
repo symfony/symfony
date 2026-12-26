@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">Parol çox proqnozlaşdırılandır. Ardıcıllıqlardan, təkrarlanan simvollardan, klaviatura sıralarından və tarixlərdən çəkinin.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Bu parolda şəxsi məlumat və ya qadağan olunmuş söz var. Zəhmət olmasa, başqa parol seçin.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

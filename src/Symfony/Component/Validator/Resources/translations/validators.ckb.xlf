@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">وشەی نهێنییەکە زۆر پێشبینیکراوە. خۆت بپارێزە لە زنجیرە، پیتە دووبارەکان، ڕیزەکانی تەختەکلیل و بەروارەکان.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">ئەم وشەی نهێنییە زانیاریی کەسی یان وشەیەکی قەدەغەکراوی تێدایە. تکایە وشەی نهێنییەکی تر بەکاربهێنە.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

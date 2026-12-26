@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">Mật khẩu quá dễ đoán. Hãy tránh các chuỗi liên tiếp, ký tự lặp lại, hàng phím và ngày tháng.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Mật khẩu này chứa thông tin cá nhân hoặc một từ bị cấm. Xin vui lòng sử dụng mật khẩu khác.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

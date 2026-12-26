@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">O contrasinal é demasiado previsible. Evite secuencias, caracteres repetidos, filas do teclado e datas.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Este contrasinal contén información persoal ou unha palabra prohibida. Utiliza outro contrasinal.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

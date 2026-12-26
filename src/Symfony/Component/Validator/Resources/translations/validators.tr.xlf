@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">Şifre çok kolay tahmin edilebilir. Dizilerden, tekrarlanan karakterlerden, klavye sıralarından ve tarihlerden kaçının.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Bu şifre kişisel bilgi veya yasaklı bir kelime içeriyor. Lütfen başka bir şifre kullanın.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

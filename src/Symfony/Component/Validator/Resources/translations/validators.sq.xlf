@@ -667,6 +667,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">Fjalëkalimi është tepër i parashikueshëm. Shmangni vargjet, karakteret e përsëritura, rreshtat e tastierës dhe datat.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Ky fjalëkalim përmban të dhëna personale ose një fjalë të ndaluar. Ju lutemi përdorni një fjalëkalim tjetër.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

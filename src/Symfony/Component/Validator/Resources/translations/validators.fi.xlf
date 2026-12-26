@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">Salasana on liian helposti arvattava. Vältä jaksoja, toistuvia merkkejä, näppäimistön rivejä ja päivämääriä.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Tämä salasana sisältää henkilötietoja tai kielletyn sanan. Käytä toista salasanaa.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

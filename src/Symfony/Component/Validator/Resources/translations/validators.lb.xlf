@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">D'Passwuert ass ze einfach virauszegesinn. Vermeit Reiwen, widderholl Zeechen, Tastaturreien an Datumen.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Dëst Passwuert enthält perséinlech Informatiounen oder e verbuedent Wuert. Benotzt w.e.g. en anert Passwuert.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">Kata sandi terlalu mudah ditebak. Hindari urutan, karakter berulang, baris papan ketik, dan tanggal.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Kata sandi ini mengandung informasi pribadi atau kata terlarang. Silahkan gunakan kata sandi yang lain.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

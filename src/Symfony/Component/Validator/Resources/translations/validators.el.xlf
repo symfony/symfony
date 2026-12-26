@@ -658,6 +658,10 @@
                 <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
                 <target state="needs-review-translation">Ο κωδικός πρόσβασης είναι πολύ προβλέψιμος. Αποφύγετε ακολουθίες, επαναλαμβανόμενους χαρακτήρες, σειρές πληκτρολογίου και ημερομηνίες.</target>
             </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Αυτός ο κωδικός πρόσβασης περιέχει προσωπικές πληροφορίες ή μια απαγορευμένη λέξη. Παρακαλούμε να χρησιμοποιήσετε έναν άλλο κωδικό.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

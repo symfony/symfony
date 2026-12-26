@@ -444,6 +444,11 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
                 }
             }
 
+            // the cached body can still depend on the headers that the 304 doesn't list
+            if ($vary = array_udiff($response->getVary(), $entry->getVary(), 'strcasecmp')) {
+                $entry->setVary(implode(', ', $vary), false);
+            }
+
             $response = $entry;
         } else {
             $this->record($request, 'invalid');

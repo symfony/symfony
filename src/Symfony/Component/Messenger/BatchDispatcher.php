@@ -19,7 +19,7 @@ use Symfony\Component\Messenger\Transport\Sender\BatchCollector;
  * Dispatches messages on a bus and sends them to their transports in batches.
  *
  * Each message goes through the middleware of the bus on its own, but sending it is deferred until all the messages went through.
- * Each sender then gets all its messages at once: the ones implementing BatchSenderInterface send them with as few requests as their transport allows, the others send them one by one.
+ * Messages are grouped by sender, preserving the sender order of each message. Senders implementing BatchSenderInterface receive each group in a batch, the others send the messages one by one.
  *
  * @author Joppe De Cuyper <hello@joppe.dev>
  */

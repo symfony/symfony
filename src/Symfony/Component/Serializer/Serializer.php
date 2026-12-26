@@ -186,10 +186,15 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
             $normalized = [];
             $direct = self::class === static::class;
             foreach ($data as $key => $val) {
-                if (\is_scalar($val) && $direct && [] === ($this->normalizerCache[$format ?? '']['native-'.\gettype($val)] ?? null)) {
-                    $normalized[$key] = $val;
+                if (!\is_scalar($val) || !$direct || [] !== ($this->normalizerCache[$format ?? '']['native-'.\gettype($val)] ?? null)) {
+                    $val = $this->normalize($val, $format, $context);
+                }
+
+                // "yield from" can restart the numbering of the items
+                if (!\is_array($data) && \is_int($key) && \array_key_exists($key, $normalized) && array_is_list($normalized)) {
+                    $normalized[] = $val;
                 } else {
-                    $normalized[$key] = $this->normalize($val, $format, $context);
+                    $normalized[$key] = $val;
                 }
             }
 

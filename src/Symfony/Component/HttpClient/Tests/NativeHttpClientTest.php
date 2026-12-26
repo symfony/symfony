@@ -107,6 +107,17 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->markTestSkipped('NativeHttpClient doesn\'t support informational status codes.');
     }
 
+    public function testSeveralInformationalResponses()
+    {
+        $earlyHints = "HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload\r\n\r\n";
+        $server = $this->startRespondAndCloseServer("HTTP/1.1 100 Continue\r\n\r\n".$earlyHints.$earlyHints."HTTP/1.1 201 Created\r\nContent-Length: 3\r\n\r\nfoo");
+        $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'http://'.$server->getOutput().'/');
+
+        $this->assertSame(201, $response->getStatusCode());
+        $this->assertSame(['content-length' => ['3']], $response->getHeaders());
+        $this->assertSame('foo', $response->getContent());
+    }
+
     public function testTimeoutOnInitialize()
     {
         $this->markTestSkipped('NativeHttpClient doesn\'t support opening concurrent requests.');
@@ -178,6 +189,8 @@ class NativeHttpClientTest extends HttpClientTestCase
     #[TestWith(['POST', "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n"])]
     #[TestWith(['GET', "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n"])]
     #[TestWith(['POST', "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"])]
+    #[TestWith(['GET', "HTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\n"])]
+    #[TestWith(['GET', "HTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 200 OK\r\n"])]
     public function testConnectionClosedBeforeTheEndOfTheHeadersIsATransportError(string $method, string $reply)
     {
         $server = $this->startRespondAndCloseServer($reply);

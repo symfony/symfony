@@ -82,6 +82,10 @@ class PoFileLoader extends FileLoader
     {
         $stream = fopen($resource, 'r');
 
+        if ("\xEF\xBB\xBF" !== fread($stream, 3)) {
+            rewind($stream);
+        }
+
         $defaults = [
             'ids' => [],
             'translated' => null,
@@ -161,17 +165,17 @@ class PoFileLoader extends FileLoader
     {
         if (isset($item['ids']['singular'][0])) {
             $id = stripcslashes($item['ids']['singular']);
+            $translation = \is_string($item['translated']) ? stripcslashes($item['translated']) : array_map('stripcslashes', (array) $item['translated']);
             if (isset($item['ids']['plural'])) {
-                $id .= '|'.stripcslashes($item['ids']['plural']);
+                $id = str_replace('|', '||', $id).'|'.str_replace('|', '||', stripcslashes($item['ids']['plural']));
+                $translation = str_replace('|', '||', $translation);
             }
 
-            $translation = $item['translated'];
-            if (!\is_string($translation)) {
-                $translated = (array) $translation;
+            if (\is_array($translation)) {
                 // Fill missing plural forms through the highest index.
-                $count = $translated ? max(array_keys($translated)) : 0;
+                $count = $translation ? max(array_keys($translation)) : 0;
                 $empties = array_fill(0, $count + 1, '-');
-                $translation = implode('|', array_replace($empties, $translated));
+                $translation = implode('|', array_replace($empties, $translation));
             }
 
             $context = null !== $item['context'] ? stripcslashes($item['context']) : null;
@@ -179,7 +183,7 @@ class PoFileLoader extends FileLoader
                 throw new InvalidResourceException(null === $context || null === $previousContext ? \sprintf('The "%s" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.', $id) : \sprintf('The "%s" message is defined twice with different contexts ("%s" and "%s"), which is not supported because contexts are ignored in message keys.', $id, $previousContext, $context));
             }
 
-            $messages[$id] = stripcslashes($translation);
+            $messages[$id] = $translation;
 
             if (null !== $context) {
                 $this->metadata[$id] = ['context' => $context];

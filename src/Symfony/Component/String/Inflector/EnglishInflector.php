@@ -199,8 +199,8 @@ final class EnglishInflector implements InflectorInterface
         // axes (axis), axes (ax), axes (axe)
         ['sexa', 4, false, false, ['ax', 'axe', 'axis']],
 
-        // indexes (index), matrixes (matrix)
-        ['sex', 3, true, false, 'x'],
+        // indexes (index), matrixes (matrix), lynxes (lynx), sphinxes (sphinx)
+        ['sex', 3, true, true, 'x'],
 
         // quizzes (quiz)
         ['sezz', 4, true, false, 'z'],
@@ -368,6 +368,19 @@ final class EnglishInflector implements InflectorInterface
         // heroes (hero)
         ['oreh', 4, true, true, 'heroes'],
 
+        // potatoes (potato), tomatoes (tomato)
+        ['otatop', 6, true, true, 'potatoes'],
+        ['otamot', 6, true, true, 'tomatoes'],
+
+        // vetoes (veto)
+        ['otev', 4, true, true, 'vetoes'],
+
+        // torpedoes (torpedo)
+        ['odeprot', 7, true, true, 'torpedoes'],
+
+        // embargoes (embargo)
+        ['ograbme', 7, true, true, 'embargoes'],
+
         // atlases (atlas)
         ['salta', 5, true, true, 'atlases'],
 
@@ -441,6 +454,9 @@ final class EnglishInflector implements InflectorInterface
 
         // indexes (index), matrixes (matrix), appendices (appendix)
         ['x', 1, true, false, ['ces', 'xes']],
+
+        // lynxes (lynx), sphinxes (sphinx)
+        ['x', 1, false, true, 'xes'],
 
         // colloquies (colloquy), soliloquies (soliloquy)
         ['yuq', 3, true, true, 'quies'],

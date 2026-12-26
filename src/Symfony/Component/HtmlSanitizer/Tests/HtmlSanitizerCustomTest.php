@@ -1507,6 +1507,21 @@ class HtmlSanitizerCustomTest extends TestCase
         return (new HtmlSanitizer($config))->sanitize($input);
     }
 
+    public function testSpacesAroundUrlsAreStripped()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('a', ['href'])
+            ->allowElement('img', ['src'])
+            ->allowRelativeMedias()
+        ;
+        $sanitizer = new HtmlSanitizer($config);
+
+        $this->assertSame('<a href="https://trusted.com/link">Hello</a>', $sanitizer->sanitize('<a href="https://trusted.com/link ">Hello</a>'));
+        $this->assertSame('<a href="https://trusted.com/a%20b">Hello</a>', $sanitizer->sanitize("<a href=\"\n    https://trusted.com/a b\t\n\">Hello</a>"));
+        $this->assertSame('<img src="/image.png" />', $sanitizer->sanitize('<img src=" /image.png">'));
+        $this->assertSame('<a>Hello</a>', $sanitizer->sanitize('<a href=" javascript:alert(1)">Hello</a>'));
+    }
+
     public function testAllowRelativeLinksRejectsColonInFirstPathSegment()
     {
         $config = (new HtmlSanitizerConfig())

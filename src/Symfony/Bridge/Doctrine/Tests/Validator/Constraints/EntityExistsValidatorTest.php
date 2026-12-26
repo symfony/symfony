@@ -11,6 +11,8 @@
 
 namespace Symfony\Bridge\Doctrine\Tests\Validator\Constraints;
 
+use Doctrine\DBAL\Driver\AbstractException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -200,6 +202,35 @@ class EntityExistsValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    #[DataProvider('provideInvalidValueSqlStates')]
+    public function testRaiseInvalidValueViolationWhenTheDatabaseRejectsTheValue(string $sqlState)
+    {
+        $this->rejectValues($this->createDriverException($sqlState));
+
+        $this->validator->validate('4397945181', new EntityExists(entityClass: SingleIntIdEntity::class, invalidMessage: 'myInvalidMessage'));
+
+        $this->buildViolation('myInvalidMessage')
+            ->setParameter('{{ value }}', '"4397945181"')
+            ->setInvalidValue('4397945181')
+            ->setCode(EntityExists::INVALID_VALUE_ERROR)
+            ->assertRaised();
+    }
+
+    public static function provideInvalidValueSqlStates(): iterable
+    {
+        yield 'numeric value out of range' => ['22003'];
+        yield 'invalid text representation' => ['22P02'];
+    }
+
+    public function testRethrowsOtherDriverExceptions()
+    {
+        $this->rejectValues($exception = $this->createDriverException('42P01'));
+
+        $this->expectExceptionObject($exception);
+
+        $this->validator->validate(1, new EntityExists(entityClass: SingleIntIdEntity::class));
+    }
+
     public function testValidateExistingEntityByNumericString()
     {
         $this->em->persist(new SingleIntIdEntity(1, 'Foo'));
@@ -303,6 +334,25 @@ class EntityExistsValidatorTest extends ConstraintValidatorTestCase
         $this->expectExceptionMessage('Unable to find the object manager associated with an entity of class "Symfony\\Bridge\\Doctrine\\Tests\\Fixtures\\SingleIntIdEntity".');
 
         $this->validator->validate(1, new EntityExists(entityClass: SingleIntIdEntity::class));
+    }
+
+    private function rejectValues(DriverException $exception): void
+    {
+        $repository = $this->createStub(EntityRepository::class);
+        $repository->method('findOneBy')->willThrowException($exception);
+
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('getClassMetadata')->willReturnCallback($this->em->getClassMetadata(...));
+        $em->method('getRepository')->willReturn($repository);
+
+        $this->registry = $this->createRegistryMock($em);
+
+        parent::setUp();
+    }
+
+    private function createDriverException(string $sqlState): DriverException
+    {
+        return new DriverException(new class('The query failed.', $sqlState) extends AbstractException {}, null);
     }
 
     private function createRegistryMock(?ObjectManager $em, bool $managerForClassExists = true, bool $throwOnGetManager = false): ManagerRegistry

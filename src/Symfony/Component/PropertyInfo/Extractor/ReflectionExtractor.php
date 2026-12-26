@@ -378,6 +378,11 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
             return self::$readInfoCache[$key];
         }
 
+        if (1000 < \count(self::$readInfoCache)) {
+            // stop memory leak if there are many keys
+            self::$readInfoCache = \array_slice(self::$readInfoCache, 500, null, true);
+        }
+
         try {
             $reflClass = new \ReflectionClass($class);
         } catch (\ReflectionException) {
@@ -1072,6 +1077,11 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
 
         if (\array_key_exists($propertyHash, $this->accessorsAttributes)) {
             return $this->accessorsAttributes[$propertyHash];
+        }
+
+        if (1000 < \count($this->accessorsAttributes)) {
+            // stop memory leak if there are many keys
+            $this->accessorsAttributes = \array_slice($this->accessorsAttributes, 500, null, true);
         }
 
         if (!$refClass->hasProperty($property)) {

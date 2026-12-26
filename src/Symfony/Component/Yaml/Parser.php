@@ -201,7 +201,9 @@ class Parser
             return $this->parseRootBlockScalar($flags);
         }
 
-        if (!$isRootNode && $this->currentLine !== $line = $this->extractBlockAnchor($this->currentLine)) {
+        $line = $this->currentLine;
+
+        if ($isRootNode ? ' ' === $line[0] && $this->startsBlockCollection(ltrim($line, ' ')) : $this->currentLine !== $line = $this->extractBlockAnchor($this->currentLine)) {
             if ('' === $line || '#' === $line[0]) {
                 if (!$this->moveToNextLine() || !$this->skipLeadingLines(false)) {
                     return null;
@@ -210,9 +212,9 @@ class Parser
                 $line = $this->unindentScalar($this->currentLine);
             }
 
-            // a collection can be more indented than the anchor on the line before it
+            // the root collection can be indented, and a collection can be more indented than the anchor on the line before it
             if (' ' === $line[0]) {
-                $this->moveToPreviousLine();
+                --$this->currentLineNb;
                 $data = $this->parseNextChildBlock($flags, false, $context);
 
                 while ($this->moveToNextLine()) {

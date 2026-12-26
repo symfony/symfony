@@ -336,7 +336,9 @@ class ChoiceFormField extends FormField
             if ($this->node->hasAttribute('multiple')) {
                 $this->multiple = true;
                 $this->value = [];
-                $this->name = str_replace('[]', '', $this->name);
+                if (str_ends_with($this->name, '[]')) {
+                    $this->name = substr($this->name, 0, -2);
+                }
             }
 
             $hasScriptAncestor = $this->xpath->evaluate('boolean(ancestor::*[local-name()="script"])', $this->node, false);

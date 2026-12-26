@@ -93,4 +93,10 @@ class PseudoTypesDummy
 
     /** @var self::STRINGS['A'] */
     public $offsetAccess;
+
+    /** @var ?array{a: int} */
+    public $nullableArrayShape;
+
+    /** @var ?non-empty-list<int> */
+    public $nullableNonEmptyList;
 }

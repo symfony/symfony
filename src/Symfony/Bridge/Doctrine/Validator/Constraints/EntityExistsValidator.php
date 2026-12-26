@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Doctrine\Validator\Constraints;
 
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\Mapping\ClassMetadata;
@@ -81,6 +82,9 @@ class EntityExistsValidator extends ConstraintValidator
                 $data = $this->isComparable($value, $field, $classMetadata, $em) ? $repository->findOneBy([$field => $value]) : false;
             } catch (ConversionException) {
                 $data = false;
+            } catch (DriverException $e) {
+                // PostgreSQL rejects the values that don't fit the type of their column, like 4397945181 in an integer one
+                $data = \in_array($e->getSQLState(), ['22003', '22P02'], true) ? false : throw $e;
             }
 
             if (false === $data) {

@@ -65,14 +65,14 @@ class RoleHierarchy implements RoleHierarchyInterface
      */
     public function getParentRoleNames(array $roles): array
     {
+        $map = $this->rolePlaceholdersPatterns ? $this->getReachableRolesOfHierarchy() : $this->map;
         $parentRoles = [];
 
         foreach ($roles as $role) {
             $parentRoles[$role] = $role;
 
-            foreach ($this->map as $parent => $children) {
-                // a placeholder is a pattern, not a role anyone can hold
-                if (isset($children[$role]) && !isset($this->rolePlaceholdersPatterns[$parent])) {
+            foreach ($map as $parent => $children) {
+                if (isset($children[$role])) {
                     $parentRoles[$parent] = $parent;
                 }
             }
@@ -137,6 +137,28 @@ class RoleHierarchy implements RoleHierarchyInterface
         }
 
         return $matching;
+    }
+
+    /**
+     * Returns the roles that each role named in the hierarchy reaches, placeholders included.
+     *
+     * The placeholders themselves are left out: they are patterns, not roles anyone can hold.
+     *
+     * @return array<string, array<string, true>>
+     */
+    private function getReachableRolesOfHierarchy(): array
+    {
+        $map = [];
+
+        foreach ($this->map as $main => $roles) {
+            foreach ([$main, ...array_values($roles)] as $role) {
+                if (!isset($this->rolePlaceholdersPatterns[$role])) {
+                    $map[$role] ??= array_fill_keys($this->getReachableRoleNames([$role]), true);
+                }
+            }
+        }
+
+        return $map;
     }
 
     /**

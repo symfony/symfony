@@ -77,7 +77,12 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $config = new Configuration();
         $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
 
-        return new DoctrineDbalStore(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => self::$dbFile], $config));
+        $conn = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => self::$dbFile], $config);
+        // On a busy disk, the flushes and the journal file can take longer than the TTL of the locks
+        $conn->executeStatement('PRAGMA synchronous = OFF');
+        $conn->executeStatement('PRAGMA journal_mode = MEMORY');
+
+        return new DoctrineDbalStore($conn);
     }
 
     protected function createMysqlStore(array $params): array

@@ -219,7 +219,7 @@ class MessageCatalogue implements MessageCatalogueInterface, MetadataAwareInterf
 
         if (isset($this->metadata[$domain.self::INTL_DOMAIN_SUFFIX])) {
             if ('' === $key) {
-                return $this->metadata[$domain.self::INTL_DOMAIN_SUFFIX];
+                return $this->metadata[$domain.self::INTL_DOMAIN_SUFFIX] + ($this->metadata[$domain] ?? []);
             }
 
             if (isset($this->metadata[$domain.self::INTL_DOMAIN_SUFFIX][$key])) {

@@ -46,6 +46,21 @@ class MoFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLiteralPipesInPluralForms()
+    {
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            $catalogue = new MessageCatalogue('en', ['messages' => ["file | view\0files | view" => "one | view\0many | view"]]);
+            file_put_contents($resource, (new MoFileDumper())->formatCatalogue($catalogue, 'messages'));
+
+            $messages = (new MoFileLoader())->load($resource, 'en')->all('messages');
+            $this->assertSame(['file || view|files || view' => 'one || view|many || view'], $messages);
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadNonExistingResource()
     {
         $this->expectException(NotFoundResourceException::class);

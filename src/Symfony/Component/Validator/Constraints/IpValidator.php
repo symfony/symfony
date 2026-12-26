@@ -106,6 +106,11 @@ class IpValidator extends ConstraintValidator
             return false;
         }
 
+        // filter_var() considers some of the non-public subnets as public, isNonPublicIp() considers the addresses it cannot parse as non-public
+        if (\in_array($version, [Ip::V4_NO_PUBLIC, Ip::V6_NO_PUBLIC, Ip::ALL_NO_PUBLIC], true) && false !== @inet_pton($ip) && self::isNonPublicIp($ip)) {
+            return true;
+        }
+
         $inverseFlag = match ($version) {
             Ip::V4_NO_PUBLIC, Ip::V6_NO_PUBLIC, Ip::ALL_NO_PUBLIC => \FILTER_FLAG_NO_PRIV_RANGE | \FILTER_FLAG_NO_RES_RANGE,
             Ip::V4_ONLY_PRIVATE, Ip::V6_ONLY_PRIVATE, Ip::ALL_ONLY_PRIVATE => \FILTER_FLAG_NO_PRIV_RANGE,

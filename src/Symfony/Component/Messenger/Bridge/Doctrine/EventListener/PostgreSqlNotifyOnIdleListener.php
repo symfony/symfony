@@ -24,6 +24,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\Messenger\Event\WorkerStartedEvent;
+use Symfony\Component\Messenger\Event\WorkerTransportCoolingDownEvent;
 
 /**
  * When the worker is idle, blocks on PostgreSQL LISTEN/NOTIFY instead of
@@ -40,6 +41,8 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
     private ?float $deadline = null;
     private ?int $sleepCapMs = null;
     private bool $connectionLost = false;
+    /** @var array<string, \DateTimeImmutable|null> */
+    private array $cooldownEnds = [];
     /** @var list<string> */
     private array $queueNames = [];
     private int $pendingMessages = 0;
@@ -65,6 +68,7 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
     {
         $this->activeConnection = null;
         $this->connectionLost = false;
+        $this->cooldownEnds = [];
         $this->deadline = $event->getDeadline();
         $this->queueNames = [];
         $this->pendingMessages = 0;
@@ -97,6 +101,9 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
 
     public function onMessageReceived(WorkerMessageReceivedEvent $event): void
     {
+        // the worker polls the transport again
+        unset($this->cooldownEnds[$event->getReceiverName()]);
+
         if ($event->shouldHandle()) {
             ++$this->pendingMessages;
         }
@@ -129,6 +136,19 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
             if (0 >= $timeout = min($timeout, $deadline)) {
                 return;
             }
+        }
+
+        // Cap by the end of the cooldowns: no NOTIFY tells about the messages that already wait in a transport the worker skips
+        foreach ($this->cooldownEnds as $transportName => $end) {
+            if (null === $end) {
+                return;
+            }
+            if (0 >= $msUntilEnd = (self::toTimestamp($end) - $now) * 1000) {
+                unset($this->cooldownEnds[$transportName]);
+
+                return;
+            }
+            $timeout = min($timeout, $msUntilEnd);
         }
 
         try {
@@ -170,6 +190,11 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
         }
     }
 
+    public function onTransportCoolingDown(WorkerTransportCoolingDownEvent $event): void
+    {
+        $this->cooldownEnds[$event->getTransportName()] = $event->getStatus()->getEnd();
+    }
+
     public static function getSubscribedEvents(): array
     {
         return [
@@ -180,6 +205,7 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
             WorkerMessageFailedEvent::class => 'onMessageSettled',
             // before the listeners that stop the worker, so that they check their condition once the wait is over
             WorkerRunningEvent::class => ['onWorkerRunning', 1024],
+            WorkerTransportCoolingDownEvent::class => 'onTransportCoolingDown',
         ];
     }
 

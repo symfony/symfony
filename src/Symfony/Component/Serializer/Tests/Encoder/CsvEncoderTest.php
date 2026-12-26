@@ -455,6 +455,14 @@ class CsvEncoderTest extends TestCase
         );
     }
 
+    public function testEncodeDuplicateHeaders()
+    {
+        $context = [CsvEncoder::HEADERS_KEY => ['name', 'id', 'name']];
+        $rows = [['id' => 1, 'name' => 'Alice', 'city' => 'Paris']];
+
+        $this->assertSame("name,id,city\nAlice,1,Paris\n", $this->encoder->encode($rows, 'csv', $context));
+    }
+
     public function testEncodeFormulasInHeaders()
     {
         $this->encoder = new CsvEncoder([CsvEncoder::ESCAPE_FORMULAS_KEY => true]);
@@ -1087,6 +1095,23 @@ class CsvEncoderTest extends TestCase
 
         $encoder = new CsvEncoder([CsvEncoder::END_OF_LINE => "\r\n"]);
         $this->assertSame("foo,bar\r\nhello,test\r\n", $encoder->encode($value, 'csv'));
+    }
+
+    public function testEncodeRowsWithRepeatedIteratorKeys()
+    {
+        $rows = (static function () {
+            yield from [['id' => 1], ['id' => 2]];
+            yield from [['id' => 3], ['id' => 4]];
+        })();
+
+        $this->assertSame("id\n1\n2\n3\n4\n", $this->encoder->encode($rows, 'csv'));
+    }
+
+    public function testEncodeAssociativeIteratorAsOneRow()
+    {
+        $row = new \ArrayIterator(['user' => ['id' => 1], 'name' => 'Alice']);
+
+        $this->assertSame("user.id,name\n1,Alice\n", $this->encoder->encode($row, 'csv'));
     }
 
     #[DataProvider('provideIterable')]

@@ -27,8 +27,15 @@ final class ArrayBodyCaster
      */
     public static function cast(array $body, \Closure $onStream): array
     {
-        array_walk_recursive($body, static function (&$v) use ($onStream) {
-            if (\is_resource($v) || $v instanceof StreamableInterface) {
+        $result = [];
+        foreach ($body as $key => $v) {
+            if (\is_array($v)) {
+                if (null !== \ReflectionReference::fromArrayElement($body, $key)) {
+                    // Let PHP reject recursive arrays before descending into a reference.
+                    array_walk_recursive($v, static function () {});
+                }
+                $v = self::cast($v, $onStream);
+            } elseif (\is_resource($v) || $v instanceof StreamableInterface) {
                 $v = $onStream($v instanceof StreamableInterface ? $v->toStream(false) : $v);
             } elseif (\is_object($v)) {
                 if ($vars = get_object_vars($v)) {
@@ -39,8 +46,9 @@ final class ArrayBodyCaster
                     $v = [];
                 }
             }
-        });
+            $result[$key] = $v;
+        }
 
-        return $body;
+        return $result;
     }
 }

@@ -158,6 +158,18 @@ class XmlUtilsTest extends TestCase
         ];
     }
 
+    public function testConvertDomToArrayWithConsecutiveCdataSections()
+    {
+        $dom = new \DOMDocument();
+        $dom->loadXML('<root><foo/><bar baz="1"/></root>');
+        foreach ($dom->documentElement->childNodes as $node) {
+            $node->appendChild($dom->createCDATASection(' a[b[0]]'));
+            $node->appendChild($dom->createCDATASection('> 1 '));
+        }
+
+        $this->assertSame(['foo' => 'a[b[0]]> 1', 'bar' => ['baz' => 1, 'value' => 'a[b[0]]> 1']], XmlUtils::convertDomElementToArray($dom->documentElement));
+    }
+
     #[DataProvider('getDataForPhpize')]
     public function testPhpize($expected, string $value)
     {

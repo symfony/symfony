@@ -411,6 +411,23 @@ class CommandTest extends TestCase
         $this->assertEquals('namespace:name [--foo] [--] [<bar> [<info>]]', $command->getSynopsis(), '->getSynopsis() returns the synopsis');
     }
 
+    public function testSynopsisReflectsChangesToNameAndDefinition()
+    {
+        $command = new Command('app:old');
+        $this->assertSame('app:old', $command->getSynopsis());
+        $this->assertSame('app:old', $command->getSynopsis(true));
+
+        $command->setName('app:new');
+        $this->assertSame('app:new', $command->getSynopsis());
+
+        $command->getDefinition()->addOption(new InputOption('dry-run'));
+        $this->assertSame('app:new [--dry-run]', $command->getSynopsis());
+        $this->assertSame('app:new [options]', $command->getSynopsis(true));
+
+        $command->setDefinition([new InputArgument('user', InputArgument::REQUIRED)]);
+        $this->assertSame('app:new <user>', $command->getSynopsis());
+    }
+
     public function testAddGetUsages()
     {
         $command = new \TestCommand();

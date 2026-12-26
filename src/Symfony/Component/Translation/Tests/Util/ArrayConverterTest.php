@@ -27,6 +27,10 @@ class ArrayConverterTest extends TestCase
     {
         return [
             [
+                ['a..b' => 'first', 'a.b' => 'second', 'more...dots' => 'third'],
+                ['a..b' => 'first', 'a' => ['b' => 'second'], 'more...dots' => 'third'],
+            ],
+            [
                 // input
                 [
                     'foo1' => 'bar',

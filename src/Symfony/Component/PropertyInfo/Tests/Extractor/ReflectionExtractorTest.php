@@ -1489,4 +1489,21 @@ class ReflectionExtractorTest extends TestCase
         $this->assertSame('addStaff', $writeInfo->getAdderInfo()->getName());
         $this->assertSame('removeStaff', $writeInfo->getRemoverInfo()->getName());
     }
+
+    public function testCachesSizeLimit()
+    {
+        $extractor = new ReflectionExtractor();
+        $readInfo = $extractor->getReadInfo(DummyWithSingularAndPlural::class, 'network');
+
+        for ($i = 0; $i < 2000; ++$i) {
+            $this->assertNull($extractor->getReadInfo(\stdClass::class, 'unknown'.$i));
+            $this->assertSame(PropertyWriteInfo::TYPE_NONE, $extractor->getWriteInfo(\stdClass::class, 'unknown'.$i)->getType());
+        }
+
+        [$readInfoCache, $accessorsAttributes] = \Closure::bind(fn () => [self::$readInfoCache, $this->accessorsAttributes], $extractor, ReflectionExtractor::class)();
+
+        $this->assertLessThanOrEqual(1001, \count($readInfoCache));
+        $this->assertLessThanOrEqual(1001, \count($accessorsAttributes));
+        $this->assertEquals($readInfo, $extractor->getReadInfo(DummyWithSingularAndPlural::class, 'network'));
+    }
 }

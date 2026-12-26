@@ -60,6 +60,11 @@ class RoundRobinTransport implements TransportInterface
 
     public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
     {
+        if (RawMessage::class === $message::class && 1 < \count($this->transports)) {
+            // Clones share a generator, so materialize it before the first transport can consume it.
+            $message->toString();
+        }
+
         $exception = null;
         $this->triedTransports = new \SplObjectStorage();
 

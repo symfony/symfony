@@ -286,6 +286,14 @@ class IpValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    #[DataProvider('getNonPublicIpsV4')]
+    public function testValidNoPublicIpsV4($ip)
+    {
+        $this->validator->validate($ip, new Ip(version: Ip::V4_NO_PUBLIC));
+
+        $this->assertNoViolation();
+    }
+
     public static function getInvalidIpsV4()
     {
         return [
@@ -625,6 +633,30 @@ class IpValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
+    #[DataProvider('getNonPublicIpsV6')]
+    public function testValidNoPublicIpsV6($ip)
+    {
+        $this->validator->validate($ip, new Ip(version: Ip::V6_NO_PUBLIC));
+
+        $this->assertNoViolation();
+    }
+
+    #[DataProvider('getValidPublicIpsV6')]
+    public function testInvalidNoPublicIpsV6($ip)
+    {
+        $constraint = new Ip(
+            version: Ip::V6_NO_PUBLIC,
+            message: 'myMessage',
+        );
+
+        $this->validator->validate($ip, $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ value }}', '"'.$ip.'"')
+            ->setCode(Ip::INVALID_IP_ERROR)
+            ->assertRaised();
+    }
+
     #[DataProvider('getInvalidReservedIpsV6')]
     public function testInvalidReservedIpsV6($ip)
     {
@@ -752,5 +784,34 @@ class IpValidatorTest extends ConstraintValidatorTestCase
     public static function getInvalidPublicIpsAll()
     {
         return array_merge(self::getInvalidPublicIpsV4(), self::getInvalidPublicIpsV6());
+    }
+
+    #[DataProvider('getNonPublicIpsAll')]
+    public function testValidNoPublicIpsAll($ip)
+    {
+        $this->validator->validate($ip, new Ip(version: Ip::ALL_NO_PUBLIC));
+
+        $this->assertNoViolation();
+    }
+
+    public static function getNonPublicIpsAll()
+    {
+        return array_merge(self::getNonPublicIpsV4(), self::getNonPublicIpsV6());
+    }
+
+    #[DataProvider('getValidPublicIpsAll')]
+    public function testInvalidNoPublicIpsAll($ip)
+    {
+        $constraint = new Ip(
+            version: Ip::ALL_NO_PUBLIC,
+            message: 'myMessage',
+        );
+
+        $this->validator->validate($ip, $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ value }}', '"'.$ip.'"')
+            ->setCode(Ip::INVALID_IP_ERROR)
+            ->assertRaised();
     }
 }

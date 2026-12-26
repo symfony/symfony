@@ -55,7 +55,6 @@ class Command implements SignalableCommandInterface
     private ?InputDefinition $fullDefinition = null;
     private bool $ignoreValidationErrors = false;
     private ?InvokableCommand $code = null;
-    private array $synopsis = [];
     private array $usages = [];
     private ?HelperSet $helperSet = null;
 
@@ -627,13 +626,7 @@ class Command implements SignalableCommandInterface
      */
     public function getSynopsis(bool $short = false): string
     {
-        $key = $short ? 'short' : 'long';
-
-        if (!isset($this->synopsis[$key])) {
-            $this->synopsis[$key] = trim(\sprintf('%s %s', $this->name, $this->definition->getSynopsis($short)));
-        }
-
-        return $this->synopsis[$key];
+        return trim(\sprintf('%s %s', $this->name, $this->definition->getSynopsis($short)));
     }
 
     /**

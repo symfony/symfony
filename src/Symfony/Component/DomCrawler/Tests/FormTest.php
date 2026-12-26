@@ -30,6 +30,27 @@ class FormTest extends TestCase
         class_exists(Form::class);
     }
 
+    public function testSubmitButtonFollowsFieldOrder()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="action" value="save"><button name="action" value="publish">Publish</button></form>');
+
+        $this->assertSame(['action' => 'publish'], $form->getPhpValues());
+    }
+
+    public function testHiddenFieldAfterSubmitButtonWins()
+    {
+        $crawler = new Crawler('<form><button name="action" value="publish">Publish</button><input type="hidden" name="action" value="save"></form>', 'http://example.com/');
+
+        $this->assertSame(['action' => 'save'], $crawler->selectButton('Publish')->form()->getPhpValues());
+    }
+
+    public function testSubmitButtonWithListNameIsOnlyAddedOnce()
+    {
+        $form = $this->createForm('<form><button name="actions[]" value="publish">Publish</button></form>');
+
+        $this->assertSame(['actions' => ['publish']], $form->getPhpValues());
+    }
+
     public function testImageButtonWithoutName()
     {
         $form = $this->createForm('<form><input type="image" /></form>');
@@ -183,6 +204,13 @@ class FormTest extends TestCase
 
         $this->assertEquals($values1, $form1->getPhpValues(), 'HTML5-compliant form attribute handled incorrectly');
         $this->assertEquals($values2, $form2->getPhpValues(), 'HTML5-compliant form attribute handled incorrectly');
+    }
+
+    public function testControlsInsideDatalistAreNotSubmitted()
+    {
+        $form = $this->createForm('<form><input name="city" list="cities" value="Paris"><datalist id="cities"><select name="legacy"><option>London</option></select></datalist><button>Save</button></form>');
+
+        $this->assertSame(['city' => 'Paris'], $form->getPhpValues());
     }
 
     public function testConstructorLoadsFieldsOfADetachedForm()
@@ -606,6 +634,17 @@ class FormTest extends TestCase
         $this->assertSame(['choice' => 'foo'], $form->getValues());
     }
 
+    public function testMultipleSelectPreservesNestedListIndices()
+    {
+        $form = $this->createForm('<form>
+            <select name="teams[][roles][]" multiple><option selected>admin</option></select>
+            <select name="teams[][roles][]" multiple><option selected>user</option></select>
+            <input type="submit" />
+        </form>');
+
+        $this->assertSame(['teams' => [['roles' => ['admin']], ['roles' => ['user']]]], $form->getPhpValues());
+    }
+
     public function testMultipleSelectSkipsSelectedDisabledOptions()
     {
         $form = $this->createForm('<form><select name="choice[]" multiple><option selected disabled>foo</option><optgroup disabled><option selected>bar</option></optgroup><option selected>baz</option><option>qux</option></select><input type="submit" /></form>');
@@ -966,6 +1005,14 @@ class FormTest extends TestCase
 
         $this->assertFalse($form->has('foo'), '->has() returns false if a field is not in the form');
         $this->assertTrue($form->has('bar'), '->has() returns true if a field is in the form');
+    }
+
+    public function testRemoveMissingChildOfSimpleField()
+    {
+        $form = $this->createForm('<form><input name="user" value="Alice" /><input type="submit" /></form>');
+        $form->remove('user[email]');
+
+        $this->assertSame(['user' => 'Alice'], $form->getValues());
     }
 
     public function testRemove()

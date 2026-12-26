@@ -19,6 +19,7 @@ use Symfony\Component\Tui\Render\RenderRequestorInterface;
 use Symfony\Component\Tui\Render\WidgetRendererInterface;
 use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\FocusableInterface;
+use Symfony\Component\Tui\Widget\ParentInterface;
 
 /**
  * Owns the focused-widget state and handles focus navigation.
@@ -99,6 +100,36 @@ class FocusManager
         $this->changeFocus($next, false);
 
         return true;
+    }
+
+    /**
+     * Focus the first visible widget that can be among a widget and its descendants.
+     *
+     * @internal
+     *
+     * @return bool Whether there is one
+     */
+    public function focusWithin(AbstractWidget $widget): bool
+    {
+        if ($this->isHidden($widget)) {
+            return false;
+        }
+
+        if ($widget instanceof FocusableInterface) {
+            $this->changeFocus($widget, false);
+
+            return true;
+        }
+
+        if ($widget instanceof ParentInterface) {
+            foreach ($widget->all() as $child) {
+                if ($this->focusWithin($child)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

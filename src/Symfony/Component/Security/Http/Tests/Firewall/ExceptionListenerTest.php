@@ -27,6 +27,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\LazyResponseException;
 use Symfony\Component\Security\Core\Exception\LogoutException;
 use Symfony\Component\Security\Http\Authorization\AccessDeniedHandlerInterface;
 use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
@@ -183,6 +184,60 @@ class ExceptionListenerTest extends TestCase
 
         $listener->unregister($dispatcher);
         $this->assertSame([], $dispatcher->getListeners());
+    }
+
+    public function testResponseOfTheEntryPointIsPrivate()
+    {
+        $response = (new Response('Login'))->setPublic();
+
+        $event = $this->createEvent(new AuthenticationException());
+        $this->createExceptionListener(null, null, null, $this->createEntryPoint($response))->onKernelException($event);
+
+        $this->assertSame($response, $event->getResponse());
+        $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testResponseOfTheAccessDeniedHandlerIsPrivate()
+    {
+        $response = (new Response('Denied'))->setPublic();
+        $accessDeniedHandler = $this->createMock(AccessDeniedHandlerInterface::class);
+        $accessDeniedHandler->expects($this->once())->method('handle')->willReturn($response);
+
+        $event = $this->createEvent(new AccessDeniedException());
+        $this->createExceptionListener(null, $this->createTrustResolver(true), null, null, null, $accessDeniedHandler)->onKernelException($event);
+
+        $this->assertSame($response, $event->getResponse());
+        $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testResponseOfTheErrorPageIsPrivate()
+    {
+        $response = (new Response('Denied'))->setPublic();
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $kernel->expects($this->once())->method('handle')->willReturn($response);
+        $httpUtils = $this->createMock(HttpUtils::class);
+        $httpUtils->expects($this->once())->method('createRequest')->willReturn(Request::create('/error'));
+
+        $event = $this->createEvent(new AccessDeniedException(), $kernel);
+        $this->createExceptionListener(null, $this->createTrustResolver(true), $httpUtils, null, '/error')->onKernelException($event);
+
+        $this->assertSame($response, $event->getResponse());
+        $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testResponseOfTheLazyFirewallIsPrivate()
+    {
+        $response = (new Response('Login'))->setPublic();
+
+        $event = $this->createEvent(new LazyResponseException($response));
+        $this->createExceptionListener()->onKernelException($event);
+
+        $this->assertSame($response, $event->getResponse());
+        $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
     }
 
     public static function getAccessDeniedExceptionProvider()

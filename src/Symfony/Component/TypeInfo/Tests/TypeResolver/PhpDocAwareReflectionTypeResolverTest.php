@@ -18,6 +18,7 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\AnotherNamespace\DummyInDifferentN
 use Symfony\Component\TypeInfo\Tests\Fixtures\Dummy;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyUsingTraitInDifferentNs;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyUsingTraitWithUses;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithNullableNativeTypes;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithPhpDoc;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
@@ -81,6 +82,33 @@ class PhpDocAwareReflectionTypeResolverTest extends TestCase
         };
 
         $this->assertEquals(Type::union(Type::array(Type::list(Type::int()), Type::string()), Type::list(Type::int())), TypeResolver::create()->resolve(new \ReflectionMethod($fixture, 'items')));
+    }
+
+    #[DataProvider('nullableNativeTypeDataProvider')]
+    public function testNullableNativeTypeWithNonNullablePhpDoc(Type $expected, \Reflector $reflector)
+    {
+        $this->assertEquals($expected, TypeResolver::create()->resolve($reflector));
+    }
+
+    /**
+     * @return iterable<string, array{0: Type, 1: \Reflector}>
+     */
+    public static function nullableNativeTypeDataProvider(): iterable
+    {
+        $reflection = new \ReflectionClass(DummyWithNullableNativeTypes::class);
+
+        yield 'property' => [Type::nullable(Type::list(Type::int())), $reflection->getProperty('list')];
+        yield 'property with a union type' => [Type::nullable(Type::int()), $reflection->getProperty('union')];
+        yield 'property with a nullable PHPDoc type' => [Type::nullable(Type::list(Type::int())), $reflection->getProperty('nullable')];
+        yield 'property with a "mixed" native type' => [Type::int(), $reflection->getProperty('mixed')];
+        yield 'property without a native type' => [Type::int(), $reflection->getProperty('untyped')];
+        yield 'property with a non-nullable native type' => [Type::list(Type::int()), $reflection->getProperty('nonNullable')];
+        yield 'promoted property with "@param"' => [Type::nullable(Type::list(Type::int())), $reflection->getProperty('promoted')];
+        yield 'promoted property with "@var"' => [Type::nullable(Type::list(Type::int())), $reflection->getProperty('promotedVar')];
+        yield 'parameter' => [Type::nullable(Type::list(Type::int())), $reflection->getMethod('getList')->getParameters()[0]];
+        yield 'return type' => [Type::nullable(Type::list(Type::int())), $reflection->getMethod('getList')];
+        yield 'return type with "never"' => [Type::never(), $reflection->getMethod('getNever')];
+        yield 'return type with "void"' => [Type::void(), $reflection->getMethod('getVoid')];
     }
 
     public function testFallbackWhenNoPhpDoc()

@@ -24,6 +24,7 @@ use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeContext\TypeContext;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Resolves type on reflection prioriziting PHP documentation.
@@ -86,19 +87,30 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
                 $tagValue = $tag->value;
 
                 if ('@var' === $tagName && $tagValue instanceof VarTagValueNode) {
-                    return $this->stringTypeResolver->resolve((string) $tagValue, $typeContext);
+                    return $this->addNativeNull($this->stringTypeResolver->resolve((string) $tagValue, $typeContext), $subject);
                 }
 
                 if ('@param' === $tagName && $tagValue instanceof ParamTagValueNode && '$'.$subject->getName() === $tagValue->parameterName) {
-                    return $this->stringTypeResolver->resolve((string) $tagValue, $typeContext);
+                    return $this->addNativeNull($this->stringTypeResolver->resolve((string) $tagValue, $typeContext), $subject);
                 }
 
                 if ('@return' === $tagName && $tagValue instanceof ReturnTagValueNode) {
-                    return $this->stringTypeResolver->resolve((string) $tagValue, $typeContext);
+                    return $this->addNativeNull($this->stringTypeResolver->resolve((string) $tagValue, $typeContext), $subject);
                 }
             }
         }
 
         return $this->reflectionTypeResolver->resolve($subject);
+    }
+
+    private function addNativeNull(Type $type, \ReflectionProperty|\ReflectionParameter|\ReflectionFunctionAbstract $subject): Type
+    {
+        $nativeType = $subject instanceof \ReflectionFunctionAbstract ? $subject->getReturnType() : $subject->getType();
+
+        if (!$nativeType?->allowsNull() || 'mixed' === (string) $nativeType || $type->isIdentifiedBy(TypeIdentifier::NEVER, TypeIdentifier::VOID)) {
+            return $type;
+        }
+
+        return Type::nullable($type);
     }
 }

@@ -2381,6 +2381,26 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([], $result);
     }
 
+    #[DataProvider('provideWildcardWithLiteralAsteriskKey')]
+    public function testWildcardOnStreamWithLiteralAsteriskKey(string $json, string $path, array $expected)
+    {
+        $stream = self::createStream($json);
+
+        try {
+            $this->assertSame($expected, (new JsonCrawler($stream))->find($path));
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    public static function provideWildcardWithLiteralAsteriskKey(): iterable
+    {
+        yield 'wildcard at root with matching asterisk key' => ['{"*":{"b":1},"x":{"b":2}}', '$.*.b', [1, 2]];
+        yield 'wildcard at root with non-matching object asterisk key' => ['{"*":{"c":1},"x":{"b":2}}', '$.*.b', [2]];
+        yield 'wildcard at root with scalar asterisk key' => ['{"*":"scalar","x":{"b":2}}', '$.*.b', [2]];
+        yield 'wildcard after named key with asterisk key' => ['{"routes":{"*":{"handler":"fallback"},"home":{"handler":"index"}}}', '$.routes.*.handler', ['fallback', 'index']];
+    }
+
     private static function getBookstoreCrawler(): JsonCrawler
     {
         return new JsonCrawler(<<<JSON

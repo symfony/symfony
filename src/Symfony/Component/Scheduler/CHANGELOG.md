@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `#[AsOneTimeTask]`, the `scheduler:run-one-time-tasks` and `debug:one-time-tasks` commands and the `scheduler.one_time_tasks` option, to run a command or a service once per environment after it is deployed; a task whose message cannot be dispatched stays pending, and the redelivered message of a task that is done is skipped
+
 8.2
 ---
 

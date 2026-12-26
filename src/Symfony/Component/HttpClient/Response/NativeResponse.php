@@ -18,6 +18,7 @@ use Symfony\Component\HttpClient\Internal\Canary;
 use Symfony\Component\HttpClient\Internal\ClientState;
 use Symfony\Component\HttpClient\Internal\Dechunker;
 use Symfony\Component\HttpClient\Internal\NativeClientState;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -127,7 +128,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                 throw new TransportException($msg);
             }
 
-            $this->logger?->info(\sprintf('%s for "%s".', $msg, $url ?? $this->url));
+            $this->logger?->info(\sprintf('%s for "%s".', $msg, DefaultRedactor::redactUrlForMessage($url ?? $this->url)));
         });
 
         try {
@@ -160,7 +161,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
 
                 // Send request and follow redirects when needed
                 if (!$this->handle = $h = fopen($url, 'r', false, $this->context)) {
-                    throw new TransportException(\sprintf('Connection could not be established for "%s".', implode('', $this->info['url'])));
+                    throw new TransportException(\sprintf('Connection could not be established for "%s".', DefaultRedactor::redactUrlForMessage(implode('', $this->info['url']))));
                 }
 
                 self::addResponseHeaders(stream_get_meta_data($h)['wrapper_data'], $this->info, $this->headers, $this->info['debug']);
@@ -183,11 +184,11 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
 
                 // fopen() doesn't fail when the connection closes or times out before the end of the headers
                 if ($meta['eof']) {
-                    throw new TransportException(\sprintf('Connection closed before the end of the response headers for "%s".', implode('', $this->info['url'])));
+                    throw new TransportException(\sprintf('Connection closed before the end of the response headers for "%s".', DefaultRedactor::redactUrlForMessage(implode('', $this->info['url']))));
                 }
 
                 if ($meta['timed_out']) {
-                    throw new TransportException(\sprintf('Idle timeout reached for "%s".', implode('', $this->info['url'])));
+                    throw new TransportException(\sprintf('Idle timeout reached for "%s".', DefaultRedactor::redactUrlForMessage(implode('', $this->info['url']))));
                 }
 
                 $url = $resolver($this->multi, $this->headers['location'][0] ?? null, $this->context);
@@ -196,7 +197,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                     break;
                 }
 
-                $this->logger?->info(\sprintf('Redirecting: "%s %s"', $this->info['http_code'], $url ?? $this->url));
+                $this->logger?->info(\sprintf('Redirecting: "%s %s"', $this->info['http_code'], DefaultRedactor::redactUrlForMessage($url ?? $this->url)));
             }
         } catch (\Throwable $e) {
             $this->close();

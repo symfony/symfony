@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient\Internal;
 
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 use Symfony\Component\HttpClient\Response\AsyncContext;
 use Symfony\Component\HttpClient\Response\AsyncResponse;
 use Symfony\Contracts\HttpClient\ChunkInterface;
@@ -119,7 +120,7 @@ trait FollowRedirectsTrait
             } elseif (false !== $bodyOffset && isset($options['body'])) {
                 fseek($options['body'], $bodyOffset);
             } elseif (!\is_string($options['body'] ?? '')) {
-                throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', $url));
+                throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', DefaultRedactor::redactUrlForMessage($url)));
             }
 
             // Authorization and Cookie headers MUST NOT follow except for the initial scheme, host and port

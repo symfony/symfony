@@ -18,6 +18,7 @@ use Amp\ByteStream\ReadableStream;
 use Amp\Cancellation;
 use Amp\Http\Client\HttpContent;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 
 /**
  * @author Nicolas Grekas <p@tchwork.com>
@@ -150,7 +151,7 @@ class AmpBody implements HttpContent, ReadableStream, \IteratorAggregate
         }
 
         if (!\is_resource($body->resource) || !stream_get_meta_data($body->resource)['seekable'] || 0 !== fseek($body->resource, $body->offset)) {
-            throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', $body->info['url']));
+            throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', DefaultRedactor::redactUrlForMessage($body->info['url'])));
         }
 
         if ($body->body->isClosed()) {

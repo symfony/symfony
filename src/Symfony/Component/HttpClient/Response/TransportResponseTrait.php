@@ -19,6 +19,7 @@ use Symfony\Component\HttpClient\Chunk\LastChunk;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\Canary;
 use Symfony\Component\HttpClient\Internal\ClientState;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 
 /**
  * Implements common logic for transport-level response classes.
@@ -198,7 +199,7 @@ trait TransportResponseTrait
                             $maxDurationExpiry = min($maxDurationExpiry, $response->maxDurationExpiry);
                         } else {
                             $multi->handlesActivity[$j][] = null;
-                            $multi->handlesActivity[$j][] = new TransportException(\sprintf('Max duration was reached for "%s".', $response->getInfo('url')));
+                            $multi->handlesActivity[$j][] = new TransportException(\sprintf('Max duration was reached for "%s".', DefaultRedactor::redactUrlForMessage($response->getInfo('url'))));
                         }
                     }
 
@@ -211,7 +212,7 @@ trait TransportResponseTrait
                         continue;
                     } elseif (($idleTime = null === $timeout && $response->pauseExpiry ? min($elapsedTimeout, hrtime(true) / 1E9 - $response->pauseExpiry) : $elapsedTimeout) >= $timeoutMax) {
                         $response->didTimeout = true;
-                        $multi->handlesActivity[$j] = [new ErrorChunk($response->offset, \sprintf('Idle timeout reached for "%s".', $response->getInfo('url')))];
+                        $multi->handlesActivity[$j] = [new ErrorChunk($response->offset, \sprintf('Idle timeout reached for "%s".', DefaultRedactor::redactUrlForMessage($response->getInfo('url'))))];
                         $multi->lastTimeout ??= $lastActivity;
                         $elapsedTimeout = $timeoutMax;
                     } else {
@@ -235,7 +236,7 @@ trait TransportResponseTrait
                             }
 
                             if (null !== $response->inflate && false === $chunk = self::inflate($response->inflate, $chunk)) {
-                                $multi->handlesActivity[$j] = [null, new TransportException(\sprintf('Error while processing content unencoding for "%s".', $response->getInfo('url')))];
+                                $multi->handlesActivity[$j] = [null, new TransportException(\sprintf('Error while processing content unencoding for "%s".', DefaultRedactor::redactUrlForMessage($response->getInfo('url'))))];
                                 continue;
                             }
 
@@ -279,7 +280,7 @@ trait TransportResponseTrait
                                 $info = $response->getInfo();
                                 $response->logger->info('Response: "{http_code} {url}" {total_time} seconds', [
                                     'http_code' => $info['http_code'],
-                                    'url' => $info['url'],
+                                    'url' => DefaultRedactor::redactUrlForMessage($info['url']),
                                     'total_time' => $info['total_time'],
                                 ]);
                             }

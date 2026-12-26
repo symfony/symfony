@@ -109,6 +109,19 @@ final class DefaultRedactor implements RedactorInterface
         $this->formFieldDenyList = array_merge($this->bodyFieldDenyList, $this->queryParamDenyList);
     }
 
+    /**
+     * Masks a URL with the default deny-list, for exception messages and log lines
+     * that report a request URL as text.
+     *
+     * @internal
+     */
+    public static function redactUrlForMessage(string $url): string
+    {
+        static $redactor;
+
+        return ($redactor ??= new self())->redactUrl($url);
+    }
+
     public function redactUrl(string $url): string
     {
         [$url, $fragment] = explode('#', $url, 2) + [1 => null];

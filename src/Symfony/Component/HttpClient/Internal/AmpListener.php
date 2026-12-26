@@ -22,6 +22,7 @@ use Amp\Http\Client\Response;
 use Amp\Socket\InternetAddress;
 use Revolt\EventLoop;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 
 /**
  * @author Nicolas Grekas <p@tchwork.com>
@@ -74,7 +75,7 @@ class AmpListener implements EventListener
 
         if (0 < $this->maxConnectDuration) {
             $this->connectTimerId = EventLoop::delay($this->maxConnectDuration, function (): void {
-                $this->canceller->cancel(new TransportException(\sprintf('Max connect duration was reached for "%s".', $this->info['url'])));
+                $this->canceller->cancel(new TransportException(\sprintf('Max connect duration was reached for "%s".', DefaultRedactor::redactUrlForMessage($this->info['url']))));
             });
         }
 
@@ -130,7 +131,7 @@ class AmpListener implements EventListener
                 $pin = base64_encode(hash('sha256', $pin, true));
 
                 if (!\in_array($pin, $this->pinSha256, true)) {
-                    throw new TransportException(\sprintf('SSL public key does not match pinned public key for "%s".', $this->info['url']));
+                    throw new TransportException(\sprintf('SSL public key does not match pinned public key for "%s".', DefaultRedactor::redactUrlForMessage($this->info['url'])));
                 }
             }
         }

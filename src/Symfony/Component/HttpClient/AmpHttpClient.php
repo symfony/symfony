@@ -21,6 +21,7 @@ use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\AmpClientState;
+use Symfony\Component\HttpClient\Recorder\Redactor\DefaultRedactor;
 use Symfony\Component\HttpClient\Response\AmpResponse;
 use Symfony\Component\HttpClient\Response\ResponseStream;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -161,7 +162,7 @@ final class AmpHttpClient implements HttpClientInterface, LoggerAwareInterface, 
                     $pushDeferred->error(new CancelledException());
                 }
 
-                $this->logger?->debug(\sprintf('Unused pushed response: "%s"', $pushedUrl));
+                $this->logger?->debug(\sprintf('Unused pushed response: "%s"', DefaultRedactor::redactUrlForMessage($pushedUrl)));
             }
         }
 

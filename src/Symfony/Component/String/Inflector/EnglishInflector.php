@@ -368,6 +368,19 @@ final class EnglishInflector implements InflectorInterface
         // heroes (hero)
         ['oreh', 4, true, true, 'heroes'],
 
+        // potatoes (potato), tomatoes (tomato)
+        ['otatop', 6, true, true, 'potatoes'],
+        ['otamot', 6, true, true, 'tomatoes'],
+
+        // vetoes (veto)
+        ['otev', 4, true, true, 'vetoes'],
+
+        // torpedoes (torpedo)
+        ['odeprot', 7, true, true, 'torpedoes'],
+
+        // embargoes (embargo)
+        ['ograbme', 7, true, true, 'embargoes'],
+
         // atlases (atlas)
         ['salta', 5, true, true, 'atlases'],
 

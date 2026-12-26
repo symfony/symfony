@@ -280,6 +280,14 @@ class DefinitionTest extends TestCase
 
     public function testSetArgument()
     {
+        $def = new Definition();
+        $this->assertSame($def, $def->setArgument('$path', 'foo'));
+        $def->setArgument('$path', 'bar');
+        $this->assertSame(['$path' => 'bar'], $def->getArguments());
+    }
+
+    public function testReplaceArgument()
+    {
         $def = new Definition('stdClass');
 
         $def->addArgument('foo');

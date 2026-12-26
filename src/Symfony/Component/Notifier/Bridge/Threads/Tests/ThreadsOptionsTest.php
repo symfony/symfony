@@ -49,6 +49,34 @@ final class ThreadsOptionsTest extends TestCase
         ], $options->toArray());
     }
 
+    public function testAltTextIsSentForAnImage()
+    {
+        $options = (new ThreadsOptions())->imageUrl('https://example.com/a.jpg')->altText('A red bicycle');
+
+        self::assertSame('A red bicycle', $options->getAltText());
+        self::assertSame([
+            'media_type' => 'IMAGE',
+            'image_url' => 'https://example.com/a.jpg',
+            'alt_text' => 'A red bicycle',
+        ], $options->toArray());
+    }
+
+    public function testAltTextIsSentForAVideo()
+    {
+        $options = (new ThreadsOptions())->videoUrl('https://example.com/a.mp4')->altText('A red bicycle');
+
+        self::assertSame([
+            'media_type' => 'VIDEO',
+            'video_url' => 'https://example.com/a.mp4',
+            'alt_text' => 'A red bicycle',
+        ], $options->toArray());
+    }
+
+    public function testAltTextIsNotSentForATextPost()
+    {
+        self::assertSame(['media_type' => 'TEXT'], (new ThreadsOptions())->altText('A red bicycle')->toArray());
+    }
+
     public function testDefaultToArray()
     {
         self::assertSame(['media_type' => 'TEXT'], (new ThreadsOptions())->toArray());

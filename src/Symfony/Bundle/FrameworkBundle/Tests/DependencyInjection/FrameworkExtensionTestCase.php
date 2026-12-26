@@ -83,6 +83,7 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver\LockValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RateLimitValueResolver;
 use Symfony\Component\HttpKernel\DependencyInjection\LoggerPass;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
+use Symfony\Component\HttpKernel\EventListener\IdempotencyListener;
 use Symfony\Component\HttpKernel\EventListener\LockAttributeListener;
 use Symfony\Component\HttpKernel\EventListener\ProfilerListener;
 use Symfony\Component\HttpKernel\EventListener\RateLimitAttributeListener;
@@ -735,6 +736,24 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->hasDefinition('lock.default.factory'));
         $this->assertSame('.lock.flock.store', (string) $container->getDefinition('lock.default.factory')->getArgument(0));
         $this->assertSame('lock.default.factory', (string) $container->getAlias('lock.factory'));
+    }
+
+    public function testIdempotencyListener()
+    {
+        $container = $this->createContainerFromFile('legacy_lock');
+        if (!class_exists(IdempotencyListener::class)) {
+            $this->assertFalse($container->hasDefinition('idempotency.listener'));
+
+            return;
+        }
+
+        $definition = $container->getDefinition('idempotency.listener');
+        $locator = $definition->getArgument(0);
+        $this->assertInstanceOf(ServiceLocatorArgument::class, $locator);
+        $this->assertSame('lock.factory', $locator->getTaggedIteratorArgument()->getTag());
+        $this->assertSame('name', $locator->getTaggedIteratorArgument()->getIndexAttribute());
+        $this->assertSame('cache.idempotency', (string) $definition->getArgument(1));
+        $this->assertTrue($definition->hasTag('kernel.event_subscriber'));
     }
 
     public function testLockAttributeListener()

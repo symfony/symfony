@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -25,9 +26,11 @@ use Symfony\Component\JsonStreamer\JsonStreamReader;
 use Symfony\Component\JsonStreamer\JsonStreamWriter;
 use Symfony\Component\JsonStreamer\StreamReaderInterface;
 use Symfony\Component\JsonStreamer\StreamWriterInterface;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\CamelCaseDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\StreamableDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\HeightValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\ValueObject\Height;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeInfoBundle;
 
@@ -82,6 +85,29 @@ class JsonStreamerBundleTest extends TestCase
         $dummy->height = new Height(10, 'meters');
 
         $this->assertSame('{"@id":1,"name":null,"height":"10 meters"}', (string) $writer->write($dummy, Type::object(StreamableDummy::class)));
+    }
+
+    public function testTheNameConverterIsUsedForReadingAndWriting()
+    {
+        $container = $this->boot(['name_converter' => 'test.name_converter']);
+
+        $dummy = new CamelCaseDummy();
+        $dummy->firstName = 'Felix';
+        $dummy->owner = 1;
+
+        $type = Type::object(CamelCaseDummy::class);
+        $json = '{"first_name":"Felix","ownerId":1}';
+
+        $this->assertSame($json, (string) $container->get('test.stream_writer')->write($dummy, $type));
+        $this->assertEquals($dummy, $container->get('test.stream_reader')->read($json, $type));
+    }
+
+    public function testAMissingNameConverterIsReported()
+    {
+        $this->expectException(ServiceNotFoundException::class);
+        $this->expectExceptionMessage('non-existent service "missing"');
+
+        $this->boot(['name_converter' => 'missing']);
     }
 
     public function testTheStreamableClassesAreWarmedUp()
@@ -205,6 +231,7 @@ class TestJsonStreamerKernel extends AbstractKernel
         $container->services()
             ->set(StreamableDummy::class)->autoconfigure()
             ->set(HeightValueObjectTransformer::class)->autoconfigure()
+            ->set('test.name_converter', CamelCaseToSnakeCaseNameConverter::class)
             ->alias('test.stream_writer', 'json_streamer.stream_writer')->public()
             ->alias('test.stream_reader', 'json_streamer.stream_reader')->public()
             ->alias('test.cache_warmer', '.json_streamer.cache_warmer.streamer')->public()

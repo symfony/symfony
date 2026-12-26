@@ -18,6 +18,7 @@ use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Kernel\RequiredBundle;
 use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 use Symfony\Component\JsonStreamer\Attribute\JsonStreamable;
 use Symfony\Component\JsonStreamer\DependencyInjection\CheckTypeInfoPass;
@@ -53,6 +54,11 @@ class JsonStreamerBundle extends AbstractBundle
         $definition->rootNode()
             ->canBeDisabled()
             ->children()
+                ->stringNode('name_converter')
+                    ->info('The service id of the name converter applied to the names of the properties without "#[StreamedName]"')
+                    ->example('serializer.name_converter.camel_case_to_snake_case')
+                    ->defaultNull()
+                ->end()
                 ->arrayNode('default_options')
                     ->addDefaultsIfNotSet()
                     ->ignoreExtraKeys(false)
@@ -85,6 +91,12 @@ class JsonStreamerBundle extends AbstractBundle
         $container->setParameter('.json_streamer.default_options', $config['default_options']);
         $container->setParameter('.json_streamer.stream_writers_dir', '%kernel.cache_dir%/json_streamer/stream_writer');
         $container->setParameter('.json_streamer.stream_readers_dir', '%kernel.cache_dir%/json_streamer/stream_reader');
+
+        if (null !== $config['name_converter']) {
+            foreach (['write', 'read'] as $direction) {
+                $container->getDefinition(".json_streamer.$direction.property_metadata_loader.attribute")->setArgument(3, new Reference($config['name_converter']));
+            }
+        }
 
         if (!interface_exists(CacheWarmerInterface::class)) {
             $container->removeDefinition('.json_streamer.cache_warmer.streamer');

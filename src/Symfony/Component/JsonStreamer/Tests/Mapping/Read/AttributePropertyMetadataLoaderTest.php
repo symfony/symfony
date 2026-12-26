@@ -12,6 +12,7 @@
 namespace Symfony\Component\JsonStreamer\Tests\Mapping\Read;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\JsonStreamer\Attribute\StreamedName;
 use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadata;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoader;
@@ -26,6 +27,7 @@ use Symfony\Component\JsonStreamer\Tests\ServiceContainer;
 use Symfony\Component\JsonStreamer\Transformer\DateTimeValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\PropertyValueTransformerInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 
@@ -105,5 +107,33 @@ class AttributePropertyMetadataLoaderTest extends TestCase
         $this->expectExceptionMessage(\sprintf('The "%s" property value transformer service does not implement "%s".', DivideStringAndCastToIntValueTransformer::class, PropertyValueTransformerInterface::class));
 
         $loader->load(DummyWithValueTransformerAttributes::class);
+    }
+
+    public function testNameConverterDoesNotOverrideStreamedName()
+    {
+        $loader = new AttributePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new ServiceContainer(), TypeResolver::create(), new CamelCaseToSnakeCaseNameConverter());
+
+        $object = new class {
+            public string $firstName;
+            #[StreamedName('ownerId')]
+            public int $ownerIdentifier;
+        };
+
+        $this->assertSame(['first_name', 'ownerId'], array_keys($loader->load($object::class)));
+    }
+
+    public function testThrowWhenConvertedNamesCollide()
+    {
+        $loader = new AttributePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new ServiceContainer(), TypeResolver::create(), new CamelCaseToSnakeCaseNameConverter());
+
+        $object = new class {
+            public string $fooBar;
+            public string $foo_bar;
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('have the same "foo_bar" streamed name.');
+
+        $loader->load($object::class);
     }
 }

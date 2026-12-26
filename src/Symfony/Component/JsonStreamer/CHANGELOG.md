@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add a `name_converter` configuration option to convert the streamed names of the properties
+
 8.2
 ---
 

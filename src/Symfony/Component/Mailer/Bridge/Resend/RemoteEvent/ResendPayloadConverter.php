@@ -31,9 +31,12 @@ final class ResendPayloadConverter implements PayloadConverterInterface
             };
 
             $event = new MailerDeliveryEvent($name, $payload['data']['email_id'], $payload);
-            if (MailerDeliveryEvent::DROPPED === $name) {
-                $event->setReason($payload['data']['failed']['reason'] ?? $payload['data']['suppressed']['message'] ?? '');
-            }
+            $event->setReason(match ($payload['type']) {
+                'email.bounced' => $payload['data']['bounce']['message'] ?? '',
+                'email.failed' => $payload['data']['failed']['reason'] ?? '',
+                'email.suppressed' => $payload['data']['suppressed']['message'] ?? '',
+                default => '',
+            });
         } else {
             $name = match ($payload['type']) {
                 'email.clicked' => MailerEngagementEvent::CLICK,

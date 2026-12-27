@@ -352,6 +352,11 @@ class Connection
         ]));
     }
 
+    public function deletesOnRejection(): bool
+    {
+        return $this->configuration['delete_on_rejection'];
+    }
+
     public function reject(string $id): void
     {
         if ($this->configuration['delete_on_rejection']) {

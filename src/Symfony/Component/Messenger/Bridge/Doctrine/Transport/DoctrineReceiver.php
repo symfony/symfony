@@ -17,6 +17,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\MessageDecodingFailedStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
@@ -74,7 +75,13 @@ class DoctrineReceiver implements ListableReceiverInterface, MessageCountAwareIn
             return [];
         }
 
-        return [$this->createEnvelopeFromData($doctrineEnvelope)];
+        try {
+            return [$this->createEnvelopeFromData($doctrineEnvelope)];
+        } catch (MessageDecodingFailedException $exception) {
+            $this->connection->reject($doctrineEnvelope['id']);
+
+            throw $exception;
+        }
     }
 
     public function ack(Envelope $envelope): void
@@ -114,7 +121,7 @@ class DoctrineReceiver implements ListableReceiverInterface, MessageCountAwareIn
         }
 
         foreach ($doctrineEnvelopes as $doctrineEnvelope) {
-            yield $this->createEnvelopeFromData($doctrineEnvelope);
+            yield $this->createListedEnvelope($doctrineEnvelope);
         }
     }
 
@@ -130,7 +137,7 @@ class DoctrineReceiver implements ListableReceiverInterface, MessageCountAwareIn
             return null;
         }
 
-        return $this->createEnvelopeFromData($doctrineEnvelope);
+        return $this->createListedEnvelope($doctrineEnvelope);
     }
 
     private function findDoctrineReceivedStamp(Envelope $envelope): DoctrineReceivedStamp
@@ -145,18 +152,28 @@ class DoctrineReceiver implements ListableReceiverInterface, MessageCountAwareIn
         return $doctrineReceivedStamp;
     }
 
-    private function createEnvelopeFromData(array $data): Envelope
+    /**
+     * Lists the messages that cannot be decoded with their error as content, so that they can be shown and removed.
+     */
+    private function createListedEnvelope(array $data): Envelope
     {
         try {
-            $envelope = $this->serializer->decode([
-                'body' => $data['body'],
-                'headers' => $data['headers'],
-            ]);
+            return $this->createEnvelopeFromData($data);
         } catch (MessageDecodingFailedException $exception) {
-            $this->connection->reject($data['id']);
-
-            throw $exception;
+            return new Envelope($exception, [
+                new MessageDecodingFailedStamp(),
+                new DoctrineReceivedStamp($data['id']),
+                new TransportMessageIdStamp($data['id']),
+            ]);
         }
+    }
+
+    private function createEnvelopeFromData(array $data): Envelope
+    {
+        $envelope = $this->serializer->decode([
+            'body' => $data['body'],
+            'headers' => $data['headers'],
+        ]);
 
         return $envelope
             ->withoutAll(TransportMessageIdStamp::class)

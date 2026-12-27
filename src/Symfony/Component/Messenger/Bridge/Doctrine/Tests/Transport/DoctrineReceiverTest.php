@@ -22,6 +22,7 @@ use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineReceiver;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\MessageDecodingFailedStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
@@ -109,6 +110,24 @@ class DoctrineReceiverTest extends TestCase
         $messageIdStamps = $actualEnvelope->all(TransportMessageIdStamp::class);
 
         $this->assertCount(1, $messageIdStamps);
+    }
+
+    public function testInspectingAnUndecodableMessageDoesNotRejectIt()
+    {
+        $serializer = $this->createStub(PhpSerializer::class);
+        $serializer->method('decode')->willThrowException(new MessageDecodingFailedException('Unknown message'));
+        $connection = $this->createMock(Connection::class);
+        $connection->method('find')->willReturn($this->createDoctrineEnvelope());
+        $connection->method('findAll')->willReturn([$this->createDoctrineEnvelope()]);
+        $connection->expects($this->never())->method('reject');
+        $receiver = new DoctrineReceiver($connection, $serializer);
+
+        foreach ([$receiver->find(1), ...$receiver->all()] as $envelope) {
+            $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());
+            $this->assertSame('Unknown message', $envelope->getMessage()->getMessage());
+            $this->assertNotNull($envelope->last(MessageDecodingFailedStamp::class));
+            $this->assertSame(1, $envelope->last(TransportMessageIdStamp::class)->getId());
+        }
     }
 
     public function testAll()

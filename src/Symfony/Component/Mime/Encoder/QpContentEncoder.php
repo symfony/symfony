@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Mime\Encoder;
 
+use Symfony\Component\Mime\Exception\RuntimeException;
+
 /**
  * @author Lars Strojny
  */
@@ -23,7 +25,15 @@ final class QpContentEncoder implements ContentEncoderInterface
         }
 
         // we don't use PHP stream filters here as the content should be small enough
-        yield $this->encodeString(stream_get_contents($stream), 'utf-8', 0, $maxLineLength);
+        $content = '';
+        while ('' !== $chunk = fread($stream, 16372)) {
+            if (false === $chunk) {
+                throw new RuntimeException('Unable to read the content stream.');
+            }
+            $content .= $chunk;
+        }
+
+        yield $this->encodeString($content, 'utf-8', 0, $maxLineLength);
     }
 
     public function getName(): string

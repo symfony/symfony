@@ -43,6 +43,17 @@ class DoctrineIntegrationTest extends TestCase
         $this->driverConnection->close();
     }
 
+    public function testCannotRemoveMessagesFromAnotherQueue()
+    {
+        $other = new Connection(['queue_name' => 'other'], $this->driverConnection);
+        $id = $this->connection->send('{}', []);
+
+        $this->assertFalse($other->ack($id));
+        $this->assertFalse($other->reject($id));
+        $this->assertNotNull($this->connection->find($id));
+        $this->assertTrue($this->connection->ack($id));
+    }
+
     public function testConnectionSendAndGet()
     {
         $this->connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);

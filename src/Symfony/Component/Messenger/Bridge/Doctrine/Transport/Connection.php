@@ -269,7 +269,7 @@ class Connection implements ResetInterface
     public function ack(string $id): bool
     {
         try {
-            return $this->driverConnection->delete($this->configuration['table_name'], ['id' => $id]) > 0;
+            return $this->driverConnection->delete($this->configuration['table_name'], ['id' => $id, 'queue_name' => $this->configuration['queue_name']]) > 0;
         } catch (DBALException $exception) {
             throw new TransportException($exception->getMessage(), 0, $exception);
         }
@@ -278,7 +278,7 @@ class Connection implements ResetInterface
     public function reject(string $id): bool
     {
         try {
-            return $this->driverConnection->delete($this->configuration['table_name'], ['id' => $id]) > 0;
+            return $this->driverConnection->delete($this->configuration['table_name'], ['id' => $id, 'queue_name' => $this->configuration['queue_name']]) > 0;
         } catch (DBALException $exception) {
             throw new TransportException($exception->getMessage(), 0, $exception);
         }

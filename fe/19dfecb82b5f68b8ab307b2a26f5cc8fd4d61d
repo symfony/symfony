@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by vince83110 at 2026-12-07T06:21:07Z
+
+Thanks for the changes!
+
+Yes: both APIs authenticate with the same account identifiers, the account email as login and the API key from the Octopush dashboard.
+
+I checked it with one account: the same login and key are accepted by the legacy API (`/api/balance/json`) and by the API v1 (`GET /v1/public/wallet/check-balance`). So switching type from XXX/FR to sms_low_cost/sms_premium is enough, with no change to the DSN credentials.

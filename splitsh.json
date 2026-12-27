@@ -79,6 +79,7 @@
         "scaleway-mailer": "src/Symfony/Component/Mailer/Bridge/Scaleway",
         "send-pulse-mailer": "src/Symfony/Component/Mailer/Bridge/SendPulse",
         "sendgrid-mailer": "src/Symfony/Component/Mailer/Bridge/Sendgrid",
+        "sendly-mailer": "src/Symfony/Component/Mailer/Bridge/Sendly",
         "sweego-mailer": "src/Symfony/Component/Mailer/Bridge/Sweego",
         "teneo-mailer": "src/Symfony/Component/Mailer/Bridge/Teneo",
         "turbo-smtp-mailer": "src/Symfony/Component/Mailer/Bridge/TurboSmtp",

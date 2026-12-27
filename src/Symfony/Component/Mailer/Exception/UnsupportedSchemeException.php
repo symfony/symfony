@@ -104,6 +104,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Sendgrid\Transport\SendgridTransportFactory::class,
             'package' => 'symfony/sendgrid-mailer',
         ],
+        'sendly' => [
+            'class' => Bridge\Sendly\Transport\SendlyTransportFactory::class,
+            'package' => 'symfony/sendly-mailer',
+        ],
         'sendpulse' => [
             'class' => Bridge\SendPulse\Transport\SendPulseTransportFactory::class,
             'package' => 'symfony/send-pulse-mailer',

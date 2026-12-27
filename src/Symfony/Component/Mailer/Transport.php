@@ -37,6 +37,7 @@ use Symfony\Component\Mailer\Bridge\PufferPost\Transport\PufferPostTransportFact
 use Symfony\Component\Mailer\Bridge\Resend\Transport\ResendTransportFactory;
 use Symfony\Component\Mailer\Bridge\Scaleway\Transport\ScalewayTransportFactory;
 use Symfony\Component\Mailer\Bridge\Sendgrid\Transport\SendgridTransportFactory;
+use Symfony\Component\Mailer\Bridge\Sendly\Transport\SendlyTransportFactory;
 use Symfony\Component\Mailer\Bridge\SendPulse\Transport\SendPulseTransportFactory;
 use Symfony\Component\Mailer\Bridge\Sweego\Transport\SweegoTransportFactory;
 use Symfony\Component\Mailer\Bridge\Teneo\Transport\TeneoTransportFactory;
@@ -86,6 +87,7 @@ final class Transport
         ResendTransportFactory::class,
         ScalewayTransportFactory::class,
         SendgridTransportFactory::class,
+        SendlyTransportFactory::class,
         SendPulseTransportFactory::class,
         SesTransportFactory::class,
         SweegoTransportFactory::class,

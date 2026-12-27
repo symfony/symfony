@@ -52,7 +52,6 @@ class CheckExceptionOnInvalidReferenceBehaviorPass extends AbstractRecursivePass
         }
 
         $currentId = $this->currentId;
-        $graph = $this->container->getCompiler()->getServiceReferenceGraph();
 
         if (isset($this->serviceLocatorContextIds[$currentId])) {
             $currentId = $this->serviceLocatorContextIds[$currentId];
@@ -60,8 +59,12 @@ class CheckExceptionOnInvalidReferenceBehaviorPass extends AbstractRecursivePass
             $this->throwServiceNotFoundException($value, $currentId, $locator->getArgument(0));
         }
 
-        if ('.' === $currentId[0] && $graph->hasNode($currentId)) {
-            foreach ($graph->getNode($currentId)->getInEdges() as $edge) {
+        if ('.' === $currentId[0]) {
+            // The reference graph is needed only to find which service uses this one
+            (new AnalyzeServiceReferencesPass())->process($this->container);
+            $graph = $this->container->getCompiler()->getServiceReferenceGraph();
+
+            foreach ($graph->hasNode($currentId) ? $graph->getNode($currentId)->getInEdges() : [] as $edge) {
                 if (!$edge->getValue() instanceof Reference || ContainerInterface::EXCEPTION_ON_INVALID_REFERENCE < $edge->getValue()->getInvalidBehavior()) {
                     continue;
                 }

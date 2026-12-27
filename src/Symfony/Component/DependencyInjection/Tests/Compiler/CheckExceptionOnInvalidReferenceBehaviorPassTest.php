@@ -93,8 +93,8 @@ class CheckExceptionOnInvalidReferenceBehaviorPassTest extends TestCase
 
         ServiceLocatorTagPass::register($container, ['foo' => new Reference('baz')], 'bar');
 
-        (new AnalyzeServiceReferencesPass())->process($container);
         if ($inline) {
+            (new AnalyzeServiceReferencesPass())->process($container);
             (new InlineServiceDefinitionsPass())->process($container);
         }
 
@@ -112,8 +112,8 @@ class CheckExceptionOnInvalidReferenceBehaviorPassTest extends TestCase
 
         ServiceLocatorTagPass::register($container, ['foo' => new Reference('foo')], 'bar');
 
-        (new AnalyzeServiceReferencesPass())->process($container);
         if ($inline) {
+            (new AnalyzeServiceReferencesPass())->process($container);
             (new InlineServiceDefinitionsPass())->process($container);
         }
 
@@ -121,6 +121,23 @@ class CheckExceptionOnInvalidReferenceBehaviorPassTest extends TestCase
         $this->expectExceptionMessage('The service "bar" has a dependency on a non-existent service "foo".');
 
         $this->process($container);
+    }
+
+    public function testHiddenServiceIsReportedAsTheServiceUsingItWhenCompiling()
+    {
+        $container = new ContainerBuilder();
+        $container
+            ->register('bar', \stdClass::class)
+            ->setPublic(true)
+            ->addArgument(new Reference('.hidden'));
+        $container
+            ->register('.hidden', \stdClass::class)
+            ->addArgument(new Reference('foo'));
+
+        $this->expectException(ServiceNotFoundException::class);
+        $this->expectExceptionMessage('The service "bar" has a dependency on a non-existent service "foo".');
+
+        $container->compile();
     }
 
     public function testProcessThrowsExceptionOnInvalidReferenceWithAlternatives()

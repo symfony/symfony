@@ -181,7 +181,7 @@ class MergeExtensionConfigurationPass implements CompilerPassInterface
         $forwardingBags = [];
 
         foreach ($container->getExtensions() as $name => $extension) {
-            if (!$configs = $container->getExtensionConfig($name)) {
+            if (!array_filter($configs = $container->getExtensionConfig($name))) {
                 continue;
             }
 

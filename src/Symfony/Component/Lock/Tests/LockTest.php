@@ -33,6 +33,25 @@ use Symfony\Component\Lock\Store\InMemoryStore;
  */
 class LockTest extends TestCase
 {
+    #[TestWith(['acquire', 'save'])]
+    #[TestWith(['acquireRead', 'saveRead'])]
+    public function testBlockingRetryStartsWithAFreshLifetime(string $acquire, string $save)
+    {
+        $store = $this->createMock(SharedLockStoreInterface::class);
+        $attempt = 0;
+        $store->expects($this->exactly(2))->method($save)->willReturnCallback(static function (Key $key) use (&$attempt) {
+            if (1 === ++$attempt) {
+                $key->reduceLifetime(0);
+                throw new LockConflictedException();
+            }
+
+            $key->reduceLifetime(30);
+        });
+
+        $lock = new Lock(new Key(__METHOD__), $store);
+        $this->assertTrue($lock->$acquire(true));
+    }
+
     public function testAcquireNoBlocking()
     {
         $key = new Key(__METHOD__);

@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:10:28Z
+
+One suggestion for the README. Since 8.2, the webhook config has its own root key, so the example can become:
+
+```yaml
+webhook:
+    routing:
+        groundmail:
+            service: mailer.webhook.request_parser.groundmail
+            secret: '%env(GROUNDMAIL_WEBHOOK_SECRET)%'
+```
+
+The PR now waits for a second approval from the core team.

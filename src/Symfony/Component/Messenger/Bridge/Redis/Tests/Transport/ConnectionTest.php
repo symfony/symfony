@@ -835,6 +835,19 @@ class ConnectionTest extends TestCase
         $connection->add('1', []);
     }
 
+    public function testSetupRequiresGroupInformationBeforeEnablingDeletion()
+    {
+        $redis = $this->createRedisMock();
+        $redis->method('xgroup')->willReturn(true);
+        $redis->method('xinfo')->willReturn(false);
+        $connection = Connection::fromDsn('redis://localhost/queue', ['delete_after_ack' => true], $redis);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Could not inspect consumer groups');
+
+        $connection->setup();
+    }
+
     public function testDeleteAfterAck()
     {
         $redis = $this->createRedisMock();

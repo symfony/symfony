@@ -776,7 +776,10 @@ class Connection
         }
 
         if ($this->deleteAfterAck || $this->deleteAfterReject) {
-            $groups = $redis->xinfo('GROUPS', $this->stream);
+            if (false === $groups = $redis->xinfo('GROUPS', $this->stream)) {
+                throw new TransportException(\sprintf('Could not inspect consumer groups for stream "%s".', $this->stream));
+            }
+
             if (
                 // support for Redis extension version 5+
                 (\is_array($groups) && 1 < \count($groups))

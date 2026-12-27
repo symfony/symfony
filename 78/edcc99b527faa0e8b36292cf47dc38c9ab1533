@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:47Z
+
+I pushed a small change: `--group` now always lists the type property of a discriminator map, because the serializer writes this property whatever the groups.

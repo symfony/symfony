@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Allow selecting pools by name in `cache:pool:prune`
  * Allow enabling SQLite WAL mode with `?wal=1` in PDO and Doctrine DBAL cache DSNs
  * Make `DoctrineDbalAdapter`, `PdoAdapter` and `PdoTagAwareAdapter` create the lifetime and time columns as 64-bit integers, so that items can be saved after January 2038
  * Make `DeflateMarshaller` skip compression for small values and keep uncompressed values when compression does not reduce their size

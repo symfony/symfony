@@ -18,7 +18,7 @@ use Symfony\Component\Cache\Command\CachePoolPruneCommand;
 use Symfony\Component\Cache\DependencyInjection\CachePoolPass;
 use Symfony\Component\Cache\DependencyInjection\CachePoolPrunerPass;
 use Symfony\Component\Cache\PruneableInterface;
-use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
@@ -40,7 +40,7 @@ class CachePoolPrunerPassTest extends TestCase
         ];
         $argument = $container->getDefinition('console.command.cache_pool_prune')->getArgument(0);
 
-        $this->assertInstanceOf(IteratorArgument::class, $argument);
+        $this->assertInstanceOf(ServiceLocatorArgument::class, $argument);
         $this->assertEquals($expected, $argument->getValues());
     }
 
@@ -67,7 +67,7 @@ class CachePoolPrunerPassTest extends TestCase
         $container->setParameter('kernel.container_class', 'TestContainer');
 
         $container->register('console.command.cache_pool_prune', CachePoolPruneCommand::class)
-            ->setArguments([new IteratorArgument([])]);
+            ->setArguments([new ServiceLocatorArgument([])]);
 
         $container->register('cache.null', NonPruneableAdapter::class)
             ->setArguments([null])
@@ -95,7 +95,7 @@ class CachePoolPrunerPassTest extends TestCase
         $container->setParameter('kernel.container_class', 'TestContainer');
 
         $container->register('console.command.cache_pool_prune', 'stdClass')
-            ->setArguments([new IteratorArgument([])]);
+            ->setArguments([new ServiceLocatorArgument([])]);
 
         $container->register('manual.pool', NonPruneableAdapter::class)
             ->setArguments([null])

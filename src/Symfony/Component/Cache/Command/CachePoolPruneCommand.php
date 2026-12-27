@@ -15,9 +15,13 @@ use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Completion\CompletionInput;
+use Symfony\Component\Console\Completion\CompletionSuggestions;
+use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Contracts\Service\ServiceCollectionInterface;
 
 /**
  * Cache pool pruner command.
@@ -36,13 +40,25 @@ final class CachePoolPruneCommand extends Command
         parent::__construct();
     }
 
+    public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
+    {
+        if ($input->mustSuggestArgumentValuesFor('pools')) {
+            $suggestions->suggestValues(array_keys($this->pools instanceof ServiceCollectionInterface ? $this->pools->getProvidedServices() : iterator_to_array($this->pools)));
+        }
+    }
+
     protected function configure(): void
     {
         $this
+            ->addArgument('pools', InputArgument::IS_ARRAY, 'Names of the pools to prune (defaults to all pruneable pools)')
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> command deletes all expired items from all pruneable pools.
 
                     %command.invocation%
+
+                To prune only specific pools:
+
+                    %command.invocation% cache.products cache.reports
                 EOF
             )
         ;
@@ -53,7 +69,31 @@ final class CachePoolPruneCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $exitCode = Command::SUCCESS;
 
-        foreach ($this->pools as $name => $pool) {
+        $pools = $this->pools;
+        if ($names = $input->getArgument('pools')) {
+            if (!$pools instanceof ServiceCollectionInterface) {
+                $pools = iterator_to_array($pools);
+            }
+
+            $selected = [];
+            foreach (array_unique($names) as $name) {
+                if ($pools instanceof ServiceCollectionInterface) {
+                    $pool = $pools->has($name) ? $pools->get($name) : null;
+                } else {
+                    $pool = $pools[$name] ?? null;
+                }
+
+                if (!$pool instanceof PruneableInterface) {
+                    $io->error(\sprintf('Cache pool "%s" does not exist or cannot be pruned.', $name));
+
+                    return Command::FAILURE;
+                }
+                $selected[$name] = $pool;
+            }
+            $pools = $selected;
+        }
+
+        foreach ($pools as $name => $pool) {
             if (!$pool instanceof PruneableInterface) {
                 // the adapter of a pool that is configured with a DSN is known only at runtime
                 continue;

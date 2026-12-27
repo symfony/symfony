@@ -24,6 +24,19 @@ class DebugAssetsMapperCommandTest extends TestCase
         (new Filesystem())->remove((new AssetMapperTestAppKernel('test', true))->getProjectDir());
     }
 
+    public function testJsonOutput()
+    {
+        $application = new Application(new AssetMapperTestAppKernel('test', true));
+        $tester = new CommandTester($application->find('debug:asset-map'));
+        $this->assertSame(0, $tester->execute(['--format' => 'json', '--ext' => 'js', 'name' => 'file6'], ['decorated' => true]));
+        $data = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame(['subdir/file6.js'], array_column($data['assets'], 'logicalPath'));
+        $this->assertStringEndsWith('dir2'.\DIRECTORY_SEPARATOR.'subdir'.\DIRECTORY_SEPARATOR.'file6.js', $data['assets'][0]['sourcePath']);
+
+        $tester->execute(['--format' => 'json', '--ext' => 'css', 'name' => 'file6']);
+        $this->assertSame([], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR)['assets']);
+    }
+
     public function testCommandDumpsInformation()
     {
         $application = new Application(new AssetMapperTestAppKernel('test', true));

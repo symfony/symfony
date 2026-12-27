@@ -397,6 +397,7 @@ class MailerBundle extends AbstractBundle
             Bridge\Resend\Transport\ResendTransportFactory::class => ['symfony/resend-mailer', 'mailer.transport_factory.resend'],
             Bridge\Scaleway\Transport\ScalewayTransportFactory::class => ['symfony/scaleway-mailer', 'mailer.transport_factory.scaleway'],
             Bridge\Sendgrid\Transport\SendgridTransportFactory::class => ['symfony/sendgrid-mailer', 'mailer.transport_factory.sendgrid'],
+            Bridge\Sequenzy\Transport\SequenzyTransportFactory::class => ['symfony/sequenzy-mailer', 'mailer.transport_factory.sequenzy'],
             Bridge\Amazon\Transport\SesTransportFactory::class => ['symfony/amazon-mailer', 'mailer.transport_factory.amazon'],
             Bridge\Sweego\Transport\SweegoTransportFactory::class => ['symfony/sweego-mailer', 'mailer.transport_factory.sweego'],
             Bridge\Teneo\Transport\TeneoTransportFactory::class => ['symfony/teneo-mailer', 'mailer.transport_factory.teneo'],

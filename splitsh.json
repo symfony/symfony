@@ -78,6 +78,7 @@
         "resend-mailer": "src/Symfony/Component/Mailer/Bridge/Resend",
         "scaleway-mailer": "src/Symfony/Component/Mailer/Bridge/Scaleway",
         "sendgrid-mailer": "src/Symfony/Component/Mailer/Bridge/Sendgrid",
+        "sequenzy-mailer": "src/Symfony/Component/Mailer/Bridge/Sequenzy",
         "sweego-mailer": "src/Symfony/Component/Mailer/Bridge/Sweego",
         "teneo-mailer": "src/Symfony/Component/Mailer/Bridge/Teneo",
         "turbo-smtp-mailer": "src/Symfony/Component/Mailer/Bridge/TurboSmtp",

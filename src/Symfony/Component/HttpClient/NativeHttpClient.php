@@ -307,7 +307,15 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
     private static function getBodyAsString($body): string
     {
         if (\is_resource($body)) {
-            return stream_get_contents($body);
+            $result = '';
+            while ('' !== $chunk = fread($body, self::$CHUNK_SIZE)) {
+                if (false === $chunk) {
+                    throw new TransportException('Failed to read the request body stream.');
+                }
+                $result .= $chunk;
+            }
+
+            return $result;
         }
 
         if (!$body instanceof \Closure) {

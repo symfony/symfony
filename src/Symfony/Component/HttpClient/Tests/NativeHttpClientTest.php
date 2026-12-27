@@ -31,6 +31,30 @@ class NativeHttpClientTest extends HttpClientTestCase
         return new NativeHttpClient();
     }
 
+    public function testFailedBodyReadAbortsUpload()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'payload');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('native.upload.failure', $filter::class);
+        stream_filter_append($stream, 'native.upload.failure', \STREAM_FILTER_READ);
+
+        $client = $this->getHttpClient(__FUNCTION__);
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Failed to read the request body stream.');
+        $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => $stream])->getStatusCode();
+    }
+
     public function testInformationalResponseStream()
     {
         $this->markTestSkipped('NativeHttpClient doesn\'t support informational status codes.');

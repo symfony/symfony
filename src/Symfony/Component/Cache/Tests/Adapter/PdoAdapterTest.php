@@ -54,6 +54,20 @@ class PdoAdapterTest extends AdapterTestCase
         self::assertInstanceOf(\PDO::class, AbstractAdapter::createConnection('sqlite:'.self::$dbFile, ['lazy' => false]));
     }
 
+    public function testLongKeyUpdateSurvivesSubNamespaceRecreation()
+    {
+        $pool = $this->createCachePool();
+        $key = str_repeat('k', 250);
+        $child = $pool->withSubNamespace('reports');
+        $child->save($child->getItem($key)->set('old'));
+
+        $pool->hasItem($key);
+        $child = $pool->withSubNamespace('reports');
+        $this->assertTrue($child->save($child->getItem($key)->set('new')));
+
+        $this->assertSame('new', $this->createCachePool()->withSubNamespace('reports')->getItem($key)->get());
+    }
+
     public function testLongKeysWithTheSameXxh128HashDoNotCollide()
     {
         $key1 = "\xb8\xfe\x6c\x39\1\0\0\0".str_repeat('-', 56)."\x7c\x01\x81\x2c\2\0\0\0".str_repeat('-', 184);

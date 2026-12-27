@@ -259,7 +259,7 @@ trait AbstractAdapterTrait
         $this->rootNamespace ??= $this->namespace;
 
         $clone = clone $this;
-        $clone->deferred = [];
+        $clone->ids = $clone->deferred = [];
         $clone->namespace .= CacheItem::validateKey($namespace).static::NS_SEPARATOR;
 
         return $clone;

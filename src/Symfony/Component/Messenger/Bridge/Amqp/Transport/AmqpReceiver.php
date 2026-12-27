@@ -158,15 +158,6 @@ class AmqpReceiver implements QueueReceiverInterface, ConnectionKeepaliveReceive
             $stamp = $this->findAmqpStamp($envelope);
 
             $this->connection->ack($stamp->getAmqpEnvelope(), $stamp->getQueueName());
-        } catch (\AMQPConnectionException) {
-            try {
-                $stamp = $this->findAmqpStamp($envelope);
-
-                $this->connection->queue($stamp->getQueueName())->getConnection()->reconnect();
-                $this->connection->ack($stamp->getAmqpEnvelope(), $stamp->getQueueName());
-            } catch (\AMQPException $e) {
-                throw new TransportException($e->getMessage(), 0, $e);
-            }
         } catch (\AMQPException $e) {
             throw new TransportException($e->getMessage(), 0, $e);
         }
@@ -210,13 +201,6 @@ class AmqpReceiver implements QueueReceiverInterface, ConnectionKeepaliveReceive
     {
         try {
             $this->connection->nack($amqpEnvelope, $queueName, \AMQP_NOPARAM);
-        } catch (\AMQPConnectionException) {
-            try {
-                $this->connection->queue($queueName)->getConnection()->reconnect();
-                $this->connection->nack($amqpEnvelope, $queueName, \AMQP_NOPARAM);
-            } catch (\AMQPException $e) {
-                throw new TransportException($e->getMessage(), 0, $e);
-            }
         } catch (\AMQPException $e) {
             throw new TransportException($e->getMessage(), 0, $e);
         }

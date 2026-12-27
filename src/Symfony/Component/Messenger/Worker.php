@@ -269,12 +269,10 @@ class Worker
                 }
 
                 if ($e instanceof EnvelopeAwareExceptionInterface && null !== $e->getEnvelope()) {
-                    $envelope = $e->getEnvelope();
-                }
-
-                if ($e instanceof DelayedMessageHandlingException) {
-                    // a retry must run the handlers again, so that they dispatch the delayed messages that failed again
-                    $envelope = $envelope->withoutAll(HandledStamp::class);
+                    // Re-dispatch failed delayed messages without repeating handlers from earlier attempts.
+                    $envelope = $e instanceof DelayedMessageHandlingException
+                        ? $e->getEnvelope()->withoutAll(HandledStamp::class)->with(...$envelope->all(HandledStamp::class))
+                        : $e->getEnvelope();
                 }
 
                 $failedEvent = new WorkerMessageFailedEvent($envelope, $transportName, $e);

@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T15:29:05Z
+
+Thanks for adding it to `#[AskChoice]`! I pushed one more check. When the choices come from a backed enum, `returnKeys: true` returned the index of the case in the list. `from()` then rejected it or picked the wrong case. It now throws a LogicException that asks for explicit choices.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:53Z
+
+I reverted the last commit: fabbot is wrong on these messages. `%s` is the word "parameter" or "property", so quoting it gives `for the "parameter" "$priority"`. We can ignore that fabbot check.

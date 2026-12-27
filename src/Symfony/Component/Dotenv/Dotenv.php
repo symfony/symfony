@@ -397,7 +397,8 @@ final class Dotenv
 
     private function lexValue(): string
     {
-        if (preg_match('/[ \t]*+(?:#.*)?$/Am', $this->data, $matches, 0, $this->cursor)) {
+        // as in a shell, "#" starts a comment only after a space, so a single word without quotes can start with "#"
+        if (preg_match('/(?!#[^\s\'"]*+[ \t]*+(?:#|$))[ \t]*+(?:#.*)?$/Am', $this->data, $matches, 0, $this->cursor)) {
             $this->moveCursor($matches[0]);
             $this->skipEmptyLines();
 

@@ -141,7 +141,7 @@ final class TranslationPullCommand extends Command
             'inline' => $asTree,
         ];
 
-        if (!$domains) {
+        if (!$domains && method_exists($provider, 'getDomains')) {
             $domains = $provider->getDomains();
         }
 

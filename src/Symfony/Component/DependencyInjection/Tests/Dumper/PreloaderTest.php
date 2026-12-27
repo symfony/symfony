@@ -27,6 +27,28 @@ use Symfony\Component\DependencyInjection\Tests\Fixtures\Preload\UnionDummy;
 
 class PreloaderTest extends TestCase
 {
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    public function testAppendReportsShortWrites()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_preload_');
+
+        try {
+            file_put_contents($file, "<?php\n");
+            pcntl_signal(\SIGXFSZ, \SIG_IGN);
+            if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 262144, 262144)) {
+                $this->markTestSkipped('Cannot limit the size of files.');
+            }
+
+            $this->expectException(\RuntimeException::class);
+            Preloader::append($file, array_fill(0, 10000, Dummy::class));
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testPreload()
     {
         $r = new \ReflectionMethod(Preloader::class, 'doPreload');

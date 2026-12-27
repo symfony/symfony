@@ -23,6 +23,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Translation\Exception\ExceptionInterface;
+use Symfony\Component\Translation\MessageCatalogueInterface;
 use Symfony\Component\Translation\TranslatorBagInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -53,6 +54,15 @@ class TranslationLintCommand extends Command
         if ($input->mustSuggestOptionValuesFor('locale')) {
             $suggestions->suggestValues($this->enabledLocales);
         }
+
+        if ($input->mustSuggestOptionValuesFor('domain')) {
+            $domains = [];
+            foreach ($input->getOption('locale') as $locale) {
+                $domains[] = $this->translator->getCatalogue($locale)->getDomains();
+            }
+
+            $suggestions->suggestValues(array_values(array_unique(array_merge(...$domains))));
+        }
     }
 
     protected function configure(): void
@@ -60,12 +70,17 @@ class TranslationLintCommand extends Command
         $this
             ->setDefinition([
                 new InputOption('format', null, InputOption::VALUE_REQUIRED, 'The output format ("txt", "json" or "github")'),
+                new InputOption('domain', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Specify the domains to lint.'),
                 new InputOption('locale', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Specify the locales to lint.', $this->enabledLocales),
             ])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</> command lint translations.
 
                   <info>%command.invocation%</>
+
+                Limit the check to one or more domains:
+
+                  <info>%command.invocation% --domain=messages --domain=validators</>
 
                 Use <info>--format=json</> to output the result of each locale and domain as JSON:
 
@@ -89,6 +104,7 @@ class TranslationLintCommand extends Command
         }
 
         $locales = $input->getOption('locale');
+        $selectedDomains = str_replace(MessageCatalogueInterface::INTL_DOMAIN_SUFFIX, '', $input->getOption('domain'));
 
         /** @var array<string, array<string, array<string, \Throwable>>> $errors */
         $errors = [];
@@ -97,7 +113,13 @@ class TranslationLintCommand extends Command
         foreach ($locales as $locale) {
             $messageCatalogue = $this->translator->getCatalogue($locale);
 
-            foreach ($domainsByLocales[$locale] = $messageCatalogue->getDomains() as $domain) {
+            $domains = $messageCatalogue->getDomains();
+            if ($selectedDomains && !$domains = array_intersect($domains, $selectedDomains)) {
+                continue;
+            }
+
+            $domainsByLocales[$locale] = $domains;
+            foreach ($domains as $domain) {
                 foreach ($messageCatalogue->all($domain) as $id => $translation) {
                     try {
                         $this->translator->trans($id, [], $domain, $messageCatalogue->getLocale());
@@ -106,6 +128,10 @@ class TranslationLintCommand extends Command
                     }
                 }
             }
+        }
+
+        if ($unknownDomains = array_diff($selectedDomains, ...array_values($domainsByLocales))) {
+            throw new InvalidArgumentException(\sprintf('No translation files were found for these domains: "%s".', implode('", "', $unknownDomains)));
         }
 
         if ('json' === $format) {

@@ -84,6 +84,52 @@ final class TranslationLintCommandTest extends TestCase
         $this->assertSame(['404', "b\u{FFFD}d"], array_column(json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR)[0]['messages'], 'id'));
     }
 
+    #[RequiresPhpExtension('intl')]
+    public function testFilterByDomain()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['hello' => 'Hello {name !'], 'en', 'messages+intl-icu');
+        $translator->addResource('array', ['title' => 'Title'], 'en', 'admin');
+        $translator->addResource('array', ['required' => 'Required'], 'en', 'validators');
+        $tester = new CommandTester($this->createCommand($translator, ['en']));
+
+        $this->assertSame(0, $tester->execute(['--format' => 'json', '--domain' => ['admin', 'validators']]));
+        $catalogues = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame(['admin', 'validators'], array_column($catalogues, 'domain'));
+        $this->assertSame(1, $tester->execute(['--domain' => ['messages']]));
+        $this->assertSame(1, $tester->execute(['--domain' => ['messages+intl-icu']]));
+        $this->assertStringContainsString('Errors for locale "en" and domain "messages"', $tester->getDisplay());
+    }
+
+    #[TestWith([['mesages'], 'mesages'])]
+    #[TestWith([['shop', 'mesages', 'amin'], 'mesages", "amin'])]
+    public function testFilterByUnknownDomain(array $domains, string $unknownDomains)
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => 'Title'], 'en', 'admin');
+        $translator->addResource('array', ['cart' => 'Panier'], 'fr', 'shop');
+        $tester = new CommandTester($this->createCommand($translator, ['en', 'fr']));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('No translation files were found for these domains: "%s".', $unknownDomains));
+
+        $tester->execute(['--domain' => $domains]);
+    }
+
+    public function testDomainOfOneLocaleOnly()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => 'Title'], 'en', 'admin');
+        $translator->addResource('array', ['cart' => 'Panier'], 'fr', 'shop');
+        $tester = new CommandTester($this->createCommand($translator, ['en', 'fr']));
+
+        $this->assertSame(0, $tester->execute(['--format' => 'json', '--domain' => ['shop']]));
+        $this->assertSame([['locale' => 'fr', 'domain' => 'shop', 'valid' => true, 'messages' => []]], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
     public function testJsonWithoutTranslations()
     {
         $tester = new CommandTester($this->createCommand(new Translator('en'), []));
@@ -147,6 +193,20 @@ final class TranslationLintCommandTest extends TestCase
         $tester = new CommandCompletionTester($this->createCommand(new Translator('en'), []));
 
         $this->assertSame(['txt', 'json', 'github'], $tester->complete(['--format', '']));
+    }
+
+    public function testCompleteDomain()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['hello' => 'Hello'], 'en', 'messages+intl-icu');
+        $translator->addResource('array', ['title' => 'Title'], 'en', 'admin');
+        $translator->addResource('array', ['title' => 'Titre'], 'fr', 'admin');
+        $translator->addResource('array', ['cart' => 'Panier'], 'fr', 'shop');
+        $tester = new CommandCompletionTester($this->createCommand($translator, ['en', 'fr']));
+
+        $this->assertSame(['messages', 'admin', 'shop'], $tester->complete(['--domain', '']));
+        $this->assertSame(['admin', 'shop'], $tester->complete(['--locale=fr', '--domain', '']));
     }
 
     #[RequiresPhpExtension('intl')]

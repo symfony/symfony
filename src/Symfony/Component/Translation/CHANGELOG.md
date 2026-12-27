@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add a repeatable `--domain` option to `lint:translations`
  * Add `--format=json` and `--format=github` to `lint:translations`, with GitHub annotations enabled by default in GitHub Actions
  * Add `--format=txt|json` to `debug:translation`
  * Include container-discovered PHP translation calls when passing a bundle or directory to `translation:extract` or `debug:translation`

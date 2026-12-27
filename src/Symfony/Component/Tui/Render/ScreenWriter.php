@@ -183,8 +183,7 @@ final class ScreenWriter
      * Forget what was drawn, so that the next write draws everything from the cursor on, without clearing the screen.
      *
      * Others may have written to the terminal since: what they left on the screen and in the scrollback is kept,
-     * unless a full repaint was already due. With committed regions, only a restart at the same size keeps
-     * that output: a size change replays the frame, clearing the screen and scrollback.
+     * even after a resize, unless a full repaint was already due.
      */
     public function restart(): void
     {
@@ -316,9 +315,12 @@ final class ScreenWriter
         // A change in height can shift committed rows too, when a widget above them fills the available space.
         $sizeChanged = 0 !== $this->previousWidth && ($this->previousWidth !== $columns || $this->previousHeight !== $rows);
         if ($committed < $this->scrollbackLineCount || $sizeChanged) {
-            $buffer .= "\x1b[2J\x1b[3J\x1b[H";
-            $this->hardwareCursorRow = 0;
-            $this->maxLinesRendered = 0;
+            // After restart() the cursor is our new origin. Forget the old offset, not the output written while stopped.
+            if (null !== $this->previousLines || -1 === $this->previousWidth) {
+                $buffer .= "\x1b[2J\x1b[3J\x1b[H";
+                $this->hardwareCursorRow = 0;
+                $this->maxLinesRendered = 0;
+            }
             $this->scrollbackLineCount = 0;
             $screen = [];
         }
@@ -355,12 +357,12 @@ final class ScreenWriter
         $frame = array_pad($lines->slice($this->scrollbackLineCount, $visible), $height, '');
         $firstLiveLine = max($committed, \count($lines) - $rows);
         $live = $lines->slice($firstLiveLine, min($liveCount, $rows));
-        // Retained free rows belong above the live region, never below its footer.
-        $start = $height - \count($live);
+        // Keep the live rows next to the committed ones, covering them only when the popup needs the space.
+        $start = min($visible, $height - \count($live));
         $this->committedLineCount = $committed;
         $this->liveRowOffset = $start - $firstLiveLine;
         array_splice($frame, $start, \count($live), $live);
-        $this->splitContentLineCount = [] === $live ? $visible : $height;
+        $this->splitContentLineCount = $start + \count($live);
         // Rows below a frame shorter than the screen are not ours either, but nothing else repaints them.
         // Erase from the second column: tmux moves the screen into scrollback when erasing from the top-left corner.
         if ($stale && $height < $rows) {
@@ -371,8 +373,8 @@ final class ScreenWriter
                 $buffer .= $this->moveToRow($row)."\r\x1b[2K".$this->prepareLine($line);
             }
         }
-        if (0 === $this->splitContentLineCount) {
-            $buffer .= $this->moveToRow(0)."\r";
+        if ($this->hardwareCursorRow >= $this->splitContentLineCount) {
+            $buffer .= $this->moveToRow(max(0, $this->splitContentLineCount - 1))."\r";
         }
         $this->terminal->write($buffer);
         $this->resetLineCount = 0;

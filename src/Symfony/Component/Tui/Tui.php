@@ -114,11 +114,11 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $this->root = new ContainerWidget();
         $this->root->expandVertically(true);
         $committedRegions = $committedRegions && !$this->terminal->isVirtual();
-        $this->renderer = $renderer ?? new Renderer($styleSheet, $fontRegistry, committedRegions: $committedRegions);
+        $this->renderer = $renderer ?? new Renderer($styleSheet, $fontRegistry, $committedRegions);
         if ($committedRegions && !$this->renderer->isCommittedRegionsEnabled()) {
             throw new InvalidArgumentException('The renderer must be created with committedRegions: true when Tui renders committed regions.');
         }
-        $this->screenWriter = new ScreenWriter($this->terminal, committedRegions: $committedRegions);
+        $this->screenWriter = new ScreenWriter($this->terminal, null, $committedRegions);
 
         // Share the KeyParser so Kitty protocol state is consistent
         $this->focusManager = new FocusManager(

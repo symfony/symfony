@@ -46,7 +46,7 @@ class TuiTest extends TestCase
     public function testLegacyAndVirtualWidgetRectCoordinatesAreUnchanged()
     {
         [$legacy] = $this->createScreenTui(4, false);
-        foreach ([$legacy, new Tui(terminal: new VirtualTerminal(40, 4), committedRegions: true)] as $tui) {
+        foreach ([$legacy, new Tui(null, new VirtualTerminal(40, 4), null, null, null, null, true)] as $tui) {
             $tui->add((new TextWidget("A\nB\nC\nD\nE\nF"))->finalize());
             $tui->add($footer = new TextWidget('footer'));
             $tui->requestRender();
@@ -81,7 +81,7 @@ class TuiTest extends TestCase
         $tui->requestRender();
         $tui->processRender();
         if ($hidePopup) {
-            $popup->setStyle(new Style(hidden: true));
+            $popup->setStyle((new Style())->withHidden());
             $tui->requestRender();
             $tui->processRender();
         }
@@ -95,7 +95,7 @@ class TuiTest extends TestCase
 
     public static function displayedWidgetLayouts(): iterable
     {
-        yield 'retained height after shrink' => [8, 'A', "P1\nP2\nP3\nP4", true, 5, 0, null];
+        yield 'footer follows committed rows after shrink' => [8, 'A', "P1\nP2\nP3\nP4", true, 1, 0, null];
         yield 'committed history' => [4, "A\nB\nC\nD\nE\nF", '', false, 3, -3, null];
         yield 'clipped live rows' => [4, 'A', "P1\nP2\nP3\nP4\nP5\nP6", false, 3, 0, -3];
     }
@@ -105,7 +105,7 @@ class TuiTest extends TestCase
     {
         [$tui, $screen] = $this->createScreenTui(2);
         $container = new ContainerWidget();
-        $container->setStyle(new Style(gap: 1));
+        $container->setStyle((new Style())->withGap(1));
         $final = (new TextWidget('A'))->finalize();
         if ($wrapped) {
             $child = new ContainerWidget();
@@ -126,17 +126,17 @@ class TuiTest extends TestCase
     {
         [$tui, $screen] = $this->createScreenTui(7);
         $container = new ContainerWidget();
-        $container->setStyle(new Style(gap: 1));
+        $container->setStyle((new Style())->withGap(1));
         $container->add((new TextWidget("A\nB\nC"))->finalize());
         $horizontal = new ContainerWidget();
-        $horizontal->setStyle(new Style(direction: Direction::Horizontal));
+        $horizontal->setStyle((new Style())->withDirection(Direction::Horizontal));
         $horizontal->add(new TextWidget("S1\nS2\nS3"));
         $horizontal->add($popup = (new TextWidget("P1\nP2\nP3"))->transient());
         $container->add($horizontal);
         $container->add(new TextWidget('footer'));
         $tui->add($container);
         foreach ([false, true] as $hidden) {
-            $popup->setStyle(new Style(hidden: $hidden));
+            $popup->setStyle((new Style())->withHidden($hidden));
             $tui->requestRender();
             $tui->processRender();
             $this->assertSame(['A', 'B'], $screen->getScrollback());
@@ -153,7 +153,7 @@ class TuiTest extends TestCase
         $tui->add($wrapper);
         $tui->add(new TextWidget('footer'));
         foreach ([false, true] as $hidden) {
-            $popup->setStyle(new Style(hidden: $hidden));
+            $popup->setStyle((new Style())->withHidden($hidden));
             $tui->requestRender();
             $tui->processRender();
             $this->assertSame(['A'], $screen->getScrollback());
@@ -167,12 +167,12 @@ class TuiTest extends TestCase
         $terminal->method('isVirtual')->willReturn(false);
 
         // Virtual terminals never render committed regions, so their renderer needs nothing.
-        new Tui(terminal: new VirtualTerminal(40, 4), renderer: new Renderer(), committedRegions: true);
-        new Tui(terminal: $terminal, renderer: new Renderer(committedRegions: true), committedRegions: true);
+        new Tui(null, new VirtualTerminal(40, 4), null, null, new Renderer(), null, true);
+        new Tui(null, $terminal, null, null, new Renderer(null, null, true), null, true);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The renderer must be created with committedRegions: true when Tui renders committed regions.');
-        new Tui(terminal: $terminal, renderer: new Renderer(), committedRegions: true);
+        new Tui(null, $terminal, null, null, new Renderer(), null, true);
     }
 
     public function testFlagsDoNotChangeOutputWhenCommittedRegionsAreDisabled()
@@ -187,7 +187,7 @@ class TuiTest extends TestCase
             $terminal->method('write')->willReturnCallback(static function (string $data) use (&$outputs, $index): void {
                 $outputs[$index] .= $data;
             });
-            $tui = new Tui(terminal: $terminal);
+            $tui = new Tui(null, $terminal);
             $tui->add((new TextWidget("A\nB\nC\nD"))->finalize($flagged));
             $tui->add($popup = (new TextWidget("P1\nP2\nP3"))->transient($flagged));
             $tui->add(new TextWidget('footer'));
@@ -204,7 +204,7 @@ class TuiTest extends TestCase
     {
         [$tui, $screen] = $this->createScreenTui(3);
         $horizontal = new ContainerWidget();
-        $horizontal->setStyle(new Style(direction: Direction::Horizontal));
+        $horizontal->setStyle((new Style())->withDirection(Direction::Horizontal));
         $horizontal->add((new TextWidget("A\nB\nC"))->finalize());
         $horizontal->add((new TextWidget('side'))->finalize());
         $tui->add($horizontal);
@@ -259,16 +259,12 @@ class TuiTest extends TestCase
         $tui->add(new TextWidget('input'));
         $tui->add($popup = (new TextWidget("P1\nP2\nP3\nP4"))->transient());
         $tui->add(new TextWidget('footer'));
-        foreach ([true, false, true] as $step => $hidden) {
-            $popup->setStyle(new Style(hidden: $hidden));
+        foreach ([true, false, true] as $hidden) {
+            $popup->setStyle((new Style())->withHidden($hidden));
             $tui->requestRender();
             $tui->processRender();
             $this->assertSame([], $screen->getScrollback());
-            $this->assertSame(match ($step) {
-                0 => ['input', 'footer', '', ''],
-                1 => ['P2', 'P3', 'P4', 'footer'],
-                2 => ['', '', 'input', 'footer'],
-            }, array_map('rtrim', $screen->getLines()));
+            $this->assertSame($hidden ? ['input', 'footer', '', ''] : ['P2', 'P3', 'P4', 'footer'], array_map('rtrim', $screen->getLines()));
         }
     }
 
@@ -277,7 +273,7 @@ class TuiTest extends TestCase
     {
         [$tui, $screen] = $this->createScreenTui(5);
         $container = new ContainerWidget();
-        $container->setStyle(new Style(gap: 1));
+        $container->setStyle((new Style())->withGap(1));
         $container->add((new TextWidget("A\nB\nC"))->finalize());
         $popup = (new TextWidget('popup'))->transient();
         $wrapper = new ContainerWidget();
@@ -288,7 +284,7 @@ class TuiTest extends TestCase
         $container->add(new TextWidget('footer'));
         $tui->add($container);
         foreach ([true, false, true] as $hidden) {
-            $popup->setStyle(new Style(hidden: $hidden));
+            $popup->setStyle((new Style())->withHidden($hidden));
             $tui->requestRender();
             $tui->processRender();
             $this->assertSame([], $screen->getScrollback());
@@ -308,7 +304,7 @@ class TuiTest extends TestCase
         $tui->add($popup = (new TextWidget("P1\nP2\nP3\nP4"))->transient());
         $tui->requestRender();
         $tui->processRender();
-        $popup->setStyle(new Style(hidden: true));
+        $popup->setStyle((new Style())->withHidden());
         $tui->requestRender();
         $tui->processRender();
         $tui->stop();
@@ -318,7 +314,7 @@ class TuiTest extends TestCase
     }
 
     #[DataProvider('vanishingBlockKinds')]
-    public function testStopFollowsTheAnchoredFooterAfterALiveBlockVanishes(bool $transient)
+    public function testStopFollowsTheFooterAfterALiveBlockVanishes(bool $transient)
     {
         [$tui, $screen] = $this->createScreenTui(8);
         $tui->add((new TextWidget('final'))->finalize());
@@ -326,12 +322,12 @@ class TuiTest extends TestCase
         $tui->add(new TextWidget('footer'));
         $tui->requestRender();
         $tui->processRender();
-        $popup->setStyle(new Style(hidden: true));
+        $popup->setStyle((new Style())->withHidden());
         $tui->requestRender();
         $tui->processRender();
         $tui->stop();
         $screen->write('SHELL');
-        $this->assertSame(['final', '', '', '', '', 'footer', 'SHELL', ''], array_map('rtrim', $screen->getLines()));
+        $this->assertSame(['final', 'footer', 'SHELL', '', '', '', '', ''], array_map('rtrim', $screen->getLines()));
         $this->assertSame([], $screen->getScrollback());
     }
 
@@ -351,7 +347,7 @@ class TuiTest extends TestCase
         $terminal->method('isVirtual')->willReturn(false);
         $terminal->method('write')->willReturnCallback($screen->write(...));
 
-        return [new Tui(terminal: $terminal, committedRegions: $committedRegions), $screen];
+        return [new Tui(null, $terminal, null, null, null, null, $committedRegions), $screen];
     }
 
     /**
@@ -377,7 +373,7 @@ class TuiTest extends TestCase
         $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $onResize) use (&$resize): void {
             $resize = $onResize;
         });
-        $tui = new Tui(terminal: $terminal, committedRegions: true);
+        $tui = new Tui(null, $terminal, null, null, null, null, true);
         $tui->start();
 
         return [$tui, $screen, static function (int $columns, int $rows) use ($tui, &$written, $size, &$resize): string {
@@ -400,7 +396,7 @@ class TuiTest extends TestCase
         $terminal->method('getRows')->willReturn(5);
         $terminal->method('isVirtual')->willReturn(false);
         $terminal->method('write')->willReturnCallback($screen->write(...));
-        $tui = new Tui(terminal: $terminal, committedRegions: true);
+        $tui = new Tui(null, $terminal, null, null, null, null, true);
         $tui->add((new TextWidget("A\nB\nC\nD"))->finalize());
         $tui->add($popup = (new TextWidget('popup'))->transient());
         $tui->add(new TextWidget('footer'));
@@ -1256,7 +1252,7 @@ class TuiTest extends TestCase
 
     #[TestWith([4, 8])]
     #[TestWith([8, 4])]
-    public function testRestartReplaysCommittedRowsWhenTheHeightChanged(int $rows, int $newRows)
+    public function testRestartWritesTheWholeFrameBelowInterveningOutputWhenTheHeightChanged(int $rows, int $newRows)
     {
         $screen = new ScreenBuffer(40, $rows);
         $terminal = $this->createStub(TerminalInterface::class);
@@ -1267,7 +1263,7 @@ class TuiTest extends TestCase
         $terminal->method('write')->willReturnCallback(static function (string $data) use (&$screen): void {
             $screen->write($data);
         });
-        $tui = new Tui(terminal: $terminal, committedRegions: true);
+        $tui = new Tui(null, $terminal, null, null, null, null, true);
         $tui->add((new ContainerWidget())->expandVertically(true)->add(new TextWidget('X')));
         $tui->add((new TextWidget("A\nB\nC\nD\nE"))->finalize());
         $tui->add(new TextWidget('footer'));
@@ -1283,7 +1279,7 @@ class TuiTest extends TestCase
 
         // The expanded container gains a blank row at height 8, shifting every committed row below it.
         $frame = 8 === $rows ? ['X', '', 'A', 'B', 'C', 'D', 'E', 'footer'] : ['X', 'A', 'B', 'C', 'D', 'E', 'footer'];
-        $this->assertSame($frame, array_map('rtrim', [...$screen->getScrollback(), ...$screen->getLines()]));
+        $this->assertSame(['output', ...$frame], array_map('rtrim', [...$screen->getScrollback(), ...$screen->getLines()]));
     }
 
     public function testStopWithAFullRepaintPendingIgnoresRowsRetainedToEraseThePopup()

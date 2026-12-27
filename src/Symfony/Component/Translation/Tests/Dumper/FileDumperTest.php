@@ -32,6 +32,25 @@ class FileDumperTest extends TestCase
         @unlink($tempDir.'/messages.en.concrete');
     }
 
+    public function testDumpCreatesTheDirectoryForTheIntlDomain()
+    {
+        $dir = sys_get_temp_dir().'/sf_translation_'.uniqid();
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->add(['foo' => 'bar'], 'messages+intl-icu');
+        $dumper = new ConcreteFileDumper();
+        $dumper->setRelativePathTemplate('%domain%/%locale%.%extension%');
+
+        try {
+            $dumper->dump($catalogue, ['path' => $dir]);
+            $this->assertStringEqualsFile($dir.'/messages+intl-icu/en.concrete', 'foo=bar');
+        } finally {
+            @unlink($dir.'/messages+intl-icu/en.concrete');
+            @rmdir($dir.'/messages+intl-icu');
+            @rmdir($dir.'/messages');
+            @rmdir($dir);
+        }
+    }
+
     public function testDumpIntl()
     {
         $tempDir = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__);

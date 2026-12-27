@@ -435,7 +435,7 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $redis->xclaim(
+            $claimed = $redis->xclaim(
                 $this->stream,
                 $this->group,
                 $this->consumer,
@@ -443,6 +443,7 @@ class Connection
                 [$id],
                 ['JUSTID']
             );
+            $this->checkPendingResult($claimed, 'XCLAIM');
 
             $this->lastPendingMessageId = '0';
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
@@ -478,7 +479,9 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            return \is_array($messages = $redis->xpending($this->stream, $this->group, $start, '+', self::PENDING_PAGE_SIZE)) ? $messages : [];
+            $messages = $redis->xpending($this->stream, $this->group, $start, '+', self::PENDING_PAGE_SIZE);
+
+            return $this->checkPendingResult($messages, 'XPENDING');
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
 
@@ -934,5 +937,18 @@ class Connection
             }
             throw new TransportException($error ?? \sprintf('Could not claim redis message "%s".', $id));
         }
+    }
+
+    private function checkPendingResult(mixed $result, string $command): array
+    {
+        if (\is_array($result)) {
+            return $result;
+        }
+
+        $redis = $this->getRedis();
+        $error = $redis->getLastError();
+        $redis->clearLastError();
+
+        throw new TransportException($error ?: \sprintf('Could not run "%s" on the Redis stream.', $command));
     }
 }

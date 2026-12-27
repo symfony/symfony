@@ -469,6 +469,7 @@ class ConnectionTest extends TestCase
     public function testPendingScanAdvancesCursorWithoutDuplicates()
     {
         $redis = $this->createRedisMock();
+        $redis->method('xpending')->willReturn([]);
 
         $redis->expects($this->exactly(4))->method('xreadgroup')
             ->willReturnCallback(function (...$args) {
@@ -688,6 +689,37 @@ class ConnectionTest extends TestCase
                 ]),
             ],
         ], $message);
+    }
+
+    public function testRecoveryReportsPendingFailure()
+    {
+        $redis = $this->createRedisMock();
+        $redis->method('rawCommand')->willReturn(0);
+        $redis->method('xreadgroup')->willReturn([]);
+        $redis->method('xpending')->willReturn(false);
+        $redis->method('getLastError')->willReturn('XPENDING failed');
+        $redis->expects($this->once())->method('clearLastError');
+
+        $connection = Connection::fromDsn('redis://localhost/queue', ['auto_setup' => false], $redis);
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('XPENDING failed');
+        $connection->get();
+    }
+
+    public function testRecoveryReportsClaimFailure()
+    {
+        $redis = $this->createRedisMock();
+        $redis->method('rawCommand')->willReturn(0);
+        $redis->method('xreadgroup')->willReturn([]);
+        $redis->method('xpending')->willReturn([['1-0', 'other', 3600001]]);
+        $redis->method('xclaim')->willReturn(false);
+        $redis->method('getLastError')->willReturn('XCLAIM failed');
+        $redis->expects($this->once())->method('clearLastError');
+
+        $connection = Connection::fromDsn('redis://localhost/queue', ['auto_setup' => false], $redis);
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('XCLAIM failed');
+        $connection->get();
     }
 
     public function testClaimAbandonedMessageWithRaceCondition()

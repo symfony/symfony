@@ -15,6 +15,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
@@ -61,6 +62,7 @@ class DebugCommand extends Command
             ->addArgument('bus', InputArgument::OPTIONAL, \sprintf('The bus id (one of "%s")', implode('", "', array_keys($this->mapping))))
             ->addOption('message', null, InputOption::VALUE_REQUIRED, 'A message FQCN to inspect')
             ->addOption('middleware', null, InputOption::VALUE_NONE, 'Display the middleware of each bus')
+            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'The output format ("txt" or "json")', 'txt', ['txt', 'json'])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> command displays all messages that can be
                 dispatched using the message buses, their handlers, routing rules and
@@ -83,6 +85,10 @@ class DebugCommand extends Command
                 Routing is based on configuration and #[AsMessage] attributes.
                 TransportNamesStamp can override this routing at dispatch time.
 
+                The <info>--format</info> option specifies the format of the command output:
+
+                  <info>%command.invocation% --format=json</info>
+
                 EOF
             )
         ;
@@ -90,8 +96,10 @@ class DebugCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new SymfonyStyle($input, $output);
-        $io->title('Messenger');
+        $format = $input->getOption('format');
+        if (!\in_array($format, ['txt', 'json'], true)) {
+            throw new InvalidArgumentException('Supported formats are "txt" and "json".');
+        }
 
         $messageClass = $input->getOption('message');
         if (null !== $messageClass) {
@@ -110,15 +118,27 @@ class DebugCommand extends Command
             $mapping = [$bus => $mapping[$bus]];
         }
 
+        if (null !== $messageClass) {
+            foreach ($mapping as $bus => $handlersByMessage) {
+                $mapping[$bus] = [$messageClass => $this->getHandlersForMessage($messageClass, $handlersByMessage)];
+            }
+        }
+
+        if ('json' === $format) {
+            $data = $this->getJsonData($mapping, $messageClass, $input->getOption('middleware'));
+            $output->writeln(json_encode($data, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
+
+            return Command::SUCCESS;
+        }
+
+        $io = new SymfonyStyle($input, $output);
+        $io->title('Messenger');
+
         foreach ($mapping as $bus => $handlersByMessage) {
             $io->section(OutputFormatter::escape($bus));
 
             if ($input->getOption('middleware')) {
                 $this->displayMiddleware($io, $bus);
-            }
-
-            if (null !== $messageClass) {
-                $handlersByMessage = [$messageClass => $this->getHandlersForMessage($messageClass, $handlersByMessage)];
             }
 
             $tableRows = [];
@@ -172,6 +192,8 @@ class DebugCommand extends Command
 
     public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
     {
+        parent::complete($input, $suggestions);
+
         if ($input->mustSuggestArgumentValuesFor('bus')) {
             $suggestions->suggestValues(array_keys($this->mapping));
         }
@@ -187,6 +209,38 @@ class DebugCommand extends Command
 
             $suggestions->suggestValues($messages);
         }
+    }
+
+    private function getJsonData(array $mapping, ?string $messageClass, bool $includeMiddleware): array
+    {
+        $buses = [];
+        foreach ($mapping as $bus => $handlersByMessage) {
+            $messages = [];
+            foreach ($handlersByMessage as $message => $handlers) {
+                $messages[] = [
+                    'class' => $message,
+                    'handlers' => array_map(static fn (array $handler): array => ['id' => $handler[0], 'options' => (object) $handler[1]], $handlers),
+                    'transports' => $this->getTransportNamesForMessage($message),
+                ];
+            }
+
+            $data = ['name' => (string) $bus, 'messages' => $messages];
+            if ($includeMiddleware) {
+                $data['middleware'] = array_map(static fn (array $item): array => ['id' => $item[0], 'class' => $item[1]], $this->middleware[$bus] ?? []);
+            }
+            $buses[] = $data;
+        }
+
+        $transports = [];
+        foreach ($this->getRulesByTransport($messageClass) as $name => $rules) {
+            $transports[] = [
+                'name' => (string) $name,
+                'rules' => array_map(static fn (array $rule): array => ['message' => $rule[0], 'source' => $rule[1] ?? 'configuration'], $rules),
+                'failure_transport' => $this->getFailureTransportName($name),
+            ];
+        }
+
+        return ['buses' => $buses, 'transports' => $transports];
     }
 
     private function formatConditions(array $options, string $serviceId): string
@@ -267,7 +321,7 @@ class DebugCommand extends Command
         $transportNames = [];
 
         foreach ([...SendersLocator::getSenderAliases($message, $this->sendersMap), ...$this->getHandlerTransportsForMessage($message)] as $senderAlias) {
-            $transportName = $serviceToAlias[$senderAlias] ?? $senderAlias;
+            $transportName = (string) ($serviceToAlias[$senderAlias] ?? $senderAlias);
             if (!\in_array($transportName, $transportNames, true)) {
                 $transportNames[] = $transportName;
             }

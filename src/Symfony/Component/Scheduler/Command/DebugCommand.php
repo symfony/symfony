@@ -15,9 +15,11 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Scheduler\RecurringMessage;
@@ -51,6 +53,7 @@ final class DebugCommand extends Command
             ->addOption('until', null, InputOption::VALUE_REQUIRED, 'Preview runs up to and including this date (up to 1000 per message unless --next is given)')
             ->addOption('all', null, InputOption::VALUE_NONE, 'Display all recurring messages, including the terminated ones')
             ->addOption('sort', null, InputOption::VALUE_NONE, 'Sort recurring messages by next run date')
+            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'The output format ("txt" or "json")', 'txt', ['txt', 'json'])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> lists schedules and their recurring messages:
 
@@ -81,6 +84,10 @@ final class DebugCommand extends Command
 
                 When combined with <info>--all</info>, rows with no next run date are listed first.
 
+                The <info>--format</info> option specifies the format of the command output:
+
+                  <info>%command.invocation% --format=json</info>
+
                 EOF
             )
         ;
@@ -88,11 +95,22 @@ final class DebugCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new SymfonyStyle($input, $output);
+        $format = $input->getOption('format');
+        if (!\in_array($format, ['txt', 'json'], true)) {
+            throw new InvalidArgumentException('Supported formats are "txt" and "json".');
+        }
+
+        $json = 'json' === $format;
+        $io = new SymfonyStyle($input, $json ? new NullOutput() : $output);
+        $data = ['schedules' => []];
         $io->title('Scheduler');
 
         if (!$names = $input->getArgument('schedule') ?: $this->scheduleNames) {
             $io->error('No schedules found.');
+
+            if ($json) {
+                self::writeJson($output, $data);
+            }
 
             return 2;
         }
@@ -120,6 +138,7 @@ final class DebugCommand extends Command
             $schedule = $this->schedules->get($name)->getSchedule();
             if (!$messages = $schedule->getRecurringMessages()) {
                 $io->warning(\sprintf('No recurring messages found for schedule "%s".', $name));
+                $data['schedules'][] = ['name' => $name, 'messages' => []];
 
                 continue;
             }
@@ -151,6 +170,15 @@ final class DebugCommand extends Command
                 usort($recurringMessages, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
             }
 
+            if ($json) {
+                $data['schedules'][] = [
+                    'name' => $name,
+                    'messages' => array_map(static fn (array $row): array => ['trigger' => $row[0], 'provider' => $row[1], 'next_run' => $row[2]?->format('Y-m-d\TH:i:s.uP')], array_values($recurringMessages)),
+                ];
+
+                continue;
+            }
+
             $io->table(
                 ['Trigger', 'Provider', 'Next Run On', 'Next Run In'],
                 array_map(static fn (array $row): array => [$row[0], $row[1], $row[2]?->format('r') ?? '-', self::formatDateInterval($row[3]) ?? '-'], $recurringMessages),
@@ -159,6 +187,10 @@ final class DebugCommand extends Command
             if ($cut && $until && null === $next) {
                 $io->warning(\sprintf('The list stops after %d runs per recurring message. Use the "--next" option to change this limit.', $limit));
             }
+        }
+
+        if ($json) {
+            self::writeJson($output, $data);
         }
 
         return 0;
@@ -207,6 +239,11 @@ final class DebugCommand extends Command
         $description = $provider instanceof \Stringable ? (string) $provider : $provider->getId();
 
         return [(string) $trigger, $description, $next, $next ? $now->diff($next) : null];
+    }
+
+    private static function writeJson(OutputInterface $output, array $data): void
+    {
+        $output->writeln(json_encode($data, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
     }
 
     private static function formatDateInterval(?\DateInterval $interval): ?string

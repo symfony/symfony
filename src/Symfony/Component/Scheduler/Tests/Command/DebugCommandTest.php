@@ -18,6 +18,7 @@ use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Scheduler\Command\DebugCommand;
 use Symfony\Component\Scheduler\RecurringMessage;
@@ -32,6 +33,58 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
 class DebugCommandTest extends TestCase
 {
     use ClockSensitiveTrait;
+
+    public function testJsonOutput()
+    {
+        $schedules = $this->createStub(ServiceProviderInterface::class);
+        $schedules->method('getProvidedServices')->willReturn(['default' => Schedule::class, 'empty' => Schedule::class]);
+        $schedules->method('get')->willReturnMap([
+            ['default', (new Schedule())->add(
+                RecurringMessage::trigger(new CallbackTrigger(static fn () => null, "<info>d\xE9/done</info>"), new \stdClass()),
+                RecurringMessage::every('1 minute', new \stdClass()),
+            )],
+            ['empty', new Schedule()],
+        ]);
+        $tester = new CommandTester(new DebugCommand($schedules));
+
+        $this->assertSame(0, $tester->execute(['--format' => 'json', '--date' => '2025-01-01T00:00:00.250000+00:00', '--all' => true, '--sort' => true], ['decorated' => true]));
+        $this->assertSame(['schedules' => [
+            ['name' => 'default', 'messages' => [
+                ['trigger' => "<info>d\u{FFFD}/done</info>", 'provider' => 'stdClass', 'next_run' => null],
+                ['trigger' => 'every 1 minute', 'provider' => 'stdClass', 'next_run' => '2025-01-01T00:01:00.250000+00:00'],
+            ]],
+            ['name' => 'empty', 'messages' => []],
+        ]], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+
+        $this->assertSame(0, $tester->execute(['schedule' => ['default'], '--format' => 'json', '--date' => '2025-01-01T00:00:00.250000+00:00']));
+        $this->assertSame(['schedules' => [
+            ['name' => 'default', 'messages' => [
+                ['trigger' => 'every 1 minute', 'provider' => 'stdClass', 'next_run' => '2025-01-01T00:01:00.250000+00:00'],
+            ]],
+        ]], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testJsonOutputWithoutSchedules()
+    {
+        $schedules = $this->createStub(ServiceProviderInterface::class);
+        $schedules->method('getProvidedServices')->willReturn([]);
+        $tester = new CommandTester(new DebugCommand($schedules));
+
+        $this->assertSame(2, $tester->execute(['--format' => 'json']));
+        $this->assertSame(['schedules' => []], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testUnsupportedFormat()
+    {
+        $schedules = $this->createStub(ServiceProviderInterface::class);
+        $schedules->method('getProvidedServices')->willReturn([]);
+        $tester = new CommandTester(new DebugCommand($schedules));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Supported formats are "txt" and "json".');
+
+        $tester->execute(['--format' => 'xml']);
+    }
 
     public function testExecuteWithoutSchedules()
     {

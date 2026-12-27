@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `--next` and `--until` to `debug:scheduler` to preview upcoming runs in chronological order
+ * Add `--format=json` to `debug:scheduler`
 
 8.2
 ---

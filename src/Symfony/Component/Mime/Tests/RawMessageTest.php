@@ -96,24 +96,15 @@ class RawMessageTest extends TestCase
         $this->assertIsClosedResource($handle);
     }
 
+    public function testSerializationRejectsFailedStreamRead()
+    {
+        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        serialize(new RawMessage($this->createFailingStream('read')));
+    }
+
     public function testCloneRejectsFailedStreamCopy()
     {
-        $stream = fopen('php://temp', 'w+');
-        fwrite($stream, 'data');
-        rewind($stream);
-        $filter = new class extends \php_user_filter {
-            public function filter($in, $out, &$consumed, bool $closing): int
-            {
-                while ($bucket = stream_bucket_make_writeable($in)) {
-                    $consumed += $bucket->datalen;
-                }
-
-                return \PSFS_ERR_FATAL;
-            }
-        };
-        stream_filter_register('mime.raw.failure', $filter::class);
-        stream_filter_append($stream, 'mime.raw.failure', \STREAM_FILTER_READ);
-
+        $stream = $this->createFailingStream('copy');
         $message = new RawMessage($stream);
         $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
         clone $message;
@@ -159,5 +150,26 @@ class RawMessageTest extends TestCase
                 yield 'string';
             })(), false],
         ];
+    }
+
+    private function createFailingStream(string $operation)
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'data');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('mime.raw.failure.'.$operation, $filter::class);
+        stream_filter_append($stream, 'mime.raw.failure.'.$operation, \STREAM_FILTER_READ);
+
+        return $stream;
     }
 }

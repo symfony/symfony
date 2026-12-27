@@ -237,6 +237,25 @@ class FailedMessagesShowCommandTest extends TestCase
         $this->assertStringContainsString('Showing first 1 messages.', $tester->getDisplay(true));
     }
 
+    public function testExceptionFilterUsesLastErrorBeforeApplyingLimit()
+    {
+        $message = new Envelope(new \stdClass(), [new SentToFailureTransportStamp('async'), new RedeliveryStamp(0)]);
+        $first = ErrorDetailsStamp::create(new \RuntimeException('Retry later'));
+        $last = ErrorDetailsStamp::create(new \LogicException('Permanent failure'));
+        $receiver = $this->createStub(ListableReceiverInterface::class);
+        $receiver->method('all')->willReturn([
+            $message->with(new TransportMessageIdStamp(1)),
+            $message->with(new TransportMessageIdStamp(2), $first, $last),
+            $message->with(new TransportMessageIdStamp(3), $first),
+        ]);
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver])));
+        $tester->execute(['--exception-filter' => \RuntimeException::class, '--max' => 1]);
+
+        $this->assertStringContainsString('Displaying only messages that failed with \'RuntimeException\'', $tester->getDisplay());
+        $this->assertStringContainsString('Retry later', $tester->getDisplay());
+        $this->assertStringNotContainsString('Permanent failure', $tester->getDisplay());
+    }
+
     public function testListMessagesReturnsFilteredByClassMessage()
     {
         $sentToFailureStamp = new SentToFailureTransportStamp('async');
@@ -304,6 +323,47 @@ class FailedMessagesShowCommandTest extends TestCase
         $tester = new CommandTester($command);
         $tester->execute(['--stats' => 1]);
         $this->assertStringContainsString('stdClass   2', $tester->getDisplay(true));
+    }
+
+    public function testStatsGroupByLastException()
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('all')->with(3)->willReturn([
+            new Envelope(new \stdClass(), [ErrorDetailsStamp::create(new \LogicException()), ErrorDetailsStamp::create(new \RuntimeException('first'))]),
+            new Envelope(new \ArrayObject(), [ErrorDetailsStamp::create(new \RuntimeException('second'))]),
+            new Envelope(new \stdClass()),
+        ]);
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver])));
+        $tester->execute(['--stats' => true, '--group-by' => 'exception', '--max' => 3]);
+
+        $this->assertMatchesRegularExpression('/RuntimeException\s+2/', $tester->getDisplay());
+        $this->assertMatchesRegularExpression('/\(unknown\)\s+1/', $tester->getDisplay());
+        $this->assertStringNotContainsString('LogicException', $tester->getDisplay());
+    }
+
+    public function testGroupingRequiresStats()
+    {
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator([])));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The "--group-by" option requires "--stats".');
+        $tester->execute(['--group-by' => 'exception']);
+    }
+
+    public function testInvalidStatsGrouping()
+    {
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator([])));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The "--group-by" option must be "class" or "exception".');
+        $tester->execute(['--stats' => true, '--group-by' => 'invalid']);
+    }
+
+    public function testCompleteStatsGrouping()
+    {
+        $tester = new CommandCompletionTester(new FailedMessagesShowCommand('failed', new ServiceLocator([])));
+
+        $this->assertSame(['class', 'exception'], $tester->complete(['--stats', '--group-by', '']));
     }
 
     public function testStatsIgnoresDefaultMaxAndCountsAllMessages()
@@ -781,7 +841,7 @@ class FailedMessagesShowCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => '10', '--failed-after' => '2024-05-01 00:00:00']);
     }
 

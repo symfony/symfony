@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Failure\FailedMessageFilter;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
 
@@ -35,6 +36,18 @@ class FailedMessageFilterTest extends TestCase
         $this->assertFalse($filter->isEmpty());
         $this->assertTrue($filter->matches(new Envelope(new DummyMessage('a'))));
         $this->assertFalse($filter->matches(new Envelope(new \stdClass())));
+    }
+
+    public function testExceptionFilterMatchesTheExactClassOfTheLastError()
+    {
+        $filter = new FailedMessageFilter(null, null, null, \RuntimeException::class);
+        $runtimeError = ErrorDetailsStamp::create(new \RuntimeException());
+
+        $this->assertFalse($filter->isEmpty());
+        $this->assertTrue($filter->matches(new Envelope(new DummyMessage('a'), [ErrorDetailsStamp::create(new \LogicException()), $runtimeError])));
+        $this->assertFalse($filter->matches(new Envelope(new DummyMessage('a'), [$runtimeError, ErrorDetailsStamp::create(new \LogicException())])));
+        $this->assertFalse($filter->matches(new Envelope(new DummyMessage('a'), [ErrorDetailsStamp::create(new \UnexpectedValueException())])));
+        $this->assertFalse($filter->matches(new Envelope(new DummyMessage('a'))));
     }
 
     public function testTimeWindowNeverSelectsAMessageWithNoKnownFailureTime()

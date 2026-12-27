@@ -229,6 +229,21 @@ class PhpArrayAdapter implements AdapterInterface, CacheInterface, PruneableInte
 
     public function clear(string $prefix = ''): bool
     {
+        if ('' !== $prefix) {
+            if (!isset($this->values)) {
+                $this->initialize();
+            }
+
+            $cleared = $this->pool->clear($prefix);
+            foreach ($this->keys as $key => $offset) {
+                if (str_starts_with((string) $key, $prefix)) {
+                    return false;
+                }
+            }
+
+            return $cleared;
+        }
+
         $this->keys = $this->values = [];
 
         $cleared = @unlink($this->file) || !file_exists($this->file);

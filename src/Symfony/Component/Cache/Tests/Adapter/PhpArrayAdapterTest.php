@@ -155,6 +155,21 @@ class PhpArrayAdapterTest extends AdapterTestCase
         $this->assertSame($expected, $values, 'Warm up should create a PHP file that OPCache can load in memory');
     }
 
+    public function testClearPrefixPreservesUnrelatedWarmValues()
+    {
+        $pool = new ArrayAdapter();
+        $pool->save($pool->getItem('other.price')->set(10));
+        $pool->save($pool->getItem('shop.price')->set(15));
+        (new PhpArrayAdapter(self::$file, $pool))->warmUp(['other.price' => 20]);
+
+        $adapter = new PhpArrayAdapter(self::$file, $pool);
+        $this->assertTrue($adapter->clear('shop.'));
+        $this->assertFalse($adapter->hasItem('shop.price'));
+        $this->assertSame(20, $adapter->getItem('other.price')->get());
+        $this->assertSame(20, (new PhpArrayAdapter(self::$file, $pool))->getItem('other.price')->get());
+        $this->assertFalse($adapter->clear('other.'));
+    }
+
     public function testDeleteItemsOnUninitializedAdapter()
     {
         // A stored (read-only) key must be handled the same way whether the

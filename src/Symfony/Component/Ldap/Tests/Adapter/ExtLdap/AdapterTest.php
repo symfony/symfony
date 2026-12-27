@@ -263,4 +263,24 @@ class AdapterTest extends LdapTestCase
 
         $this->destroyEntries($ldap, $entries);
     }
+
+    public function testLdapPaginationLimitsReturnEachEntryOnce()
+    {
+        $ldap = new Adapter($this->getLdapConfig());
+        $ldap->getConnection()->bind('cn=admin,dc=symfony,dc=com', 'symfony');
+
+        $entries = $this->setupTestUsers($ldap);
+
+        try {
+            $result = $ldap->createQuery('dc=symfony,dc=com', '(&(objectClass=applicationProcess)(cn=user*))', [
+                'scope' => Query::SCOPE_ONE,
+                'pageSize' => 10,
+                'maxItems' => 13,
+            ])->execute();
+
+            $this->assertCount(13, array_unique(array_map(static fn (Entry $entry) => $entry->getDn(), $result->toArray())));
+        } finally {
+            $this->destroyEntries($ldap, $entries);
+        }
+    }
 }

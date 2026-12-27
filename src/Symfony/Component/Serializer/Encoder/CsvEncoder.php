@@ -157,7 +157,9 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
     public function decode(string $data, string $format, array $context = []): mixed
     {
         $handle = fopen('php://temp', 'r+');
-        fwrite($handle, $data);
+        if (\strlen($data) !== @fwrite($handle, $data)) {
+            throw new NotEncodableValueException('Failed to write CSV data to the temporary stream.');
+        }
         rewind($handle);
 
         if (str_starts_with($data, self::UTF8_BOM)) {

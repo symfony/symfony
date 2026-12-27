@@ -157,6 +157,31 @@ class FailoverTransportTest extends TestCase
         $this->assertTransports($t, 1, []);
     }
 
+    public function testNestedSendDoesNotRestartFailoverForTheOuterMessage()
+    {
+        $failure = new TransportException('Unavailable');
+        $first = $this->createMock(TransportInterface::class);
+        $second = $this->createMock(TransportInterface::class);
+        $transport = new FailoverTransport([$first, $second], 1);
+        $first->expects($this->once())->method('send')->willThrowException($failure);
+        $second->expects($this->exactly(2))->method('send')->willReturnCallback(static function (RawMessage $message) use ($transport, $failure) {
+            static $nested = false;
+            if ($nested) {
+                return null;
+            }
+
+            $nested = true;
+            $transport->send(new RawMessage('nested'));
+            sleep(2);
+
+            throw $failure;
+        });
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('All transports failed.');
+        $transport->send(new RawMessage('outer'));
+    }
+
     public function testSendTriesEachTransportOnceWhenFailuresLastLongerThanTheRetryPeriod()
     {
         $fail = static function () {

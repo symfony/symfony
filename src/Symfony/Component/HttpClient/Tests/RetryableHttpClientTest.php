@@ -171,6 +171,24 @@ class RetryableHttpClientTest extends TestCase
         }
     }
 
+    public function testRetryRewindsTheDefaultBody()
+    {
+        $body = fopen('php://temp', 'r+');
+        fwrite($body, 'payload');
+        rewind($body);
+
+        $sent = [];
+        $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent) {
+            $sent[] = self::readBody($options['body']);
+
+            return new MockResponse('', ['http_code' => 1 === \count($sent) ? 503 : 200]);
+        }), new GenericRetryStrategy([503], 0), 1);
+
+        $response = $client->withOptions(['body' => $body])->request('PUT', 'http://example.com/');
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['payload', 'payload'], $sent);
+    }
+
     public function testRetrySendsTheStreamBodyAgain()
     {
         $body = fopen('php://temp', 'r+');

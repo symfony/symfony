@@ -37,6 +37,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
 
     private RetryStrategyInterface $strategy;
     private array $baseUris = [];
+    private array $defaultBody = [];
 
     /**
      * @param int $maxRetries The maximum number of times to retry
@@ -64,6 +65,10 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
             }
         }
 
+        if (\array_key_exists('body', $options)) {
+            $clone->defaultBody = ['body' => $options['body']];
+        }
+
         $clone->maxRetries = (int) ($options['max_retries'] ?? $this->maxRetries);
         unset($options['max_retries']);
 
@@ -85,6 +90,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
             return new AsyncResponse($this->client, $method, $url, $options);
         }
 
+        $options += $this->defaultBody;
         $rewindBody = self::createBodyRewinder($options);
 
         return new AsyncResponse($this->client, $method, $url, $options, function (ChunkInterface $chunk, AsyncContext $context) use ($method, $url, $options, $maxRetries, &$baseUris, $rewindBody) {

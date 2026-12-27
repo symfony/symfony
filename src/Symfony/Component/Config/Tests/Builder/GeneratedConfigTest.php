@@ -50,6 +50,20 @@ class GeneratedConfigTest extends TestCase
         $this->tempDir = [];
     }
 
+    public function testFailedGenerationDoesNotLeaveAnIncompleteConfig()
+    {
+        $this->tempDir[] = $dir = sys_get_temp_dir().'/sf_config_builder_'.uniqid();
+        mkdir($dir.'/Symfony/Config', 0o777, true);
+        touch($dir.'/Symfony/Config/AddToList');
+
+        try {
+            (new ConfigBuilderGenerator($dir))->build(new AddToList());
+            $this->fail('The nested builder directory is blocked by a file.');
+        } catch (\Symfony\Component\Filesystem\Exception\IOExceptionInterface) {
+            $this->assertFileDoesNotExist($dir.'/Symfony/Config/AddToListConfig.php');
+        }
+    }
+
     public static function fixtureNames()
     {
         $array = [

@@ -38,13 +38,7 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
 
     public function get(): iterable
     {
-        $message = $this->connection->get();
-
-        if (null === $message) {
-            return [];
-        }
-
-        if (null === $message['data']) {
+        while (null !== ($message = $this->connection->get()) && null === $message['data']) {
             try {
                 $this->connection->reject($message['id']);
             } catch (TransportException $e) {
@@ -52,8 +46,10 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
                     throw $e;
                 }
             }
+        }
 
-            return $this->get();
+        if (null === $message) {
+            return [];
         }
 
         $redisEnvelope = $message['data']['message'] ?? '';

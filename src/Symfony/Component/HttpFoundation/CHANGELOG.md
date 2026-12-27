@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `StreamedNdjsonResponse` to send one JSON record per line
  * Add `Response::HTTP_PERMANENT_REDIRECT`
  * Deprecate `Response::HTTP_PERMANENTLY_REDIRECT`, use `HTTP_PERMANENT_REDIRECT` instead
  * Add `UrlHelper::isLocalUrl()` to validate that a redirect target taken from the request is an absolute path on the current site

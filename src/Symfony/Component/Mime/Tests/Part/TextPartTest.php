@@ -186,6 +186,37 @@ class TextPartTest extends TestCase
         }
     }
 
+    public function testNonSeekableBodyReadFailureIsReported()
+    {
+        $stream = popen(escapeshellarg(\PHP_BINARY).' -r "echo 123;"', 'r');
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('mime.body.failure', $filter::class);
+        stream_filter_append($stream, 'mime.body.failure', \STREAM_FILTER_READ);
+
+        $part = new TextPart($stream);
+        $failures = 0;
+
+        for ($i = 0; $i < 2; ++$i) {
+            try {
+                $part->getBody();
+            } catch (RuntimeException) {
+                ++$failures;
+            }
+        }
+        pclose($stream);
+
+        $this->assertSame(2, $failures);
+    }
+
     public function testNonSeekableResourceCanBeReadSeveralTimes()
     {
         $open = static fn () => popen(escapeshellarg(\PHP_BINARY).' -r "echo str_repeat(chr(97), 20000);"', 'r');

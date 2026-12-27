@@ -105,13 +105,14 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
         self::$saveTags ??= \Closure::bind(
             static function (AdapterInterface $tagsAdapter, array $tags) {
                 ksort($tags);
+                $ok = true;
 
                 foreach ($tags as $v) {
                     $v->expiry = 0;
-                    $tagsAdapter->saveDeferred($v);
+                    $ok = $tagsAdapter->saveDeferred($v) && $ok;
                 }
 
-                return $tagsAdapter->commit();
+                return $tagsAdapter->commit() && $ok;
             },
             null,
             CacheItem::class
@@ -284,7 +285,10 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
             return true;
         }
 
-        $tagVersions = $this->getTagVersions((self::$getTagsByKey)($items), true);
+        if (null === $tagVersions = $this->getTagVersions((self::$getTagsByKey)($items), true)) {
+            return false;
+        }
+
         (self::$setTagVersions)($items, $tagVersions);
 
         $ok = true;
@@ -359,7 +363,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
         }
     }
 
-    private function getTagVersions(array $tagsByKey, bool $persistTags): array
+    private function getTagVersions(array $tagsByKey, bool $persistTags): ?array
     {
         $tagVersions = [];
         $fetchTagVersions = $persistTags;
@@ -409,8 +413,10 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
             }
         }
 
-        if ($newTags) {
-            (self::$saveTags)($this->tags, $newTags);
+        if ($newTags && !(self::$saveTags)($this->tags, $newTags)) {
+            $this->knownTagVersions = array_diff_key($this->knownTagVersions, $newTags);
+
+            return null;
         }
 
         while ($now > ($this->knownTagVersions[$tag = array_key_first($this->knownTagVersions) ?? ''][0] ?? \INF)) {

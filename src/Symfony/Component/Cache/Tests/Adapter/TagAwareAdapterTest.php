@@ -40,6 +40,24 @@ class TagAwareAdapterTest extends AdapterTestCase
         (new Filesystem())->remove(sys_get_temp_dir().'/symfony-cache');
     }
 
+    public function testFailedTagCommitPreservesThePreviousValue()
+    {
+        $items = new ArrayAdapter();
+        $tags = new class extends ArrayAdapter {
+            public function commit(): bool
+            {
+                $this->clear();
+
+                return false;
+            }
+        };
+        $cache = new TagAwareAdapter($items, $tags);
+        $this->assertTrue($cache->save($cache->getItem('price')->set(42)));
+
+        $this->assertFalse($cache->save($cache->getItem('price')->set(45)->tag('catalogue')));
+        $this->assertSame(42, (new TagAwareAdapter($items, $tags))->getItem('price')->get());
+    }
+
     public function testPrune()
     {
         $cache = new TagAwareAdapter($this->getPruneableMock());

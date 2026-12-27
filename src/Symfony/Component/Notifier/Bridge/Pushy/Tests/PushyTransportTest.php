@@ -56,6 +56,8 @@ final class PushyTransportTest extends TransportTestCase
 
         $expectedBody = json_encode([
             'to' => 'device',
+            'time_to_live' => 0,
+            'mutable_content' => false,
             'data' => $messageContent,
             'notification' => ['title' => $messageSubject],
         ]);
@@ -70,7 +72,7 @@ final class PushyTransportTest extends TransportTestCase
         $transport = self::createTransport($client);
 
         $options = new PushyOptions();
-        $options->to('device');
+        $options->to('device')->ttl(0)->mutableContent(false);
 
         $sentMessage = $transport->send(new PushMessage($messageSubject, $messageContent, $options));
 

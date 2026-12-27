@@ -348,7 +348,7 @@ class ConnectionTest extends TestCase
 
         $queryBuilder->expects($this->once())->method('update')->with('messenger_messages')->willReturnSelf();
         $queryBuilder->expects($this->once())->method('set')->with('delivered_at', '?')->willReturnSelf();
-        $queryBuilder->expects($this->once())->method('where')->with('id = ?')->willReturnSelf();
+        $queryBuilder->expects($this->once())->method('where')->with('id = ? AND queue_name = ? AND delivered_at IS NOT NULL')->willReturnSelf();
         $queryBuilder->expects($this->once())->method('getSQL')->willReturn('UPDATE');
 
         $driverConnection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);

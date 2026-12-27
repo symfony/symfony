@@ -298,10 +298,11 @@ class Connection implements ResetInterface
             $queryBuilder = $this->driverConnection->createQueryBuilder()
                 ->update($this->configuration['table_name'])
                 ->set('delivered_at', '?')
-                ->where('id = ?');
+                ->where('id = ? AND queue_name = ? AND delivered_at IS NOT NULL');
             $this->executeStatement($queryBuilder->getSQL(), [
                 new \DateTimeImmutable('UTC'),
                 $id,
+                $this->configuration['queue_name'],
             ], [
                 Types::DATETIME_IMMUTABLE,
             ]);

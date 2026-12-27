@@ -75,6 +75,25 @@ class DoctrineIntegrationTest extends TestCase
         $this->assertNotSame('2000-01-01 00:00:00', $this->driverConnection->fetchOne('SELECT delivered_at FROM messenger_messages WHERE id = ?', [$encoded['id']]));
     }
 
+    public function testKeepaliveCannotClaimAWaitingMessage()
+    {
+        $id = $this->connection->send('body', []);
+        $this->connection->keepalive($id);
+
+        $this->assertSame('body', $this->connection->get()['body']);
+    }
+
+    public function testKeepaliveCannotRenewAnotherQueue()
+    {
+        $this->connection->send('body', []);
+        $encoded = $this->connection->get();
+        $this->driverConnection->executeStatement('UPDATE messenger_messages SET delivered_at = ? WHERE id = ?', ['2000-01-01 00:00:00', $encoded['id']]);
+
+        (new Connection(['queue_name' => 'other'], $this->driverConnection))->keepalive($encoded['id']);
+
+        $this->assertSame('body', $this->connection->get()['body']);
+    }
+
     public function testKeepaliveWhileTheConnectionIsInATransaction()
     {
         $this->connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);

@@ -119,6 +119,12 @@ final class TranslationPushCommand extends Command
         $force = $input->getOption('force');
         $deleteMissing = $input->getOption('delete-missing');
 
+        if ($deleteMissing && !array_filter($this->transPaths, 'is_dir')) {
+            $io->error('Cannot delete missing translations because no local translation directory exists.');
+
+            return Command::FAILURE;
+        }
+
         if (!$domains && $provider instanceof FilteringProvider) {
             $domains = $provider->getDomains();
         }

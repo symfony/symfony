@@ -149,6 +149,29 @@ class WebTestCaseTest extends TestCase
         $this->getResponseTester(new Response())->assertResponseNotHasHeader('Date');
     }
 
+    public function testAssertResponseHasCacheControlDirective()
+    {
+        $tester = $this->getResponseTester(new Response('', 200, ['Cache-Control' => 'public, max-age=3600']));
+        $tester->assertResponseHasCacheControlDirective('public');
+        $tester->assertResponseHasCacheControlDirective('max-age', '3600');
+        $tester->assertResponseNotHasCacheControlDirective('no-store');
+
+        $this->expectException(AssertionFailedError::class);
+        $tester->assertResponseHasCacheControlDirective('max-age', '60');
+    }
+
+    public function testAssertResponseHasCacheControlDirectiveFailsForMissingDirective()
+    {
+        $this->expectException(AssertionFailedError::class);
+        $this->getResponseTester(new Response())->assertResponseHasCacheControlDirective('public');
+    }
+
+    public function testAssertResponseNotHasCacheControlDirectiveFailsForExistingDirective()
+    {
+        $this->expectException(AssertionFailedError::class);
+        $this->getResponseTester(new Response())->assertResponseNotHasCacheControlDirective('private');
+    }
+
     public function testAssertResponseHeaderSame()
     {
         $this->getResponseTester(new Response())->assertResponseHeaderSame('Cache-Control', 'no-cache, private');

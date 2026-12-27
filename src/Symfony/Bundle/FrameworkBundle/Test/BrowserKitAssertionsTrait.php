@@ -86,6 +86,21 @@ trait BrowserKitAssertionsTrait
         self::assertThatForResponse(new LogicalNot(new ResponseConstraint\ResponseHasHeader($headerName)), $message);
     }
 
+    public static function assertResponseHasCacheControlDirective(string $directive, ?string $expectedValue = null, string $message = ''): void
+    {
+        $headers = self::getResponse()->headers;
+        self::assertTrue($headers->hasCacheControlDirective($directive), $message ?: \sprintf('The response does not have the "%s" Cache-Control directive.', $directive));
+
+        if (null !== $expectedValue) {
+            self::assertSame($expectedValue, $headers->getCacheControlDirective($directive), $message ?: \sprintf('Unexpected value for the "%s" Cache-Control directive.', $directive));
+        }
+    }
+
+    public static function assertResponseNotHasCacheControlDirective(string $directive, string $message = ''): void
+    {
+        self::assertFalse(self::getResponse()->headers->hasCacheControlDirective($directive), $message ?: \sprintf('The response has the "%s" Cache-Control directive.', $directive));
+    }
+
     public static function assertResponseHeaderSame(string $headerName, string $expectedValue, string $message = ''): void
     {
         self::assertThatForResponse(new ResponseConstraint\ResponseHeaderSame($headerName, $expectedValue), $message);

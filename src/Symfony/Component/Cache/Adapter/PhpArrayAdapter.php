@@ -14,6 +14,7 @@ namespace Symfony\Component\Cache\Adapter;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\CacheItem;
+use Symfony\Component\Cache\Exception\CacheException;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Cache\ResettableInterface;
@@ -322,13 +323,19 @@ class PhpArrayAdapter implements AdapterInterface, CacheInterface, PruneableInte
 
         $dump .= "\n], [\n\n{$dumpedValues}\n]];\n";
 
-        $tmpFile = tempnam(\dirname($this->file), basename($this->file));
+        if (false === $tmpFile = @tempnam(\dirname($this->file), basename($this->file))) {
+            throw new CacheException(\sprintf('Failed to create a temporary file for "%s".', $this->file));
+        }
 
-        file_put_contents($tmpFile, $dump);
+        $written = @file_put_contents($tmpFile, $dump);
         @chmod($tmpFile, 0o666 & ~umask());
+        if (\strlen($dump) !== $written || !@rename($tmpFile, $this->file)) {
+            @unlink($tmpFile);
+
+            throw new CacheException(\sprintf('Failed to write cache file "%s".', $this->file));
+        }
         unset($value, $dump);
 
-        @rename($tmpFile, $this->file);
         unset(self::$valuesCache[$this->file]);
 
         $this->initialize();

@@ -638,6 +638,24 @@ class BinaryFileResponseTest extends ResponseTestCase
         }
     }
 
+    public function testTemporaryFileEtagChangesWithTheContent()
+    {
+        $file = new \SplTempFileObject();
+        $file->fwrite('first');
+        $response = (new BinaryFileResponse($file))->setAutoEtag();
+        $request = Request::create('/');
+        $request->headers->set('If-None-Match', $response->getEtag());
+
+        $file->rewind();
+        $file->fwrite('other');
+        $file->fseek(2);
+        $response->setAutoEtag();
+
+        $this->assertSame(2, $file->ftell());
+        $this->assertFalse($response->isNotModified($request));
+        $this->assertSame('"'.base64_encode(hash('xxh128', 'other', true)).'"', $response->getEtag());
+    }
+
     public function testCreateFromTemporaryFile()
     {
         $file = new \SplTempFileObject();

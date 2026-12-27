@@ -125,13 +125,34 @@ class QpEncoder implements EncoderInterface
         $lines[$lNo] = '';
         $currentLine = &$lines[$lNo++];
         $size = $lineLen = 0;
-        $charStream = new CharacterStream($string, $charset);
+        $offset = 0;
+        $length = \strlen($string);
+        $charStream = 'utf-8' === $charset && preg_match('//u', $string) ? null : new CharacterStream($string, $charset);
 
-        // Fetching more than 4 chars at one is slower, as is fetching fewer bytes
-        // Conveniently 4 chars is the UTF-8 safe number since UTF-8 has up to 6
-        // bytes per char and (6 * 4 * 3 = 72 chars per line) * =NN is 3 bytes
-        while (null !== $bytes = $charStream->readBytes(4)) {
-            $enc = $this->encodeByteSequence($bytes, $size);
+        while (true) {
+            if (null !== $charStream) {
+                if (null === $bytes = $charStream->readBytes(4)) {
+                    break;
+                }
+
+                $enc = $this->encodeByteSequence($bytes, $size);
+            } elseif ($offset === $length) {
+                break;
+            } else {
+                $enc = '';
+                // Count leading bytes to match the four-character groups of CharacterStream::readBytes(4).
+                $chars = 0;
+                while ($offset < $length) {
+                    $byte = \ord($string[$offset]);
+                    if (0x80 !== ($byte & 0xC0) && ++$chars > 4) {
+                        break;
+                    }
+
+                    $enc .= $this->safeMap[$byte] ?? self::QP_MAP[$byte];
+                    ++$offset;
+                }
+                $size = \strlen($enc);
+            }
 
             $i = strpos($enc, '=0D=0A');
             $newLineLength = $lineLen + (false === $i ? $size : $i);

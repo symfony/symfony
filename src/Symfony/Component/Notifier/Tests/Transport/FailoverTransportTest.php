@@ -60,6 +60,20 @@ class FailoverTransportTest extends TestCase
         $t->send(new DummyMessage());
     }
 
+    public function testFailoverAfterWrappedHttpTransportFailure()
+    {
+        $message = new DummyMessage();
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('supports')->willReturn(true);
+        $first->method('send')->willThrowException(new RuntimeException('Request failed', 0, new \Symfony\Component\HttpClient\Exception\TransportException('Connection failed')));
+
+        $second = $this->createMock(TransportInterface::class);
+        $second->method('supports')->willReturn(true);
+        $second->expects($this->once())->method('send')->willReturn($sent = new SentMessage($message, 'fallback'));
+
+        $this->assertSame($sent, (new FailoverTransport([$first, $second]))->send($message));
+    }
+
     public function testSendFirstWork()
     {
         $message = new DummyMessage();

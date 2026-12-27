@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Transport;
 
 use Symfony\Component\Notifier\Exception\LogicException;
+use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
 use Symfony\Component\Notifier\Exception\TransportGroupException;
 use Symfony\Component\Notifier\Message\MessageInterface;
@@ -94,7 +95,11 @@ class RoundRobinTransport implements TransportInterface
 
             try {
                 return $transport->send($message);
-            } catch (TransportExceptionInterface|HttpClientExceptionInterface) {
+            } catch (TransportExceptionInterface|HttpClientExceptionInterface|RuntimeException $e) {
+                if (!$e instanceof TransportExceptionInterface && !$e instanceof HttpClientExceptionInterface && !$e->getPrevious() instanceof HttpClientExceptionInterface) {
+                    throw $e;
+                }
+
                 $this->deadTransports[$transport] = microtime(true);
             }
         }

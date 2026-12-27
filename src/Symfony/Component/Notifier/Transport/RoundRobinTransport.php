@@ -79,7 +79,7 @@ class RoundRobinTransport implements TransportInterface
             throw new LogicException(\sprintf('None of the configured Transports of "%s" supports the given message.', static::class));
         }
 
-        $this->triedTransports = new \SplObjectStorage();
+        $triedTransports = $this->triedTransports = new \SplObjectStorage();
 
         if (!$transport = $this->getNextTransport($message)) {
             foreach ($this->transports as $deadTransport) {
@@ -101,6 +101,8 @@ class RoundRobinTransport implements TransportInterface
                 }
 
                 $this->deadTransports[$transport] = microtime(true);
+                // A nested send can replace the set of transports tried for this message.
+                $this->triedTransports = $triedTransports;
             }
         }
 

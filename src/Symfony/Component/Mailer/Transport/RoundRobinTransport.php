@@ -75,7 +75,7 @@ class RoundRobinTransport implements TransportInterface
         }
 
         $exception = null;
-        $this->triedTransports = new \SplObjectStorage();
+        $triedTransports = $this->triedTransports = new \SplObjectStorage();
 
         if (!$transport = $this->getNextTransport()) {
             $this->deadTransports = new \SplObjectStorage();
@@ -92,6 +92,8 @@ class RoundRobinTransport implements TransportInterface
                 $exception->appendDebug(\sprintf("Transport \"%s\": %s\n", $transport, $e->getDebug()));
                 $this->logger->error(\sprintf('Transport "%s" failed.', $transport), ['exception' => $e]);
                 $this->deadTransports[$transport] = microtime(true);
+                // A nested send can replace the set of transports tried for this message.
+                $this->triedTransports = $triedTransports;
             }
         }
 

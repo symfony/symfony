@@ -13,6 +13,7 @@ namespace Symfony\Component\Translation\Tests\Command;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresMethod;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -44,6 +45,55 @@ class XliffLintCommandTest extends TestCase
 
         $tester->assertCommandIsSuccessful('Returns 0 in case of success');
         $this->assertStringContainsString('OK', trim($tester->getDisplay()));
+    }
+
+    public function testExcludeDirectories()
+    {
+        $file = $this->createFile();
+        $directory = \dirname($file);
+        mkdir($directory.'/legacy');
+        mkdir($directory.'/vendor');
+        try {
+            $this->createFile('invalid <target>', 'en', 'legacy/bad.en.xlf');
+            $this->createFile('invalid <target>', 'en', 'vendor/bad.en.xlf');
+            $tester = $this->createCommandTester();
+            $this->assertSame(1, $tester->execute(['filename' => [$directory], '--exclude' => ['legacy']]));
+            $this->assertSame(0, $tester->execute(['filename' => [$directory], '--exclude' => ['legacy', 'vendor'], '--format' => 'json']));
+            $this->assertSame(['messages.en.xlf'], array_map('basename', array_column(json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR), 'file')));
+        } finally {
+            unlink($directory.'/legacy/bad.en.xlf');
+            unlink($directory.'/vendor/bad.en.xlf');
+            rmdir($directory.'/legacy');
+            rmdir($directory.'/vendor');
+        }
+    }
+
+    #[TestWith(['legacy/'])]
+    #[TestWith(['%s/legacy'])]
+    #[TestWith(['%s/legacy/'])]
+    #[TestWith(['%s/legacy/bad.en.xlf'])]
+    public function testExcludePaths(string $exclude)
+    {
+        $directory = \dirname($this->createFile());
+        mkdir($directory.'/legacy');
+        try {
+            $this->createFile('invalid <target>', 'en', 'legacy/bad.en.xlf');
+            $tester = $this->createCommandTester();
+            $this->assertSame(1, $tester->execute(['filename' => [$directory]]));
+            $this->assertSame(0, $tester->execute(['filename' => [$directory], '--exclude' => [\sprintf($exclude, $directory)]]));
+        } finally {
+            unlink($directory.'/legacy/bad.en.xlf');
+            rmdir($directory.'/legacy');
+        }
+    }
+
+    public function testExcludeFilePassedAsArgument()
+    {
+        $filenames = [$this->createFile(), $this->createFile('invalid <target>', 'en', 'bad.en.xlf')];
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(1, $tester->execute(['filename' => $filenames]));
+        $this->assertSame(0, $tester->execute(['filename' => $filenames, '--exclude' => [$filenames[1]]]));
     }
 
     public function testLintCorrectFiles()
@@ -347,10 +397,12 @@ class XliffLintCommandTest extends TestCase
     }
 
     #[RequiresMethod(CompletionSuggestions::class, 'suggestPaths')]
-    public function testCompleteFilenames()
+    #[TestWith([[]])]
+    #[TestWith([['--exclude']])]
+    public function testCompletePaths(array $tokens)
     {
         $command = $this->createCommand();
-        $input = CompletionInput::fromTokens(['lint:xliff'], 1);
+        $input = CompletionInput::fromTokens(['lint:xliff', ...$tokens], 1 + \count($tokens));
         $input->bind($command->getDefinition());
         $command->complete($input, $suggestions = new CompletionSuggestions());
 

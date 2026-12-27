@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T20:20:30Z
+
+I moved the fix to the Messenger worker. With the loop in `Reservation::wait()`, a worker that gets SIGTERM would stop only when the reservation is due, and this can take hours.

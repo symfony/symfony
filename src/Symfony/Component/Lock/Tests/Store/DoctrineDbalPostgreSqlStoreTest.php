@@ -71,6 +71,19 @@ class DoctrineDbalPostgreSqlStoreTest extends AbstractStoreTestCase
         yield [self::getDbalConnection('sqlite:///tmp/foo.db')];
     }
 
+    public function testDifferentAdvisoryKeyWithSameLowBitsDoesNotKeepLockAlive()
+    {
+        $conn = $this->createPostgreSqlConnection();
+        $store = new DoctrineDbalPostgreSqlStore($conn);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+
+        $conn->executeStatement('SELECT pg_advisory_unlock_all()');
+        $conn->executeStatement('SELECT pg_advisory_lock(4294967296 + '.crc32((string) $key).')');
+
+        $this->assertFalse($store->exists($key));
+    }
+
     public function testSaveAfterConflict()
     {
         $store1 = $this->getStore();

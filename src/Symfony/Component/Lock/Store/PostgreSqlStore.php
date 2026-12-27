@@ -174,7 +174,7 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
 
     public function exists(Key $key): bool
     {
-        $sql = "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=:key AND pid=pg_backend_pid()";
+        $sql = "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objsubid=1 AND ((classid::bigint << 32) | objid::bigint)=:key AND pid=pg_backend_pid()";
         $stmt = $this->getConnection()->prepare($sql);
 
         $stmt->bindValue(':key', $this->getHashedKey($key));
@@ -254,7 +254,7 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
     private function unlock(Key $key): void
     {
         while (true) {
-            $sql = "SELECT pg_advisory_unlock(objid::bigint) FROM pg_locks WHERE locktype='advisory' AND mode='ExclusiveLock' AND objid=:key AND pid=pg_backend_pid()";
+            $sql = "SELECT pg_advisory_unlock(((classid::bigint << 32) | objid::bigint)) FROM pg_locks WHERE locktype='advisory' AND mode='ExclusiveLock' AND objsubid=1 AND ((classid::bigint << 32) | objid::bigint)=:key AND pid=pg_backend_pid()";
             $stmt = $this->getConnection()->prepare($sql);
             $stmt->bindValue(':key', $this->getHashedKey($key));
             $result = $stmt->execute();
@@ -268,7 +268,7 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
     private function unlockShared(Key $key): void
     {
         while (true) {
-            $sql = "SELECT pg_advisory_unlock_shared(objid::bigint) FROM pg_locks WHERE locktype='advisory' AND mode='ShareLock' AND objid=:key AND pid=pg_backend_pid()";
+            $sql = "SELECT pg_advisory_unlock_shared(((classid::bigint << 32) | objid::bigint)) FROM pg_locks WHERE locktype='advisory' AND mode='ShareLock' AND objsubid=1 AND ((classid::bigint << 32) | objid::bigint)=:key AND pid=pg_backend_pid()";
             $stmt = $this->getConnection()->prepare($sql);
             $stmt->bindValue(':key', $this->getHashedKey($key));
             $result = $stmt->execute();

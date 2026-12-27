@@ -35,16 +35,21 @@ class ApcuAdapter extends AbstractAdapter
         if ('cli' === \PHP_SAPI) {
             ini_set('apc.use_request_time', 0);
         }
-        parent::__construct($namespace, $defaultLifetime);
 
         if (null !== $version) {
             CacheItem::validateKey($version);
+            $prefix = '' === $namespace ? '' : $namespace.static::NS_SEPARATOR;
 
             if (!apcu_exists($version.'@'.$namespace)) {
-                $this->doClear('' === $namespace ? '' : $namespace.static::NS_SEPARATOR);
+                $this->doClear($prefix);
                 apcu_add($version.'@'.$namespace, null);
             }
+
+            // Versions that are used at the same time or again after a rollback must not share their entries
+            $namespace = $prefix.$version;
         }
+
+        parent::__construct($namespace, $defaultLifetime);
     }
 
     public static function isSupported(): bool

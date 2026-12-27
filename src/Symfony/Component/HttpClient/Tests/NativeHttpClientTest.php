@@ -31,6 +31,22 @@ class NativeHttpClientTest extends HttpClientTestCase
         return new NativeHttpClient();
     }
 
+    public function testStalledStreamAbortsUpload()
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $client = $this->getHttpClient(__FUNCTION__);
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Failed to read the request body stream.');
+        $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => $reader])->getStatusCode();
+    }
+
     public function testFailedBodyReadAbortsUpload()
     {
         $stream = fopen('php://temp', 'w+');

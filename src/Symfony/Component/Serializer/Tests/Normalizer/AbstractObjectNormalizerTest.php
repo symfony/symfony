@@ -2404,6 +2404,30 @@ class AbstractObjectNormalizerTest extends TestCase
         }
     }
 
+    public function testAttributesAreCachedWhenTheContextHasHandlers()
+    {
+        $normalizer = new ObjectNormalizer();
+        $serializer = new Serializer([$normalizer]);
+        $dummy = new Dummy();
+        $circular = new Dummy();
+        $circular->foo = $circular;
+
+        foreach (['first', 'second'] as $value) {
+            $context = [
+                AbstractNormalizer::CALLBACKS => ['bar' => static fn () => $value],
+                AbstractNormalizer::CIRCULAR_REFERENCE_HANDLER => static fn () => $value,
+                AbstractObjectNormalizer::MAX_DEPTH_HANDLER => static fn () => $value,
+            ];
+
+            $this->assertSame([
+                ['foo' => null, 'bar' => $value, 'baz' => null],
+                ['foo' => $value, 'bar' => $value, 'baz' => null],
+            ], $serializer->normalize([$dummy, $circular], null, $context));
+        }
+
+        $this->assertCount(1, \Closure::bind(fn () => $this->attributesCache, $normalizer, AbstractObjectNormalizer::class)());
+    }
+
     public function testAttributesCacheSizeLimit()
     {
         $createTree = static function (int $depth) use (&$createTree) {

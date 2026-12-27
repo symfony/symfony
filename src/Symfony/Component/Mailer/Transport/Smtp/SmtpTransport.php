@@ -230,9 +230,7 @@ class SmtpTransport extends AbstractTransport
                     $this->stream->write($chunk, false);
                 }
                 $this->stream->flush();
-            } catch (TransportExceptionInterface $e) {
-                throw $e;
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 $this->stream->terminate();
                 $this->started = false;
                 $this->getLogger()->debug(\sprintf('Email transport "%s" stopped', __CLASS__));

@@ -483,6 +483,37 @@ class SmtpTransportTest extends TestCase
         $m->invoke($transport, $response, $codes);
     }
 
+    #[DataProvider('provideMessageErrors')]
+    public function testClosesConnectionWhenMessageStreamingFails(\Throwable $error)
+    {
+        $stream = new DummyStream();
+        $transport = new SmtpTransport($stream);
+        $envelope = new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]);
+        $message = new RawMessage((static function () use ($error) {
+            yield "partial message\r\n";
+            throw $error;
+        })());
+
+        try {
+            $transport->send($message, $envelope);
+            $this->fail('Expected message streaming to fail.');
+        } catch (\Throwable $e) {
+            $this->assertSame($error, $e);
+        }
+
+        $this->assertTrue($stream->isClosed());
+        $this->assertNotContains("QUIT\r\n", $stream->getCommands());
+
+        $transport->send(new RawMessage('Next message'), $envelope);
+        $this->assertFalse($stream->isClosed());
+    }
+
+    public static function provideMessageErrors(): iterable
+    {
+        yield [new \TypeError('Invalid message chunk')];
+        yield [new TransportException('Stream failed')];
+    }
+
     public function testStop()
     {
         $stream = new DummyStream();

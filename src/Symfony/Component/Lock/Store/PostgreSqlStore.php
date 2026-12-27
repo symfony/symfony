@@ -257,9 +257,9 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
             $sql = "SELECT pg_advisory_unlock(((classid::bigint << 32) | objid::bigint)) FROM pg_locks WHERE locktype='advisory' AND mode='ExclusiveLock' AND objsubid=1 AND ((classid::bigint << 32) | objid::bigint)=:key AND pid=pg_backend_pid()";
             $stmt = $this->getConnection()->prepare($sql);
             $stmt->bindValue(':key', $this->getHashedKey($key));
-            $result = $stmt->execute();
+            $stmt->execute();
 
-            if (0 === $stmt->rowCount()) {
+            if (true !== $stmt->fetchColumn()) {
                 break;
             }
         }
@@ -271,9 +271,9 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
             $sql = "SELECT pg_advisory_unlock_shared(((classid::bigint << 32) | objid::bigint)) FROM pg_locks WHERE locktype='advisory' AND mode='ShareLock' AND objsubid=1 AND ((classid::bigint << 32) | objid::bigint)=:key AND pid=pg_backend_pid()";
             $stmt = $this->getConnection()->prepare($sql);
             $stmt->bindValue(':key', $this->getHashedKey($key));
-            $result = $stmt->execute();
+            $stmt->execute();
 
-            if (0 === $stmt->rowCount()) {
+            if (true !== $stmt->fetchColumn()) {
                 break;
             }
         }

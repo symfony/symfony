@@ -38,6 +38,22 @@ class SmtpTransportTest extends TestCase
 {
     private const CLOCK_TICK_MICROSECONDS = 1;
 
+    public function testIncompleteMultilineReplyDoesNotConfirmDelivery()
+    {
+        $stream = new class extends DummyStream {
+            private array $lines = ["250-2.0.0 Queued\r\n", ''];
+
+            public function readLine(): string
+            {
+                return array_shift($this->lines);
+            }
+        };
+        $stream->initialize();
+
+        $this->expectException(TransportException::class);
+        (new SmtpTransport($stream))->executeCommand(".\r\n", [250]);
+    }
+
     public function testToString()
     {
         $t = new SmtpTransport();

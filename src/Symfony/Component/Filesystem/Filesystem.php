@@ -318,7 +318,7 @@ class Filesystem
         }
 
         if (!self::box('rename', $origin, $target)) {
-            if (is_dir($origin)) {
+            if (is_dir($origin) && !is_link($target)) {
                 // The fallback removes the origin after copying, including any target inside it.
                 $parent = $target;
                 while (false === ($targetPath = realpath($parent)) && $parent !== \dirname($parent)) {

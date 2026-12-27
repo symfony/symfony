@@ -47,11 +47,13 @@ class AmqpReceiver implements QueueReceiverInterface, MessageCountAwareInterface
         $queueNames = array_intersect($queueNames, $this->connection->getQueueNames());
 
         foreach ($queueNames as $queueName) {
-            yield from $this->getEnvelope($queueName);
+            if (null !== $envelope = $this->getEnvelope($queueName)) {
+                yield $envelope;
+            }
         }
     }
 
-    private function getEnvelope(string $queueName): iterable
+    private function getEnvelope(string $queueName): ?Envelope
     {
         try {
             $amqpEnvelope = $this->connection->get($queueName);
@@ -70,7 +72,7 @@ class AmqpReceiver implements QueueReceiverInterface, MessageCountAwareInterface
         }
 
         if (null === $amqpEnvelope) {
-            return;
+            return null;
         }
 
         $body = $amqpEnvelope->getBody();
@@ -93,7 +95,7 @@ class AmqpReceiver implements QueueReceiverInterface, MessageCountAwareInterface
                 ->with(new TransportMessageIdStamp($amqpEnvelope->getMessageId()));
         }
 
-        yield $envelope->with(new AmqpReceivedStamp($amqpEnvelope, $queueName));
+        return $envelope->with(new AmqpReceivedStamp($amqpEnvelope, $queueName));
     }
 
     public function ack(Envelope $envelope): void

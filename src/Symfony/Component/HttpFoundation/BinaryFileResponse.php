@@ -216,7 +216,7 @@ class BinaryFileResponse extends Response
         $sendfileType = self::$trustXSendfileTypeHeader ? $request->headers->get('X-Sendfile-Type') : null;
         $type = self::SENDFILE_TYPES[strtolower($sendfileType ?? '')] ?? null;
 
-        if (null !== $type) {
+        if (null !== $type && !$this->tempFileObject) {
             // Use X-Sendfile, do not send any content.
             $path = $this->file->getRealPath();
             // Fall back to scheme://path for stream wrapped locations.

@@ -638,6 +638,22 @@ class BinaryFileResponseTest extends ResponseTestCase
         }
     }
 
+    public function testTemporaryFileIsSentEvenWhenXSendfileIsEnabled()
+    {
+        $file = new \SplTempFileObject();
+        $file->fwrite('report');
+        $request = new Request();
+        $request->headers->set('X-Sendfile-Type', 'X-Sendfile');
+        BinaryFileResponse::trustXSendfileTypeHeader();
+
+        $response = new BinaryFileResponse($file);
+        $response->prepare($request);
+
+        $this->assertFalse($response->headers->has('X-Sendfile'));
+        $this->expectOutputString('report');
+        $response->sendContent();
+    }
+
     public function testCreateFromTemporaryFile()
     {
         $file = new \SplTempFileObject();

@@ -533,9 +533,12 @@ class Connection
             [$queuedMessage, $expiry] = $message;
 
             $decodedQueuedMessage = json_decode($queuedMessage, true);
+            if (!\is_string($decodedQueuedMessage['body'] ?? $queuedMessage) || !\is_array($decodedQueuedMessage['headers'] ?? [])) {
+                $decodedQueuedMessage = null;
+            }
 
             try {
-                $this->add(\is_array($decodedQueuedMessage) && \array_key_exists('body', $decodedQueuedMessage) ? $decodedQueuedMessage['body'] : $queuedMessage, $decodedQueuedMessage['headers'] ?? [], 0);
+                $this->add($decodedQueuedMessage['body'] ?? $queuedMessage, $decodedQueuedMessage['headers'] ?? [], 0);
             } catch (\Throwable $e) {
                 try {
                     $this->rawCommand('ZADD', 'XX', $expiry, $queuedMessage);

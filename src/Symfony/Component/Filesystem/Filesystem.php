@@ -319,6 +319,15 @@ class Filesystem
 
         if (!self::box('rename', $origin, $target)) {
             if (is_dir($origin)) {
+                // The fallback removes the origin after copying, including any target inside it.
+                $parent = $target;
+                while (false === ($targetPath = realpath($parent)) && $parent !== \dirname($parent)) {
+                    $parent = \dirname($parent);
+                }
+                if (Path::isBasePath($origin, $target) || (false !== $targetPath && false !== ($originPath = realpath($origin)) && Path::isBasePath($originPath, $targetPath))) {
+                    throw new IOException(\sprintf('Cannot move "%s" into itself at "%s".', $origin, $target), 0, null, $target);
+                }
+
                 // See https://bugs.php.net/54097 & https://php.net/rename#113943
                 $this->mirror($origin, $target, null, ['override' => $overwrite, 'delete' => $overwrite]);
                 $this->remove($origin);
@@ -546,6 +555,12 @@ class Filesystem
 
         // Iterate in destination folder to remove obsolete entries
         if ($this->exists($targetDir) && isset($options['delete']) && $options['delete']) {
+            $originPath = realpath($originDir) ?: Path::canonicalize($originDir);
+            $targetPath = realpath($targetDir) ?: Path::canonicalize($targetDir);
+            if ($originPath !== $targetPath && Path::isBasePath($targetPath, $originPath)) {
+                throw new IOException(\sprintf('Cannot delete obsolete files in "%s" because it contains the source directory "%s".', $targetDir, $originDir), 0, null, $targetDir);
+            }
+
             $deleteIterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($targetDir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
             $targetDirLen = \strlen($targetDir);
             foreach ($deleteIterator as $file) {

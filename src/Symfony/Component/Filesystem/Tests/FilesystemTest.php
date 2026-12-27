@@ -1194,6 +1194,37 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileExists($newPath);
     }
 
+    public function testRenameRefusesToMoveADirectoryIntoItself()
+    {
+        $source = $this->workspace.'/source';
+        mkdir($source);
+        file_put_contents($source.'/file', 'content');
+
+        try {
+            $this->filesystem->rename($source, $source.'/missing/target');
+            $this->fail('Moving a directory inside itself should fail.');
+        } catch (IOException) {
+            $this->assertStringEqualsFile($source.'/file', 'content');
+            $this->assertDirectoryDoesNotExist($source.'/missing');
+        }
+    }
+
+    public function testRenameRefusesToOverwriteAParentDirectory()
+    {
+        $parent = $this->workspace.'/parent';
+        $this->filesystem->mkdir($parent.'/source');
+        file_put_contents($parent.'/source/file', 'content');
+        file_put_contents($parent.'/other', 'other');
+
+        try {
+            $this->filesystem->rename($parent.'/source', $parent, true);
+            $this->fail('Overwriting the parent directory should fail.');
+        } catch (IOException) {
+            $this->assertStringEqualsFile($parent.'/source/file', 'content');
+            $this->assertStringEqualsFile($parent.'/other', 'other');
+        }
+    }
+
     public function testRenameThrowsExceptionIfTargetAlreadyExists()
     {
         $this->expectException(IOException::class);
@@ -1831,6 +1862,23 @@ class FilesystemTest extends FilesystemTestCase
 
         $this->assertFalse($this->filesystem->exists($targetPath.'target_simlink'));
         $this->assertFalse($this->filesystem->exists($targetPath.'target'));
+    }
+
+    public function testMirrorRefusesToDeleteTheSourceThroughALinkToItsParent()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+
+        $parent = $this->workspace.'/parent';
+        $this->filesystem->mkdir($parent.'/source');
+        file_put_contents($parent.'/source/file', 'content');
+        $this->filesystem->symlink($parent, $this->workspace.'/link');
+
+        try {
+            $this->filesystem->mirror($parent.'/source', $this->workspace.'/link', null, ['delete' => true]);
+            $this->fail('Mirroring should fail before removing the source.');
+        } catch (IOException) {
+            $this->assertStringEqualsFile($parent.'/source/file', 'content');
+        }
     }
 
     public function testMirrorFromSubdirectoryInToParentDirectory()

@@ -38,8 +38,10 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
                 new InputArgument('id', InputArgument::OPTIONAL, 'Specific message id to show'),
                 new InputOption('max', null, InputOption::VALUE_REQUIRED, 'Maximum number of messages to list', 50),
                 new InputOption('transport', null, InputOption::VALUE_REQUIRED, 'Use a specific failure transport', self::DEFAULT_TRANSPORT_OPTION),
-                new InputOption('stats', null, InputOption::VALUE_NONE, 'Display the message count by class'),
+                new InputOption('stats', null, InputOption::VALUE_NONE, 'Display the message count by class or exception'),
+                new InputOption('group-by', null, InputOption::VALUE_REQUIRED, 'Group statistics by message class or exception', null, ['class', 'exception']),
                 new InputOption('class-filter', null, InputOption::VALUE_REQUIRED, 'Filter by a specific class name'),
+                new InputOption('exception-filter', null, InputOption::VALUE_REQUIRED, 'Filter by the exact class of the last recorded exception'),
                 new InputOption('failed-after', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or after this date; messages with no known failure time are never selected'),
                 new InputOption('failed-before', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or before this date; messages with no known failure time are never selected'),
             ])
@@ -52,11 +54,16 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
 
                     <info>%command.invocation% {id}</info>
 
-                The listing can be narrowed down by class name, by failure time, or by both:
+                The listing can be narrowed down by class name, by exception class and by failure time:
 
                     <info>%command.invocation% --class-filter='App\Message\SendEmail'</info>
+                    <info>%command.invocation% --exception-filter='App\Exception\ServiceUnavailableException'</info>
                     <info>%command.invocation% --failed-after='-1 hour'</info>
                     <info>%command.invocation% --failed-after='2024-05-01 08:00' --failed-before='2024-05-01 09:30'</info>
+
+                To count messages by the last exception class instead of the message class:
+
+                    <info>%command.invocation% --stats --group-by=exception</info>
 
                 The "--failed-after" and "--failed-before" options accept any expression supported by
                 DateTimeImmutable and both bounds are inclusive. The failure time is the one shown in the
@@ -75,6 +82,16 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
         $id = $input->getArgument('id');
         $filter = $this->getFilter($input, null !== $id);
 
+        $groupBy = $input->getOption('group-by');
+        if (null !== $groupBy) {
+            if (!$input->getOption('stats')) {
+                throw new RuntimeException('The "--group-by" option requires "--stats".');
+            }
+            if (!\in_array($groupBy, ['class', 'exception'], true)) {
+                throw new RuntimeException('The "--group-by" option must be "class" or "exception".');
+            }
+        }
+
         $failureTransportName = $input->getOption('transport');
         if (self::DEFAULT_TRANSPORT_OPTION === $failureTransportName) {
             $this->printWarningAvailableFailureTransports($errorIo, $this->getGlobalFailureReceiverName());
@@ -92,7 +109,7 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
 
         if ($input->getOption('stats')) {
             $max = $input->hasParameterOption(['--max'], true) ? $input->getOption('max') : null;
-            $this->listMessagesPerClass($failureTransportName, $io, $max, $filter);
+            $this->listMessagesPerClass($failureTransportName, $io, $max, $filter, 'exception' === $groupBy);
         } elseif (null === $id) {
             $this->listMessages($failureTransportName, $io, $errorIo, $input->getOption('max'), $filter);
         } else {
@@ -108,6 +125,9 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
 
         if ($filter->class) {
             $errorIo->comment(\sprintf('Displaying only \'%s\' messages', OutputFormatter::escape($filter->class)));
+        }
+        if ($filter->exceptionClass) {
+            $errorIo->comment(\sprintf('Displaying only messages that failed with \'%s\'', OutputFormatter::escape($filter->exceptionClass)));
         }
         if ($filter->failedAfter) {
             $errorIo->comment(\sprintf('Displaying only messages that failed after %s', $filter->failedAfter->format('Y-m-d H:i:s')));
@@ -147,12 +167,12 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
         $errorIo->comment(\sprintf('Run <comment>%s {id} --transport=%s -vv</comment> to see message details.', CommandInvocation::formatEscaped($this), OutputFormatter::escape((string) $failedTransportName)));
     }
 
-    private function listMessagesPerClass(string $failedTransportName, SymfonyStyle $io, ?int $max, FailedMessageFilter $filter): void
+    private function listMessagesPerClass(string $failedTransportName, SymfonyStyle $io, ?int $max, FailedMessageFilter $filter, bool $byException): void
     {
         $countPerClass = [];
 
         foreach ($this->repository->all($failedTransportName, $filter, $max) as $envelope) {
-            $c = $envelope->getMessage()::class;
+            $c = $byException ? ($envelope->last(ErrorDetailsStamp::class)?->getExceptionClass() ?? '(unknown)') : $envelope->getMessage()::class;
 
             if (!isset($countPerClass[$c])) {
                 $countPerClass[$c] = [OutputFormatter::escape($c), 0];
@@ -167,7 +187,7 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
             return;
         }
 
-        $io->table(['Class', 'Count'], $countPerClass);
+        $io->table([$byException ? 'Exception' : 'Class', 'Count'], $countPerClass);
     }
 
     private function showMessage(string $failedTransportName, string $id, SymfonyStyle $io, SymfonyStyle $errorIo): void

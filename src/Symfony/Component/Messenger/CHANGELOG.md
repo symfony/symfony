@@ -4,8 +4,11 @@ CHANGELOG
 8.3
 ---
 
+ * Add `--max` to `messenger:failed:retry` to limit the number of matching messages selected for retry
+ * Add `--exception-filter` to `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove`
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops
  * Add the `consumable` option of transports to leave a transport that another application consumes out of `messenger:consume`
+ * Add `--group-by=exception` to `messenger:failed:show --stats` to count messages by their last exception class
 
 8.2
 ---

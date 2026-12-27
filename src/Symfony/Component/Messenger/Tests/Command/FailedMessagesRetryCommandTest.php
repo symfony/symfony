@@ -39,6 +39,7 @@ use Symfony\Component\Messenger\Middleware\FailedMessageProcessingMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Stamp\ConsumedByWorkerStamp;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
@@ -537,6 +538,58 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertStringNotContainsString('[OK] All done!', $tester->getDisplay());
     }
 
+    public function testMaxAppliesAfterFiltering()
+    {
+        $tester = $this->createCommandTester([
+            new Envelope(new \Exception(), [new TransportMessageIdStamp(10)]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(20)]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(30)]),
+        ], [20]);
+
+        $tester->execute(['--class-filter' => 'stdClass', '--max' => '1', '--force' => true]);
+        $this->assertSame(0, $tester->getStatusCode());
+    }
+
+    public function testMaxWithoutFiltersLimitsTheReceiver()
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('all')->with(2)->willReturn([]);
+        $tester = new CommandTester(new FailedMessagesRetryCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver]), new MessageBus(), new EventDispatcher()));
+
+        $tester->execute(['--max' => '2', '--force' => true], ['interactive' => false]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertStringContainsString('[OK] No failed messages were found.', $tester->getDisplay());
+    }
+
+    public function testMaxRequiresAListableReceiver()
+    {
+        $tester = new CommandTester(new FailedMessagesRetryCommand('failed', new ServiceLocator(['failed' => fn () => $this->createStub(ReceiverInterface::class)]), new MessageBus(), new EventDispatcher()));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The "failed" receiver does not support the "--max" option.');
+        $tester->execute(['--max' => '2', '--force' => true]);
+    }
+
+    public function testMaxCannotBeCombinedWithIds()
+    {
+        $tester = new CommandTester(new FailedMessagesRetryCommand('failed', new ServiceLocator([]), new MessageBus(), new EventDispatcher()));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--max" option.');
+        $tester->execute(['id' => [10], '--max' => '2', '--force' => true]);
+    }
+
+    public function testInvalidMax()
+    {
+        $receiver = $this->createStub(ListableReceiverInterface::class);
+        $tester = new CommandTester(new FailedMessagesRetryCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver]), new MessageBus(), new EventDispatcher()));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The "--max" option must be a positive integer.');
+        $tester->execute(['--max' => '0', '--force' => true]);
+    }
+
     public function testRetryMessagesFilteredByClass()
     {
         $anotherClass = new class extends \stdClass {};
@@ -549,6 +602,17 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $tester = $this->createCommandTester($envelopes, [10, 30]);
         $tester->execute(['--class-filter' => 'stdClass', '--force' => true]);
+
+        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
+    public function testRetryMessagesFilteredByException()
+    {
+        $tester = $this->createCommandTester([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(10), ErrorDetailsStamp::create(new \RuntimeException())]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(20), ErrorDetailsStamp::create(new \LogicException())]),
+        ], [10]);
+        $tester->execute(['--exception-filter' => \RuntimeException::class, '--force' => true]);
 
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
     }
@@ -649,7 +713,7 @@ class FailedMessagesRetryCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => [10], '--class-filter' => 'stdClass']);
     }
 

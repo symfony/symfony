@@ -78,7 +78,9 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
                 new InputOption('redispatch', null, InputOption::VALUE_NONE, 'Redispatch messages to their configured transport instead of handling them synchronously'),
                 new InputOption('transport', null, InputOption::VALUE_REQUIRED, 'Use a specific failure transport', self::DEFAULT_TRANSPORT_OPTION),
                 new InputOption('keepalive', null, InputOption::VALUE_REQUIRED, 'Whether to use the transport\'s keepalive mechanism if implemented', self::DEFAULT_KEEPALIVE_INTERVAL),
+                new InputOption('max', null, InputOption::VALUE_REQUIRED, 'Maximum number of matching messages to select for retry'),
                 new InputOption('class-filter', null, InputOption::VALUE_REQUIRED, 'Filter by a specific class name'),
+                new InputOption('exception-filter', null, InputOption::VALUE_REQUIRED, 'Filter by the exact class of the last recorded exception'),
                 new InputOption('failed-after', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or after this date; messages with no known failure time are never selected'),
                 new InputOption('failed-before', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or before this date; messages with no known failure time are never selected'),
             ])
@@ -104,9 +106,10 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
                     <info>%command.invocation% {id1} {id2} --force --redispatch</info>
 
-                Instead of ids, messages can be selected by class name, by failure time, or by both:
+                Instead of ids, messages can be selected by class name, by exception class and by failure time:
 
                     <info>%command.invocation% --class-filter='App\Message\SendEmail'</info>
+                    <info>%command.invocation% --exception-filter='App\Exception\ServiceUnavailableException'</info>
                     <info>%command.invocation% --failed-after='-1 hour'</info>
                     <info>%command.invocation% --failed-after='2024-05-01 08:00' --failed-before='2024-05-01 09:30'</info>
 
@@ -114,7 +117,11 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
                 DateTimeImmutable and both bounds are inclusive. The failure time comes from the message
                 history, so messages that were never redelivered are never selected by these options.
 
-                Filters cannot be combined with message ids. Add "--force" to retry every matching message
+                Use "--max" to select a batch of matching messages from a transport that supports listing:
+
+                    <info>%command.invocation% --failed-before='-1 hour' --max=100 --redispatch --force</info>
+
+                Filters and "--max" cannot be combined with message ids. Add "--force" to retry every matching message
                 without being asked about each of them.
 
                 EOF
@@ -133,6 +140,16 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
     {
         $ids = $input->getArgument('id');
         $filter = $this->getFilter($input, (bool) $ids);
+
+        $max = $input->getOption('max');
+        if (null !== $max) {
+            if ($ids) {
+                throw new RuntimeException('You cannot specify message ids when using the "--max" option.');
+            }
+            if (false === $max = filter_var($max, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+                throw new RuntimeException('The "--max" option must be a positive integer.');
+            }
+        }
 
         $this->scopedDispatcher = new ScopedEventDispatcher($this->eventDispatcher);
         $this->scopedDispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
@@ -160,14 +177,20 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
         $shouldForce = $input->getOption('force');
         $shouldRedispatch = $input->getOption('redispatch');
 
-        if (!$filter->isEmpty()) {
+        if (null !== $max || !$filter->isEmpty()) {
             if (!$this->repository->supportsListing($failureTransportName)) {
-                throw new RuntimeException(\sprintf('The "%s" receiver does not support filtering messages.', $failureTransportName));
+                throw new RuntimeException(\sprintf('The "%s" receiver does not support %s.', $failureTransportName, $filter->isEmpty() ? 'the "--max" option' : 'filtering messages'));
             }
 
             $ids = [];
-            foreach ($this->repository->all($failureTransportName, $filter) as $envelope) {
+            foreach ($this->repository->all($failureTransportName, $filter, $max) as $envelope) {
                 $ids[] = FailedMessageRepository::getMessageId($envelope);
+            }
+
+            if (!$ids && $filter->isEmpty()) {
+                $io->success('No failed messages were found.');
+
+                return 0;
             }
 
             if (!$ids) {

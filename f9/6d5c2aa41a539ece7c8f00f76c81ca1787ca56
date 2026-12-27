@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:42Z
+
+I made the command fail when a domain doesn't exist. With a typo like `--domain=mesages`, the command returned 0, so a CI job would never notice. I also added the completion of the domain names.

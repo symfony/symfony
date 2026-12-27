@@ -97,11 +97,16 @@ final class MessageGenerator implements MessageGeneratorInterface
                 $lockLost = false;
                 try {
                     foreach ($recurringMessage->getMessages($context) as $message) {
+                        if ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] >= [$time, $index])) {
+                            $lockLost = true;
+                            break;
+                        }
+
                         yield $context => $message;
                     }
                 } finally {
                     // when the lock expired during the run and another worker acquired it, that worker continues from the checkpoint
-                    $lockLost = $lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] > [$time, $index]);
+                    $lockLost = $lockLost || ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] > [$time, $index]));
 
                     if (!$lockLost) {
                         $checkpoint->save($time, $index);

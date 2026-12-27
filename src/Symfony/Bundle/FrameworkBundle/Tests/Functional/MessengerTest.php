@@ -34,6 +34,39 @@ class MessengerTest extends AbstractWebTestCase
         RecordingMessageHandler::$failures = 0;
     }
 
+    public function testAssertQueuedMessageMatchesMessageAndStampsWithoutConsuming()
+    {
+        $bus = self::getContainer()->get(MessageBusInterface::class);
+        $bus->dispatch(new BarMessage());
+        $bus->dispatch(new FooMessage());
+        $bus->dispatch($expected = new FooMessage(), [new DelayStamp(3600000)]);
+
+        $this->assertQueuedMessage('async', FooMessage::class, static fn (FooMessage $message, Envelope $envelope) => $expected === $message && 3600000 === $envelope->last(DelayStamp::class)?->getDelay());
+        $this->assertQueuedMessageCount(3, 'async');
+    }
+
+    #[TestWith([[], 'The transport is empty.'])]
+    #[TestWith([[BarMessage::class, SecondMessage::class], 'Queued messages: "'.BarMessage::class.'", "'.SecondMessage::class.'".'])]
+    #[TestWith([[FooMessage::class, BarMessage::class, FooMessage::class], '2 queued message(s) of this class did not match.'])]
+    public function testAssertQueuedMessageTellsWhatIsQueuedWhenNothingMatches(array $queued, string $expected)
+    {
+        $transport = $this->getMessengerTransport('async');
+        foreach ($queued as $class) {
+            $transport->send(new Envelope(new $class()));
+        }
+
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage('Failed asserting that the "async" transport has a matching message of class "'.FooMessage::class.'". '.$expected);
+        $this->assertQueuedMessage('async', FooMessage::class, static fn (FooMessage $message) => false);
+    }
+
+    public function testAssertQueuedMessageRejectsAnUnknownMessageClass()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The message class "App\Message\Unknown" given to assertQueuedMessage() does not exist.');
+        $this->assertQueuedMessage('async', 'App\Message\Unknown', static fn () => true);
+    }
+
     public function testQueuedMessagesAreConsumedThroughTheBus()
     {
         $bus = self::getContainer()->get(MessageBusInterface::class);

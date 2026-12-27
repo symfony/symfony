@@ -54,6 +54,33 @@ trait MessengerAssertionsTrait
     }
 
     /**
+     * Asserts that at least one queued message of the given class matches the predicate.
+     *
+     * @template T of object
+     *
+     * @param class-string<T>             $messageClass
+     * @param callable(T, Envelope): bool $predicate
+     */
+    public static function assertQueuedMessage(string $transport, string $messageClass, callable $predicate, string $message = ''): void
+    {
+        if (!class_exists($messageClass) && !interface_exists($messageClass)) {
+            throw new \InvalidArgumentException(\sprintf('The message class "%s" given to assertQueuedMessage() does not exist.', $messageClass));
+        }
+
+        $envelopes = self::getQueuedMessages($transport);
+        $candidates = array_filter($envelopes, static fn (Envelope $envelope) => $envelope->getMessage() instanceof $messageClass);
+        $matches = array_any($candidates, static fn (Envelope $envelope) => $predicate($envelope->getMessage(), $envelope));
+
+        $queued = match (true) {
+            [] !== $candidates => \sprintf('%d queued message(s) of this class did not match', \count($candidates)),
+            [] !== $envelopes => 'Queued messages: "'.implode('", "', array_map(static fn (Envelope $envelope) => $envelope->getMessage()::class, $envelopes)).'"',
+            default => 'The transport is empty',
+        };
+
+        self::assertTrue($matches, $message ?: \sprintf('Failed asserting that the "%s" transport has a matching message of class "%s". %s.', $transport, $messageClass, $queued));
+    }
+
+    /**
      * Returns the envelopes queued on an in-memory transport, delayed ones included.
      *
      * @return Envelope[]

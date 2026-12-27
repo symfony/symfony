@@ -22,9 +22,23 @@ class Psr6CacheClearerTest extends TestCase
         $pool = $this->createMock(CacheItemPoolInterface::class);
         $pool
             ->expects($this->once())
-            ->method('clear');
+            ->method('clear')
+            ->willReturn(true);
 
         (new Psr6CacheClearer(['pool' => $pool]))->clear('');
+    }
+
+    public function testClearReportsFailureAfterTryingTheRemainingPools()
+    {
+        $failed = $this->createStub(CacheItemPoolInterface::class);
+        $failed->method('clear')->willReturn(false);
+        $next = $this->createMock(CacheItemPoolInterface::class);
+        $next->expects($this->once())->method('clear')->willReturn(true);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('products');
+
+        (new Psr6CacheClearer(['products' => $failed, 'orders' => $next]))->clear('');
     }
 
     public function testClearPool()

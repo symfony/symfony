@@ -59,8 +59,15 @@ class Psr6CacheClearer implements CacheClearerInterface
 
     public function clear(string $cacheDir): void
     {
-        foreach ($this->pools as $pool) {
-            $pool->clear();
+        $failed = [];
+        foreach ($this->pools as $name => $pool) {
+            if (!$pool->clear()) {
+                $failed[] = $name;
+            }
+        }
+
+        if ($failed) {
+            throw new \RuntimeException(\sprintf('Failed to clear the following cache pools: "%s".', implode('", "', $failed)));
         }
     }
 }

@@ -1,0 +1,46 @@
+---------------------------------------------------------------------------
+
+by mackrais at 2026-10-21T20:02:38Z
+
+Could someone please rerun the failed Windows minimal-extensions job?
+
+AmpHttpClientTest::testDestruct took 5.86 seconds against a 4-second limit. The Mailer tests passed, as did the other 12 checks, including Windows with all extensions. This appears to be timing-related.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T13:55:37Z
+
+Thanks for the rebase! I pushed a few changes. The package is now `symfony/send-pulse-mailer`, like the other bridges with a two-word name. API errors show the message returned by SendPulse. An address that is in both To and Bcc is now sent once as To, instead of making the transport reject the message. And the test that uses `Transport::fromDsn()` moved to the Mailer component, so that the low-deps job passes.
+
+One design question: SendPulse also provides static API keys, sent as `Authorization: Bearer <key>`. What about `sendpulse+api://API_KEY@default` instead of the client credentials? With PHP-FPM, every request that sends an email also requests a token. An API key removes that request, the 401 retry and the expiry handling. WDYT?
+
+Also, the description says live delivery wasn't tested. Could you send a real message through both DSNs and confirm it works?
+
+---------------------------------------------------------------------------
+
+by mackrais at 2026-12-14T15:21:55Z
+
+> Thanks for the rebase! I pushed a few changes. The package is now `symfony/send-pulse-mailer`, like the other bridges with a two-word name. API errors show the message returned by SendPulse. An address that is in both To and Bcc is now sent once as To, instead of making the transport reject the message. And the test that uses `Transport::fromDsn()` moved to the Mailer component, so that the low-deps job passes.
+>
+> One design question: SendPulse also provides static API keys, sent as `Authorization: Bearer <key>`. What about `sendpulse+api://API_KEY@default` instead of the client credentials? With PHP-FPM, every request that sends an email also requests a token. An API key removes that request, the 401 retry and the expiry handling. WDYT?
+>
+> Also, the description says live delivery wasn't tested. Could you send a real message through both DSNs and confirm it works?
+
+Thanks for the changes and for suggesting the static API key, @nicolas-grekas !
+
+I updated the API transport locally to use sendpulse+api://API_KEY@default and tested live delivery through both DSNs. Both messages arrived in my Gmail inbox, one via SMTP and one via the API using the static key. The screenshot shows both messages.
+<img width="1888" height="191" alt="Screenshot from 2026-12-14 17-17-01" src="https://github.com/user-attachments/assets/36582693-fa54-4502-b13c-6a51826b491c" />
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T15:29:09Z
+
+Thanks for testing both @mackrais! Could you push the API key version? Then I'll have another look.
+
+---------------------------------------------------------------------------
+
+by mackrais at 2026-12-14T15:51:22Z
+
+> Thanks for testing both @mackrais! Could you push the API key version? Then I'll have another look.
+
+Thanks, @nicolas-grekas ! I pushed the static API key version in 900860989dd. I verified that both the SMTP and API test messages arrived in my inbox.

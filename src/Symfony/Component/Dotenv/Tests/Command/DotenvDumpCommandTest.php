@@ -55,6 +55,19 @@ class DotenvDumpCommandTest extends TestCase
         unset($_SERVER['APP_RUNTIME_OPTIONS']);
     }
 
+    public function testFailedWriteDoesNotReportSuccess()
+    {
+        mkdir($path = $this->projectDir.'/.env.local.php');
+
+        try {
+            $command = $this->createCommand();
+            $this->assertSame(1, $command->execute(['env' => 'prod']));
+            $this->assertStringNotContainsString('Successfully dumped', $command->getDisplay());
+        } finally {
+            rmdir($path);
+        }
+    }
+
     public function testExecute()
     {
         $command = $this->createCommand();

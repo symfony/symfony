@@ -39,6 +39,7 @@ use Symfony\Component\Messenger\Middleware\FailedMessageProcessingMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Stamp\ConsumedByWorkerStamp;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
@@ -553,6 +554,17 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
     }
 
+    public function testRetryMessagesFilteredByException()
+    {
+        $tester = $this->createCommandTester([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(10), ErrorDetailsStamp::create(new \RuntimeException())]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(20), ErrorDetailsStamp::create(new \LogicException())]),
+        ], [10]);
+        $tester->execute(['--exception-filter' => \RuntimeException::class, '--force' => true]);
+
+        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
     public function testRetryMessagesFilteredByFailureTime()
     {
         $envelopes = [
@@ -649,7 +661,7 @@ class FailedMessagesRetryCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => [10], '--class-filter' => 'stdClass']);
     }
 

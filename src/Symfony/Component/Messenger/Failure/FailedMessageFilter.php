@@ -12,10 +12,11 @@
 namespace Symfony\Component\Messenger\Failure;
 
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 
 /**
- * Selects failed messages by class name and by the time they failed.
+ * Selects failed messages by message class, exception class and failure time.
  *
  * Both bounds of the time window are inclusive.
  *
@@ -27,17 +28,22 @@ final class FailedMessageFilter
         public readonly ?string $class = null,
         public readonly ?\DateTimeImmutable $failedAfter = null,
         public readonly ?\DateTimeImmutable $failedBefore = null,
+        public readonly ?string $exceptionClass = null,
     ) {
     }
 
     public function isEmpty(): bool
     {
-        return null === $this->class && null === $this->failedAfter && null === $this->failedBefore;
+        return null === $this->class && null === $this->failedAfter && null === $this->failedBefore && null === $this->exceptionClass;
     }
 
     public function matches(Envelope $envelope): bool
     {
         if (null !== $this->class && $this->class !== $envelope->getMessage()::class) {
+            return false;
+        }
+
+        if (null !== $this->exceptionClass && $this->exceptionClass !== $envelope->last(ErrorDetailsStamp::class)?->getExceptionClass()) {
             return false;
         }
 

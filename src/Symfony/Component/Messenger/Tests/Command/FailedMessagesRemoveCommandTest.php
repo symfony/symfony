@@ -23,6 +23,7 @@ use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineReceiver;
 use Symfony\Component\Messenger\Command\FailedMessagesRemoveCommand;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
@@ -403,6 +404,17 @@ class FailedMessagesRemoveCommandTest extends TestCase
         $this->assertStringContainsString('Message with id some_id not removed', $stderr);
     }
 
+    public function testRemoveMessagesFilteredByException()
+    {
+        $tester = $this->createCommandTester([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(10), ErrorDetailsStamp::create(new \RuntimeException())]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(20), ErrorDetailsStamp::create(new \LogicException())]),
+        ], [10]);
+        $tester->execute(['--exception-filter' => \RuntimeException::class, '--force' => true]);
+
+        $this->assertStringContainsString('Message with id 10 removed.', $tester->getDisplay());
+    }
+
     public function testRemoveMessagesFilteredByFailureTime()
     {
         $envelopes = [
@@ -531,7 +543,7 @@ class FailedMessagesRemoveCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => [20], '--failed-after' => '2024-05-01 00:00:00']);
     }
 

@@ -237,6 +237,24 @@ class FailedMessagesShowCommandTest extends TestCase
         $this->assertStringContainsString('Showing first 1 messages.', $tester->getDisplay(true));
     }
 
+    public function testExceptionFilterUsesLastErrorBeforeApplyingLimit()
+    {
+        $message = new Envelope(new \stdClass(), [new SentToFailureTransportStamp('async'), new RedeliveryStamp(0)]);
+        $first = ErrorDetailsStamp::create(new \RuntimeException('Retry later'));
+        $last = ErrorDetailsStamp::create(new \LogicException('Permanent failure'));
+        $receiver = $this->createStub(ListableReceiverInterface::class);
+        $receiver->method('all')->willReturn([
+            $message->with(new TransportMessageIdStamp(1)),
+            $message->with(new TransportMessageIdStamp(2), $first, $last),
+            $message->with(new TransportMessageIdStamp(3), $first),
+        ]);
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver])));
+        $tester->execute(['--exception-filter' => \RuntimeException::class, '--max' => 1]);
+
+        $this->assertStringContainsString('Retry later', $tester->getDisplay());
+        $this->assertStringNotContainsString('Permanent failure', $tester->getDisplay());
+    }
+
     public function testListMessagesReturnsFilteredByClassMessage()
     {
         $sentToFailureStamp = new SentToFailureTransportStamp('async');
@@ -781,7 +799,7 @@ class FailedMessagesShowCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => '10', '--failed-after' => '2024-05-01 00:00:00']);
     }
 

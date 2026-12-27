@@ -340,6 +340,22 @@ class ConnectionTest extends TestCase
         $this->assertNull($connection->get());
     }
 
+    public function testSendPacksReservedAttributeNamesRegardlessOfCase()
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('sendMessage')->willReturnCallback(function ($request) {
+            $attributes = $request['MessageAttributes'];
+            $this->assertSame(['aws.trace' => 'a', 'AmAzOn.event' => 'b'], json_decode($attributes['X-Symfony-Messenger']->getStringValue(), true));
+            $this->assertSame('c', $attributes['awsx.trace']->getStringValue());
+            $this->assertCount(2, $attributes);
+
+            return ResultMockFactory::create(SendMessageResult::class);
+        });
+
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection->send('foo', ['aws.trace' => 'a', 'AmAzOn.event' => 'b', 'awsx.trace' => 'c']);
+    }
+
     public function testSendPreservesEmptyHeadersWithoutCreatingEmptyAttributes()
     {
         $client = $this->createMock(SqsClient::class);

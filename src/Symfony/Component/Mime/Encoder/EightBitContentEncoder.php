@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Mime\Encoder;
 
+use Symfony\Component\Mime\Exception\RuntimeException;
+
 /**
  * @author Fabien Potencier <fabien@symfony.com>
  */
@@ -19,7 +21,11 @@ final class EightBitContentEncoder implements ContentEncoderInterface
     public function encodeByteStream($stream, int $maxLineLength = 0): iterable
     {
         while (!feof($stream)) {
-            yield fread($stream, 16372);
+            if (false === $chunk = fread($stream, 16372)) {
+                throw new RuntimeException('Unable to read the content stream.');
+            }
+
+            yield $chunk;
         }
     }
 

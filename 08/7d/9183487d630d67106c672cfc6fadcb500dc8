@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T08:48:24Z
+
+Private methods go last in our classes: public ones first, then protected, then private. Here, `sleep()` should be at the end of `AsyncContext`.
+
+It's not the first time I see this in your PRs, so please have a look at `.agents/skills/pr-authoring/SKILL.md` in the repo. This rule and the other ones that we check on PRs are covered there. Thanks for all the fixes :)

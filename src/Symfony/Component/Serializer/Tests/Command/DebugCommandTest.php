@@ -18,12 +18,52 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassOne;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassWithDiscriminatorMap;
+use Symfony\Component\Serializer\Tests\Fixtures\Attributes\SerializedPerGroupWithContextDummy;
 
 /**
  * @author Loïc Frémont <lc.fremont@gmail.com>
  */
 class DebugCommandTest extends TestCase
 {
+    public function testFilterByGroup()
+    {
+        $tester = new CommandTester(new DebugCommand(new ClassMetadataFactory(new AttributeLoader())));
+        $this->assertSame(0, $tester->execute(['class' => DummyClassOne::class, '--group' => ['other', 'book:read']]));
+        $this->assertStringContainsString('identifier', $tester->getDisplay());
+        $this->assertStringNotContainsString('[data][name]', $tester->getDisplay());
+
+        $tester->execute(['class' => DummyClassOne::class, '--group' => ['other']]);
+        $this->assertStringContainsString('No Serializer data were found for this class in the groups "other".', $tester->getDisplay());
+    }
+
+    public function testFilterByAllGroups()
+    {
+        $tester = new CommandTester(new DebugCommand(new ClassMetadataFactory(new AttributeLoader())));
+        $tester->execute(['class' => SerializedPerGroupWithContextDummy::class]);
+        $display = $tester->getDisplay();
+
+        $tester->execute(['class' => SerializedPerGroupWithContextDummy::class, '--group' => ['*']]);
+        $this->assertSame($display, $tester->getDisplay());
+    }
+
+    public function testFilterByGroupKeepsTheDiscriminatorMap()
+    {
+        $tester = new CommandTester(new DebugCommand(new ClassMetadataFactory(new AttributeLoader())));
+        $tester->execute(['class' => DummyClassWithDiscriminatorMap::class, '--group' => ['read']]);
+
+        $this->assertStringContainsString('"discriminatorMap" => [', $tester->getDisplay());
+    }
+
+    public function testGroupSpecificMetadata()
+    {
+        $tester = new CommandTester(new DebugCommand(new ClassMetadataFactory(new AttributeLoader())));
+        $tester->execute(['class' => SerializedPerGroupWithContextDummy::class, '--group' => ['a']]);
+        $this->assertStringContainsString('inA', $tester->getDisplay());
+        $this->assertStringContainsString('[in][a]', $tester->getDisplay());
+        $this->assertStringNotContainsString('inB', $tester->getDisplay());
+        $this->assertStringNotContainsString('[in][b]', $tester->getDisplay());
+    }
+
     public function testOutputWithClassArgument()
     {
         $command = new DebugCommand(new ClassMetadataFactory(new AttributeLoader()));

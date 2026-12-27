@@ -17,6 +17,7 @@ use Symfony\Component\Console\Helper\Dumper;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Serializer\Mapping\AttributeMetadata;
@@ -40,7 +41,13 @@ class DebugCommand extends Command
     {
         $this
             ->addArgument('class', InputArgument::REQUIRED, 'A fully qualified class name')
-            ->setHelp("The <info>%command.invocation% 'App\Entity\Dummy'</info> command dumps the serializer groups for the dummy class.")
+            ->addOption('group', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only show the properties that belong to the given serialization group')
+            ->setHelp(<<<'EOF'
+                The <info>%command.invocation% 'App\Entity\Dummy'</info> command dumps the serializer groups for the dummy class.
+
+                The <info>%command.invocation% 'App\Entity\Dummy' --group=read --group=write</info> command only dumps the properties that belong to the "read" or "write" group.
+                EOF
+            )
         ;
     }
 
@@ -68,8 +75,9 @@ class DebugCommand extends Command
         $dump = new Dumper($output);
 
         $classMetadata = $this->serializer->getMetadataFor($class);
+        $groups = $input->getOption('group');
 
-        foreach ($this->getAttributesData($classMetadata) as $propertyName => $data) {
+        foreach ($this->getAttributesData($classMetadata, $groups) as $propertyName => $data) {
             $rows[] = [
                 $propertyName,
                 $dump($data),
@@ -79,7 +87,7 @@ class DebugCommand extends Command
         $io->section($title);
 
         if (!$rows) {
-            $io->text('No Serializer data were found for this class.');
+            $io->text($groups ? \sprintf('No Serializer data were found for this class in the groups "%s".', implode('", "', $groups)) : 'No Serializer data were found for this class.');
 
             return;
         }
@@ -91,17 +99,27 @@ class DebugCommand extends Command
     }
 
     /**
+     * @param string[] $groups
+     *
      * @return array<string, array<string, mixed>>
      */
-    private function getAttributesData(ClassMetadataInterface $classMetadata): array
+    private function getAttributesData(ClassMetadataInterface $classMetadata, array $groups): array
     {
         $data = [];
+        $groupFilter = $groups && !\in_array('*', $groups, true) ? array_flip($groups) : [];
 
         $mapping = $classMetadata->getClassDiscriminatorMapping();
         $typeProperty = $mapping?->getTypeProperty();
 
         foreach ($classMetadata->getAttributesMetadata() as $attributeMetadata) {
-            $data[$attributeMetadata->getName()] = [
+            $property = $attributeMetadata->getName();
+
+            // the type property of a discriminator map is serialized whatever the groups
+            if ($groupFilter && $typeProperty !== $property && !array_intersect($groups, $attributeMetadata->getGroups())) {
+                continue;
+            }
+
+            $data[$property] = [
                 'groups' => $attributeMetadata->getGroups(),
                 'maxDepth' => $attributeMetadata->getMaxDepth(),
                 'serializedNames' => AttributeMetadata::getSerializedNamesFromAttributeMetadata($attributeMetadata),
@@ -111,8 +129,14 @@ class DebugCommand extends Command
                 'denormalizationContexts' => $attributeMetadata->getDenormalizationContexts(),
             ];
 
-            if ($mapping && $typeProperty === $attributeMetadata->getName()) {
-                $data[$attributeMetadata->getName()]['discriminatorMap'] = $mapping->getTypesMapping();
+            if ($groupFilter) {
+                foreach (['serializedNames', 'serializedPaths', 'normalizationContexts', 'denormalizationContexts'] as $option) {
+                    $data[$property][$option] = array_intersect_key($data[$property][$option], $groupFilter + ['*' => true]);
+                }
+            }
+
+            if ($mapping && $typeProperty === $property) {
+                $data[$property]['discriminatorMap'] = $mapping->getTypesMapping();
             }
         }
 

@@ -97,6 +97,15 @@ class DataUriNormalizerTest extends TestCase
         $this->assertSame(self::TEST_TXT_CONTENT, file_get_contents($data));
     }
 
+    #[RequiresPhpExtension('fileinfo')]
+    public function testNormalizePreservesFileBytesWithLineFlags()
+    {
+        $file = new \SplFileObject(__DIR__.'/../Fixtures/test.txt');
+        $file->setFlags(\SplFileObject::DROP_NEW_LINE | \SplFileObject::READ_AHEAD);
+
+        $this->assertSame(self::TEST_TXT_CONTENT, file_get_contents($this->normalizer->normalize($file)));
+    }
+
     public function testSupportsDenormalization()
     {
         $this->assertFalse($this->normalizer->supportsDenormalization('foo', 'Bar'));

@@ -29,6 +29,21 @@ class FilesystemAdapterTest extends AdapterTestCase
         (new Filesystem())->remove(sys_get_temp_dir().'/symfony-cache');
     }
 
+    public function testFailedRemovalOfExpiredItemFailsCommit()
+    {
+        $pool = new class extends FilesystemAdapter {
+            protected function doDelete(array $ids): bool
+            {
+                return false;
+            }
+        };
+        $pool->save($pool->getItem('expired')->set('old'));
+        $pool->saveDeferred($pool->getItem('expired')->expiresAfter(-1));
+
+        $this->assertFalse($pool->commit());
+        $this->assertTrue($pool->hasItem('expired'));
+    }
+
     public function testDeleteItemsWhenUnlinkFails()
     {
         $cache = $this->createCachePool();

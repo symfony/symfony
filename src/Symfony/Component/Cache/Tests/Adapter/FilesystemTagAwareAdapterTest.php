@@ -26,6 +26,21 @@ class FilesystemTagAwareAdapterTest extends FilesystemAdapterTest
         return new FilesystemTagAwareAdapter('', $defaultLifetime);
     }
 
+    public function testFailedRemovalOfExpiredItemFailsCommitTagAware()
+    {
+        $pool = new class extends FilesystemTagAwareAdapter {
+            protected function doDelete(array $ids): bool
+            {
+                return false;
+            }
+        };
+        $pool->save($pool->getItem('expired')->set('old'));
+        $pool->saveDeferred($pool->getItem('expired')->expiresAfter(-1));
+
+        $this->assertFalse($pool->commit());
+        $this->assertTrue($pool->hasItem('expired'));
+    }
+
     public function testCommitDoesNotFailWhenTagSaveFails()
     {
         $adapter = new FailingTagFilesystemAdapter();

@@ -81,7 +81,7 @@ final class CompletionInput extends ArgvInput
                 return;
             }
 
-            if ($option?->acceptValue()) {
+            if ($option?->acceptValue() && !($this->isCursorFree() && $this->hasAttachedValue($relevantToken))) {
                 $this->completionType = self::TYPE_OPTION_VALUE;
                 $this->completionName = $option->getName();
                 $this->completionValue = $optionValue ?: (!str_starts_with($optionToken, '--') ? substr($optionToken, 2) : '');
@@ -91,7 +91,7 @@ final class CompletionInput extends ArgvInput
         }
 
         $previousToken = $this->tokens[$this->currentIndex - 1];
-        if ('-' === $previousToken[0] && '' !== trim($previousToken, '-')) {
+        if ('-' === $previousToken[0] && '' !== trim($previousToken, '-') && !$this->hasAttachedValue($previousToken)) {
             // check if previous option accepted a value
             $previousOption = $this->getOptionFromToken($previousToken);
             if ($previousOption?->acceptValue()) {
@@ -203,6 +203,14 @@ final class CompletionInput extends ArgvInput
 
         // short option name
         return $this->definition->hasShortcut($optionName[0]) ? $this->definition->getOptionForShortcut($optionName[0]) : null;
+    }
+
+    /**
+     * Whether the option token contains its value (e.g. "--env=prod" or "-eprod").
+     */
+    private function hasAttachedValue(string $optionToken): bool
+    {
+        return str_starts_with($optionToken, '--') ? str_contains($optionToken, '=') : isset($optionToken[2]);
     }
 
     /**

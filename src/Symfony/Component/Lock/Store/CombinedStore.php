@@ -39,6 +39,10 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
         private array $stores,
         private StrategyInterface $strategy,
     ) {
+        if (!$stores) {
+            throw new InvalidArgumentException('At least one store must be specified.');
+        }
+
         foreach ($stores as $store) {
             if (!$store instanceof PersistingStoreInterface) {
                 throw new InvalidArgumentException(\sprintf('The store must implement "%s". Got "%s".', PersistingStoreInterface::class, get_debug_type($store)));

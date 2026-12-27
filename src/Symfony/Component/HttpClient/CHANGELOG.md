@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add the `retry_skipped_reason` response info, set by `RetryableHttpClient` when the retry budget is exhausted or when the request body cannot be sent again
  * Allow an integer in the `extra.trace_content` option, to limit the bytes of each response content that `TraceableHttpClient` keeps
+ * Add `JsonLinesHttpClient` to stream JSON Lines (newline-delimited JSON) responses one line at a time
  * Add an optional `$retryBudget` limiter to `RetryableHttpClient` to limit retries across requests, configurable via `retry_failed.rate_limiter`
  * Deprecate sending credentials from the default options to an origin other than the one of the default `base_uri` option
  * Deprecate setting the `Authorization` and `Cookie` headers in the `http_client.default_options` configuration

@@ -313,6 +313,20 @@ final class BlueskyTransportTest extends TransportTestCase
         $this->assertEquals($expected, $output);
     }
 
+    public function testParseFacetsUrlWithALongTopLevelDomain()
+    {
+        $input = 'read https://example.technology/blog?page=2.';
+        $expected = [
+            [
+                'index' => ['byteStart' => 5, 'byteEnd' => 43],
+                'features' => [
+                    ['$type' => 'app.bsky.richtext.facet#link', 'uri' => 'https://example.technology/blog?page=2'],
+                ],
+            ],
+        ];
+        $this->assertEquals($expected, $this->parseFacets($input));
+    }
+
     public function testParseFacetsUrlsSharingAPrefixDoNotOverlap()
     {
         $input = 'a https://ex.com b https://ex.com/x';

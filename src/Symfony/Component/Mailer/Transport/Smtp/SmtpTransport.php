@@ -416,7 +416,7 @@ class SmtpTransport extends AbstractTransport
         }
 
         ++$this->restartCounter;
-        if ($this->restartCounter < $this->restartThreshold) {
+        if (0 >= $this->restartThreshold || $this->restartCounter < $this->restartThreshold) {
             return;
         }
 
@@ -426,7 +426,6 @@ class SmtpTransport extends AbstractTransport
 
             sleep($sleep);
         }
-        $this->start();
         $this->restartCounter = 0;
     }
 

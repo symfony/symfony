@@ -115,7 +115,9 @@ final class LokaliseProvider implements ProviderInterface
                 continue;
             }
 
-            array_push($keysIds, ...array_values($this->getKeysIds($keysToDelete, $domain)));
+            $filter = array_filter($keysToDelete, static fn ($key) => str_contains((string) $key, ',')) ? [] : $keysToDelete;
+            $matches = array_intersect_key($this->getKeysIds($filter, $domain), array_flip($keysToDelete));
+            array_push($keysIds, ...array_values($matches));
         }
 
         if (!$keysIds) {

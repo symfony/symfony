@@ -19,6 +19,7 @@ use AsyncAws\Sqs\Enum\QueueAttributeName;
 use AsyncAws\Sqs\Result\GetQueueUrlResult;
 use AsyncAws\Sqs\Result\QueueExistsWaiter;
 use AsyncAws\Sqs\Result\ReceiveMessageResult;
+use AsyncAws\Sqs\Result\SendMessageResult;
 use AsyncAws\Sqs\SqsClient;
 use AsyncAws\Sqs\ValueObject\Message;
 use AsyncAws\Sqs\ValueObject\MessageAttributeValue;
@@ -337,6 +338,32 @@ class ConnectionTest extends TestCase
         $this->assertNotNull($connection->get());
         $this->assertNotNull($connection->get());
         $this->assertNull($connection->get());
+    }
+
+    public function testSendPacksExcessHeadersIntoTheMessengerAttribute()
+    {
+        $headers = [];
+        for ($i = 1; $i <= 11; ++$i) {
+            $headers['header'.$i] = 'value'.$i;
+        }
+        $headers['AWS.reserved'] = 'extra';
+
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('sendMessage')->willReturnCallback(static function ($request) use (&$attributes) {
+            $attributes = $request['MessageAttributes'];
+
+            return ResultMockFactory::create(SendMessageResult::class);
+        });
+
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection->send('foo', $headers);
+        $this->assertCount(10, $attributes);
+
+        $client->method('receiveMessage')->willReturn(ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+            new Message(['MessageId' => '1', 'ReceiptHandle' => 'a', 'Body' => 'foo', 'MessageAttributes' => $attributes]),
+        ]]));
+
+        $this->assertEquals($headers, $connection->get()['headers']);
     }
 
     public function testGetIgnoresMessengerHeadersThatAreNotAJsonObject()

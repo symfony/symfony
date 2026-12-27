@@ -418,9 +418,11 @@ class Connection
             $parameters['DelaySeconds'] = min(900, $delay);
         }
 
+        // SQS allows ten attributes. Reserve one for the packed headers when needed.
         $specialHeaders = [];
         foreach ($headers as $name => $value) {
-            if ('.' === $name[0] || self::MESSAGE_ATTRIBUTE_NAME === $name || \strlen($name) > 256 || str_ends_with($name, '.') || str_starts_with($name, 'AWS.') || str_starts_with($name, 'Amazon.') || preg_match('/([^a-zA-Z0-9_\.-]+|\.\.)/', $name)) {
+            $packRemaining = 10 < \count($headers) && 9 === \count($parameters['MessageAttributes']);
+            if ($packRemaining || '.' === $name[0] || self::MESSAGE_ATTRIBUTE_NAME === $name || \strlen($name) > 256 || str_ends_with($name, '.') || str_starts_with($name, 'AWS.') || str_starts_with($name, 'Amazon.') || preg_match('/([^a-zA-Z0-9_\.-]+|\.\.)/', $name)) {
                 $specialHeaders[$name] = $value;
 
                 continue;

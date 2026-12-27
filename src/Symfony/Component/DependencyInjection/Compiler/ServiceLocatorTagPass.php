@@ -46,8 +46,8 @@ final class ServiceLocatorTagPass extends AbstractRecursivePass
             return self::register($this->container, $this->processValue($value->getValues()));
         }
 
-        if ($value instanceof Definition) {
-            $value->setBindings(parent::processValue($value->getBindings()));
+        if ($value instanceof Definition && $bindings = $value->getBindings()) {
+            $value->setBindings(parent::processValue($bindings));
         }
 
         if (!$value instanceof Definition || !$value->hasTag('container.service_locator')) {

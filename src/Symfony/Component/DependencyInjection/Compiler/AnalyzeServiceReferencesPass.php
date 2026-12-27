@@ -156,12 +156,16 @@ class AnalyzeServiceReferencesPass extends AbstractRecursivePass
 
             $factory = new Expression(substr($factory, 2));
         }
-        $this->processValue($factory);
+        if ($factory) {
+            $this->processValue($factory);
+        }
         $this->byFactory = $byFactory;
 
         // a lazy closure gets its service only when it is called
         $this->lazy = ['Closure', 'fromCallable'] === $value->getFactory() && ('Closure' !== ($value->getClass() ?: 'Closure') || $value->isLazy());
-        $this->processValue($value->getArguments());
+        if ($arguments = $value->getArguments()) {
+            $this->processValue($arguments);
+        }
         $this->lazy = false;
 
         $properties = $value->getProperties();
@@ -196,9 +200,11 @@ class AnalyzeServiceReferencesPass extends AbstractRecursivePass
         $this->byConstructor = $byConstructor;
 
         if (!$this->onlyConstructorArguments) {
-            $this->processValue($properties);
-            $this->processValue($setters);
-            $this->processValue($value->getConfigurator());
+            foreach ([$properties, $setters, $value->getConfigurator()] as $v) {
+                if ($v) {
+                    $this->processValue($v);
+                }
+            }
         }
         $this->lazy = $lazy;
 

@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `retry_skipped_reason` response info, set by `RetryableHttpClient` when the retry budget is exhausted or when the request body cannot be sent again
  * Add an optional `$retryBudget` limiter to `RetryableHttpClient` to limit retries across requests, configurable via `retry_failed.rate_limiter`
  * Deprecate sending credentials from the default options to an origin other than the one of the default `base_uri` option
  * Deprecate setting the `Authorization` and `Cookie` headers in the `http_client.default_options` configuration

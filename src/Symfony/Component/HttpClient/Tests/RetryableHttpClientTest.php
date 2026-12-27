@@ -98,10 +98,12 @@ class RetryableHttpClientTest extends TestCase
         $budget = $this->createMock(LimiterInterface::class);
         $budget->expects($this->once())->method('consume')->willReturn(new RateLimit(0, new \DateTimeImmutable(), false, 1));
         $transport = new MockHttpClient(new MockResponse(['retry ', 'me'], ['http_code' => 503]));
-        $client = new RetryableHttpClient($transport, $strategy, 3, null, $budget);
+        $client = new RetryableHttpClient($transport, $strategy, 3, $logger = new TestLogger(), $budget);
 
         $response = $client->request('GET', 'https://example.com/');
         self::assertSame('retry me', $response->getContent(false));
+        self::assertSame('budget_exhausted', $response->getInfo('retry_skipped_reason'));
+        self::assertSame(['Skipping retry: budget_exhausted.'], $logger->logs);
         self::assertSame(1, $transport->getRequestsCount());
     }
 
@@ -115,6 +117,19 @@ class RetryableHttpClientTest extends TestCase
         $this->expectException(TransportExceptionInterface::class);
         $this->expectExceptionMessage('Could not resolve host');
         $client->request('GET', 'https://example.com/')->getContent();
+    }
+
+    public function testRetrySkippedReasonIsNullWhenTheRetriesAreUsedUp()
+    {
+        $client = new RetryableHttpClient(new MockHttpClient([
+            new MockResponse('', ['http_code' => 503]),
+            new MockResponse('', ['http_code' => 503]),
+        ]), new GenericRetryStrategy([503], 0), 1);
+
+        $response = $client->request('GET', 'https://example.com/');
+        self::assertSame(503, $response->getStatusCode());
+        self::assertSame(1, $response->getInfo('retry_count'));
+        self::assertNull($response->getInfo('retry_skipped_reason'));
     }
 
     public function testRetryRespectStrategy()
@@ -367,7 +382,9 @@ class RetryableHttpClientTest extends TestCase
                 return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
             }), new GenericRetryStrategy([503], 0), 1, null, $budget);
 
-            $this->assertSame(503, $client->request('PUT', 'http://example.com/', ['body' => $body])->getStatusCode(), $type);
+            $response = $client->request('PUT', 'http://example.com/', ['body' => $body]);
+            $this->assertSame(503, $response->getStatusCode(), $type);
+            $this->assertSame('body_not_replayable', $response->getInfo('retry_skipped_reason'), $type);
             $this->assertSame(['payload'], $sentBodies, $type);
         }
     }

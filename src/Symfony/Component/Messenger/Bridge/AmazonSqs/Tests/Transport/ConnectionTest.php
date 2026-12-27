@@ -340,6 +340,22 @@ class ConnectionTest extends TestCase
         $this->assertNull($connection->get());
     }
 
+    public function testSendPreservesEmptyHeadersWithoutCreatingEmptyAttributes()
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('sendMessage')->willReturnCallback(function ($request) {
+            $attributes = $request['MessageAttributes'];
+            $this->assertArrayNotHasKey('optional', $attributes);
+            $this->assertSame(['optional' => ''], json_decode($attributes['X-Symfony-Messenger']->getStringValue(), true));
+            $this->assertSame('0', $attributes['count']->getStringValue());
+
+            return ResultMockFactory::create(SendMessageResult::class);
+        });
+
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection->send('foo', ['optional' => '', 'count' => '0']);
+    }
+
     public function testSendPacksExcessHeadersIntoTheMessengerAttribute()
     {
         $headers = [];

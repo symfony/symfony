@@ -14,6 +14,7 @@ namespace Symfony\Component\Filesystem\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Symfony\Component\Filesystem\Exception\InvalidArgumentException;
 use Symfony\Component\Filesystem\Exception\IOException;
@@ -182,6 +183,40 @@ class FilesystemTest extends FilesystemTestCase
 
         $this->assertFileExists($targetFilePath);
         $this->assertStringEqualsFile($targetFilePath, 'SOURCE FILE');
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testCopyRetriesAfterAPartialWrite()
+    {
+        $source = $this->workspace.'/source';
+        $target = $this->workspace.'/target';
+        file_put_contents($source, str_repeat('a', 131072));
+        touch($source, time() - 100);
+
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, \POSIX_RLIMIT_INFINITY)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        try {
+            $this->filesystem->copy($source, $target);
+            $this->fail('The incomplete copy should have failed.');
+        } catch (IOException $e) {
+            // since PHP 8.6, stream_copy_to_stream() doesn't tell why a write failed
+            $this->assertStringContainsString(\PHP_VERSION_ID < 80600 ? 'bytes copied): stream_copy_to_stream(): Write of ' : 'bytes copied).', $e->getMessage());
+            $this->assertLessThan(filesize($source), filesize($target));
+        } finally {
+            posix_setrlimit(\POSIX_RLIMIT_FSIZE, \POSIX_RLIMIT_INFINITY, \POSIX_RLIMIT_INFINITY);
+        }
+
+        $this->filesystem->copy($source, $target);
+
+        $this->assertSame(filesize($source), filesize($target));
+        $this->assertFileEquals($source, $target);
+        $this->assertSame(filemtime($source), filemtime($target));
     }
 
     public function testCopyDoesNotOverrideExistingFileByDefault()

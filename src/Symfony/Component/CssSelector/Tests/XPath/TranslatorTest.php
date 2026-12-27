@@ -368,6 +368,38 @@ class TranslatorTest extends TestCase
         yield ['a:not([foo="BAR" i])', ['c', 'd', 'e', 'f']];
     }
 
+    public function testRequiredAndOptional()
+    {
+        $translator = new Translator();
+        $translator->registerExtension(new HtmlExtension($translator));
+        $document = new \DOMDocument();
+        $document->loadHTML(<<<'HTML'
+            <form>
+                <input id="input" required>
+                <input id="empty-type" type="" required>
+                <input id="email" type="EMAIL" required>
+                <input id="hidden" type="hidden" required>
+                <input id="submit" type="SUBMIT" required>
+                <select id="select" required></select>
+                <textarea id="textarea" required></textarea>
+                <button id="button" required></button>
+                <input id="optional-input">
+                <input id="optional-checkbox" type="checkbox">
+                <input id="optional-hidden" type="hidden">
+                <input id="optional-image" type="Image">
+                <select id="optional-select"></select>
+                <textarea id="optional-textarea"></textarea>
+                <button id="optional-button"></button>
+            </form>
+            HTML);
+        $xpath = new \DOMXPath($document);
+        $find = static fn (string $css) => array_map(static fn ($node) => $node->getAttribute('id'), iterator_to_array($xpath->query($translator->cssToXPath($css))));
+
+        $this->assertSame(['input', 'empty-type', 'email', 'select', 'textarea'], $find(':required'));
+        $this->assertSame(['optional-input', 'optional-checkbox', 'optional-select', 'optional-textarea'], $find(':optional'));
+        $this->assertSame(['hidden', 'submit', 'optional-hidden', 'optional-image'], $find('input:not(:required, :optional)'));
+    }
+
     public function testCheckedMatchesSelectedOptions()
     {
         $translator = new Translator();
@@ -820,6 +852,7 @@ class TranslatorTest extends TestCase
             ['li:not(:is(::before))', ['first-li', 'second-li', 'third-li', 'fourth-li', 'fifth-li', 'sixth-li', 'seventh-li']],
             // HTML-specific
             [':link', ['link-href', 'tag-anchor', 'nofollow-anchor', 'area-href']],
+            [':any-link', ['tag-anchor', 'nofollow-anchor', 'area-href']],
             [':visited', []],
             [':enabled', ['link-href', 'tag-anchor', 'nofollow-anchor', 'checkbox-unchecked', 'text-checked', 'checkbox-checked', 'area-href']],
             [':disabled', ['checkbox-disabled', 'checkbox-disabled-checked', 'fieldset', 'checkbox-fieldset-disabled']],

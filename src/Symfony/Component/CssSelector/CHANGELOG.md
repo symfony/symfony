@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add support for selector lists, combinators and nested `:not()` in `:not()`
  * Add support for the `i` and `s` flags in attribute selectors
+ * Add support for `:any-link`, `:required` and `:optional` in HTML documents
 
 8.1
 ---

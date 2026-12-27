@@ -1349,6 +1349,32 @@ class CrowdinProviderTest extends ProviderTestCase
         }
     }
 
+    public function testDeleteFindsDomainsOnLaterPages()
+    {
+        $deleted = null;
+        $client = new MockHttpClient([
+            new JsonMockResponse(['data' => [['data' => ['id' => 1, 'name' => 'admin.xlf']]], 'pagination' => ['offset' => 0, 'limit' => 1]]),
+            function (string $method, string $url, array $options): ResponseInterface {
+                $this->assertSame(1, $options['query']['offset']);
+
+                return new JsonMockResponse(['data' => [['data' => ['id' => 2, 'name' => 'messages.xlf']]], 'pagination' => ['offset' => 1, 'limit' => 500]]);
+            },
+            new JsonMockResponse(['data' => [['data' => ['id' => 42, 'text' => 'obsolete']]]]),
+            new JsonMockResponse(['data' => []]),
+            static function (string $method, string $url) use (&$deleted): ResponseInterface {
+                $deleted = [$method, $url];
+
+                return new MockResponse('', ['http_code' => 204]);
+            },
+        ], 'https://api.crowdin.com/api/v2/projects/1/');
+        $provider = self::createProvider($client, $this->getLoader(), $this->getLogger(), $this->getDefaultLocale(), 'api.crowdin.com/api/v2/projects/1/');
+        $bag = new TranslatorBag();
+        $bag->addCatalogue(new MessageCatalogue('en', ['messages' => ['obsolete' => 'Old']]));
+        $provider->delete($bag);
+
+        $this->assertSame(['DELETE', 'https://api.crowdin.com/api/v2/projects/1/strings/42'], $deleted);
+    }
+
     public function testDelete()
     {
         $responses = [

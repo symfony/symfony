@@ -313,7 +313,7 @@ final class CrowdinProvider implements ProviderInterface
     {
         $storageId = $this->addStorage($domain, $content);
 
-        /**
+        /*
          * @see https://support.crowdin.com/developer/api/v2/#tag/Translations/operation/api.projects.translations.postOnLanguage (Crowdin API)
          * @see https://support.crowdin.com/developer/enterprise/api/v2/#tag/Translations/operation/api.projects.translations.postOnLanguage (Crowdin Enterprise API)
          */
@@ -327,7 +327,7 @@ final class CrowdinProvider implements ProviderInterface
 
     private function exportProjectTranslations(string $languageId, int $fileId): ResponseInterface
     {
-        /**
+        /*
          * @see https://support.crowdin.com/developer/api/v2/#tag/Translations/operation/api.projects.translations.exports.post (Crowdin API)
          * @see https://support.crowdin.com/developer/enterprise/api/v2/#tag/Translations/operation/api.projects.translations.exports.post (Crowdin Enterprise API)
          */
@@ -341,7 +341,7 @@ final class CrowdinProvider implements ProviderInterface
 
     private function downloadSourceFile(int $fileId): ResponseInterface
     {
-        /**
+        /*
          * @see https://support.crowdin.com/developer/api/v2/#tag/Source-Files/operation/api.projects.files.download.get (Crowdin API)
          * @see https://support.crowdin.com/developer/enterprise/api/v2/#tag/Source-Files/operation/api.projects.files.download.get (Crowdin Enterprise API)
          */
@@ -371,7 +371,7 @@ final class CrowdinProvider implements ProviderInterface
 
     private function deleteString(int $stringId): ResponseInterface
     {
-        /**
+        /*
          * @see https://support.crowdin.com/developer/api/v2/#tag/Source-Strings/operation/api.projects.strings.delete (Crowdin API)
          * @see https://support.crowdin.com/developer/enterprise/api/v2/#tag/Source-Strings/operation/api.projects.strings.delete (Crowdin Enterprise API)
          */
@@ -407,17 +407,22 @@ final class CrowdinProvider implements ProviderInterface
          * @see https://support.crowdin.com/developer/api/v2/#tag/Source-Files/operation/api.projects.files.getMany (Crowdin API)
          * @see https://support.crowdin.com/developer/enterprise/api/v2/#tag/Source-Files/operation/api.projects.files.getMany (Crowdin Enterprise API)
          */
-        $response = $this->client->request('GET', 'files');
+        $offset = 0;
+        do {
+            $response = $this->client->request('GET', 'files', $offset ? ['query' => ['limit' => 500, 'offset' => $offset]] : []);
 
-        if (200 !== $response->getStatusCode()) {
-            throw new ProviderException('Unable to list Crowdin files.', $response);
-        }
+            if (200 !== $response->getStatusCode()) {
+                throw new ProviderException('Unable to list Crowdin files.', $response);
+            }
 
-        $fileList = $response->toArray()['data'];
+            $page = $response->toArray();
+            foreach ($page['data'] as $file) {
+                $result[$file['data']['name']] = $file['data']['id'];
+            }
 
-        foreach ($fileList as $file) {
-            $result[$file['data']['name']] = $file['data']['id'];
-        }
+            $count = \count($page['data']);
+            $offset += $count;
+        } while ($count && $count === ($page['pagination']['limit'] ?? null));
 
         return $result;
     }

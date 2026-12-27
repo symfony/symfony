@@ -310,6 +310,23 @@ class BinaryFileResponseTest extends ResponseTestCase
         $this->assertSame(1, $file->reads);
     }
 
+    public function testRangeOfAFileThatCannotSeek()
+    {
+        $file = new class extends \SplTempFileObject {
+            public function fseek(int $offset, int $whence = \SEEK_SET): int
+            {
+                return -1;
+            }
+        };
+        $file->fwrite('abcdef');
+        $response = (new BinaryFileResponse($file))->setChunkSize(2);
+        $response->prepare(Request::create('/', 'GET', [], [], [], ['HTTP_RANGE' => 'bytes=3-4']));
+        $this->assertSame(206, $response->getStatusCode());
+
+        $this->expectOutputString('de');
+        $response->sendContent();
+    }
+
     public function testUnpreparedResponseSendsFullFile()
     {
         $response = new BinaryFileResponse(__DIR__.'/File/Fixtures/test.gif', 200);

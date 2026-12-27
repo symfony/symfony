@@ -215,22 +215,23 @@ class NotificationEmail extends TemplatedEmail
     {
         $headers = parent::getPreparedHeaders();
 
-        $importance = $this->context['importance'] ?? self::IMPORTANCE_LOW;
-        $this->priority($this->determinePriority($importance));
-        if ($this->context['importance']) {
+        if ($importance = $this->context['importance']) {
+            if (!$headers->has('X-Priority')) {
+                $headers->addTextHeader('X-Priority', $this->determinePriority($importance));
+            }
             $headers->setHeaderBody('Text', 'Subject', \sprintf('[%s] %s', strtoupper($importance), $this->getSubject()));
         }
 
         return $headers;
     }
 
-    private function determinePriority(string $importance): int
+    private function determinePriority(string $importance): string
     {
         return match ($importance) {
-            self::IMPORTANCE_URGENT => self::PRIORITY_HIGHEST,
-            self::IMPORTANCE_HIGH => self::PRIORITY_HIGH,
-            self::IMPORTANCE_MEDIUM => self::PRIORITY_NORMAL,
-            default => self::PRIORITY_LOW,
+            self::IMPORTANCE_URGENT => '1 (Highest)',
+            self::IMPORTANCE_HIGH => '2 (High)',
+            self::IMPORTANCE_MEDIUM => '3 (Normal)',
+            default => '4 (Low)',
         };
     }
 

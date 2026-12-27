@@ -36,6 +36,20 @@ abstract class AbstractStoreTestCase extends TestCase
         $this->assertFalse($store->exists($key));
     }
 
+    public function testAnotherKeyCannotRefreshTheLock()
+    {
+        $store = $this->getStore();
+        $owner = new Key(static::class.__METHOD__);
+        $store->save($owner);
+
+        try {
+            $this->expectException(LockConflictedException::class);
+            $store->putOffExpiration(new Key((string) $owner), 30);
+        } finally {
+            $store->delete($owner);
+        }
+    }
+
     public function testSaveWithDifferentResources()
     {
         $store = $this->getStore();

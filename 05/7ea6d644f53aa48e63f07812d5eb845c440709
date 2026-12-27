@@ -1,0 +1,14 @@
+---------------------------------------------------------------------------
+
+by seb-jean at 2026-12-17T18:26:36Z
+
+Thanks for the review! Your three suggestions are applied, and I closed #69518.
+
+The state is gone: both engines are the same as in 8.3, and the function does not mark the field as rendered anymore. It calls `FormRenderer::renderBlock()`, except in the blocks of a form theme. There, it gives the current variables to the engine, because the renderer merges `attr` and would put back the attributes that a block removed.
+
+---------------------------------------------------------------------------
+
+by seb-jean at 2026-12-25T20:40:12Z
+
+I have rebased the branch following a conflict and added @nicolas-grekas's comment regarding the documentation to the PR description.
+Should I make any further changes?

@@ -1581,6 +1581,26 @@ class ProcessTest extends TestCase
         $this->assertSame('pingpong', $process->getOutput());
     }
 
+    public function testIteratorStreamIsNotReopenedAfterPartialWrites()
+    {
+        $input = new class([str_repeat('12345678', 262144)]) extends \ArrayIterator {
+            public function current(): mixed
+            {
+                $stream = fopen('php://memory', 'w+');
+                fwrite($stream, parent::current());
+                rewind($stream);
+
+                return $stream;
+            }
+        };
+
+        // Stop after one extra byte so reopening the stream cannot feed the child indefinitely.
+        $process = $this->getProcessForCode('echo strlen(stream_get_contents(STDIN, 2097153));', null, null, $input);
+        $process->mustRun();
+
+        $this->assertSame('2097152', $process->getOutput());
+    }
+
     public function testCheckingProcessStatusWhileReadingInputDoesNotSkipOrRepeatChunks()
     {
         $input = new class(['a', 'b', 'c']) extends \ArrayIterator {

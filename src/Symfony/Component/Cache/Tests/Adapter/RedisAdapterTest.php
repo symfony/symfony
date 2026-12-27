@@ -57,6 +57,24 @@ class RedisAdapterTest extends AbstractRedisAdapterTestCase
         $redis->del('other:job');
     }
 
+    public function testClearReportsFailedDeletion()
+    {
+        $cache = new class(self::$redis, 'products') extends RedisAdapter {
+            protected function doDelete(array $ids): bool
+            {
+                return false;
+            }
+        };
+        $this->assertTrue($cache->save($cache->getItem('price')->set(42)));
+
+        try {
+            $this->assertFalse($cache->clear());
+            $this->assertTrue($cache->hasItem('price'));
+        } finally {
+            (new RedisAdapter(self::$redis, 'products'))->clear();
+        }
+    }
+
     public function testCreateHostConnection()
     {
         $redis = RedisAdapter::createConnection('redis:?host[h1]&host[h2]&host[/foo:]');

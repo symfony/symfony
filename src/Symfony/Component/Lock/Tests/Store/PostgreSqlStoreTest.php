@@ -56,6 +56,19 @@ class PostgreSqlStoreTest extends AbstractStoreTestCase
         $store->exists(new Key('foo'));
     }
 
+    public function testDifferentAdvisoryKeyWithSameLowBitsDoesNotKeepLockAlive()
+    {
+        $conn = new \PDO('pgsql:host='.$this->getPostgresHost(), 'postgres', 'password');
+        $store = new PostgreSqlStore($conn);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+
+        $conn->exec('SELECT pg_advisory_unlock_all()');
+        $conn->exec('SELECT pg_advisory_lock(4294967296 + '.crc32((string) $key).')');
+
+        $this->assertFalse($store->exists($key));
+    }
+
     public function testSaveAfterConflict()
     {
         $store1 = $this->getStore();

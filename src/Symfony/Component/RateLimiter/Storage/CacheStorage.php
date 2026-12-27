@@ -32,7 +32,9 @@ class CacheStorage implements StorageInterface
             $cacheItem->expiresAfter($expireAfter);
         }
 
-        $this->pool->save($cacheItem);
+        if (!$this->pool->save($cacheItem)) {
+            throw new \RuntimeException('Failed to save the rate limiter state.');
+        }
     }
 
     public function fetch(string $limiterStateId): ?LimiterStateInterface
@@ -48,6 +50,8 @@ class CacheStorage implements StorageInterface
 
     public function delete(string $limiterStateId): void
     {
-        $this->pool->deleteItem(sha1($limiterStateId));
+        if (!$this->pool->deleteItem(sha1($limiterStateId))) {
+            throw new \RuntimeException('Failed to delete the rate limiter state.');
+        }
     }
 }

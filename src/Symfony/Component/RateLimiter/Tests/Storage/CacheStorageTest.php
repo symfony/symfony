@@ -30,13 +30,32 @@ class CacheStorageTest extends TestCase
         $pool->method('getItem')->willReturnMap([
             [sha1('test'), $cacheItem],
         ]);
-        $pool->expects($this->exactly(2))->method('save')->with($cacheItem);
+        $pool->expects($this->exactly(2))->method('save')->with($cacheItem)->willReturn(true);
 
         $window = new Window('test', 10, 20);
         $storage->save($window);
 
         $window = unserialize(serialize($window));
         $storage->save($window);
+    }
+
+    public function testFailedWriteDoesNotSilentlyLoseAReservation()
+    {
+        $pool = $this->createStub(CacheItemPoolInterface::class);
+        $pool->method('getItem')->willReturn($this->createStub(CacheItemInterface::class));
+        $pool->method('save')->willReturn(false);
+
+        $this->expectException(\RuntimeException::class);
+        (new CacheStorage($pool))->save(new Window('test', 10, 20));
+    }
+
+    public function testFailedResetIsReported()
+    {
+        $pool = $this->createStub(CacheItemPoolInterface::class);
+        $pool->method('deleteItem')->willReturn(false);
+
+        $this->expectException(\RuntimeException::class);
+        (new CacheStorage($pool))->delete('test');
     }
 
     public function testFetchExistingState()

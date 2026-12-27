@@ -63,7 +63,7 @@ class Psr16Adapter extends AbstractAdapter implements PruneableInterface, Resett
 
     protected function doClear(string $namespace): bool
     {
-        return $this->pool->clear();
+        return '' === $namespace && $this->pool->clear();
     }
 
     protected function doDelete(array $ids): bool

@@ -33,6 +33,17 @@ class Psr16AdapterTest extends AdapterTestCase
         return new Psr16Adapter(new Psr16Cache(new FilesystemAdapter()), '', $defaultLifetime);
     }
 
+    public function testClearingASubNamespaceKeepsTheParentPool()
+    {
+        $cache = new Psr16Adapter(new Psr16Cache(new ArrayAdapter()));
+        $cache->save($cache->getItem('orders')->set(123));
+
+        $this->assertFalse($cache->withSubNamespace('catalog')->clear());
+        $this->assertSame(123, $cache->getItem('orders')->get());
+        $this->assertTrue($cache->clear());
+        $this->assertFalse($cache->hasItem('orders'));
+    }
+
     public function testValidCacheKeyWithNamespace()
     {
         $cache = new Psr16Adapter(new Psr16Cache(new ArrayAdapter()), 'some_namespace', 0);

@@ -1908,6 +1908,22 @@ class ContainerBuilderTest extends TestCase
         $this->assertSame('redis://example.com:6379', (string) $consumer->getDsnFromParam);
     }
 
+    public function testEnvClosureUnescapesPercentSigns()
+    {
+        $container = new ContainerBuilder(new EnvPlaceholderParameterBag());
+        $container->setParameter('env(FOO)', 'p%%ss');
+        $container->register('consumer', EnvClosurePercentSignConsumer::class)
+            ->setPublic(true)
+            ->setAutowired(true)
+        ;
+        $container->compile();
+
+        $consumer = $container->get('consumer');
+
+        $this->assertSame('p%ss', ($consumer->getFoo)());
+        $this->assertSame('100%-p%ss', (string) $consumer->getTemplate);
+    }
+
     public function testEnvClosureAutowireRefreshesAcrossEnvCacheReset()
     {
         $previous = [
@@ -2507,6 +2523,17 @@ class EnvClosureAutowireConsumer
         public ?\Stringable $getDsn = null,
         #[Autowire('%dsn_template%')]
         public ?\Stringable $getDsnFromParam = null,
+    ) {
+    }
+}
+
+class EnvClosurePercentSignConsumer
+{
+    public function __construct(
+        #[Autowire(env: 'FOO')]
+        public \Closure $getFoo,
+        #[Autowire('100%%-%env(FOO)%')]
+        public \Stringable $getTemplate,
     ) {
     }
 }

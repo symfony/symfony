@@ -2292,6 +2292,23 @@ class PhpDumperTest extends TestCase
         $this->assertSame('redis://example.com:6379', (string) $bar->getDsnFromParam);
     }
 
+    public function testEnvClosureUnescapesPercentSigns()
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('env(FOO)', 'p%%ss');
+        $container->register('consumer', EnvClosurePercentSignConsumer::class)
+            ->setPublic(true)
+            ->setAutowired(true);
+        $container->compile();
+
+        eval('?>'.(new PhpDumper($container))->dump(['class' => 'Symfony_DI_PhpDumper_Test_Env_Closure_Percent_Sign']));
+
+        $consumer = (new \Symfony_DI_PhpDumper_Test_Env_Closure_Percent_Sign())->get('consumer');
+
+        $this->assertSame('p%ss', ($consumer->getFoo)());
+        $this->assertSame('100%-p%ss', (string) $consumer->getTemplate);
+    }
+
     public function testLazyClosure()
     {
         $container = new ContainerBuilder();
@@ -3098,6 +3115,17 @@ class LazyClosureConsumer
         public ?\Stringable $getDsn = null,
         #[Autowire('%dsn_template%')]
         public ?\Stringable $getDsnFromParam = null,
+    ) {
+    }
+}
+
+class EnvClosurePercentSignConsumer
+{
+    public function __construct(
+        #[Autowire(env: 'FOO')]
+        public \Closure $getFoo,
+        #[Autowire('100%%-%env(FOO)%')]
+        public \Stringable $getTemplate,
     ) {
     }
 }

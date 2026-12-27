@@ -103,7 +103,7 @@ class ComposerPlugin implements PluginInterface, EventSubscriberInterface
         $path = substr_replace($autoloadFile, '_runtime', -4, 0);
         $currentContent = @file_exists($path) ? @file_get_contents($path) : false;
         if (false === $currentContent || $currentContent !== $code) {
-            file_put_contents($path, $code);
+            $fs->dumpFile($path, $code);
         }
     }
 

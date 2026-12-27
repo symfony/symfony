@@ -86,6 +86,16 @@ class PostalApiTransportTest extends TestCase
         $this->assertSame('foobar', $message->getMessageId());
     }
 
+    public function testSendThrowsWhenPostalReportsAnErrorInTheBody()
+    {
+        $client = new MockHttpClient(new JsonMockResponse(['status' => 'error', 'data' => ['message' => 'No recipients']]));
+        $transport = new PostalApiTransport('TOKEN', 'postal.localhost', $client);
+
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('No recipients');
+        $transport->send((new Email())->from('foo@example.com')->to('bar@example.com')->text('Hello'));
+    }
+
     public function testSendThrowsForErrorResponse()
     {
         $client = new MockHttpClient(static fn (string $method, string $url, array $options): ResponseInterface => new JsonMockResponse(['message' => 'i\'m a teapot'], [

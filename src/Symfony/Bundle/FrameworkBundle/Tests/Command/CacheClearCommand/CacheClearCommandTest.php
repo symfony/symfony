@@ -180,6 +180,39 @@ class CacheClearCommandTest extends TestCase
         $this->assertFileDoesNotExist($realBuildDir.'/concurrent.php');
     }
 
+    public function testFailedPathRewriteDoesNotReplaceTheWorkingCache()
+    {
+        $this->kernel->boot();
+        $buildDir = $this->kernel->getContainer()->getParameter('kernel.build_dir');
+        $this->fs->touch($buildDir.'/original');
+
+        $fs = new class extends Filesystem {
+            public function dumpFile(string $filename, $content): void
+            {
+                throw new IOException('Cache rewrite failed.');
+            }
+        };
+
+        $application = new Application($this->kernel);
+        $application->setCatchExceptions(false);
+        $command = $application->find('cache:clear');
+        if ($command instanceof LazyCommand) {
+            $command = $command->getCommand();
+        }
+        (new \ReflectionProperty(CacheClearCommand::class, 'filesystem'))->setValue($command, $fs);
+
+        $requestTime = $_SERVER['REQUEST_TIME'];
+        $_SERVER['REQUEST_TIME'] = time() + 1;
+        try {
+            $this->expectException(IOException::class);
+            $this->expectExceptionMessage('Cache rewrite failed.');
+            $application->doRun(new ArrayInput(['cache:clear']), new NullOutput());
+        } finally {
+            $_SERVER['REQUEST_TIME'] = $requestTime;
+            $this->assertFileExists($buildDir.'/original');
+        }
+    }
+
     public function testCacheIsWarmedWithOldContainer()
     {
         $kernel = clone $this->kernel;

@@ -17,6 +17,36 @@ use Symfony\Component\Translation\MessageCatalogue;
 
 class FileDumperTest extends TestCase
 {
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testFailedDumpPreservesExistingTranslations()
+    {
+        $directory = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__);
+        $file = $directory.'/messages.en.concrete';
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->add(['key' => 'original']);
+        $dumper = new ConcreteFileDumper();
+        $dumper->dump($catalogue, ['path' => $directory]);
+        $catalogue->set('key', str_repeat('a', 524288));
+
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 262144, 262144)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->expectException(\Symfony\Component\Translation\Exception\RuntimeException::class);
+        try {
+            $dumper->dump($catalogue, ['path' => $directory]);
+        } finally {
+            $contents = file_get_contents($file);
+            unlink($file);
+            $this->assertSame(12, \strlen($contents));
+            $this->assertSame('key=original', $contents);
+        }
+    }
+
     public function testDump()
     {
         $tempDir = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__);

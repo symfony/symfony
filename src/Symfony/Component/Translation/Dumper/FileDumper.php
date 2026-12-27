@@ -88,7 +88,18 @@ abstract class FileDumper implements DumperInterface
             throw new RuntimeException(\sprintf('Unable to create directory "%s".', $directory));
         }
 
-        if (\strlen($contents) !== @file_put_contents($path, $contents)) {
+        $target = is_link($path) ? realpath($path) : $path;
+        $tmp = false !== $target && (!file_exists($target) || is_writable($target)) ? @tempnam(\dirname($target), basename($target)) : false;
+        if (false === $tmp
+            || \dirname($tmp) !== realpath(\dirname($target))
+            || \strlen($contents) !== @file_put_contents($tmp, $contents)
+            || !@chmod($tmp, is_file($target) ? fileperms($target) & 0o777 : 0o666 & ~umask())
+            || !@rename($tmp, $target)
+        ) {
+            if (false !== $tmp) {
+                @unlink($tmp);
+            }
+
             throw new RuntimeException(\sprintf('Unable to write translation file "%s".', $path));
         }
     }

@@ -56,6 +56,38 @@ class RemoveMissingDependenciesPassTest extends TestCase
         $this->assertFalse($container->has('serializer.normalizer.translatable'));
     }
 
+    public function testTheSerializerErrorRendererReplacesTheDefaultOne()
+    {
+        $container = $this->createContainer();
+        $container->register('error_renderer.default');
+        $container->setAlias('error_renderer', 'error_renderer.default');
+
+        new RemoveMissingDependenciesPass()->process($container);
+
+        $this->assertSame('error_renderer.serializer', (string) $container->getAlias('error_renderer'));
+    }
+
+    public function testACustomErrorRendererAliasIsKept()
+    {
+        $container = $this->createContainer();
+        $container->register('app.error_renderer');
+        $container->setAlias('error_renderer', 'app.error_renderer');
+
+        new RemoveMissingDependenciesPass()->process($container);
+
+        $this->assertSame('app.error_renderer', (string) $container->getAlias('error_renderer'));
+    }
+
+    public function testACustomErrorRendererServiceIsKept()
+    {
+        $container = $this->createContainer();
+        $container->register('error_renderer');
+
+        new RemoveMissingDependenciesPass()->process($container);
+
+        $this->assertTrue($container->hasDefinition('error_renderer'));
+    }
+
     private function createContainer(): ContainerBuilder
     {
         $container = new ContainerBuilder(new ParameterBag([

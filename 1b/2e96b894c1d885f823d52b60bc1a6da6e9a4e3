@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:43Z
+
+I pushed a few changes, and added your commits from #70489 and #70495. The JSON of `debug:scheduler` is now an object with a `schedules` key, so that we can add keys later. Invalid UTF-8 in a trigger doesn't break the output anymore.

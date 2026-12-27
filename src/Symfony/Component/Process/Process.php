@@ -169,7 +169,7 @@ class Process implements \IteratorAggregate
     {
         foreach (['proc_open', 'proc_get_status', 'proc_close'] as $function) {
             if (!\function_exists($function)) {
-                throw new LogicException(\sprintf('The Process class relies on %s, which is not available on your PHP installation.', $function));
+                throw new LogicException(\sprintf('The Process class relies on "%s", which is not available on your PHP installation.', $function));
             }
         }
 

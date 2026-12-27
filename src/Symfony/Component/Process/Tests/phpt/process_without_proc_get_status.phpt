@@ -22,4 +22,4 @@ try {
 }
 ?>
 --EXPECT--
-The Process class relies on proc_get_status, which is not available on your PHP installation.
+The Process class relies on "proc_get_status", which is not available on your PHP installation.

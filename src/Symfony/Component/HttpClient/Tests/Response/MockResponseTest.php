@@ -39,6 +39,29 @@ class MockResponseTest extends TestCase
         $this->assertEquals($totalTime, $response->getInfo('total_time'));
     }
 
+    public function testGetContentRejectsFailedResponseBuffer()
+    {
+        $stream = fopen('php://temp', 'w+');
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('response-buffer-read-error', $filter::class);
+        stream_filter_append($stream, 'response-buffer-read-error', \STREAM_FILTER_READ);
+
+        $client = new MockHttpClient(new MockResponse('report'));
+        $response = $client->request('GET', 'https://example.com', ['buffer' => $stream]);
+
+        $this->expectException(TransportException::class);
+        $response->getContent();
+    }
+
     public function testToArray()
     {
         $data = ['color' => 'orange', 'size' => 42];

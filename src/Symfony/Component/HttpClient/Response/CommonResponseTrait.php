@@ -80,7 +80,16 @@ trait CommonResponseTrait
 
         rewind($this->content);
 
-        return stream_get_contents($this->content);
+        $content = '';
+        while (!feof($this->content)) {
+            $chunk = fread($this->content, 16372);
+            if (false === $chunk || ('' === $chunk && !feof($this->content))) {
+                throw new TransportException('Unable to read the response buffer.');
+            }
+            $content .= $chunk;
+        }
+
+        return $content;
     }
 
     public function toArray(bool $throw = true): array

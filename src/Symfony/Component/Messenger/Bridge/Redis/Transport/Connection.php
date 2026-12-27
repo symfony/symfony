@@ -763,16 +763,18 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $redis->xgroup('CREATE', $this->stream, $this->group, 0, true);
+            $created = $redis->xgroup('CREATE', $this->stream, $this->group, 0, true);
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
 
             throw new TransportException($e->getMessage(), 0, $e);
         }
 
-        // group might already exist, ignore
-        if ($redis->getLastError()) {
+        if ($error = $redis->getLastError()) {
             $redis->clearLastError();
+            if (false === $created && !str_starts_with($error, 'BUSYGROUP ')) {
+                throw new TransportException($error);
+            }
         }
 
         if ($this->deleteAfterAck || $this->deleteAfterReject) {

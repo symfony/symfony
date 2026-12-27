@@ -939,6 +939,30 @@ class ConnectionTest extends TestCase
         $connection->reject('1');
     }
 
+    public function testSetupReportsGroupCreationFailure()
+    {
+        $redis = $this->createRedisMock();
+        $redis->method('xgroup')->willReturn(false);
+        $redis->method('getLastError')->willReturn('OOM command not allowed when used memory > maxmemory.');
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('OOM command not allowed');
+
+        $connection->setup();
+    }
+
+    public function testSetupAcceptsExistingConsumerGroup()
+    {
+        $redis = $this->createRedisMock();
+        $redis->method('xgroup')->willReturn(false);
+        $redis->method('getLastError')->willReturn('BUSYGROUP Consumer Group name already exists');
+        $redis->expects($this->once())->method('clearLastError');
+        $connection = Connection::fromDsn('redis://localhost/queue', ['delete_after_ack' => false, 'delete_after_reject' => false], $redis);
+
+        $connection->setup();
+    }
+
     public function testLastErrorGetsCleared()
     {
         $redis = $this->createRedisMock();

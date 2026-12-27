@@ -42,8 +42,7 @@ class GenericLinkProviderTest extends TestCase
             ->withAttribute('me', 'you')
         ;
 
-        $provider = (new GenericLinkProvider())
-            ->withLink($link);
+        $provider = new GenericLinkProvider([$link]);
 
         $this->assertContains($link, $provider->getLinks());
     }

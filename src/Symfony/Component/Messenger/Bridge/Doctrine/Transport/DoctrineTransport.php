@@ -17,7 +17,7 @@ use Doctrine\DBAL\Schema\Table;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
-use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
@@ -27,7 +27,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
  */
-class DoctrineTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, MessageCountAwareInterface, ListableReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
+class DoctrineTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, QueueStatsAwareInterface, ListableReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
 {
     private DoctrineReceiver $receiver;
     private DoctrineSender $sender;
@@ -66,6 +66,11 @@ class DoctrineTransport implements TransportInterface, BatchSenderInterface, Set
     public function release(Envelope $envelope): void
     {
         $this->getReceiver()->release($envelope);
+    }
+
+    public function getQueueStats(): array
+    {
+        return $this->getReceiver()->getQueueStats();
     }
 
     public function getMessageCount(): int

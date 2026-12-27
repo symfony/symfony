@@ -24,6 +24,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 
 /**
  * @author Kévin Thérage <therage.kevin@gmail.com>
@@ -51,6 +52,9 @@ class StatsCommand extends Command
                 Or specific transports only:
 
                     <info>%command.invocation% <transportNames></info>
+
+                The command also shows the age in seconds of the oldest ready message
+                and the number of delayed messages for transports that provide them.
 
                 The <info>--format</info> option specifies the format of the command output:
 
@@ -92,7 +96,7 @@ class StatsCommand extends Command
 
                 continue;
             }
-            $outputTable[] = [$transportName, $transport->getMessageCount()];
+            $outputTable[] = [$transportName, $transport instanceof QueueStatsAwareInterface ? $transport->getQueueStats() : ['count' => $transport->getMessageCount()]];
         }
 
         match ($format) {
@@ -105,8 +109,16 @@ class StatsCommand extends Command
 
     private function outputText(SymfonyStyle $io, SymfonyStyle $errorIo, array $outputTable, array $uncountableTransports): void
     {
-        $rows = \array_map(static fn (array $row): array => [OutputFormatter::escape($row[0]), $row[1]], $outputTable);
-        $io->table(['Transport', 'Count'], $rows);
+        $rows = [];
+        foreach ($outputTable as [$name, $stats]) {
+            $rows[] = [
+                OutputFormatter::escape($name),
+                $stats['count'],
+                isset($stats['oldest_ready_age']) ? $stats['oldest_ready_age'].' s' : '-',
+                $stats['delayed'] ?? '-',
+            ];
+        }
+        $io->table(['Transport', 'Count', 'Oldest ready', 'Delayed'], $rows);
 
         if ($uncountableTransports) {
             $errorIo->note(\sprintf('Unable to get message count for the following transports: "%s".', implode('", "', $uncountableTransports)));
@@ -116,8 +128,8 @@ class StatsCommand extends Command
     private function outputJson(SymfonyStyle $io, array $outputTable, array $uncountableTransports): void
     {
         $output = ['transports' => []];
-        foreach ($outputTable as [$transportName, $count]) {
-            $output['transports'][$transportName] = ['count' => $count];
+        foreach ($outputTable as [$transportName, $stats]) {
+            $output['transports'][$transportName] = $stats;
         }
 
         if ($uncountableTransports) {

@@ -55,6 +55,28 @@ class DoctrineIntegrationTest extends TestCase
         $this->driverConnection->close();
     }
 
+    #[Group('time-sensitive')]
+    public function testQueueStatsMeasureTimeSinceAvailability()
+    {
+        ClockMock::withClockMock(1000000000);
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $this->assertSame(['count' => 0, 'delayed' => 0, 'oldest_ready_age' => null], $transport->getQueueStats());
+
+        $this->connection->send('in progress', []);
+        $this->connection->get();
+        (new Connection(['queue_name' => 'other'], $this->driverConnection))->send('unrelated', []);
+        $this->connection->send('scheduled', [], 10000);
+        $this->assertSame(['count' => 0, 'delayed' => 1, 'oldest_ready_age' => null], $transport->getQueueStats());
+
+        sleep(15);
+        $this->connection->send('ready', []);
+        $this->assertSame(['count' => 2, 'delayed' => 0, 'oldest_ready_age' => 5], $transport->getQueueStats());
+        $this->assertSame(2, $transport->getMessageCount());
+
+        sleep(3601);
+        $this->assertSame(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 3616], $transport->getQueueStats());
+    }
+
     public function testConnectionSendAndGet()
     {
         $this->connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);

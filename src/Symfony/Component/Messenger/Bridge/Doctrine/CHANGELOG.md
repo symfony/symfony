@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Implement `QueueStatsAwareInterface` to report queue statistics for the Doctrine transport
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`
 
 8.2

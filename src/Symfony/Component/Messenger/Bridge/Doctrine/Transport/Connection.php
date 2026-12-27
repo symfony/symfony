@@ -455,6 +455,31 @@ class Connection implements ResetInterface
         $this->autoSetup = false;
     }
 
+    /**
+     * @return array{count: int, delayed: int, oldest_ready_age: int|null}
+     */
+    public function getQueueStats(): array
+    {
+        $now = \DateTimeImmutable::createFromTimestamp(microtime(true));
+        $query = $this->createQueryBuilder()
+            ->select('COUNT(m.id)', 'COUNT(CASE WHEN m.available_at <= ? THEN 1 END)', 'MIN(m.available_at)')
+            ->where('m.queue_name = ?')
+            ->andWhere('m.delivered_at is null OR m.delivered_at < ?')
+        ;
+
+        [$total, $ready, $oldest] = $this->executeQuery($query->getSQL(), [
+            $now,
+            $this->configuration['queue_name'],
+            $now->modify(\sprintf('-%d seconds', $this->configuration['redeliver_timeout'])),
+        ], [Types::DATETIME_IMMUTABLE, Types::STRING, Types::DATETIME_IMMUTABLE])->fetchNumeric();
+
+        return [
+            'count' => (int) $ready,
+            'delayed' => $total - $ready,
+            'oldest_ready_age' => $ready ? $now->getTimestamp() - (new \DateTimeImmutable($oldest, $now->getTimezone()))->getTimestamp() : null,
+        ];
+    }
+
     public function getMessageCount(): int
     {
         $queryBuilder = $this->createAvailableMessagesQueryBuilder()

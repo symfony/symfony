@@ -32,7 +32,6 @@ class IpsRequestMatcherTest extends TestCase
             [[], true],
             ['127.0.0.1', true],
             ['192.168.0.1', false],
-            ['127.0.0.1', true],
             ['127.0.0.1, ::1', true],
             ['192.168.0.1, ::1', false],
             [['127.0.0.1', '::1'], true],

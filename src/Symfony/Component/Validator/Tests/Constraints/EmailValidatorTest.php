@@ -305,7 +305,7 @@ class EmailValidatorTest extends ConstraintValidatorTestCase
             ['\r\ntest@iana.org'],
             ['\r\n test@iana.org'],
             ['\r\n \r\ntest@iana.org'],
-            ['\r\n \r\ntest@iana.org'],
+            ["\r\n \r\ntest@iana.org"],
             ['\r\n \r\n test@iana.org'],
             ['test@iana.org \r\n'],
             ['test@iana.org \r\n '],

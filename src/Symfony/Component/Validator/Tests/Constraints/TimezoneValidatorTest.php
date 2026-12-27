@@ -76,7 +76,6 @@ class TimezoneValidatorTest extends ConstraintValidatorTestCase
 
         // standard
         yield ['America/Barbados'];
-        yield ['America/Toronto'];
         yield ['Antarctica/Syowa'];
         yield ['Africa/Douala'];
         yield ['Atlantic/Canary'];

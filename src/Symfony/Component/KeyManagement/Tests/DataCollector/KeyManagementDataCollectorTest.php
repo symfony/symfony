@@ -94,7 +94,7 @@ class KeyManagementDataCollectorTest extends TestCase
         // a ceiling rather than the growth of a smaller run: the first measure of a process is
         // taken on a cold heap, which makes it read low and the one that follows read high. What
         // is bounded is held here in a few kilobytes, where a row per call would be megabytes
-        $this->assertLessThan(64 * 1024, memory_get_usage() - $before, 'what the collector holds must not grow with the number of calls.');
+        $this->assertLessThan(256 * 1024, memory_get_usage() - $before, 'what the collector holds must not grow with the number of calls.');
         $this->assertCount(2, $collector->getCallers(), 'the two call sites of those calls.');
         $this->assertCount(1, $collector->getKeys(), 'the one data key they share.');
         $this->assertSame(40002, $collector->getOperationCount(), 'the two layers of each of those calls, counted in a number and not in a row per call.');

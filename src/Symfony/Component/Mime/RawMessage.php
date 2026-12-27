@@ -55,7 +55,19 @@ class RawMessage
         }
 
         if (\is_resource($this->message)) {
-            return stream_get_contents($this->message, -1, 0);
+            if (stream_get_meta_data($this->message)['seekable']) {
+                rewind($this->message);
+            }
+
+            $message = '';
+            while ('' !== $chunk = fread($this->message, 16372)) {
+                if (false === $chunk) {
+                    throw new RuntimeException('Unable to read the raw message stream.');
+                }
+                $message .= $chunk;
+            }
+
+            return $message;
         }
 
         $message = '';

@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by raymondelooff at 2026-12-06T20:26:06Z
+
+@nicolas-grekas Thanks for the approval. I tried to keep the DSN parsing logic similar to how other components do it, so the issues you mentioned could be applicable to other components as well. I don't mind dropping it though, we also do not need it.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:26:47Z
+
+I pushed one more fix. With `host[...]` in the DSN, a `port` set in the query or in the options was ignored, so `amqps://node1?port=12345&host[node2]` connected to port 5671. And `amqp://node1?host=node2` threw, while it connects to node2 on 8.2. Both work again now.
+
+---------------------------------------------------------------------------
+
+by raymondelooff at 2026-12-23T14:04:25Z
+
+Thanks @nicolas-grekas! I tested your changes against a 3-node RabbitMQ cluster, including stopping a node while connections were open, and everything still works for us. We do not use per-host options, so removing them is fine.

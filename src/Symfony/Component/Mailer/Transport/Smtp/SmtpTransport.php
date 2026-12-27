@@ -149,7 +149,8 @@ class SmtpTransport extends AbstractTransport
                     try {
                         $this->executeCommand("RSET\r\n", [250]);
                     } catch (TransportExceptionInterface) {
-                        // ignore this exception as it probably means that the server error was final
+                        // The next message must start a new transaction on a clean connection.
+                        $this->stop();
                     }
                 } else {
                     // A 421 means the server is closing the channel, and any other

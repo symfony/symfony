@@ -95,6 +95,43 @@ class SmtpTransportTest extends TestCase
         $this->assertSame(2, $heloCommands, 'The transport must reconnect after a read timeout.');
     }
 
+    public function testFailedResetClosesTheSessionAfterARejectedRecipient()
+    {
+        $stream = new class extends DummyStream {
+            public function initialize(): void
+            {
+                parent::initialize();
+                $this->clearCommands();
+            }
+
+            public function readLine(): string
+            {
+                $commands = $this->getCommands();
+                $command = end($commands);
+                if (\in_array("RSET\r\n", $commands, true) && str_starts_with($command, 'MAIL FROM:')) {
+                    return "503 Transaction still in progress\r\n";
+                }
+
+                return match ($command) {
+                    "RCPT TO:<missing@example.org>\r\n" => "550 Unknown recipient\r\n",
+                    "RSET\r\n" => "451 Reset failed\r\n",
+                    default => parent::readLine(),
+                };
+            }
+        };
+        $transport = new SmtpTransport($stream);
+        $sender = new Address('sender@example.org');
+
+        try {
+            $transport->send(new RawMessage('First'), new Envelope($sender, [new Address('missing@example.org')]));
+            $this->fail('The first recipient should be rejected.');
+        } catch (TransportException $e) {
+            $this->assertSame(550, $e->getCode());
+        }
+
+        $transport->send(new RawMessage('Second'), new Envelope($sender, [new Address('valid@example.org')]));
+    }
+
     public function testConnectionIsResetAfterServiceUnavailableResponse()
     {
         $stream = new class extends DummyStream {

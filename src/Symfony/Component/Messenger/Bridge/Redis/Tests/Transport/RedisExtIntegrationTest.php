@@ -379,6 +379,27 @@ class RedisExtIntegrationTest extends TestCase
         yield 'more than one page' => [250, 'busy-consumer'];
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['ack'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['reject'])]
+    public function testPreviousConsumerCannotRemoveAClaimedMessage(string $operation)
+    {
+        $stream = $this->getConnectionStream($this->connection);
+        $group = $this->getConnectionGroup($this->connection);
+        $this->connection->add('body', []);
+        $id = $this->connection->get()['id'];
+
+        $other = new Connection(['stream' => $stream, 'group' => $group, 'consumer' => 'consumer-b', 'redeliver_timeout' => 0], $this->redis);
+        $this->assertSame($id, $other->get()['id']);
+
+        try {
+            $this->connection->$operation($id);
+            $this->fail('The previous consumer no longer owns the message.');
+        } catch (TransportException) {
+            $this->assertSame('consumer-b', $this->redis->xpending($stream, $group, '-', '+', 1)[0][1]);
+        }
+        $other->ack($id);
+    }
+
     public function testKeepaliveDoesNotTakeBackAMessageThatAnotherConsumerClaimed()
     {
         $stream = $this->getConnectionStream($this->connection);

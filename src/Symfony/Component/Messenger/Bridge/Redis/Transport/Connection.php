@@ -75,6 +75,14 @@ class Connection
         return {}
         LUA;
 
+    private const ACK_HELD_MESSAGE_SCRIPT = <<<'LUA'
+        redis.replicate_commands()
+        if redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[3], ARGV[3], 1, ARGV[2])[1] then
+            return redis.call('XACK', KEYS[1], ARGV[1], ARGV[3])
+        end
+        return 0
+        LUA;
+
     private \Redis|Relay|\RedisCluster|null $redis = null;
     private \Closure $redisInitializer;
     private string $stream;
@@ -631,7 +639,7 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $acknowledged = $redis->xack($this->stream, $this->group, [$id]);
+            $acknowledged = $this->acknowledge($redis, $id);
 
             // the ack decides the outcome: the entry may already be gone from the stream (e.g. trimmed), deleting it is best effort
             if ($acknowledged && $this->deleteAfterAck) {
@@ -658,7 +666,7 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $rejected = $redis->xack($this->stream, $this->group, [$id]);
+            $rejected = $this->acknowledge($redis, $id);
 
             // same as in ack(): the entry may already be gone from the stream, deleting it is best effort
             if ($rejected && $this->deleteAfterReject) {
@@ -678,6 +686,15 @@ class Connection
         }
 
         unset($this->inflightIds[$id]);
+    }
+
+    private function acknowledge(\Redis|Relay|\RedisCluster $redis, string $id): int|false
+    {
+        if (!isset($this->inflightIds[$id])) {
+            return $redis->xack($this->stream, $this->group, [$id]);
+        }
+
+        return $redis->eval(self::ACK_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id], 1);
     }
 
     private function deleteStreamEntry(\Redis|Relay|\RedisCluster $redis, string $id): void

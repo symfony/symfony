@@ -1239,8 +1239,8 @@ class ConnectionTest extends TestCase
             ->with('symfony', 'consumer', ['queue' => '0'], 1, 1)
             ->willReturn(['queue' => ['msg-A' => ['message' => '{"body":"1","headers":[]}']]]);
 
-        $redis->expects($this->once())->method('xack')
-            ->with('queue', 'symfony', ['msg-A'])
+        $redis->expects($this->once())->method('eval')
+            ->with($this->stringContains('XACK'), ['queue', 'symfony', 'consumer', 'msg-A'], 1)
             ->willReturn(1);
         $redis->expects($this->once())->method('xdel')
             ->with('queue', ['msg-A'])
@@ -1266,8 +1266,8 @@ class ConnectionTest extends TestCase
             ->with('symfony', 'consumer', ['queue' => '0'], 1, 1)
             ->willReturn(['queue' => ['msg-A' => ['message' => '{"body":"1","headers":[]}']]]);
 
-        $redis->expects($this->once())->method('xack')
-            ->with('queue', 'symfony', ['msg-A'])
+        $redis->expects($this->once())->method('eval')
+            ->with($this->stringContains('XACK'), ['queue', 'symfony', 'consumer', 'msg-A'], 1)
             ->willReturn(1);
         $redis->expects($this->once())->method('xdel')
             ->with('queue', ['msg-A'])
@@ -1317,8 +1317,8 @@ class ConnectionTest extends TestCase
         $redis->expects($this->exactly(2))->method('xclaim')
             ->willReturn([]);
 
-        $redis->expects($this->once())->method('xack')
-            ->with('queue', 'symfony', ['claim-1'])
+        $redis->expects($this->once())->method('eval')
+            ->with($this->stringContains('XACK'), ['queue', 'symfony', 'consumer', 'claim-1'], 1)
             ->willReturn(1);
         $redis->expects($this->once())->method('xdel')
             ->with('queue', ['claim-1'])
@@ -1361,7 +1361,7 @@ class ConnectionTest extends TestCase
             );
 
         $redis->expects($this->once())->method('xclaim')->willReturn([]);
-        $redis->expects($this->once())->method('xack')->willReturn(1);
+        $redis->expects($this->once())->method('eval')->willReturn(1);
         $redis->expects($this->once())->method('xdel')->willReturn(1);
 
         $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);

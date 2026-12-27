@@ -17,6 +17,19 @@ use Symfony\Component\Translation\MessageCatalogue;
 
 class XliffFileDumperTest extends TestCase
 {
+    #[\PHPUnit\Framework\Attributes\TestWith(['1.2', "order\0status", 'Status'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['2.0', "order\0status", 'Status'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['1.2', 'order', "Order\0status"])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['2.0', 'order', "Order\0status"])]
+    public function testRejectsTruncatedCatalogueEntries(string $version, string $key, string $value)
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => [$key => $value]]);
+
+        $this->expectException(\Symfony\Component\Translation\Exception\InvalidArgumentException::class);
+
+        (new XliffFileDumper())->formatCatalogue($catalogue, 'messages', ['xliff_version' => $version]);
+    }
+
     public function testFormatCatalogue()
     {
         $catalogue = new MessageCatalogue('en_US');

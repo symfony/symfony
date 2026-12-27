@@ -639,7 +639,7 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $acknowledged = $this->acknowledge($redis, $id);
+            $acknowledged = $this->acknowledge($id);
 
             // the ack decides the outcome: the entry may already be gone from the stream (e.g. trimmed), deleting it is best effort
             if ($acknowledged && $this->deleteAfterAck) {
@@ -666,7 +666,7 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $rejected = $this->acknowledge($redis, $id);
+            $rejected = $this->acknowledge($id);
 
             // same as in ack(): the entry may already be gone from the stream, deleting it is best effort
             if ($rejected && $this->deleteAfterReject) {
@@ -688,8 +688,10 @@ class Connection
         unset($this->inflightIds[$id]);
     }
 
-    private function acknowledge(\Redis|Relay|\RedisCluster $redis, string $id): int|false
+    private function acknowledge(string $id): int|false
     {
+        $redis = $this->getRedis();
+
         if (!isset($this->inflightIds[$id])) {
             return $redis->xack($this->stream, $this->group, [$id]);
         }

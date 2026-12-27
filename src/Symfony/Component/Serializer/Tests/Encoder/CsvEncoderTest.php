@@ -77,6 +77,21 @@ class CsvEncoderTest extends TestCase
         ], $this->encoder->decode($csv, 'csv', [CsvEncoder::AS_COLLECTION_KEY => false]));
     }
 
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testEncodeRejectsIncompleteExport()
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->expectException(NotEncodableValueException::class);
+        $this->encoder->encode([['value' => str_repeat('a', 3 * 1024 * 1024)]], 'csv');
+    }
+
     public function testDoubleQuotesAndSlashes()
     {
         $this->assertSame($csv = <<<'CSV'

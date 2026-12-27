@@ -13,6 +13,8 @@ namespace Symfony\Component\Routing\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
+use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -20,7 +22,10 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Matcher\TraceableUrlMatcher;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -52,6 +57,7 @@ class RouterMatchCommand extends Command
                 new InputOption('scheme', null, InputOption::VALUE_REQUIRED, 'Set the URI scheme (usually http or https)'),
                 new InputOption('host', null, InputOption::VALUE_REQUIRED, 'Set the URI host'),
                 new InputOption('query', null, InputOption::VALUE_REQUIRED, 'Set the query string'),
+                new InputOption('header', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Set a request header, formatted as "Name: value"'),
             ])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> shows which routes match a given request and which don't and for what reason:
@@ -65,6 +71,10 @@ class RouterMatchCommand extends Command
                 Use the <comment>--query</comment> option to simulate the query string of the request:
 
                   <info>%command.invocation% /foo --query "page=products"</info>
+
+                Use the <comment>--header</comment> option to simulate the headers of the request:
+
+                  <info>%command.invocation% /foo --header "Accept: application/json" --header "X-Version: 2"</info>
 
                 EOF
             )
@@ -89,7 +99,25 @@ class RouterMatchCommand extends Command
             $context->setQueryString(ltrim($query, '?'));
         }
 
-        $matcher = new TraceableUrlMatcher($this->router->getRouteCollection(), $context);
+        $headers = $this->parseHeaders($input->getOption('header'));
+
+        $matcher = new class($this->router->getRouteCollection(), $context, $headers) extends TraceableUrlMatcher {
+            public function __construct(
+                RouteCollection $routes,
+                RequestContext $context,
+                private array $headers,
+            ) {
+                parent::__construct($routes, $context);
+            }
+
+            protected function createRequest(string $pathinfo): ?Request
+            {
+                $request = parent::createRequest($pathinfo);
+                $request?->headers->add($this->headers);
+
+                return $request;
+            }
+        };
         foreach ($this->expressionLanguageProviders as $provider) {
             $matcher->addExpressionLanguageProvider($provider);
         }
@@ -121,6 +149,32 @@ class RouterMatchCommand extends Command
         }
 
         return 0;
+    }
+
+    /**
+     * @param string[] $lines
+     *
+     * @return array<string, string>
+     */
+    private function parseHeaders(array $lines): array
+    {
+        if ($lines && !class_exists(Request::class)) {
+            throw new LogicException('Using "--header" requires the HttpFoundation component. Try running "composer require symfony/http-foundation".');
+        }
+
+        $headers = [];
+        foreach ($lines as $line) {
+            [$name, $value] = explode(':', $line, 2) + [1 => null];
+
+            if (null === $value || '' === $name = strtolower(trim($name))) {
+                throw new InvalidArgumentException(\sprintf('The "--header" option expects a header in the form "Name: value", "%s" given.', $line));
+            }
+
+            $value = trim($value);
+            $headers[$name] = isset($headers[$name]) ? $headers[$name].', '.$value : $value;
+        }
+
+        return $headers;
     }
 }
 

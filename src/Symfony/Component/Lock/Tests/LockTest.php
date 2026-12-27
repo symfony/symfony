@@ -730,4 +730,91 @@ class LockTest extends TestCase
 
         $this->assertTrue($lock->acquireRead(true));
     }
+
+    public function testAcquireBlockingResetsLifetimeOnRetry()
+    {
+        $key = new Key(__METHOD__);
+        $store = new class implements PersistingStoreInterface {
+            use ExpiringStoreTrait;
+            private array $keys = [];
+            private int $attempts = 0;
+
+            public function save(Key $key): void
+            {
+                $key->reduceLifetime(0.15);
+                if (++$this->attempts < 3) {
+                    throw new LockConflictedException();
+                }
+                $this->keys[spl_object_id($key)] = $key;
+                $this->checkNotExpired($key);
+            }
+
+            public function delete(Key $key): void
+            {
+                unset($this->keys[spl_object_id($key)]);
+            }
+
+            public function exists(Key $key): bool
+            {
+                return isset($this->keys[spl_object_id($key)]);
+            }
+
+            public function putOffExpiration(Key $key, float $ttl): void
+            {
+                $key->reduceLifetime($ttl);
+                $this->checkNotExpired($key);
+            }
+        };
+        $lock = new Lock($key, $store, 0.15);
+
+        $this->assertTrue($lock->acquire(true));
+        $this->assertFalse($lock->isExpired());
+        $lock->release();
+    }
+
+    public function testAcquireReadBlockingResetsLifetimeOnRetry()
+    {
+        $key = new Key(__METHOD__);
+        $store = new class implements SharedLockStoreInterface {
+            use ExpiringStoreTrait;
+            private array $keys = [];
+            private int $attempts = 0;
+
+            public function save(Key $key): void
+            {
+                $this->saveRead($key);
+            }
+
+            public function saveRead(Key $key): void
+            {
+                $key->reduceLifetime(0.15);
+                if (++$this->attempts < 3) {
+                    throw new LockConflictedException();
+                }
+                $this->keys[spl_object_id($key)] = $key;
+                $this->checkNotExpired($key);
+            }
+
+            public function delete(Key $key): void
+            {
+                unset($this->keys[spl_object_id($key)]);
+            }
+
+            public function exists(Key $key): bool
+            {
+                return isset($this->keys[spl_object_id($key)]);
+            }
+
+            public function putOffExpiration(Key $key, float $ttl): void
+            {
+                $key->reduceLifetime($ttl);
+                $this->checkNotExpired($key);
+            }
+        };
+        $lock = new Lock($key, $store, 0.15);
+
+        $this->assertTrue($lock->acquireRead(true));
+        $this->assertFalse($lock->isExpired());
+        $lock->release();
+    }
 }

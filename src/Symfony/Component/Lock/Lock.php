@@ -73,6 +73,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
                 if (!$this->store instanceof BlockingStoreInterface) {
                     while (true) {
                         try {
+                            $this->key->resetLifetime();
                             $this->store->save($this->key);
                             break;
                         } catch (LockConflictedException) {
@@ -133,6 +134,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
                 if (!$this->store instanceof BlockingSharedLockStoreInterface) {
                     while (true) {
                         try {
+                            $this->key->resetLifetime();
                             $this->store->saveRead($this->key);
                             break;
                         } catch (LockConflictedException) {

@@ -1,0 +1,79 @@
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-06T18:31:30Z
+
+About the unsuccessful checks:
+- "Fabbot / Checks" is a false-positive,
+- "PHPStan" is a false-positive like it was for the [[Notifier] Add the GitHub bridge](https://github.com/symfony/symfony/pull/68546#discussion_r4731638420) pull request.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-06T20:36:51Z
+
+> Thanks for the bridge!
+
+Thank you for reviewing it at this hour.
+
+> I pushed a few changes. The project path is now URL-encoded, and GitLab's error messages are reported.
+
+I will look at your changes tomorrow morning and reach back to you (from the little I saw, I think I will have some questions).
+
+> One question is left for you. Should the setters use bare names, like `title()` in most other Options classes?
+
+In this case, should we use set hooks instead?
+
+> (the config example in the description should read `notifier: chatter_transports: gitlab: ...` on 8.3)
+
+Typo fixed in this pull request description and the one for the GitHub bridge.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T08:36:59Z
+
+No, let's keep methods. The other Options classes are fluent, like `(new SlackOptions())->recipient($id)->asUser(true)`, and property hooks can't be chained. So bare names, like `projectId()`, `assigneeIds()` or `description()`.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-07T08:39:55Z
+
+This is good to know.
+
+I will rename the methods after reading your changes.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T09:16:39Z
+
+I pushed my commit again, with you as its author. When I squashed it last night, I replaced you as the author by mistake. The code is the same, so please run `git pull --rebase` before pushing your next changes.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-07T14:09:57Z
+
+> No, let's keep methods. The other Options classes are fluent, like `(new SlackOptions())->recipient($id)->asUser(true)`, and property hooks can't be chained. So bare names, like `projectId()`, `assigneeIds()` or `description()`.
+
+Done. I will do it for the GitHub bridge.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:08:03Z
+
+I pushed a small update. `assigneeIds()` now takes an array only, because GitLab turns a single integer into an empty list and creates the issue without an assignee. A connection lost while reading the response now gives a `TransportException` too, so failover transports try the next one. I squashed the commits, so please reset your local branch to this one before your next changes.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-14T14:26:21Z
+
+Pull request description updated to reflect the change for the `iid()` example.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-18T07:43:55Z
+
+Do not merge, it seems that the rebase failed because of me, I will undo the changes.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-18T08:16:23Z
+
+Pull request ready.

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mime;
 
 use Symfony\Component\Mime\Exception\LogicException;
+use Symfony\Component\Mime\Exception\RuntimeException;
 
 /**
  * @author Fabien Potencier <fabien@symfony.com>
@@ -38,10 +39,12 @@ class RawMessage
     public function __clone()
     {
         if (\is_resource($this->message)) {
-            $message = fopen('php://temp', 'w+');
-            rewind($this->message);
-            stream_copy_to_stream($this->message, $message);
-            $this->message = $message;
+            $source = $this->message;
+            $this->message = fopen('php://temp', 'w+');
+            rewind($source);
+            if (false === stream_copy_to_stream($source, $this->message)) {
+                throw new RuntimeException('Unable to copy the raw message stream.');
+            }
         }
     }
 

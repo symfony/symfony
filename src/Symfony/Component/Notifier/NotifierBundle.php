@@ -152,6 +152,7 @@ class NotifierBundle extends AbstractBundle
             NotifierBridge\FreeMobile\FreeMobileTransportFactory::class => ['symfony/free-mobile-notifier', 'notifier.transport_factory.free-mobile'],
             NotifierBridge\GatewayApi\GatewayApiTransportFactory::class => ['symfony/gateway-api-notifier', 'notifier.transport_factory.gateway-api'],
             NotifierBridge\Github\GithubTransportFactory::class => ['symfony/github-notifier', 'notifier.transport_factory.github'],
+            NotifierBridge\Gitlab\GitlabTransportFactory::class => ['symfony/gitlab-notifier', 'notifier.transport_factory.gitlab'],
             NotifierBridge\GoIp\GoIpTransportFactory::class => ['symfony/go-ip-notifier', 'notifier.transport_factory.go-ip'],
             NotifierBridge\GoogleChat\GoogleChatTransportFactory::class => ['symfony/google-chat-notifier', 'notifier.transport_factory.google-chat'],
             NotifierBridge\Gotify\GotifyTransportFactory::class => ['symfony/gotify-notifier', 'notifier.transport_factory.gotify'],

@@ -119,6 +119,7 @@
         "free-mobile-notifier": "src/Symfony/Component/Notifier/Bridge/FreeMobile",
         "gateway-api-notifier": "src/Symfony/Component/Notifier/Bridge/GatewayApi",
         "github-notifier": "src/Symfony/Component/Notifier/Bridge/Github",
+        "gitlab-notifier": "src/Symfony/Component/Notifier/Bridge/Gitlab",
         "go-ip-notifier": "src/Symfony/Component/Notifier/Bridge/GoIp",
         "google-chat-notifier": "src/Symfony/Component/Notifier/Bridge/GoogleChat",
         "gotify-notifier": "src/Symfony/Component/Notifier/Bridge/Gotify",

@@ -100,6 +100,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Github\GithubTransportFactory::class,
             'package' => 'symfony/github-notifier',
         ],
+        'gitlab' => [
+            'class' => Bridge\Gitlab\GitlabTransportFactory::class,
+            'package' => 'symfony/gitlab-notifier',
+        ],
         'goip' => [
             'class' => Bridge\GoIp\GoIpTransportFactory::class,
             'package' => 'symfony/go-ip-notifier',

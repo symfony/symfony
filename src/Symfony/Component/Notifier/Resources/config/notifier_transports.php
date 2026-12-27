@@ -33,6 +33,7 @@ return static function (ContainerConfigurator $container) {
         'fake-chat' => Bridge\FakeChat\FakeChatTransportFactory::class,
         'firebase' => Bridge\Firebase\FirebaseTransportFactory::class,
         'github' => Bridge\Github\GithubTransportFactory::class,
+        'gitlab' => Bridge\Gitlab\GitlabTransportFactory::class,
         'google-chat' => Bridge\GoogleChat\GoogleChatTransportFactory::class,
         'instagram' => Bridge\Instagram\InstagramTransportFactory::class,
         'jira' => Bridge\Jira\JiraTransportFactory::class,

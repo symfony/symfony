@@ -47,6 +47,7 @@ final class Transport
         Bridge\FreeMobile\FreeMobileTransportFactory::class,
         Bridge\GatewayApi\GatewayApiTransportFactory::class,
         Bridge\Github\GithubTransportFactory::class,
+        Bridge\Gitlab\GitlabTransportFactory::class,
         Bridge\GoIp\GoIpTransportFactory::class,
         Bridge\GoogleChat\GoogleChatTransportFactory::class,
         Bridge\Gotify\GotifyTransportFactory::class,

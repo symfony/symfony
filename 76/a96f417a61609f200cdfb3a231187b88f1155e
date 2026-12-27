@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by searchformyusername at 2026-12-17T13:56:30Z
+
+@OskarStark a new Notifier bridge for Gotify. I tested it against a local Gotify 3.2.0 server, and the bridge and Notifier suites pass.
+
+---------------------------------------------------------------------------
+
+by searchformyusername at 2026-12-17T18:20:23Z
+
+Opened symfony/recipes#1640 and symfony/symfony-docs#23712.

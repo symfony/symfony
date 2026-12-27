@@ -433,6 +433,24 @@ class WorkerTest extends TestCase
         $this->assertEquals(new \DateTimeImmutable('2023-03-19 14:01:00+00:00'), $clock->now());
     }
 
+    public function testTimeLimitStopsTheWorkerBetweenMessagesFromOneReceiver()
+    {
+        $clock = new MockClock();
+        $receiver = new DummyReceiver([[
+            new Envelope(new DummyMessage('first')),
+            new Envelope(new DummyMessage('second')),
+        ]]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function () use ($clock) {
+            $clock->sleep(1);
+        });
+
+        $worker = new Worker([$receiver], new MessageBus(), $dispatcher, null, null, $clock);
+        $worker->run(['time_limit' => 1]);
+
+        $this->assertSame(1, $receiver->getAcknowledgeCount());
+    }
+
     public function testWorkerLogsWhenStoppedDueToTimeLimit()
     {
         $clock = new MockClock('2023-03-19 14:00:00+00:00');

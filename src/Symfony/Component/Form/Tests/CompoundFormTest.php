@@ -329,12 +329,13 @@ class CompoundFormTest extends TestCase
             ->setDataMapper(new DataMapper())
             ->getForm();
 
-        $this->form->add('foo');
+        $this->form->add('foo', null, ['required' => false]);
 
         $this->assertTrue($this->form->has('foo'));
 
         $child = $this->form->get('foo');
 
+        $this->assertFalse($child->isRequired());
         $this->assertInstanceOf(TextType::class, $child->getConfig()->getType()->getInnerType());
         $this->assertSame(['foo' => $child], $this->form->all());
     }

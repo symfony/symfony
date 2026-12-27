@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add the repeatable `--attach` option to `mailer:test` to send files with a test email
  * Allow env var processors in `mailer.envelope.recipients` to resolve lists of addresses
+ * Add the `unix_socket` DSN option to connect to an SMTP server through a Unix socket
 
 8.2
 ---

@@ -547,6 +547,22 @@ class InfobipApiTransportTest extends TestCase
         $this->assertSame('somexternalMessageId0', $sentMessage->getMessageId());
     }
 
+    public function testRejectedEmailIsNotReportedAsSent()
+    {
+        $this->response = new MockResponse('{"messages":[{"messageId":"123","status":{"groupName":"REJECTED","name":"REJECTED_SENDER"}}]}');
+
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('REJECTED_SENDER');
+        $this->transport->send($this->basicValidEmail());
+    }
+
+    public function testPartialRejectionDoesNotTriggerFailover()
+    {
+        $this->response = new MockResponse('{"messages":[{"messageId":"123","status":{"groupName":"REJECTED"}},{"messageId":"456","status":{"groupName":"PENDING"}}]}');
+
+        $this->assertNotNull($this->transport->send($this->basicValidEmail()));
+    }
+
     public function testInfobipResponseShouldNotBeEmpty()
     {
         $this->response = new MockResponse();

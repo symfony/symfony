@@ -1735,6 +1735,18 @@ class FilesystemTest extends FilesystemTestCase
         }
     }
 
+    public function testMirrorDoesNotCopyPreviousBackupsIntoThemselves()
+    {
+        mkdir($this->workspace.'/backup');
+        file_put_contents($this->workspace.'/backup/previous', 'previous');
+        file_put_contents($this->workspace.'/current', 'current');
+
+        $this->filesystem->mirror($this->workspace, $this->workspace.'/backup');
+
+        $this->assertStringEqualsFile($this->workspace.'/backup/current', 'current');
+        $this->assertFileDoesNotExist($this->workspace.'/backup/backup/previous');
+    }
+
     public function testMirrorCreatesEmptyDirectory()
     {
         $sourcePath = $this->workspace.\DIRECTORY_SEPARATOR.'source'.\DIRECTORY_SEPARATOR;

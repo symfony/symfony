@@ -574,12 +574,16 @@ class Filesystem
 
         $copyOnWindows = $options['copy_on_windows'] ?? false;
 
+        $this->mkdir($targetDir);
         if (null === $iterator) {
             $flags = $copyOnWindows ? \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS : \FilesystemIterator::SKIP_DOTS;
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($originDir, $flags), \RecursiveIteratorIterator::SELF_FIRST);
+            $directory = new \RecursiveDirectoryIterator($originDir, $flags);
+            if (false !== ($targetPath = realpath($targetDir)) && false !== ($originPath = realpath($originDir)) && Path::isBasePath($originPath, $targetPath)) {
+                $directory = new \RecursiveCallbackFilterIterator($directory, static fn (\SplFileInfo $file) => $file->getRealPath() !== $targetPath);
+            }
+            $iterator = new \RecursiveIteratorIterator($directory, \RecursiveIteratorIterator::SELF_FIRST);
         }
 
-        $this->mkdir($targetDir);
         $filesCreatedWhileMirroring = [];
 
         foreach ($iterator as $file) {

@@ -64,26 +64,30 @@ class Filesystem
                 throw new IOException(\sprintf('Failed to copy "%s" to "%s" because target file could not be opened for writing: ', $originFile, $targetFile).self::$lastError, 0, null, $originFile);
             }
 
-            $bytesCopied = stream_copy_to_stream($source, $target);
+            $bytesCopied = self::box('stream_copy_to_stream', $source, $target);
+            $error = self::$lastError ? ': '.self::$lastError : '.';
             $incomplete = !$originIsLocal && (false === $bytesCopied || !feof($source));
             fclose($source);
             fclose($target);
             unset($source, $target);
 
             if (!is_file($targetFile) || $incomplete) {
-                throw new IOException(\sprintf('Failed to copy "%s" to "%s".', $originFile, $targetFile), 0, null, $originFile);
+                throw new IOException(\sprintf('Failed to copy "%s" to "%s"', $originFile, $targetFile).$error, 0, null, $originFile);
             }
 
             if ($originIsLocal) {
                 // Like `cp`, preserve the source mode masked by the umask
                 self::box('chmod', $targetFile, fileperms($originFile) & 0o777 & ~umask());
 
-                // Like `cp`, preserve the file modification time
-                self::box('touch', $targetFile, filemtime($originFile));
-
+                $mtime = filemtime($originFile);
                 if ($bytesCopied !== $bytesOrigin = filesize($originFile)) {
-                    throw new IOException(\sprintf('Failed to copy the whole content of "%s" to "%s" (%g of %g bytes copied).', $originFile, $targetFile, $bytesCopied, $bytesOrigin), 0, null, $originFile);
+                    // Keep the incomplete copy older than its source so the next copy retries it.
+                    self::box('touch', $targetFile, $mtime - 1);
+
+                    throw new IOException(\sprintf('Failed to copy the whole content of "%s" to "%s" (%g of %g bytes copied)', $originFile, $targetFile, $bytesCopied, $bytesOrigin).$error, 0, null, $originFile);
                 }
+
+                self::box('touch', $targetFile, $mtime);
             }
         }
     }

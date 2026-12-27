@@ -203,6 +203,32 @@ class AdapterTest extends LdapTestCase
         $this->destroyEntries($ldap, $entries);
     }
 
+    #[Group('functional')]
+    public function testCollectionWithEmptyPages()
+    {
+        $ldap = new Adapter($this->getLdapConfig());
+        $connection = $ldap->getConnection();
+        $connection->bind('cn=admin,dc=symfony,dc=com', 'symfony');
+
+        $emptyPage = ldap_list($connection->getResource(), 'dc=symfony,dc=com', '(cn=Unknown)');
+        $page = ldap_list($connection->getResource(), 'dc=symfony,dc=com', '(cn=Fabien Potencier)');
+
+        $query = new class($connection, 'dc=symfony,dc=com', '(cn=*)') extends Query {
+            public array $resources;
+
+            public function getResources(): array
+            {
+                return $this->resources;
+            }
+        };
+        $query->resources = [$emptyPage, $page, $emptyPage];
+        $collection = new Collection($connection, $query);
+
+        $this->assertCount(1, $collection);
+        $this->assertCount(1, $collection->toArray());
+        $this->assertSame(['Fabien Potencier'], $collection[0]->getAttribute('cn'));
+    }
+
     private function setupTestUsers($ldap)
     {
         $entries = [];

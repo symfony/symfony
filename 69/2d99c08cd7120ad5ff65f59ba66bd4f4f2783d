@@ -1,0 +1,10 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T20:20:26Z
+
+I pushed two changes on top of your patch:
+
+- The mapper now asks the metadata of the validator which property or getter to read. Before, it always tried the property first. With `Valid` on `getCustomers()` and other keys in `$customers`, this moved errors to the wrong row when `keep_as_list` is enabled.
+- A collection that rejects string keys, such as `SplObjectStorage`, made the mapper throw a `TypeError`. Its errors still go by name.
+
+This adds an optional third argument to the constructor of `ViolationMapper`.

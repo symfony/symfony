@@ -10,6 +10,7 @@ CHANGELOG
  * Add support for the `serializer` option of the `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` attributes
  * Add `assertEmailHasAttachment()` and `assertEmailNotHasAttachment()` to check attachment names and content types
  * Run the `configure_container` callback before bundles boot and support it in `KernelTestCase::bootKernel()`
+ * Allow filtering `assertHttpClientRequestCount()` by URL and HTTP method
 
 8.2
 ---

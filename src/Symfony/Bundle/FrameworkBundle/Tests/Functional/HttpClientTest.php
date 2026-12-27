@@ -35,6 +35,34 @@ class HttpClientTest extends AbstractWebTestCase
         $this->assertNotHttpClientRequest('https://laravel.com', 'GET', 'symfony.http_client');
 
         $this->assertHttpClientRequestCount(7, 'symfony.http_client');
+        $this->assertHttpClientRequestCount(5, 'symfony.http_client', 'https://symfony.com/');
+        $this->assertHttpClientRequestCount(2, 'symfony.http_client', null, 'GET');
+        $this->assertHttpClientRequestCount(4, 'symfony.http_client', 'https://symfony.com/', 'POST');
+        $this->assertHttpClientRequestCount(0, 'symfony.http_client', 'https://symfony.com/empty-body', 'GET');
+    }
+
+    public function testAssertHttpClientRequestCountFailsWithTheFilters()
+    {
+        $client = $this->createClient(['test_case' => 'HttpClient', 'root_config' => 'config.yml', 'debug' => true]);
+        $client->enableProfiler();
+        $client->request('GET', '/http_client_call');
+
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage('Unexpected number of requests: "POST" - "https://symfony.com/"');
+
+        $this->assertHttpClientRequestCount(1, 'symfony.http_client', 'https://symfony.com/', 'POST');
+    }
+
+    public function testAssertHttpClientRequestCountFailsWhenTheClientIsNotRegistered()
+    {
+        $client = $this->createClient(['test_case' => 'HttpClient', 'root_config' => 'config.yml', 'debug' => true]);
+        $client->enableProfiler();
+        $client->request('GET', '/http_client_call');
+
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage('HttpClient "unknown.http_client" is not registered.');
+
+        $this->assertHttpClientRequestCount(0, 'unknown.http_client');
     }
 
     public function testAssertHttpClientRequestFailsWhenBodyDoesNotMatch()

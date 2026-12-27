@@ -120,7 +120,7 @@ trait HttpClientAssertionsTrait
         self::assertFalse($unexpectedUrlHasBeenFound, \sprintf('Unexpected URL called: "%s" - "%s"', $expectedMethod, $unexpectedUrl));
     }
 
-    public static function assertHttpClientRequestCount(int $count, string $httpClientId = 'http_client'): void
+    public static function assertHttpClientRequestCount(int $count, string $httpClientId = 'http_client', ?string $expectedUrl = null, ?string $expectedMethod = null): void
     {
         /** @var KernelBrowser $client */
         $client = static::getClient();
@@ -132,6 +132,20 @@ trait HttpClientAssertionsTrait
         /** @var HttpClientDataCollector $httpClientDataCollector */
         $httpClientDataCollector = $profile->getCollector('http_client');
 
-        self::assertCount($count, $httpClientDataCollector->getClients()[$httpClientId]['traces']);
+        if (!\array_key_exists($httpClientId, $httpClientDataCollector->getClients())) {
+            static::fail(\sprintf('HttpClient "%s" is not registered.', $httpClientId));
+        }
+
+        $traces = $httpClientDataCollector->getClients()[$httpClientId]['traces'];
+
+        if (null !== $expectedUrl) {
+            $traces = array_filter($traces, static fn (array $trace) => $expectedUrl === $trace['info']['url'] || $expectedUrl === $trace['url']);
+        }
+
+        if (null !== $expectedMethod) {
+            $traces = array_filter($traces, static fn (array $trace) => $expectedMethod === $trace['method']);
+        }
+
+        self::assertCount($count, $traces, null === $expectedUrl && null === $expectedMethod ? '' : \sprintf('Unexpected number of requests: "%s" - "%s"', $expectedMethod ?? '*', $expectedUrl ?? '*'));
     }
 }

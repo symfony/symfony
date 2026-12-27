@@ -52,13 +52,14 @@ class Collection implements CollectionInterface
 
     public function getIterator(): \Traversable
     {
-        if (0 === $this->count()) {
-            return;
-        }
-
         $con = $this->connection->getResource();
         $searches = $this->search->getResources();
         foreach ($searches as $search) {
+            // any page of a paged query can be empty, not only the last one
+            if (0 === ldap_count_entries($con, $search)) {
+                continue;
+            }
+
             $current = ldap_first_entry($con, $search);
 
             if (false === $current) {

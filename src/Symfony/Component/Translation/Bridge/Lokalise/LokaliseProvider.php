@@ -311,7 +311,7 @@ final class LokaliseProvider implements ProviderInterface
             if (200 !== $statusCode = $response->getStatusCode()) {
                 $this->logger->error(\sprintf('Unable to create keys to Lokalise: "%s".', $response->getContent(false)));
 
-                if (500 <= $statusCode) {
+                if (429 === $statusCode || 500 <= $statusCode) {
                     throw new ProviderException('Unable to create keys to Lokalise.', $response);
                 }
 
@@ -376,7 +376,7 @@ final class LokaliseProvider implements ProviderInterface
         if (200 !== $statusCode = $response->getStatusCode()) {
             $this->logger->error(\sprintf('Unable to create/update translations to Lokalise: "%s".', $response->getContent(false)));
 
-            if (500 <= $statusCode) {
+            if (429 === $statusCode || 500 <= $statusCode) {
                 throw new ProviderException('Unable to create/update translations to Lokalise.', $response);
             }
         }
@@ -396,7 +396,7 @@ final class LokaliseProvider implements ProviderInterface
         if (200 !== $statusCode = $response->getStatusCode()) {
             $this->logger->error(\sprintf('Unable to get keys ids from Lokalise: "%s".', $response->getContent(false)));
 
-            if (500 <= $statusCode) {
+            if (429 === $statusCode || 500 <= $statusCode) {
                 throw new ProviderException('Unable to get keys ids from Lokalise.', $response);
             }
         }
@@ -450,7 +450,7 @@ final class LokaliseProvider implements ProviderInterface
         if (200 !== $statusCode = $response->getStatusCode()) {
             $this->logger->error(\sprintf('Unable to get languages from Lokalise: "%s".', $response->getContent(false)));
 
-            if (500 <= $statusCode) {
+            if (429 === $statusCode || 500 <= $statusCode) {
                 throw new ProviderException('Unable to get languages from Lokalise.', $response);
             }
 
@@ -477,7 +477,7 @@ final class LokaliseProvider implements ProviderInterface
         if (200 !== $statusCode = $response->getStatusCode()) {
             $this->logger->error(\sprintf('Unable to create languages on Lokalise: "%s".', $response->getContent(false)));
 
-            if (500 <= $statusCode) {
+            if (429 === $statusCode || 500 <= $statusCode) {
                 throw new ProviderException('Unable to create languages on Lokalise.', $response);
             }
         }

@@ -114,6 +114,11 @@ final class Window implements LimiterStateInterface
 
     public function __serialize(): array
     {
+        if (0xFFFFFFFF < $this->hitCount) {
+            // The compact format only has 32 bits for the count. Older readers also accept this layout.
+            return [$this->id, $this->hitCount, $this->intervalInSeconds, $this->maxSize, $this->timer];
+        }
+
         return [
             $this->id => $this->timer,
             pack('NN', $this->hitCount, $this->intervalInSeconds) => $this->maxSize,

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:10:32Z
+
+I pushed one more fix. With an explicit envelope, eg from `allowed_recipients`, the Cc and Bcc recipients didn't get the email. `Envelope::setRecipients()` copies the addresses, so the bridge now compares them by value.

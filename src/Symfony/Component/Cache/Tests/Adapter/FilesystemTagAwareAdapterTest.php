@@ -26,6 +26,25 @@ class FilesystemTagAwareAdapterTest extends FilesystemAdapterTest
         return new FilesystemTagAwareAdapter('', $defaultLifetime);
     }
 
+    public function testFailedInvalidationCanBeRetried()
+    {
+        $pool = new class extends FilesystemTagAwareAdapter {
+            public bool $fail = true;
+
+            protected function doUnlink(string $file): bool
+            {
+                return !$this->fail && parent::doUnlink($file);
+            }
+        };
+        $this->assertTrue($pool->save($pool->getItem('product')->set('old')->tag('catalog')));
+        $this->assertFalse($pool->invalidateTags(['catalog']));
+        $this->assertTrue($pool->hasItem('product'));
+
+        $pool->fail = false;
+        $this->assertTrue($pool->invalidateTags(['catalog']));
+        $this->assertFalse($pool->hasItem('product'));
+    }
+
     public function testFailedRemovalOfExpiredItemFailsCommitTagAware()
     {
         $pool = new class extends FilesystemTagAwareAdapter {

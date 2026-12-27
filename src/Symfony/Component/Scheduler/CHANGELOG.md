@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `--next` and `--until` to `debug:scheduler` to preview upcoming runs in chronological order
  * Add `--format=json` to `debug:scheduler`
+ * Add `ExcludeDatesTrigger` to skip runs on specific calendar dates
 
 8.2
 ---

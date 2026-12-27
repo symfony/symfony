@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `--format=json` to `debug:scheduler`
+
 8.2
 ---
 

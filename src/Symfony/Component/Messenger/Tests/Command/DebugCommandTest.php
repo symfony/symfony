@@ -14,6 +14,7 @@ namespace Symfony\Component\Messenger\Tests\Command;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -50,6 +51,61 @@ class DebugCommandTest extends TestCase
     protected function tearDown(): void
     {
         putenv($this->colSize ? 'COLUMNS='.$this->colSize : 'COLUMNS');
+    }
+
+    public function testJsonOutput()
+    {
+        $tester = new CommandTester(new DebugCommand(
+            ['commands' => [DummyCommand::class => [[DummyCommandHandler::class, ['priority' => 5]]], DummyQuery::class => []], 'queries' => []],
+            [DummyCommand::class => ['messenger.transport.async', 'messenger.transport.123']],
+            ['async' => 'messenger.transport.async', '123' => 'messenger.transport.123'],
+            [],
+            ['async' => 'failed'],
+            [],
+            ['commands' => [['handle', HandleMessageMiddleware::class]]],
+        ));
+
+        $this->assertSame(0, $tester->execute(['--format' => 'json', 'bus' => 'commands', '--message' => DummyCommand::class, '--middleware' => true], ['decorated' => true]));
+        $this->assertSame([
+            'buses' => [[
+                'name' => 'commands',
+                'messages' => [[
+                    'class' => DummyCommand::class,
+                    'handlers' => [['id' => DummyCommandHandler::class, 'options' => ['priority' => 5]]],
+                    'transports' => ['123', 'async'],
+                ]],
+                'middleware' => [['id' => 'handle', 'class' => HandleMessageMiddleware::class]],
+            ]],
+            'transports' => [
+                [
+                    'name' => '123',
+                    'rules' => [['message' => DummyCommand::class, 'source' => 'configuration']],
+                    'failure_transport' => null,
+                ],
+                [
+                    'name' => 'async',
+                    'rules' => [['message' => DummyCommand::class, 'source' => 'configuration']],
+                    'failure_transport' => 'failed',
+                ],
+            ],
+        ], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testJsonWithoutHandlers()
+    {
+        $tester = new CommandTester(new DebugCommand(['default' => []]));
+        $tester->execute(['--format' => 'json']);
+        $this->assertSame(['buses' => [['name' => 'default', 'messages' => []]], 'transports' => []], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testUnsupportedFormat()
+    {
+        $tester = new CommandTester(new DebugCommand(['default' => []]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Supported formats are "txt" and "json".');
+
+        $tester->execute(['--format' => 'xml']);
     }
 
     public function testOutput()
@@ -654,6 +710,11 @@ class DebugCommandTest extends TestCase
         yield 'message' => [
             ['--message='],
             [DummyCommand::class, DummyMessageInterface::class, DummyMessageWithAttribute::class],
+        ];
+
+        yield 'format' => [
+            ['--format='],
+            ['txt', 'json'],
         ];
     }
 }

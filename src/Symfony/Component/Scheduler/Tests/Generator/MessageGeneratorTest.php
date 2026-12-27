@@ -183,7 +183,9 @@ class MessageGeneratorTest extends TestCase
         $this->assertEquals(self::makeDateTime('22:16:00'), $context->nextTriggerAt);
     }
 
-    public function testRunsDueAtTheSameTimeAreLeftToTheWorkerThatTookTheExpiredLock()
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRunsDueAtTheSameTimeAreLeftToTheWorkerThatTookTheExpiredLock(bool $releaseBeforeResuming)
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));
         $first = (object) ['id' => 'first'];
@@ -206,9 +208,13 @@ class MessageGeneratorTest extends TestCase
 
         $this->assertSame([$first, $second], iterator_to_array($generator2->getMessages(), false));
 
+        if ($releaseBeforeResuming) {
+            $generator2 = null;
+        }
         $messages->next();
         $this->assertNull($messages->current());
 
+        $generator1 = null;
         // the second worker restarts before the next run
         $generator2 = null;
         $clock->sleep(30);

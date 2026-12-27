@@ -24,6 +24,32 @@ use Symfony\Component\VarDumper\Tests\Fixtures\VirtualProperty;
  */
 class HtmlDumperTest extends TestCase
 {
+    public function testKeysArePreservedForCopyingPaths()
+    {
+        $dumper = new HtmlDumper();
+        $dumper->setDumpHeader('');
+        $cloner = new VarCloner();
+        $keys = ['simple', 'a.b', 'a"b', "a\nb", "a\0b", '', '日本語', '<script>'];
+        $data = array_fill_keys($keys, null);
+        $data[] = new class {
+            public string $name = 'name';
+            protected string $secret = 'secret';
+            private string $hidden = 'hidden';
+        };
+
+        $html = $dumper->dump($cloner->cloneVar($data), true);
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $xpath = new \DOMXPath($document);
+        $actual = [];
+        foreach ($xpath->query('//span[@class="sf-dump-key" or @class="sf-dump-index" or @class="sf-dump-public" or @class="sf-dump-protected" or @class="sf-dump-private"]') as $node) {
+            $actual[] = $node->hasAttribute('data-key') ? json_decode($node->getAttribute('data-key'), true, 512, \JSON_THROW_ON_ERROR) : $node->textContent;
+        }
+
+        $this->assertSame([...$keys, '0', 'name', 'secret', 'hidden'], $actual);
+        $this->assertSame(3, $xpath->query('//*[@data-key]')->length);
+    }
+
     public function testC1ControlCharsAreEscaped()
     {
         $dumper = new HtmlDumper('php://output');
@@ -84,7 +110,7 @@ class HtmlDumperTest extends TestCase
                     <span class=sf-dump-str title="11 binary or non-UTF-8 characters">&#233;<span class="sf-dump-default">\\x01</span>test<span class="sf-dump-default">\\t</span><span class="sf-dump-default sf-dump-ns">\\n</span></span>
                     <span class=sf-dump-str title="11 binary or non-UTF-8 characters">ing</span>
                     """
-                  "<span class=sf-dump-key>bo<span class=sf-dump-default>\\u{FEFF}</span>m</span>" => "<span class=sf-dump-str title="5 characters">te<span class=sf-dump-default>\\u{FEFF}</span>st</span>"
+                  "<span class=sf-dump-key data-key="&quot;bo\ufeffm&quot;">bo<span class=sf-dump-default>\\u{FEFF}</span>m</span>" => "<span class=sf-dump-str title="5 characters">te<span class=sf-dump-default>\\u{FEFF}</span>st</span>"
                   "<span class=sf-dump-key>[]</span>" => []
                   "<span class=sf-dump-key>res</span>" => <span class=sf-dump-note>stream resource</span> <a class=sf-dump-ref>@{$res}</a><samp data-depth=2 class=sf-dump-compact>
                 %A  <span class=sf-dump-meta>wrapper_type</span>: "<span class=sf-dump-str title="9 characters">plainfile</span>"
@@ -206,7 +232,7 @@ class HtmlDumperTest extends TestCase
         $key = "\0~separator=<img src=x>&ellipsis=1&ellipsis-type=\"><img src=y>\0foo";
 
         $unserializeCallbackHandler = ini_set('unserialize_callback_func', null);
-        $incompleteObject = unserialize(sprintf('O:8:"Foo\Buzz":1:{s:%d:"%s";s:3:"bar";}', \strlen($key), $key));
+        $incompleteObject = unserialize(\sprintf('O:8:"Foo\Buzz":1:{s:%d:"%s";s:3:"bar";}', \strlen($key), $key));
         ini_set('unserialize_callback_func', $unserializeCallbackHandler);
 
         $dumper = new HtmlDumper();
@@ -218,7 +244,7 @@ class HtmlDumperTest extends TestCase
             $out = $dumper->dump($cloner->cloneVar($var), true);
 
             $this->assertStringNotContainsString('<img', $out);
-            $this->assertStringContainsString('<span class=sf-dump-public title="Runtime added dynamic property">', $out);
+            $this->assertStringContainsString('<span class=sf-dump-public title="Runtime added dynamic property" data-key=', $out);
         }
     }
 

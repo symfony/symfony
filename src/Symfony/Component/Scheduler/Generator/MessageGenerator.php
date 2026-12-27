@@ -44,7 +44,9 @@ final class MessageGenerator implements MessageGeneratorInterface
     {
         $checkpoint = $this->checkpoint();
 
+        $previousHeap = null;
         if ($this->schedule?->shouldRestart()) {
+            $previousHeap = $this->triggerHeap ?? null;
             unset($this->triggerHeap);
             $this->waitUntil = new \DateTimeImmutable('@0');
             $this->schedule->setRestart(false);
@@ -61,7 +63,11 @@ final class MessageGenerator implements MessageGeneratorInterface
         // the checkpoint has the timezone of the last run, and triggers without one use the timezone of the date they get
         $lastTime = $checkpoint->time()->setTimezone($now->getTimezone());
         $lastIndex = $checkpoint->index();
-        $heap = $this->heap($lastTime, $startTime, $lastIndex, $now);
+        $heap = $this->heap($lastTime, $startTime, $lastIndex, $now, $previousHeap);
+        if ($previousHeap) {
+            // only pending messages are still due at $lastTime, and removing a message changes the index of the next ones
+            $lastIndex = -1;
+        }
         $lock = $this->getSchedule()->getLock();
 
         while (!$heap->isEmpty() && $heap->top()[0] <= $now) {
@@ -124,7 +130,7 @@ final class MessageGenerator implements MessageGeneratorInterface
         return $this->schedule ??= $this->scheduleProvider->getSchedule();
     }
 
-    private function heap(\DateTimeImmutable $time, \DateTimeImmutable $startTime, int $lastIndex, \DateTimeImmutable $now): TriggerHeap
+    private function heap(\DateTimeImmutable $time, \DateTimeImmutable $startTime, int $lastIndex, \DateTimeImmutable $now, ?TriggerHeap $previousHeap): TriggerHeap
     {
         if (isset($this->triggerHeap) && $this->triggerHeap->time <= $time) {
             return $this->triggerHeap;
@@ -132,14 +138,15 @@ final class MessageGenerator implements MessageGeneratorInterface
 
         $heap = new TriggerHeap($time);
 
-        // On the very first heap build of this instance — a new process picking up a
-        // checkpoint that already yielded part of the messages due at $time (lastIndex
-        // >= 0) — probe one microsecond before $time so triggers, whose getNextRunDate()
-        // is strictly-after, re-emit entries due at exactly $time. The skip logic in
-        // getMessages() then filters out already-yielded indices, letting the
-        // un-processed remainder through. Subsequent rebuilds happen after a normal
-        // yield-then-advance cycle (not after a partial yield), so re-probing $time
-        // would re-emit entries that are already advanced past.
+        $pending = [];
+        while ($previousHeap && !$previousHeap->isEmpty() && $previousHeap->top()[0] == $time) {
+            [, $index, $message] = $previousHeap->extract();
+            if ($index > $lastIndex) {
+                $pending[$message->getId()] = true;
+            }
+        }
+
+        // On startup, probe just before the checkpoint to recover unfinished runs.
         $probeTime = !$this->heapInitialized && $lastIndex >= 0 ? $time->setTimezone(new \DateTimeZone('UTC'))->modify('-1 microsecond')->setTimezone($time->getTimezone()) : $time;
         $rebuilt = $this->heapInitialized;
         $this->heapInitialized = true;
@@ -155,6 +162,11 @@ final class MessageGenerator implements MessageGeneratorInterface
 
             // a message added to a running schedule starts from the time it was added, its earlier runs were never due
             $added = $addedAt[$id] = $rebuilt ? (\array_key_exists($id, $this->addedAt) ? $this->addedAt[$id] : $now) : null;
+
+            if (isset($pending[$id])) {
+                $heap->insert([$time, $index, $recurringMessage]);
+                continue;
+            }
 
             if (!$nextTime = $trigger->getNextRunDate($added && $added > $probeTime ? $added : $probeTime)) {
                 continue;

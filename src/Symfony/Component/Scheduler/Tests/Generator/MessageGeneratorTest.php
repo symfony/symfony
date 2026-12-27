@@ -364,6 +364,44 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([], $getRunTimes($createGenerator()));
     }
 
+    public function testScheduleChangeKeepsPendingMessagesAtTheSameTime()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $schedule = (new Schedule())->add(RecurringMessage::every(30, $first = (object) ['id' => 1]), RecurringMessage::every(30, $second = (object) ['id' => 2]));
+        $generator = new MessageGenerator($schedule, 'test', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(30);
+        foreach ($generator->getMessages() as $message) {
+            $this->assertSame($first, $message);
+            break;
+        }
+
+        $schedule->add(RecurringMessage::every(30, (object) ['id' => 3]));
+        $this->assertSame([$second], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testRemovingAMessageKeepsPendingMessagesAtTheSameTime()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $schedule = (new Schedule())->add(
+            $recurringMessage = RecurringMessage::every(30, $first = (object) ['id' => 1]),
+            RecurringMessage::every(30, $second = (object) ['id' => 2]),
+            RecurringMessage::every(30, $third = (object) ['id' => 3]),
+        );
+        $generator = new MessageGenerator($schedule, 'test', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(30);
+        foreach ($generator->getMessages() as $message) {
+            $this->assertSame($first, $message);
+            break;
+        }
+
+        $schedule->remove($recurringMessage);
+        $this->assertSame([$second, $third], iterator_to_array($generator->getMessages(), false));
+    }
+
     public function testCheckpointWithMultipleRecurringMessagesAtSameTriggerTime()
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));

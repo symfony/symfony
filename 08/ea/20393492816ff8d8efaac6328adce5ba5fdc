@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:40Z
+
+Storing the lookup in the context breaks custom normalizers. Take a class that extends `AbstractObjectNormalizer` and adds an ignored attribute before it calls `parent::isAllowedAttribute()`. The lookup from the context wins, so this attribute isn't ignored anymore.
+
+I moved the lookup to private properties of `ObjectNormalizer` and `GetSetMethodNormalizer`. They build it again only when the list changes. It's also faster when there are no ignored attributes, and when normalizing.

@@ -42,6 +42,22 @@ class FilesystemAdapterTest extends AdapterTestCase
         $this->assertFalse($cache->hasItem('products'));
     }
 
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testFailedWriteRemovesPartialFile()
+    {
+        $pool = new FilesystemAdapter('failed-write');
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->assertFalse($pool->save($pool->getItem('report')->set(str_repeat('x', 131072))));
+        $this->assertSame([], array_filter(glob(sys_get_temp_dir().'/symfony-cache/failed-write/*'), 'is_file'));
+    }
+
     public function testFailedRemovalOfExpiredItemFailsCommit()
     {
         $pool = new class extends FilesystemAdapter {

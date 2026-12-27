@@ -54,6 +54,21 @@ class SmtpTransportTest extends TestCase
         (new SmtpTransport($stream))->executeCommand(".\r\n", [250]);
     }
 
+    public function testReplyWithoutText()
+    {
+        $stream = new class extends DummyStream {
+            private array $lines = ["250\r\n", "354 Reply to the next command\r\n"];
+
+            public function readLine(): string
+            {
+                return array_shift($this->lines);
+            }
+        };
+        $stream->initialize();
+
+        $this->assertSame("250\r\n", (new SmtpTransport($stream))->executeCommand("RSET\r\n", [250]));
+    }
+
     public function testToString()
     {
         $t = new SmtpTransport();

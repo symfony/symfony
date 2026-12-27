@@ -372,7 +372,7 @@ class SmtpTransport extends AbstractTransport
                 throw new TransportException('Incomplete multiline SMTP response.');
             }
             $response .= $line;
-        } while ($line && isset($line[3]) && ' ' !== $line[3]);
+        } while ($line && isset($line[3]) && '' !== trim($line[3]));
 
         return $response;
     }

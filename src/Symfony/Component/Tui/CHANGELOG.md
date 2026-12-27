@@ -9,6 +9,7 @@ CHANGELOG
  * Add `TextWidget::setTruncate()` to truncate or wrap the text after construction, and `TextWidget::setEllipsis()` to choose the ellipsis
  * Add a `group` key to the items of `SelectListWidget`, drawn as headings
  * Add `SelectListWidget::getItems()` and `SelectListWidget::getSelectedIndex()`
+ * Add the `SteadyBlock`, `SteadyUnderline` and `SteadyBar` cases to `CursorShape` for a cursor that does not blink
 
 8.2
 ---

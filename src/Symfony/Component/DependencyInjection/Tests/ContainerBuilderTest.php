@@ -1898,6 +1898,9 @@ class ContainerBuilderTest extends TestCase
         $this->assertInstanceOf(EnvClosure::class, $consumer->getMissingWithDefault);
         $this->assertSame('fallback', (string) $consumer->getMissingWithDefault);
 
+        $this->assertInstanceOf(EnvClosure::class, $consumer->getMissingWithNullDefault);
+        $this->assertSame('', (string) $consumer->getMissingWithNullDefault);
+
         $this->assertInstanceOf(EnvClosure::class, $consumer->getDsn);
         $this->assertSame('redis://example.com:6379', (string) $consumer->getDsn);
 
@@ -2498,6 +2501,8 @@ class EnvClosureAutowireConsumer
         public \Stringable $getFooStringable,
         #[Autowire(env: 'MISSING')]
         public string|\Stringable $getMissingWithDefault = 'fallback',
+        #[Autowire(env: 'MISSING')]
+        public ?\Stringable $getMissingWithNullDefault = null,
         #[Autowire('redis://%env(HOST)%:%env(PORT)%')]
         public ?\Stringable $getDsn = null,
         #[Autowire('%dsn_template%')]

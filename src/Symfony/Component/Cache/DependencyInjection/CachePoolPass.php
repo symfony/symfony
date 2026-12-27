@@ -43,11 +43,16 @@ class CachePoolPass implements CompilerPassInterface
     public function process(ContainerBuilder $container): void
     {
         if ($container->hasDefinition('.cache.configured_pools')) {
+            $appServices = $container->hasDefinition('.cache.app_services') ? $container->getDefinition('.cache.app_services')->getArgument(0) : [];
+
             foreach ($container->getDefinition('.cache.configured_pools')->getArgument(0) as $id => $definition) {
-                $container->setDefinition($id, $definition);
+                if (!\in_array($id, $appServices, true)) {
+                    $container->setDefinition($id, $definition);
+                }
             }
             $container->removeDefinition('.cache.configured_pools');
         }
+        $container->removeDefinition('.cache.app_services');
 
         if ($container->hasParameter('cache.prefix.seed')) {
             $seed = $container->getParameterBag()->resolveValue($container->getParameter('cache.prefix.seed'));

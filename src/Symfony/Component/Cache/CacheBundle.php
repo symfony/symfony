@@ -184,6 +184,14 @@ class CacheBundle extends AbstractBundle
         ;
     }
 
+    public function prependExtension(ContainerConfigurator $configurator, ContainerBuilder $container): void
+    {
+        // no extension is loaded yet, so these are the services of the app: CachePoolPass keeps the ones that replace a configured pool
+        $container->register('.cache.app_services')
+            ->setAbstract(true)
+            ->addArgument($container->getServiceIds());
+    }
+
     public function loadExtension(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
     {
         $configurator->import('Resources/config/cache.php');

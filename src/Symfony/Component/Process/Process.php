@@ -564,7 +564,7 @@ class Process implements \IteratorAggregate
 
             while (true) {
                 $this->checkTimeout();
-                $running = '\\' === \DIRECTORY_SEPARATOR ? $this->isRunning() : $this->processPipes->areOpen();
+                $running = $this->isRunning() && ('\\' === \DIRECTORY_SEPARATOR || $this->processPipes->areOpen());
                 $output = $this->processPipes->readAndWrite($running && !$ready, '\\' !== \DIRECTORY_SEPARATOR || !$running);
 
                 foreach ($output as $type => $data) {

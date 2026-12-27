@@ -188,6 +188,22 @@ class ProcessTest extends TestCase
         $p->stop();
     }
 
+    #[RequiresPhpExtension('pcntl')]
+    public function testWaitUntilStopsWhenADescendantKeepsThePipesOpen()
+    {
+        $p = $this->getProcessForCode(<<<'PHP'
+            echo 'started';
+            usleep(200000);
+            if (0 === pcntl_fork()) {
+                sleep(4);
+            }
+            PHP, timeout: 2);
+        $p->start();
+
+        $this->assertFalse($p->waitUntil(static fn () => false));
+        $this->assertSame(0, $p->getExitCode());
+    }
+
     public function testWaitUntilCanReturnFalse()
     {
         $p = $this->getProcess('echo foo');

@@ -86,6 +86,29 @@ class SendmailTransportTest extends TestCase
         $this->assertStringEqualsFile($this->argsPath, __DIR__.'/Fixtures/fake-sendmail.php -ffrom@mail.com -- recipient@mail.com');
     }
 
+    public function testNonInteractiveProcessCanWriteOutputBeforeReadingTheMessage()
+    {
+        $this->skipOnWindows();
+
+        $code = <<<'PHP'
+            stream_set_blocking(STDOUT, false);
+            $written = fwrite(STDOUT, str_repeat('x', 2097152));
+            stream_get_contents(STDIN);
+            if (2097152 !== $written) {
+                exit(1);
+            }
+            fwrite(STDOUT, 'end of diagnostics');
+            exit(42);
+            PHP;
+        $stream = new ProcessStream();
+        $stream->setCommand(escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code));
+        $stream->initialize();
+        $stream->write(str_repeat('a', 2097152));
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('end of diagnostics');
+        $stream->terminate();
+    }
+
     public function testLargeStandardErrorIsFullyCaptured()
     {
         $this->skipOnWindows();

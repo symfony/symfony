@@ -125,6 +125,21 @@ class HttplugClientTest extends TestCase
         $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $body);
     }
 
+    public function testBufferedUploadRejectsTruncation()
+    {
+        $factory = new Psr17Factory();
+        $client = new HttplugClient(new MockHttpClient(), $factory, $factory);
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, 'payload');
+        $body = $factory->createStreamFromResource($file);
+        $this->assertSame(7, $body->getSize());
+        ftruncate($file, 3);
+
+        $this->expectException(NetworkException::class);
+        $this->expectExceptionMessage('Uploaded stream is shorter than expected.');
+        $client->sendRequest($factory->createRequest('POST', 'https://example.com')->withBody($body));
+    }
+
     public function testRequestWithEmptyUnknownSizeBodyDoesNotPassAStreamingBody()
     {
         $client = new HttplugClient(new MockHttpClient(function (string $method, string $url, array $options): MockResponse {

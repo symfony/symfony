@@ -82,6 +82,21 @@ class Psr18ClientTest extends TestCase
         $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $body);
     }
 
+    public function testBufferedUploadRejectsTruncation()
+    {
+        $factory = new Psr17Factory();
+        $client = new Psr18Client(new MockHttpClient(), $factory, $factory);
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, 'payload');
+        $body = $factory->createStreamFromResource($file);
+        $this->assertSame(7, $body->getSize());
+        ftruncate($file, 3);
+
+        $this->expectException(Psr18NetworkException::class);
+        $this->expectExceptionMessage('Uploaded stream is shorter than expected.');
+        $client->sendRequest($factory->createRequest('POST', 'https://example.com')->withBody($body));
+    }
+
     public function testRequestWithEmptyUnknownSizeBodyDoesNotPassAStreamingBody()
     {
         $factory = new Psr17Factory();

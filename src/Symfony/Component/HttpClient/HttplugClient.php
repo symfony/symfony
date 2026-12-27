@@ -249,6 +249,9 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
                 }
 
                 $body = $body->getContents();
+                if ((int) $size !== $length = \strlen($body)) {
+                    throw new TransportException($length < $size ? 'Uploaded stream is shorter than expected.' : 'Uploaded stream is longer than expected.');
+                }
             } else {
                 $length = 0 < $size ? (int) $size : null;
                 $body = static function (int $size) use ($body, $length) {

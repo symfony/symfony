@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:39Z
+
+I moved the check to a Mime constraint, like the other email assertions. A failure now lists the attachments found.
+
+Embedded files count too now, as with `assertEmailAttachmentCount()`. Otherwise `assertEmailNotHasAttachment()` passes when the file is embedded in the email.

@@ -192,6 +192,7 @@ class EmojiTransliteratorTest extends TestCase
         $tr = EmojiTransliterator::create('emoji-gitlab', EmojiTransliterator::REVERSE);
         $this->assertSame('gitlab-emoji', $tr->id);
         $this->assertSame('🎉', $tr->transliterate(':tada:'));
+        $this->assertSame('👍 👍 😆 😆', $tr->transliterate(':+1: :thumbsup: :satisfied: :laughing:'));
 
         $tr = EmojiTransliterator::create('emoji-slack');
         $this->assertSame('emoji-slack', $tr->id);

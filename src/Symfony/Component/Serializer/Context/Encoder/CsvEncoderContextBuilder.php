@@ -101,6 +101,14 @@ final class CsvEncoderContextBuilder implements ContextBuilderInterface
     }
 
     /**
+     * Configures whether to reject duplicate headers when decoding CSV.
+     */
+    public function withRejectDuplicateHeaders(?bool $rejectDuplicateHeaders): static
+    {
+        return $this->with(CsvEncoder::REJECT_DUPLICATE_HEADERS, $rejectDuplicateHeaders);
+    }
+
+    /**
      * Configures the end of line characters.
      */
     public function withEndOfLine(?string $endOfLine): static

@@ -70,7 +70,7 @@ final class TermiiTransport extends AbstractTransport
 
         $endpoint = \sprintf('https://%s/api/sms/send', $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

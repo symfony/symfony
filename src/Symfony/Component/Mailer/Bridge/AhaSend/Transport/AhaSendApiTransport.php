@@ -103,11 +103,11 @@ final class AhaSendApiTransport extends AbstractApiTransport
         ];
 
         $text = $email->getTextBody();
-        if (!empty($text)) {
+        if ('' !== ($text ?? '')) {
             $payload['content']['text_body'] = $text;
         }
         $html = $email->getHtmlBody();
-        if (!empty($html)) {
+        if ('' !== ($html ?? '')) {
             $payload['content']['html_body'] = $html;
         }
 

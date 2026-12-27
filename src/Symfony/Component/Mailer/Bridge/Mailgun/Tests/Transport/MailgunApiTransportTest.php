@@ -423,4 +423,16 @@ class MailgunApiTransportTest extends TestCase
         $this->assertArrayHasKey('h:Sender', $payload);
         $this->assertSame('=?utf-8?Q?=C5=BDlu=C5=A5ou=C4=8Dk=C3=BD_K=C5=AF=C5=88?= <alice@system.com>', $payload['h:Sender']);
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('0')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(MailgunApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailgunApiTransport('ACCESS_KEY', 'DOMAIN'), $email, $envelope);
+
+        $this->assertSame('0', $payload['text'] ?? null);
+        $this->assertSame('0', $payload['html'] ?? null);
+    }
 }

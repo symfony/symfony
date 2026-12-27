@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Clickatell\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Clickatell\ClickatellTransport;
 use Symfony\Component\Notifier\Exception\LogicException;
@@ -72,5 +73,19 @@ final class ClickatellTransportTest extends TransportTestCase
         $this->expectExceptionMessage('Unable to send SMS with Clickatell: Error code 105 with message "Invalid Account Reference EX0000000" (https://documentation-page).');
 
         $transport->send(new SmsMessage('+33612345678', 'Hello!'));
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['data' => ['message' => [['apiMessageId' => '1']]]], ['http_code' => 202]);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $body['text'] ?? null);
     }
 }

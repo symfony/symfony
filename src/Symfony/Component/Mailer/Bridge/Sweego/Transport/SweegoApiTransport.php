@@ -98,11 +98,11 @@ final class SweegoApiTransport extends AbstractApiTransport
             $payload['reply-to'] = $this->formatAddress($replyTo[0]);
         }
 
-        if ($email->getTextBody()) {
+        if ('' !== ($email->getTextBody() ?? '')) {
             $payload['message-txt'] = $email->getTextBody();
         }
 
-        if ($email->getHtmlBody()) {
+        if ('' !== ($email->getHtmlBody() ?? '')) {
             $payload['message-html'] = $email->getHtmlBody();
         }
 

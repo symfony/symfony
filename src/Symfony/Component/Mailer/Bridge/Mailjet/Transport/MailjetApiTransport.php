@@ -132,10 +132,10 @@ class MailjetApiTransport extends AbstractApiTransport
             }
             $message['ReplyTo'] = $this->formatAddress($emails[0]);
         }
-        if ($email->getTextBody()) {
+        if ('' !== ($email->getTextBody() ?? '')) {
             $message['TextPart'] = $email->getTextBody();
         }
-        if ($html) {
+        if ('' !== ($html ?? '')) {
             $message['HTMLPart'] = $html;
         }
 

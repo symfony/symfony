@@ -24,6 +24,41 @@ use Symfony\Component\Dotenv\Dotenv;
 class DebugCommandTest extends TestCase
 {
     #[RunInSeparateProcess]
+    public function testSourcesOptionShowsWhichFilesDefineTheVariable()
+    {
+        $_SERVER['SYMFONY_DOTENV_VARS'] = 'FOO';
+        $_SERVER['FOO'] = 'baz';
+        $_SERVER['TEST123'] = 'runtime-secret';
+
+        $tester = new CommandTester(new DebugCommand('dev', __DIR__.'/Fixtures/Scenario1'));
+        $tester->execute(['--sources' => true]);
+        $output = $tester->getDisplay();
+
+        $this->assertMatchesRegularExpression('/FOO\s+Active\s+Defined/', $output);
+        $this->assertMatchesRegularExpression('/TEST123 \(External\)\s+n\/a\s+Defined/', $output);
+        $this->assertStringNotContainsString('baz', $output);
+        $this->assertStringNotContainsString('bar', $output);
+        $this->assertStringNotContainsString('true', $output);
+        $this->assertStringNotContainsString('runtime-secret', $output);
+    }
+
+    #[RunInSeparateProcess]
+    public function testSourcesOptionDistinguishesExternalAndUnsetVariables()
+    {
+        $_SERVER['SYMFONY_DOTENV_VARS'] = '';
+        $_ENV['FOO'] = 'baz';
+        unset($_SERVER['FOO'], $_SERVER['TEST123'], $_ENV['TEST123']);
+
+        $tester = new CommandTester(new DebugCommand('dev', __DIR__.'/Fixtures/Scenario1'));
+        $tester->execute(['--sources' => true]);
+        $output = $tester->getDisplay();
+
+        $this->assertMatchesRegularExpression('/FOO \(External\)\s+Defined\s+Defined/', $output);
+        $this->assertMatchesRegularExpression('/TEST123\s+n\/a\s+Defined/', $output);
+        $this->assertStringNotContainsString('baz', $output);
+    }
+
+    #[RunInSeparateProcess]
     public function testErrorOnUninitializedDotenv()
     {
         unset($_SERVER['SYMFONY_DOTENV_VARS']);

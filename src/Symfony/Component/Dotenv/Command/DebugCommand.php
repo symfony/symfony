@@ -18,6 +18,7 @@ use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Dotenv\Dotenv;
@@ -41,6 +42,7 @@ final class DebugCommand extends Command
     {
         $this
             ->setDefinition([
+                new InputOption('sources', null, InputOption::VALUE_NONE, 'Show where variables are defined without displaying their values'),
                 new InputArgument('filter', InputArgument::OPTIONAL, 'The name of an environment variable or a filter.', null, $this->getAvailableVars(...)),
             ])
             ->setHelp(<<<'EOT'
@@ -51,6 +53,14 @@ final class DebugCommand extends Command
                 To get specific variables, specify its full or partial name:
 
                     <info>%command.invocation% FOO_BAR</info>
+
+                Use <info>--sources</info> to see where variables come from without displaying their values:
+
+                  <info>%command.invocation% --sources</info>
+
+                <info>Active</info> marks the file that supplied the current value.
+                <info>Defined</info> marks other files that define the variable.
+                <info>(External)</info> next to a variable name means its value was set outside the dotenv files.
 
                 EOT
             );
@@ -86,13 +96,14 @@ final class DebugCommand extends Command
             : \sprintf('<fg=red>⨯</> %s', $this->getRelativeName($envFile)), $envFiles));
 
         $nameFilter = $input->getArgument('filter');
-        $variables = $this->getVariables($availableFiles, $nameFilter);
+        $showSources = $input->getOption('sources');
+        $variables = $this->getVariables($availableFiles, $nameFilter, $showSources);
 
         $io->section('Variables');
 
         if ($variables || null === $nameFilter) {
             $io->table(
-                array_merge(['Variable', 'Value'], \array_map($this->getRelativeName(...), $availableFiles)),
+                array_merge($showSources ? ['Variable'] : ['Variable', 'Value'], \array_map($this->getRelativeName(...), $availableFiles)),
                 $variables
             );
 
@@ -111,7 +122,7 @@ final class DebugCommand extends Command
         }
     }
 
-    private function getVariables(array $envFiles, ?string $nameFilter): array
+    private function getVariables(array $envFiles, ?string $nameFilter, bool $showSources = false): array
     {
         $variables = [];
         $fileValues = [];
@@ -129,8 +140,13 @@ final class DebugCommand extends Command
             }
 
             $realValue = $_SERVER[$var] ?? '';
-            $varDetails = [$var, '<fg=green>'.OutputFormatter::escape($realValue).'</>'];
             $varSeen = !isset($dotenvVars[$var]);
+            if ($showSources) {
+                $external = $varSeen && (isset($_SERVER[$var]) || isset($_ENV[$var]));
+                $varDetails = [$external ? $var.' <fg=green>(External)</>' : $var];
+            } else {
+                $varDetails = [$var, '<fg=green>'.OutputFormatter::escape($realValue).'</>'];
+            }
 
             foreach ($envFiles as $envFile) {
                 if (null === $value = $fileValues[$envFile][$var] ?? null) {
@@ -138,8 +154,13 @@ final class DebugCommand extends Command
                     continue;
                 }
 
-                $shortenedValue = OutputFormatter::escape($this->getHelper('formatter')->truncate($value, 30));
-                $varDetails[] = $value === $realValue && !$varSeen ? '<fg=green>'.$shortenedValue.'</>' : $shortenedValue;
+                $active = !$varSeen && $value === $realValue;
+                if ($showSources) {
+                    $varDetails[] = $active ? '<fg=green>Active</>' : 'Defined';
+                } else {
+                    $shortenedValue = OutputFormatter::escape($this->getHelper('formatter')->truncate($value, 30));
+                    $varDetails[] = $active ? '<fg=green>'.$shortenedValue.'</>' : $shortenedValue;
+                }
                 $varSeen = $varSeen || $value === $realValue;
             }
 

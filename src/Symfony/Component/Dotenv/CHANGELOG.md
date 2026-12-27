@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `--sources` to `debug:dotenv` to show where variables come from without displaying their values
+
 8.0
 ---
 

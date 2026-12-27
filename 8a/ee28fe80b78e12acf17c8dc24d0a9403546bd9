@@ -1,0 +1,41 @@
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-09T08:20:40Z
+
+Hello @nicolas-grekas. Thank you for fixing my mistakes again. I should have not rushed this feature, I will be more thorough next time.
+
+Here are some feedback about the `README.md` changes:
+- Scope should stay `write:board:trello` to ensure least privilege principle as it is [the one required](https://developer.atlassian.com/cloud/trello/rest/api-group-cards/#api-group-cards) to create a card on a board. Using the term `write` could imply to grant more rights than required,
+- Unless I'm wrong, the term "scope" should not be used for the `TOKEN`. Indeed, Trello REST API tokens don't have scopes. Trello Power-Up does. Since one `API_KEY` is tied to a Trello Power-Up, then the term "scope" should be used alongside. There is scoped API tokens, but for others Atlassian products.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-09T08:34:16Z
+
+> A custom host is accepted like in the other bridges, and `pos()` accepts a float, as Trello documents.
+
+- Is the custom host is needed in the case of a proxy existing between a client and the Trello REST API?
+Because, as far as I know, Trello cannot be self-hosted.
+
+> (the config example in the description should read `notifier: chatter_transports: trello: ...` on 8.3, and the DSN is now `trello://API_KEY:TOKEN@default`)
+
+- Is the `framework` key is not needed anymore for configuring the `Notifier` component in the 8.3 version?
+- Is this related to the latest changes made to move out each component configuration from the global one?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T08:46:20Z
+
+No worries, thanks for the bridge!
+
+A token generated for an API key does have scopes. The `/1/authorize` route takes `scope=read,write,account` ([docs](https://developer.atlassian.com/cloud/trello/guides/rest-api/authorization/)). The `write:board:trello` scope on the cards page is for OAuth 2.0 and Forge apps. This bridge sends an API key and a token, so I'd keep `write` in the README.
+
+The custom host works like in every other bridge. It's useful with a proxy, or with a mock server in tests.
+
+And yes, since 8.2 each component has its own bundle and root key, so `notifier:` is enough. `framework.notifier` still works as an alias.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-18T08:29:59Z
+
+Rebased with 8.3 changes.

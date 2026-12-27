@@ -1603,6 +1603,34 @@ class ProcessTest extends TestCase
         $this->assertSame('pingpong', $process->getOutput());
     }
 
+    public function testInputStreamClosedBeforeTheProcessStarts()
+    {
+        $input = new InputStream();
+        $input->write('ping');
+        $input->write('pong');
+        $input->close();
+
+        $process = $this->getProcessForCode('stream_copy_to_stream(STDIN, STDOUT);', null, null, $input, 10);
+        $process->run();
+
+        $this->assertSame('pingpong', $process->getOutput());
+    }
+
+    public function testInputStreamCanFeedAnotherProcess()
+    {
+        $input = new InputStream();
+
+        foreach (['ping', 'pong'] as $data) {
+            $process = $this->getProcessForCode('stream_copy_to_stream(STDIN, STDOUT);', null, null, $input, 10);
+            $process->start();
+            $input->write($data);
+            $input->close();
+            $process->wait();
+
+            $this->assertSame($data, $process->getOutput());
+        }
+    }
+
     public function testProcessExitsDuringInputCallback()
     {
         $input = new InputStream();

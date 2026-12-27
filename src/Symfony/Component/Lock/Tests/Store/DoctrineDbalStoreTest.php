@@ -632,6 +632,61 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         return $conn;
     }
 
+    #[DataProvider('provideStatementsOnALostConnection')]
+    public function testStatementRunsAgainWhenTheConnectionIsLost(string $platform, \Closure $operation)
+    {
+        $store = new DoctrineDbalStore($this->createConnectionLosingTheFirstStatement($platform, false), [], 0.0);
+
+        $this->assertNotFalse($operation($store, new Key(__METHOD__)));
+    }
+
+    public static function provideStatementsOnALostConnection(): iterable
+    {
+        yield 'save' => [AbstractMySQLPlatform::class, static fn (DoctrineDbalStore $store, Key $key) => $store->save($key)];
+        yield 'save on PostgreSQL' => [PostgreSQLPlatform::class, static fn (DoctrineDbalStore $store, Key $key) => $store->save($key)];
+        yield 'putOffExpiration' => [AbstractMySQLPlatform::class, static fn (DoctrineDbalStore $store, Key $key) => $store->putOffExpiration($key, 300)];
+        yield 'delete' => [AbstractMySQLPlatform::class, static fn (DoctrineDbalStore $store, Key $key) => $store->delete($key)];
+        yield 'exists' => [AbstractMySQLPlatform::class, static fn (DoctrineDbalStore $store, Key $key) => $store->exists($key)];
+    }
+
+    #[DataProvider('provideStatementsOnALostConnection')]
+    public function testLosingTheConnectionInsideATransactionIsReported(string $platform, \Closure $operation)
+    {
+        $store = new DoctrineDbalStore($this->createConnectionLosingTheFirstStatement($platform, true), [], 0.0);
+
+        $this->expectException(ConnectionLost::class);
+
+        $operation($store, new Key(__METHOD__));
+    }
+
+    #[RequiresPhpExtension('pdo_mysql')]
+    #[Group('integration')]
+    public function testSaveAfterMysqlEndedTheConnection()
+    {
+        if (!$host = getenv('MYSQL_HOST')) {
+            $this->markTestSkipped('Missing MYSQL_HOST env variable');
+        }
+
+        $params = ['driver' => 'pdo_mysql', 'host' => $host, 'user' => getenv('MYSQL_USERNAME') ?: 'root', 'password' => getenv('MYSQL_PASSWORD') ?: ''];
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $admin = DriverManager::getConnection($params, $config);
+        $admin->executeStatement('CREATE DATABASE IF NOT EXISTS symfony_lock_test');
+
+        try {
+            $conn = DriverManager::getConnection($params + ['dbname' => 'symfony_lock_test'], $config);
+            $store = new DoctrineDbalStore($conn, [], 0.0);
+            $store->createTable();
+            $admin->executeStatement('KILL '.$conn->fetchOne('SELECT CONNECTION_ID()'));
+
+            $store->save($key = new Key(__METHOD__));
+
+            $this->assertTrue($store->exists($key));
+        } finally {
+            $admin->executeStatement('DROP DATABASE IF EXISTS symfony_lock_test');
+        }
+    }
+
     public function testPostgreSqlClockIsTheTimeOfTheStatement()
     {
         $result = $this->createStub(Result::class);
@@ -699,6 +754,39 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $expiration = $conn->fetchOne('SELECT key_expiration FROM lock_keys WHERE key_token = ?', [$key->getState(DoctrineDbalStore::class)]);
 
         $this->assertGreaterThan($now + 1.5, $expiration);
+    }
+
+    private function createConnectionLosingTheFirstStatement(string $platform, bool $inTransaction): Connection
+    {
+        $lost = $insertLost = false;
+        $run = function (mixed $result) use (&$lost) {
+            if (!$lost) {
+                $lost = true;
+
+                throw new ConnectionLost($this->createStub(Driver\Exception::class), null);
+            }
+
+            return $result;
+        };
+
+        $result = $this->createStub(Result::class);
+        $result->method('rowCount')->willReturnCallback(static function () use (&$insertLost) { return $insertLost ? 0 : 1; });
+
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn($this->createStub($platform));
+        $conn->method('isTransactionActive')->willReturn($inTransaction);
+        $conn->method('executeStatement')->willReturnCallback(static function () use ($run, &$insertLost) {
+            $insertLost = true;
+            $run(1);
+            $insertLost = false;
+
+            return 1;
+        });
+        $conn->method('executeQuery')->willReturnCallback(static fn () => $run($result));
+        $conn->method('delete')->willReturnCallback(static fn () => $run(1));
+        $conn->method('fetchOne')->willReturnCallback(static function () use ($run, &$insertLost) { return $run(!$insertLost); });
+
+        return $conn;
     }
 }
 

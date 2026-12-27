@@ -636,15 +636,15 @@ class Connection
 
     public function ack(string $id): void
     {
-        $this->acknowledge($id, $this->deleteAfterAck, 'acknowledge');
+        $this->acknowledge($id, $this->deleteAfterAck, 'Could not acknowledge redis message "%s".');
     }
 
     public function reject(string $id): void
     {
-        $this->acknowledge($id, $this->deleteAfterReject, 'reject');
+        $this->acknowledge($id, $this->deleteAfterReject, 'Could not reject redis message "%s".');
     }
 
-    private function acknowledge(string $id, bool $delete, string $operation): void
+    private function acknowledge(string $id, bool $delete, string $errorMessage): void
     {
         $redis = $this->getRedis();
 
@@ -667,7 +667,7 @@ class Connection
             if ($error = $redis->getLastError() ?: null) {
                 $redis->clearLastError();
             }
-            throw new TransportException($error ?? \sprintf('Could not %s redis message "%s".', $operation, $id));
+            throw new TransportException($error ?? \sprintf($errorMessage, $id));
         }
 
         unset($this->inflightIds[$id]);

@@ -121,6 +121,54 @@ class TextPartTest extends TestCase
         fclose($f);
     }
 
+    public function testBodyReadFailsWhenRewindFails()
+    {
+        $wrapper = new class {
+            public $context;
+            private bool $seekable = true;
+
+            public function stream_open($path, $mode, $options, &$openedPath): bool
+            {
+                return true;
+            }
+
+            public function stream_seek($offset, $whence): bool
+            {
+                if (!$this->seekable) {
+                    return false;
+                }
+                $this->seekable = false;
+
+                return true;
+            }
+
+            public function stream_tell(): int
+            {
+                return 7;
+            }
+
+            public function stream_read($length): string
+            {
+                return '';
+            }
+
+            public function stream_eof(): bool
+            {
+                return true;
+            }
+        };
+        stream_wrapper_register('failedrewind', $wrapper::class);
+        try {
+            $part = new TextPart(fopen('failedrewind://body', 'r'));
+
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('Unable to rewind the content stream.');
+            $part->getBody();
+        } finally {
+            stream_wrapper_unregister('failedrewind');
+        }
+    }
+
     public function testNonSeekableResourceCanBeReadSeveralTimes()
     {
         $open = static fn () => popen(escapeshellarg(\PHP_BINARY).' -r "echo str_repeat(chr(97), 20000);"', 'r');

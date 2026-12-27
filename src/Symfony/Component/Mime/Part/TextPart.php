@@ -254,8 +254,8 @@ class TextPart extends AbstractPart
             $this->seekable = true;
         }
 
-        if ($this->seekable) {
-            rewind($this->body);
+        if ($this->seekable && !rewind($this->body)) {
+            throw new RuntimeException('Unable to rewind the content stream.');
         }
     }
 

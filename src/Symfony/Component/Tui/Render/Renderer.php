@@ -233,79 +233,6 @@ final class Renderer implements WidgetRendererInterface
         return $lines;
     }
 
-    private function cacheRegions(AbstractWidget $widget, LineBufferInterface $lines): void
-    {
-        $height = \count($lines);
-        $committed = 0;
-        $transient = [];
-        // Only container layout supplies placement. Composites and postRender()
-        // can move or clip descendants without updating their rectangles.
-        if ($widget instanceof ContainerWidget && !$this->postRenderOverridden[$widget::class] && $this->positionTracker->isActive()) {
-            [$origin] = $this->positionTracker->currentOffset();
-            $style = $this->resolveStyle($widget);
-            $vertical = Direction::Vertical === ($style->getDirection() ?? Direction::Vertical);
-            $gap = $style->getGap() ?? 0;
-            $previousPlaced = false;
-            $lastingSeen = false;
-            foreach ($widget->all() as $child) {
-                if (!$this->positionTracker->wasPlaced($child) || null === $rect = $this->positionTracker->getWidgetRect($child)) {
-                    continue;
-                }
-                [, $childCommitted, $childTransient] = $this->regionCache[$child] ?? [null, 0, []];
-                $offset = $rect->row - $origin;
-                if ($child->isFinal() && $rect->rows > 0) {
-                    $childCommitted = $rect->rows;
-                }
-                if ($childCommitted > 0) {
-                    $committed = max($committed, min($height, $offset + $childCommitted));
-                }
-                // Horizontal siblings can retain the same rows: conservatively
-                // keep them lasting unless the container itself is transient.
-                if (!$vertical) {
-                    continue;
-                }
-                if ($child->isTransient()) {
-                    $childTransient = [[0, $rect->rows]];
-                } elseif ($child instanceof VerticallyExpandableInterface && $child->isVerticallyExpanded()) {
-                    $childTransient = [];
-                }
-                $transientChild = 0 === $childCommitted && $rect->rows > 0 && $this->countTransientRows($childTransient) === $rect->rows;
-                // Removing a transient child also removes one vertical gap.
-                // Before the first lasting child, that is the following gap;
-                // afterwards it is the gap immediately preceding the child.
-                if ($gap > 0 && $previousPlaced && ($transientChild || !$lastingSeen)) {
-                    $transient[] = [max(0, $offset - $gap), min($height, $offset)];
-                }
-                $previousPlaced = true;
-                $lastingSeen = $lastingSeen || !$transientChild;
-                foreach ($childTransient as [$first, $last]) {
-                    $first = max(0, $offset + $first);
-                    $last = min($height, $offset + $last);
-                    if ($last > $first) {
-                        $transient[] = [$first, $last];
-                    }
-                }
-            }
-        }
-        $this->regionCache[$widget] = [\WeakReference::create($lines), $widget->isFinal() ? $height : $committed, $widget->isTransient() ? [[0, $height]] : $transient];
-    }
-
-    /**
-     * @param list<array{int, int}> $regions
-     */
-    private function countTransientRows(array $regions, int $committed = 0): int
-    {
-        usort($regions, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
-        $count = 0;
-        $end = $committed;
-        foreach ($regions as [$first, $last]) {
-            $count += max(0, $last - max($first, $end));
-            $end = max($end, $last);
-        }
-
-        return $count;
-    }
-
     public function resolveStyle(AbstractWidget $widget): Style
     {
         $revision = $widget->getRenderRevision();
@@ -501,5 +428,78 @@ final class Renderer implements WidgetRendererInterface
                 throw new RenderException(\sprintf("Widget \"%s\" rendered line %d with width %d, exceeding the available %d columns.\nLine preview: \"%s\".", $widget::class, $i, $lineWidth, $availableColumns, mb_substr(AnsiUtils::stripAnsiCodes($line), 0, 100)), $i, $lineWidth, $availableColumns);
             }
         }
+    }
+
+    private function cacheRegions(AbstractWidget $widget, LineBufferInterface $lines): void
+    {
+        $height = \count($lines);
+        $committed = 0;
+        $transient = [];
+        // Only container layout supplies placement. Composites and postRender()
+        // can move or clip descendants without updating their rectangles.
+        if ($widget instanceof ContainerWidget && !$this->postRenderOverridden[$widget::class] && $this->positionTracker->isActive()) {
+            [$origin] = $this->positionTracker->currentOffset();
+            $style = $this->resolveStyle($widget);
+            $vertical = Direction::Vertical === ($style->getDirection() ?? Direction::Vertical);
+            $gap = $style->getGap() ?? 0;
+            $previousPlaced = false;
+            $lastingSeen = false;
+            foreach ($widget->all() as $child) {
+                if (!$this->positionTracker->wasPlaced($child) || null === $rect = $this->positionTracker->getWidgetRect($child)) {
+                    continue;
+                }
+                [, $childCommitted, $childTransient] = $this->regionCache[$child] ?? [null, 0, []];
+                $offset = $rect->row - $origin;
+                if ($child->isFinal() && $rect->rows > 0) {
+                    $childCommitted = $rect->rows;
+                }
+                if ($childCommitted > 0) {
+                    $committed = max($committed, min($height, $offset + $childCommitted));
+                }
+                // Horizontal siblings can retain the same rows: conservatively
+                // keep them lasting unless the container itself is transient.
+                if (!$vertical) {
+                    continue;
+                }
+                if ($child->isTransient()) {
+                    $childTransient = [[0, $rect->rows]];
+                } elseif ($child instanceof VerticallyExpandableInterface && $child->isVerticallyExpanded()) {
+                    $childTransient = [];
+                }
+                $transientChild = 0 === $childCommitted && $rect->rows > 0 && $this->countTransientRows($childTransient) === $rect->rows;
+                // Removing a transient child also removes one vertical gap.
+                // Before the first lasting child, that is the following gap;
+                // afterwards it is the gap immediately preceding the child.
+                if ($gap > 0 && $previousPlaced && ($transientChild || !$lastingSeen)) {
+                    $transient[] = [max(0, $offset - $gap), min($height, $offset)];
+                }
+                $previousPlaced = true;
+                $lastingSeen = $lastingSeen || !$transientChild;
+                foreach ($childTransient as [$first, $last]) {
+                    $first = max(0, $offset + $first);
+                    $last = min($height, $offset + $last);
+                    if ($last > $first) {
+                        $transient[] = [$first, $last];
+                    }
+                }
+            }
+        }
+        $this->regionCache[$widget] = [\WeakReference::create($lines), $widget->isFinal() ? $height : $committed, $widget->isTransient() ? [[0, $height]] : $transient];
+    }
+
+    /**
+     * @param list<array{int, int}> $regions
+     */
+    private function countTransientRows(array $regions, int $committed = 0): int
+    {
+        usort($regions, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $count = 0;
+        $end = $committed;
+        foreach ($regions as [$first, $last]) {
+            $count += max(0, $last - max($first, $end));
+            $end = max($end, $last);
+        }
+
+        return $count;
     }
 }

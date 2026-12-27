@@ -205,7 +205,8 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     {
         $this->renderer->addStyleSheet($styleSheet);
         $this->widgetTree->refreshStyles();
-        $this->requestRender();
+        // The new styles can change committed rows, which only a full render writes again
+        $this->requestRender($this->renderer->isCommittedRegionsEnabled());
 
         return $this;
     }

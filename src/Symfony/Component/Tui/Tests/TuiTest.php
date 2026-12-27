@@ -337,56 +337,6 @@ class TuiTest extends TestCase
         yield 'transient' => [true];
     }
 
-    private function createScreenTui(int $rows, bool $committedRegions = true): array
-    {
-        $screen = new ScreenBuffer(40, $rows);
-        $terminal = $this->createStub(TerminalInterface::class);
-        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
-        $terminal->method('getColumns')->willReturn(40);
-        $terminal->method('getRows')->willReturn($rows);
-        $terminal->method('isVirtual')->willReturn(false);
-        $terminal->method('write')->willReturnCallback($screen->write(...));
-
-        return [new Tui(null, $terminal, null, null, null, null, $committedRegions), $screen];
-    }
-
-    /**
-     * A committed-regions Tui on a 40x$rows non-virtual terminal that reports resizes like Terminal does on SIGWINCH.
-     * The Tui is started; the returned closure changes the size, delivers the signal, renders and returns the bytes of that frame.
-     *
-     * @return array{Tui, ScreenBuffer, callable(int $columns, int $rows): string}
-     */
-    private function createResizingTui(int $rows): array
-    {
-        $screen = new ScreenBuffer(40, $rows);
-        $size = (object) ['columns' => 40, 'rows' => $rows];
-        $written = '';
-        $terminal = $this->createStub(TerminalInterface::class);
-        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
-        $terminal->method('getColumns')->willReturnCallback(static fn (): int => $size->columns);
-        $terminal->method('getRows')->willReturnCallback(static fn (): int => $size->rows);
-        $terminal->method('isVirtual')->willReturn(false);
-        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$written, $screen): void {
-            $written .= $data;
-            $screen->write($data);
-        });
-        $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $onResize) use (&$resize): void {
-            $resize = $onResize;
-        });
-        $tui = new Tui(null, $terminal, null, null, null, null, true);
-        $tui->start();
-
-        return [$tui, $screen, static function (int $columns, int $rows) use ($tui, &$written, $size, &$resize): string {
-            $size->columns = $columns;
-            $size->rows = $rows;
-            $written = '';
-            $resize();
-            $tui->processRender();
-
-            return $written;
-        }];
-    }
-
     public function testProcessRenderPassesWidgetRegionsToTheWriter()
     {
         $screen = new ScreenBuffer(40, 5);
@@ -1282,6 +1232,21 @@ class TuiTest extends TestCase
         $this->assertSame(['output', ...$frame], array_map('rtrim', [...$screen->getScrollback(), ...$screen->getLines()]));
     }
 
+    public function testAddingAStyleSheetReplaysTheCommittedRows()
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        foreach (['T1', 'T2', 'T3', 'T4', 'T5'] as $text) {
+            $tui->add((new TextWidget($text))->addStyleClass('message')->finalize());
+        }
+        $tui->start();
+        $tui->processRender();
+
+        $tui->addStyleSheet(new StyleSheet(['.message' => new Style()->withPadding([1, 0, 0, 0])]));
+        $tui->processRender();
+
+        $this->assertSame(['', 'T1', '', 'T2', '', 'T3', '', 'T4', '', 'T5'], array_map('rtrim', [...$screen->getScrollback(), ...$screen->getLines()]));
+    }
+
     public function testStopWithAFullRepaintPendingIgnoresRowsRetainedToEraseThePopup()
     {
         [$tui, $screen] = $this->createScreenTui(4);
@@ -2124,5 +2089,55 @@ class TuiTest extends TestCase
         fclose($pipes[1]);
 
         return [$output, proc_close($process)];
+    }
+
+    private function createScreenTui(int $rows, bool $committedRegions = true): array
+    {
+        $screen = new ScreenBuffer(40, $rows);
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $terminal->method('getColumns')->willReturn(40);
+        $terminal->method('getRows')->willReturn($rows);
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback($screen->write(...));
+
+        return [new Tui(null, $terminal, null, null, null, null, $committedRegions), $screen];
+    }
+
+    /**
+     * A committed-regions Tui on a 40x$rows non-virtual terminal that reports resizes like Terminal does on SIGWINCH.
+     * The Tui is started; the returned closure changes the size, delivers the signal, renders and returns the bytes of that frame.
+     *
+     * @return array{Tui, ScreenBuffer, callable(int $columns, int $rows): string}
+     */
+    private function createResizingTui(int $rows): array
+    {
+        $screen = new ScreenBuffer(40, $rows);
+        $size = (object) ['columns' => 40, 'rows' => $rows];
+        $written = '';
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $terminal->method('getColumns')->willReturnCallback(static fn (): int => $size->columns);
+        $terminal->method('getRows')->willReturnCallback(static fn (): int => $size->rows);
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$written, $screen): void {
+            $written .= $data;
+            $screen->write($data);
+        });
+        $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $onResize) use (&$resize): void {
+            $resize = $onResize;
+        });
+        $tui = new Tui(null, $terminal, null, null, null, null, true);
+        $tui->start();
+
+        return [$tui, $screen, static function (int $columns, int $rows) use ($tui, &$written, $size, &$resize): string {
+            $size->columns = $columns;
+            $size->rows = $rows;
+            $written = '';
+            $resize();
+            $tui->processRender();
+
+            return $written;
+        }];
     }
 }

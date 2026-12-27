@@ -44,6 +44,17 @@ class PdoAdapterTest extends AdapterTestCase
         return new PdoAdapter('sqlite:'.self::$dbFile, 'ns', $defaultLifetime);
     }
 
+    public function testClearPreservesPrefixesWithDifferentCase()
+    {
+        $pool = $this->createCachePool();
+        $pool->save($pool->getItem('shop.item')->set(1));
+        $pool->save($pool->getItem('SHOP.item')->set(2));
+
+        $this->assertTrue($pool->clear('shop.'));
+        $this->assertFalse($pool->hasItem('shop.item'));
+        $this->assertSame(2, $pool->getItem('SHOP.item')->get());
+    }
+
     public function testCreateConnectionReturnsStringWithLazyTrue()
     {
         self::assertSame('sqlite:'.self::$dbFile, AbstractAdapter::createConnection('sqlite:'.self::$dbFile));

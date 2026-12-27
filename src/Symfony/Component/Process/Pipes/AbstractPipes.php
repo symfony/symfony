@@ -12,6 +12,7 @@
 namespace Symfony\Component\Process\Pipes;
 
 use Symfony\Component\Process\Exception\InvalidArgumentException;
+use Symfony\Component\Process\Exception\RuntimeException;
 
 /**
  * @author Romain Neutron <imprec@gmail.com>
@@ -144,7 +145,12 @@ abstract class AbstractPipes implements PipesInterface
 
             if ($input) {
                 while (true) {
-                    $data = fread($input, self::CHUNK_SIZE);
+                    // a stream that isn't readable at all, eg STDIN under nohup, doesn't reach its end: the process may not need its input
+                    if (false === ($data = fread($input, self::CHUNK_SIZE)) && feof($input)) {
+                        $this->closeInputPipe();
+
+                        throw new RuntimeException('Failed to read the process input stream.');
+                    }
                     if (!isset($data[0])) {
                         break;
                     }

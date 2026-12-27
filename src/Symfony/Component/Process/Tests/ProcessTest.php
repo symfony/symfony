@@ -1537,6 +1537,48 @@ class ProcessTest extends TestCase
         $this->assertLessThan(4, $waits);
     }
 
+    public function testInputReadFailureIsNotTreatedAsEndOfInput()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'data');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('process.read.failure', $filter::class);
+        stream_filter_append($stream, 'process.read.failure', \STREAM_FILTER_READ);
+
+        $process = $this->getProcessForCode('stream_get_contents(STDIN);', null, null, $stream);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Failed to read the process input stream.');
+        $process->run();
+    }
+
+    public function testUnreadableInputDoesNotPreventRunningTheProcess()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_process_');
+        $stream = fopen($file, 'w');
+
+        set_error_handler(static fn () => true, \E_NOTICE);
+        try {
+            $process = $this->getProcessForCode('echo "done";', null, null, $stream);
+            $process->run();
+        } finally {
+            restore_error_handler();
+            fclose($stream);
+            unlink($file);
+        }
+
+        $this->assertSame('done', $process->getOutput());
+    }
+
     public function testSimpleInputStream()
     {
         $input = new InputStream();

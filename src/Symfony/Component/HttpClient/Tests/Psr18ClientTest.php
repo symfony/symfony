@@ -160,6 +160,29 @@ class Psr18ClientTest extends TestCase
         yield [(1 << 21) - 1, 'Uploaded stream is shorter than expected.'];
     }
 
+    public function testStalledRequestStream()
+    {
+        $factory = new Psr17Factory();
+        $body = new class('payload') extends UnknownSizeStream {
+            private bool $read = false;
+
+            public function read($length): string
+            {
+                if ($this->read) {
+                    throw new \LogicException('Retried a stalled read.');
+                }
+                $this->read = true;
+
+                return '';
+            }
+        };
+        $client = new Psr18Client(new MockHttpClient(), $factory, $factory);
+
+        $this->expectException(Psr18NetworkException::class);
+        $this->expectExceptionMessage('Unable to read the request body.');
+        $client->sendRequest($factory->createRequest('POST', 'https://example.com')->withBody($body));
+    }
+
     public function testNetworkException()
     {
         $factory = new Psr17Factory();

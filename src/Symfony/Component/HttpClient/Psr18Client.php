@@ -126,6 +126,9 @@ final class Psr18Client implements ClientInterface, RequestFactoryInterface, Str
 
                     while (!$body->eof()) {
                         $data = $body->read($size);
+                        if ('' === $data && !$body->eof()) {
+                            throw new TransportException('Unable to read the request body.');
+                        }
 
                         if (null !== $length && 0 > $length -= \strlen($data)) {
                             throw new TransportException('Uploaded stream is longer than expected.');

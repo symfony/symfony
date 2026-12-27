@@ -29,6 +29,19 @@ class FilesystemAdapterTest extends AdapterTestCase
         (new Filesystem())->remove(sys_get_temp_dir().'/symfony-cache');
     }
 
+    public function testClearPrefixKeepsUnrelatedDeferredUpdates()
+    {
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem('orders')->set('old'));
+        $cache->saveDeferred($cache->getItem('orders')->set('new'));
+        $cache->saveDeferred($cache->getItem('products')->set('discard'));
+
+        $this->assertTrue($cache->clear('prod'));
+        $this->assertTrue($cache->commit());
+        $this->assertSame('new', $cache->getItem('orders')->get());
+        $this->assertFalse($cache->hasItem('products'));
+    }
+
     public function testDeleteItemsWhenUnlinkFails()
     {
         $cache = $this->createCachePool();

@@ -1,0 +1,63 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T14:50:24Z
+
+I added a test case for each move and edit that forgets the column.
+
+One question: Up on the first row goes to the line start and forgets the column. Down on the last row does the same. VS Code keeps the column there. Take two lines of 10 characters, with the cursor on column 8 of the second line. Up, Up, Down goes back to column 8 in VS Code, and to column 0 here. Pi works like this PR. Should we keep the column in this case too? WDYT?
+
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-15T15:30:32Z
+
+I'd keep the column there too. I measured Up, Up, Down from column 8 of the second line, and Up, Down from column 8 of the first line, with two lines of 10 characters:
+
+| Editor | Up on the first row | Up, Up, Down | Up, Down |
+| --- | --- | --- | --- |
+| This PR | goes to the line start | column 0 | column 0 |
+| Chromium 158, `<textarea>` | goes to the line start | column 8 | column 8 |
+| vim 9.1 and Neovim 0.13 (arrows in insert mode) | stays where it is | column 8 | column 8 |
+| Pico 5.09 | stays where it is | column 8 | column 8 |
+
+pi resets the column because of its prompt history. In pi, Up on the first row goes to the line start, and a second Up from column 0 shows the previous prompt. `EditorWidget` has no history, so that reason doesn't apply here.
+
+Page Up and Page Down already keep the column at both ends, because they stop on the first or last row instead of jumping.
+
+The change is small. The widget's fallback calls a new method on `EditorDocument` (internal) that moves to the start or end of the line without forgetting the column. `moveCursorUp()` and `moveCursorDown()` keep returning false at the edges, so no existing test changes, and the Tui suite passes. With it, all three cases give the same columns as Chromium, including Down, Down, Up (column 8 instead of 10):
+
+```diff
+         if ($kb->matches($data, 'cursor_up')) {
+             if (!$this->document->moveCursorUp($this->lastColumns)) {
+-                $this->document->moveToLineStart();
++                $this->document->moveToLineEdgeByRows(false);
+             }
+```
+
+```php
+    /**
+     * Move the cursor to the start or the end of its line, from the first or the last row, and keep the column that moves by rows aim at.
+     */
+    public function moveToLineEdgeByRows(bool $end): bool
+    {
+        if ($this->cursorCol === $col = $end ? \strlen($this->lines[$this->cursorLine]) : 0) {
+            return false;
+        }
+        $this->cursorCol = $col;
+
+        return true;
+    }
+```
+
+If you agree, I'll push it with a test case for each direction.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T15:41:53Z
+
+Yes please, go ahead!
+
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-15T15:45:32Z
+
+Done in a separate commit, with a test for each direction (they fail without the change). The full Tui suite passes. I also added a sentence about it to the description.

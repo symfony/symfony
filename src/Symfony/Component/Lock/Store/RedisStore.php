@@ -151,7 +151,7 @@ class RedisStore implements SharedLockStoreInterface
 
             '.$this->getNowCode().'
 
-            -- lock already acquired acquired?
+            redis.call("ZREMRANGEBYSCORE", key, "-inf", now)
             if not redis.call("ZSCORE", key, uniqueToken) then
                 return false
             end

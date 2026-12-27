@@ -24,6 +24,7 @@ use Symfony\Component\Notifier\Notification\Notification;
 class SlackOptions implements MessageOptionsInterface
 {
     private const MAX_BLOCKS = 50;
+    private const MAX_SECTION_TEXT_LENGTH = 3000;
 
     public function __construct(
         private array $options = [],
@@ -37,13 +38,13 @@ class SlackOptions implements MessageOptionsInterface
     {
         $options = new self();
         $options->iconEmoji($notification->getEmoji());
-        $options->block((new SlackSectionBlock())->text($notification->getSubject()));
+        $options->block((new SlackSectionBlock())->text(self::truncate($notification->getSubject())));
         if ($notification->getContent()) {
-            $options->block((new SlackSectionBlock())->text($notification->getContent()));
+            $options->block((new SlackSectionBlock())->text(self::truncate($notification->getContent())));
         }
         if ($exception = $notification->getExceptionAsString()) {
             $options->block(new SlackDividerBlock());
-            $options->block((new SlackSectionBlock())->text($exception));
+            $options->block((new SlackSectionBlock())->text(self::truncate($exception)));
         }
 
         return $options;
@@ -196,5 +197,10 @@ class SlackOptions implements MessageOptionsInterface
         $this->options['thread_ts'] = $threadTs;
 
         return $this;
+    }
+
+    private static function truncate(string $text): string
+    {
+        return self::MAX_SECTION_TEXT_LENGTH < mb_strlen($text, 'UTF-8') ? mb_substr($text, 0, self::MAX_SECTION_TEXT_LENGTH - 1, 'UTF-8').'…' : $text;
     }
 }

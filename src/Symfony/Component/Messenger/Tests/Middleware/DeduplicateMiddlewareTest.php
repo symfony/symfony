@@ -49,6 +49,21 @@ final class DeduplicateMiddlewareTest extends MiddlewareTestCase
         $decorator->handle($envelope, $this->getStackMock(true));
     }
 
+    public function testSynchronousHandlingReleasesTheLock()
+    {
+        $bus = new \Symfony\Component\Messenger\MessageBus([
+            new DeduplicateMiddleware(new LockFactory(new \Symfony\Component\Lock\Store\InMemoryStore())),
+            new \Symfony\Component\Messenger\Middleware\HandleMessageMiddleware(new \Symfony\Component\Messenger\Handler\HandlersLocator([
+                DummyMessage::class => [static fn () => 'handled'],
+            ])),
+        ]);
+
+        foreach (['first', 'second'] as $body) {
+            $result = $bus->dispatch(new DummyMessage($body), [new DeduplicateStamp('id')]);
+            $this->assertNotNull($result->last(\Symfony\Component\Messenger\Stamp\HandledStamp::class));
+        }
+    }
+
     public function testDeduplicateMiddlewareIfMessageHasKey()
     {
         $message = new DummyMessage('Hello');

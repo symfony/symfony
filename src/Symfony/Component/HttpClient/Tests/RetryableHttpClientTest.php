@@ -42,6 +42,20 @@ class RetryableHttpClientTest extends TestCase
 {
     use TestServerPortTrait;
 
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testLongRetryAfterWithoutPauseHandler()
+    {
+        eval('namespace Symfony\Component\HttpClient\Response; function time_nanosleep(int $seconds, int $nanoseconds): bool { $GLOBALS["pauses"][] = [$seconds, $nanoseconds]; return true; }');
+        $client = new RetryableHttpClient(new MockHttpClient([
+            new MockResponse('', ['http_code' => 503, 'response_headers' => ['Retry-After: 4295']]),
+            new MockResponse('ok'),
+        ]));
+
+        $this->assertSame('ok', $client->request('GET', 'https://example.com')->getContent());
+        $this->assertSame([[4295, 0]], $GLOBALS['pauses']);
+    }
+
     public function testRetryOnError()
     {
         $client = new RetryableHttpClient(

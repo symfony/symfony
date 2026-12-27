@@ -60,8 +60,8 @@ final class PostalApiTransport extends AbstractApiTransport
             throw new HttpTransportException('Could not reach the remote Postal server.', $response, 0, $e);
         }
 
-        if (200 !== $statusCode) {
-            throw new HttpTransportException('Unable to send an email: '.($result['message'] ?? $response->getContent(false)).\sprintf(' (code %d).', $statusCode), $response);
+        if (200 !== $statusCode || 'error' === ($result['status'] ?? null) || !isset($result['data']['message_id'])) {
+            throw new HttpTransportException('Unable to send an email: '.($result['message'] ?? $result['data']['message'] ?? $response->getContent(false)).\sprintf(' (code %d).', $statusCode), $response);
         }
 
         $sentMessage->setMessageId($result['data']['message_id']);

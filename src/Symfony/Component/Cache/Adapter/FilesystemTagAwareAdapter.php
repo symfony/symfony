@@ -89,7 +89,7 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
     {
         $ok = $this->doClearCache($namespace);
 
-        if ('' !== $namespace) {
+        if (!$ok || '' !== $namespace) {
             return $ok;
         }
 
@@ -232,6 +232,7 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
 
     protected function doInvalidate(array $tagIds): bool
     {
+        $ok = true;
         foreach ($tagIds as $tagId) {
             if (!is_dir($tagFolder = $this->getTagFolder($tagId))) {
                 continue;
@@ -249,7 +250,16 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
                 }
 
                 foreach ($this->scanHashDir($tagFolder) as $itemLink) {
-                    unlink(realpath($itemLink) ?: $itemLink);
+                    if (($file = realpath($itemLink)) && !$this->doUnlink($file) && file_exists($file)) {
+                        $ok = false;
+                        if (null !== $renamed) {
+                            $link = $this->getTagFolder($tagId).substr($itemLink, \strlen($tagFolder));
+                            mkdir(\dirname($link), 0o777, true);
+                            rename($itemLink, $link);
+                        }
+
+                        continue;
+                    }
                     unlink($itemLink);
                 }
 
@@ -271,7 +281,7 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
             }
         }
 
-        return true;
+        return $ok;
     }
 
     private function getTagFolder(string $tagId): string

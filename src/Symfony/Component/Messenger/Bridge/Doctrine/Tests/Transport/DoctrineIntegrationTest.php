@@ -63,6 +63,19 @@ class DoctrineIntegrationTest extends TestCase
         $this->assertEquals(['type' => DummyMessage::class], $encoded[0]['headers']);
     }
 
+    public function testSendRejectsHeadersWithInvalidUtf8()
+    {
+        $this->connection->setup();
+
+        try {
+            $this->connection->send('{}', ['type' => DummyMessage::class, 'trace' => "\xFF"]);
+            $this->fail('Sending invalid headers should have failed.');
+        } catch (TransportException $e) {
+            $this->assertInstanceOf(\JsonException::class, $e->getPrevious());
+            $this->assertSame(0, $this->connection->getMessageCount());
+        }
+    }
+
     #[Group('time-sensitive')]
     public function testKeepaliveRenewsTheLease()
     {

@@ -438,7 +438,7 @@ class SymfonyStyle extends OutputStyle
      */
     public function getErrorStyle(): self
     {
-        return new self($this->input, $this->getErrorOutput());
+        return new self($this->input, $this->getErrorOutput(), $this->dispatcher);
     }
 
     public function createTable(): Table

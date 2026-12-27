@@ -45,6 +45,7 @@ namespace Symfony\Component\HttpFoundation;
 class StreamedJsonResponse extends StreamedResponse
 {
     private readonly string $placeholder;
+    private array $activeIterables = [];
 
     /**
      * @param mixed[]                        $data            JSON Data containing PHP generators which will be streamed as list of data or a Generator
@@ -85,7 +86,17 @@ class StreamedJsonResponse extends StreamedResponse
         }
 
         if (is_iterable($data) && !$data instanceof \JsonSerializable) {
-            $this->streamIterable($data, $jsonEncodingOptions, $keyEncodingOptions);
+            $id = spl_object_id($data);
+            if (isset($this->activeIterables[$id])) {
+                throw new \JsonException('Recursion detected', \JSON_ERROR_RECURSION);
+            }
+
+            $this->activeIterables[$id] = true;
+            try {
+                $this->streamIterable($data, $jsonEncodingOptions, $keyEncodingOptions);
+            } finally {
+                unset($this->activeIterables[$id]);
+            }
 
             return;
         }

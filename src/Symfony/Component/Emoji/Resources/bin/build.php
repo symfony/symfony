@@ -155,6 +155,16 @@ final class Builder
             $maps[$emojiPriority + 1][":$shortName:"] = $emoji;
         }
 
+        $aliases = json_decode((new Filesystem())->readFile(__DIR__.'/vendor/gitlab-aliases.json'), true, flags: JSON_THROW_ON_ERROR);
+
+        foreach ($aliases as $alias => $shortName) {
+            // skip the text smileys
+            if (preg_match('{^[\w+-]++$}D', $alias)) {
+                $emoji = $emojis[$shortName]['moji'];
+                $maps[mb_strlen($emoji) << 1][":$alias:"] = $emoji;
+            }
+        }
+
         return $maps;
     }
 

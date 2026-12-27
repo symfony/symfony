@@ -77,6 +77,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
                             break;
                         } catch (LockConflictedException) {
                             usleep((100 + random_int(-10, 10)) * 1000);
+                            $this->key->resetLifetime();
                         }
                     }
                 } else {
@@ -137,6 +138,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
                             break;
                         } catch (LockConflictedException) {
                             usleep((100 + random_int(-10, 10)) * 1000);
+                            $this->key->resetLifetime();
                         }
                     }
                 } else {

@@ -2180,6 +2180,53 @@ class CrowdinProviderTest extends ProviderTestCase
         }
     }
 
+    public function testDeleteFindsDomainsOnLaterPages()
+    {
+        $downloaded = null;
+        $responses = [
+            new JsonMockResponse(['data' => [['data' => ['id' => 1, 'name' => 'admin.xlf']]], 'pagination' => ['offset' => 0, 'limit' => 1]]),
+            function (string $method, string $url, array $options): ResponseInterface {
+                $this->assertSame(1, $options['query']['offset']);
+
+                return new JsonMockResponse(['data' => [['data' => ['id' => 2, 'name' => 'messages.xlf']]], 'pagination' => ['offset' => 1, 'limit' => 500]]);
+            },
+            static function (string $method, string $url) use (&$downloaded): ResponseInterface {
+                $downloaded = $url;
+
+                return new MockResponse('', ['http_code' => 500]);
+            },
+        ];
+        $provider = self::createProvider((new MockHttpClient($responses))->withOptions(['base_uri' => 'https://api.crowdin.com/api/v2/']), $this->getLoader(), $this->getLogger(), $this->getDefaultLocale(), 'api.crowdin.com', '1');
+        $bag = new TranslatorBag();
+        $bag->addCatalogue(new MessageCatalogue('en', ['messages' => ['obsolete' => 'Old']]));
+
+        try {
+            $provider->delete($bag);
+        } catch (\Exception) {
+        }
+
+        $this->assertSame('https://api.crowdin.com/api/v2/projects/1/files/2/download', $downloaded);
+    }
+
+    public function testRateLimitedFileCreationFails()
+    {
+        $this->xliffFileDumper = new XliffFileDumper();
+        $provider = self::createProvider(new MockHttpClient([
+            new JsonMockResponse(['data' => []]),
+            new JsonMockResponse(['data' => ['sourceLanguageId' => 'en', 'targetLanguageIds' => [], 'languageMapping' => []]]),
+            new JsonMockResponse(['data' => ['id' => 19]], ['http_code' => 201]),
+            new MockResponse('', ['http_code' => 429]),
+        ], 'https://api.crowdin.com/api/v2/'), $this->getLoader(), $this->getLogger(), $this->getDefaultLocale(), 'api.crowdin.com', '1');
+
+        $translatorBag = new TranslatorBag();
+        $translatorBag->addCatalogue(new MessageCatalogue('en', ['messages' => ['title' => 'Title']]));
+
+        $this->expectException(ProviderException::class);
+        $this->expectExceptionMessage('Unable to create a File in Crowdin for domain "messages".');
+
+        $provider->write($translatorBag);
+    }
+
     public function testDelete()
     {
         $sourceFileContent = <<<'XLIFF'

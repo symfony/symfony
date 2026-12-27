@@ -41,7 +41,7 @@ class ApcuAdapter extends AbstractAdapter
             CacheItem::validateKey($version);
 
             if (!apcu_exists($version.'@'.$namespace)) {
-                $this->doClear($namespace);
+                $this->doClear('' === $namespace ? '' : $namespace.static::NS_SEPARATOR);
                 apcu_add($version.'@'.$namespace, null);
             }
         }

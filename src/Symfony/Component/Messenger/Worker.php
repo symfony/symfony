@@ -234,7 +234,7 @@ class Worker
                                 break 2;
                             }
 
-                            if ($this->shouldStop) {
+                            if ($this->shouldStop || (null !== $endTime && $this->now() >= $endTime)) {
                                 break 2;
                             }
                         }

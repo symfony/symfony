@@ -170,6 +170,17 @@ class ResendApiTransportTest extends TestCase
         $transport->send($mail);
     }
 
+    public function testSendPreservesZeroBodies()
+    {
+        $response = new JsonMockResponse(['id' => 'foobar']);
+        $transport = new ResendApiTransport('ACCESS_KEY', new MockHttpClient($response));
+        $transport->send((new Email())->from('alice@example.com')->to('bob@example.com')->text('0')->html('0'));
+
+        $payload = json_decode($response->getRequestOptions()['body'], true);
+        $this->assertSame('0', $payload['text']);
+        $this->assertSame('0', $payload['html']);
+    }
+
     public function testSend()
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {

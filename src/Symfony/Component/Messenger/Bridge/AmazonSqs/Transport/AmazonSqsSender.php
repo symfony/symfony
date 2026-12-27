@@ -17,6 +17,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
@@ -82,6 +83,10 @@ class AmazonSqsSender implements BatchSenderInterface
         if (null !== $amazonSqsFifoStamp) {
             $messageGroupId = $amazonSqsFifoStamp->getMessageGroupId();
             $messageDeduplicationId = $amazonSqsFifoStamp->getMessageDeduplicationId();
+            if (null !== $messageDeduplicationId && 0 < $retryCount = RedeliveryStamp::getRetryCountFromEnvelope($envelope)) {
+                // SQS still remembers the original ID after the message has been received and deleted.
+                $messageDeduplicationId = hash('sha256', $messageDeduplicationId.':'.$retryCount);
+            }
         }
 
         $amazonSqsFairQueueStamp = $envelope->last(AmazonSqsFairQueueStamp::class);

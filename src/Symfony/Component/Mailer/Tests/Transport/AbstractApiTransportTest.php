@@ -28,6 +28,27 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class AbstractApiTransportTest extends TestCase
 {
+    public function testFailoverWhenRequestThrowsBeforeReturningAResponse()
+    {
+        $client = new MockHttpClient(static function () {
+            throw new \Symfony\Component\HttpClient\Exception\TransportException('Connection failed');
+        });
+        $api = new class($client) extends AbstractApiTransport {
+            protected function doSendApi(SentMessage $sentMessage, Email $email, Envelope $envelope): ResponseInterface
+            {
+                return $this->client->request('POST', 'https://example.org/');
+            }
+
+            public function __toString(): string
+            {
+                return 'api';
+            }
+        };
+        $transport = new \Symfony\Component\Mailer\Transport\FailoverTransport([$api, new \Symfony\Component\Mailer\Transport\NullTransport()]);
+
+        $this->assertNotNull($transport->send((new Email())->from('a@example.org')->to('b@example.org')->text('Alert')));
+    }
+
     public function testSendThrowsWhenTheOriginalMessageIsNotAMimeMessage()
     {
         $transport = new class(new MockHttpClient()) extends AbstractApiTransport {

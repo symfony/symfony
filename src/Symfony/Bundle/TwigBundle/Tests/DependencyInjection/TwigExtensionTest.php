@@ -316,6 +316,16 @@ class TwigExtensionTest extends TestCase
         ];
     }
 
+    public function testProfilerExtensionIsReset()
+    {
+        $container = $this->createContainer();
+        $container->registerExtension(new TwigExtension());
+        $container->loadFromExtension('twig');
+        $this->compileContainer($container);
+
+        $this->assertSame([['method' => 'reset', 'on_invalid' => 'ignore']], $container->getDefinition('twig.extension.profiler')->getTag('kernel.reset'));
+    }
+
     public function testRuntimeLoader()
     {
         $container = $this->createContainer();

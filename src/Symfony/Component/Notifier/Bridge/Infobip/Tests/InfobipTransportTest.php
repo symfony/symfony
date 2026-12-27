@@ -21,6 +21,17 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class InfobipTransportTest extends TransportTestCase
 {
+    public function testRejectedSmsIsNotReportedAsSent()
+    {
+        $response = new \Symfony\Component\HttpClient\Response\JsonMockResponse([
+            'messages' => [['status' => ['groupId' => 5, 'groupName' => 'REJECTED', 'name' => 'REJECTED_ROUTE_NOT_AVAILABLE']]],
+        ]);
+
+        $this->expectException(\Symfony\Component\Notifier\Exception\TransportException::class);
+        $this->expectExceptionMessage('REJECTED_ROUTE_NOT_AVAILABLE');
+        self::createTransport(new MockHttpClient($response))->send(new SmsMessage('+33612345678', 'Alert'));
+    }
+
     public static function createTransport(?HttpClientInterface $client = null): InfobipTransport
     {
         return (new InfobipTransport('authtoken', '0611223344', $client ?? new MockHttpClient()))->setHost('host.test');

@@ -190,6 +190,27 @@ class StoreTest extends TestCase
         $this->assertEquals('en9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', $response->headers->get('X-Content-Digest'));
     }
 
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testPartialWriteOfNumericContentFails()
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, \POSIX_RLIMIT_INFINITY)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to store the entity.');
+
+        try {
+            $this->store->write($this->request, new Response(str_repeat('0', 131072)));
+        } finally {
+            posix_setrlimit(\POSIX_RLIMIT_FSIZE, \POSIX_RLIMIT_INFINITY, \POSIX_RLIMIT_INFINITY);
+        }
+    }
+
     public function testWritesResponseEvenIfXContentDigestIsPresent()
     {
         // Prime the store
@@ -666,6 +687,18 @@ class StoreTest extends TestCase
         $m = $r->getMethod('getPath');
 
         return $m->invoke($this->store, $key);
+    }
+
+    public function testDoesNotKeepRequestsInMemory()
+    {
+        $request = Request::create('/');
+        $this->store->write($request, new Response('test', 200, ['Cache-Control' => 'max-age=420']));
+        $this->assertNotNull($this->store->lookup($request));
+
+        $ref = \WeakReference::create($request);
+        unset($request);
+
+        $this->assertNull($ref->get());
     }
 
     public function testQueryMethodCacheKeyIncludesBody()

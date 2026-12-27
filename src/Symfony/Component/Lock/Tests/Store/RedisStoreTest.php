@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Cache\Adapter\AbstractAdapter;
 use Symfony\Component\Lock\Exception\InvalidTtlException;
+use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\Store\RedisStore;
 use Symfony\Component\Lock\Store\StoreFactory;
@@ -44,6 +45,26 @@ class RedisStoreTest extends AbstractRedisStoreTestCase
         $redis->connect(...explode(':', getenv('REDIS_HOST')));
 
         return $redis;
+    }
+
+    public function testRefreshDoesNotReviveAnExpiredReader()
+    {
+        $redis = $this->getRedisConnection();
+        $store = new RedisStore($redis);
+        $reader = new Key(uniqid(__METHOD__, true));
+        $other = new Key((string) $reader);
+        $store->saveRead($reader);
+        $store->saveRead($other);
+        $redis->zAdd((string) $reader, 0, $reader->getState(RedisStore::class));
+
+        try {
+            $this->expectException(LockConflictedException::class);
+            $store->putOffExpiration($reader, 60);
+        } finally {
+            $this->assertTrue($store->exists($other));
+            $store->delete($reader);
+            $store->delete($other);
+        }
     }
 
     public function testInvalidTtl()

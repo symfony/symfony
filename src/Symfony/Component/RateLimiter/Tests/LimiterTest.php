@@ -15,11 +15,25 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\RateLimiter\Policy\FixedWindowLimiter;
 use Symfony\Component\RateLimiter\Policy\TokenBucketLimiter;
+use Symfony\Component\RateLimiter\RateLimit;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Reservation;
 use Symfony\Component\RateLimiter\Storage\StorageInterface;
 
 class LimiterTest extends TestCase
 {
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testLongReservationWait()
+    {
+        require __DIR__.'/Fixtures/reservation_clock.php';
+
+        $limit = new RateLimit(0, new \DateTimeImmutable(), false, 1);
+        $reservation = new Reservation(8200.5, $limit);
+
+        $reservation->wait();
+    }
+
     public function testTokenBucket()
     {
         $factory = $this->createFactory([

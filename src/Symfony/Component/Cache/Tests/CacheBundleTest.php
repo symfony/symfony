@@ -20,6 +20,7 @@ use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\ChainAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Cache\Adapter\PdoAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TraceableAdapter;
@@ -110,6 +111,16 @@ class CacheBundleTest extends TestCase
 
         $this->assertInstanceOf(ArrayAdapter::class, $container->get('cache.acme'));
         $this->assertInstanceOf(TagAwareAdapter::class, $container->get('cache.acme_taggable'));
+    }
+
+    public function testAServiceOfTheAppReplacesTheConfiguredPool()
+    {
+        $kernel = new AppServicesCacheKernel($this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+
+        $this->assertInstanceOf(NullAdapter::class, $container->get('cache.acme'));
+        $this->assertInstanceOf(NullAdapter::class, $container->get('cache.acme_taggable'));
     }
 
     public function testTheEarlyExpirationHandlerIsDroppedWhenNoPoolUsesIt()
@@ -203,6 +214,42 @@ class TestCacheKernel extends AbstractKernel
             ->alias('test.cache.system', 'cache.system')->public()
             ->alias('test.cache.app.taggable', 'cache.app.taggable')->public()
             ->alias('test.cache.global_clearer', 'cache.global_clearer')->public()
+        ;
+    }
+}
+
+class AppServicesCacheKernel extends AbstractKernel
+{
+    use KernelTrait;
+
+    public function __construct(private string $dir)
+    {
+        parent::__construct('app_services', false);
+    }
+
+    public function getProjectDir(): string
+    {
+        return $this->dir;
+    }
+
+    public function registerBundles(): iterable
+    {
+        yield new CacheBundle();
+        yield new DefaultPoolsBundle();
+    }
+
+    private function configureContainer(ContainerConfigurator $container): void
+    {
+        $container->extension('cache', [
+            'pools' => [
+                'cache.acme' => ['adapters' => 'cache.adapter.array', 'public' => true],
+                'cache.acme_taggable' => ['adapters' => 'cache.adapter.array', 'tags' => true, 'public' => true],
+            ],
+        ]);
+
+        $container->services()
+            ->set('cache.acme', NullAdapter::class)->public()
+            ->alias('cache.acme_taggable', 'cache.acme')->public()
         ;
     }
 }

@@ -49,6 +49,17 @@ final class MessageMediaTransportTest extends TransportTestCase
         yield [new DummyMessage()];
     }
 
+    public function testSendPreservesZeroContentAndDisabledDeliveryReport()
+    {
+        $response = new MockResponse('{"messages":[{"message_id":"123"}]}', ['http_code' => 202]);
+        $transport = self::createTransport(new MockHttpClient($response));
+        $transport->send(new SmsMessage('+61491570156', '0', '', (new MessageMediaOptions())->deliveryReport(false)));
+
+        $message = json_decode($response->getRequestOptions()['body'], true)['messages'][0];
+        $this->assertSame('0', $message['content']);
+        $this->assertFalse($message['delivery_report']);
+    }
+
     /**
      * @throws TransportExceptionInterface
      */

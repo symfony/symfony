@@ -69,6 +69,9 @@ class ChainAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
                 $this->adapters[] = new ProxyAdapter($adapter);
             }
         }
+        if (!$this->adapters) {
+            $this->adapters[] = new NullAdapter();
+        }
         $this->adapterCount = \count($this->adapters);
 
         self::$syncItem ??= \Closure::bind(

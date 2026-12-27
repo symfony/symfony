@@ -641,6 +641,31 @@ class ProcessTest extends TestCase
         ];
     }
 
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    #[TestWith(['STDOUT'])]
+    #[TestWith(['STDERR'])]
+    public function testIncompleteOutputIsReported(string $stream)
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $process = $this->getProcessForCode('fwrite('.$stream.', str_repeat("a", 3 * 1024 * 1024));');
+        try {
+            $process->run();
+            $this->fail('The incomplete write should have failed.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Unable to write process output', $e->getMessage());
+        }
+
+        $process->stop(0);
+        $this->assertFalse($process->isRunning());
+    }
+
     public function testGetOutput()
     {
         $p = $this->getProcessForCode('$n = 0; while ($n < 3) { echo \' foo \'; $n++; }');
@@ -1876,6 +1901,34 @@ class ProcessTest extends TestCase
         $input->write('ping');
         $process->wait();
         $this->assertSame('pingpong', $process->getOutput());
+    }
+
+    public function testInputStreamClosedBeforeTheProcessStarts()
+    {
+        $input = new InputStream();
+        $input->write('ping');
+        $input->write('pong');
+        $input->close();
+
+        $process = $this->getProcessForCode('stream_copy_to_stream(STDIN, STDOUT);', null, null, $input, 10);
+        $process->run();
+
+        $this->assertSame('pingpong', $process->getOutput());
+    }
+
+    public function testInputStreamCanFeedAnotherProcess()
+    {
+        $input = new InputStream();
+
+        foreach (['ping', 'pong'] as $data) {
+            $process = $this->getProcessForCode('stream_copy_to_stream(STDIN, STDOUT);', null, null, $input, 10);
+            $process->start();
+            $input->write($data);
+            $input->close();
+            $process->wait();
+
+            $this->assertSame($data, $process->getOutput());
+        }
     }
 
     public function testProcessExitsDuringInputCallback()

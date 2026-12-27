@@ -1093,6 +1093,24 @@ class WorkerTest extends TestCase
         $this->assertEquals(new \DateTimeImmutable('2023-03-19 14:01:00+00:00'), $clock->now());
     }
 
+    public function testTimeLimitStopsTheWorkerBetweenMessagesFromOneReceiver()
+    {
+        $clock = new MockClock();
+        $receiver = new DummyReceiver([[
+            new Envelope(new DummyMessage('first')),
+            new Envelope(new DummyMessage('second')),
+        ]]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function () use ($clock) {
+            $clock->sleep(1);
+        });
+
+        $worker = new Worker([$receiver], new MessageBus(), $dispatcher, null, null, $clock);
+        $worker->run(['time_limit' => 1]);
+
+        $this->assertSame(1, $receiver->getAcknowledgeCount());
+    }
+
     public function testWorkerLogsWhenStoppedDueToTimeLimit()
     {
         $clock = new MockClock('2023-03-19 14:00:00+00:00');
@@ -1248,7 +1266,7 @@ class WorkerTest extends TestCase
         yield 'a limit reached with the last message of the batch' => [new StopWorkerOnMessageLimitListener(3), null, null, []];
     }
 
-    public function testWorkerReleasesNothingWhenTheTimeLimitIsReachedInTheMiddleOfABatch()
+    public function testWorkerReleasesTheRestOfTheBatchWhenTheTimeLimitIsReached()
     {
         $clock = new MockClock('2023-03-19 14:00:00+00:00');
         $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
@@ -1261,9 +1279,8 @@ class WorkerTest extends TestCase
         $worker = new Worker(['transport' => $receiver], $bus, new EventDispatcher(), null, null, $clock);
         $worker->run(['fetch_size' => 3, 'time_limit' => 60]);
 
-        // the worker checks the time limit before it fetches, not between the messages of a batch
-        $this->assertSame([], $receiver->getReleasedMessages());
-        $this->assertSame(3, $receiver->getAcknowledgeCount());
+        $this->assertSame(['second', 'third'], $receiver->getReleasedMessages());
+        $this->assertSame(1, $receiver->getAcknowledgeCount());
     }
 
     #[DataProvider('provideFailuresThatEndTheWorker')]

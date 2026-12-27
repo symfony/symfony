@@ -65,18 +65,20 @@ final class Semaphore implements SemaphoreInterface, LoggerAwareInterface
     {
         try {
             $this->key->resetLifetime();
-            $this->store->save($this->key, $this->ttlInSecond);
             $this->key->reduceLifetime($this->ttlInSecond);
+            $this->store->save($this->key, $this->ttlInSecond);
             $this->dirty = true;
 
             $this->logger?->debug('Successfully acquired the "{resource}" semaphore.', ['resource' => $this->key]);
 
             return true;
         } catch (SemaphoreAcquiringException) {
+            $this->key->resetLifetime();
             $this->logger?->notice('Failed to acquire the "{resource}" semaphore. Someone else already acquired the semaphore.', ['resource' => $this->key]);
 
             return false;
         } catch (\Exception $e) {
+            $this->key->resetLifetime();
             $this->logger?->notice('Failed to acquire the "{resource}" semaphore.', ['resource' => $this->key, 'exception' => $e]);
 
             throw new RuntimeException(\sprintf('Failed to acquire the "%s" semaphore.', $this->key), 0, $e);
@@ -91,18 +93,20 @@ final class Semaphore implements SemaphoreInterface, LoggerAwareInterface
 
         try {
             $this->key->resetLifetime();
-            $this->store->putOffExpiration($this->key, $ttlInSecond);
             $this->key->reduceLifetime($ttlInSecond);
+            $this->store->putOffExpiration($this->key, $ttlInSecond);
 
             $this->dirty = true;
 
             $this->logger?->debug('Expiration defined for "{resource}" semaphore for "{ttlInSecond}" seconds.', ['resource' => $this->key, 'ttlInSecond' => $ttlInSecond]);
         } catch (SemaphoreExpiredException $e) {
+            $this->key->resetLifetime();
             $this->dirty = false;
             $this->logger?->notice('Failed to define an expiration for the "{resource}" semaphore, the semaphore has expired.', ['resource' => $this->key]);
 
             throw $e;
         } catch (\Exception $e) {
+            $this->key->resetLifetime();
             $this->logger?->notice('Failed to define an expiration for the "{resource}" semaphore.', ['resource' => $this->key, 'exception' => $e]);
 
             throw new RuntimeException(\sprintf('Failed to define an expiration for the "%s" semaphore.', $this->key), 0, $e);

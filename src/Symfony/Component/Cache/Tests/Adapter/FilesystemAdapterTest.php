@@ -94,4 +94,48 @@ class FilesystemAdapterTest extends AdapterTestCase
 
         return !file_exists($getFileMethod->invoke($cache, $name));
     }
+
+    public function testClearPrefixKeepsUnrelatedDeferredUpdates()
+    {
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem('orders')->set('old'));
+        $cache->saveDeferred($cache->getItem('orders')->set('new'));
+        $cache->saveDeferred($cache->getItem('products')->set('discard'));
+
+        $this->assertTrue($cache->clear('prod'));
+        $this->assertTrue($cache->commit());
+        $this->assertSame('new', $cache->getItem('orders')->get());
+        $this->assertFalse($cache->hasItem('products'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testFailedWriteRemovesPartialFile()
+    {
+        $pool = new FilesystemAdapter('failed-write');
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->assertFalse($pool->save($pool->getItem('report')->set(str_repeat('x', 131072))));
+        $this->assertSame([], array_filter(glob(sys_get_temp_dir().'/symfony-cache/failed-write/*'), 'is_file'));
+    }
+
+    public function testFailedRemovalOfExpiredItemFailsCommit()
+    {
+        $pool = new class extends FilesystemAdapter {
+            protected function doDelete(array $ids): bool
+            {
+                return false;
+            }
+        };
+        $pool->save($pool->getItem('expired')->set('old'));
+        $pool->saveDeferred($pool->getItem('expired')->expiresAfter(-1));
+
+        $this->assertFalse($pool->commit());
+        $this->assertTrue($pool->hasItem('expired'));
+    }
 }

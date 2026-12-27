@@ -16,6 +16,11 @@ Arguments
 ^^^^^^^^^
 
 argument_åèä
+""""""""""""
+
+- **Is required**: yes
+- **Is array**: no
+- **Default**: ``NULL``
 
 Options
 ^^^^^^^

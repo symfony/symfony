@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\IsJsonRequestMatcher;
 use Symfony\Component\HttpFoundation\RequestMatcher\MethodRequestMatcher;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Bridge\Mailgun\RemoteEvent\MailgunPayloadConverter;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\RemoteEvent\Event\Mailer\AbstractMailerEvent;
@@ -32,6 +33,14 @@ final class MailgunRequestParser extends AbstractRequestParser
         private readonly MailgunPayloadConverter $converter,
         private readonly ?ClockInterface $clock = null,
     ) {
+    }
+
+    /**
+     * Mailgun sends the events again when the status code is not 200.
+     */
+    public function createSuccessfulResponse(?Request $request = null): Response
+    {
+        return new Response();
     }
 
     protected function getRequestMatcher(): RequestMatcherInterface

@@ -23,6 +23,7 @@ use Symfony\Component\Translation\Loader\ArrayLoader;
 use Symfony\Component\Translation\Loader\XliffFileLoader;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
 use Symfony\Component\Translation\Provider\ProviderInterface;
+use Symfony\Component\Translation\Provider\TranslationProviderCollection;
 use Symfony\Component\Translation\Reader\TranslationReader;
 use Symfony\Component\Translation\TranslatorBag;
 use Symfony\Component\Translation\Writer\TranslationWriter;
@@ -45,6 +46,23 @@ class TranslationPullCommandTest extends TranslationProviderTestCase
     {
         parent::tearDown();
         putenv($this->colSize ? 'COLUMNS='.$this->colSize : 'COLUMNS');
+    }
+
+    public function testPullWithoutDomainDiscovery()
+    {
+        $provider = $this->createMock(ProviderInterface::class);
+        $provider->expects($this->once())->method('read')->with([], ['en'])->willReturn(new TranslatorBag());
+        $provider->method('__toString')->willReturn('custom://localhost');
+        $command = new TranslationPullCommand(
+            new TranslationProviderCollection(['custom' => $provider]),
+            new TranslationWriter(),
+            new TranslationReader(),
+            'en',
+            [$this->translationAppDir.'/translations'],
+            ['en']
+        );
+
+        $this->assertSame(0, (new CommandTester($command))->execute(['provider' => 'custom', '--force' => true]));
     }
 
     public function testPullNewXlf12Messages()

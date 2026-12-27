@@ -65,6 +65,7 @@ final class TraceableAuthenticator implements AuthenticatorInterface, Interactiv
 
     public function supports(Request $request): ?bool
     {
+        $this->passport = $this->duration = $this->authenticated = $this->exception = null;
         $request->attributes->set(SecurityRequestAttributes::UNSUPPORTED_REASONS, $reasons = new UnsupportedReasons());
 
         try {

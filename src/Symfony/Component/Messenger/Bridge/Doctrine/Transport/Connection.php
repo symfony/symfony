@@ -764,7 +764,13 @@ class Connection implements ResetInterface
             $availableAt = $availableAt->modify('+1 second');
         }
 
-        return [$body, json_encode($headers), $this->configuration['queue_name'], $now, $availableAt];
+        try {
+            $encodedHeaders = json_encode($headers, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+
+        return [$body, $encodedHeaders, $this->configuration['queue_name'], $now, $availableAt];
     }
 
     private function getSchema(): Schema

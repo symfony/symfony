@@ -239,6 +239,28 @@ class SemaphoreTest extends TestCase
         unset($semaphore);
     }
 
+    #[Group('time-sensitive')]
+    public function testStoreLatencyCountsTowardsExpiration()
+    {
+        $store = $this->createStub(PersistingStoreInterface::class);
+        $store->method('save')->willReturnCallback(static function () {
+            sleep(2);
+        });
+        $store->method('putOffExpiration')->willReturnCallback(static function () {
+            sleep(2);
+        });
+
+        $semaphore = new Semaphore(new Key('key', 1), $store, 1);
+        $this->assertTrue($semaphore->acquire());
+        $this->assertTrue($semaphore->isExpired());
+
+        $semaphore = new Semaphore(new Key('other', 1), $store, 30);
+        $this->assertTrue($semaphore->acquire());
+        $this->assertFalse($semaphore->isExpired());
+        $semaphore->refresh(1);
+        $this->assertTrue($semaphore->isExpired());
+    }
+
     public function testExpiration()
     {
         $store = $this->createStub(PersistingStoreInterface::class);

@@ -28,6 +28,39 @@ use Symfony\Component\Process\Process;
  */
 class FilesystemTest extends FilesystemTestCase
 {
+    public function testCopyReportsRemoteReadFailure()
+    {
+        if (!\ini_get('allow_url_fopen')) {
+            $this->markTestSkipped('URL wrappers are disabled.');
+        }
+
+        $wrapper = new class extends Fixtures\MockStream\MockStream {
+            public function stream_read(int $count): false
+            {
+                return false;
+            }
+
+            public function stream_eof(): bool
+            {
+                return false;
+            }
+
+            public function stream_stat(): array
+            {
+                return [];
+            }
+        };
+        stream_wrapper_register('failedcopy', $wrapper::class, \STREAM_IS_URL);
+
+        try {
+            $this->expectException(IOException::class);
+            $this->expectExceptionMessage('Failed to copy');
+            $this->filesystem->copy('failedcopy://host/export', $this->workspace.'/export');
+        } finally {
+            stream_wrapper_unregister('failedcopy');
+        }
+    }
+
     public function testCopyCreatesNewFile()
     {
         $sourceFilePath = $this->workspace.\DIRECTORY_SEPARATOR.'copy_source_file';
@@ -736,6 +769,19 @@ class FilesystemTest extends FilesystemTestCase
         }
     }
 
+    public function testRemoveSymlinkWithTrailingSlashPreservesTarget()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        mkdir($this->workspace.'/data');
+        file_put_contents($this->workspace.'/data/file', 'keep');
+        symlink($this->workspace.'/data', $this->workspace.'/link');
+
+        $this->filesystem->remove($this->workspace.'/link/');
+
+        $this->assertStringEqualsFile($this->workspace.'/data/file', 'keep');
+        $this->assertFalse(is_link($this->workspace.'/link'));
+    }
+
     public function testRemoveCleansInvalidLinks()
     {
         $this->markAsSkippedIfSymlinkIsMissing();
@@ -1197,6 +1243,37 @@ class FilesystemTest extends FilesystemTestCase
 
         $this->assertFileDoesNotExist($file);
         $this->assertFileExists($newPath);
+    }
+
+    public function testRenameRefusesToMoveADirectoryIntoItself()
+    {
+        $source = $this->workspace.'/source';
+        mkdir($source);
+        file_put_contents($source.'/file', 'content');
+
+        try {
+            $this->filesystem->rename($source, $source.'/missing/target');
+            $this->fail('Moving a directory inside itself should fail.');
+        } catch (IOException) {
+            $this->assertStringEqualsFile($source.'/file', 'content');
+            $this->assertDirectoryDoesNotExist($source.'/missing');
+        }
+    }
+
+    public function testRenameRefusesToOverwriteAParentDirectory()
+    {
+        $parent = $this->workspace.'/parent';
+        $this->filesystem->mkdir($parent.'/source');
+        file_put_contents($parent.'/source/file', 'content');
+        file_put_contents($parent.'/other', 'other');
+
+        try {
+            $this->filesystem->rename($parent.'/source', $parent, true);
+            $this->fail('Overwriting the parent directory should fail.');
+        } catch (IOException) {
+            $this->assertStringEqualsFile($parent.'/source/file', 'content');
+            $this->assertStringEqualsFile($parent.'/other', 'other');
+        }
     }
 
     public function testRenameThrowsExceptionIfTargetAlreadyExists()
@@ -1682,6 +1759,32 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileDoesNotExist($targetPath.'obsolete');
     }
 
+    public function testMirrorRejectsAFileBeforeCleaningTheDestination()
+    {
+        file_put_contents($this->workspace.'/source', 'invalid');
+        mkdir($this->workspace.'/target');
+        file_put_contents($this->workspace.'/target/backup', 'data');
+
+        try {
+            $this->filesystem->mirror($this->workspace.'/source', $this->workspace.'/target', null, ['delete' => true]);
+            $this->fail('Expected an invalid mirror source to be rejected.');
+        } catch (IOException|\UnexpectedValueException) {
+            $this->assertStringEqualsFile($this->workspace.'/target/backup', 'data');
+        }
+    }
+
+    public function testMirrorDoesNotCopyPreviousBackupsIntoThemselves()
+    {
+        mkdir($this->workspace.'/backup');
+        file_put_contents($this->workspace.'/backup/previous', 'previous');
+        file_put_contents($this->workspace.'/current', 'current');
+
+        $this->filesystem->mirror($this->workspace, $this->workspace.'/backup');
+
+        $this->assertStringEqualsFile($this->workspace.'/backup/current', 'current');
+        $this->assertFileDoesNotExist($this->workspace.'/backup/backup/previous');
+    }
+
     public function testMirrorCreatesEmptyDirectory()
     {
         $sourcePath = $this->workspace.\DIRECTORY_SEPARATOR.'source'.\DIRECTORY_SEPARATOR;
@@ -1899,6 +2002,23 @@ class FilesystemTest extends FilesystemTestCase
 
         $this->assertFalse($this->filesystem->exists($targetPath.'target_simlink'));
         $this->assertFalse($this->filesystem->exists($targetPath.'target'));
+    }
+
+    public function testMirrorRefusesToDeleteTheSourceThroughALinkToItsParent()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+
+        $parent = $this->workspace.'/parent';
+        $this->filesystem->mkdir($parent.'/source');
+        file_put_contents($parent.'/source/file', 'content');
+        $this->filesystem->symlink($parent, $this->workspace.'/link');
+
+        try {
+            $this->filesystem->mirror($parent.'/source', $this->workspace.'/link', null, ['delete' => true]);
+            $this->fail('Mirroring should fail before removing the source.');
+        } catch (IOException) {
+            $this->assertStringEqualsFile($parent.'/source/file', 'content');
+        }
     }
 
     public function testMirrorFromSubdirectoryInToParentDirectory()

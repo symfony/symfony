@@ -39,6 +39,13 @@ Arguments
 ^^^^^^^^^
 
 command_name
+""""""""""""
+
+The command name
+
+- **Is required**: no
+- **Is array**: no
+- **Default**: ``'help'``
 
 Options
 ^^^^^^^
@@ -101,6 +108,13 @@ Arguments
 ^^^^^^^^^
 
 namespace
+"""""""""
+
+The namespace name
+
+- **Is required**: no
+- **Is array**: no
+- **Default**: ``NULL``
 
 Options
 ^^^^^^^

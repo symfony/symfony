@@ -56,6 +56,13 @@ class PushyOptionsTest extends TestCase
         ], $options->toArray());
     }
 
+    public function testRecipientIdWithMultipleDevices()
+    {
+        $options = (new PushyOptions())->to(['first', 'second']);
+
+        $this->assertNull($options->getRecipientId());
+    }
+
     public function testTimeToLiveTooBig()
     {
         $this->expectException(InvalidArgumentException::class);

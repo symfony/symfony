@@ -463,6 +463,31 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         $this->assertSame('a test', $dialog->ask($this->createStreamableInputInterfaceMock($inputStream), $this->createOutputInterface(), $question));
     }
 
+    #[DataProvider('provideAnswersToQuestionsWithCommasInValues')]
+    public function testAutocompleteValuesWithCommas(string $answer, string $expected, Question $question)
+    {
+        if (!Terminal::hasSttyAvailable()) {
+            $this->markTestSkipped('`stty` is required to test autocomplete functionality');
+        }
+
+        $dialog = new QuestionHelper();
+        $dialog->setHelperSet(new HelperSet([new FormatterHelper()]));
+
+        $question->setMaxAttempts(1);
+
+        $this->assertSame($expected, $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream($answer)), $this->createOutputInterface(), $question));
+    }
+
+    public static function provideAnswersToQuestionsWithCommasInValues()
+    {
+        $question = (new Question('Who?'))->setAutocompleterValues(['Smith, John', 'Smith, Jane']);
+
+        yield 'completed' => ["Smith, Ja\n", 'Smith, Jane', $question];
+        yield 'completed with a tab' => ["Smith, Ja\t\n", 'Smith, Jane', $question];
+        yield 'fully typed' => ["Smith, Jane\n", 'Smith, Jane', $question];
+        yield 'choice' => ["Yes, overwrite\n", 'Yes, overwrite', new ChoiceQuestion('Continue?', ['Yes, overwrite', 'No, keep it'])];
+    }
+
     public function testAutocompleteWithTrailingBackslash()
     {
         if (!Terminal::hasSttyAvailable()) {

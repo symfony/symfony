@@ -1,0 +1,25 @@
+---------------------------------------------------------------------------
+
+by kbond at 2026-12-08T14:57:31Z
+
+> I pushed a fix for installed versions like...
+
+Awesome, thanks!
+
+> ...`latest`. Should we use that name?
+
+Yes, I like `latest` better, updated.
+
+> Should we print a note too?
+
+Good call, I output a warning.
+
+> npm shows Wanted and Latest. Worth a follow up?
+
+Yes, makes sense.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:31Z
+
+I removed the `phpstan.dist.neon` entry and fixed a docblock. PHPStan will now report the virtual `$target` argument. That's a false positive, and we don't add ignore entries for those, so a red PHPStan job is fine here. Psalm is red for an unrelated reason: it crashed before analysing anything.

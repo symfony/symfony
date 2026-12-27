@@ -260,17 +260,16 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
                         }
                     }
 
-                    while (!$body->eof()) {
-                        $data = $body->read($size);
-                        if ('' === $data && !$body->eof()) {
-                            throw new TransportException('Unable to read the request body.');
-                        }
-
+                    while (!$body->eof() && '' !== $data = $body->read($size)) {
                         if (null !== $length && 0 > $length -= \strlen($data)) {
                             throw new TransportException('Uploaded stream is longer than expected.');
                         }
 
                         yield $data;
+                    }
+
+                    if (!$body->eof()) {
+                        throw new TransportException('Unable to read the request body.');
                     }
 
                     if ($length) {

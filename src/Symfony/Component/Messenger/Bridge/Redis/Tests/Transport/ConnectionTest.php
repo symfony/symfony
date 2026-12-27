@@ -865,6 +865,18 @@ class ConnectionTest extends TestCase
         $connection->ack('1');
     }
 
+    public function testCleanupFailureDoesNotUndoAcknowledgement()
+    {
+        foreach (['ack', 'reject'] as $method) {
+            $redis = $this->createRedisMock();
+            $redis->expects($this->once())->method('xack')->willReturn(1);
+            $redis->expects($this->once())->method('xdel')->willThrowException(new \RedisException('Connection lost'));
+
+            $connection = Connection::fromDsn('redis://localhost/queue', ['delete_after_ack' => true, 'delete_after_reject' => true], $redis);
+            $connection->$method('1');
+        }
+    }
+
     public function testAckThrowsWhenNotAcknowledged()
     {
         $redis = $this->createRedisMock();

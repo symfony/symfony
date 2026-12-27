@@ -19,6 +19,7 @@ use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Lock\BlockingSharedLockStoreInterface;
 use Symfony\Component\Lock\BlockingStoreInterface;
+use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Exception\LockReleasingException;
 use Symfony\Component\Lock\Key;
@@ -403,6 +404,33 @@ class LockTest extends TestCase
         $this->assertFalse($lock->$second());
 
         $this->assertEqualsWithDelta(6, $lock->getRemainingLifetime(), 0.1);
+        sleep(7);
+        $this->assertTrue($lock->isExpired());
+    }
+
+    #[TestWith(['acquire', 'save'])]
+    #[TestWith(['acquireRead', 'saveRead'])]
+    #[TestWith(['refresh', 'putOffExpiration'])]
+    #[Group('time-sensitive')]
+    public function testStoreFailureCannotExtendAnExistingLease(string $operation, string $method)
+    {
+        $key = new Key(__METHOD__);
+        $key->reduceLifetime(10);
+        $store = $this->createStub(SharedLockStoreInterface::class);
+        $store->method($method)->willReturnCallback(static function (Key $key) {
+            $key->reduceLifetime(300);
+
+            throw new \RuntimeException('Store unavailable');
+        });
+        $lock = new Lock($key, $store, 300, false);
+
+        sleep(4);
+        try {
+            $lock->$operation();
+            $this->fail('The store error should be reported.');
+        } catch (LockAcquiringException) {
+            $this->assertEqualsWithDelta(6, $lock->getRemainingLifetime(), 0.1);
+        }
         sleep(7);
         $this->assertTrue($lock->isExpired());
     }

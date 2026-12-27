@@ -14,6 +14,7 @@ namespace Symfony\Component\Lock\Store;
 use Symfony\Component\Lock\Exception\InvalidArgumentException;
 use Symfony\Component\Lock\Exception\InvalidTtlException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 
@@ -81,13 +82,22 @@ class MemcachedStore implements PersistingStoreInterface
 
         $key->reduceLifetime($ttl);
         // Could happens when we ask a putOff after a timeout but in luck nobody steal the lock
-        if (\Memcached::RES_NOTFOUND === $this->memcached->getResultCode()) {
+        if (\Memcached::RES_NOTFOUND === $code = $this->memcached->getResultCode()) {
             if ($this->memcached->add($this->getKeyName($key), $token, $expiration)) {
                 return;
             }
 
             // no luck, with concurrency, someone else acquire the lock
             throw new LockConflictedException();
+        }
+
+        if (\Memcached::RES_SERVER_MARKED_DEAD === $code && 1 < \count($this->memcached->getServerList())) {
+            // the failed server was just removed from the pool, the next attempt uses another one
+            throw new LockConflictedException();
+        }
+
+        if (\Memcached::RES_SUCCESS !== $code) {
+            throw new LockStorageException($this->memcached->getResultMessage(), $code);
         }
 
         // Someone else steal the lock

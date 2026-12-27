@@ -195,6 +195,72 @@ class ProcessTest extends TestCase
         $this->assertFalse($p->waitUntil(static fn () => false));
     }
 
+    public function testWaitWithCallbackDoesNotRestartIterationAfterTermination()
+    {
+        $p = $this->getProcessForCode('exit(0);');
+        $p->run();
+
+        $this->assertSame(0, $p->wait(static function () {}));
+
+        $iterations = 0;
+        foreach ($p->getIterator(Process::ITER_NON_BLOCKING) as $chunk) {
+            $this->assertLessThan(10, ++$iterations, 'The iterator should end once the process is terminated.');
+        }
+    }
+
+    public function testWaitCallbackReceivesPendingOutput()
+    {
+        $marker = tempnam(sys_get_temp_dir(), 'sf_process_');
+        $p = $this->getProcessForCode('while (file_exists(getenv("MARKER"))) { clearstatcache(); usleep(1000); } echo "ready"; touch(getenv("MARKER"));', null, ['MARKER' => $marker]);
+        $p->start();
+        unlink($marker);
+
+        $limit = microtime(true) + 30;
+        while (!is_file($marker) && microtime(true) < $limit) {
+            usleep(10000);
+        }
+        $this->assertFileExists($marker);
+
+        $output = '';
+        $p->wait(static function (string $type, string $data) use (&$output) {
+            $output .= $data;
+        });
+        unlink($marker);
+
+        $this->assertSame('ready', $output);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testCallbackReceivesOutputReadByStartOnce(bool $startWithCallback)
+    {
+        $marker = tempnam(sys_get_temp_dir(), 'sf_process_');
+        unlink($marker);
+
+        // start() launches the process, iterates over the input, then reads the output: have some output written in between
+        $input = (static function () use ($marker) {
+            yield '';
+
+            $limit = microtime(true) + 30;
+            while (!is_file($marker) && microtime(true) < $limit) {
+                usleep(10000);
+            }
+        })();
+
+        $output = '';
+        $callback = static function (string $type, string $data) use (&$output) {
+            $output .= $data;
+        };
+
+        $p = $this->getProcessForCode('echo "ready"; touch(getenv("MARKER"));', null, ['MARKER' => $marker], $input);
+        $p->start($startWithCallback ? $callback : null);
+        $this->assertFileExists($marker);
+        $p->wait($callback);
+        unlink($marker);
+
+        $this->assertSame('ready', $output);
+    }
+
     public function testWaitUntilSeesOutputWrittenBeforeItIsCalled()
     {
         $marker = tempnam(sys_get_temp_dir(), 'sf_process_');
@@ -1668,6 +1734,26 @@ class ProcessTest extends TestCase
         $this->assertSame('pingpong', $process->getOutput());
     }
 
+    public function testIteratorStreamIsNotReopenedAfterPartialWrites()
+    {
+        $input = new class([str_repeat('12345678', 262144)]) extends \ArrayIterator {
+            public function current(): mixed
+            {
+                $stream = fopen('php://memory', 'w+');
+                fwrite($stream, parent::current());
+                rewind($stream);
+
+                return $stream;
+            }
+        };
+
+        // Stop after one extra byte so reopening the stream cannot feed the child indefinitely.
+        $process = $this->getProcessForCode('echo strlen(stream_get_contents(STDIN, 2097153));', null, null, $input);
+        $process->mustRun();
+
+        $this->assertSame('2097152', $process->getOutput());
+    }
+
     public function testCheckingProcessStatusWhileReadingInputDoesNotSkipOrRepeatChunks()
     {
         $input = new class(['a', 'b', 'c']) extends \ArrayIterator {
@@ -1713,6 +1799,48 @@ class ProcessTest extends TestCase
             }
         }
         $this->assertLessThan(4, $waits);
+    }
+
+    public function testInputReadFailureIsNotTreatedAsEndOfInput()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'data');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('process.read.failure', $filter::class);
+        stream_filter_append($stream, 'process.read.failure', \STREAM_FILTER_READ);
+
+        $process = $this->getProcessForCode('stream_get_contents(STDIN);', null, null, $stream);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Failed to read the process input stream.');
+        $process->run();
+    }
+
+    public function testUnreadableInputDoesNotPreventRunningTheProcess()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_process_');
+        $stream = fopen($file, 'w');
+
+        set_error_handler(static fn () => true, \E_NOTICE);
+        try {
+            $process = $this->getProcessForCode('echo "done";', null, null, $stream);
+            $process->run();
+        } finally {
+            restore_error_handler();
+            fclose($stream);
+            unlink($file);
+        }
+
+        $this->assertSame('done', $process->getOutput());
     }
 
     public function testSimpleInputStream()

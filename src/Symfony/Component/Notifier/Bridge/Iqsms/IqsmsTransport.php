@@ -76,10 +76,14 @@ final class IqsmsTransport extends AbstractTransport
             throw new TransportException('Could not reach the remote Iqsms server.', $response, 0, $e);
         }
 
-        foreach ($result['messages'] as $msg) {
-            if ('accepted' !== $msg['status']) {
+        foreach ($result['messages'] ?? [] as $msg) {
+            if ('accepted' !== ($msg['status'] ?? 'accepted')) {
                 throw new TransportException(\sprintf('Unable to send the SMS: "%s".', $msg['status']), $response);
             }
+        }
+
+        if (300 <= $response->getStatusCode() || !isset($result['messages'][0]['status'])) {
+            throw new TransportException('Unable to send the SMS.', $response);
         }
 
         $message = new SentMessage($message, (string) $this);

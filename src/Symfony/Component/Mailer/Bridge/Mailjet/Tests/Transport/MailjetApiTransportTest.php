@@ -656,4 +656,16 @@ class MailjetApiTransportTest extends TestCase
         $this->assertSame('account_default', $payload['Messages'][0]['TrackClicks']);
         $this->assertSame('disabled', $payload['Messages'][0]['TrackOpens']);
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('0')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(MailjetApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailjetApiTransport(self::USER, self::PASSWORD), $email, $envelope);
+
+        $this->assertSame('0', $payload['Messages'][0]['TextPart'] ?? null);
+        $this->assertSame('0', $payload['Messages'][0]['HTMLPart'] ?? null);
+    }
 }

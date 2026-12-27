@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\FortySixElks\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\FortySixElks\FortySixElksTransport;
 use Symfony\Component\Notifier\Exception\TransportException;
@@ -80,5 +81,19 @@ class FortySixElksTransportTest extends TransportTestCase
             'Missing key from',
             'Unable to post the 46elks message: Missing key from',
         ];
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            parse_str($options['body'], $body);
+
+            return new JsonMockResponse(['id' => '1']);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $body['message'] ?? null);
     }
 }

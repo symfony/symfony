@@ -113,6 +113,15 @@ class ConnectionTest extends TestCase
         );
     }
 
+    public function testZeroQueueNameInDsn()
+    {
+        $httpClient = new MockHttpClient();
+        $this->assertEquals(
+            Connection::fromDsn('sqs://default', ['queue_name' => '0'], $httpClient),
+            Connection::fromDsn('sqs://default/0', [], $httpClient)
+        );
+    }
+
     public function testDsnPrecedence()
     {
         $httpClient = new MockHttpClient();
@@ -524,6 +533,52 @@ class ConnectionTest extends TestCase
         ]]));
 
         $this->assertEquals($headers, $connection->get()[0]['headers']);
+    }
+
+    #[Group('time-sensitive')]
+    public function testGetDoesNotHandOutExpiredBufferedReceipts()
+    {
+        ClockMock::register(Connection::class);
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->exactly(2))->method('receiveMessage')->willReturn(
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'first', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'expired', 'Body' => 'bar']),
+            ]]),
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'fresh', 'Body' => 'bar']),
+            ]]),
+        );
+        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+
+        $this->assertSame('first', $connection->get()[0]['id']);
+        ClockMock::sleep(31);
+        $this->assertSame('fresh', $connection->get()[0]['id']);
+    }
+
+    #[Group('time-sensitive')]
+    public function testExpiredReceiptsAreDroppedPerBatch()
+    {
+        ClockMock::register(Connection::class);
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->exactly(2))->method('receiveMessage')->willReturn(
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'a1', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'a2', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'a3', 'Body' => 'foo']),
+            ]]),
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'b1', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'b2', 'Body' => 'foo']),
+            ]]),
+        );
+        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+
+        $this->assertSame(['a1'], array_column($connection->get(), 'id'));
+        ClockMock::sleep(20);
+        $this->assertSame(['a2', 'a3', 'b1'], array_column($connection->get(3), 'id'));
+        ClockMock::sleep(15);
+        $this->assertSame(['b2'], array_column($connection->get(), 'id'));
     }
 
     public function testGetIgnoresMessengerHeadersThatAreNotAJsonObject()

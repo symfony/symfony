@@ -40,7 +40,7 @@ class FormTypeValidatorExtension extends BaseValidatorExtension
             trigger_deprecation('symfony/form', '8.1', \sprintf('Passing a boolean as a second argument of "%s"\'s constructor is deprecated; pass a "%s" instead.', self::class, ViolationMapperInterface::class));
             $violationMapper = null;
         }
-        $this->violationMapper = $violationMapper ?? new ViolationMapper($formRenderer, $translator);
+        $this->violationMapper = $violationMapper ?? new ViolationMapper($formRenderer, $translator, $validator);
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void

@@ -80,7 +80,9 @@ class InMemoryStore implements SharedLockStoreInterface
 
     public function putOffExpiration(Key $key, float $ttl): void
     {
-        // do nothing, memory locks forever.
+        if (!$this->exists($key)) {
+            throw new LockConflictedException();
+        }
     }
 
     public function delete(Key $key): void

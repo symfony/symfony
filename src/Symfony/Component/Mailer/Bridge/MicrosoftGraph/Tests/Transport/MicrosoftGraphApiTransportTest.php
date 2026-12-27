@@ -453,4 +453,15 @@ class MicrosoftGraphApiTransportTest extends TestCase
 
         $this->assertSame('https://graph/v1.0/users/jane%2540example.org%2Fmessages%2F1%2Fforward%23@symfony.com/sendMail', $requestedUrl);
     }
+
+    public function testHtmlBodyEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('foo')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(MicrosoftGraphApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MicrosoftGraphApiTransport('graph', new TokenManagerMock(), false), $email, $envelope);
+
+        $this->assertSame('0', $payload['message']['body']['content'] ?? null);
+    }
 }

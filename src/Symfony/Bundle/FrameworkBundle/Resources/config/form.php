@@ -56,6 +56,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 service('twig.form.renderer')->ignoreOnInvalid(),
                 service('translator')->ignoreOnInvalid(),
+                service('validator')->ignoreOnInvalid(),
             ])
 
         ->alias(ViolationMapperInterface::class, 'form.violation_mapper')

@@ -37,6 +37,6 @@ class EnvClosure implements \Stringable
 
     public function __toString(): string
     {
-        return $this->__invoke();
+        return $this->__invoke() ?? '';
     }
 }

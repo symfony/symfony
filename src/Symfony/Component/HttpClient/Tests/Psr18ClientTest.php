@@ -15,6 +15,7 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -160,6 +161,35 @@ class Psr18ClientTest extends TestCase
     {
         yield [(1 << 21) + 1, 'Uploaded stream is longer than expected.'];
         yield [(1 << 21) - 1, 'Uploaded stream is shorter than expected.'];
+    }
+
+    #[TestWith([null])]
+    #[TestWith([7])]
+    public function testConsumedBodyWithFailedRewind(?int $size)
+    {
+        $factory = new Psr17Factory();
+        $body = new class('payload', $size) extends UnknownSizeStream {
+            public function __construct(string $content, private ?int $size)
+            {
+                parent::__construct($content);
+            }
+
+            public function getSize(): ?int
+            {
+                return $this->size;
+            }
+
+            public function seek($offset, $whence = \SEEK_SET): void
+            {
+                throw new \RuntimeException('Seek failed');
+            }
+        };
+        $body->getContents();
+        $client = new Psr18Client(new MockHttpClient(), $factory, $factory);
+
+        $this->expectException(Psr18NetworkException::class);
+        $this->expectExceptionMessage('Cannot rewind the request body.');
+        $client->sendRequest($factory->createRequest('POST', 'https://example.com')->withBody($body));
     }
 
     public function testNetworkException()

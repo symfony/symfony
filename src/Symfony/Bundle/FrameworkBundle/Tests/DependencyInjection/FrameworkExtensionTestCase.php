@@ -1738,6 +1738,18 @@ abstract class FrameworkExtensionTestCase extends TestCase
         }
     }
 
+    public function testTagAwarePoolsAreReset()
+    {
+        $container = $this->createContainerFromFile('cache');
+
+        $this->assertSame([['method' => 'reset', 'on_shutdown' => 'flag']], $container->getDefinition('cache.app.taggable')->getTag('kernel.reset'));
+        $this->assertSame([['method' => 'reset', 'on_shutdown' => 'flag']], $container->getDefinition('.cache.foobar.taggable')->getTag('kernel.reset'));
+
+        $container = $this->createContainerFromFile('http_client_default_options');
+
+        $this->assertSame([['method' => 'reset', 'on_shutdown' => 'flag']], $container->getDefinition('cache.http_client')->getTag('kernel.reset'));
+    }
+
     #[DataProvider('appRedisTagAwareConfigProvider')]
     public function testCacheTaggableTagAppliedToRedisAwareAppPool(string $configFile)
     {

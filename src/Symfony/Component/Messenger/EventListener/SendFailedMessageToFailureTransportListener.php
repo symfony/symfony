@@ -16,6 +16,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageSkipEvent;
+use Symfony\Component\Messenger\Exception\RuntimeException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
@@ -93,7 +94,7 @@ class SendFailedMessageToFailureTransportListener implements EventSubscriberInte
         }
 
         if (!$this->failureSenders->has($senderName)) {
-            return;
+            throw new RuntimeException(\sprintf('Cannot requeue the skipped message because no failure sender is configured for "%s".', $senderName));
         }
 
         $envelope = $this->failureSenders->get($senderName)->send($envelope->with(new DelayStamp(0)));

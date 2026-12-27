@@ -1553,6 +1553,57 @@ b'])]
         yield ['Forwarded', Request::HEADER_FORWARDED, ['for=192.168.1.10', 'for=203.0.113.9']];
     }
 
+    public function testPayloadRejectsStalledRequestStream()
+    {
+        $wrapper = new class {
+            public $context;
+            private string $data = '{"quantity":2}';
+
+            public function stream_open(): bool
+            {
+                return true;
+            }
+
+            public function stream_stat(): array
+            {
+                return [];
+            }
+
+            public function stream_seek(): bool
+            {
+                return true;
+            }
+
+            public function stream_tell(): int
+            {
+                return 0;
+            }
+
+            public function stream_read(): string
+            {
+                [$data, $this->data] = [$this->data, ''];
+
+                return $data;
+            }
+
+            public function stream_eof(): bool
+            {
+                return false;
+            }
+        };
+        stream_wrapper_register('stalled-request', $wrapper::class);
+
+        try {
+            $request = new Request([], [], [], [], [], [], fopen('stalled-request://body', 'r'));
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('Unable to read the request body stream.');
+            $request->getPayload();
+        } finally {
+            stream_wrapper_unregister('stalled-request');
+        }
+    }
+
     public function testGetContentWorksTwiceInDefaultMode()
     {
         $req = new Request();

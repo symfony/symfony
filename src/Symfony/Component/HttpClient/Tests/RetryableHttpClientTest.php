@@ -33,22 +33,27 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
+// must be loaded before the first pause, because PHP keeps the function that it finds then
+require_once __DIR__.'/Fixtures/time_nanosleep.php';
+
 class RetryableHttpClientTest extends TestCase
 {
     use TestServerPortTrait;
 
-    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
-    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
     public function testLongRetryAfterWithoutPauseHandler()
     {
-        eval('namespace Symfony\Component\HttpClient\Response; function time_nanosleep(int $seconds, int $nanoseconds): bool { $GLOBALS["pauses"][] = [$seconds, $nanoseconds]; return true; }');
+        $GLOBALS['recorded_pauses'] = [];
         $client = new RetryableHttpClient(new MockHttpClient([
             new MockResponse('', ['http_code' => 503, 'response_headers' => ['Retry-After: 4295']]),
             new MockResponse('ok'),
         ]));
 
-        $this->assertSame('ok', $client->request('GET', 'https://example.com')->getContent());
-        $this->assertSame([[4295, 0]], $GLOBALS['pauses']);
+        try {
+            $this->assertSame('ok', $client->request('GET', 'https://example.com')->getContent());
+            $this->assertSame([[4295, 0]], $GLOBALS['recorded_pauses']);
+        } finally {
+            unset($GLOBALS['recorded_pauses']);
+        }
     }
 
     public function testRetryOnError()
@@ -173,6 +178,24 @@ class RetryableHttpClientTest extends TestCase
         }
     }
 
+    public function testRetryRewindsTheDefaultBody()
+    {
+        $body = fopen('php://temp', 'r+');
+        fwrite($body, 'payload');
+        rewind($body);
+
+        $sent = [];
+        $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent) {
+            $sent[] = self::readBody($options['body']);
+
+            return new MockResponse('', ['http_code' => 1 === \count($sent) ? 503 : 200]);
+        }), new GenericRetryStrategy([503], 0), 1);
+
+        $response = $client->withOptions(['body' => $body])->request('PUT', 'http://example.com/');
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['payload', 'payload'], $sent);
+    }
+
     public function testRetrySendsTheStreamBodyAgain()
     {
         $body = fopen('php://temp', 'r+');
@@ -278,6 +301,7 @@ class RetryableHttpClientTest extends TestCase
                 yield 'load';
             },
             'iterator' => new \ArrayIterator(['pay', 'load']),
+            'filtered iterator' => new \CallbackFilterIterator(new \ArrayIterator(['pay', 'load']), static fn () => true),
         ];
 
         foreach ($bodies as $type => $body) {
@@ -298,6 +322,11 @@ class RetryableHttpClientTest extends TestCase
         $chunks = ['pay', 'load'];
         $bodies = [
             'non-rewindable iterator' => new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])),
+            'filtered non-rewindable iterator' => new \CallbackFilterIterator(new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])), static fn () => true),
+            'filtered generator' => new \CallbackFilterIterator((static function () {
+                yield 'pay';
+                yield 'load';
+            })(), static fn () => true),
             'generator' => (static function () {
                 yield 'pay';
                 yield 'load';

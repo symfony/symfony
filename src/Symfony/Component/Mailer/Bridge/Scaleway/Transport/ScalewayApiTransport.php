@@ -90,10 +90,10 @@ final class ScalewayApiTransport extends AbstractApiTransport
         if ($emails = $email->getBcc()) {
             $payload['bcc'] = $this->formatAddresses($emails);
         }
-        if ($email->getTextBody()) {
+        if ('' !== ($email->getTextBody() ?? '')) {
             $payload['text'] = $email->getTextBody();
         }
-        if ($email->getHtmlBody()) {
+        if ('' !== ($email->getHtmlBody() ?? '')) {
             $payload['html'] = $email->getHtmlBody();
         }
         if ($attachments = $this->prepareAttachments($email)) {

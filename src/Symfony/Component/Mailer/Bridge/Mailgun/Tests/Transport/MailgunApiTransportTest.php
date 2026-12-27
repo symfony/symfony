@@ -548,4 +548,16 @@ class MailgunApiTransportTest extends TestCase
         $this->assertArrayNotHasKey('o:tracking-clicks', $payload);
         $this->assertArrayNotHasKey('h:X-Track', $payload);
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('0')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(MailgunApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailgunApiTransport('ACCESS_KEY', 'DOMAIN'), $email, $envelope);
+
+        $this->assertSame('0', $payload['text'] ?? null);
+        $this->assertSame('0', $payload['html'] ?? null);
+    }
 }

@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\ContactEveryone\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\ContactEveryone\ContactEveryoneOptions;
 use Symfony\Component\Notifier\Bridge\ContactEveryone\ContactEveryoneTransport;
@@ -94,5 +95,19 @@ final class ContactEveryoneTransportTest extends TransportTestCase
         yield 'empty error body' => [new MockResponse('', ['http_code' => 502])];
         yield 'error body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 502])];
         yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $query = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$query): JsonMockResponse {
+            $query = $options['query'];
+
+            return new JsonMockResponse([]);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $query['msg'] ?? null);
     }
 }

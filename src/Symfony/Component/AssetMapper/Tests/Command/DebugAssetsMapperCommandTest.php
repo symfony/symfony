@@ -13,6 +13,9 @@ namespace Symfony\Component\AssetMapper\Tests\Command;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\AssetMapper\AssetMapperInterface;
+use Symfony\Component\AssetMapper\AssetMapperRepository;
+use Symfony\Component\AssetMapper\Command\DebugAssetMapperCommand;
 use Symfony\Component\AssetMapper\Tests\Fixtures\AssetMapperTestAppKernel;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
@@ -53,6 +56,20 @@ class DebugAssetsMapperCommandTest extends TestCase
         $this->assertSame(0, $res);
         $this->assertStringNotContainsString('stimulus', $tester->getDisplay());
         $this->assertStringContainsString('lodash', $tester->getDisplay());
+    }
+
+    public function testCommandFindsNameInTheShortenedPartOfAPath()
+    {
+        $projectDir = (new AssetMapperTestAppKernel('test', true))->getProjectDir();
+        (new Filesystem())->mkdir($directory = $projectDir.'/assets/themes/winter-holidays/components/navigation-menu/icons');
+        $mapper = $this->createStub(AssetMapperInterface::class);
+        $mapper->method('allAssets')->willReturn([]);
+
+        $tester = new CommandTester(new DebugAssetMapperCommand($mapper, new AssetMapperRepository([$directory => ''], $projectDir), $projectDir));
+        $tester->execute(['name' => 'components']);
+
+        $this->assertStringContainsString('...', $tester->getDisplay());
+        $this->assertStringNotContainsString('No paths found.', $tester->getDisplay());
     }
 
     public function testCommandFiltersExtension()

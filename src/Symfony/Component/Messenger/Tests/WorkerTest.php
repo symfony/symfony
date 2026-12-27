@@ -17,6 +17,7 @@ use Amp\Sync\Channel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
@@ -1723,6 +1724,60 @@ class WorkerTest extends TestCase
             ['Starting worker.', ['transport_names' => ['transport1', 'transport2']]],
             ['Worker stopped because no message was available', []],
         ], $logs);
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[TestWith([false, '2 seconds', 1.9, 30])]
+    #[TestWith([true, '1 hour', 0, 30])]
+    public function testOnlySignalsThatStopTheWorkerEndTheRateLimitWait(bool $stop, string $interval, float $minDuration, float $maxDuration)
+    {
+        ClockMock::withClockMock(false);
+
+        $receiver = new DummyReceiver([[new Envelope(new DummyMessage('message1')), new Envelope(new DummyMessage('message2'))]]);
+
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnArgument(0);
+
+        $start = 0;
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(2));
+        $eventDispatcher->addListener(WorkerRateLimitedEvent::class, static function () use (&$start) {
+            $start = microtime(true);
+            exec(\sprintf('(sleep 0.2; kill -USR1 %d) > /dev/null 2>&1 &', getmypid()));
+        });
+
+        $rateLimitFactory = new RateLimiterFactory([
+            'id' => 'bus',
+            'policy' => 'fixed_window',
+            'limit' => 1,
+            'interval' => $interval,
+        ], new InMemoryStorage());
+
+        $worker = new Worker(['bus' => $receiver], $bus, $eventDispatcher, null, ['bus' => $rateLimitFactory]);
+
+        $signals = 0;
+        $asyncSignals = pcntl_async_signals(true);
+        $handler = pcntl_signal_get_handler(\SIGUSR1);
+        pcntl_signal(\SIGUSR1, static function () use ($worker, $stop, &$signals) {
+            ++$signals;
+
+            if ($stop) {
+                $worker->stop();
+            }
+        });
+
+        try {
+            $worker->run();
+            $duration = microtime(true) - $start;
+        } finally {
+            pcntl_signal(\SIGUSR1, $handler);
+            pcntl_async_signals($asyncSignals);
+        }
+
+        $this->assertSame(1, $signals);
+        $this->assertSame(2, $receiver->getAcknowledgeCount());
+        $this->assertGreaterThanOrEqual($minDuration, $duration);
+        $this->assertLessThan($maxDuration, $duration);
     }
 
     public function testWorkerReachesTheConfiguredRateLimit()

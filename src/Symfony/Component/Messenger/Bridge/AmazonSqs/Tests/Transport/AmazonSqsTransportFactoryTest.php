@@ -11,11 +11,13 @@
 
 namespace Symfony\Component\Messenger\Bridge\AmazonSqs\Tests\Transport;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\Messenger\Bridge\AmazonSqs\Transport\AmazonSqsTransportFactory;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
@@ -34,6 +36,24 @@ class AmazonSqsTransportFactoryTest extends TestCase
         $this->assertFalse($factory->supports('https://sqs.us-east-2.amazonaws.co.uk/123456789012/queue', []));
         $this->assertFalse($factory->supports('redis://localhost', []));
         $this->assertFalse($factory->supports('invalid-dsn', []));
+    }
+
+    #[TestWith([true, '', 1, 1])]
+    #[TestWith([false, '', 1, 0])]
+    #[TestWith([true, '&delete_on_rejection=true', 1, 1])]
+    #[TestWith([true, '&delete_on_rejection=false', 1, 0])]
+    #[TestWith([false, '&delete_on_rejection=true', 1, 1])]
+    #[TestWith([false, '', 0, 1])]
+    #[TestWith([false, '&delete_on_rejection=false', 1, 0])]
+    public function testRetryUsesTheRejectionPolicy(bool $delete, string $query, int $retryCount, int $requests)
+    {
+        $client = new MockHttpClient();
+        $factory = new AmazonSqsTransportFactory(null, $client);
+        $transport = $factory->createTransport('https://sqs.us-east-2.amazonaws.com/1111/messages?access_key=KEY&secret_key=SECRET'.$query, ['auto_setup' => false, 'delete_on_rejection' => $delete], Serializer::create());
+
+        $transport->send(new Envelope(new \stdClass(), [new RedeliveryStamp($retryCount)]));
+
+        $this->assertSame($requests, $client->getRequestsCount());
     }
 
     public function testCustomHttpClient()

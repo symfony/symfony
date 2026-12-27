@@ -100,7 +100,9 @@ class ZookeeperStore implements PersistingStoreInterface
 
     public function putOffExpiration(Key $key, float $ttl): void
     {
-        // do nothing, zookeeper locks forever.
+        if (!$this->exists($key)) {
+            throw new LockConflictedException();
+        }
     }
 
     /**

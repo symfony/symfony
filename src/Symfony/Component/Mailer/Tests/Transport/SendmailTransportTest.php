@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Mailer\Tests\Transport;
 
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mailer\DelayedEnvelope;
 use Symfony\Component\Mailer\Envelope;
@@ -86,6 +88,70 @@ class SendmailTransportTest extends TestCase
         $sendmailTransport->send($mail, $envelope);
 
         $this->assertStringEqualsFile($this->argsPath, __DIR__.'/Fixtures/fake-sendmail.php -ffrom@mail.com -- recipient@mail.com');
+    }
+
+    public function testNonInteractiveProcessCanWriteOutputBeforeReadingTheMessage()
+    {
+        $this->skipOnWindows();
+
+        $code = <<<'PHP'
+            stream_set_blocking(STDOUT, false);
+            $written = fwrite(STDOUT, str_repeat('x', 2097152));
+            stream_get_contents(STDIN);
+            if (2097152 !== $written) {
+                exit(1);
+            }
+            fwrite(STDOUT, 'end of diagnostics');
+            exit(42);
+            PHP;
+        $stream = new ProcessStream();
+        $stream->setCommand(escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code));
+        $stream->initialize();
+        $stream->write(str_repeat('a', 2097152));
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('end of diagnostics');
+        $stream->terminate();
+    }
+
+    public function testLargeStandardErrorIsFullyCaptured()
+    {
+        $this->skipOnWindows();
+
+        $code = <<<'PHP'
+            stream_get_contents(STDIN);
+            stream_set_blocking(STDERR, false);
+            for ($i = 0; $i < 256; ++$i) {
+                if (8192 !== fwrite(STDERR, str_repeat('x', 8192))) {
+                    exit(1);
+                }
+            }
+            fwrite(STDERR, 'end of diagnostics');
+            exit(42);
+            PHP;
+        $stream = new ProcessStream();
+        $stream->setCommand(escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code));
+        $stream->initialize();
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('end of diagnostics');
+        $stream->terminate();
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testStandardErrorIsCapturedWithoutTemporaryFile()
+    {
+        $this->skipOnWindows();
+
+        eval('namespace Symfony\\Component\\Mailer\\Transport\\Smtp\\Stream; function tmpfile() { return false; }');
+
+        $stream = new ProcessStream();
+        $stream->setCommand(escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg('stream_get_contents(STDIN); fwrite(STDERR, "diagnostics"); exit(42);'));
+        $stream->initialize();
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Process failed with exit code 42: diagnostics');
+        $stream->terminate();
     }
 
     public function testThrowsTransportExceptionOnFailure()

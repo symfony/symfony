@@ -65,6 +65,15 @@ class EsmtpTransportFactoryTest extends AbstractTransportFactoryTestCase
             $transport,
         ];
 
+        $transport = new EsmtpTransport('localhost', 25, false, null, $logger);
+        $transport->setUsername('0');
+        $transport->setPassword('0');
+
+        yield [
+            Dsn::fromString('smtp://0:0@localhost'),
+            $transport,
+        ];
+
         $transport = new EsmtpTransport('example.com', 99, true, null, $logger);
         $transport->setUsername(self::USER);
         $transport->setPassword(self::PASSWORD);

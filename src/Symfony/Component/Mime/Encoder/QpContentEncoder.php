@@ -26,8 +26,8 @@ final class QpContentEncoder implements ContentEncoderInterface
 
         // we don't use PHP stream filters here as the content should be small enough
         $content = '';
-        while ('' !== $chunk = fread($stream, 16372)) {
-            if (false === $chunk) {
+        while (!feof($stream)) {
+            if (false === $chunk = fread($stream, 16372)) {
                 throw new RuntimeException('Unable to read the content stream.');
             }
             $content .= $chunk;

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\AllMySms\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\AllMySms\AllMySmsOptions;
 use Symfony\Component\Notifier\Bridge\AllMySms\AllMySmsTransport;
@@ -71,5 +72,19 @@ final class AllMySmsTransportTest extends TransportTestCase
         $this->assertSame(1, $sentMessage->getInfo('nbSms'));
         $this->assertSame(2.81, $sentMessage->getInfo('balance'));
         $this->assertSame(0.19, $sentMessage->getInfo('cost'));
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['smsId' => '1'], ['http_code' => 201]);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $body['text'] ?? null);
     }
 }

@@ -14,6 +14,8 @@ namespace Symfony\Component\Lock\Tests\Store;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Lock\Exception\InvalidTtlException;
+use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\Store\MemcachedStore;
@@ -110,6 +112,26 @@ class MemcachedStoreTest extends AbstractStoreTestCase
 
         $store->save($key);
         $store->putOffExpiration($key, 100 * 365 * 86400);
+    }
+
+    public function testUnavailableMemcachedDoesNotReportLockContention()
+    {
+        $store = new MemcachedStore(new \Memcached());
+
+        $this->expectException(LockStorageException::class);
+        $store->save(new Key(__METHOD__));
+    }
+
+    public function testFailedServerRemovedFromThePoolCanBeRetried()
+    {
+        $memcached = $this->createMock(\Memcached::class);
+        $memcached->method('add')->willReturn(false);
+        $memcached->method('get')->willReturn(\Memcached::GET_ERROR_RETURN_VALUE);
+        $memcached->method('getResultCode')->willReturn(\Memcached::RES_SERVER_MARKED_DEAD);
+        $memcached->method('getServerList')->willReturn([['host' => 'a'], ['host' => 'b']]);
+
+        $this->expectException(LockConflictedException::class);
+        (new MemcachedStore($memcached))->save(new Key(__METHOD__));
     }
 
     public function testInvalidTtl()

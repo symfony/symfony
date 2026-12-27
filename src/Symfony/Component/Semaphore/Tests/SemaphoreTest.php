@@ -13,6 +13,7 @@ namespace Symfony\Component\Semaphore\Tests;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Semaphore\Exception\RuntimeException;
 use Symfony\Component\Semaphore\Exception\SemaphoreAcquiringException;
 use Symfony\Component\Semaphore\Exception\SemaphoreExpiredException;
 use Symfony\Component\Semaphore\Exception\SemaphoreReleasingException;
@@ -108,6 +109,38 @@ class SemaphoreTest extends TestCase
 
         $semaphore->refresh(40.0);
         $this->assertGreaterThanOrEqual(39.0, $key->getRemainingLifetime());
+    }
+
+    public function testExpiredPermitStaysExpiredAfterFailedRefresh()
+    {
+        $key = new Key('key', 1);
+        $store = $this->createStub(PersistingStoreInterface::class);
+        $store->method('putOffExpiration')->willThrowException(new SemaphoreExpiredException($key, 'expired'));
+        $semaphore = new Semaphore($key, $store);
+        $this->assertTrue($semaphore->acquire());
+
+        try {
+            $semaphore->refresh();
+            $this->fail('Refreshing an expired permit should fail.');
+        } catch (SemaphoreExpiredException) {
+            $this->assertTrue($semaphore->isExpired());
+        }
+    }
+
+    public function testStoreErrorDoesNotChangeTheExpiration()
+    {
+        $key = new Key('key', 1);
+        $store = $this->createStub(PersistingStoreInterface::class);
+        $store->method('putOffExpiration')->willThrowException(new \RuntimeException('Store unavailable'));
+        $semaphore = new Semaphore($key, $store, 10.0);
+        $this->assertTrue($semaphore->acquire());
+
+        try {
+            $semaphore->refresh(300.0);
+            $this->fail('The store error should be reported.');
+        } catch (RuntimeException) {
+            $this->assertEqualsWithDelta(10.0, $semaphore->getRemainingLifetime(), 1.0);
+        }
     }
 
     public function testRefreshWhenItFails()

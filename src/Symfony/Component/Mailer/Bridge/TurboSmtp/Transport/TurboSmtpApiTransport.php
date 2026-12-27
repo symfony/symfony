@@ -86,11 +86,11 @@ final class TurboSmtpApiTransport extends AbstractApiTransport
             'subject' => $email->getSubject(),
         ];
 
-        if ($text = $email->getTextBody()) {
+        if ('' !== $text = $email->getTextBody() ?? '') {
             $payload['content'] = $text;
         }
 
-        if ($html = $email->getHtmlBody()) {
+        if ('' !== $html = $email->getHtmlBody() ?? '') {
             $payload['html_content'] = $html;
         }
 

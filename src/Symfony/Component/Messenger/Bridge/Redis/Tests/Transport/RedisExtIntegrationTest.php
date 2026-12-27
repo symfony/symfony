@@ -278,6 +278,17 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertSame(['message' => json_encode(['body' => 'not json', 'headers' => []])], $message[0]['data']);
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['{"body":{"id":42}}'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['{"body":"order","headers":"external"}'])]
+    public function testDelayedExternalPayloadDoesNotBlockTheTransport(string $payload)
+    {
+        $this->connection->add('ready', []);
+        $this->redis->rawCommand('ZADD', $this->getConnectionStream($this->connection).'__queue', '0', $payload);
+
+        $this->assertSame(['message' => json_encode(['body' => 'ready', 'headers' => []])], $this->connection->get()[0]['data']);
+        $this->assertSame(['message' => json_encode(['body' => $payload, 'headers' => []])], $this->connection->get()[0]['data']);
+    }
+
     public function testConnectionBelowRedeliverTimeout()
     {
         // lower redeliver timeout and claim interval

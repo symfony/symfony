@@ -161,6 +161,10 @@ final class SlidingWindow implements LimiterStateInterface
             $data[''] = $this->maxSize;
         }
 
+        if (0xFFFFFFFF < $this->hitCount || 0xFFFFFFFF < $this->hitCountForLastWindow) {
+            $data['counts'] = [$this->hitCount, $this->hitCountForLastWindow];
+        }
+
         return $data;
     }
 
@@ -185,6 +189,9 @@ final class SlidingWindow implements LimiterStateInterface
         $this->windowEndAt = $data[$pack];
         $this->maxSize = $data[''] ?? null;
         ['a' => $this->hitCount, 'b' => $this->hitCountForLastWindow, 'c' => $this->intervalInSeconds] = unpack('Na/Nb/Nc', $pack);
+        if (isset($data['counts'])) {
+            [$this->hitCount, $this->hitCountForLastWindow] = $data['counts'];
+        }
         $this->id = substr($pack, 12);
     }
 }

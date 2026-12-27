@@ -21,9 +21,7 @@ use Symfony\Contracts\Service\ResetInterface;
  */
 class ThrottlingHttpClient implements HttpClientInterface, ResetInterface
 {
-    use DecoratorTrait {
-        reset as private traitReset;
-    }
+    use DecoratorTrait;
 
     public function __construct(
         HttpClientInterface $client,
@@ -46,14 +44,5 @@ class ThrottlingHttpClient implements HttpClientInterface, ResetInterface
         }
 
         return $response;
-    }
-
-    /**
-     * @param bool $shutdown Whether the client is being shut down
-     */
-    public function reset(/* bool $shutdown = false */): void
-    {
-        $this->traitReset(...\func_get_args());
-        $this->rateLimiter->reset();
     }
 }

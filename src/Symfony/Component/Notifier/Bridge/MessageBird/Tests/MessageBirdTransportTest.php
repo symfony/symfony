@@ -46,6 +46,31 @@ final class MessageBirdTransportTest extends TransportTestCase
         yield [new DummyMessage()];
     }
 
+    public function testImmediateDeliveryFailure()
+    {
+        $client = new MockHttpClient(new JsonMockResponse([
+            'id' => 'abc',
+            'recipients' => ['totalCount' => 1, 'totalDeliveryFailedCount' => 1],
+        ], ['http_code' => 201]));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to deliver the SMS.');
+
+        self::createTransport($client)->send(new SmsMessage('0611223344', 'Hello!'));
+    }
+
+    public function testPartialDeliveryFailureIsNotReportedAsAFailure()
+    {
+        $client = new MockHttpClient(new JsonMockResponse([
+            'id' => 'abc',
+            'recipients' => ['totalCount' => 3, 'totalDeliveryFailedCount' => 1],
+        ], ['http_code' => 201]));
+
+        $sentMessage = self::createTransport($client)->send(new SmsMessage('0611223344', 'Hello!', '', (new MessageBirdOptions())->groupIds(['group'])));
+
+        $this->assertSame('abc', $sentMessage->getMessageId());
+    }
+
     public function testSendKeepsZeroOptionValues()
     {
         $requestBody = null;

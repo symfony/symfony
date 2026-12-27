@@ -518,4 +518,20 @@ class SesApiAsyncAwsTransportTest extends TestCase
 
         $this->assertSame('foobar', $message->getMessageId());
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): ResponseInterface {
+            $body = json_decode($options['body'], true)['Content']['Simple']['Body'];
+
+            return new MockResponse('{"MessageId": "foobar"}');
+        });
+
+        $transport = new SesApiAsyncAwsTransport(new SesClient(Configuration::create(['sharedConfigFile' => false]), new NullProvider(), $client));
+        $transport->send((new Email())->from('foo@example.com')->to('bar@example.com')->subject('Hello!')->text('0')->html('0'));
+
+        $this->assertSame('0', $body['Text']['Data'] ?? null);
+        $this->assertSame('0', $body['Html']['Data'] ?? null);
+    }
 }

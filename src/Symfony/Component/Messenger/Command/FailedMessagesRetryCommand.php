@@ -313,6 +313,10 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             }
 
             if ('skip' === $choice) {
+                if (!$this->scopedDispatcher->hasListeners(WorkerMessageSkipEvent::class)) {
+                    throw new RuntimeException('Cannot requeue the skipped message because no skip listener is registered.');
+                }
+
                 // the worker adds the ReceivedStamp after this listener: without a TrustStamp, the message would look dispatched in this process
                 $skipped = $envelope->last(TrustStamp::class) ? $envelope : $envelope->with(TrustStamp::untrusted());
                 $event = $this->scopedDispatcher->dispatch(new WorkerMessageSkipEvent($skipped->with(new ReceivedStamp($failureTransportName)), $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));

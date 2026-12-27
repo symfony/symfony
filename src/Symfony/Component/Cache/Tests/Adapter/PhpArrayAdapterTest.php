@@ -12,12 +12,16 @@
 namespace Symfony\Component\Cache\Tests\Adapter;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Cache\Adapter\PhpArrayAdapter;
+use Symfony\Component\Cache\Exception\CacheException;
 use Symfony\Component\Filesystem\Filesystem;
 
 #[Group('time-sensitive')]
@@ -170,6 +174,32 @@ class PhpArrayAdapterTest extends AdapterTestCase
 
         $this->assertFalse($adapter->deleteItems(['foo']), 'A stored key cannot be deleted.');
         $this->assertTrue($fallback->hasItem('foo'), 'A stored key must not be deleted from the fallback pool.');
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testFailedWarmUpPreservesThePreviousCache()
+    {
+        $adapter = new PhpArrayAdapter(self::$file, new NullAdapter());
+        $adapter->warmUp(['foo' => 'old']);
+        $previous = file_get_contents(self::$file);
+
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, \POSIX_RLIMIT_INFINITY)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        try {
+            $adapter->warmUp(['foo' => str_repeat('a', 131072)]);
+            $this->fail('The incomplete write should have failed.');
+        } catch (CacheException) {
+            $this->assertSame($previous, file_get_contents(self::$file));
+            $this->assertSame([self::$file], glob(\dirname(self::$file).'/*'));
+        } finally {
+            posix_setrlimit(\POSIX_RLIMIT_FSIZE, \POSIX_RLIMIT_INFINITY, \POSIX_RLIMIT_INFINITY);
+        }
     }
 
     public function testWarmUpWhenTheDirectoryIsCreatedConcurrently()

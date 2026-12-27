@@ -434,6 +434,14 @@ class Email extends Message
 
         $this->ensureBodyValid();
 
+        // Keep one-shot bodies available if the rendered email is serialized or rebuilt later.
+        if (\is_resource($this->text) && !stream_get_meta_data($this->text)['seekable']) {
+            $this->text = (new TextPart($this->text))->getBody();
+        }
+        if (\is_resource($this->html) && !stream_get_meta_data($this->html)['seekable']) {
+            $this->html = (new TextPart($this->html))->getBody();
+        }
+
         [$htmlPart, $otherParts, $relatedParts] = $this->prepareParts();
 
         $part = null === $this->text ? null : new TextPart($this->text, $this->textCharset);

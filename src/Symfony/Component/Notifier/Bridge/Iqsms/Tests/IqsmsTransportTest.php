@@ -12,7 +12,9 @@
 namespace Symfony\Component\Notifier\Bridge\Iqsms\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Iqsms\IqsmsTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -24,6 +26,23 @@ final class IqsmsTransportTest extends TransportTestCase
     public static function createTransport(?HttpClientInterface $client = null): IqsmsTransport
     {
         return new IqsmsTransport('login', 'password', 'sender', $client ?? new MockHttpClient());
+    }
+
+    public function testRequestFailureWithoutReceiptsRaisesATransportException()
+    {
+        $transport = self::createTransport(new MockHttpClient(new JsonMockResponse(['status' => 'error'], ['http_code' => 503])));
+
+        $this->expectException(TransportException::class);
+        $transport->send(new SmsMessage('0611223344', 'Hello'));
+    }
+
+    public function testStatusOfTheMessageIsKeptOnHttpErrors()
+    {
+        $transport = self::createTransport(new MockHttpClient(new JsonMockResponse(['messages' => [['status' => 'invalid mobile phone']]], ['http_code' => 400])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: "invalid mobile phone".');
+        $transport->send(new SmsMessage('0611223344', 'Hello'));
     }
 
     public static function toStringProvider(): iterable

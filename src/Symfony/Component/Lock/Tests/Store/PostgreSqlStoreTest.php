@@ -56,6 +56,37 @@ class PostgreSqlStoreTest extends AbstractStoreTestCase
         $store->exists(new Key('foo'));
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function testDeleteLeavesTransactionLockOnTheSameKey(bool $shared)
+    {
+        $conn = new \PDO('pgsql:host='.$this->getPostgresHost(), 'postgres', 'password');
+        $store = new PostgreSqlStore($conn);
+        $key = new Key(__METHOD__);
+        $conn->beginTransaction();
+        try {
+            $conn->exec('SELECT pg_advisory_xact_lock'.($shared ? '_shared' : '').'('.crc32((string) $key).')');
+            $shared ? $store->saveRead($key) : $store->save($key);
+            $store->delete($key);
+            $this->assertFalse($store->exists($key));
+        } finally {
+            $conn->rollBack();
+        }
+    }
+
+    public function testDifferentAdvisoryKeyWithSameLowBitsDoesNotKeepLockAlive()
+    {
+        $conn = new \PDO('pgsql:host='.$this->getPostgresHost(), 'postgres', 'password');
+        $store = new PostgreSqlStore($conn);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+
+        $conn->exec('SELECT pg_advisory_unlock_all()');
+        $conn->exec('SELECT pg_advisory_lock(4294967296 + '.crc32((string) $key).')');
+
+        $this->assertFalse($store->exists($key));
+    }
+
     public function testSaveAfterConflict()
     {
         $store1 = $this->getStore();

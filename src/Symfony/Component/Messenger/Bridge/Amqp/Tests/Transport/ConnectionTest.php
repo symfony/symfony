@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Messenger\Bridge\Amqp\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpFactory;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpStamp;
@@ -980,6 +981,26 @@ class ConnectionTest extends TestCase
         $connection = Connection::fromDsn('amqp://localhost', [], $factory);
 
         $connection->publish('{}', ['x-some-headers' => 'foo'], -5000);
+    }
+
+    public function testDailyDelayQueueKeepsItsRoutingKeyAcrossMidnight()
+    {
+        $factory = new TestAmqpFactory(
+            $this->createStub(\AMQPConnection::class),
+            $this->createStub(\AMQPChannel::class),
+            $queue = $this->createMock(\AMQPQueue::class),
+            $exchange = $this->createMock(\AMQPExchange::class)
+        );
+
+        ClockMock::withClockMock(strtotime('2026-01-01 23:59:59'));
+        $key = 'delay_messages__5000_delay_2026-01-01';
+        $queue->expects($this->once())->method('bind')->with('delays', $key)->willReturnCallback(static function () {
+            ClockMock::withClockMock(time() + 2);
+        });
+        $exchange->expects($this->once())->method('publish')->with('{}', $key);
+
+        $connection = Connection::fromDsn('amqp://localhost?auto_setup=0&delay[daily_delay_queues]=1', [], $factory);
+        $connection->publish('{}', [], 5000);
     }
 
     public function testItDelaysTheMessageWithDailyDelayQueues()

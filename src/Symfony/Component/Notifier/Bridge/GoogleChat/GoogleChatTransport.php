@@ -96,7 +96,7 @@ final class GoogleChatTransport extends AbstractTransport
             $threadKey ? '&messageReplyOption=REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD' : ''
         );
 
-        $body = array_filter($options->toArray());
+        $body = array_filter($options->toArray(), static fn ($value): bool => !\in_array($value, ['', [], null], true));
 
         if ($threadKey) {
             $body['thread']['threadKey'] = $threadKey;

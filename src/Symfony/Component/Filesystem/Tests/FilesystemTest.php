@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Symfony\Component\Filesystem\Exception\InvalidArgumentException;
 use Symfony\Component\Filesystem\Exception\IOException;
@@ -28,16 +29,27 @@ use Symfony\Component\Process\Process;
  */
 class FilesystemTest extends FilesystemTestCase
 {
-    public function testCopyReportsRemoteReadFailure()
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([''])]
+    public function testCopyReportsRemoteReadFailure(string|false $failure)
     {
         if (!\ini_get('allow_url_fopen')) {
             $this->markTestSkipped('URL wrappers are disabled.');
         }
 
         $wrapper = new class extends Fixtures\MockStream\MockStream {
-            public function stream_read(int $count): false
+            public static string|false $failure;
+            private bool $started = false;
+
+            public function stream_read(int $count): string|false
             {
-                return false;
+                if ($this->started) {
+                    return self::$failure;
+                }
+
+                $this->started = true;
+
+                return 'partial';
             }
 
             public function stream_eof(): bool
@@ -50,6 +62,7 @@ class FilesystemTest extends FilesystemTestCase
                 return [];
             }
         };
+        $wrapper::$failure = $failure;
         stream_wrapper_register('failedcopy', $wrapper::class, \STREAM_IS_URL);
 
         try {
@@ -172,6 +185,40 @@ class FilesystemTest extends FilesystemTestCase
 
         $this->assertFileExists($targetFilePath);
         $this->assertStringEqualsFile($targetFilePath, 'SOURCE FILE');
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testCopyRetriesAfterAPartialWrite()
+    {
+        $source = $this->workspace.'/source';
+        $target = $this->workspace.'/target';
+        file_put_contents($source, str_repeat('a', 131072));
+        touch($source, time() - 100);
+
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, \POSIX_RLIMIT_INFINITY)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        try {
+            $this->filesystem->copy($source, $target);
+            $this->fail('The incomplete copy should have failed.');
+        } catch (IOException $e) {
+            // since PHP 8.6, stream_copy_to_stream() doesn't tell why a write failed
+            $this->assertStringContainsString(\PHP_VERSION_ID < 80600 ? 'bytes copied): stream_copy_to_stream(): Write of ' : 'bytes copied).', $e->getMessage());
+            $this->assertLessThan(filesize($source), filesize($target));
+        } finally {
+            posix_setrlimit(\POSIX_RLIMIT_FSIZE, \POSIX_RLIMIT_INFINITY, \POSIX_RLIMIT_INFINITY);
+        }
+
+        $this->filesystem->copy($source, $target);
+
+        $this->assertSame(filesize($source), filesize($target));
+        $this->assertFileEquals($source, $target);
+        $this->assertSame(filemtime($source), filemtime($target));
     }
 
     public function testCopyDoesNotOverrideExistingFileByDefault()
@@ -1230,6 +1277,36 @@ class FilesystemTest extends FilesystemTestCase
         $this->filesystem->chgrp($dir, 'user'.time().random_int(1000, 9999));
     }
 
+    public function testRenameDoesNotMirrorThroughATargetSymlink()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        mkdir($this->workspace.'/source');
+        mkdir($this->workspace.'/other');
+        file_put_contents($this->workspace.'/other/data', 'keep');
+        symlink($this->workspace.'/other', $this->workspace.'/target');
+
+        try {
+            $this->filesystem->rename($this->workspace.'/source', $this->workspace.'/target', true);
+        } catch (IOException) {
+        }
+
+        $this->assertStringEqualsFile($this->workspace.'/other/data', 'keep');
+    }
+
+    public function testRenameMovesALinkToADirectoryIntoAMissingDirectory()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        mkdir($this->workspace.'/data');
+        file_put_contents($this->workspace.'/data/file', 'keep');
+        symlink($this->workspace.'/data', $this->workspace.'/link');
+
+        $this->filesystem->rename($this->workspace.'/link', $this->workspace.'/missing/target');
+
+        $this->assertFalse(is_link($this->workspace.'/link'));
+        $this->assertStringEqualsFile($this->workspace.'/missing/target/file', 'keep');
+        $this->assertStringEqualsFile($this->workspace.'/data/file', 'keep');
+    }
+
     public function testRename()
     {
         $file = $this->workspace.\DIRECTORY_SEPARATOR.'file';
@@ -2202,6 +2279,50 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileExists($filename);
     }
 
+    public function testDumpFileRejectsCircularSymlinks()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        if (!@symlink($this->workspace.'/second', $this->workspace.'/first') || !@symlink($this->workspace.'/first', $this->workspace.'/second')) {
+            $this->markTestSkipped('Cannot create circular symlinks on this filesystem.');
+        }
+
+        $filesystem = new class extends \Symfony\Component\Filesystem\Filesystem {
+            private int $calls = 0;
+
+            public function readlink(string $path, bool $canonicalize = false): ?string
+            {
+                if (++$this->calls > 4) {
+                    throw new \LogicException('Unbounded link resolution.');
+                }
+
+                return parent::readlink($path, $canonicalize);
+            }
+        };
+
+        $this->expectException(IOException::class);
+        $filesystem->dumpFile($this->workspace.'/first', 'data');
+    }
+
+    public function testDumpFileReplacesALinkThatCannotBeRead()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        file_put_contents($this->workspace.'/file', 'keep');
+        symlink($this->workspace.'/file', $this->workspace.'/link');
+        $filesystem = new class extends \Symfony\Component\Filesystem\Filesystem {
+            public function readlink(string $path, bool $canonicalize = false): ?string
+            {
+                // what readlink() gives on failure, e.g. on Windows when the target of the link is missing
+                return '';
+            }
+        };
+
+        $filesystem->dumpFile($this->workspace.'/link', 'data');
+
+        $this->assertFalse(is_link($this->workspace.'/link'));
+        $this->assertStringEqualsFile($this->workspace.'/link', 'data');
+        $this->assertStringEqualsFile($this->workspace.'/file', 'keep');
+    }
+
     public function testDumpFile()
     {
         $filename = $this->workspace.\DIRECTORY_SEPARATOR.'foo'.\DIRECTORY_SEPARATOR.'baz.txt';
@@ -2220,6 +2341,41 @@ class FilesystemTest extends FilesystemTestCase
             $this->assertFilePermissions(664, $filename);
             umask($oldMask);
         }
+    }
+
+    public function testDumpFilePreservesOriginalWhenInputStalls()
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $file = $this->workspace.'/report.csv';
+        file_put_contents($file, 'original');
+
+        $this->expectException(IOException::class);
+        try {
+            $this->filesystem->dumpFile($file, $reader);
+        } finally {
+            $this->assertStringEqualsFile($file, 'original');
+        }
+    }
+
+    public function testAppendReportsIncompleteInput()
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $this->expectException(IOException::class);
+        $this->filesystem->appendToFile($this->workspace.'/report.csv', $reader);
     }
 
     public function testDumpFileWithResource()
@@ -2376,6 +2532,15 @@ class FilesystemTest extends FilesystemTestCase
             $this->assertFilePermissions(664, $filename);
             umask($oldMask);
         }
+    }
+
+    public function testWritingTheWholeStreamOfAFile()
+    {
+        $this->filesystem->dumpFile($this->workspace.'/dump.txt', fopen(__FILE__, 'r'));
+        $this->filesystem->appendToFile($this->workspace.'/append.txt', fopen(__FILE__, 'r'));
+
+        $this->assertFileEquals(__FILE__, $this->workspace.'/dump.txt');
+        $this->assertFileEquals(__FILE__, $this->workspace.'/append.txt');
     }
 
     public function testAppendToFileFollowsSymlink()

@@ -282,6 +282,19 @@ class EsmtpTransportTest extends TestCase
         );
     }
 
+    public function testAuthenticationWithCredentialsEqualToZero()
+    {
+        $stream = new DummyStream();
+        $transport = new EsmtpTransport('localhost', 0, null, null, null, $stream, [new XOAuth2Authenticator()]);
+        $transport->setUsername('0');
+        $transport->setPassword('0');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Failed to authenticate on SMTP server with username "0"');
+
+        $transport->start();
+    }
+
     public function testConstructorWithEmptyAuthenticator()
     {
         $stream = new DummyStream();

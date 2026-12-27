@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\ClickSend\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\ClickSend\ClickSendOptions;
 use Symfony\Component\Notifier\Bridge\ClickSend\ClickSendTransport;
@@ -153,5 +154,19 @@ final class ClickSendTransportTest extends TransportTestCase
         yield ['+1123456789123'];
         yield ['+11234567891234'];
         yield ['+112345678912345'];
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse([]);
+        });
+
+        self::createTransport($client, '+33612345679')->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $body['messages'][0]['body'] ?? null);
     }
 }

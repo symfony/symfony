@@ -449,8 +449,13 @@ class Inline
                         $value = self::parseMapping($state, $sequence, $flags, $i, $references);
                         break;
                     default:
-                        // a !php/const or !php/enum key of an embedded mapping is evaluated by parseMapping()
-                        $evaluate = null === $tag && !Parser::preg_match('/!php\/(?:const|enum) [^ ,\]]+?(?<!:): +[^ ,\]]/A', substr($sequence, $i, strcspn($sequence, ',]', $i)));
+                        if (null === $tag) {
+                            // a !php/const or !php/enum key of an embedded mapping is evaluated by parseMapping()
+                            $evaluate = !Parser::preg_match('/!php\/(?:const|enum) [^ ,\]]+?(?<!:): +[^ ,\]]/A', substr($sequence, $i, strcspn($sequence, ',]', $i)));
+                        } else {
+                            $evaluate = self::shouldEvaluateTaggedScalar($tag, $sequence[$i]);
+                        }
+
                         $offset = $i;
                         $quoted = '"' === $sequence[$i] || "'" === $sequence[$i];
                         $value = self::parseScalar($sequence, $flags, $quoted ? [',', ']', ':'] : [',', ']'], $i, $evaluate, $references, $isQuoted, $state);
@@ -776,7 +781,8 @@ class Inline
                             }
                             break;
                         default:
-                            $value = self::parseScalar($mapping, $flags, [',', '}', "\n"], $i, null === $tag, $references, $isValueQuoted, $state);
+                            $evaluate = null === $tag || self::shouldEvaluateTaggedScalar($tag, $mapping[$i]);
+                            $value = self::parseScalar($mapping, $flags, [',', '}', "\n"], $i, $evaluate, $references, $isValueQuoted, $state);
                             if (null !== $anchorRef) {
                                 $references[$anchorRef] = $value;
                                 $state->anchorNodeCounts[$anchorRef] = $state->nodeCount - $nodeCount;
@@ -1300,5 +1306,11 @@ class Inline
     private static function createInvalidTagValueException(string $tag, string $value): ParseException
     {
         return new ParseException(\sprintf('The value "%s" is not a valid "%s" value.', $value, $tag), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
+    }
+
+    private static function shouldEvaluateTaggedScalar(string $tag, string $firstChar): bool
+    {
+        // A tag without a value holds an empty string. Do not resolve a second tag or an alias.
+        return '' !== $tag && !\in_array($firstChar, [',', ']', '}', "\n", '!', '*'], true);
     }
 }

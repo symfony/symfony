@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Validator\Constraints;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
@@ -26,6 +27,7 @@ use Symfony\Component\Form\FormFactoryBuilder;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\Collection;
+use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\Expression;
 use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\Constraints\Length;
@@ -427,6 +429,70 @@ class FormValidatorFunctionalTest extends TestCase
         $this->assertSame('children[field1].data', $violations[0]->getPropertyPath());
     }
 
+    /**
+     * @param string[] $existingEmails
+     */
+    #[DataProvider('provideEntriesOfReindexedCollections')]
+    public function testErrorsStayOnTheirEntryWhenTheModelReindexesTheCollection(object $data, array $existingEmails, bool $keepAsList, array $submittedEmails, array $expectedNames)
+    {
+        foreach ($existingEmails as $email) {
+            $customer = new Customer();
+            $customer->email = $email;
+            $data->addCustomer($customer);
+        }
+
+        $form = $this->formFactory->createBuilder(FormType::class, $data)
+            ->add('customers', CollectionType::class, [
+                'entry_type' => CustomerType::class,
+                'allow_add' => true,
+                'allow_delete' => true,
+                'by_reference' => false,
+                'keep_as_list' => $keepAsList,
+            ])
+            ->getForm();
+
+        $form->submit(['customers' => array_map(static fn ($email) => ['email' => $email], $submittedEmails)]);
+
+        $names = [];
+        foreach ($form->getErrors(true) as $error) {
+            $this->assertSame('email', $error->getOrigin()->getName());
+            $this->assertNull($error->getOrigin()->getData());
+            $names[] = $error->getOrigin()->getParent()->getName();
+        }
+
+        $this->assertSame($expectedNames, $names);
+    }
+
+    public static function provideEntriesOfReindexedCollections(): iterable
+    {
+        foreach (['property' => CustomerList::class, 'parent property' => VipCustomerList::class, 'getter' => CustomerListValidatedByGetter::class] as $constraintOn => $class) {
+            yield "gaps between new entries, constraint on $constraintOn" => [new $class(), [], false, [1 => 'a@example.com', 3 => '', 4 => 'b@example.com', 7 => ''], ['3', '7']];
+            yield "new entry after a removed one, constraint on $constraintOn" => [new $class(), ['a@example.com', 'b@example.com'], false, [1 => 'b@example.com', 5 => ''], ['5']];
+            yield "entries renamed by keep_as_list, constraint on $constraintOn" => [new $class(), ['a@example.com', 'b@example.com', 'c@example.com'], true, [1 => '', 2 => 'c@example.com', 3 => ''], ['0', '2']];
+        }
+
+        yield 'collection without string keys' => [new CustomerStorage(), ['a@example.com'], true, [2 => '', 5 => 'b@example.com', 7 => ''], ['0', '2']];
+    }
+
+    public function testErrorsStayOnTheirEntryWhenTheModelReindexesNestedCollections()
+    {
+        $builder = $this->formFactory->createBuilder(FormType::class, new CustomerList());
+        $builder->add('groups', CollectionType::class, [
+            'entry_type' => CustomerListType::class,
+            'allow_add' => true,
+            'by_reference' => false,
+        ]);
+        $form = $builder->getForm();
+
+        $form->submit(['groups' => [
+            2 => ['customers' => [4 => ['email' => 'a@example.com']]],
+            5 => ['customers' => [1 => ['email' => 'b@example.com'], 6 => ['email' => '']]],
+        ]]);
+
+        $this->assertCount(1, $form->getErrors(true));
+        $this->assertCount(1, $form->get('groups')->get('5')->get('customers')->get('6')->get('email')->getErrors());
+    }
+
     public function testContextIsPopulatedWithFormBeingValidated()
     {
         $form = $this->formFactory->create(FormType::class)
@@ -725,5 +791,127 @@ class Person
     {
         $metadata->addPropertyConstraint('homeAddress', new NotBlank());
         $metadata->addPropertyConstraint('officeAddress', new NotBlank());
+    }
+}
+
+class CustomerList
+{
+    private array $customers = [];
+    private array $groups = [];
+
+    public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+        $metadata->addPropertyConstraint('customers', new Valid());
+        $metadata->addPropertyConstraint('groups', new Valid());
+    }
+
+    public function getCustomers(): array
+    {
+        return array_values($this->customers);
+    }
+
+    public function addCustomer(Customer $customer): void
+    {
+        $this->customers[] = $customer;
+    }
+
+    public function removeCustomer(Customer $customer): void
+    {
+        unset($this->customers[array_search($customer, $this->customers, true)]);
+    }
+
+    public function getGroups(): array
+    {
+        return $this->groups;
+    }
+
+    public function addGroup(self $group): void
+    {
+        $this->groups[] = $group;
+    }
+
+    public function removeGroup(self $group): void
+    {
+        unset($this->groups[array_search($group, $this->groups, true)]);
+    }
+}
+
+class VipCustomerList extends CustomerList
+{
+    public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+    }
+}
+
+class CustomerListValidatedByGetter
+{
+    private array $customers = [];
+
+    public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+        $metadata->addPropertyConstraint('customers', new Count(max: 9));
+        $metadata->addGetterConstraint('customers', new Valid());
+    }
+
+    public function getCustomers(): array
+    {
+        return array_values($this->customers);
+    }
+
+    public function addCustomer(Customer $customer): void
+    {
+        $this->customers[] = $customer;
+    }
+
+    public function removeCustomer(Customer $customer): void
+    {
+        unset($this->customers[array_search($customer, $this->customers, true)]);
+    }
+}
+
+class CustomerStorage
+{
+    private \SplObjectStorage $customers;
+
+    public function __construct()
+    {
+        $this->customers = new \SplObjectStorage();
+    }
+
+    public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+        $metadata->addPropertyConstraint('customers', new Valid());
+    }
+
+    public function getCustomers(): array
+    {
+        return iterator_to_array($this->customers, false);
+    }
+
+    public function addCustomer(Customer $customer): void
+    {
+        $this->customers[$customer] = null;
+    }
+
+    public function removeCustomer(Customer $customer): void
+    {
+        unset($this->customers[$customer]);
+    }
+}
+
+class CustomerListType extends AbstractType
+{
+    public function buildForm(FormBuilderInterface $builder, array $options): void
+    {
+        $builder->add('customers', CollectionType::class, [
+            'entry_type' => CustomerType::class,
+            'allow_add' => true,
+            'by_reference' => false,
+        ]);
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefault('data_class', CustomerList::class);
     }
 }

@@ -288,6 +288,7 @@ class CacheBundle extends AbstractBundle
                     ->addMethodCall('setLogger', [new Reference('logger', ContainerInterface::IGNORE_ON_INVALID_REFERENCE)])
                     ->setPublic($pool['public'])
                     ->addTag('cache.taggable', ['pool' => $name])
+                    ->addTag('kernel.reset', ['method' => 'reset', 'on_shutdown' => 'flag'])
                     ->addTag('monolog.logger', ['channel' => 'cache']);
 
                 $pool['name'] = $tagAwareId = $name;
@@ -298,6 +299,7 @@ class CacheBundle extends AbstractBundle
                 $container->register($tagAwareId, TagAwareAdapter::class)
                     ->addArgument(new Reference($name))
                     ->addTag('cache.taggable', ['pool' => $name])
+                    ->addTag('kernel.reset', ['method' => 'reset', 'on_shutdown' => 'flag'])
                 ;
             }
 

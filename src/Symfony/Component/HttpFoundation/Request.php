@@ -1673,7 +1673,11 @@ class Request
         if (\is_resource($this->content)) {
             rewind($this->content);
 
-            return stream_get_contents($this->content);
+            if (false === ($content = stream_get_contents($this->content)) || !feof($this->content)) {
+                throw new \RuntimeException('Unable to read the request body stream.');
+            }
+
+            return $content;
         }
 
         if (null === $this->content || false === $this->content) {

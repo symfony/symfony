@@ -237,7 +237,7 @@ class EsmtpTransport extends SmtpTransport
 
     private function handleAuth(array $modes): void
     {
-        if (!$this->username) {
+        if ('' === $this->username) {
             return;
         }
 

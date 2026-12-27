@@ -63,7 +63,7 @@ final class MattermostTransport extends AbstractTransport
 
         $response = $this->client->request('POST', $endpoint, [
             'auth_bearer' => $this->token,
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

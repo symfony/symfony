@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -58,6 +59,44 @@ class RouterMatchCommandTest extends TestCase
         $this->assertStringContainsString('Route "products" matches', $tester->getDisplay());
     }
 
+    public function testWithHeaders()
+    {
+        $tester = $this->createCommandTester();
+        $input = ['path_info' => '/orders', '--query' => 'page=2', '--method' => 'POST', '--host' => 'example.org'];
+        $this->assertSame(1, $tester->execute($input));
+        $this->assertSame(0, $tester->execute($input + ['--header' => ['Accept: application/json', 'X-Version: api:2']]));
+        $this->assertStringContainsString('Route "orders" matches', $tester->getDisplay());
+    }
+
+    public function testWithRepeatedHeader()
+    {
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(0, $tester->execute(['path_info' => '/tags', '--header' => ['X-Tag: a', 'x-tag:b']]));
+        $this->assertStringContainsString('Route "tags" matches', $tester->getDisplay());
+    }
+
+    #[TestWith(['foo'])]
+    #[TestWith(['/foo?page=2'])]
+    #[TestWith(['/foo#bar'])]
+    public function testHeadersDoNotChangeThePath(string $path)
+    {
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(1, $tester->execute(['path_info' => $path]));
+        $this->assertSame(1, $tester->execute(['path_info' => $path, '--header' => ['Accept: application/json']]));
+    }
+
+    #[TestWith(['invalid'])]
+    #[TestWith([': value'])]
+    public function testInvalidHeader(string $header)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The "--header" option expects a header in the form "Name: value", "%s" given.', $header));
+
+        $this->createCommandTester()->execute(['path_info' => '/foo', '--header' => [$header]]);
+    }
+
     public function testWithoutQuery()
     {
         $tester = $this->createCommandTester();
@@ -81,6 +120,9 @@ class RouterMatchCommandTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('foo', new Route('foo'));
         $routeCollection->add('products', (new Route('/products'))->setCondition('context.getQueryString() === "page=products"'));
+        $routeCollection->add('orders', (new Route('/orders'))->setCondition('request.headers.get("Accept") == "application/json" and request.headers.get("X-Version") == "api:2" and request.query.get("page") == "2" and request.getHost() == "example.org" and request.isMethod("POST")'));
+        $routeCollection->add('tags', (new Route('/tags'))->setCondition('request.headers.get("X-Tag") == "a, b"'));
+        $routeCollection->add('home', new Route('/'));
         $requestContext = new RequestContext();
         $router = $this->createStub(RouterInterface::class);
         $router

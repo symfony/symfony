@@ -1708,6 +1708,20 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileDoesNotExist($targetPath.'obsolete');
     }
 
+    public function testMirrorRejectsAFileBeforeCleaningTheDestination()
+    {
+        file_put_contents($this->workspace.'/source', 'invalid');
+        mkdir($this->workspace.'/target');
+        file_put_contents($this->workspace.'/target/backup', 'data');
+
+        try {
+            $this->filesystem->mirror($this->workspace.'/source', $this->workspace.'/target', null, ['delete' => true]);
+            $this->fail('Expected an invalid mirror source to be rejected.');
+        } catch (IOException|\UnexpectedValueException) {
+            $this->assertStringEqualsFile($this->workspace.'/target/backup', 'data');
+        }
+    }
+
     public function testMirrorCreatesEmptyDirectory()
     {
         $sourcePath = $this->workspace.\DIRECTORY_SEPARATOR.'source'.\DIRECTORY_SEPARATOR;

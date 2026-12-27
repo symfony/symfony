@@ -248,6 +248,48 @@ class HttpClientTraitTest extends TestCase
         $this->assertSame(['Content-Length: '.\strlen($result)], $headers['content-length']);
     }
 
+    public function testMultipartUploadStopsOnStalledRead()
+    {
+        $wrapper = new class {
+            public $context;
+            private bool $read = false;
+
+            public function stream_open($path, $mode, $options, &$openedPath): bool
+            {
+                return true;
+            }
+
+            public function stream_stat(): array
+            {
+                return [];
+            }
+
+            public function stream_read($length): string
+            {
+                if ($this->read) {
+                    throw new \LogicException('Retried a stalled read.');
+                }
+                $this->read = true;
+
+                return '';
+            }
+
+            public function stream_eof(): bool
+            {
+                return false;
+            }
+        };
+        stream_wrapper_register('stalledpart', $wrapper::class);
+        try {
+            $body = self::normalizeBody(['file' => fopen('stalledpart://file', 'r')]);
+            $this->expectException(TransportException::class);
+            while ('' !== $body(self::$CHUNK_SIZE)) {
+            }
+        } finally {
+            stream_wrapper_unregister('stalledpart');
+        }
+    }
+
     public function testMultipartStreamThatWasNotRewound()
     {
         $file = fopen('php://memory', 'r+');

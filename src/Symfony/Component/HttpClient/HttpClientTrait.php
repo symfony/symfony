@@ -496,7 +496,8 @@ trait HttpClientTrait
                     yield $part;
 
                     while (null !== $h && !feof($h)) {
-                        if (false === $part = fread($h, $size)) {
+                        $part = fread($h, $size);
+                        if (false === $part || ('' === $part && !feof($h))) {
                             throw new TransportException(\sprintf('Error while reading uploaded stream for body part "%s".', $k));
                         }
                         if (null !== $length && 0 > $length -= \strlen($part)) {

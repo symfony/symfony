@@ -93,7 +93,9 @@ final class MercureTransport extends AbstractTransport
             $sentMessage->setMessageId($messageId);
 
             return $sentMessage;
-        } catch (MercureRuntimeException|InvalidArgumentException $e) {
+        } catch (MercureRuntimeException $e) {
+            throw new Exception\TransportException('Unable to post the Mercure message: '.$e->getMessage(), $e->getCode(), $e);
+        } catch (InvalidArgumentException $e) {
             throw new RuntimeException('Unable to post the Mercure message: '.$e->getMessage(), $e->getCode(), $e);
         }
     }

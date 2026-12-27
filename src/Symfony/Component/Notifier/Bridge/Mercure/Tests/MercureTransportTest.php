@@ -86,6 +86,21 @@ final class MercureTransportTest extends TransportTestCase
         self::createTransport()->send(new ChatMessage('testMessage', $this->createStub(MessageOptionsInterface::class)));
     }
 
+    public function testHubFailureAllowsFailover()
+    {
+        $provider = new StaticTokenProvider('foo');
+        $failed = new MockHub('https://first.example.com', $provider, static function (): void {
+            throw new MercureRuntimeException('Cannot connect');
+        });
+        $backup = new MockHub('https://second.example.com', $provider, static fn () => 'sent');
+        $transport = new \Symfony\Component\Notifier\Transport\FailoverTransport([
+            self::createTransport(null, $failed),
+            self::createTransport(null, $backup),
+        ]);
+
+        $this->assertSame('sent', $transport->send(new ChatMessage('subject'))->getMessageId());
+    }
+
     public function testSendWithTransportFailureThrows()
     {
         $hub = new MockHub('https://foo.com/.well-known/mercure', new StaticTokenProvider('foo'), static function (): void {

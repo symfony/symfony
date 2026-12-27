@@ -110,6 +110,25 @@ class FailoverTransportTest extends TestCase
         (new FailoverTransport([$first, $second]))->send($message);
     }
 
+    public function testFailoverReplaysRawMessageFromPipe()
+    {
+        $message = new RawMessage(popen('echo content', 'r'));
+        $first = $this->createMock(TransportInterface::class);
+        $first->expects($this->once())->method('send')->willReturnCallback(static function (RawMessage $message) {
+            self::assertSame('content', trim($message->toString()));
+
+            throw new TransportException();
+        });
+        $second = $this->createMock(TransportInterface::class);
+        $second->expects($this->once())->method('send')->willReturnCallback(static function (RawMessage $message) {
+            self::assertSame('content', trim($message->toString()));
+
+            return null;
+        });
+
+        (new FailoverTransport([$first, $second]))->send($message);
+    }
+
     public function testSendAfterAllTransportsFailed()
     {
         $rejected = new RawMessage('rejected');

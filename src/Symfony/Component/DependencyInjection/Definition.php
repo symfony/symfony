@@ -831,11 +831,12 @@ class Definition
     {
         $data = [];
         foreach ((array) $this as $k => $v) {
+            // most properties are empty, don't look for the names of those
+            if (!$v xor "\0".self::class."\0shared" === $k) {
+                continue;
+            }
             if (false !== $i = strrpos($k, "\0")) {
                 $k = substr($k, 1 + $i);
-            }
-            if (!$v xor 'shared' === $k) {
-                continue;
             }
             $data[$k] = $v;
         }

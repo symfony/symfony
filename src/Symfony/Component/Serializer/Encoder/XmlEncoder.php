@@ -64,6 +64,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
     public const ROOT_NODE_NAME = 'xml_root_node_name';
     public const STANDALONE = 'xml_standalone';
     public const TYPE_CAST_ATTRIBUTES = 'xml_type_cast_attributes';
+    public const BIGINT_AS_STRING = 'xml_bigint_as_string';
     public const VERSION = 'xml_version';
     public const CDATA_WRAPPING = 'cdata_wrapping';
     public const CDATA_WRAPPING_NAME_PATTERN = 'cdata_wrapping_name_pattern';
@@ -86,6 +87,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         self::REMOVE_EMPTY_TAGS => false,
         self::ROOT_NODE_NAME => 'response',
         self::TYPE_CAST_ATTRIBUTES => true,
+        self::BIGINT_AS_STRING => false,
         self::CDATA_WRAPPING => true,
         self::CDATA_WRAPPING_NAME_PATTERN => false,
         self::CDATA_WRAPPING_PATTERN => '/[<>&]/',
@@ -313,7 +315,8 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
                 continue;
             }
 
-            $data['@'.$attr->nodeName] = (float) $value;
+            $bigintAsString = $context[self::BIGINT_AS_STRING] ?? $this->defaultContext[self::BIGINT_AS_STRING];
+            $data['@'.$attr->nodeName] = $bigintAsString && false === strpbrk($value, '.eE') ? $value : (float) $value;
         }
 
         return $data;

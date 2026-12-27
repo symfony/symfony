@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `xml_bigint_as_string` option to `XmlEncoder` to preserve integer attributes outside the PHP integer range
  * Tag the default and named serializer services with `serializer`
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
 

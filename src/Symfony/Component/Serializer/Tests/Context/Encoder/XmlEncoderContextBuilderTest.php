@@ -44,6 +44,7 @@ class XmlEncoderContextBuilderTest extends TestCase
             ->withRootNodeName($values[XmlEncoder::ROOT_NODE_NAME])
             ->withStandalone($values[XmlEncoder::STANDALONE])
             ->withTypeCastAttributes($values[XmlEncoder::TYPE_CAST_ATTRIBUTES])
+            ->withBigintAsString($values[XmlEncoder::BIGINT_AS_STRING])
             ->withVersion($values[XmlEncoder::VERSION])
             ->withCdataWrapping($values[XmlEncoder::CDATA_WRAPPING])
             ->withCdataWrappingPattern($values[XmlEncoder::CDATA_WRAPPING_PATTERN])
@@ -69,6 +70,7 @@ class XmlEncoderContextBuilderTest extends TestCase
             XmlEncoder::ROOT_NODE_NAME => 'root',
             XmlEncoder::STANDALONE => false,
             XmlEncoder::TYPE_CAST_ATTRIBUTES => true,
+            XmlEncoder::BIGINT_AS_STRING => true,
             XmlEncoder::VERSION => '1.0',
             XmlEncoder::CDATA_WRAPPING => false,
             XmlEncoder::CDATA_WRAPPING_PATTERN => '/[<>&"\']/',
@@ -89,6 +91,7 @@ class XmlEncoderContextBuilderTest extends TestCase
             XmlEncoder::ROOT_NODE_NAME => null,
             XmlEncoder::STANDALONE => null,
             XmlEncoder::TYPE_CAST_ATTRIBUTES => null,
+            XmlEncoder::BIGINT_AS_STRING => null,
             XmlEncoder::VERSION => null,
             XmlEncoder::CDATA_WRAPPING => null,
             XmlEncoder::CDATA_WRAPPING_PATTERN => null,

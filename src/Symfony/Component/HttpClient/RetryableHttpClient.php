@@ -161,7 +161,12 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
                 }
             }
 
-            if (!$rewindBody() || false === $this->retryBudget?->consume()->isAccepted()) {
+            $replayable = $rewindBody();
+            if (!$replayable || false === $this->retryBudget?->consume()->isAccepted()) {
+                $reason = $replayable ? 'budget_exhausted' : 'body_not_replayable';
+                $context->setInfo('retry_skipped_reason', $reason);
+                $this->logger?->info('Skipping retry: {reason}.', ['reason' => $reason]);
+
                 yield from $this->passthru($context, $firstChunk, $content, $chunk);
 
                 return;

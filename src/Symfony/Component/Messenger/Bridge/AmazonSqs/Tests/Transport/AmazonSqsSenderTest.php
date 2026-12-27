@@ -20,6 +20,7 @@ use Symfony\Component\Messenger\Bridge\AmazonSqs\Transport\AmazonSqsXrayTraceHea
 use Symfony\Component\Messenger\Bridge\AmazonSqs\Transport\Connection;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
 class AmazonSqsSenderTest extends TestCase
@@ -37,6 +38,29 @@ class AmazonSqsSenderTest extends TestCase
 
         $sender = new AmazonSqsSender($connection, $serializer);
         $sender->send($envelope);
+    }
+
+    public function testFifoRetriesHaveDistinctDeduplicationIds()
+    {
+        $envelope = new Envelope(new DummyMessage('Oy'), [new AmazonSqsFifoStamp('orders', 'order-42')]);
+        $ids = [];
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->exactly(4))->method('send')->willReturnCallback(static function ($body, $headers, $delay, $group, $id) use (&$ids) {
+            self::assertSame('orders', $group);
+            $ids[] = $id;
+        });
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('encode')->willReturn(['body' => 'order']);
+        $sender = new AmazonSqsSender($connection, $serializer);
+
+        foreach ([0, 1, 1, 2] as $retry) {
+            $sender->send($retry ? $envelope->with(new RedeliveryStamp($retry)) : $envelope);
+        }
+
+        $this->assertSame('order-42', $ids[0]);
+        $this->assertNotSame($ids[0], $ids[1]);
+        $this->assertSame($ids[1], $ids[2]);
+        $this->assertNotSame($ids[2], $ids[3]);
     }
 
     public function testSendWithAmazonSqsFifoStamp()

@@ -105,6 +105,10 @@ class Application implements ResetInterface
         if (\defined('SIGINT') && SignalRegistry::isSupported()) {
             $this->signalRegistry = new SignalRegistry();
             $this->signalsToDispatchEvent = [\SIGINT, \SIGQUIT, \SIGTERM, \SIGUSR1, \SIGUSR2, \SIGALRM];
+        } elseif (SignalRegistry::isSupported(2)) {
+            // On Windows, a signal does not interrupt blocking calls: no event is dispatched by default,
+            // so that Ctrl+C still ends the commands that don't subscribe to SIGINT right away
+            $this->signalRegistry = new SignalRegistry();
         }
     }
 
@@ -1114,6 +1118,7 @@ class Application implements ResetInterface
         $registeredSignals = false;
         if (($commandSignals = $command->getSubscribedSignals()) || $this->dispatcher && $this->signalsToDispatchEvent) {
             $signalRegistry = $this->getSignalRegistry();
+            $alarmSignal = \defined('SIGALRM') ? \SIGALRM : null;
 
             $registeredSignals = true;
             $this->getSignalRegistry()->pushCurrentHandlers();
@@ -1130,11 +1135,11 @@ class Application implements ResetInterface
                 foreach ($this->signalsToDispatchEvent as $signal) {
                     // When this application runs inside another application that handles the signal, the outer application decides if the process exits
                     // Otherwise, exit with 128 + the signal number, the exit code a shell reports for a process killed by the signal
-                    $previousHandler = pcntl_signal_get_handler($signal);
+                    $previousHandler = SignalRegistry::getHandler($signal);
                     $signalEvent = new ConsoleSignalEvent($command, $input, $output, $signal, \is_array($previousHandler) && $previousHandler[0] instanceof SignalRegistry ? false : 128 + $signal);
-                    $alarmEvent = \SIGALRM === $signal ? new ConsoleAlarmEvent($command, $input, $output) : null;
+                    $alarmEvent = $alarmSignal === $signal ? new ConsoleAlarmEvent($command, $input, $output) : null;
 
-                    $signalRegistry->register($signal, function ($signal) use ($signalEvent, $alarmEvent, $command, $commandSignals, $input, $output) {
+                    $signalRegistry->register($signal, function ($signal) use ($signalEvent, $alarmEvent, $alarmSignal, $command, $commandSignals, $input, $output) {
                         try {
                             $this->dispatcher->dispatch($signalEvent, ConsoleEvents::SIGNAL);
                             $exitCode = $signalEvent->getExitCode();
@@ -1155,7 +1160,7 @@ class Application implements ResetInterface
                             }
                         } finally {
                             // The next alarm is scheduled even when a listener or the command throws, or no alarm would follow
-                            if (\SIGALRM === $signal) {
+                            if ($alarmSignal === $signal) {
                                 $this->scheduleAlarm();
                             }
                         }
@@ -1174,8 +1179,8 @@ class Application implements ResetInterface
             }
 
             foreach ($commandSignals as $signal) {
-                $signalRegistry->register($signal, function (int $signal) use ($command): void {
-                    if (\SIGALRM === $signal) {
+                $signalRegistry->register($signal, function (int $signal) use ($command, $alarmSignal): void {
+                    if ($alarmSignal === $signal) {
                         $this->scheduleAlarm();
                     }
 

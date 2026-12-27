@@ -131,7 +131,7 @@ class ProxyAdapter implements AdapterInterface, NamespacedPoolInterface, CacheIn
             return $this->pool->clear($this->namespace.$prefix);
         }
 
-        return $this->pool->clear();
+        return '' === $this->namespace && $this->pool->clear();
     }
 
     public function deleteItem(mixed $key): bool

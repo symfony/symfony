@@ -111,6 +111,16 @@ class ProxyAdapterTest extends AdapterTestCase
         yield [new PhpArrayAdapter(sys_get_temp_dir().'/symfony-cache-missing-file.php', new ArrayAdapter())];
     }
 
+    public function testClearingANamespaceCannotFlushAnExternalPool()
+    {
+        $pool = new ExternalAdapter();
+        $pool->save($pool->getItem('other')->set('value'));
+        $cache = (new ProxyAdapter($pool))->withSubNamespace('catalog');
+
+        $this->assertFalse($cache->clear());
+        $this->assertSame('value', $pool->getItem('other')->get());
+    }
+
     public function testKeysOfExternalPoolWithoutSubNamespaceKeepTheirIds()
     {
         $pool = new ExternalAdapter();

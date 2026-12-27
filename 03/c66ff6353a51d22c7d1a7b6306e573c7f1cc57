@@ -1,0 +1,49 @@
+---------------------------------------------------------------------------
+
+by AminDhouib at 2026-11-24T09:09:45Z
+
+Here's a test key from a free account if you want to try the bridge:
+
+```env
+MAILER_DSN=sendly+api://pk_test_ENmyvvdNwpdw09pN.EBOPb59Wg5D8UlXrY5OmczbR@default
+```
+
+It is a sandbox key: it only sends from `amin-pr-symfony@sendly.now` to `amin+pr-symfony@devino.ca` (my inbox), and any other sender or recipient gets a 403. That is enough to see a send go through, the message id in the profiler, and the error path. I'll revoke it once this PR is merged or closed.
+
+---------------------------------------------------------------------------
+
+by AminDhouib at 2026-12-05T20:28:29Z
+
+Thanks for the fixes. I used `/api/v1/emails` because Sendly's docs point new integrations to it, and I had not checked what `POST /api/emails` does with several `to` addresses. You are right: it sends one message per address in a single request, with Cc and Bcc on the first message, so I pushed 914c4d9 which switches the bridge to it.
+
+It also refuses the whole request before queuing anything when a recipient is suppressed or on a reserved domain, but I can't promise it is all-or-nothing if a sending limit is reached part-way. The one new limit is the API's cap of 50 recipients per request (To, Cc and Bcc together); the README now says so.
+
+#68079 is still open, so the bridge keeps `setMessageId()` for now and I will update it if that one lands first.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T21:13:30Z
+
+Thanks for switching, one request is simpler. I pushed a small follow-up. `/api/emails` answers errors with the `{"success": false, "error": ...}` envelope only, so I removed the code that read problem documents. The README now says that a send can fail after some messages were queued, as you described.
+
+(symfony/symfony-docs#23481 still says 8.2, it should be 8.3 now)
+
+---------------------------------------------------------------------------
+
+by AminDhouib at 2026-12-05T22:18:32Z
+
+Thanks for the follow-up commit and the README update. The docs PR (symfony/symfony-docs#23481) now says 8.3 in its versionadded note, and I moved its base branch to 8.3.
+
+The two red checks here (Psalm, and the KeyManagement DoctrineDbal unit test) fail in Messenger, Uid and KeyManagement code that this PR does not touch, so I left the bridge as it is.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:26:49Z
+
+I rebased and added a test for an envelope that contains only Cc or Bcc addresses. Since #69007, such an envelope goes through the same code as a Bcc-only email, and no test covered it.
+
+---------------------------------------------------------------------------
+
+by AminDhouib at 2026-12-14T22:21:05Z
+
+Thanks for rebasing and for adding the test for the Cc/Bcc-only envelope.

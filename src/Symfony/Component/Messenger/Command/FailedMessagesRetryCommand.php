@@ -101,8 +101,6 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $this->eventDispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-
         $io = new SymfonyStyle($input, $output);
         $errorIo = $io->getErrorStyle();
         $errorIo->comment('Quit this command with CONTROL-C.');
@@ -267,9 +265,11 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             $this->worker->stop();
         }
 
+        $this->eventDispatcher->addSubscriber($limit = new StopWorkerOnMessageLimitListener(1));
         try {
             $this->worker->run();
         } finally {
+            $this->eventDispatcher->removeSubscriber($limit);
             $this->worker = null;
             $this->eventDispatcher->removeListener(WorkerMessageReceivedEvent::class, $listener);
         }

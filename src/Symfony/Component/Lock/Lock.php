@@ -114,6 +114,9 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
 
             return false;
         } catch (\Exception $e) {
+            if (null !== $expiresAt) {
+                $this->key->reduceLifetime($expiresAt - microtime(true));
+            }
             $this->logger?->notice('Failed to acquire the "{resource}" lock.', ['resource' => $this->key, 'exception' => $e]);
             throw new LockAcquiringException(\sprintf('Failed to acquire the "%s" lock.', $this->key), 0, $e);
         }
@@ -175,6 +178,9 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
 
             return false;
         } catch (\Exception $e) {
+            if (null !== $expiresAt) {
+                $this->key->reduceLifetime($expiresAt - microtime(true));
+            }
             $this->logger?->notice('Failed to acquire the "{resource}" lock.', ['resource' => $this->key, 'exception' => $e]);
             throw new LockAcquiringException(\sprintf('Failed to acquire the "%s" lock.', $this->key), 0, $e);
         }
@@ -186,6 +192,7 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
             throw new InvalidArgumentException('You have to define an expiration duration.');
         }
 
+        $expiresAt = $this->getExpiringTime();
         try {
             $this->key->resetLifetime();
             $this->store->putOffExpiration($this->key, $ttl);
@@ -206,6 +213,9 @@ final class Lock implements SharedLockInterface, LoggerAwareInterface
             $this->logger?->notice('Failed to define an expiration for the "{resource}" lock, someone else acquired the lock.', ['resource' => $this->key]);
             throw $e;
         } catch (\Exception $e) {
+            if (null !== $expiresAt) {
+                $this->key->reduceLifetime($expiresAt - microtime(true));
+            }
             $this->logger?->notice('Failed to define an expiration for the "{resource}" lock.', ['resource' => $this->key, 'exception' => $e]);
             throw new LockAcquiringException(\sprintf('Failed to define an expiration for the "%s" lock.', $this->key), 0, $e);
         }

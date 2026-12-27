@@ -21,6 +21,20 @@ use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
 class ThrottlingHttpClientTest extends TestCase
 {
+    public function testFailedReservationPreventsDispatch()
+    {
+        $limiter = $this->createStub(\Symfony\Component\RateLimiter\LimiterInterface::class);
+        $limiter->method('reserve')->willThrowException(new \RuntimeException('Storage unavailable'));
+        $client = new MockHttpClient();
+
+        $this->expectException(\RuntimeException::class);
+        try {
+            (new ThrottlingHttpClient($client, $limiter))->request('POST', 'https://example.com/orders');
+        } finally {
+            $this->assertSame(0, $client->getRequestsCount());
+        }
+    }
+
     public function testThrottling()
     {
         $failPauseHandler = static function (float $duration) {

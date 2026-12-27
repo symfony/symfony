@@ -14,6 +14,8 @@ namespace Symfony\Component\Console\Tests\Style;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\ConsoleEvents;
+use Symfony\Component\Console\Event\QuestionAnsweredEvent;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Helper;
@@ -28,8 +30,11 @@ use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Output\StreamOutput;
+use Symfony\Component\Console\Question\Question;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 class SymfonyStyleTest extends TestCase
 {
@@ -315,6 +320,28 @@ class SymfonyStyleTest extends TestCase
 
         $io = new SymfonyStyle($input, $output);
         $io->getErrorStyle()->write('');
+    }
+
+    public function testGetErrorStyleKeepsTheEventDispatcher()
+    {
+        $dispatcher = new EventDispatcher();
+        $answers = [];
+        $dispatcher->addListener(ConsoleEvents::QUESTION_ANSWERED, static function (QuestionAnsweredEvent $event) use (&$answers) {
+            $answers[] = $event->value;
+        });
+
+        $input = new ArrayInput([]);
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, "foo\n");
+        rewind($stream);
+        $input->setStream($stream);
+
+        $question = (new Question('Name?'))->setConstraints([new NotBlank()]);
+
+        $io = new SymfonyStyle($input, new NullOutput(), $dispatcher);
+
+        $this->assertSame('foo', $io->getErrorStyle()->askQuestion($question));
+        $this->assertSame(['foo'], $answers);
     }
 
     public function testCreateTableWithConsoleOutput()

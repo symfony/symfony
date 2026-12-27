@@ -71,6 +71,24 @@ class DoctrineDbalPostgreSqlStoreTest extends AbstractStoreTestCase
         yield [self::getDbalConnection('sqlite:///tmp/foo.db')];
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function testDeleteLeavesTransactionLockOnTheSameKey(bool $shared)
+    {
+        $conn = $this->createPostgreSqlConnection();
+        $store = new DoctrineDbalPostgreSqlStore($conn);
+        $key = new Key(__METHOD__);
+        $conn->beginTransaction();
+        try {
+            $conn->executeStatement('SELECT pg_advisory_xact_lock'.($shared ? '_shared' : '').'('.crc32((string) $key).')');
+            $shared ? $store->saveRead($key) : $store->save($key);
+            $store->delete($key);
+            $this->assertFalse($store->exists($key));
+        } finally {
+            $conn->rollBack();
+        }
+    }
+
     public function testDifferentAdvisoryKeyWithSameLowBitsDoesNotKeepLockAlive()
     {
         $conn = $this->createPostgreSqlConnection();

@@ -77,10 +77,8 @@ final class VonageTransport extends AbstractTransport
             }
         }
 
-        $success = $response->toArray(false);
-
         $sentMessage = new SentMessage($message, (string) $this);
-        $sentMessage->setMessageId($success['messages'][0]['message-id']);
+        $sentMessage->setMessageId($result['messages'][0]['message-id']);
 
         return $sentMessage;
     }

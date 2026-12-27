@@ -154,7 +154,8 @@ class BinaryFileResponse extends Response
         try {
             $this->tempFileObject->rewind();
             while (!$this->tempFileObject->eof()) {
-                if (false === $chunk = $this->tempFileObject->fread($this->chunkSize)) {
+                $chunk = $this->tempFileObject->fread($this->chunkSize);
+                if (false === $chunk || ('' === $chunk && !$this->tempFileObject->eof())) {
                     throw new FileException('Unable to read the temporary file.');
                 }
                 hash_update($hash, $chunk);

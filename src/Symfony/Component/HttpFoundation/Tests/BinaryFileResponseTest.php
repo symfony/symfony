@@ -675,6 +675,31 @@ class BinaryFileResponseTest extends ResponseTestCase
         $response->sendContent();
     }
 
+    public function testEtagStopsOnStalledRead()
+    {
+        $file = new class extends \SplTempFileObject {
+            private bool $read = false;
+
+            public function fread(int $length): string|false
+            {
+                if ($this->read) {
+                    throw new \LogicException('Retried a stalled read.');
+                }
+                $this->read = true;
+
+                return '';
+            }
+        };
+        $file->fwrite('abc');
+
+        $this->expectException(\Symfony\Component\HttpFoundation\File\Exception\FileException::class);
+        try {
+            (new BinaryFileResponse($file))->setAutoEtag();
+        } finally {
+            $this->assertSame(3, $file->ftell());
+        }
+    }
+
     public function testTemporaryFileEtagChangesWithTheContent()
     {
         $file = new \SplTempFileObject();

@@ -1,0 +1,30 @@
+{
+    "name": "symfony/gotify-notifier",
+    "type": "symfony-notifier-bridge",
+    "description": "Symfony Gotify Notifier Bridge",
+    "keywords": ["gotify", "notifier"],
+    "homepage": "https://symfony.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "searchformyusername",
+            "homepage": "https://github.com/searchformyusername"
+        },
+        {
+            "name": "Symfony Community",
+            "homepage": "https://symfony.com/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.4.1",
+        "symfony/http-client": "^7.4|^8.0",
+        "symfony/notifier": "^8.2"
+    },
+    "autoload": {
+        "psr-4": { "Symfony\\Component\\Notifier\\Bridge\\Gotify\\": "" },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "minimum-stability": "dev"
+}

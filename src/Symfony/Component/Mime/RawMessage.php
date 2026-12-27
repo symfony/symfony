@@ -102,7 +102,9 @@ class RawMessage
         if ($this->message instanceof \Generator) {
             $message = fopen('php://temp', 'w+');
             foreach ($this->message as $chunk) {
-                fwrite($message, $chunk);
+                if (\strlen($chunk) !== @fwrite($message, $chunk)) {
+                    throw new RuntimeException('Unable to buffer the raw message.');
+                }
                 yield $chunk;
             }
             $this->isGeneratorClosed = !$this->message->valid();

@@ -11,6 +11,7 @@ CHANGELOG
  * Add `SelectListWidget::getItems()` and `SelectListWidget::getSelectedIndex()`
  * Add the `SteadyBlock`, `SteadyUnderline` and `SteadyBar` cases to `CursorShape` for a cursor that does not blink
  * Add the `heavy`, `dashed` and `dotted` border patterns, with their `border-heavy`, `border-dashed` and `border-dotted` utility classes
+ * Make `EditorWidget` keep the column of the cursor when it moves up or down through shorter rows
 
 8.2
 ---

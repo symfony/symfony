@@ -779,6 +779,30 @@ class EditorTest extends TestCase
         $this->assertSame("3x\naaa 1bbb ccc2", $editor->getText());
     }
 
+    #[DataProvider('columnKeptPastTheFirstAndLastRowsProvider')]
+    public function testTheColumnIsKeptPastTheFirstAndLastRows(array $keys, string $expected)
+    {
+        $editor = (new EditorWidget())->setText("0123456789\n0123456789");
+        $editor->render(new RenderContext(40, 24));
+        foreach (["\x1b[B", "\x05", "\x1b[D", "\x1b[D"] as $key) {
+            $editor->handleInput($key); // Down, End, Left, Left: to column 8 of the second line
+        }
+
+        foreach ($keys as $key) {
+            $editor->handleInput($key);
+        }
+        $editor->handleInput('X');
+
+        $this->assertSame($expected, $editor->getText());
+    }
+
+    public static function columnKeptPastTheFirstAndLastRowsProvider(): iterable
+    {
+        yield 'up past the first row, then down' => [["\x1b[A", "\x1b[A", "\x1b[B"], "0123456789\n01234567X89"];
+        yield 'down past the last row, then up' => [["\x1b[B", "\x1b[A"], "01234567X89\n0123456789"];
+        yield 'up past the first row, then down twice' => [["\x1b[A", "\x1b[A", "\x1b[B", "\x1b[B"], "0123456789\n0123456789X"];
+    }
+
     public function testPageDownShowsEveryWrappedLine()
     {
         $editor = new EditorWidget();

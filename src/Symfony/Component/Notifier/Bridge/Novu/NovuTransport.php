@@ -65,16 +65,16 @@ class NovuTransport extends AbstractTransport
                 'avatar' => $options['avatar'],
                 'locale' => $options['locale'],
             ],
-            'payload' => json_decode($message->getContent()),
-            'overrides' => $options['overrides'] ?? [],
+            // Novu refuses lists here, an empty array must not be sent as []
+            'payload' => json_decode($message->getContent()) ?: null,
+            'overrides' => (object) ($options['overrides'] ?? []),
         ];
 
         $endpoint = \sprintf('https://%s/v1/events/trigger', $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
-            'body' => $body,
+            'json' => $body,
             'headers' => [
                 'Authorization' => \sprintf('ApiKey %s', $this->apiKey),
-                'Content-Type' => 'application/json',
             ],
         ]);
 

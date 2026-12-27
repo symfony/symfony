@@ -12,8 +12,10 @@
 namespace Symfony\Component\Mime\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Exception\LogicException;
+use Symfony\Component\Mime\Exception\RuntimeException;
 use Symfony\Component\Mime\RawMessage;
 
 class RawMessageTest extends TestCase
@@ -68,6 +70,27 @@ class RawMessageTest extends TestCase
         }
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testStalledStreamIsNotTreatedAsEndOfMessage(bool $stream)
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $this->expectException(RuntimeException::class);
+        $message = new RawMessage($reader);
+        if ($stream) {
+            iterator_to_array($message->toIterable());
+        } else {
+            $message->toString();
+        }
+    }
+
     public function testToIterableOnResourceRewindsAndYieldsLines()
     {
         $handle = fopen('php://memory', 'r+');
@@ -98,13 +121,13 @@ class RawMessageTest extends TestCase
 
     public function testIterationRejectsFailedStreamRead()
     {
-        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
         iterator_to_array((new RawMessage($this->createFailingStream('iterate')))->toIterable());
     }
 
     public function testSerializationRejectsFailedStreamRead()
     {
-        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
         serialize(new RawMessage($this->createFailingStream('read')));
     }
 
@@ -112,7 +135,7 @@ class RawMessageTest extends TestCase
     {
         $stream = $this->createFailingStream('copy');
         $message = new RawMessage($stream);
-        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
         clone $message;
     }
 
@@ -145,7 +168,7 @@ class RawMessageTest extends TestCase
             yield str_repeat('a', 3 * 1024 * 1024);
         })());
 
-        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Unable to buffer the raw message');
         iterator_to_array($message->toIterable());
     }

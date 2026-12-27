@@ -66,6 +66,9 @@ class RawMessage
                 }
                 $message .= $chunk;
             }
+            if (!feof($this->message)) {
+                throw new RuntimeException('Unable to read the raw message stream.');
+            }
 
             return $message;
         }
@@ -101,6 +104,9 @@ class RawMessage
                 }
 
                 yield $chunk;
+            }
+            if (!feof($this->message)) {
+                throw new RuntimeException('Unable to read the raw message stream.');
             }
 
             return;

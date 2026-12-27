@@ -168,6 +168,25 @@ class CrowdinProviderTest extends ProviderTestCase
         $provider->write($translatorBag);
     }
 
+    public function testRateLimitedFileCreationFails()
+    {
+        $this->xliffFileDumper = new XliffFileDumper();
+        $provider = self::createProvider(new MockHttpClient([
+            new JsonMockResponse(['data' => []]),
+            new JsonMockResponse(['data' => ['languageMapping' => []]]),
+            new JsonMockResponse(['data' => ['id' => 19]], ['http_code' => 201]),
+            new MockResponse('', ['http_code' => 429]),
+        ], 'https://api.crowdin.com/api/v2/projects/1/'), $this->getLoader(), $this->getLogger(), $this->getDefaultLocale(), 'api.crowdin.com/api/v2/projects/1/');
+
+        $translatorBag = new TranslatorBag();
+        $translatorBag->addCatalogue(new MessageCatalogue('en', ['messages' => ['title' => 'Title']]));
+
+        $this->expectException(ProviderException::class);
+        $this->expectExceptionMessage('Unable to create a File in Crowdin for domain "messages".');
+
+        $provider->write($translatorBag);
+    }
+
     public function testWriteAddFileServerError()
     {
         $this->xliffFileDumper = new XliffFileDumper();

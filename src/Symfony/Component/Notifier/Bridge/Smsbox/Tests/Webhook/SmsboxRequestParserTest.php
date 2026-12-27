@@ -72,4 +72,12 @@ class SmsboxRequestParserTest extends AbstractRequestParserTestCase
         $parser = new SmsboxRequestParser(['198.51.100.7']);
         $this->assertNotNull($parser->parse($request, ''));
     }
+
+    public function testSuccessfulResponseIsA200()
+    {
+        $response = $this->createRequestParser()->createSuccessfulResponse();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('OK', $response->getContent());
+    }
 }

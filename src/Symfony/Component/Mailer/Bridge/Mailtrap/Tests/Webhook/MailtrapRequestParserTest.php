@@ -102,4 +102,9 @@ class MailtrapRequestParserTest extends AbstractRequestParserTestCase
 
         $this->createRequestParser()->parse($request, $this->getSecret());
     }
+
+    public function testSuccessfulResponseIsA200()
+    {
+        $this->assertSame(200, $this->createRequestParser()->createSuccessfulResponse()->getStatusCode());
+    }
 }

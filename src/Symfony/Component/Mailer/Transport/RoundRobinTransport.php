@@ -17,6 +17,8 @@ use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Part\TextPart;
 use Symfony\Component\Mime\RawMessage;
 
 /**
@@ -61,6 +63,14 @@ class RoundRobinTransport implements TransportInterface
         if (RawMessage::class === $message::class && 1 < \count($this->transports)) {
             // Clones share a generator, so materialize it before the first transport can consume it.
             $message->toString();
+        } elseif ($message instanceof Email && 1 < \count($this->transports)) {
+            $message = clone $message;
+            if (\is_resource($text = $message->getTextBody()) && !stream_get_meta_data($text)['seekable']) {
+                $message->text((new TextPart($text))->getBody(), $message->getTextCharset());
+            }
+            if (\is_resource($html = $message->getHtmlBody()) && !stream_get_meta_data($html)['seekable']) {
+                $message->html((new TextPart($html))->getBody(), $message->getHtmlCharset());
+            }
         }
 
         $exception = null;

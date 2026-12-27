@@ -19,6 +19,7 @@ use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Mailer\Bridge\AhaSend\Event\AhaSendDeliveryEvent;
 use Symfony\Component\Mailer\Bridge\AhaSend\Transport\AhaSendApiTransport;
 use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mailer\Header\TagHeader;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -132,7 +133,18 @@ class AhaSendApiTransportTest extends TestCase
 
         $transport = new AhaSendApiTransport('foo', $client, $dispatcher);
 
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('all recipients were rejected');
         $transport->send($email);
+    }
+
+    public function testPartialFailureDoesNotRetryAcceptedRecipients()
+    {
+        $client = new MockHttpClient(new JsonMockResponse(['success_count' => 1, 'fail_count' => 1, 'errors' => ['Invalid recipient']], ['http_code' => 201]));
+        $transport = new AhaSendApiTransport('foo', $client);
+        $email = (new Email())->from('foo@example.com')->to('a@example.com', 'b@example.com')->text('Hello');
+
+        $this->assertNotNull($transport->send($email));
     }
 
     public function testCustomHeader()

@@ -76,6 +76,10 @@ final class AhaSendApiTransport extends AbstractApiTransport
                     $this->dispatcher->dispatch(new AhaSendDeliveryEvent($error));
                 }
             }
+
+            if (0 === ($result['success_count'] ?? null)) {
+                throw new HttpTransportException('Unable to send an email: all recipients were rejected.', $response);
+            }
         }
 
         return $response;

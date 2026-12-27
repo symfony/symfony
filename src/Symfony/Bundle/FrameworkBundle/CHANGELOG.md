@@ -11,6 +11,7 @@ CHANGELOG
  * Add `assertEmailHasAttachment()` and `assertEmailNotHasAttachment()` to check attachment names and content types
  * Run the `configure_container` callback before bundles boot and support it in `KernelTestCase::bootKernel()`
  * Allow filtering `assertHttpClientRequestCount()` by URL and HTTP method
+ * Add `--resolve-env` to `debug:container --parameter` to resolve environment variables in parameter values
 
 8.2
 ---

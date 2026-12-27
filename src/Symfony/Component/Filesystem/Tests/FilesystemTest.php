@@ -1762,6 +1762,22 @@ class FilesystemTest extends FilesystemTestCase
         $this->filesystem->remove($sourcePath);
     }
 
+    public function testMirrorReplacesAnObsoleteLinkWithoutOverwritingItsReferent()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        mkdir($source = $this->workspace.'/source');
+        mkdir($target = $this->workspace.'/target');
+        file_put_contents($this->workspace.'/previous', 'previous');
+        file_put_contents($source.'/report', 'current');
+        symlink($this->workspace.'/previous', $target.'/report');
+
+        $this->filesystem->mirror($source, $target, null, ['override' => true]);
+
+        $this->assertSame('previous', file_get_contents($this->workspace.'/previous'));
+        $this->assertFalse(is_link($target.'/report'));
+        $this->assertSame('current', file_get_contents($target.'/report'));
+    }
+
     public function testMirrorCopiesLinks()
     {
         $this->markAsSkippedIfSymlinkIsMissing();

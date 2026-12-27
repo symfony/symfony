@@ -594,6 +594,10 @@ class Filesystem
             $target = $targetDir.substr($file->getPathname(), $originDirLen);
             $filesCreatedWhileMirroring[$target] = true;
 
+            if (($options['override'] ?? false) && !is_link($file) && is_link($target)) {
+                $this->remove($target);
+            }
+
             if (!$copyOnWindows && is_link($file)) {
                 $this->symlink($file->getLinkTarget(), $target);
             } elseif (is_dir($file)) {

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:46Z
+
+I pushed two changes. With `--header`, the command could match another path: `router:match foo --header='X-Any: 1'` matched the homepage. And when a header is repeated, the condition now reads `a, b`, not only the last value.

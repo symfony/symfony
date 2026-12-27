@@ -269,6 +269,16 @@ class XmlEncoderTest extends TestCase
         ];
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith([['reference' => "order\0suffix"]])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['reference' => "order&item\0suffix"]])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['@reference' => "order\0suffix"]])]
+    public function testEncodeRejectsTruncatedXmlValues(array $data)
+    {
+        $this->expectException(NotEncodableValueException::class);
+
+        $this->encoder->encode($data, 'xml');
+    }
+
     public function testEncodeSerializerXmlRootNodeNameOption()
     {
         $options = ['xml_root_node_name' => 'test'];

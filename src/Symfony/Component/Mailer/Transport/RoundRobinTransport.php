@@ -54,6 +54,7 @@ class RoundRobinTransport implements TransportInterface
             throw new TransportException(\sprintf('"%s" must have at least one transport configured.', static::class));
         }
 
+        $this->transports = array_values($transports);
         $this->deadTransports = new \SplObjectStorage();
         $this->triedTransports = new \SplObjectStorage();
     }

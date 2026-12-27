@@ -39,6 +39,17 @@ class FailoverTransportTest extends TestCase
         $this->assertEquals('failover(t1://local t2://local)', (string) $t);
     }
 
+    public function testFailoverAfterFilteringTransports()
+    {
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('send')->willThrowException(new TransportException('Unavailable'));
+        $backup = $this->createMock(TransportInterface::class);
+        $backup->expects($this->once())->method('send');
+
+        $transport = new FailoverTransport([0 => $first, 2 => $backup]);
+        $transport->send(new RawMessage('test'));
+    }
+
     public function testSendFirstWork()
     {
         $t1 = $this->createMock(TransportInterface::class);

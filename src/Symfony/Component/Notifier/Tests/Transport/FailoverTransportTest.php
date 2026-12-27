@@ -74,6 +74,19 @@ class FailoverTransportTest extends TestCase
         $this->assertSame($sent, (new FailoverTransport([$first, $second]))->send($message));
     }
 
+    public function testFailoverAfterFilteringTransports()
+    {
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('supports')->willReturn(true);
+        $first->method('send')->willThrowException($this->createStub(TransportExceptionInterface::class));
+        $backup = $this->createMock(TransportInterface::class);
+        $backup->method('supports')->willReturn(true);
+        $backup->expects($this->once())->method('send')->willReturn(new SentMessage(new DummyMessage(), 'backup'));
+
+        $transport = new FailoverTransport([0 => $first, 2 => $backup]);
+        $transport->send(new DummyMessage());
+    }
+
     public function testSendFirstWork()
     {
         $message = new DummyMessage();

@@ -58,6 +58,7 @@ class RouterDebugCommand extends Command
                 new InputOption('format', null, InputOption::VALUE_REQUIRED, \sprintf('The output format ("%s")', implode('", "', $this->getAvailableFormatOptions())), 'txt'),
                 new InputOption('raw', null, InputOption::VALUE_NONE, 'To output raw route(s)'),
                 new InputOption('sort', null, InputOption::VALUE_REQUIRED, \sprintf('Sort routes by the given column ("%s")', implode('", "', self::SORT_COLUMNS))),
+                new InputOption('path-prefix', null, InputOption::VALUE_REQUIRED, 'Show only the routes at or below this path'),
                 new InputOption('method', null, InputOption::VALUE_REQUIRED, 'Filter by HTTP method', '', ['GET', 'POST', 'PUT', 'DELETE', 'PATCH']),
             ])
             ->setHelp(<<<'EOF'
@@ -68,6 +69,10 @@ class RouterDebugCommand extends Command
                 The <info>--format</info> option specifies the format of the command output:
 
                   <info>%command.invocation% --format=json</info>
+
+                To list routes at or below a path:
+
+                  <info>%command.invocation% --path-prefix=/api/v2</info>
 
                 The <info>--sort</info> option sorts the routes by the given column:
 
@@ -88,6 +93,10 @@ class RouterDebugCommand extends Command
         $method = strtoupper($input->getOption('method'));
         $helper = new DescriptorHelper($this->fileLinkFormatter);
         $routes = $this->router->getRouteCollection();
+        if (null !== $prefix = $input->getOption('path-prefix')) {
+            $prefix = '/'.trim($prefix, '/');
+            $routes = $this->filterByPathPrefix($prefix, $routes);
+        }
         $container = null;
         if ($this->fileLinkFormatter) {
             $container = fn () => $this->getContainerBuilder($this->getApplication()->getKernel());
@@ -118,7 +127,7 @@ class RouterDebugCommand extends Command
             }
 
             if (!$route) {
-                throw new InvalidArgumentException(\sprintf('The route "%s" does not exist.', $name));
+                throw new InvalidArgumentException(\sprintf('The route "%s" does not exist%s.', $name, null === $prefix ? '' : \sprintf(' at or below the path "%s"', $prefix)));
             }
 
             $helper->describe($io, $route, [
@@ -189,5 +198,23 @@ class RouterDebugCommand extends Command
     private function getAvailableFormatOptions(): array
     {
         return (new DescriptorHelper())->getFormats();
+    }
+
+    private function filterByPathPrefix(string $prefix, RouteCollection $routes): RouteCollection
+    {
+        // the placeholder that ends "/books{._format}" and "/books.{_format}" is not a path segment
+        $regex = '#^'.preg_quote(rtrim($prefix, '/'), '#').'(?:$|/|\.?\{)#';
+        $excluded = [];
+
+        foreach ($routes as $name => $route) {
+            if (!preg_match($regex, $route->getPath())) {
+                $excluded[] = $name;
+            }
+        }
+
+        $routes = clone $routes;
+        $routes->remove($excluded);
+
+        return $routes;
     }
 }

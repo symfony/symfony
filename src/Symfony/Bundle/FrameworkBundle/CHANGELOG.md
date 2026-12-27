@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `assertQueuedMessage()` to match queued messages and their stamps with a callback
+ * Add `--path-prefix` to `debug:router` to filter routes by path
  * Add the `framework.secrets.algorithm` option and the `$algorithm` argument of `SodiumVault` to create post-quantum X-Wing keys
  * Add support for the `serializer` option of the `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` attributes
  * Run the `configure_container` callback before bundles boot and support it in `KernelTestCase::bootKernel()`

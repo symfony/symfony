@@ -38,6 +38,16 @@ final class PushyTransportTest extends TransportTestCase
         yield ['pushy://api.pushy.me', self::createTransport()];
     }
 
+    public function testAcceptedPushyMessageWithoutResponseBuffering()
+    {
+        $response = new MockResponse('{"id":"123","success":true}');
+        $transport = self::createTransport((new MockHttpClient($response))->withOptions(['buffer' => false]));
+
+        $sent = $transport->send(new PushMessage('Title', 'Body', (new PushyOptions())->to('device')));
+
+        $this->assertSame('123', $sent->getMessageId());
+    }
+
     public static function supportedMessagesProvider(): iterable
     {
         yield [new PushMessage('Hello!', 'World')];

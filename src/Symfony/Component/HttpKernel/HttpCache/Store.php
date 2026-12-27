@@ -412,7 +412,7 @@ class Store implements StoreInterface
         @fwrite($fp, $data);
         @fclose($fp);
 
-        if ($data != file_get_contents($tmpFile)) {
+        if ($data !== file_get_contents($tmpFile)) {
             @unlink($tmpFile);
 
             return false;

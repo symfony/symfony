@@ -42,7 +42,7 @@ abstract class AbstractHeader implements HeaderInterface
     public function __construct(string $name)
     {
         if (!preg_match('/^[\x21-\x7E]++$/D', $name)) {
-            throw new RfcComplianceException(sprintf('The header name "%s" contains characters that are not allowed in a header name.', $name));
+            throw new RfcComplianceException(\sprintf('The header name "%s" contains characters that are not allowed in a header name.', $name));
         }
 
         $this->name = $name;
@@ -140,6 +140,11 @@ abstract class AbstractHeader implements HeaderInterface
      */
     protected function encodeWords(HeaderInterface $header, string $input, int $usedLength = -1): string
     {
+        // Custom headers may decide which words to encode one token at a time.
+        if ((UnstructuredHeader::class === static::class || ParameterizedHeader::class === static::class) && !$this->tokenNeedsEncoding($input)) {
+            return $input;
+        }
+
         $value = '';
         $tokens = $this->getEncodableWordTokens($input);
         foreach ($tokens as $token) {

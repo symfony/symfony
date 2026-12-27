@@ -40,6 +40,27 @@ class UnstructuredHeaderTest extends TestCase
         $this->assertEquals('Subject: Test', $header->toString());
     }
 
+    public function testPlainSubjectPreservesWhitespace()
+    {
+        $value = "Order  12587\tshipped";
+        $header = new UnstructuredHeader('Subject', $value);
+
+        $this->assertSame($value, $header->getBodyAsString());
+        $this->assertSame('Subject: '.$value, $header->toString());
+    }
+
+    public function testCustomTokenEncodingForPlainSubject()
+    {
+        $header = new class('Subject', 'Urgent delivery') extends UnstructuredHeader {
+            protected function tokenNeedsEncoding(string $token): bool
+            {
+                return 'Urgent' === $token;
+            }
+        };
+
+        $this->assertSame('=?utf-8?Q?Urgent?= delivery', $header->getBodyAsString());
+    }
+
     public function testLongHeadersAreFoldedAtWordBoundary()
     {
         /* -- RFC 5322, 2.2.3

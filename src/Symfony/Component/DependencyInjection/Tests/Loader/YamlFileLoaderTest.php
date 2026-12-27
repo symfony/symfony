@@ -511,12 +511,26 @@ class YamlFileLoaderTest extends TestCase
         $loader->load('services_with_env_closure.yml');
 
         $arguments = $container->getDefinition('foo')->getArguments();
-        $bag = $container->getParameterBag();
 
-        $this->assertEquals(new EnvClosureArgument($bag->resolveValue('%env(FOO)%')), $arguments[0]);
-        $this->assertEquals(new EnvClosureArgument($bag->resolveValue('%env(FOO)%'), null, true), $arguments[1]);
-        $this->assertEquals(new EnvClosureArgument($bag->resolveValue('%env(BAR)%'), 'def', true), $arguments[2]);
-        $this->assertEquals(new EnvClosureArgument($bag->resolveValue('%env(FOO)%'), 42, false), $arguments[3]);
+        $this->assertEquals(new EnvClosureArgument('%env(FOO)%'), $arguments[0]);
+        $this->assertEquals(new EnvClosureArgument('%env(FOO)%', null, true), $arguments[1]);
+        $this->assertEquals(new EnvClosureArgument('%env(BAR)%', 'def', true), $arguments[2]);
+        $this->assertEquals(new EnvClosureArgument('%env(FOO)%', 42, false), $arguments[3]);
+    }
+
+    public function testEnvClosureParametersAreResolvedAtCompileTime()
+    {
+        $container = new ContainerBuilder();
+        $loader = new YamlFileLoader($container, new FileLocator(self::$fixturesPath.'/yaml'));
+        $loader->load('env_closure_with_parameters.yml');
+        $container->setParameter('overridden', 'new-%env(FOO)%');
+        $container->setParameter('defined_later', 'later-%env(FOO)%');
+        $container->compile();
+
+        $arguments = $container->getDefinition('foo')->getArguments();
+
+        $this->assertSame('new-%env(FOO)%', $container->resolveEnvPlaceholders($arguments[0]->getValue()));
+        $this->assertSame('later-%env(FOO)%', $container->resolveEnvPlaceholders($arguments[1]->getValue()));
     }
 
     public function testNameOnlyTagsAreAllowedAsString()

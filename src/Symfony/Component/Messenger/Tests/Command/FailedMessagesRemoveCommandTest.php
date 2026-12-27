@@ -265,6 +265,19 @@ class FailedMessagesRemoveCommandTest extends TestCase
         $this->assertSame(['2ab50dfa1fbf', '78c2da843723'], $suggestions);
     }
 
+    public function testExplicitIdsCannotBypassTheClassFilter()
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->method('find')->willReturn(new Envelope(new \stdClass()));
+        $receiver->expects($this->never())->method('reject');
+
+        $command = new FailedMessagesRemoveCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver]));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter" option.');
+        (new CommandTester($command))->execute(['id' => ['10'], '--class-filter' => 'App\Message\Order', '--force' => true]);
+    }
+
     public function testOptionAllIsSetWithIdsThrows()
     {
         $globalFailureReceiverName = 'failure_receiver';

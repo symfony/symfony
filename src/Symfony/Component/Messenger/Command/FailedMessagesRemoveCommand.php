@@ -75,7 +75,11 @@ class FailedMessagesRemoveCommand extends AbstractFailedMessagesCommand
             throw new RuntimeException(\sprintf('The "%s" receiver does not support removing specific messages.', $failureTransportName));
         }
 
-        if (!$idsCount && null !== $input->getOption('class-filter')) {
+        if (null !== $input->getOption('class-filter')) {
+            if ($idsCount) {
+                throw new RuntimeException('You cannot specify message ids when using the "--class-filter" option.');
+            }
+
             $ids = $this->getMessageIdsByClassFilter($input->getOption('class-filter'), $receiver);
             $idsCount = \count($ids);
 

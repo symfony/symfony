@@ -243,8 +243,10 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
                 if ($body->isSeekable()) {
                     try {
                         $body->seek(0);
-                    } catch (\RuntimeException) {
-                        // ignore
+                    } catch (\RuntimeException $e) {
+                        if (0 !== $body->tell()) {
+                            throw new TransportException('Cannot rewind the request body.', 0, $e);
+                        }
                     }
                 }
 
@@ -255,8 +257,10 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
                     if ($body->isSeekable()) {
                         try {
                             $body->seek(0);
-                        } catch (\RuntimeException) {
-                            // ignore
+                        } catch (\RuntimeException $e) {
+                            if (0 !== $body->tell()) {
+                                throw new TransportException('Cannot rewind the request body.', 0, $e);
+                            }
                         }
                     }
 

@@ -1275,6 +1275,36 @@ class FilesystemTest extends FilesystemTestCase
         $this->filesystem->chgrp($dir, 'user'.time().random_int(1000, 9999));
     }
 
+    public function testRenameDoesNotMirrorThroughATargetSymlink()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        mkdir($this->workspace.'/source');
+        mkdir($this->workspace.'/other');
+        file_put_contents($this->workspace.'/other/data', 'keep');
+        symlink($this->workspace.'/other', $this->workspace.'/target');
+
+        try {
+            $this->filesystem->rename($this->workspace.'/source', $this->workspace.'/target', true);
+        } catch (IOException) {
+        }
+
+        $this->assertStringEqualsFile($this->workspace.'/other/data', 'keep');
+    }
+
+    public function testRenameMovesALinkToADirectoryIntoAMissingDirectory()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        mkdir($this->workspace.'/data');
+        file_put_contents($this->workspace.'/data/file', 'keep');
+        symlink($this->workspace.'/data', $this->workspace.'/link');
+
+        $this->filesystem->rename($this->workspace.'/link', $this->workspace.'/missing/target');
+
+        $this->assertFalse(is_link($this->workspace.'/link'));
+        $this->assertStringEqualsFile($this->workspace.'/missing/target/file', 'keep');
+        $this->assertStringEqualsFile($this->workspace.'/data/file', 'keep');
+    }
+
     public function testRename()
     {
         $file = $this->workspace.\DIRECTORY_SEPARATOR.'file';

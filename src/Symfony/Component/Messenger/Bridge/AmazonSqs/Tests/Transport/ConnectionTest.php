@@ -356,6 +356,16 @@ class ConnectionTest extends TestCase
         $connection->send('foo', ['optional' => '', 'count' => '0']);
     }
 
+    public function testInvalidPackedHeaderStopsTheSend()
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->never())->method('sendMessage');
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+
+        $this->expectException(TransportException::class);
+        $connection->send('foo', ['trace:id' => "\xFF", 'message:type' => 'order']);
+    }
+
     public function testSendPacksExcessHeadersIntoTheMessengerAttribute()
     {
         $headers = [];

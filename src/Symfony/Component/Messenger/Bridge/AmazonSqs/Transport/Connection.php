@@ -435,9 +435,13 @@ class Connection
         }
 
         if ($specialHeaders) {
+            if (false === $encodedHeaders = json_encode($specialHeaders)) {
+                throw new TransportException(json_last_error_msg());
+            }
+
             $parameters['MessageAttributes'][self::MESSAGE_ATTRIBUTE_NAME] = new MessageAttributeValue([
                 'DataType' => 'String',
-                'StringValue' => json_encode($specialHeaders),
+                'StringValue' => $encodedHeaders,
             ]);
         }
 

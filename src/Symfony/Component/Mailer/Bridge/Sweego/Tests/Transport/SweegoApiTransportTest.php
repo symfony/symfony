@@ -76,6 +76,20 @@ class SweegoApiTransportTest extends TestCase
         $this->assertEquals('bar', $payload['headers']['foo']);
     }
 
+    public function testSendWithCopyRecipients()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->cc('copy@example.com')->bcc('blind@example.com')->text('content');
+        $response = new JsonMockResponse(['transaction_id' => '123']);
+        $transport = new SweegoApiTransport('ACCESS_KEY', new MockHttpClient($response));
+        $transport->send($email);
+
+        $payload = json_decode($response->getRequestOptions()['body'], true);
+        $this->assertSame([['email' => 'bar@example.com']], $payload['recipients']);
+        $this->assertSame([['email' => 'copy@example.com']], $payload['cc']);
+        $this->assertSame([['email' => 'blind@example.com']], $payload['bcc']);
+        $this->assertSame([], $payload['headers']);
+    }
+
     public function testBccHeaderIsNotSentWhateverTheCaseOfItsName()
     {
         $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('content');

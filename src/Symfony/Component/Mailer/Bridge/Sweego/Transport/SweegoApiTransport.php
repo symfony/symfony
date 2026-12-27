@@ -93,6 +93,14 @@ final class SweegoApiTransport extends AbstractApiTransport
             'channel' => 'email',
         ];
 
+        if ($cc = $email->getCc()) {
+            $payload['cc'] = $this->formatAddresses($cc);
+        }
+
+        if ($bcc = $email->getBcc()) {
+            $payload['bcc'] = $this->formatAddresses($bcc);
+        }
+
         // Sweego API supports a single reply-to address
         if ($replyTo = $email->getReplyTo()) {
             $payload['reply-to'] = $this->formatAddress($replyTo[0]);
@@ -150,7 +158,7 @@ final class SweegoApiTransport extends AbstractApiTransport
         $headersPrepared = [];
         foreach ($headers->all() as $name => $header) {
             // Sweego API does not accept those headers, and a Bcc header would show the Bcc addresses to every recipient.
-            if (\in_array($name, ['to', 'bcc', 'from', 'subject', 'reply-to'], true)) {
+            if (\in_array($name, ['to', 'cc', 'bcc', 'from', 'subject', 'reply-to'], true)) {
                 continue;
             }
 

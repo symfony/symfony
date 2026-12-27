@@ -1,0 +1,220 @@
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-11-29T15:49:17Z
+
+> But a plain `Notification` sent to `chat/github` fails with "The "github" transport does not support the given message", because the repository is only in `GitHubOptions`.
+
+Since I am new with the `Notifier` component, is this what you tried?
+
+```php
+$notification = new Notification('Issue title', ['chat/github'])
+    ->content('Issue body.');
+
+/** @var NotifierInterface $notifier */
+$notifier->send($notification);
+```
+
+> What about a default repository in the DSN, `github://TOKEN@default?repository=acme/app`, and the notification content as the issue body, as Zendesk does?
+
+- Should the `repository` parameter be required?
+- Should the `Notification` content have priority over the `GithubOptions` body?
+
+> About discussions, I'd keep this PR to issues. Discussions need the GraphQL API (createDiscussion), so that's another transport.
+
+I will work on it after this pull request then.
+
+Maybe we should rename this bridge `GithubIssue` in the same way there is a `FacebookPage` bridge.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-29T17:28:30Z
+
+Yes, that's the snippet I tried :)
+
+The repository can be optional in the DSN, like `channel` for Slack, which does `$options['channel'] ??= $message->getRecipientId() ?: $this->channel;`. Sending should then fail with a clear message when no repository is set at all.
+
+For the body, I'd let `GithubOptions` win when it sets one, and use the notification content otherwise. The options are the more specific of the two.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T20:13:15Z
+
+Thanks! I pushed a few changes and squashed the commits:
+
+- GitHub answers 404 to `/repos/acme%2Fapp/issues`. So the repository is now checked against the `owner/name` format instead of being encoded.
+- The error message uses the HTTP status code, and no longer fails when GitHub omits `status`, `field` or `code`.
+- The notification content is used as the body when the options don't set one.
+- The README shows the current API.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-01T08:42:38Z
+
+Hello @nicolas-grekas. Thank you for your help, it was on my checklist for today.
+
+In the `GithubTransportTest`, I will had a test to ensure that an exception is thrown when the message `subject` or the message options `title` is not a non-empty string.
+
+By the way, I have some questions for you before starting to work on the GitHub discussion bridge:
+
+- You removed the `?apiVersion=2026-03-10` part from the `README.md` URL. Should I do the same for the ones present in the code?
+- I believe we should rename this bridge as `GithubIssue` (`github-issue` becoming the scheme) in order to prepare for the `GithubDiscussion` one. What do you think?
+- Since you helped me, I believe we should add you as an author of this feature. Is it okay for you?
+
+Thank you in advance. Afterward, I will update the pull request description to match the current functioning.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-01T14:05:46Z
+
+Recent changes:
+- Since the `title` can be either a string or an integer, I handled this case by casting it to string in `GithubOptions` and fixing `GithubTransport` exception throwing condition,
+- I added tests related to this error,
+- I updated the pull request description to reflect latest changes.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-01T15:03:00Z
+
+Unsuccessful checks are not related.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-02T18:20:46Z
+
+Hello @nicolas-grekas. I wish to proceed with the renaming of this bridge since the GitHub Discussions bridge is also "ready" (#68670).
+
+Is it okay for you?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-02T20:24:47Z
+
+would one bridge for both make sense? one DSN to chose the variant? or are there significant diffs?
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-03T08:09:11Z
+
+Hello @nicolas-grekas.
+
+The solution would be to change the `GithubTransportFactory`:
+- support a `type` query parameter allowing to choose between creating a discussion and an issue,
+- `create()`: depending of the `type` value, either return a `GithubIssueTransport` or a `GithubDiscussionTransport`,
+- `create()`: add two functions (one per `type`) that get the query parameters and create the transport.
+
+I will push a commit today to this pull request reflecting this solution.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-03T09:48:55Z
+
+@nicolas-grekas Changes done:
+- added GitHub Discussions support,
+- added `type` query parameter support (defaults to `issue`).
+
+ Once reviewed and approved, I will:
+- [x] rename this pull request,
+- [x] update its description,
+- [x] close #68670 (and start working on the GitLab bridge).
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-05T08:34:36Z
+
+Thank you @nicolas-grekas. I should have read the documentation about [variables](https://graphql.org/learn/queries/#variables) beforehand instead of trying and using the query as is (especially since it's my first time with GraphQL).
+
+The scheme suffix is a better solution and removes complexity too.
+
+I will apply the changes.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-05T11:31:52Z
+
+Changes done:
+- removed `type` DSN query parameter in favor to a `+discussion` scheme suffix,
+- used variables to pass arguments in the GraphQL query string,
+- added a missing test in the `GithubIssueTransportTest::testSendWithInvalidRepositoryThrows()` function to handle when an invalid repository format comes from the message options,
+- added missing tests for the `GithubIssueTransportTest::testSendThrows()` function,
+- updated the `README.md` file,
+- updated the pull request description.
+
+About the unsuccessful checks:
+- "Fabbot / Checks" is a false-positive,
+- "Unit Tests (8.4, high-deps)" is not related,
+- "Unit Tests (8.4)" is not related.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-05T13:16:30Z
+
+> (the PR description still shows `GithubOptions` and the questions about discussions, it needs an update)
+
+I don't see `GithubOptions` in the pull request description. There is only `GithubIssueOptions` and `GithubDiscussionOptions`.
+
+And there is only information about discussions that I think would be important for people having questions.
+
+What do you think?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T13:19:18Z
+
+Right, I read the description before your last edit. It's fine as is.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-07T15:48:09Z
+
+Changes done:
+- Renamed `GithubDiscussionOptions` and `GithubIssueOptions` setters as discussed [there](https://github.com/symfony/symfony/pull/68859#issuecomment-7484626148),
+- Removed unneeded `EmailMessage` from `GithubDiscussionTransportTests` and `GithubIssueTransportTests` as discussed [there](https://github.com/symfony/symfony/pull/68859#discussion_r4824416235),
+- Validated message options type for each transport as discussed [there](https://github.com/symfony/symfony/pull/68859#discussion_r4823127013),
+- Handled when the response does not have the discussion/issue id as discussed [there](https://github.com/symfony/symfony/pull/68859#discussion_r4824254553),
+- Removed custom `IncompleteDsnException` message as discussed [there](https://github.com/symfony/symfony/pull/68859/changes#r4824484315).
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-07T16:38:00Z
+
+@nicolas-grekas By the way, what do you think about publishing on Symfony Docs information about how to create a `Notifier` bridge?
+
+We saw that there is guidelines to follow and it is always the same files to create/update.
+
+I also thought about building a command to generate template files with the guidelines already written as comments.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T16:46:10Z
+
+I wouldn't. LLMs can already figure out most of it, if not all of it, and the doc is more for ppl using Symfony, not really for building it.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-14T14:16:06Z
+
+> The README uses a milestone number, since GitHub expects the number there.
+
+I will remove the `string` type in `GithubIssueOptions` then.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-14T18:03:51Z
+
+@nicolas-grekas It seems that some checking are always present in a transport and only differ from their message no matter the bridge.
+
+What do you think about providing a trait to unify request exception handling?
+
+By the way, tests could have new functions/traits too.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T19:39:58Z
+
+I wouldn't. It's a few lines per bridge, and each API reports errors a bit differently. A shared trait would also make every bridge that uses it require a newer Notifier, for no gain for apps.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-18T07:33:41Z
+
+Rebased with 8.3 changes.

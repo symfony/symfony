@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\ErrorHandler\ErrorRenderer\SerializerErrorRenderer;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
@@ -25,6 +27,13 @@ use Symfony\Component\Serializer\Serializer;
 
 class SerializerErrorRendererTest extends TestCase
 {
+    public function testNoCurrentRequestFallsBackToHtml()
+    {
+        $renderer = new SerializerErrorRenderer(new Serializer([new ProblemNormalizer()], [new JsonEncoder()]), SerializerErrorRenderer::getPreferredFormat(new RequestStack()));
+
+        $this->assertStringContainsString('<h2>The server returned a "500 Internal Server Error".</h2>', $renderer->render(new \RuntimeException())->getAsString());
+    }
+
     public function testDefaultContent()
     {
         $errorRenderer = new SerializerErrorRenderer(new Serializer(), 'html');
@@ -34,13 +43,14 @@ class SerializerErrorRendererTest extends TestCase
 
     public function testSerializerContent()
     {
-        $exception = new \RuntimeException('Foo');
+        $stack = new RequestStack();
+        $stack->push(Request::create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json']));
         $errorRenderer = new SerializerErrorRenderer(
             new Serializer([new ProblemNormalizer()], [new JsonEncoder()]),
-            static fn () => 'json'
+            SerializerErrorRenderer::getPreferredFormat($stack)
         );
 
-        $flattenException = $errorRenderer->render($exception);
+        $flattenException = $errorRenderer->render(new \RuntimeException('Foo'));
 
         $this->assertSame('{"type":"https:\/\/tools.ietf.org\/html\/rfc2616#section-10","title":"An error occurred","status":500,"detail":"Internal Server Error"}', $flattenException->getAsString());
         $this->assertSame('application/problem+json', $flattenException->getHeaders()['Content-Type']);

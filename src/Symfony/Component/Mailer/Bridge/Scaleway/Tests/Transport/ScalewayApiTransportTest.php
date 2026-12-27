@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Mailer\Bridge\Scaleway\Transport\ScalewayApiTransport;
+use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -125,5 +126,17 @@ class ScalewayApiTransportTest extends TestCase
         $this->expectException(HttpTransportException::class);
         $this->expectExceptionMessage('Unable to send an email: {"error":"Internal Server Error"} (code 500).');
         $transport->send($mail);
+    }
+
+    public function testBodiesEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('0')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(ScalewayApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new ScalewayApiTransport('PROJECT_ID', 'TOKEN'), $email, $envelope);
+
+        $this->assertSame('0', $payload['text'] ?? null);
+        $this->assertSame('0', $payload['html'] ?? null);
     }
 }

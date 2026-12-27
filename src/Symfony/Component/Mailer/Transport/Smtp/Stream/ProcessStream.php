@@ -42,38 +42,50 @@ final class ProcessStream extends AbstractStream
             throw new TransportException('Unable to start the process: the "proc_open()" function is not available on your PHP installation.');
         }
 
+        // A full stderr pipe can block the process while we are reading stdout or writing stdin: use a file when possible
+        $err = @tmpfile();
+
         $descriptorSpec = [
             0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
-            2 => ['pipe', '\\' === \DIRECTORY_SEPARATOR ? 'a' : 'w'],
+            // Only interactive sendmail needs a pipe for SMTP replies.
+            1 => !$this->interactive && $err ? $err : ['pipe', 'w'],
+            2 => $err ?: ['pipe', '\\' === \DIRECTORY_SEPARATOR ? 'a' : 'w'],
         ];
         $pipes = [];
-        $this->stream = proc_open($this->command, $descriptorSpec, $pipes);
-        stream_set_blocking($pipes[2], false);
-        if ($err = stream_get_contents($pipes[2])) {
-            throw new TransportException('Process could not be started: '.$err);
+        if (false === $stream = proc_open($this->command, $descriptorSpec, $pipes)) {
+            throw new TransportException('Process could not be started.');
         }
+        $this->stream = $stream;
         $this->in = &$pipes[0];
-        $this->out = &$pipes[1];
-        $this->err = &$pipes[2];
+        $this->out = $pipes[1] ?? null;
+        $this->err = $err ?: $pipes[2];
     }
 
     public function terminate(): void
     {
         if (null !== $this->stream) {
             fclose($this->in);
-            $out = stream_get_contents($this->out);
-            fclose($this->out);
+            $out = '';
+            if (null !== $this->out) {
+                $out = stream_get_contents($this->out);
+                fclose($this->out);
+            }
             $err = stream_get_contents($this->err);
-            fclose($this->err);
-            if (0 !== $exitCode = proc_close($this->stream)) {
+            $exitCode = proc_close($this->stream);
+            if (\is_resource($this->err)) {
+                // proc_close() closes the pipes: this is the temporary file, and the process is done writing to it
+                rewind($this->err);
+                $err = stream_get_contents($this->err);
+                fclose($this->err);
+            }
+            if (0 !== $exitCode && !$this->interactive) {
                 $errorMessage = 'Process failed with exit code '.$exitCode.': '.$out.$err;
             }
         }
 
         parent::terminate();
 
-        if (!$this->interactive && isset($errorMessage)) {
+        if (isset($errorMessage)) {
             throw new TransportException($errorMessage);
         }
     }

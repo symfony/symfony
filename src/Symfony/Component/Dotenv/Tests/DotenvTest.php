@@ -143,6 +143,9 @@ class DotenvTest extends TestCase
             ['FOO=BAR\\"', ['FOO' => 'BAR"']],
             ["FOO=BAR\\'BAZ", ['FOO' => "BAR'BAZ"]],
             ['FOO=\\"BAR', ['FOO' => '"BAR']],
+            ['FOO=c:\\\\"foo bar"', ['FOO' => 'c:\\foo bar']],
+            ["FOO=c:\\\\'foo bar'", ['FOO' => 'c:\\foo bar']],
+            ['FOO=foo\\\\\\"bar', ['FOO' => 'foo\\"bar']],
 
             // concatenated values
             ["FOO='bar''foo'\n", ['FOO' => 'barfoo']],
@@ -160,6 +163,12 @@ class DotenvTest extends TestCase
             ["FOO=\n\n# comment\nBAR=bar", ['FOO' => '', 'BAR' => 'bar']],
             ['FOO=NOT#COMMENT', ['FOO' => 'NOT#COMMENT']],
             ['FOO=  # Comment', ['FOO' => '']],
+            ["FOO=# Comment\nBAR=foo", ['FOO' => '', 'BAR' => 'foo']],
+            ['FOO=#Several words', ['FOO' => '']],
+            ["FOO=#Don't\nBAR=foo", ['FOO' => '', 'BAR' => 'foo']],
+            ["FOO=#336699\nBAR=foo", ['FOO' => '#336699', 'BAR' => 'foo']],
+            ["FOO=#336699 # Comment\nBAR=foo", ['FOO' => '#336699', 'BAR' => 'foo']],
+            ["FOO=#\nBAR=foo", ['FOO' => '#', 'BAR' => 'foo']],
 
             // edge cases (no conversions, only strings as values)
             ['FOO=0', ['FOO' => '0']],

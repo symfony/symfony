@@ -41,6 +41,7 @@ return static function (ContainerConfigurator $container) {
         ->set('cache.app.taggable', TagAwareAdapter::class)
             ->args([service('cache.app')])
             ->tag('cache.taggable', ['pool' => 'cache.app'])
+            ->tag('kernel.reset', ['method' => 'reset'])
 
         ->set('cache.system')
             ->parent('cache.adapter.system')

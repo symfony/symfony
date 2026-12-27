@@ -156,13 +156,14 @@ class RedisStore implements PersistingStoreInterface
 
     public function exists(Key $key): bool
     {
-        $score = $this->redis->zScore(\sprintf('{%s}:weight', $key), $this->getUniqueToken($key));
+        // Expired entries stay in the sorted sets until the next acquisition
+        $expiration = $this->redis->zScore(\sprintf('{%s}:time', $key), $this->getUniqueToken($key));
 
-        if ($score instanceof ErrorInterface) {
-            throw new SemaphoreStorageException($score->getMessage());
+        if ($expiration instanceof ErrorInterface) {
+            throw new SemaphoreStorageException($expiration->getMessage());
         }
 
-        return (bool) $score;
+        return (float) $expiration > microtime(true);
     }
 
     private function evaluate(string $script, string $resource, array $args): mixed

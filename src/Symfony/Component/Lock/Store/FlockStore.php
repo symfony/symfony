@@ -125,7 +125,9 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
 
     public function putOffExpiration(Key $key, float $ttl): void
     {
-        // do nothing, the flock locks forever.
+        if (!$this->exists($key)) {
+            throw new LockConflictedException();
+        }
     }
 
     public function delete(Key $key): void

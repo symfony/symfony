@@ -54,6 +54,7 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
     {
         $successCount = 0;
         $failureCount = 0;
+        $failure = null;
         $storesCount = \count($this->stores);
 
         foreach ($this->stores as $store) {
@@ -62,6 +63,9 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
                 ++$successCount;
             } catch (\Exception $e) {
                 $this->logger?->debug('One store failed to save the "{resource}" lock.', ['resource' => $key, 'store' => $store, 'exception' => $e]);
+                if (!$failure || $e instanceof LockConflictedException) {
+                    $failure = $e;
+                }
                 ++$failureCount;
             }
 
@@ -81,13 +85,14 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
         // clean up potential locks
         $this->delete($key);
 
-        throw new LockConflictedException();
+        throw $failure ?? new LockConflictedException();
     }
 
     public function saveRead(Key $key): void
     {
         $successCount = 0;
         $failureCount = 0;
+        $failure = null;
         $storesCount = \count($this->stores);
 
         foreach ($this->stores as $store) {
@@ -100,6 +105,9 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
                 ++$successCount;
             } catch (\Exception $e) {
                 $this->logger?->debug('One store failed to save the "{resource}" lock.', ['resource' => $key, 'store' => $store, 'exception' => $e]);
+                if (!$failure || $e instanceof LockConflictedException) {
+                    $failure = $e;
+                }
                 ++$failureCount;
             }
 
@@ -119,7 +127,7 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
         // clean up potential locks
         $this->delete($key);
 
-        throw new LockConflictedException();
+        throw $failure ?? new LockConflictedException();
     }
 
     public function putOffExpiration(Key $key, float $ttl): void

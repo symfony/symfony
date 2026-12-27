@@ -66,6 +66,23 @@ class MandrillApiTransport extends AbstractApiTransport
             throw new HttpTransportException('Unable to send an email: '.($result['message'] ?? $response->getContent(false)).\sprintf(' (code %d).', $result['code'] ?? $statusCode), $response);
         }
 
+        $failures = [];
+        foreach ($result as $recipient) {
+            $reason = 'invalid' === ($recipient['status'] ?? null) ? 'invalid' : ($recipient['reject_reason'] ?? 'rejected');
+
+            // Recipients who bounced, complained or unsubscribed must not get the email from another provider
+            if (!\in_array($recipient['status'] ?? null, ['rejected', 'invalid'], true) || \in_array($reason, ['hard-bounce', 'soft-bounce', 'spam', 'unsub', 'custom'], true)) {
+                $failures = [];
+                break;
+            }
+
+            $failures[$reason] = $reason;
+        }
+
+        if ($failures) {
+            throw new HttpTransportException(\sprintf('Unable to send an email: Mandrill rejected all recipients (%s).', implode(', ', $failures)), $response);
+        }
+
         $firstRecipient = reset($result);
         $sentMessage->setMessageId($firstRecipient['_id']);
 

@@ -81,6 +81,10 @@ final class MessageBirdTransport extends AbstractTransport
         }
 
         $success = $response->toArray(false);
+        $failedCount = $success['recipients']['totalDeliveryFailedCount'] ?? 0;
+        if (0 < $failedCount && $failedCount === ($success['recipients']['totalCount'] ?? 1)) {
+            throw new TransportException('Unable to deliver the SMS.', $response);
+        }
 
         $sentMessage = new SentMessage($message, (string) $this);
         if (isset($success['id'])) {

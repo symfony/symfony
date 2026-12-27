@@ -112,11 +112,11 @@ final class MailerSendApiTransport extends AbstractApiTransport
             $payload['bcc'] = $this->prepareAddresses($bcc);
         }
 
-        if ($email->getTextBody()) {
+        if ('' !== ($email->getTextBody() ?? '')) {
             $payload['text'] = $email->getTextBody();
         }
 
-        if ($email->getHtmlBody()) {
+        if ('' !== ($email->getHtmlBody() ?? '')) {
             $payload['html'] = $email->getHtmlBody();
         }
 

@@ -284,7 +284,17 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
 
             if (\is_resource($body)) {
                 // Not CURLOPT_READDATA: curl would then read streams such as php://temp through a FILE* that PHP creates once and that ignores later rewinds
-                $curlopts[\CURLOPT_READFUNCTION] = static fn ($ch, $fd, $length) => false !== ($data = fread($body, $length)) ? $data : '';
+                $multi = $this->multi;
+                $curlopts[\CURLOPT_READFUNCTION] = static function ($ch, $fd, $length) use ($body, $multi) {
+                    if (false !== $data = fread($body, $length)) {
+                        return $data;
+                    }
+
+                    $multi->handlesActivity[(int) $ch][] = null;
+                    $multi->handlesActivity[(int) $ch][] = new TransportException('Failed to read the request body stream.');
+
+                    return 0x10000000; // CURL_READFUNC_ABORT: throwing would make curl end the body, and the server would get a complete request
+                };
 
                 if (\defined('CURLOPT_SEEKFUNCTION') && stream_get_meta_data($body)['seekable']) {
                     $start = ftell($body);

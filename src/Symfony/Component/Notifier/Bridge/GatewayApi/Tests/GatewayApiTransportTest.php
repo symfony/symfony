@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\GatewayApi\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\GatewayApi\GatewayApiOptions;
 use Symfony\Component\Notifier\Bridge\GatewayApi\GatewayApiTransport;
@@ -61,5 +62,19 @@ final class GatewayApiTransportTest extends TransportTestCase
 
         $this->assertInstanceOf(SentMessage::class, $sentMessage);
         $this->assertSame('42', $sentMessage->getMessageId());
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['ids' => [1]]);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $body['message'] ?? null);
     }
 }

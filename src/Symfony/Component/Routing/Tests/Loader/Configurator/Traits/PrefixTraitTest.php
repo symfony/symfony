@@ -117,4 +117,34 @@ class PrefixTraitTest extends TestCase
             $this->assertFalse($alias->isDeprecated());
         }
     }
+
+    public function testAddLocalizedPrefixKeepsTheLocalizedPaths()
+    {
+        $localizedRoute = new Route('/about-us', ['_locale' => 'en', '_canonical_route' => 'about'], ['_locale' => 'en']);
+
+        foreach ([['about.en', 'about'], ['about', 'about.en']] as $names) {
+            $collection = new RouteCollection();
+            foreach ($names as $name) {
+                $collection->add($name, 'about' === $name ? new Route('/about') : clone $localizedRoute);
+            }
+            $collection->addAlias('app_alias', 'about');
+
+            $trait = new class {
+                use PrefixTrait;
+
+                public function add(RouteCollection $c, array $p)
+                {
+                    $this->addPrefix($c, $p, false);
+                }
+            };
+
+            $trait->add($collection, ['en' => '/en', 'fr' => '/fr']);
+
+            $this->assertNull($collection->get('about'));
+            $this->assertSame('/en/about-us', $collection->get('about.en')->getPath());
+            $this->assertSame('/fr/about', $collection->get('about.fr')->getPath());
+            $this->assertSame('about.en', $collection->getAlias('app_alias.en')->getId());
+            $this->assertSame('about.fr', $collection->getAlias('app_alias.fr')->getId());
+        }
+    }
 }

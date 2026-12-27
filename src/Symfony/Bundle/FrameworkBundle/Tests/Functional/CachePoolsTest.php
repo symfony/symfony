@@ -103,6 +103,32 @@ class CachePoolsTest extends AbstractWebTestCase
         $this->assertSame(3, $computation->calls);
     }
 
+    #[TestWith(['cache.app.taggable'])]
+    #[TestWith(['cache.pool4'])]
+    public function testTagAwarePoolsAreReset(string $poolId)
+    {
+        static::bootKernel();
+        $pool = static::getContainer()->get($poolId);
+        $resetter = static::getContainer()->get('services_resetter');
+
+        $otherProcess = static::createKernel();
+        $otherProcess->boot();
+        $poolOfOtherProcess = $otherProcess->getContainer()->get('test.service_container')->get($poolId);
+
+        $pool->deleteItems(['foo', 'bar']);
+        $pool->save($pool->getItem('foo')->tag('tag'));
+        $this->assertTrue($pool->hasItem('foo'));
+
+        $poolOfOtherProcess->invalidateTags(['tag']);
+        $pool->saveDeferred($pool->getItem('bar'));
+        $resetter->reset();
+
+        $this->assertFalse($pool->hasItem('foo'));
+        $this->assertTrue($poolOfOtherProcess->hasItem('bar'));
+
+        $otherProcess->shutdown();
+    }
+
     private function doTestCachePools($options, $adapterClass)
     {
         static::bootKernel($options);

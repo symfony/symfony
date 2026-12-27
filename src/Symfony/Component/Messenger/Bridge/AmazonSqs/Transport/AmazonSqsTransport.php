@@ -15,6 +15,7 @@ use AsyncAws\Core\Exception\Exception as AsyncAwsException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use Symfony\Component\Messenger\Stamp\SentForRetryStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
@@ -55,6 +56,12 @@ class AmazonSqsTransport implements TransportInterface, KeepaliveReceiverInterfa
 
     public function ack(Envelope $envelope): void
     {
+        if (!$this->handleRetries && $envelope->last(SentForRetryStamp::class)?->isSent) {
+            $this->getReceiver()->reject($envelope);
+
+            return;
+        }
+
         $this->getReceiver()->ack($envelope);
     }
 
@@ -120,6 +127,6 @@ class AmazonSqsTransport implements TransportInterface, KeepaliveReceiverInterfa
 
     private function isRedelivered(Envelope $envelope): bool
     {
-        return null !== $envelope->last(RedeliveryStamp::class);
+        return 0 < RedeliveryStamp::getRetryCountFromEnvelope($envelope);
     }
 }

@@ -96,6 +96,22 @@ class SluggerTest extends TestCase
         $this->assertSame('yo_y_tu_a_esta_direccion_slug_en_senal_test_es', $slug);
     }
 
+    public function testSlugCharReplacementWithNonAsciiSymbols()
+    {
+        $slugger = new AsciiSlugger('en', ['en' => ['%' => 'percent', '€' => 'euro', '™' => 'trademark', '❤️' => 'love']]);
+
+        $this->assertSame('10-percent-or-5-euro', (string) $slugger->slug('10% or 5€'));
+        $this->assertSame('10-percent-or-5-euro', (string) $slugger->slug('10% or 5€', '-', 'en_GB'));
+        $this->assertSame('I-love-Symfony-trademark', (string) $slugger->slug('I ❤️ Symfony™'));
+    }
+
+    public function testSlugCharReplacementLeavesNonAsciiLettersToTheTransliterator()
+    {
+        $slugger = new AsciiSlugger('de', ['de' => ['ä' => 'ae', 'ß' => 'ss', '€' => 'Euro', 'n°' => 'Nummer']]);
+
+        $this->assertSame('Weisser-Kaese-Nummer-7-fuer-5-Euro', (string) $slugger->slug('Weißer Käse n°7 für 5€'));
+    }
+
     public function testSlugClosure()
     {
         $slugger = new AsciiSlugger(null, function ($s, $locale) {

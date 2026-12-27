@@ -20,7 +20,7 @@ use Symfony\Component\Messenger\Envelope;
  *
  * @internal
  */
-class SingleMessageReceiver implements ReceiverInterface
+class SingleMessageReceiver implements KeepaliveReceiverInterface
 {
     private bool $hasReceived = false;
 
@@ -52,5 +52,12 @@ class SingleMessageReceiver implements ReceiverInterface
     public function reject(Envelope $envelope): void
     {
         $this->receiver->reject($envelope);
+    }
+
+    public function keepalive(Envelope $envelope, ?int $seconds = null): void
+    {
+        if ($this->receiver instanceof KeepaliveReceiverInterface) {
+            $this->receiver->keepalive($envelope, $seconds);
+        }
     }
 }

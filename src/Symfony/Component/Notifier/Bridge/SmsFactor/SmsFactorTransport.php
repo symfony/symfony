@@ -69,7 +69,7 @@ final class SmsFactorTransport extends AbstractTransport
         ];
 
         $response = $this->client->request('GET', 'https://'.$this->getEndpoint().'/send', [
-            'query' => array_filter($query),
+            'query' => array_filter($query, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
             'auth_bearer' => $this->tokenApi,
             'headers' => [
                 'Accept' => 'application/json',

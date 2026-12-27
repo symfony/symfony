@@ -45,6 +45,43 @@ class CurlHttpClientTest extends HttpClientTestCase
         return new CurlHttpClient(['verify_peer' => false, 'verify_host' => false, 'extra' => ['use_persistent_connections' => $usePersistentConnections]], 6, 50);
     }
 
+    public function testFailedBodyReadAbortsUpload()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'data');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('curl.upload.failure', $filter::class);
+        stream_filter_append($stream, 'curl.upload.failure', \STREAM_FILTER_READ);
+
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $client = $this->getHttpClient(__FUNCTION__);
+        $response = $client->request('POST', 'http://'.stream_socket_get_name($server, false), ['body' => $stream]);
+
+        try {
+            $response->getStatusCode();
+            $this->fail('Expected the upload to fail.');
+        } catch (TransportException $e) {
+            $this->assertSame('Failed to read the request body stream.', $e->getMessage());
+        }
+        unset($response, $client);
+
+        $request = stream_get_contents(stream_socket_accept($server, 5));
+        $this->assertStringContainsString('Transfer-Encoding: chunked', $request);
+        if (\PHP_VERSION_ID >= 80204) { // older versions ignore the abort code returned by CURLOPT_READFUNCTION
+            $this->assertStringEndsNotWith("0\r\n\r\n", $request);
+        }
+    }
+
     public function testPostRewoundResourceAgain()
     {
         $client = $this->getHttpClient(__FUNCTION__);
@@ -235,9 +272,9 @@ class CurlHttpClientTest extends HttpClientTestCase
                         ],
                     ],
                 ]);
-                $this->fail(sprintf('"%s" should be rejected.', $option));
+                $this->fail(\sprintf('"%s" should be rejected.', $option));
             } catch (InvalidArgumentException $e) {
-                $this->assertSame(sprintf('Cannot set "%s" with "extra.curl".', $option), $e->getMessage());
+                $this->assertSame(\sprintf('Cannot set "%s" with "extra.curl".', $option), $e->getMessage());
             }
         }
     }

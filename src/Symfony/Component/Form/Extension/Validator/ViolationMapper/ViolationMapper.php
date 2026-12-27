@@ -22,6 +22,9 @@ use Symfony\Component\PropertyAccess\PropertyPathIterator;
 use Symfony\Component\PropertyAccess\PropertyPathIteratorInterface;
 use Symfony\Component\Validator\Constraints\File;
 use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\Mapping\CascadingStrategy;
+use Symfony\Component\Validator\Mapping\ClassMetadataInterface;
+use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -37,6 +40,7 @@ class ViolationMapper implements ViolationMapperInterface
     public function __construct(
         private ?FormRendererInterface $formRenderer = null,
         private ?TranslatorInterface $translator = null,
+        private ?MetadataFactoryInterface $metadataFactory = null,
     ) {
     }
 
@@ -257,16 +261,21 @@ class ViolationMapper implements ViolationMapperInterface
 
         if (!isset($this->children[$id = spl_object_id($form)])) {
             $allChildren = iterator_to_array(new \RecursiveIteratorIterator(new InheritDataAwareIterator($form)), false);
-            $children = [];
+            $children = $entries = [];
 
             foreach ($allChildren as $child) {
-                $children[(string) $child->getPropertyPath()][] = $child;
+                $propertyPath = $child->getPropertyPath();
+                $children[(string) $propertyPath][] = $child;
+
+                if (1 === $propertyPath?->getLength() && $propertyPath->isIndex(0) && \is_object($data = $child->getData())) {
+                    $entries[spl_object_id($data)] ??= $child;
+                }
             }
 
-            $this->children[$id] = [$allChildren, $children];
+            $this->children[$id] = [$allChildren, $children, $entries];
         }
 
-        [$allChildren, $children] = $this->children[$id];
+        [$allChildren, $children, $entries] = $this->children[$id];
         $startIndex = $it->valid() ? $it->key() : null;
         $origin = null !== $startIndex ? ($originForms[$startIndex] ?? null) : null;
 
@@ -296,6 +305,17 @@ class ViolationMapper implements ViolationMapperInterface
             }
 
             $it->next();
+        }
+
+        // The keys of the validated collection can differ from the names of its entries, e.g. when an adder appended them
+        if ($entries && null !== $startIndex && $startIndex === ($foundAtIndex ?? $startIndex)
+            && \is_object($data = $this->getValidatedValue($it, $startIndex, $originForms))
+            && null !== ($entry = $entries[spl_object_id($data)] ?? null)
+            && !array_filter($candidates, static fn (FormInterface $candidate) => $data === $candidate->getData())
+        ) {
+            $it->seek($startIndex);
+
+            return $entry;
         }
 
         // No child matched the violation path verbatim: retry with camelized paths.
@@ -399,6 +419,64 @@ class ViolationMapper implements ViolationMapperInterface
         }
 
         return $index;
+    }
+
+    /**
+     * Reads the value that the validator found at the given offset of the path, or null if the path has the name of a form there.
+     *
+     * @param array<int, FormInterface> $originForms
+     */
+    private function getValidatedValue(PropertyPathIteratorInterface $it, int $index, array $originForms): mixed
+    {
+        $form = $this->root;
+        $start = 0;
+
+        // The path starts with the property paths of the origin forms, what follows is relative to the data of the last one
+        if ($originForms) {
+            $start = array_key_last($originForms);
+            $form = $originForms[$start];
+            $start += $form->getPropertyPath()->getLength();
+        }
+
+        if ($index < $start) {
+            return null;
+        }
+
+        $value = $form->getData();
+
+        for ($it->seek($start); $it->valid() && $it->key() <= $index; $it->next()) {
+            $element = $it->current();
+
+            if ($it->isIndex()) {
+                try {
+                    $value = \is_array($value) || $value instanceof \ArrayAccess ? $value[$element] ?? null : null;
+                } catch (\Throwable) {
+                    // Some collections reject string keys, e.g. \SplObjectStorage
+                    return null;
+                }
+
+                continue;
+            }
+
+            $metadata = \is_object($value) ? $this->metadataFactory?->getMetadataFor($value) : null;
+
+            if (!$metadata instanceof ClassMetadataInterface) {
+                return null;
+            }
+
+            $member = null;
+
+            foreach ($metadata->getPropertyMetadata($element) as $candidate) {
+                // When both a property and its getter have constraints, the path of an entry comes from the one that cascades
+                if (null === $member || CascadingStrategy::CASCADE === $candidate->getCascadingStrategy()) {
+                    $member = $candidate;
+                }
+            }
+
+            $value = $member?->getPropertyValue($value);
+        }
+
+        return $value;
     }
 
     /**

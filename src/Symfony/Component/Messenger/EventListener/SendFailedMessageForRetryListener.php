@@ -94,11 +94,11 @@ class SendFailedMessageForRetryListener implements EventSubscriberInterface
                 continue;
             }
 
-            $history = array_merge(
-                [$history[0]],
-                \array_slice($history, -$this->historySize + 2),
-                [$stamp]
-            );
+            $history = match (true) {
+                1 >= $this->historySize => [$stamp],
+                2 === $this->historySize => [$history[0], $stamp],
+                default => array_merge([$history[0]], \array_slice($history, 2 - $this->historySize), [$stamp]),
+            };
 
             $envelope = $envelope->withoutAll($stamp::class)->with(...$history);
         }

@@ -74,6 +74,19 @@ class FailoverTransportTest extends TestCase
         $this->assertSame($sent, (new FailoverTransport([$first, $second]))->send($message));
     }
 
+    public function testFailoverAfterFilteringTransports()
+    {
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('supports')->willReturn(true);
+        $first->method('send')->willThrowException($this->createStub(TransportExceptionInterface::class));
+        $backup = $this->createMock(TransportInterface::class);
+        $backup->method('supports')->willReturn(true);
+        $backup->expects($this->once())->method('send')->willReturn(new SentMessage(new DummyMessage(), 'backup'));
+
+        $transport = new FailoverTransport([0 => $first, 2 => $backup]);
+        $transport->send(new DummyMessage());
+    }
+
     public function testSendFirstWork()
     {
         $message = new DummyMessage();
@@ -181,6 +194,66 @@ class FailoverTransportTest extends TestCase
         }
 
         $this->assertSame($accepted, $t->send($accepted)->getOriginalMessage());
+    }
+
+    public function testNestedRecoveryDoesNotRetryTheOuterMessage()
+    {
+        $failure = $this->createStub(TransportExceptionInterface::class);
+        $first = $this->createMock(TransportInterface::class);
+        $second = $this->createMock(TransportInterface::class);
+        $first->method('supports')->willReturn(true);
+        $second->method('supports')->willReturn(true);
+        $transport = new FailoverTransport([$first, $second], 1);
+        $first->expects($this->exactly(2))->method('send')->willReturnCallback(static function (MessageInterface $message) use ($failure) {
+            static $failed = false;
+            if ($failed) {
+                return new SentMessage($message, 'primary');
+            }
+
+            $failed = true;
+            throw $failure;
+        });
+        $second->expects($this->exactly(2))->method('send')->willReturnCallback(static function () use ($transport, $failure) {
+            static $nested = false;
+            if (!$nested) {
+                $nested = true;
+                sleep(2);
+                $transport->send(new DummyMessage());
+            }
+
+            throw $failure;
+        });
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('All transports failed.');
+        $transport->send(new DummyMessage());
+    }
+
+    public function testNestedSendDoesNotRestartFailoverForTheOuterMessage()
+    {
+        $failure = $this->createStub(TransportExceptionInterface::class);
+        $first = $this->createMock(TransportInterface::class);
+        $second = $this->createMock(TransportInterface::class);
+        $first->method('supports')->willReturn(true);
+        $second->method('supports')->willReturn(true);
+        $transport = new FailoverTransport([$first, $second], 1);
+        $first->expects($this->once())->method('send')->willThrowException($failure);
+        $second->expects($this->exactly(2))->method('send')->willReturnCallback(static function (MessageInterface $message) use ($transport, $failure) {
+            static $nested = false;
+            if ($nested) {
+                return new SentMessage($message, 'fallback');
+            }
+
+            $nested = true;
+            $transport->send(new DummyMessage());
+            sleep(2);
+
+            throw $failure;
+        });
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('All transports failed.');
+        $transport->send(new DummyMessage());
     }
 
     public function testSendTriesEachTransportOnceWhenFailuresLastLongerThanTheRetryPeriod()

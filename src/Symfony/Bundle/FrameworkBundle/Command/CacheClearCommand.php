@@ -158,7 +158,7 @@ class CacheClearCommand extends Command
                 foreach (Finder::create()->files()->in($warmupDir) as $file) {
                     $content = str_replace($search, $replace, $this->filesystem->readFile($file), $count);
                     if ($count) {
-                        file_put_contents($file, $content);
+                        $fs->dumpFile($file, $content);
                     }
                 }
             }

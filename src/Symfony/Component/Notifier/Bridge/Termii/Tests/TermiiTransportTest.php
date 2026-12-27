@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\Termii\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Termii\TermiiOptions;
 use Symfony\Component\Notifier\Bridge\Termii\TermiiTransport;
@@ -112,5 +113,19 @@ final class TermiiTransportTest extends TransportTestCase
         yield ['+1123456789123'];
         yield ['+11234567891234'];
         yield ['+112345678912345'];
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['message_id' => '1']);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $body['sms'] ?? null);
     }
 }

@@ -131,6 +131,28 @@ class RawMessageTest extends TestCase
         serialize(new RawMessage($this->createFailingStream('read')));
     }
 
+    public function testCloneRejectsStalledStream()
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $message = new RawMessage($reader);
+        $this->expectException(RuntimeException::class);
+        clone $message;
+    }
+
+    public function testCloneCopiesTheWholeStreamOfAFile()
+    {
+        $message = new RawMessage(fopen(__FILE__, 'r'));
+
+        $this->assertStringEqualsFile(__FILE__, (clone $message)->toString());
+    }
+
     public function testCloneRejectsFailedStreamCopy()
     {
         $stream = $this->createFailingStream('copy');

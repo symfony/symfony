@@ -91,6 +91,8 @@ final class Semaphore implements SemaphoreInterface, LoggerAwareInterface
             throw new InvalidArgumentException('You have to define an expiration duration.');
         }
 
+        $remainingLifetime = $this->key->getRemainingLifetime();
+        $expiresAt = null === $remainingLifetime ? null : microtime(true) + $remainingLifetime;
         try {
             $this->key->resetLifetime();
             $this->key->reduceLifetime($ttlInSecond);
@@ -100,13 +102,16 @@ final class Semaphore implements SemaphoreInterface, LoggerAwareInterface
 
             $this->logger?->debug('Expiration defined for "{resource}" semaphore for "{ttlInSecond}" seconds.', ['resource' => $this->key, 'ttlInSecond' => $ttlInSecond]);
         } catch (SemaphoreExpiredException $e) {
-            $this->key->resetLifetime();
+            $this->key->reduceLifetime(0);
             $this->dirty = false;
             $this->logger?->notice('Failed to define an expiration for the "{resource}" semaphore, the semaphore has expired.', ['resource' => $this->key]);
 
             throw $e;
         } catch (\Exception $e) {
             $this->key->resetLifetime();
+            if (null !== $expiresAt) {
+                $this->key->reduceLifetime($expiresAt - microtime(true));
+            }
             $this->logger?->notice('Failed to define an expiration for the "{resource}" semaphore.', ['resource' => $this->key, 'exception' => $e]);
 
             throw new RuntimeException(\sprintf('Failed to define an expiration for the "%s" semaphore.', $this->key), 0, $e);

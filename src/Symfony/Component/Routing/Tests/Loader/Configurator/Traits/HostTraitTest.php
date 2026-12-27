@@ -90,4 +90,27 @@ class HostTraitTest extends TestCase
         $this->assertSame('en.example.com', $collection->get('app_route.en')->getHost());
         $this->assertSame('app_route.en', $collection->getAlias('app_alias.en')->getId());
     }
+
+    public function testAddLocalizedHostsKeepsTheLocalizedPaths()
+    {
+        $localizedRoute = new Route('/about-us', ['_locale' => 'en', '_canonical_route' => 'about'], ['_locale' => 'en']);
+
+        foreach ([['about.en', 'about'], ['about', 'about.en']] as $names) {
+            $collection = new RouteCollection();
+            foreach ($names as $name) {
+                $collection->add($name, 'about' === $name ? new Route('/about') : clone $localizedRoute);
+            }
+            $collection->addAlias('app_alias', 'about');
+
+            $this->addHost($collection, ['en' => 'en.example.com', 'fr' => 'fr.example.com']);
+
+            $this->assertNull($collection->get('about'));
+            $this->assertSame('/about-us', $collection->get('about.en')->getPath());
+            $this->assertSame('en.example.com', $collection->get('about.en')->getHost());
+            $this->assertSame('/about', $collection->get('about.fr')->getPath());
+            $this->assertSame('fr.example.com', $collection->get('about.fr')->getHost());
+            $this->assertSame('about.en', $collection->getAlias('app_alias.en')->getId());
+            $this->assertSame('about.fr', $collection->getAlias('app_alias.fr')->getId());
+        }
+    }
 }

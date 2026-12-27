@@ -46,6 +46,28 @@ class NovuTransportTest extends TransportTestCase
         yield [new DummyMessage()];
     }
 
+    public function testTriggerSendsJsonPayload()
+    {
+        $response = new MockResponse('{}', ['http_code' => 201]);
+        $transport = self::createTransport(new MockHttpClient($response));
+        $transport->send(new PushMessage('order', '{"order":{"id":42,"paid":false}}', new NovuOptions('subscriber')));
+
+        $body = json_decode($response->getRequestOptions()['body'], true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame('subscriber', $body['to']['subscriberId']);
+        $this->assertSame(['order' => ['id' => 42, 'paid' => false]], $body['payload']);
+    }
+
+    public function testEmptyPayloadAndOverridesAreNotSentAsLists()
+    {
+        $response = new MockResponse('{}', ['http_code' => 201]);
+        $transport = self::createTransport(new MockHttpClient($response));
+        $transport->send(new PushMessage('order', '[]', new NovuOptions('subscriber')));
+
+        $body = json_decode($response->getRequestOptions()['body'], false, 512, \JSON_THROW_ON_ERROR);
+        $this->assertNull($body->payload);
+        $this->assertEquals(new \stdClass(), $body->overrides);
+    }
+
     public function testWithErrorResponseThrows()
     {
         $client = new MockHttpClient(new MockResponse(json_encode(['error' => 'Bad request', 'message' => 'subscriberId under property to is not configured']), ['http_code' => 400]));

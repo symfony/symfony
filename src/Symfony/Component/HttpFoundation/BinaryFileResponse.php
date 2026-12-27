@@ -352,8 +352,13 @@ class BinaryFileResponse extends Response
 
             ignore_user_abort(true);
 
-            if (0 !== $this->offset) {
-                $file->fseek($this->offset);
+            if (0 !== $this->offset && 0 !== @$file->fseek($this->offset)) {
+                // the stream can't seek: read and drop the content before the range
+                for ($skip = $this->offset; 0 < $skip; $skip -= \strlen($data)) {
+                    if ('' === $data = (string) $file->fread(min($skip, $this->chunkSize))) {
+                        return $this;
+                    }
+                }
             }
 
             $length = $this->maxlen;

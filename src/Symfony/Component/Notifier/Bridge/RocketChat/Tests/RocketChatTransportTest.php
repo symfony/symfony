@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\RocketChat\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\RocketChat\RocketChatTransport;
 use Symfony\Component\Notifier\Exception\TransportException;
@@ -81,5 +82,19 @@ final class RocketChatTransportTest extends TransportTestCase
         yield 'HTML success page' => [new MockResponse('<html>OK</html>', ['http_code' => 200])];
         yield 'empty success body' => [new MockResponse('', ['http_code' => 200])];
         yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['success' => true]);
+        });
+
+        self::createTransport($client)->send(new ChatMessage('0'));
+
+        $this->assertSame('0', $body['text'] ?? null);
     }
 }

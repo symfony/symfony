@@ -89,13 +89,13 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport
         if ($emails = array_values(array_filter($email->getBcc(), $isInEnvelope))) {
             $request['Destination']['BccAddresses'] = $this->stringifyAddresses($emails);
         }
-        if ($text = $this->readBody($email->getTextBody())) {
+        if ('' !== $text = (string) $this->readBody($email->getTextBody())) {
             $request['Content']['Simple']['Body']['Text'] = new Content([
                 'Data' => $text,
                 'Charset' => $email->getTextCharset(),
             ]);
         }
-        if ($html = $this->readBody($email->getHtmlBody())) {
+        if ('' !== $html = (string) $this->readBody($email->getHtmlBody())) {
             $request['Content']['Simple']['Body']['Html'] = new Content([
                 'Data' => $html,
                 'Charset' => $email->getHtmlCharset(),

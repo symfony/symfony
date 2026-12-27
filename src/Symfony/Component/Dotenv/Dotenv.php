@@ -397,7 +397,8 @@ final class Dotenv
 
     private function lexValue(): string
     {
-        if (preg_match('/[ \t]*+(?:#.*)?$/Am', $this->data, $matches, 0, $this->cursor)) {
+        // as in a shell, "#" starts a comment only after a space, so a single word without quotes can start with "#"
+        if (preg_match('/(?!#[^\s\'"]*+[ \t]*+(?:#|$))[ \t]*+(?:#.*)?$/Am', $this->data, $matches, 0, $this->cursor)) {
             $this->moveCursor($matches[0]);
             $this->skipEmptyLines();
 
@@ -455,8 +456,9 @@ final class Dotenv
                 $value = '';
                 $prevChr = $this->data[$this->cursor - 1];
                 while ($this->cursor < $this->end && !\in_array($this->data[$this->cursor], ["\n", '"', "'"], true) && !((' ' === $prevChr || "\t" === $prevChr) && '#' === $this->data[$this->cursor])) {
-                    if ('\\' === $this->data[$this->cursor] && isset($this->data[$this->cursor + 1]) && ('"' === $this->data[$this->cursor + 1] || "'" === $this->data[$this->cursor + 1])) {
-                        ++$this->cursor;
+                    if ('\\' === $this->data[$this->cursor] && isset($this->data[$this->cursor + 1]) && \in_array($this->data[$this->cursor + 1], ['"', "'", '\\'], true)) {
+                        // read both backslashes of an escaped one, so that the second one doesn't escape a quote
+                        $value .= '\\' === $this->data[++$this->cursor] ? '\\' : '';
                     }
 
                     $value .= $prevChr = $this->data[$this->cursor];

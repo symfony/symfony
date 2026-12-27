@@ -36,6 +36,7 @@ class TextPart extends AbstractPart
     private ?string $name = null;
     private string $encoding;
     private ?bool $seekable = null;
+    private bool $readFailed;
 
     /**
      * @param resource|string|File $body Use a File instance to defer loading the file until rendering
@@ -143,6 +144,9 @@ class TextPart extends AbstractPart
             }
             $body .= $chunk;
         }
+        if (!feof($this->body)) {
+            throw new RuntimeException('Unable to read the content stream.');
+        }
 
         return $body;
     }
@@ -244,8 +248,15 @@ class TextPart extends AbstractPart
     {
         if (!$this->seekable && 'form-data' !== $this->disposition) {
             $copy = fopen('php://temp', 'r+');
-            while (!feof($this->body) && false !== $data = fread($this->body, 16372)) {
-                fwrite($copy, $data);
+            $readFailed = $this->readFailed ?? false;
+            while (!$readFailed && !feof($this->body)) {
+                $readFailed = false === ($data = fread($this->body, 16372)) || \strlen($data) !== fwrite($copy, $data);
+            }
+            if ($readFailed) {
+                // the bytes read before the failure are lost, so the next attempts must fail too
+                $this->readFailed = true;
+
+                throw new RuntimeException('Unable to copy the message body stream.');
             }
             $this->body = $copy;
             $this->seekable = true;

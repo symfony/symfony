@@ -88,8 +88,8 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
             $this->isRootDispatchCallRunning = false;
 
             if ($hasDroppedMessages && $exception instanceof HandlerFailedException) {
-                // a retry must run again the handlers that succeeded, so that they dispatch the dropped messages again
-                throw new HandlerFailedException($exception->getEnvelope()->withoutAll(HandledStamp::class), $exception->getWrappedExceptions());
+                // Retry the handlers that queued the dropped messages, keeping earlier attempts intact.
+                throw new HandlerFailedException($exception->getEnvelope()->withoutAll(HandledStamp::class)->with(...$envelope->all(HandledStamp::class)), $exception->getWrappedExceptions());
             }
 
             throw $exception;

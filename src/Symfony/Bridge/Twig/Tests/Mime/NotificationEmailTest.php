@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Twig\Tests\Mime;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Twig\Mime\NotificationEmail;
 
@@ -78,6 +79,34 @@ class NotificationEmailTest extends TestCase
         $this->assertSame('[LOW] Foo', $headers->get('Subject')->getValue());
     }
 
+    #[DataProvider('provideImportances')]
+    public function testImportanceSetsThePriorityHeader(string $importance, string $expectedPriority)
+    {
+        $email = (new NotificationEmail())->from('me@example.com')->importance($importance);
+
+        $this->assertSame($expectedPriority, $email->getPreparedHeaders()->get('X-Priority')?->getValue());
+    }
+
+    public static function provideImportances(): iterable
+    {
+        yield [NotificationEmail::IMPORTANCE_URGENT, '1 (Highest)'];
+        yield [NotificationEmail::IMPORTANCE_HIGH, '2 (High)'];
+        yield [NotificationEmail::IMPORTANCE_MEDIUM, '3 (Normal)'];
+        yield [NotificationEmail::IMPORTANCE_LOW, '4 (Low)'];
+    }
+
+    public function testExplicitPriorityWinsOverImportance()
+    {
+        $email = (new NotificationEmail())
+            ->from('me@example.com')
+            ->importance(NotificationEmail::IMPORTANCE_LOW)
+            ->priority(NotificationEmail::PRIORITY_HIGHEST)
+        ;
+
+        $this->assertSame('1 (Highest)', $email->getPreparedHeaders()->get('X-Priority')->getValue());
+        $this->assertSame('1 (Highest)', $email->getPreparedHeaders()->get('X-Priority')->getValue());
+    }
+
     public function testPublicMail()
     {
         $email = NotificationEmail::asPublicEmail()
@@ -127,6 +156,14 @@ class NotificationEmailTest extends TestCase
         $email = (new NotificationEmail())->markAsPublic()->from('me@example.com')->subject('Foo');
         $headers = $email->getPreparedHeaders();
         $this->assertSame('Foo', $headers->get('Subject')->getValue());
+    }
+
+    public function testPublicMailHasNoPriorityHeader()
+    {
+        $email = NotificationEmail::asPublicEmail()->from('me@example.com');
+
+        $this->assertFalse($email->getPreparedHeaders()->has('X-Priority'));
+        $this->assertFalse($email->getPreparedHeaders()->has('X-Priority'));
     }
 
     public function testContext()

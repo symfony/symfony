@@ -54,6 +54,7 @@ class RoundRobinTransport implements TransportInterface
             throw new TransportException(\sprintf('"%s" must have at least one transport configured.', static::class));
         }
 
+        $this->transports = array_values($transports);
         $this->deadTransports = new \SplObjectStorage();
         $this->triedTransports = new \SplObjectStorage();
     }
@@ -74,7 +75,7 @@ class RoundRobinTransport implements TransportInterface
         }
 
         $exception = null;
-        $this->triedTransports = new \SplObjectStorage();
+        $triedTransports = $this->triedTransports = new \SplObjectStorage();
 
         if (!$transport = $this->getNextTransport()) {
             $this->deadTransports = new \SplObjectStorage();
@@ -91,6 +92,8 @@ class RoundRobinTransport implements TransportInterface
                 $exception->appendDebug(\sprintf("Transport \"%s\": %s\n", $transport, $e->getDebug()));
                 $this->logger->error(\sprintf('Transport "%s" failed.', $transport), ['exception' => $e]);
                 $this->deadTransports[$transport] = microtime(true);
+                // A nested send can replace the set of transports tried for this message.
+                $this->triedTransports = $triedTransports;
             }
         }
 
@@ -137,7 +140,7 @@ class RoundRobinTransport implements TransportInterface
 
     protected function isTransportDead(TransportInterface $transport): bool
     {
-        return $this->deadTransports->offsetExists($transport);
+        return $this->deadTransports->offsetExists($transport) || $this->triedTransports->offsetExists($transport);
     }
 
     protected function getInitialCursor(): int

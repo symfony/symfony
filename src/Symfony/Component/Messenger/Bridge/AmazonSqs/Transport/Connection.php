@@ -62,7 +62,7 @@ class Connection
     private SqsClient $client;
     private ?ReceiveMessageResult $currentResponse = null;
     private float $currentResponseDeadline = 0;
-    /** @var array[] */
+    /** @var list<array{?float, array}> */
     private array $buffer = [];
 
     public function __construct(
@@ -180,7 +180,7 @@ class Connection
         }
 
         $parsedPath = explode('/', ltrim($params['path'] ?? '/', '/'));
-        if ($queueName = end($parsedPath)) {
+        if ('' !== $queueName = end($parsedPath)) {
             $configuration['queue_name'] = $queueName;
         }
         $configuration['account'] = 2 === \count($parsedPath) ? $parsedPath[0] : $options['account'] ?? self::DEFAULT_OPTIONS['account'];
@@ -207,6 +207,7 @@ class Connection
             }
 
             $fetchSize = max(1, $fetchSize);
+            $this->dropExpiredMessages();
 
             if (\count($this->buffer) < $fetchSize) {
                 $this->fetchMessages(max($fetchSize, $this->configuration['buffer_size']));
@@ -221,13 +222,22 @@ class Connection
      */
     private function getPendingMessages(int $fetchSize): array
     {
+        $this->dropExpiredMessages();
         $messages = [];
 
         while ($fetchSize-- > 0 && $this->buffer) {
-            $messages[] = array_shift($this->buffer);
+            $messages[] = array_shift($this->buffer)[1];
         }
 
         return $messages;
+    }
+
+    private function dropExpiredMessages(): void
+    {
+        // Another consumer may already have received these messages.
+        while ($this->buffer && null !== $this->buffer[0][0] && microtime(true) >= $this->buffer[0][0]) {
+            array_shift($this->buffer);
+        }
     }
 
     private function fetchMessages(int $fetchSize): bool
@@ -273,6 +283,8 @@ class Connection
             return false;
         }
 
+        $expiresAt = 0 < ($timeout = $this->configuration['visibility_timeout']) ? microtime(true) + $timeout : null;
+
         foreach ($this->currentResponse->getMessages() as $message) {
             $headers = [];
             $attributes = $message->getMessageAttributes();
@@ -289,11 +301,11 @@ class Connection
                 $headers[$name] = $attribute->getStringValue();
             }
 
-            $this->buffer[] = [
+            $this->buffer[] = [$expiresAt, [
                 'id' => $message->getReceiptHandle(),
                 'body' => $message->getBody(),
                 'headers' => $headers,
-            ];
+            ]];
         }
 
         $this->currentResponse = null;
@@ -344,6 +356,11 @@ class Connection
             'QueueUrl' => $this->getQueueUrl(),
             'ReceiptHandle' => $id,
         ]));
+    }
+
+    public function deletesOnRejection(): bool
+    {
+        return $this->configuration['delete_on_rejection'];
     }
 
     public function reject(string $id): void

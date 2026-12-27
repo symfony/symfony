@@ -100,8 +100,6 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $this->eventDispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
-
         $io = new SymfonyStyle($input, $output);
         $errorIo = $io->getErrorStyle();
         $errorIo->comment('Quit this command with CONTROL-C.');
@@ -243,6 +241,10 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             }
 
             if ('skip' === $choice) {
+                if (!$this->eventDispatcher->hasListeners(WorkerMessageSkipEvent::class)) {
+                    throw new RuntimeException('Cannot requeue the skipped message because no skip listener is registered.');
+                }
+
                 $event = $this->eventDispatcher->dispatch(new WorkerMessageSkipEvent($envelope->with(new ReceivedStamp($failureTransportName)), $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
                 $this->skippedIds[(string) $this->getMessageId($event->getEnvelope())] = true;
             }
@@ -262,9 +264,11 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             $this->worker->stop();
         }
 
+        $this->eventDispatcher->addSubscriber($limit = new StopWorkerOnMessageLimitListener(1));
         try {
             $this->worker->run();
         } finally {
+            $this->eventDispatcher->removeSubscriber($limit);
             $this->worker = null;
             $this->eventDispatcher->removeListener(WorkerMessageReceivedEvent::class, $listener);
         }

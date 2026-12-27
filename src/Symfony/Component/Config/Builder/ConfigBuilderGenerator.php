@@ -25,6 +25,7 @@ use Symfony\Component\Config\Definition\PrototypedArrayNode;
 use Symfony\Component\Config\Definition\ScalarNode;
 use Symfony\Component\Config\Definition\VariableNode;
 use Symfony\Component\Config\Loader\ParamConfigurator;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Generate ConfigBuilders to help create valid config.
@@ -90,7 +91,8 @@ public function NAME(): string
 
     private function writeClasses(): void
     {
-        foreach ($this->classes as $class) {
+        $filesystem = new Filesystem();
+        foreach (array_reverse($this->classes) as $class) {
             $this->buildConstructor($class, $class->getNode());
             $this->buildToArray($class);
             if ($class->getProperties()) {
@@ -101,7 +103,7 @@ public function NAME(): string
             }
             $this->buildSetExtraKey($class);
 
-            file_put_contents($this->getFullPath($class), $class->build());
+            $filesystem->dumpFile($this->getFullPath($class), $class->build());
         }
 
         $this->classes = [];

@@ -1,0 +1,35 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-18T08:07:38Z
+
+Thanks for the update! I pushed the removal of the unused HTTP client from both transports and factories, like in the JoliNotif bridge. symfony/http-client stays required because AbstractTransport creates a client when none is given. I also added a few tests.
+
+The recipes of both packages are still missing, see symfony/recipes#1639 for Jira.
+
+---------------------------------------------------------------------------
+
+by alexander-schranz at 2026-12-18T08:11:59Z
+
+@nicolas-grekas Thank you! I pushed the recipes here: https://github.com/symfony/recipes/pull/1641/changes .
+
+---------------------------------------------------------------------------
+
+by alexander-schranz at 2026-12-18T10:42:57Z
+
+What is the correct way of handle the PHPStan issue:
+
+```
+Error: Access to constant on deprecated class Symfony\Component\Notifier\Bridge\FakeChat\FakeChatTransportFactory: since Symfony 8.3, use the Mailer or Logger bridge instead
+Error: Access to constant on deprecated class Symfony\Component\Notifier\Bridge\FakeSms\FakeSmsTransportFactory: since Symfony 8.3, use the Mailer or Logger bridge instead
+Error: Access to constant on deprecated class Symfony\Component\Notifier\Bridge\FakeChat\FakeChatTransportFactory: since Symfony 8.3, use the Mailer or Logger bridge instead
+Error: Access to constant on deprecated class Symfony\Component\Notifier\Bridge\FakeSms\FakeSmsTransportFactory: since Symfony 8.3, use the Mailer or Logger bridge instead
+Error: Access to constant on deprecated class Symfony\Component\Notifier\Bridge\FakeChat\FakeChatTransportFactory: since Symfony 8.3, use the Mailer or Logger bridge instead
+Error: Access to constant on deprecated class Symfony\Component\Notifier\Bridge\FakeSms\FakeSmsTransportFactory: since Symfony 8.3, use the Mailer or Logger bridge instead
+Error: Process completed with exit code 1.
+```
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T13:14:03Z
+
+You can ignore these errors. The deprecated factories still have to be registered until 9.0, and we don't add PHPStan ignore rules for this kind of report.

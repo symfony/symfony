@@ -17,6 +17,23 @@ use Symfony\Component\Translation\MessageCatalogue;
 
 class JsonFileDumperTest extends TestCase
 {
+    public function testEncodingFailurePreservesExistingCatalogue()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'catalogue');
+        file_put_contents($path, '{"title":"Original"}');
+        $dumper = new JsonFileDumper();
+        $dumper->setRelativePathTemplate(basename($path));
+
+        try {
+            $dumper->dump(new MessageCatalogue('en', ['messages' => ['title' => "\xFF"]]), ['path' => \dirname($path)]);
+            $this->fail('Invalid UTF-8 should fail the dump.');
+        } catch (\JsonException) {
+            $this->assertSame('{"title":"Original"}', file_get_contents($path));
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testFormatCatalogue()
     {
         $catalogue = new MessageCatalogue('en');

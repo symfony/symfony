@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:50Z
+
+I changed how several keys are handled. With `deleteItems()`, a missing key was reported as deleted, and a failure didn't tell which key failed. Now each key gets the same message as when it's the only one. All the keys are checked before the first one is deleted.

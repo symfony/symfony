@@ -88,6 +88,13 @@ class HtmlSanitizerConfig
     private bool $allowRelativeMedias = false;
 
     /**
+     * CSS properties that should be retained in style attributes (by default, style attributes are not filtered).
+     *
+     * @var list<string>|null
+     */
+    private ?array $allowedCssProperties = null;
+
+    /**
      * Should the URL in the sanitized document be transformed to HTTPS if they are using HTTP.
      */
     private bool $forceHttpsUrls = false;
@@ -107,6 +114,7 @@ class HtmlSanitizerConfig
             new Visitor\AttributeSanitizer\UrlAttributeSanitizer(),
             new Visitor\AttributeSanitizer\MetaRefreshAttributeSanitizer(),
             new Visitor\AttributeSanitizer\LinkTargetAttributeSanitizer(),
+            new Visitor\AttributeSanitizer\StyleAttributeSanitizer(),
         ];
     }
 
@@ -254,6 +262,27 @@ class HtmlSanitizerConfig
     {
         $clone = clone $this;
         $clone->allowRelativeMedias = $allowRelativeMedias;
+
+        return $clone;
+    }
+
+    /**
+     * Allows only a given list of CSS properties to be used in style attributes.
+     *
+     * All other properties will be dropped.
+     * By default, style attributes are not filtered ($allowCssProperties = null).
+     *
+     * Values are restricted to keywords, numbers, colors and quoted names.
+     * Properties with another value will be dropped too, for example when it contains a URL or a variable.
+     *
+     * Note: this method does not allow the style attribute itself, and does not filter the content of style elements.
+     *
+     * @param list<string>|null $allowCssProperties
+     */
+    public function allowCssProperties(?array $allowCssProperties): static
+    {
+        $clone = clone $this;
+        $clone->allowedCssProperties = $allowCssProperties;
 
         return $clone;
     }
@@ -536,6 +565,14 @@ class HtmlSanitizerConfig
     public function getAllowRelativeMedias(): bool
     {
         return $this->allowRelativeMedias;
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    public function getAllowedCssProperties(): ?array
+    {
+        return $this->allowedCssProperties;
     }
 
     public function getForceHttpsUrls(): bool

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `HtmlSanitizerConfig::allowCssProperties()` and the `allowed_css_properties` option to filter the CSS of `style` attributes
+
 8.2
 ---
 

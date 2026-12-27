@@ -33,6 +33,7 @@ $container->loadFromExtension('html_sanitizer', [
             'allowed_media_schemes' => ['http', 'https', 'data'],
             'allowed_media_hosts' => ['symfony.com'],
             'allow_relative_medias' => true,
+            'allowed_css_properties' => ['color', 'font-family'],
             'with_attribute_sanitizers' => [
                 'App\\Sanitizer\\CustomAttributeSanitizer',
             ],

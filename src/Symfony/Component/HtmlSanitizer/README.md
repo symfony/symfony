@@ -80,6 +80,9 @@ $config = (new HtmlSanitizerConfig())
     // Allow relative URL in img/audio/video/iframe (by default they are dropped)
     ->allowRelativeMedias()
 
+    // Configure which CSS properties are allowed in style attributes (by default all are allowed)
+    ->allowCssProperties(['color', 'font-weight'])
+
     // Configure a custom attribute sanitizer to apply custom sanitization logic
     // ($attributeSanitizer instance of AttributeSanitizerInterface)
     ->withAttributeSanitizer($attributeSanitizer)

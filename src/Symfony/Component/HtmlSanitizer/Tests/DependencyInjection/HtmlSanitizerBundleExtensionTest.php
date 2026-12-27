@@ -38,7 +38,7 @@ class HtmlSanitizerBundleExtensionTest extends TestCase
         // config
         $this->assertTrue($container->hasDefinition('html_sanitizer.config.custom'));
         $this->assertSame(HtmlSanitizerConfig::class, $container->getDefinition('html_sanitizer.config.custom')->getClass());
-        $this->assertCount(24, $calls = $container->getDefinition('html_sanitizer.config.custom')->getMethodCalls());
+        $this->assertCount(25, $calls = $container->getDefinition('html_sanitizer.config.custom')->getMethodCalls());
         $this->assertSame(
             [
                 ['defaultAction', [HtmlSanitizerAction::Allow], true],
@@ -63,6 +63,7 @@ class HtmlSanitizerBundleExtensionTest extends TestCase
                 ['allowMediaSchemes', [['http', 'https', 'data']], true],
                 ['allowMediaHosts', [['symfony.com']], true],
                 ['allowRelativeMedias', [true], true],
+                ['allowCssProperties', [['color', 'font-family']], true],
                 ['withAttributeSanitizer', ['@App\\Sanitizer\\CustomAttributeSanitizer'], true],
                 ['withoutAttributeSanitizer', ['@App\\Sanitizer\\OtherCustomAttributeSanitizer'], true],
             ],
@@ -101,6 +102,7 @@ class HtmlSanitizerBundleExtensionTest extends TestCase
         $this->assertContains(['allowRelativeLinks', [false], true], $calls);
         $this->assertContains(['allowMediaHosts', [null], true], $calls);
         $this->assertContains(['allowRelativeMedias', [false], true], $calls);
+        $this->assertContains(['allowCssProperties', [null], true], $calls);
     }
 
     public function testHtmlSanitizerDefaultConfig()

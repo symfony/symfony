@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\IpsRequestMatcher;
 use Symfony\Component\HttpFoundation\RequestMatcher\MethodRequestMatcher;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\RemoteEvent\Event\Sms\SmsEvent;
 use Symfony\Component\Webhook\Client\AbstractRequestParser;
 use Symfony\Component\Webhook\Exception\RejectWebhookException;
@@ -28,6 +29,14 @@ final class SmsboxRequestParser extends AbstractRequestParser
     public function __construct(
         private readonly array $allowedIPs = self::PROVIDER_IPS,
     ) {
+    }
+
+    /**
+     * Smsbox sends the status again when the status code is not 200.
+     */
+    public function createSuccessfulResponse(?Request $request = null): Response
+    {
+        return new Response('OK');
     }
 
     protected function getRequestMatcher(): RequestMatcherInterface

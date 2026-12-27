@@ -691,10 +691,15 @@ class Filesystem
 
         $dir = \dirname($filename);
 
-        if (is_link($filename) && $linkTarget = $this->readlink($filename)) {
-            $this->dumpFile(Path::makeAbsolute($linkTarget, Path::makeAbsolute($dir, getcwd())), $content);
+        $links = [];
+        while (is_link($filename) && '' !== $linkTarget = (string) $this->readlink($filename)) {
+            if (isset($links[$filename])) {
+                throw new IOException(\sprintf('Circular symbolic link detected at "%s".', $filename), 0, null, $filename);
+            }
 
-            return;
+            $links[$filename] = true;
+            $filename = Path::makeAbsolute($linkTarget, Path::makeAbsolute($dir, getcwd()));
+            $dir = \dirname($filename);
         }
 
         if (!is_dir($dir)) {

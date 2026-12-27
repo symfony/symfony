@@ -2184,6 +2184,50 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileExists($filename);
     }
 
+    public function testDumpFileRejectsCircularSymlinks()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        if (!@symlink($this->workspace.'/second', $this->workspace.'/first') || !@symlink($this->workspace.'/first', $this->workspace.'/second')) {
+            $this->markTestSkipped('Cannot create circular symlinks on this filesystem.');
+        }
+
+        $filesystem = new class extends \Symfony\Component\Filesystem\Filesystem {
+            private int $calls = 0;
+
+            public function readlink(string $path, bool $canonicalize = false): ?string
+            {
+                if (++$this->calls > 4) {
+                    throw new \LogicException('Unbounded link resolution.');
+                }
+
+                return parent::readlink($path, $canonicalize);
+            }
+        };
+
+        $this->expectException(IOException::class);
+        $filesystem->dumpFile($this->workspace.'/first', 'data');
+    }
+
+    public function testDumpFileReplacesALinkThatCannotBeRead()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        file_put_contents($this->workspace.'/file', 'keep');
+        symlink($this->workspace.'/file', $this->workspace.'/link');
+        $filesystem = new class extends \Symfony\Component\Filesystem\Filesystem {
+            public function readlink(string $path, bool $canonicalize = false): ?string
+            {
+                // what readlink() gives on failure, e.g. on Windows when the target of the link is missing
+                return '';
+            }
+        };
+
+        $filesystem->dumpFile($this->workspace.'/link', 'data');
+
+        $this->assertFalse(is_link($this->workspace.'/link'));
+        $this->assertStringEqualsFile($this->workspace.'/link', 'data');
+        $this->assertStringEqualsFile($this->workspace.'/file', 'keep');
+    }
+
     public function testDumpFile()
     {
         $filename = $this->workspace.\DIRECTORY_SEPARATOR.'foo'.\DIRECTORY_SEPARATOR.'baz.txt';

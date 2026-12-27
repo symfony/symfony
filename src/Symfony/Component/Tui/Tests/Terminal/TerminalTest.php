@@ -386,6 +386,41 @@ class TerminalTest extends TestCase
     }
 
     /**
+     * @param string[] $steps
+     */
+    #[DataProvider('provideTitles')]
+    public function testRestoresTheTitleWhenStopping(array $steps, string $expected)
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/terminal_title.php', ...$steps], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $output = strtr($output, ["\x1b[?2004h\x1b[?u" => '<start>', "\x1b[?2004h" => '<start>', "\x1b[?u" => '', "\x1b[?2004l" => '<stop>', "\x1b[22;0t" => '<save>', "\x1b[23;0t" => '<restore>', "\x1b]0;" => '', "\x07" => '']);
+        $this->assertSame($expected, $output);
+    }
+
+    /**
+     * @return iterable<string, array{string[], string}>
+     */
+    public static function provideTitles(): iterable
+    {
+        yield 'no title' => [['start', 'stop'], '<start><stop>'];
+        yield 'several titles' => [['start', 'A', 'B', 'stop'], '<start><save>AB<stop><restore>'];
+        yield 'stopped twice' => [['start', 'A', 'stop', 'stop'], '<start><save>A<stop><restore>'];
+        yield 'set before the start' => [['A', 'start', 'stop'], '<save>A<start><stop><restore>'];
+        yield 'started again' => [['start', 'A', 'stop', 'start', 'stop'], '<start><save>A<stop><restore><start><save>A<stop><restore>'];
+        yield 'set after the stop' => [['start', 'A', 'stop', 'B'], '<start><save>A<stop><restore><save>B'];
+    }
+
+    /**
      * @param resource $stream
      */
     private function readUntil($stream, string $end): void

@@ -59,6 +59,13 @@ trait LocalizedRouteTrait
         }
 
         foreach ($paths as $locale => $path) {
+            if (0 === $locale) {
+                $routes->add($name, $route = $this->createRoute($path));
+                $collection->add($namePrefix.$name, $route);
+
+                continue;
+            }
+
             $routes->add($name.'.'.$locale, $route = $this->createRoute($path));
             $collection->add($namePrefix.$name.'.'.$locale, $route);
             $route->setDefault('_locale', $locale);

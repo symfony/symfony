@@ -392,10 +392,7 @@ class DoctrineReceiverTest extends TestCase
     public function testAckRetriesADeadlockReportedByTheConnection()
     {
         $driverConnection = $this->createMock(\Doctrine\DBAL\Connection::class);
-        $driverConnection->expects($this->exactly(2))->method('delete')->with('messenger_messages', ['id' => '1', 'queue_name' => 'default'])->willReturnOnConsecutiveCalls(
-            $this->throwException($this->createDeadlockException()),
-            1,
-        );
+        $driverConnection->expects($this->exactly(2))->method('delete')->with('messenger_messages', ['id' => '1', 'queue_name' => 'default'])->willReturnOnConsecutiveCalls($this->throwException($this->createDeadlockException()), 1);
 
         $receiver = new DoctrineReceiver(new Connection([], $driverConnection), $this->createSerializer());
         $receiver->ack(new Envelope(new \stdClass(), [new DoctrineReceivedStamp('1')]));
@@ -404,10 +401,7 @@ class DoctrineReceiverTest extends TestCase
     public function testRejectRetriesADeadlockReportedByTheConnection()
     {
         $driverConnection = $this->createMock(\Doctrine\DBAL\Connection::class);
-        $driverConnection->expects($this->exactly(2))->method('delete')->with('messenger_messages', ['id' => '1', 'queue_name' => 'default'])->willReturnOnConsecutiveCalls(
-            $this->throwException($this->createDeadlockException()),
-            1,
-        );
+        $driverConnection->expects($this->exactly(2))->method('delete')->with('messenger_messages', ['id' => '1', 'queue_name' => 'default'])->willReturnOnConsecutiveCalls($this->throwException($this->createDeadlockException()), 1);
 
         $receiver = new DoctrineReceiver(new Connection([], $driverConnection), $this->createSerializer());
         $receiver->reject(new Envelope(new \stdClass(), [new DoctrineReceivedStamp('1')]));

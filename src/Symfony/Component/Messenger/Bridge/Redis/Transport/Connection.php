@@ -636,13 +636,25 @@ class Connection
 
     public function ack(string $id): void
     {
+        $this->acknowledge($id, $this->deleteAfterAck, 'acknowledge');
+    }
+
+    public function reject(string $id): void
+    {
+        $this->acknowledge($id, $this->deleteAfterReject, 'reject');
+    }
+
+    private function acknowledge(string $id, bool $delete, string $operation): void
+    {
         $redis = $this->getRedis();
 
         try {
-            $acknowledged = $this->acknowledge($id);
+            $acknowledged = isset($this->inflightIds[$id])
+                ? $redis->eval(self::ACK_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id], 1)
+                : $redis->xack($this->stream, $this->group, [$id]);
 
             // the ack decides the outcome: the entry may already be gone from the stream (e.g. trimmed), deleting it is best effort
-            if ($acknowledged && $this->deleteAfterAck) {
+            if ($acknowledged && $delete) {
                 $this->deleteStreamEntry($redis, $id);
             }
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
@@ -655,48 +667,10 @@ class Connection
             if ($error = $redis->getLastError() ?: null) {
                 $redis->clearLastError();
             }
-            throw new TransportException($error ?? \sprintf('Could not acknowledge redis message "%s".', $id));
+            throw new TransportException($error ?? \sprintf('Could not %s redis message "%s".', $operation, $id));
         }
 
         unset($this->inflightIds[$id]);
-    }
-
-    public function reject(string $id): void
-    {
-        $redis = $this->getRedis();
-
-        try {
-            $rejected = $this->acknowledge($id);
-
-            // same as in ack(): the entry may already be gone from the stream, deleting it is best effort
-            if ($rejected && $this->deleteAfterReject) {
-                $this->deleteStreamEntry($redis, $id);
-            }
-        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
-            $this->redis = null;
-
-            throw new TransportException($e->getMessage(), 0, $e);
-        }
-
-        if (!$rejected) {
-            if ($error = $redis->getLastError() ?: null) {
-                $redis->clearLastError();
-            }
-            throw new TransportException($error ?? \sprintf('Could not reject redis message "%s".', $id));
-        }
-
-        unset($this->inflightIds[$id]);
-    }
-
-    private function acknowledge(string $id): int|false
-    {
-        $redis = $this->getRedis();
-
-        if (!isset($this->inflightIds[$id])) {
-            return $redis->xack($this->stream, $this->group, [$id]);
-        }
-
-        return $redis->eval(self::ACK_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id], 1);
     }
 
     private function deleteStreamEntry(\Redis|Relay|\RedisCluster $redis, string $id): void

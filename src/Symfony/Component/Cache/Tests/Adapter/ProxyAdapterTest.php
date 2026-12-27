@@ -62,6 +62,18 @@ class ProxyAdapterTest extends AdapterTestCase
         $this->assertFalse($cache->hasItem('foo'));
     }
 
+    public function testSavingAnItemInAnotherNamespaceDoesNotOverwriteTheSource()
+    {
+        $cache = new ProxyAdapter(new ExternalAdapter());
+        $source = $cache->withSubNamespace('source');
+        $target = $cache->withSubNamespace('target');
+        $source->save($source->getItem('price')->set(10));
+
+        $this->assertTrue($target->save($source->getItem('price')->set(20)));
+        $this->assertSame(10, $source->getItem('price')->get());
+        $this->assertSame(20, $target->getItem('price')->get());
+    }
+
     public function testProxyfiedItem()
     {
         $item = new CacheItem();

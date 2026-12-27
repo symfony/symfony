@@ -49,7 +49,7 @@ class ProxyAdapter implements AdapterInterface, NamespacedPoolInterface, CacheIn
             }
         }
         $this->pool = $pool;
-        $this->poolHash = spl_object_id($pool);
+        $this->poolHash = spl_object_id($pool).':'.$this->namespace;
         $this->namespaceLen = \strlen($namespace);
         $this->defaultLifetime = $defaultLifetime;
         self::$createCacheItem ??= \Closure::bind(
@@ -176,6 +176,8 @@ class ProxyAdapter implements AdapterInterface, NamespacedPoolInterface, CacheIn
             $clone->namespace .= '.'.\strlen(CacheItem::validateKey($namespace)).'.'.$namespace.'_';
             $clone->namespaceLen = \strlen($clone->namespace);
         }
+
+        $clone->poolHash = spl_object_id($clone->pool).':'.$clone->namespace;
 
         return $clone;
     }

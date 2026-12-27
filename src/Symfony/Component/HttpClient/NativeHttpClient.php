@@ -314,6 +314,9 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
                 }
                 $result .= $chunk;
             }
+            if (!feof($body)) {
+                throw new TransportException('Failed to read the request body stream.');
+            }
 
             return $result;
         }

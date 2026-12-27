@@ -22,6 +22,7 @@ use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\FailoverTransport;
+use Symfony\Component\Notifier\Transport\RoundRobinTransport;
 use Symfony\Component\Notifier\Transport\TransportInterface;
 
 #[Group('time-sensitive')]
@@ -57,6 +58,20 @@ class FailoverTransportTest extends TestCase
         $this->expectException(LogicException::class);
 
         $t->send(new DummyMessage());
+    }
+
+    public function testFailoverAfterWrappedHttpTransportFailure()
+    {
+        $message = new DummyMessage();
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('supports')->willReturn(true);
+        $first->method('send')->willThrowException(new RuntimeException('Request failed', 0, new \Symfony\Component\HttpClient\Exception\TransportException('Connection failed')));
+
+        $second = $this->createMock(TransportInterface::class);
+        $second->method('supports')->willReturn(true);
+        $second->expects($this->once())->method('send')->willReturn($sent = new SentMessage($message, 'fallback'));
+
+        $this->assertSame($sent, (new FailoverTransport([$first, $second]))->send($message));
     }
 
     public function testSendFirstWork()
@@ -96,6 +111,22 @@ class FailoverTransportTest extends TestCase
 
         $this->assertSame('t1', $t->send($first)->getTransport());
         $this->assertSame('t2', $t->send($second)->getTransport());
+    }
+
+    public function testFailoverAfterAllTransportsInAGroupFail()
+    {
+        $message = new DummyMessage();
+        $primary = $this->createMock(TransportInterface::class);
+        $primary->method('supports')->willReturn(true);
+        $primary->expects($this->once())->method('send')->willThrowException($this->createStub(TransportExceptionInterface::class));
+
+        $backup = $this->createMock(TransportInterface::class);
+        $backup->method('supports')->willReturn(true);
+        $backup->expects($this->once())->method('send')->willReturn(new SentMessage($message, 'backup'));
+
+        $transport = new FailoverTransport([new RoundRobinTransport([$primary]), $backup]);
+
+        $this->assertSame('backup', $transport->send($message)->getTransport());
     }
 
     public function testSendAllDead()

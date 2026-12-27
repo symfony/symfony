@@ -156,7 +156,7 @@ class Worker
                             $this->handleMessage($envelope, $transportName, $receipt);
                             $this->eventDispatcher?->dispatch(new WorkerRunningEvent($this, false));
 
-                            if ($this->shouldStop) {
+                            if ($this->shouldStop || (null !== $endTime && $this->clock->now()->format('U.u') >= $endTime)) {
                                 break 2;
                             }
                         }

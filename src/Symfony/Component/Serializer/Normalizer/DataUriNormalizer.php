@@ -58,9 +58,15 @@ final class DataUriNormalizer implements NormalizerInterface, DenormalizerInterf
 
         $splFileData = '';
 
-        $splFileObject->rewind();
+        if (0 !== $splFileObject->fseek(0)) {
+            throw new NotNormalizableValueException('Unable to rewind the file.');
+        }
         while (!$splFileObject->eof()) {
-            $splFileData .= $splFileObject->fgets();
+            $chunk = $splFileObject->fread(16372);
+            if (false === $chunk || ('' === $chunk && !$splFileObject->eof())) {
+                throw new NotNormalizableValueException('Unable to read the file.');
+            }
+            $splFileData .= $chunk;
         }
 
         if ('text' === explode('/', $mimeType, 2)[0]) {

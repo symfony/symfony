@@ -121,7 +121,7 @@ final class CrowdinProvider implements ProviderInterface
                 if (202 !== $statusCode = $response->getStatusCode()) {
                     $this->logger->error(\sprintf('Unable to upload translations to Crowdin: "%s".', $response->getContent(false)));
 
-                    if (500 <= $statusCode) {
+                    if (429 === $statusCode || 500 <= $statusCode) {
                         throw new ProviderException('Unable to upload translations to Crowdin.', $response);
                     }
 
@@ -215,7 +215,7 @@ final class CrowdinProvider implements ProviderInterface
             if (200 !== $statusCode = $response->getStatusCode()) {
                 $this->logger->error(\sprintf('Unable to export file: "%s".', $response->getContent(false)));
 
-                if (500 <= $statusCode) {
+                if (429 === $statusCode || 500 <= $statusCode) {
                     throw new ProviderException('Unable to export file.', $response);
                 }
 
@@ -230,7 +230,7 @@ final class CrowdinProvider implements ProviderInterface
             if (200 !== $statusCode = $response->getStatusCode()) {
                 $this->logger->error(\sprintf('Unable to download file content: "%s".', $response->getContent(false)));
 
-                if (500 <= $statusCode) {
+                if (429 === $statusCode || 500 <= $statusCode) {
                     throw new ProviderException('Unable to download file content.', $response);
                 }
 
@@ -310,7 +310,7 @@ final class CrowdinProvider implements ProviderInterface
         if (201 !== $statusCode = $response->getStatusCode()) {
             $this->logger->error(\sprintf('Unable to create a File in Crowdin for domain "%s": "%s".', $domain, $response->getContent(false)));
 
-            if (500 <= $statusCode) {
+            if (429 === $statusCode || 500 <= $statusCode) {
                 throw new ProviderException(\sprintf('Unable to create a File in Crowdin for domain "%s".', $domain), $response);
             }
 
@@ -335,7 +335,7 @@ final class CrowdinProvider implements ProviderInterface
         if (200 !== $statusCode = $response->getStatusCode()) {
             $this->logger->error(\sprintf('Unable to update file in Crowdin for file ID "%d" and domain "%s": "%s".', $fileId, $domain, $response->getContent(false)));
 
-            if (500 <= $statusCode) {
+            if (429 === $statusCode || 500 <= $statusCode) {
                 throw new ProviderException(\sprintf('Unable to update file in Crowdin for file ID "%d" and domain "%s".', $fileId, $domain), $response);
             }
 
@@ -419,17 +419,23 @@ final class CrowdinProvider implements ProviderInterface
      */
     private function getFileList(): array
     {
-        $response = $this->client->request('GET', 'files');
-
-        if (200 !== $response->getStatusCode()) {
-            throw new ProviderException('Unable to list Crowdin files.', $response);
-        }
-
-        $fileList = $response->toArray()['data'];
         $result = [];
-        foreach ($fileList as $file) {
-            $result[$file['data']['name']] = $file['data']['id'];
-        }
+        $offset = 0;
+        do {
+            $response = $this->client->request('GET', 'files', $offset ? ['query' => ['limit' => 500, 'offset' => $offset]] : []);
+
+            if (200 !== $response->getStatusCode()) {
+                throw new ProviderException('Unable to list Crowdin files.', $response);
+            }
+
+            $page = $response->toArray();
+            foreach ($page['data'] as $file) {
+                $result[$file['data']['name']] = $file['data']['id'];
+            }
+
+            $count = \count($page['data']);
+            $offset += $count;
+        } while ($count && $count === ($page['pagination']['limit'] ?? null));
 
         return $result;
     }

@@ -53,11 +53,12 @@ final class Transports implements TransportInterface
 
         $headers = $message->getHeaders();
         $transport = $headers->get('X-Transport')->getBody();
-        $headers->remove('X-Transport');
 
         if (!isset($this->transports[$transport])) {
             throw new InvalidArgumentException(\sprintf('The "%s" transport does not exist (available transports: "%s").', $transport, implode('", "', array_keys($this->transports))));
         }
+
+        $headers->remove('X-Transport');
 
         try {
             return $this->transports[$transport]->send($message, $envelope);

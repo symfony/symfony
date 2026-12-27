@@ -19,6 +19,7 @@ use Symfony\Component\RemoteEvent\Exception\ParseException;
 
 class ResendPayloadConverterTest extends TestCase
 {
+    private const BOUNCE_MESSAGE = "The recipient's email address is on the suppression list because it has a recent history of producing hard bounces.";
     private const SUPPRESSION_MESSAGE = 'Resend has suppressed sending to this address because it is on the account-level suppression list.';
 
     #[DataProvider('provideDroppedEvents')]
@@ -58,6 +59,38 @@ class ResendPayloadConverterTest extends TestCase
             ['suppressed' => ['message' => self::SUPPRESSION_MESSAGE, 'type' => 'OnAccountSuppressionList']],
             self::SUPPRESSION_MESSAGE,
         ];
+    }
+
+    #[DataProvider('provideBouncedEvents')]
+    public function testBouncedEvent(array $extraData, string $expectedReason)
+    {
+        $converter = new ResendPayloadConverter();
+
+        $event = $converter->convert([
+            'type' => 'email.bounced',
+            'created_at' => '2024-04-08T09:43:09.500Z',
+            'data' => [
+                'created_at' => '2024-04-08T09:43:09.438Z',
+                'email_id' => '172c41ce-ba6d-4281-8a7a-541faa725748',
+                'from' => 'test@resend.com',
+                'to' => ['test@example.com'],
+                'subject' => 'Test subject',
+            ] + $extraData,
+        ]);
+
+        $this->assertInstanceOf(MailerDeliveryEvent::class, $event);
+        $this->assertSame(MailerDeliveryEvent::BOUNCE, $event->getName());
+        $this->assertSame($expectedReason, $event->getReason());
+    }
+
+    public static function provideBouncedEvents(): iterable
+    {
+        yield 'with bounce details' => [
+            ['bounce' => ['message' => self::BOUNCE_MESSAGE, 'subType' => 'Suppressed', 'type' => 'Permanent']],
+            self::BOUNCE_MESSAGE,
+        ];
+
+        yield 'without bounce details' => [[], ''];
     }
 
     public function testDeliveryEventWithoutFailureCarriesNoReason()

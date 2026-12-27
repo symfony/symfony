@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Yunpian\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Yunpian\YunpianTransport;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Message\ChatMessage;
@@ -51,5 +52,15 @@ final class YunpianTransportTest extends TransportTestCase
         $this->expectExceptionMessage('The "Symfony\Component\Notifier\Bridge\Yunpian\YunpianTransport" transport does not support "from" in "Symfony\Component\Notifier\Message\SmsMessage".');
 
         $transport->send(new SmsMessage('0600000000', 'test', 'foo'));
+    }
+
+    public function testSendUsesConfiguredHostAndPort()
+    {
+        $response = new JsonMockResponse(['code' => 0]);
+
+        $transport = self::createTransport(new MockHttpClient($response))->setHost('host.test')->setPort(8080);
+        $transport->send(new SmsMessage('0600000000', 'test'));
+
+        $this->assertSame('https://host.test:8080/v2/sms/single_send.json', $response->getRequestUrl());
     }
 }

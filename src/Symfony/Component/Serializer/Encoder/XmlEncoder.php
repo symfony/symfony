@@ -422,6 +422,10 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
                         }
                     }
 
+                    if (\is_string($data) && str_contains($data, "\0")) {
+                        throw new NotEncodableValueException('An XML attribute value cannot contain a null byte.');
+                    }
+
                     $parentNode->setAttribute($attributeName, $data ?? '');
                 } elseif ('#' === $key) {
                     $append = $this->selectNodeType($parentNode, $data, $format, $context);
@@ -536,6 +540,8 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             }
 
             return $this->selectNodeType($node, $this->serializer->normalize($val, $format, $context), $format, $context);
+        } elseif (\is_string($val) && str_contains($val, "\0")) {
+            throw new NotEncodableValueException('XML text cannot contain a null byte.');
         } elseif (is_numeric($val)) {
             return $this->appendText($node, is_nan($val) ? 'NAN' : (string) $val);
         } elseif (\is_string($val) && $this->needsCdataWrapping($node->nodeName, $val, $context)) {

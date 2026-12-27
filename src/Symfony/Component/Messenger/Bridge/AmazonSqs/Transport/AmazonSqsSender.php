@@ -15,6 +15,7 @@ use AsyncAws\Core\Exception\Exception as AsyncAwsException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
@@ -46,6 +47,10 @@ class AmazonSqsSender implements SenderInterface
         if (null !== $amazonSqsFifoStamp) {
             $messageGroupId = $amazonSqsFifoStamp->getMessageGroupId();
             $messageDeduplicationId = $amazonSqsFifoStamp->getMessageDeduplicationId();
+            if (null !== $messageDeduplicationId && 0 < $retryCount = RedeliveryStamp::getRetryCountFromEnvelope($envelope)) {
+                // SQS still remembers the original ID after the message has been received and deleted.
+                $messageDeduplicationId = hash('sha256', $messageDeduplicationId.':'.$retryCount);
+            }
         }
 
         /** @var AmazonSqsXrayTraceHeaderStamp|null $amazonSqsXrayTraceHeaderStamp */

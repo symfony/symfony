@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Bridge\Doctrine\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection;
+use Symfony\Component\Messenger\Exception\TransportException;
 
 #[RequiresPhpExtension('pdo_sqlite')]
 class DoctrineIntegrationTest extends TestCase
@@ -48,6 +49,19 @@ class DoctrineIntegrationTest extends TestCase
         $encoded = $this->connection->get();
         $this->assertEquals('{"message": "Hi"}', $encoded[0]['body']);
         $this->assertEquals(['type' => DummyMessage::class], $encoded[0]['headers']);
+    }
+
+    public function testSendRejectsHeadersWithInvalidUtf8()
+    {
+        $this->connection->setup();
+
+        try {
+            $this->connection->send('{}', ['type' => DummyMessage::class, 'trace' => "\xFF"]);
+            $this->fail('Sending invalid headers should have failed.');
+        } catch (TransportException $e) {
+            $this->assertInstanceOf(\JsonException::class, $e->getPrevious());
+            $this->assertSame(0, $this->connection->getMessageCount());
+        }
     }
 
     public function testKeepaliveRenewsTheLease()

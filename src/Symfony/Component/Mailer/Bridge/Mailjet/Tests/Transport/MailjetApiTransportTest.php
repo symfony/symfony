@@ -178,6 +178,16 @@ class MailjetApiTransportTest extends TestCase
         $transport->send($email);
     }
 
+    public function testSendThrowsWhenMailjetRejectsTheMessage()
+    {
+        $response = new MockResponse('{"Messages":[{"Status":"error","Errors":[{"ErrorMessage":"Invalid sender"}]}]}');
+        $transport = new MailjetApiTransport(self::USER, self::PASSWORD, new MockHttpClient($response));
+
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('Invalid sender');
+        $transport->send((new Email())->from('foo@example.com')->to('bar@example.com')->text('Hello'));
+    }
+
     public function testSendWithBadRequestResponse()
     {
         $json = json_encode([

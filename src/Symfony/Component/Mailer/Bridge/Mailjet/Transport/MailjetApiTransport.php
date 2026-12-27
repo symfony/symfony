@@ -86,7 +86,7 @@ class MailjetApiTransport extends AbstractApiTransport
             throw new HttpTransportException('Could not reach the remote Mailjet server.', $response, 0, $e);
         }
 
-        if (200 !== $statusCode) {
+        if (200 !== $statusCode || 'error' === ($result['Messages'][0]['Status'] ?? null)) {
             $errorDetails = $result['Messages'][0]['Errors'][0]['ErrorMessage'] ?? $response->getContent(false);
 
             throw new HttpTransportException(\sprintf('Unable to send an email: "%s" (code %d).', $errorDetails, $statusCode), $response);

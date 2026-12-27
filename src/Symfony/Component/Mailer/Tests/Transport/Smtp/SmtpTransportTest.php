@@ -38,6 +38,22 @@ class SmtpTransportTest extends TestCase
 {
     private const CLOCK_TICK_MICROSECONDS = 1;
 
+    public function testIncompleteMultilineReplyDoesNotConfirmDelivery()
+    {
+        $stream = new class extends DummyStream {
+            private array $lines = ["250-2.0.0 Queued\r\n", ''];
+
+            public function readLine(): string
+            {
+                return array_shift($this->lines);
+            }
+        };
+        $stream->initialize();
+
+        $this->expectException(TransportException::class);
+        (new SmtpTransport($stream))->executeCommand(".\r\n", [250]);
+    }
+
     public function testToString()
     {
         $t = new SmtpTransport();
@@ -481,6 +497,95 @@ class SmtpTransportTest extends TestCase
         $transport = new SmtpTransport($this->createStub(AbstractStream::class));
         $m = new \ReflectionMethod($transport, 'assertResponseCode');
         $m->invoke($transport, $response, $codes);
+    }
+
+    #[DataProvider('provideMessageErrors')]
+    public function testClosesConnectionWhenMessageStreamingFails(\Throwable $error)
+    {
+        $stream = new DummyStream();
+        $transport = new SmtpTransport($stream);
+        $envelope = new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]);
+        $message = new RawMessage((static function () use ($error) {
+            yield "partial message\r\n";
+            throw $error;
+        })());
+
+        try {
+            $transport->send($message, $envelope);
+            $this->fail('Expected message streaming to fail.');
+        } catch (\Throwable $e) {
+            $this->assertSame($error, $e);
+        }
+
+        $this->assertTrue($stream->isClosed());
+        $this->assertNotContains("QUIT\r\n", $stream->getCommands());
+
+        $transport->send(new RawMessage('Next message'), $envelope);
+        $this->assertFalse($stream->isClosed());
+    }
+
+    public static function provideMessageErrors(): iterable
+    {
+        yield [new \TypeError('Invalid message chunk')];
+        yield [new TransportException('Stream failed')];
+    }
+
+    public function testTransportReconnectsOnNextMessageAfterRestartThreshold()
+    {
+        $stream = new DummyStream();
+        $envelope = new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]);
+
+        $transport = new SmtpTransport($stream);
+        $transport->setRestartThreshold(2);
+        $transport->send(new RawMessage('Message 1'), $envelope);
+        $this->assertFalse($stream->isClosed());
+
+        $transport->send(new RawMessage('Message 2'), $envelope);
+        $this->assertTrue($stream->isClosed());
+
+        $transport->send(new RawMessage('Message 3'), $envelope);
+        $this->assertFalse($stream->isClosed());
+        $this->assertCount(2, array_keys($stream->getCommands(), "HELO [127.0.0.1]\r\n", true));
+    }
+
+    public function testFailedReconnectAfterRestartThresholdDoesNotFailTheDeliveredMessage()
+    {
+        $stream = new class extends DummyStream {
+            private bool $refuseConnections = false;
+
+            public function initialize(): void
+            {
+                if ($this->refuseConnections) {
+                    throw new TransportException('Connection refused.');
+                }
+
+                parent::initialize();
+                $this->refuseConnections = true;
+            }
+        };
+        $envelope = new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]);
+
+        $transport = new SmtpTransport($stream);
+        $transport->setRestartThreshold(1);
+        $this->assertNotNull($transport->send(new RawMessage('Message 1'), $envelope));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Connection refused.');
+        $transport->send(new RawMessage('Message 2'), $envelope);
+    }
+
+    public function testRestartThresholdIsDisabledWithZero()
+    {
+        $stream = new DummyStream();
+        $envelope = new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]);
+
+        $transport = new SmtpTransport($stream);
+        $transport->setRestartThreshold(0);
+        $transport->send(new RawMessage('Message 1'), $envelope);
+        $transport->send(new RawMessage('Message 2'), $envelope);
+
+        $this->assertFalse($stream->isClosed());
+        $this->assertNotContains("QUIT\r\n", $stream->getCommands());
     }
 
     public function testStop()

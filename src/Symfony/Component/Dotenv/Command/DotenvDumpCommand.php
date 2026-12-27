@@ -82,7 +82,11 @@ final class DotenvDumpCommand extends Command
             return $vars;
 
             EOF;
-        file_put_contents($dotenvPath.'.local.php', $vars, \LOCK_EX);
+        if (\strlen($vars) !== @file_put_contents($dotenvPath.'.local.php', $vars, \LOCK_EX)) {
+            $output->writeln(\sprintf('<error>Unable to write "%s.local.php".</error>', $dotenvPath));
+
+            return Command::FAILURE;
+        }
 
         $output->writeln(\sprintf('Successfully dumped %s files in <info>%1$s.local.php</> for the <info>%s</> environment.', basename($dotenvPath), $env));
 

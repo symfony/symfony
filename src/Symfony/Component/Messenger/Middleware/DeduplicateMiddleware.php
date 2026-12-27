@@ -14,7 +14,9 @@ namespace Symfony\Component\Messenger\Middleware;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
+use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\SentStamp;
 
 final class DeduplicateMiddleware implements MiddlewareInterface
 {
@@ -55,7 +57,9 @@ final class DeduplicateMiddleware implements MiddlewareInterface
             throw $e;
         }
 
-        if ($envelope->last(ReceivedStamp::class) && !$stamp->onlyDeduplicateInQueue()) {
+        if ($lock && $envelope->last(HandledStamp::class) && !$envelope->last(SentStamp::class)) {
+            $lock->release();
+        } elseif ($envelope->last(ReceivedStamp::class) && !$stamp->onlyDeduplicateInQueue()) {
             $this->lockFactory->createLockFromKey($stamp->getKey())->release();
         }
 

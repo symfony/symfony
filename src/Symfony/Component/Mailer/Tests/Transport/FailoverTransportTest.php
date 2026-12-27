@@ -17,6 +17,7 @@ use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Transport\FailoverTransport;
 use Symfony\Component\Mailer\Transport\RoundRobinTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
 
 #[Group('time-sensitive')]
@@ -53,6 +54,23 @@ class FailoverTransportTest extends TestCase
         $this->assertTransports($t, 1, []);
     }
 
+    public function testFailoverReplaysNonSeekableEmailBodies()
+    {
+        $message = (new Email())->from('a@example.com')->to('b@example.com')->text(popen('echo content', 'r'));
+        $first = $this->createMock(TransportInterface::class);
+        $first->expects($this->once())->method('send')->willReturnCallback(static function (Email $email) {
+            $email->toString();
+
+            throw new TransportException();
+        });
+        $second = $this->createMock(TransportInterface::class);
+        $second->expects($this->once())->method('send')->willReturnCallback(function (Email $email) {
+            $this->assertStringContainsString('content', $email->toString());
+        });
+
+        (new FailoverTransport([$first, $second]))->send($message);
+    }
+
     public function testSendAllDead()
     {
         $t1 = $this->createMock(TransportInterface::class);
@@ -85,6 +103,25 @@ class FailoverTransportTest extends TestCase
         $second = $this->createMock(TransportInterface::class);
         $second->expects($this->once())->method('send')->willReturnCallback(static function (RawMessage $message) {
             self::assertSame('some content', $message->toString());
+
+            return null;
+        });
+
+        (new FailoverTransport([$first, $second]))->send($message);
+    }
+
+    public function testFailoverReplaysRawMessageFromPipe()
+    {
+        $message = new RawMessage(popen('echo content', 'r'));
+        $first = $this->createMock(TransportInterface::class);
+        $first->expects($this->once())->method('send')->willReturnCallback(static function (RawMessage $message) {
+            self::assertSame('content', trim($message->toString()));
+
+            throw new TransportException();
+        });
+        $second = $this->createMock(TransportInterface::class);
+        $second->expects($this->once())->method('send')->willReturnCallback(static function (RawMessage $message) {
+            self::assertSame('content', trim($message->toString()));
 
             return null;
         });

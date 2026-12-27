@@ -155,9 +155,15 @@ class Connection implements ResetInterface
                 'available_at' => '?',
             ]);
 
+        try {
+            $encodedHeaders = json_encode($headers, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+
         return $this->executeInsert($queryBuilder->getSQL(), [
             $body,
-            json_encode($headers),
+            $encodedHeaders,
             $this->configuration['queue_name'],
             $now,
             $availableAt,

@@ -234,6 +234,33 @@ final class SmsboxTransportTest extends TransportTestCase
         $this->assertSame('12345678', $sentMessage->getMessageId());
     }
 
+    public function testQueryVariableIgnoresNumbersOutsidePlaceholders()
+    {
+        $message = new SmsMessage('0612345678', 'Order 1234: %1%');
+
+        $client = new MockHttpClient(function (string $method, string $url, $request): ResponseInterface {
+            $this->assertSame('dest=0612345678%3Bshipped&msg=Order+1234%3A+%251%25&id=1&usage=symfony&mode=Standard&strategy=4&personnalise=1', $request['body']);
+
+            return new MockResponse('OK 12345678');
+        });
+
+        $transport = $this->createTransport($client);
+        $message->options((new SmsboxOptions())->variable(['shipped']));
+
+        $this->assertSame('12345678', $transport->send($message)->getMessageId());
+    }
+
+    public function testQueryVariableWithoutPlaceholder()
+    {
+        $transport = $this->createTransport(new MockHttpClient(static fn (): ResponseInterface => new MockResponse()));
+        $message = (new SmsMessage('0612345678', 'Hello'))->options((new SmsboxOptions())->variable(['foo']));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Expected 0 variable, got 1.');
+
+        $transport->send($message);
+    }
+
     public function testSmsboxOptionsInvalidDateTimeAndDate()
     {
         $client = new MockHttpClient(static fn (): ResponseInterface => new MockResponse());

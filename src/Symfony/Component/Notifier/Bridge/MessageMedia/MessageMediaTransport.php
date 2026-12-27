@@ -69,7 +69,7 @@ final class MessageMediaTransport extends AbstractTransport
             'auth_basic' => [$this->apiKey, $this->apiSecret],
             'json' => [
                 'messages' => [
-                    array_filter($options),
+                    array_filter($options, static fn ($value) => !\in_array($value, [null, '', []], true)),
                 ],
             ],
         ]);

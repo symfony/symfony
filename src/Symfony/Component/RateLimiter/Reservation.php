@@ -42,6 +42,12 @@ final class Reservation
 
     public function wait(): void
     {
-        usleep((int) ($this->getWaitDuration() * 1e6));
+        $delay = $this->getWaitDuration();
+        if (1 <= $seconds = (int) $delay) {
+            sleep($seconds);
+            $delay -= $seconds;
+        }
+
+        usleep((int) ceil($delay * 1e6));
     }
 }

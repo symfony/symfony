@@ -117,12 +117,21 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                     }
                 }
             }
-            fputcsv($handle, $headerRow, $delimiter, $enclosure, '', $endOfLine);
         }
 
-        $headers = array_fill_keys($headers, '');
-        foreach ($data as $row) {
-            fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, '', $endOfLine);
+        // fputcsv() can return a positive byte count even when only part of the row was written.
+        set_error_handler(static fn ($type, $message) => throw new NotEncodableValueException($message), \E_NOTICE | \E_WARNING);
+        try {
+            if (isset($headerRow)) {
+                fputcsv($handle, $headerRow, $delimiter, $enclosure, '', $endOfLine);
+            }
+
+            $headers = array_fill_keys($headers, '');
+            foreach ($data as $row) {
+                fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, '', $endOfLine);
+            }
+        } finally {
+            restore_error_handler();
         }
 
         rewind($handle);
@@ -148,7 +157,9 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
     public function decode(string $data, string $format, array $context = []): mixed
     {
         $handle = fopen('php://temp', 'r+');
-        fwrite($handle, $data);
+        if (\strlen($data) !== @fwrite($handle, $data)) {
+            throw new NotEncodableValueException('Failed to write CSV data to the temporary stream.');
+        }
         rewind($handle);
 
         if (str_starts_with($data, self::UTF8_BOM)) {

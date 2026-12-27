@@ -150,7 +150,24 @@ class BinaryFileResponse extends Response
      */
     public function setAutoEtag(): static
     {
-        $this->setEtag(base64_encode(hash_file('xxh128', $this->file->getPathname(), true)));
+        if (!$this->tempFileObject) {
+            return $this->setEtag(base64_encode(hash_file('xxh128', $this->file->getPathname(), true)));
+        }
+
+        $position = $this->tempFileObject->ftell();
+        $hash = hash_init('xxh128');
+        try {
+            $this->tempFileObject->rewind();
+            while (!$this->tempFileObject->eof()) {
+                if (false === $chunk = $this->tempFileObject->fread($this->chunkSize)) {
+                    throw new FileException('Unable to read the temporary file.');
+                }
+                hash_update($hash, $chunk);
+            }
+        } finally {
+            $this->tempFileObject->fseek($position);
+        }
+        $this->setEtag(base64_encode(hash_final($hash, true)));
 
         return $this;
     }
@@ -221,7 +238,7 @@ class BinaryFileResponse extends Response
         $sendfileType = self::$trustXSendfileTypeHeader ? $request->headers->get('X-Sendfile-Type') : null;
         $type = self::SENDFILE_TYPES[strtolower($sendfileType ?? '')] ?? null;
 
-        if (null !== $type) {
+        if (null !== $type && !$this->tempFileObject) {
             // Use X-Sendfile, do not send any content.
             $path = $this->file->getRealPath();
             // Fall back to scheme://path for stream wrapped locations.
@@ -343,12 +360,13 @@ class BinaryFileResponse extends Response
             while ($length && !$file->eof()) {
                 $read = $length > $this->chunkSize || 0 > $length ? $this->chunkSize : $length;
 
-                if (false === $data = $file->fread($read)) {
+                $data = $file->fread($read);
+                if (false === $data || '' === $data) {
                     break;
                 }
                 while ('' !== $data) {
                     $read = fwrite($out, $data);
-                    if (false === $read || connection_aborted()) {
+                    if (false === $read || 0 === $read || connection_aborted()) {
                         break 2;
                     }
                     if (0 < $length) {

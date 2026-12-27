@@ -105,8 +105,8 @@ trait AbstractAdapterTrait
 
     public function clear(string $prefix = ''): bool
     {
-        $this->deferred = [];
         if ($cleared = $this->versioningIsEnabled) {
+            $this->deferred = [];
             $rootNamespace = $this->rootNamespace ??= $this->namespace;
             if ('' === $namespaceVersionToClear = $this->namespaceVersion) {
                 foreach ($this->doFetch([static::NS_SEPARATOR.$rootNamespace]) as $v) {
@@ -132,6 +132,15 @@ trait AbstractAdapterTrait
 
             return false;
         } else {
+            if ('' === $prefix) {
+                $this->deferred = [];
+            } else {
+                foreach ($this->deferred as $key => $item) {
+                    if (str_starts_with($key, $prefix)) {
+                        unset($this->deferred[$key]);
+                    }
+                }
+            }
             $namespaceToClear = $this->namespace.$prefix;
         }
 
@@ -259,7 +268,7 @@ trait AbstractAdapterTrait
         $this->rootNamespace ??= $this->namespace;
 
         $clone = clone $this;
-        $clone->deferred = [];
+        $clone->ids = $clone->deferred = [];
         $clone->namespace .= CacheItem::validateKey($namespace).static::NS_SEPARATOR;
 
         return $clone;

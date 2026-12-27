@@ -64,4 +64,9 @@ class MailjetRequestParserTest extends AbstractRequestParserTestCase
         $this->expectExceptionMessage('Invalid credentials.');
         $parser->parse($request, ':top-secret');
     }
+
+    public function testSuccessfulResponseIsA200()
+    {
+        $this->assertSame(200, $this->createRequestParser()->createSuccessfulResponse()->getStatusCode());
+    }
 }

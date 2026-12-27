@@ -73,13 +73,18 @@ final class MercureTransport extends AbstractTransport
         $options ??= new MercureOptions($this->topics);
 
         // @see https://www.w3.org/TR/activitystreams-core/#jsonld
-        $update = new Update($options->getTopics() ?? $this->topics, json_encode([
+        $data = json_encode([
             '@context' => 'https://www.w3.org/ns/activitystreams',
             'type' => 'Announce',
             'summary' => $message->getSubject(),
             'mediaType' => 'application/json',
             'content' => $options->getContent(),
-        ]), $options->isPrivate(), $options->getId(), $options->getType(), $options->getRetry());
+        ]);
+        if (false === $data) {
+            throw new RuntimeException('Unable to post the Mercure message: '.json_last_error_msg());
+        }
+
+        $update = new Update($options->getTopics() ?? $this->topics, $data, $options->isPrivate(), $options->getId(), $options->getType(), $options->getRetry());
 
         try {
             $messageId = $this->hub->publish($update);
@@ -88,7 +93,9 @@ final class MercureTransport extends AbstractTransport
             $sentMessage->setMessageId($messageId);
 
             return $sentMessage;
-        } catch (MercureRuntimeException|InvalidArgumentException $e) {
+        } catch (MercureRuntimeException $e) {
+            throw new Exception\TransportException('Unable to post the Mercure message: '.$e->getMessage(), $e->getCode(), $e);
+        } catch (InvalidArgumentException $e) {
             throw new RuntimeException('Unable to post the Mercure message: '.$e->getMessage(), $e->getCode(), $e);
         }
     }

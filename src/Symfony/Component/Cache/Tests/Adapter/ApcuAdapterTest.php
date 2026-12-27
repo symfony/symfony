@@ -54,6 +54,17 @@ class ApcuAdapterTest extends AdapterTestCase
         $this->assertFalse($item->isHit());
     }
 
+    public function testVersionChangeKeepsSiblingNamespace()
+    {
+        $namespace = str_replace('\\', '.', static::class).'.orders';
+        $sibling = new ApcuAdapter($namespace.'_archive');
+        $this->assertTrue($sibling->save($sibling->getItem('item')->set('saved')));
+
+        new ApcuAdapter($namespace, 0, 'release');
+
+        $this->assertSame('saved', $sibling->getItem('item')->get());
+    }
+
     public function testVersion()
     {
         $namespace = str_replace('\\', '.', static::class);

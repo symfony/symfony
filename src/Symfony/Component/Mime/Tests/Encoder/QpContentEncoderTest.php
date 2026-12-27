@@ -16,11 +16,60 @@ use Symfony\Component\Mime\Encoder\QpContentEncoder;
 
 class QpContentEncoderTest extends TestCase
 {
+    public function testFailedReadDoesNotProduceAnEmptyBody()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'payload');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('mime.quoted-printable.failure', $filter::class);
+        stream_filter_append($stream, 'mime.quoted-printable.failure', \STREAM_FILTER_READ);
+
+        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to read the content stream.');
+        iterator_to_array((new QpContentEncoder())->encodeByteStream($stream));
+    }
+
     public function testReplaceLastChar()
     {
         $encoder = new QpContentEncoder();
 
         $this->assertSame('message=09', $encoder->encodeString('message'.\chr(0x09)));
         $this->assertSame('message=20', $encoder->encodeString('message'.\chr(0x20)));
+    }
+
+    public function testLinesEndingWithASpaceAreNotLongerThan76Characters()
+    {
+        $encoder = new QpContentEncoder();
+        $line = str_repeat('word ', 15);
+        $encodedLine = rtrim($line)."=\r\n=20";
+
+        $this->assertSame($encodedLine, $encoder->encodeString($line));
+        $this->assertSame($encodedLine."\r\nend", $encoder->encodeString($line."\nend"));
+        $this->assertSame($encodedLine."\r\nend", $encoder->encodeString($line."\r\nend"));
+    }
+
+    public function testLineLengthIsCountedFromTheLastLineEnding()
+    {
+        $encoder = new QpContentEncoder();
+        $lines = array_fill(0, 10, 'A short line');
+
+        $this->assertSame(implode("\r\n", $lines), $encoder->encodeString(implode("\n", $lines)));
+        $this->assertSame(implode("\r\n", $lines), $encoder->encodeString(implode("\r", $lines)));
+        $this->assertSame(implode("\r\n", $lines), $encoder->encodeString(implode("\r\n", $lines)));
+    }
+
+    public function testMixedLineEndings()
+    {
+        $this->assertSame("a\r\n\r\nb\r\n\r\nc=09\r\n", (new QpContentEncoder())->encodeString("a\n\r\nb\r\rc\t\n"));
     }
 }

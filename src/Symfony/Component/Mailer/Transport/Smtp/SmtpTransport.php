@@ -230,9 +230,7 @@ class SmtpTransport extends AbstractTransport
                     $this->stream->write($chunk, false);
                 }
                 $this->stream->flush();
-            } catch (TransportExceptionInterface $e) {
-                throw $e;
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 $this->stream->terminate();
                 $this->started = false;
                 $this->getLogger()->debug(\sprintf('Email transport "%s" stopped', __CLASS__));
@@ -369,6 +367,9 @@ class SmtpTransport extends AbstractTransport
         $response = '';
         do {
             $line = $this->stream->readLine();
+            if ('' === $line && '' !== $response) {
+                throw new TransportException('Incomplete multiline SMTP response.');
+            }
             $response .= $line;
         } while ($line && isset($line[3]) && ' ' !== $line[3]);
 
@@ -418,7 +419,7 @@ class SmtpTransport extends AbstractTransport
         }
 
         ++$this->restartCounter;
-        if ($this->restartCounter < $this->restartThreshold) {
+        if (0 >= $this->restartThreshold || $this->restartCounter < $this->restartThreshold) {
             return;
         }
 
@@ -428,7 +429,6 @@ class SmtpTransport extends AbstractTransport
 
             sleep($sleep);
         }
-        $this->start();
         $this->restartCounter = 0;
     }
 

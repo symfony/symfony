@@ -1543,6 +1543,23 @@ b'])]
         $this->assertTrue(feof($retval));
     }
 
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testIncompleteRequestBodyStreamIsRejected()
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $request = Request::create('/', 'POST', [], [], [], [], str_repeat('a', 3 * 1024 * 1024));
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to write the request body');
+        $request->getContent(true);
+    }
+
     public function testGetContentReturnsResourceWhenContentSetInConstructor()
     {
         $req = new Request([], [], [], [], [], [], 'MyContent');

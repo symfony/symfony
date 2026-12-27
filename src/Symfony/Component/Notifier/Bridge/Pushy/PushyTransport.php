@@ -19,7 +19,6 @@ use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
-use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -69,7 +68,7 @@ final class PushyTransport extends AbstractTransport
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value) => !\in_array($value, [null, '', []], true)),
         ]);
 
         try {
@@ -83,9 +82,7 @@ final class PushyTransport extends AbstractTransport
             throw new TransportException(\sprintf('Unable to send the Pushy push notification: "%s".', $content), $response);
         }
 
-        try {
-            $result = $response->toArray(false);
-        } catch (DecodingExceptionInterface|TransportExceptionInterface $e) {
+        if (!\is_array($result = json_decode($content, true))) {
             throw new TransportException('Unable to send the Pushy push notification: Invalid response.', $response, $statusCode);
         }
 

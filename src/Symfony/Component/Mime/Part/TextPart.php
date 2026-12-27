@@ -16,6 +16,7 @@ use Symfony\Component\Mime\Encoder\ContentEncoderInterface;
 use Symfony\Component\Mime\Encoder\EightBitContentEncoder;
 use Symfony\Component\Mime\Encoder\QpContentEncoder;
 use Symfony\Component\Mime\Exception\InvalidArgumentException;
+use Symfony\Component\Mime\Exception\RuntimeException;
 use Symfony\Component\Mime\Header\Headers;
 
 /**
@@ -135,7 +136,15 @@ class TextPart extends AbstractPart
 
         $this->rewindBody();
 
-        return (string) stream_get_contents($this->body);
+        $body = '';
+        while ('' !== $chunk = fread($this->body, 16372)) {
+            if (false === $chunk) {
+                throw new RuntimeException('Unable to read the content stream.');
+            }
+            $body .= $chunk;
+        }
+
+        return $body;
     }
 
     public function bodyToString(): string
@@ -242,8 +251,8 @@ class TextPart extends AbstractPart
             $this->seekable = true;
         }
 
-        if ($this->seekable) {
-            rewind($this->body);
+        if ($this->seekable && !rewind($this->body)) {
+            throw new RuntimeException('Unable to rewind the content stream.');
         }
     }
 

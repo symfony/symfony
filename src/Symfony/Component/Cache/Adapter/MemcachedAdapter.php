@@ -320,7 +320,7 @@ class MemcachedAdapter extends AbstractAdapter
 
     protected function doClear(string $namespace): bool
     {
-        return '' === $namespace && $this->getClient()->flush();
+        return '' === $namespace && '' === (string) $this->getClient()->getOption(\Memcached::OPT_PREFIX_KEY) && $this->getClient()->flush();
     }
 
     private function checkResultCode(mixed $result): mixed

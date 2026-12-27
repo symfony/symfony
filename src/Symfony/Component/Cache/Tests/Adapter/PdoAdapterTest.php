@@ -44,6 +44,17 @@ class PdoAdapterTest extends AdapterTestCase
         return new PdoAdapter('sqlite:'.self::$dbFile, 'ns', $defaultLifetime);
     }
 
+    public function testClearPreservesPrefixesWithDifferentCase()
+    {
+        $pool = $this->createCachePool();
+        $pool->save($pool->getItem('shop.item')->set(1));
+        $pool->save($pool->getItem('SHOP.item')->set(2));
+
+        $this->assertTrue($pool->clear('shop.'));
+        $this->assertFalse($pool->hasItem('shop.item'));
+        $this->assertSame(2, $pool->getItem('SHOP.item')->get());
+    }
+
     public function testCreateConnectionReturnsStringWithLazyTrue()
     {
         self::assertSame('sqlite:'.self::$dbFile, AbstractAdapter::createConnection('sqlite:'.self::$dbFile));
@@ -52,6 +63,20 @@ class PdoAdapterTest extends AdapterTestCase
     public function testCreateConnectionReturnsPDOWithLazyFalse()
     {
         self::assertInstanceOf(\PDO::class, AbstractAdapter::createConnection('sqlite:'.self::$dbFile, ['lazy' => false]));
+    }
+
+    public function testLongKeyUpdateSurvivesSubNamespaceRecreation()
+    {
+        $pool = $this->createCachePool();
+        $key = str_repeat('k', 250);
+        $child = $pool->withSubNamespace('reports');
+        $child->save($child->getItem($key)->set('old'));
+
+        $pool->hasItem($key);
+        $child = $pool->withSubNamespace('reports');
+        $this->assertTrue($child->save($child->getItem($key)->set('new')));
+
+        $this->assertSame('new', $this->createCachePool()->withSubNamespace('reports')->getItem($key)->get());
     }
 
     public function testLongKeysWithTheSameXxh128HashDoNotCollide()

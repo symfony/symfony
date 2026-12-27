@@ -239,6 +239,22 @@ class MemcachedAdapterTest extends AdapterTestCase
         }
     }
 
+    public function testClearWithClientPrefixPreservesUnrelatedKeys()
+    {
+        $client = MemcachedAdapter::createConnection('memcached://'.getenv('MEMCACHED_HOST'), ['binary_protocol' => false]);
+        $client->setOption(\Memcached::OPT_PREFIX_KEY, uniqid('pool', true));
+        $pool = new MemcachedAdapter($client);
+        $key = uniqid('unrelated', true);
+        $this->assertTrue(self::$client->set($key, 'saved', 60));
+
+        try {
+            $this->assertTrue($pool->clear());
+            $this->assertSame('saved', self::$client->get($key));
+        } finally {
+            self::$client->delete($key);
+        }
+    }
+
     public function testClear()
     {
         $this->assertTrue($this->createCachePool()->clear());

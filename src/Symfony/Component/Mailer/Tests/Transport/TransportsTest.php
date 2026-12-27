@@ -66,6 +66,22 @@ class TransportsTest extends TestCase
         $transport->send($email);
     }
 
+    public function testRetryWithUnknownTransportDoesNotUseTheDefault()
+    {
+        $default = $this->createMock(TransportInterface::class);
+        $default->expects($this->never())->method('send');
+        $transport = new Transports(['default' => $default]);
+        $email = new Message((new Headers())->addTextHeader('X-Transport', 'missing'), new TextPart('...'));
+
+        try {
+            $transport->send($email);
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $transport->send($email);
+    }
+
     public function testTransportRestoredAfterFailure()
     {
         $exception = new \Exception();

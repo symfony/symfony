@@ -35,7 +35,7 @@ class FormTypeValidatorExtension extends BaseValidatorExtension
         ?FormRendererInterface $formRenderer = null,
         ?TranslatorInterface $translator = null,
     ) {
-        $this->violationMapper = new ViolationMapper($formRenderer, $translator);
+        $this->violationMapper = new ViolationMapper($formRenderer, $translator, $validator);
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void

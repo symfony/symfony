@@ -271,8 +271,12 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $this->assertTrue($form->get('authors')->has('3'));
         $this->assertNotContains('data.authors[3].firstName', $errorPaths);
 
-        // As result, root form contain errors
-        $this->assertCount(1, $form->getErrors(false));
+        // The errors are mapped to the entries that hold the invalid authors
+        $this->assertCount(0, $form->getErrors(false));
+
+        foreach (['0', '2', '3'] as $name) {
+            $this->assertCount(1, $form->get('authors')->get($name)->get('firstName')->getErrors());
+        }
     }
 
     public function testCollectionTypeKeepAsListValidatesTheEntries()

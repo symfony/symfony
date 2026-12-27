@@ -631,8 +631,8 @@ class Connection
             $acknowledged = $redis->xack($this->stream, $this->group, [$id]);
 
             // the ack decides the outcome: the entry may already be gone from the stream (e.g. trimmed), deleting it is best effort
-            if ($acknowledged && $this->deleteAfterAck && false === $redis->xdel($this->stream, [$id])) {
-                $redis->clearLastError();
+            if ($acknowledged && $this->deleteAfterAck) {
+                $this->deleteStreamEntry($redis, $id);
             }
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
@@ -658,8 +658,8 @@ class Connection
             $rejected = $redis->xack($this->stream, $this->group, [$id]);
 
             // same as in ack(): the entry may already be gone from the stream, deleting it is best effort
-            if ($rejected && $this->deleteAfterReject && false === $redis->xdel($this->stream, [$id])) {
-                $redis->clearLastError();
+            if ($rejected && $this->deleteAfterReject) {
+                $this->deleteStreamEntry($redis, $id);
             }
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
@@ -675,6 +675,17 @@ class Connection
         }
 
         unset($this->inflightIds[$id]);
+    }
+
+    private function deleteStreamEntry(\Redis|Relay|\RedisCluster $redis, string $id): void
+    {
+        try {
+            if (false === $redis->xdel($this->stream, [$id])) {
+                $redis->clearLastError();
+            }
+        } catch (\RedisException|\RedisClusterException|\Relay\Exception) {
+            $this->redis = null;
+        }
     }
 
     public function add(string $body, array $headers, int $delayInMs = 0): string

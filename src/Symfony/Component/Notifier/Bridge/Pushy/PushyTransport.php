@@ -69,7 +69,7 @@ final class PushyTransport extends AbstractTransport
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value) => !\in_array($value, [null, '', []], true)),
         ]);
 
         try {

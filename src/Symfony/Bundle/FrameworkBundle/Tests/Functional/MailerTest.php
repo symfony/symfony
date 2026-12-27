@@ -11,6 +11,8 @@
 
 namespace Symfony\Bundle\FrameworkBundle\Tests\Functional;
 
+use PHPUnit\Framework\AssertionFailedError;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -19,9 +21,45 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Test\Constraint\EmailHasAttachment;
 
 class MailerTest extends AbstractWebTestCase
 {
+    #[RequiresMethod(EmailHasAttachment::class, 'toString')]
+    public function testEmailAttachmentAssertions()
+    {
+        $email = (new Email())
+            ->attach('content', 'invoice.pdf', 'application/pdf')
+            ->embed('logo', 'logo.png', 'image/png');
+
+        $this->assertEmailAttachmentCount($email, 2);
+        $this->assertEmailHasAttachment($email, 'invoice.pdf');
+        $this->assertEmailHasAttachment($email, 'invoice.pdf', 'application/pdf');
+        $this->assertEmailHasAttachment($email, 'logo.png');
+        $this->assertEmailNotHasAttachment($email, 'invoice.pdf', 'image/png');
+        $this->assertEmailNotHasAttachment($email, 'internal.csv');
+    }
+
+    #[RequiresMethod(EmailHasAttachment::class, 'toString')]
+    public function testMissingAttachmentFails()
+    {
+        $email = (new Email())->attach('content', 'invoice.pdf', 'application/pdf');
+
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage('Failed asserting that the Email has attachment "missing.pdf", attachments found: "invoice.pdf" (application/pdf).');
+        $this->assertEmailHasAttachment($email, 'missing.pdf');
+    }
+
+    #[RequiresMethod(EmailHasAttachment::class, 'toString')]
+    public function testUnexpectedAttachmentFails()
+    {
+        $email = (new Email())->attach('content', 'invoice.pdf', 'application/pdf');
+
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage('Failed asserting that the Email does not have attachment "invoice.pdf"');
+        $this->assertEmailNotHasAttachment($email, 'invoice.pdf');
+    }
+
     public function testEnvelopeListener()
     {
         self::bootKernel(['test_case' => 'Mailer']);

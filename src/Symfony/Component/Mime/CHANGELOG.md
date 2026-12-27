@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `EmailHasAttachment` test constraint
+
 8.2
 ---
 

@@ -2157,6 +2157,41 @@ class FilesystemTest extends FilesystemTestCase
         }
     }
 
+    public function testDumpFilePreservesOriginalWhenInputStalls()
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $file = $this->workspace.'/report.csv';
+        file_put_contents($file, 'original');
+
+        $this->expectException(IOException::class);
+        try {
+            $this->filesystem->dumpFile($file, $reader);
+        } finally {
+            $this->assertStringEqualsFile($file, 'original');
+        }
+    }
+
+    public function testAppendReportsIncompleteInput()
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $this->expectException(IOException::class);
+        $this->filesystem->appendToFile($this->workspace.'/report.csv', $reader);
+    }
+
     public function testDumpFileWithResource()
     {
         $filename = $this->workspace.\DIRECTORY_SEPARATOR.'foo'.\DIRECTORY_SEPARATOR.'baz.txt';
@@ -2311,6 +2346,15 @@ class FilesystemTest extends FilesystemTestCase
             $this->assertFilePermissions(664, $filename);
             umask($oldMask);
         }
+    }
+
+    public function testWritingTheWholeStreamOfAFile()
+    {
+        $this->filesystem->dumpFile($this->workspace.'/dump.txt', fopen(__FILE__, 'r'));
+        $this->filesystem->appendToFile($this->workspace.'/append.txt', fopen(__FILE__, 'r'));
+
+        $this->assertFileEquals(__FILE__, $this->workspace.'/dump.txt');
+        $this->assertFileEquals(__FILE__, $this->workspace.'/append.txt');
     }
 
     public function testAppendToFileFollowsSymlink()

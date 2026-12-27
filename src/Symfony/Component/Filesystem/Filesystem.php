@@ -711,8 +711,8 @@ class Filesystem
         $tmpFile = $this->tempnam($dir, basename($filename));
 
         try {
-            if (false === self::box('file_put_contents', $tmpFile, $content)) {
-                throw new IOException(\sprintf('Failed to write file "%s": ', $filename).self::$lastError, 0, null, $filename);
+            if (false === self::box('file_put_contents', $tmpFile, $content) || !self::isFullyRead($content)) {
+                throw new IOException(\sprintf('Failed to write file "%s": ', $filename).(self::$lastError ?? 'The end of the input stream was not reached.'), 0, null, $filename);
             }
 
             self::box('chmod', $tmpFile, self::box('fileperms', $filename) ?: 0o666 & ~umask());
@@ -749,8 +749,8 @@ class Filesystem
             $this->mkdir($dir);
         }
 
-        if (false === self::box('file_put_contents', $filename, $content, \FILE_APPEND | ($lock ? \LOCK_EX : 0))) {
-            throw new IOException(\sprintf('Failed to write file "%s": ', $filename).self::$lastError, 0, null, $filename);
+        if (false === self::box('file_put_contents', $filename, $content, \FILE_APPEND | ($lock ? \LOCK_EX : 0)) || !self::isFullyRead($content)) {
+            throw new IOException(\sprintf('Failed to write file "%s": ', $filename).(self::$lastError ?? 'The end of the input stream was not reached.'), 0, null, $filename);
         }
     }
 
@@ -805,6 +805,15 @@ class Filesystem
         $realPath = realpath($file1);
 
         return false !== $realPath && $realPath === realpath($file2);
+    }
+
+    /**
+     * @param string|resource $content
+     */
+    private static function isFullyRead($content): bool
+    {
+        // PHP can copy a whole stream without setting its EOF flag, only a read does it for sure
+        return !\is_resource($content) || feof($content) || ('' === self::box('fread', $content, 1) && feof($content));
     }
 
     private static function assertFunctionExists(string $func): void

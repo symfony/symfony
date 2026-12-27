@@ -306,6 +306,40 @@ class FailedMessagesShowCommandTest extends TestCase
         $this->assertStringContainsString('stdClass   2', $tester->getDisplay(true));
     }
 
+    public function testStatsGroupByLastException()
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('all')->with(3)->willReturn([
+            new Envelope(new \stdClass(), [ErrorDetailsStamp::create(new \LogicException()), ErrorDetailsStamp::create(new \RuntimeException('first'))]),
+            new Envelope(new \ArrayObject(), [ErrorDetailsStamp::create(new \RuntimeException('second'))]),
+            new Envelope(new \stdClass()),
+        ]);
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver])));
+        $tester->execute(['--stats' => true, '--group-by' => 'exception', '--max' => 3]);
+
+        $this->assertMatchesRegularExpression('/RuntimeException\s+2/', $tester->getDisplay());
+        $this->assertMatchesRegularExpression('/Unknown\s+1/', $tester->getDisplay());
+        $this->assertStringNotContainsString('LogicException', $tester->getDisplay());
+    }
+
+    public function testGroupingRequiresStats()
+    {
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator([])));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The "--group-by" option requires "--stats".');
+        $tester->execute(['--group-by' => 'exception']);
+    }
+
+    public function testInvalidStatsGrouping()
+    {
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator([])));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The "--group-by" option must be "class" or "exception".');
+        $tester->execute(['--stats' => true, '--group-by' => 'invalid']);
+    }
+
     public function testStatsIgnoresDefaultMaxAndCountsAllMessages()
     {
         $envelope = new Envelope(new \stdClass(), [

@@ -143,6 +143,9 @@ class DotenvTest extends TestCase
             ['FOO=BAR\\"', ['FOO' => 'BAR"']],
             ["FOO=BAR\\'BAZ", ['FOO' => "BAR'BAZ"]],
             ['FOO=\\"BAR', ['FOO' => '"BAR']],
+            ['FOO=c:\\\\"foo bar"', ['FOO' => 'c:\\foo bar']],
+            ["FOO=c:\\\\'foo bar'", ['FOO' => 'c:\\foo bar']],
+            ['FOO=foo\\\\\\"bar', ['FOO' => 'foo\\"bar']],
 
             // concatenated values
             ["FOO='bar''foo'\n", ['FOO' => 'barfoo']],

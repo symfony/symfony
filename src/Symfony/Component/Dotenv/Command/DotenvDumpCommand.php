@@ -82,7 +82,19 @@ final class DotenvDumpCommand extends Command
             return $vars;
 
             EOF;
-        if (\strlen($vars) !== @file_put_contents($dotenvPath.'.local.php', $vars, \LOCK_EX)) {
+        $path = $dotenvPath.'.local.php';
+        $target = is_link($path) ? realpath($path) : $path;
+        $tmp = false !== $target && (!file_exists($target) || is_writable($target)) ? @tempnam(\dirname($target), basename($target)) : false;
+        if (false === $tmp
+            || \dirname($tmp) !== realpath(\dirname($target))
+            || \strlen($vars) !== @file_put_contents($tmp, $vars)
+            || !@chmod($tmp, is_file($target) ? fileperms($target) & 0o777 : 0o666 & ~umask())
+            || !@rename($tmp, $target)
+        ) {
+            if (false !== $tmp) {
+                @unlink($tmp);
+            }
+
             $output->writeln(\sprintf('<error>Unable to write "%s.local.php".</error>', $dotenvPath));
 
             return Command::FAILURE;

@@ -55,6 +55,28 @@ class DotenvDumpCommandTest extends TestCase
         unset($_SERVER['APP_RUNTIME_OPTIONS']);
     }
 
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testFailedDumpKeepsThePreviousConfiguration()
+    {
+        $command = $this->createCommand();
+        $this->assertSame(0, $command->execute(['env' => 'prod']));
+        $file = $this->projectDir.'/.env.local.php';
+        $original = file_get_contents($file);
+        file_put_contents($this->projectDir.'/.env', 'LARGE_VALUE='.str_repeat('a', 524288));
+
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 262144, 262144)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->assertSame(1, $command->execute(['env' => 'prod']));
+        $this->assertSame(\strlen($original), filesize($file));
+        $this->assertSame($original, file_get_contents($file));
+    }
+
     public function testFailedWriteDoesNotReportSuccess()
     {
         mkdir($path = $this->projectDir.'/.env.local.php');

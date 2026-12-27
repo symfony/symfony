@@ -317,7 +317,7 @@ class QuestionHelper extends Helper
                         if ($numMatches > 0 && -1 !== $ofs) {
                             $ret = (string) $matches[$ofs];
                             // Echo out remaining chars for current match
-                            $remainingCharacters = substr($ret, \strlen($this->mostRecentlyEnteredValue($fullChoice)));
+                            $remainingCharacters = substr($ret, \strlen($this->mostRecentlyEnteredValue($question, $fullChoice)));
                             $output->write($remainingCharacters);
                             $fullChoice .= $remainingCharacters;
                             $i = (false === $encoding = mb_detect_encoding($fullChoice, null, true)) ? \strlen($fullChoice) : mb_strlen($fullChoice, $encoding);
@@ -352,7 +352,7 @@ class QuestionHelper extends Helper
                     $tempRet = $ret;
 
                     if ($question instanceof ChoiceQuestion && $question->isMultiselect()) {
-                        $tempRet = $this->mostRecentlyEnteredValue($fullChoice);
+                        $tempRet = $this->mostRecentlyEnteredValue($question, $fullChoice);
                     }
 
                     $numMatches = 0;
@@ -371,7 +371,7 @@ class QuestionHelper extends Helper
                 if ($numMatches > 0 && -1 !== $ofs) {
                     $cursor->savePosition();
                     // Write highlighted text, complete the partially entered response
-                    $charactersEntered = \strlen($this->mostRecentlyEnteredValue($fullChoice));
+                    $charactersEntered = \strlen($this->mostRecentlyEnteredValue($question, $fullChoice));
                     $output->write('<hl>'.OutputFormatter::escapeTrailingBackslash(substr($matches[$ofs], $charactersEntered)).'</hl>');
                     $cursor->restorePosition();
                 }
@@ -384,10 +384,10 @@ class QuestionHelper extends Helper
         return $fullChoice;
     }
 
-    private function mostRecentlyEnteredValue(string $entered): string
+    private function mostRecentlyEnteredValue(Question $question, string $entered): string
     {
-        // Determine the most recent value that the user entered
-        if (!str_contains($entered, ',')) {
+        // only the answers to a multiselect question are separated by commas
+        if (!$question instanceof ChoiceQuestion || !$question->isMultiselect() || !str_contains($entered, ',')) {
             return $entered;
         }
 

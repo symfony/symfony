@@ -22,6 +22,8 @@ class_exists(NativeSessionStorage::class);
  */
 class NativeSessionStorageFactory implements SessionStorageFactoryInterface
 {
+    private string|false|null $defaultCookieSecure = null;
+
     /**
      * @see NativeSessionStorage constructor.
      */
@@ -36,8 +38,11 @@ class NativeSessionStorageFactory implements SessionStorageFactoryInterface
     public function createStorage(?Request $request): SessionStorageInterface
     {
         $storage = new NativeSessionStorage($this->options, $this->handler, $this->metaBag);
-        if ($this->secure && $request?->isSecure()) {
-            $storage->setOptions(['cookie_secure' => true]);
+        if ($this->secure && $request) {
+            // Long-running processes keep ini settings between requests: on a non-secure
+            // request, restore the value the setting had before this factory changed it
+            $this->defaultCookieSecure ??= \ini_get('session.cookie_secure');
+            $storage->setOptions(['cookie_secure' => $request->isSecure() ?: $this->defaultCookieSecure]);
         }
 
         return $storage;

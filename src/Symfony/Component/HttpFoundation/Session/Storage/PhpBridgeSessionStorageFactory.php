@@ -22,6 +22,8 @@ class_exists(PhpBridgeSessionStorage::class);
  */
 class PhpBridgeSessionStorageFactory implements SessionStorageFactoryInterface
 {
+    private string|false|null $defaultCookieSecure = null;
+
     public function __construct(
         private AbstractProxy|\SessionHandlerInterface|null $handler = null,
         private ?MetadataBag $metaBag = null,
@@ -32,8 +34,11 @@ class PhpBridgeSessionStorageFactory implements SessionStorageFactoryInterface
     public function createStorage(?Request $request): SessionStorageInterface
     {
         $storage = new PhpBridgeSessionStorage($this->handler, $this->metaBag);
-        if ($this->secure && $request?->isSecure()) {
-            $storage->setOptions(['cookie_secure' => true]);
+        if ($this->secure && $request) {
+            // Long-running processes keep ini settings between requests: on a non-secure
+            // request, restore the value the setting had before this factory changed it
+            $this->defaultCookieSecure ??= \ini_get('session.cookie_secure');
+            $storage->setOptions(['cookie_secure' => $request->isSecure() ?: $this->defaultCookieSecure]);
         }
 
         return $storage;

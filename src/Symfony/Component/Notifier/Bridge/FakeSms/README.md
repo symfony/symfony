@@ -3,6 +3,15 @@ Fake SMS Notifier
 
 Provides Fake SMS (as email or log during development) integration for Symfony Notifier.
 
+This bridge is deprecated since Symfony 8.3.
+
+| Legacy scheme | Replacement scheme | Package |
+|---------------|--------------------|---------|
+| `fakesms+email://` | `mailer://` | `symfony/mailer-notifier` |
+| `fakesms+logger://` | `logger://` | `symfony/logger-notifier` |
+
+Keep the existing DSN host and query options when changing the scheme.
+
 #### DSN example for email
 
 ```

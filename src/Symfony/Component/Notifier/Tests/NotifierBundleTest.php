@@ -14,6 +14,7 @@ namespace Symfony\Component\Notifier\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
@@ -22,11 +23,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Mailer\Mailer;
+use Symfony\Component\Mailer\Transport\NullTransport;
 use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Notifier\AdminRecipientsProviderInterface;
 use Symfony\Component\Notifier\Bridge\Twilio\Webhook\TwilioRequestParser;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\DependencyInjection\RemoveMissingDependenciesPass;
+use Symfony\Component\Notifier\Message\ChatMessage;
+use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\NotifierBundle;
 use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Notifier\TexterInterface;
@@ -199,6 +205,29 @@ class NotifierBundleTest extends TestCase
             $name = strtolower(preg_replace('/(.)([A-Z])/', '$1-$2', $bridge));
             $this->assertTrue($container->hasDefinition('notifier.transport_factory.'.$name), \sprintf('Did you forget to add the "%s" transport factory to the $classToServices array in NotifierBundle?', $bridge));
         }
+    }
+
+    #[TestWith(['chatter', 'mailer', 'mailer://default?to=to@example.com&from=from@example.com'])]
+    #[TestWith(['chatter', 'logger', 'logger://default'])]
+    #[TestWith(['texter', 'mailer', 'mailer://default?to=to@example.com&from=from@example.com'])]
+    #[TestWith(['texter', 'logger', 'logger://default'])]
+    public function testTheMailerAndLoggerTransportsSendChatAndSmsMessages(string $type, string $factory, string $dsn)
+    {
+        $container = $this->load([$type.'_transports' => ['app' => $dsn]]);
+        $container->register('mailer', Mailer::class)->setArguments([new Definition(NullTransport::class)]);
+        $container->register('logger', NullLogger::class);
+        $container->register('event_dispatcher', EventDispatcher::class);
+        $container->getDefinition($type.'.transports')->setPublic(true);
+        foreach ($container->findTaggedServiceIds($type.'.transport_factory') as $id => $tags) {
+            if ('notifier.transport_factory.'.$factory !== $id) {
+                $container->removeDefinition($id);
+            }
+        }
+        $container->compile();
+
+        $message = 'chatter' === $type ? new ChatMessage('Hello!') : new SmsMessage('0611223344', 'Hello!');
+
+        $this->assertSame($dsn, $container->get($type.'.transports')->send($message->transport('app'))->getTransport());
     }
 
     public function testTheNotificationLoggerListenerIsResettable()

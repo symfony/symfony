@@ -49,6 +49,18 @@ class MailerSendApiTransportTest extends TestCase
         ];
     }
 
+    public function testAcceptedEmailWithUnbufferedWarnings()
+    {
+        $response = new JsonMockResponse(['warnings' => [['type' => 'SOME_SUPPRESSED']]], [
+            'http_code' => 202,
+            'response_headers' => ['x-message-id' => 'test_message_id'],
+        ]);
+        $transport = new MailerSendApiTransport('ACCESS_KEY', (new MockHttpClient($response))->withOptions(['buffer' => false]));
+        $email = (new Email())->from('foo@example.com')->to('a@example.com', 'b@example.com')->text('Hello');
+
+        $this->assertSame('test_message_id', $transport->send($email)->getMessageId());
+    }
+
     public function testSendBasicEmail()
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {

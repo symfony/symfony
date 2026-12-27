@@ -69,7 +69,7 @@ class Filesystem
             fclose($target);
             unset($source, $target);
 
-            if (!is_file($targetFile)) {
+            if (!is_file($targetFile) || (!$originIsLocal && false === $bytesCopied)) {
                 throw new IOException(\sprintf('Failed to copy "%s" to "%s".', $originFile, $targetFile), 0, null, $originFile);
             }
 
@@ -162,7 +162,8 @@ class Filesystem
     {
         $files = array_reverse($files);
         foreach ($files as $file) {
-            if (is_link($file)) {
+            if (is_link($link = rtrim($file, '\\' === \DIRECTORY_SEPARATOR ? '/\\' : '/'))) {
+                $file = $link;
                 // See https://bugs.php.net/52176
                 if (!(self::box('unlink', $file) || '\\' !== \DIRECTORY_SEPARATOR || self::box('rmdir', $file)) && file_exists($file)) {
                     throw new IOException(\sprintf('Failed to remove symlink "%s": ', $file).self::$lastError);
@@ -319,6 +320,15 @@ class Filesystem
 
         if (!self::box('rename', $origin, $target)) {
             if (is_dir($origin)) {
+                // The fallback removes the origin after copying, including any target inside it.
+                $parent = $target;
+                while (false === ($targetPath = realpath($parent)) && $parent !== \dirname($parent)) {
+                    $parent = \dirname($parent);
+                }
+                if (Path::isBasePath($origin, $target) || (false !== $targetPath && false !== ($originPath = realpath($origin)) && Path::isBasePath($originPath, $targetPath))) {
+                    throw new IOException(\sprintf('Cannot move "%s" into itself at "%s".', $origin, $target), 0, null, $target);
+                }
+
                 // See https://bugs.php.net/54097 & https://php.net/rename#113943
                 $this->mirror($origin, $target, null, ['override' => $overwrite, 'delete' => $overwrite]);
                 $this->remove($origin);
@@ -545,12 +555,18 @@ class Filesystem
         $originDir = rtrim($originDir, '/\\');
         $originDirLen = \strlen($originDir);
 
-        if (!$this->exists($originDir)) {
+        if (!is_dir($originDir)) {
             throw new IOException(\sprintf('The origin directory specified "%s" was not found.', $originDir), 0, null, $originDir);
         }
 
         // Iterate in destination folder to remove obsolete entries
         if ($this->exists($targetDir) && isset($options['delete']) && $options['delete']) {
+            $originPath = realpath($originDir) ?: Path::canonicalize($originDir);
+            $targetPath = realpath($targetDir) ?: Path::canonicalize($targetDir);
+            if ($originPath !== $targetPath && Path::isBasePath($targetPath, $originPath)) {
+                throw new IOException(\sprintf('Cannot delete obsolete files in "%s" because it contains the source directory "%s".', $targetDir, $originDir), 0, null, $targetDir);
+            }
+
             $deleteIterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($targetDir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
             $targetDirLen = \strlen($targetDir);
             foreach ($deleteIterator as $file) {
@@ -563,12 +579,16 @@ class Filesystem
 
         $followSymlinks = $options['follow_symlinks'] ?? $options['copy_on_windows'] ?? false;
 
+        $this->mkdir($targetDir);
         if (null === $iterator) {
             $flags = $followSymlinks ? \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS : \FilesystemIterator::SKIP_DOTS;
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($originDir, $flags), \RecursiveIteratorIterator::SELF_FIRST);
+            $directory = new \RecursiveDirectoryIterator($originDir, $flags);
+            if (false !== ($targetPath = realpath($targetDir)) && false !== ($originPath = realpath($originDir)) && Path::isBasePath($originPath, $targetPath)) {
+                $directory = new \RecursiveCallbackFilterIterator($directory, static fn (\SplFileInfo $file) => $file->getRealPath() !== $targetPath);
+            }
+            $iterator = new \RecursiveIteratorIterator($directory, \RecursiveIteratorIterator::SELF_FIRST);
         }
 
-        $this->mkdir($targetDir);
         $filesCreatedWhileMirroring = [];
 
         foreach ($iterator as $file) {

@@ -48,6 +48,19 @@ final class MicrosoftTeamsTransportTest extends TransportTestCase
         yield [new DummyMessage()];
     }
 
+    public function testThrottledWebhookWithRequestIdThrows()
+    {
+        $response = new MockResponse('Microsoft Teams endpoint returned HTTP error 429', [
+            'response_headers' => ['request-id' => ['testRequestId']],
+        ]);
+        $transport = self::createTransport(new MockHttpClient($response));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Microsoft Teams endpoint returned HTTP error 429');
+
+        $transport->send(new ChatMessage('testMessage'));
+    }
+
     public function testSendWithErrorResponseThrows()
     {
         $client = new MockHttpClient(static fn (string $method, string $url, array $options = []): ResponseInterface => new MockResponse('testErrorMessage', ['response_headers' => ['request-id' => ['testRequestId']], 'http_code' => 400]));

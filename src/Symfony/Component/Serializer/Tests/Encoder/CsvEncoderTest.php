@@ -29,6 +29,22 @@ class CsvEncoderTest extends TestCase
         $this->encoder = new CsvEncoder();
     }
 
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testDecodeRejectsIncompleteTemporaryStream()
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->expectException(NotEncodableValueException::class);
+        $this->expectExceptionMessage('Failed to write CSV data to the temporary stream.');
+        (new CsvEncoder())->decode("id,value\n1,".str_repeat('a', 3 * 1024 * 1024)."\n2,last\n", 'csv');
+    }
+
     public function testTrueFalseValues()
     {
         $data = [
@@ -57,6 +73,21 @@ class CsvEncoderTest extends TestCase
             'int_one' => '1',
             'string_one' => '1',
         ], $this->encoder->decode($csv, 'csv', [CsvEncoder::AS_COLLECTION_KEY => false]));
+    }
+
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testEncodeRejectsIncompleteExport()
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $this->expectException(NotEncodableValueException::class);
+        $this->encoder->encode([['value' => str_repeat('a', 3 * 1024 * 1024)]], 'csv');
     }
 
     public function testDoubleQuotesAndSlashes()

@@ -229,6 +229,21 @@ class RedisReceiverTest extends TestCase
         $this->assertInstanceOf(MessageDecodingFailedException::class, $envelopes[0]->getMessage());
     }
 
+    public function testSkippingDeletedEntriesDoesNotGrowTheCallStack()
+    {
+        $connection = $this->createMock(Connection::class);
+        $depths = [];
+        $connection->method('get')->willReturnCallback(static function () use (&$depths) {
+            $depths[] = \count(debug_backtrace(\DEBUG_BACKTRACE_IGNORE_ARGS));
+
+            return \count($depths) > 10 ? null : [['id' => (string) \count($depths), 'data' => null]];
+        });
+        $connection->expects($this->exactly(10))->method('reject');
+
+        $this->assertSame([], (new RedisReceiver($connection))->get());
+        $this->assertSame($depths[0], end($depths));
+    }
+
     public function testItRejectsAStreamEntryThatIsNotAMessengerEnvelope()
     {
         $connection = $this->createStub(Connection::class);

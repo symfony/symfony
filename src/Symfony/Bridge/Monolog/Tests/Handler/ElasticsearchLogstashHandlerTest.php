@@ -14,6 +14,7 @@ namespace Symfony\Bridge\Monolog\Tests\Handler;
 use Monolog\Formatter\FormatterInterface;
 use Monolog\Formatter\LogstashFormatter;
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Monolog\Handler\ElasticsearchLogstashHandler;
 use Symfony\Bridge\Monolog\Tests\RecordFactory;
@@ -134,6 +135,29 @@ class ElasticsearchLogstashHandlerTest extends TestCase
         $handler->handleBatch($records);
 
         $this->assertSame(1, $callCount);
+    }
+
+    #[TestWith([401])]
+    #[TestWith([429])]
+    #[TestWith([503])]
+    public function testErrorResponsesDoNotThrow(int $statusCode)
+    {
+        $errorLog = tempnam(sys_get_temp_dir(), 'error_log');
+        $initialErrorLog = ini_set('error_log', $errorLog);
+
+        try {
+            $handler = new ElasticsearchLogstashHandler('http://es:9200', 'log', new MockHttpClient(new MockResponse('{}', ['http_code' => $statusCode])));
+            $handler->handle(RecordFactory::create(Level::Info, 'My info message', 'app'));
+            unset($handler);
+
+            $logs = file_get_contents($errorLog);
+        } finally {
+            ini_set('error_log', $initialErrorLog);
+            unlink($errorLog);
+        }
+
+        $this->assertStringContainsString('Could not push logs to Elasticsearch:', $logs);
+        $this->assertStringContainsString('HTTP '.$statusCode.' returned for "http://es:9200/_bulk".', $logs);
     }
 
     private function getDefaultFormatter(): FormatterInterface

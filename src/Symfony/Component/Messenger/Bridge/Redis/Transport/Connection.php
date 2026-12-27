@@ -441,7 +441,7 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $redis->xclaim(
+            $claimed = $redis->xclaim(
                 $this->stream,
                 $this->group,
                 $this->consumer,
@@ -449,6 +449,7 @@ class Connection
                 [$id],
                 ['JUSTID']
             );
+            $this->checkPendingResult($claimed, 'XCLAIM');
 
             $this->lastPendingMessageId = '0';
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
@@ -484,7 +485,9 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            return \is_array($messages = $redis->xpending($this->stream, $this->group, $start, '+', self::PENDING_PAGE_SIZE)) ? $messages : [];
+            $messages = $redis->xpending($this->stream, $this->group, $start, '+', self::PENDING_PAGE_SIZE);
+
+            return $this->checkPendingResult($messages, 'XPENDING');
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
 
@@ -668,8 +671,8 @@ class Connection
             $acknowledged = $redis->xack($this->stream, $this->group, [$id]);
 
             // the ack decides the outcome: the entry may already be gone from the stream (e.g. trimmed), deleting it is best effort
-            if ($acknowledged && $this->deleteAfterAck && false === $redis->xdel($this->stream, [$id])) {
-                $redis->clearLastError();
+            if ($acknowledged && $this->deleteAfterAck) {
+                $this->deleteStreamEntry($redis, $id);
             } elseif (!$acknowledged && $this->deleteAfterAck) {
                 // entries listed with find() or findAll() were never delivered to the group, deleting them is the only way to ack them
                 $acknowledged = $redis->xdel($this->stream, [$id]);
@@ -698,8 +701,8 @@ class Connection
             $rejected = $redis->xack($this->stream, $this->group, [$id]);
 
             // same as in ack(): the entry may already be gone from the stream, deleting it is best effort
-            if ($rejected && $this->deleteAfterReject && false === $redis->xdel($this->stream, [$id])) {
-                $redis->clearLastError();
+            if ($rejected && $this->deleteAfterReject) {
+                $this->deleteStreamEntry($redis, $id);
             } elseif (!$rejected && $this->deleteAfterReject) {
                 $rejected = $redis->xdel($this->stream, [$id]);
             }
@@ -720,6 +723,17 @@ class Connection
         }
 
         unset($this->inflightIds[$id]);
+    }
+
+    private function deleteStreamEntry(\Redis|Relay|\RedisCluster $redis, string $id): void
+    {
+        try {
+            if (false === $redis->xdel($this->stream, [$id])) {
+                $redis->clearLastError();
+            }
+        } catch (\RedisException|\RedisClusterException|\Relay\Exception) {
+            $this->redis = null;
+        }
     }
 
     public function add(string $body, array $headers, int $delayInMs = 0): string
@@ -843,16 +857,18 @@ class Connection
         $redis = $this->getRedis();
 
         try {
-            $redis->xgroup('CREATE', $this->stream, $this->group, 0, true);
+            $created = $redis->xgroup('CREATE', $this->stream, $this->group, 0, true);
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
 
             throw new TransportException($e->getMessage(), 0, $e);
         }
 
-        // group might already exist, ignore
-        if ($redis->getLastError()) {
+        if ($error = $redis->getLastError()) {
             $redis->clearLastError();
+            if (false === $created && !str_starts_with($error, 'BUSYGROUP ')) {
+                throw new TransportException($error);
+            }
         }
 
         if ($this->deleteAfterAck || $this->deleteAfterReject) {
@@ -1220,5 +1236,23 @@ class Connection
         }
 
         return $messages;
+    }
+
+    private function checkPendingResult(mixed $result, string $command): array
+    {
+        if (\is_array($result)) {
+            return $result;
+        }
+
+        $redis = $this->getRedis();
+        $error = $redis->getLastError();
+        $redis->clearLastError();
+
+        if ($this->recreateMissingGroup && str_starts_with($error ?? '', 'NOGROUP')) {
+            // the next read creates the group again
+            return [];
+        }
+
+        throw new TransportException($error ?: \sprintf('Could not run "%s" on the Redis stream.', $command));
     }
 }

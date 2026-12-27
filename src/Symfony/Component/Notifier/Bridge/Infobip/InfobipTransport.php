@@ -87,6 +87,11 @@ final class InfobipTransport extends AbstractTransport
             throw new TransportException(\sprintf('Unable to send the SMS: '.$errorMessage.' (%s).', $errorInfo), $response);
         }
 
+        $status = $response->toArray(false)['messages'][0]['status'] ?? [];
+        if ('REJECTED' === ($status['groupName'] ?? null)) {
+            throw new TransportException('Unable to send the SMS: '.($status['name'] ?? 'REJECTED'), $response);
+        }
+
         return new SentMessage($message, (string) $this);
     }
 

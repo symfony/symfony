@@ -1657,7 +1657,9 @@ class Request
             // Content passed in parameter (test)
             if (\is_string($this->content)) {
                 $resource = fopen('php://temp', 'r+');
-                fwrite($resource, $this->content);
+                if (\strlen($this->content) !== @fwrite($resource, $this->content)) {
+                    throw new \RuntimeException('Unable to write the request body to the temporary stream.');
+                }
                 rewind($resource);
 
                 return $resource;

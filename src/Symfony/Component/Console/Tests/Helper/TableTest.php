@@ -3741,4 +3741,44 @@ class TableTest extends TestCase
             $this->getOutputContent($output)
         );
     }
+
+    #[DataProvider('provideTableCellsWithGraphemes')]
+    public function testWidthOfTableCellWithGraphemes(array $rows, string $expected)
+    {
+        $table = (new Table($output = $this->getOutputStream()))->setRows($rows);
+        $table->render();
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
+    public static function provideTableCellsWithGraphemes()
+    {
+        yield 'decomposed accents' => [
+            [
+                [new TableCell("re\u{301}sume\u{301}.pdf", ['rowspan' => 2]), 'a'],
+                ['b'],
+            ],
+            <<<TABLE
+                +------------+---+
+                | re\u{301}sume\u{301}.pdf | a |
+                |            | b |
+                +------------+---+
+
+                TABLE,
+        ];
+
+        yield 'wide characters in a cell that spans columns' => [
+            [
+                [new TableCell('日本語日本語日本語', ['colspan' => 3])],
+                ['a', 'b', 'c'],
+            ],
+            <<<TABLE
+                +--------------------------+
+                | 日本語日本語日本語       |
+                | a      | b      | c      |
+                +--------+--------+--------+
+
+                TABLE,
+        ];
+    }
 }

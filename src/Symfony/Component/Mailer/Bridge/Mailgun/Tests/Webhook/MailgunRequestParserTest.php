@@ -118,4 +118,9 @@ class MailgunRequestParserTest extends AbstractRequestParserTestCase
         $this->expectException(RejectWebhookException::class);
         $this->createRequestParser()->parse($this->createRequest('{"event-data": {}}'), $this->getSecret());
     }
+
+    public function testSuccessfulResponseIsA200()
+    {
+        $this->assertSame(200, $this->createRequestParser()->createSuccessfulResponse()->getStatusCode());
+    }
 }

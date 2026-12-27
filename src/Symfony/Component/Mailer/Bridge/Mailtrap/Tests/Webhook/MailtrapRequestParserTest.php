@@ -80,4 +80,31 @@ class MailtrapRequestParserTest extends AbstractRequestParserTestCase
 
         $parser->parse($request, '');
     }
+
+    public function testUnsupportedEventDoesNotDiscardTheOtherEventsOfTheBatch()
+    {
+        [$bounce, $click] = json_decode(file_get_contents(__DIR__.'/Fixtures/batch.json'), true)['events'];
+        $unsupported = ['event' => 'subscription preferences update'] + $click;
+        $request = $this->createRequest(json_encode(['events' => [$unsupported, $bounce, $unsupported, $click]]));
+
+        $events = $this->createRequestParser()->parse($request, $this->getSecret());
+
+        $this->assertSame(['bounce', 'click'], array_map(static fn ($event) => $event->getName(), $events));
+    }
+
+    public function testBatchWithUnsupportedEventsOnlyIsRejected()
+    {
+        $click = json_decode(file_get_contents(__DIR__.'/Fixtures/click.json'), true)['events'][0];
+        $request = $this->createRequest(json_encode(['events' => [['event' => 'first'] + $click, ['event' => 'second'] + $click]]));
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Unsupported event "first".');
+
+        $this->createRequestParser()->parse($request, $this->getSecret());
+    }
+
+    public function testSuccessfulResponseIsA200()
+    {
+        $this->assertSame(200, $this->createRequestParser()->createSuccessfulResponse()->getStatusCode());
+    }
 }

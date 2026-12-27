@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Mime\Encoder;
 
+use Symfony\Component\Mime\Exception\RuntimeException;
+
 /**
  * @author Lars Strojny
  */
@@ -23,7 +25,15 @@ final class QpContentEncoder implements ContentEncoderInterface
         }
 
         // we don't use PHP stream filters here as the content should be small enough
-        yield $this->encodeString(stream_get_contents($stream), 'utf-8', 0, $maxLineLength);
+        $content = '';
+        while ('' !== $chunk = fread($stream, 16372)) {
+            if (false === $chunk) {
+                throw new RuntimeException('Unable to read the content stream.');
+            }
+            $content .= $chunk;
+        }
+
+        yield $this->encodeString($content, 'utf-8', 0, $maxLineLength);
     }
 
     public function getName(): string
@@ -33,22 +43,9 @@ final class QpContentEncoder implements ContentEncoderInterface
 
     public function encodeString(string $string, ?string $charset = 'utf-8', int $firstLineOffset = 0, int $maxLineLength = 0): string
     {
-        return $this->standardize(quoted_printable_encode($string));
-    }
+        // quoted_printable_encode() only starts a new line and encodes the space before it at CRLF
+        $string = preg_replace('~\r\n?|\n~', "\r\n", $string);
 
-    /**
-     * Make sure CRLF is correct and HT/SPACE are in valid places.
-     */
-    private function standardize(string $string): string
-    {
-        // quoted_printable_encode() keeps CRLF as is and encodes tabs, so only the encoded CR and LF are left
-        // to transform into CRLF, after encoding the space that precedes them
-        $string = preg_replace(['/ =0[AD]/', '/=0[AD]/'], ["=20\r\n", "\r\n"], $string);
-
-        return match ($string[-1] ?? '') {
-            "\x09" => substr_replace($string, '=09', -1),
-            "\x20" => substr_replace($string, '=20', -1),
-            default => $string,
-        };
+        return substr(quoted_printable_encode($string."\r\n"), 0, -2);
     }
 }

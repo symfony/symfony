@@ -89,11 +89,10 @@ class Query extends AbstractQuery
             $pageControl = $this->options['scope'] != static::SCOPE_BASE && $pageSize > 0;
             $cookie = '';
             do {
-                if ($pageControl) {
-                    $this->controlPagedResult($pageSize, true, $cookie);
-                }
                 $sizeLimit = $itemsLeft;
-                if ($pageSize > 0 && $sizeLimit >= $pageSize) {
+                if ($pageControl) {
+                    // when the size limit is lower than the page size, servers ignore the control and return the first entries again
+                    $this->controlPagedResult($maxItems ? min($pageSize, $itemsLeft) : $pageSize, true, $cookie);
                     $sizeLimit = 0;
                 }
                 $search = @$func($con, $this->dn, $this->query, $this->options['filter'], $this->options['attrsOnly'], $sizeLimit, $this->options['timeout'], $this->options['deref'], $this->serverctrls);
@@ -111,7 +110,7 @@ class Query extends AbstractQuery
                 }
 
                 $this->results[] = $search;
-                $itemsLeft -= min($itemsLeft, $pageSize);
+                $itemsLeft -= min($itemsLeft, ldap_count_entries($con, $search));
 
                 if (0 !== $maxItems && 0 === $itemsLeft) {
                     break;

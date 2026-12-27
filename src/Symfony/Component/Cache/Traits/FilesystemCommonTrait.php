@@ -99,9 +99,14 @@ trait FilesystemCommonTrait
                 $tmp = $this->directory.$this->tmpSuffix = str_replace('/', '-', base64_encode(random_bytes(6)));
                 $h = fopen($tmp, 'x');
             }
-            fwrite($h, $data);
-            fclose($h);
             $unlink = true;
+            try {
+                if (\strlen($data) !== fwrite($h, $data)) {
+                    return false;
+                }
+            } finally {
+                fclose($h);
+            }
 
             if (null !== $expiresAt) {
                 touch($tmp, $expiresAt ?: time() + 31556952); // 1 year in seconds

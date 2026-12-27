@@ -53,7 +53,9 @@ final class PushyOptions implements MessageOptionsInterface
 
     public function getRecipientId(): ?string
     {
-        return $this->options['to'] ?? null;
+        $to = $this->options['to'] ?? null;
+
+        return \is_string($to) ? $to : null;
     }
 
     /**

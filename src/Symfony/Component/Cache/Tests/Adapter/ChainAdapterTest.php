@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
+use Symfony\Component\Cache\Adapter\ApcuAdapter;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\ChainAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
@@ -48,6 +49,19 @@ class ChainAdapterTest extends AdapterTestCase
     public static function tearDownAfterClass(): void
     {
         (new Filesystem())->remove(sys_get_temp_dir().'/symfony-cache');
+    }
+
+    public function testDisabledApcuAsOnlyAdapter()
+    {
+        if ('cli' !== \PHP_SAPI || filter_var(\ini_get('apc.enable_cli'), \FILTER_VALIDATE_BOOL)) {
+            $this->markTestSkipped('Requires APCu to be disabled on the CLI.');
+        }
+
+        $cache = new ChainAdapter([$this->createStub(ApcuAdapter::class)]);
+
+        $this->assertSame('computed', $cache->get('key', static fn () => 'computed'));
+        $this->assertFalse($cache->getItem('key')->isHit());
+        $this->assertFalse(iterator_to_array($cache->getItems(['key']))['key']->isHit());
     }
 
     public function testEmptyAdaptersException()

@@ -293,6 +293,9 @@ trait PdoTrait
                 $sql = "TRUNCATE TABLE $this->table";
             }
             $params = [];
+        } elseif ('sqlite' === $this->getDriver()) {
+            $sql = "DELETE FROM $this->table WHERE instr($this->idCol, ?) = 1";
+            $params = [$namespace];
         } else {
             // SQL Server also treats [ as a wildcard, while Oracle rejects an escape character followed by it
             $namespace = preg_replace('sqlsrv' === $this->getDriver() ? '/[!%_[]/' : '/[!%_]/', '!$0', $namespace);

@@ -67,6 +67,10 @@ final class VonageTransport extends AbstractTransport
         ]);
 
         try {
+            if (200 !== $statusCode = $response->getStatusCode()) {
+                throw new TransportException(\sprintf('Unable to send the SMS: Vonage returned HTTP %d.', $statusCode), $response);
+            }
+
             $result = $response->toArray(false);
         } catch (TransportExceptionInterface $e) {
             throw new TransportException('Could not reach the remote Vonage server.', $response, 0, $e);
@@ -74,14 +78,12 @@ final class VonageTransport extends AbstractTransport
 
         foreach ($result['messages'] as $msg) {
             if ($msg['status'] ?? false) {
-                throw new TransportException('Unable to send the SMS: '.$msg['error-text'].\sprintf(' (code %s).', $msg['status']), $response);
+                throw new TransportException('Unable to send the SMS: '.$msg['error-text'].\sprintf(' (code "%s").', $msg['status']), $response);
             }
         }
 
-        $success = $response->toArray(false);
-
         $sentMessage = new SentMessage($message, (string) $this);
-        $sentMessage->setMessageId($success['messages'][0]['message-id']);
+        $sentMessage->setMessageId($result['messages'][0]['message-id']);
 
         return $sentMessage;
     }

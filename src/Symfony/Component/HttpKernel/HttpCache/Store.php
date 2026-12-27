@@ -24,8 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class Store implements StoreInterface
 {
-    /** @var \SplObjectStorage<Request, string> */
-    private \SplObjectStorage $keyCache;
+    /** @var \WeakMap<Request, string> */
+    private \WeakMap $keyCache;
     /** @var array<string, resource> */
     private array $locks = [];
     private int|false $pid;
@@ -48,7 +48,7 @@ class Store implements StoreInterface
         if (!is_dir($this->root) && !@mkdir($this->root, 0o777, true) && !is_dir($this->root)) {
             throw new \RuntimeException(\sprintf('Unable to create the store directory (%s).', $this->root));
         }
-        $this->keyCache = new \SplObjectStorage();
+        $this->keyCache = new \WeakMap();
         $this->options['private_headers'] ??= ['Set-Cookie'];
     }
 
@@ -361,7 +361,7 @@ class Store implements StoreInterface
     public function clear(): void
     {
         $this->cleanup();
-        $this->keyCache = new \SplObjectStorage();
+        $this->keyCache = new \WeakMap();
 
         if (!is_dir($this->root)) {
             return;
@@ -435,7 +435,7 @@ class Store implements StoreInterface
         @fwrite($fp, $data);
         @fclose($fp);
 
-        if ($data != file_get_contents($tmpFile)) {
+        if ($data !== file_get_contents($tmpFile)) {
             @unlink($tmpFile);
 
             return false;

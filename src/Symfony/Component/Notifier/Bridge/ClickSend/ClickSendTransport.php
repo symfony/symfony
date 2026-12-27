@@ -101,6 +101,16 @@ final class ClickSendTransport extends AbstractTransport
             throw new TransportException(\sprintf('Unable to send the SMS - "%s".', $error ?: 'unknown failure'), $response);
         }
 
+        $results = json_decode($response->getContent(false), true)['data']['messages'] ?? [];
+        foreach ($results as $result) {
+            if ('SUCCESS' === ($result['status'] ?? 'SUCCESS')) {
+                return new SentMessage($message, (string) $this);
+            }
+        }
+        if ($results) {
+            throw new TransportException('Unable to send the SMS: '.$results[0]['status'], $response);
+        }
+
         return new SentMessage($message, (string) $this);
     }
 }

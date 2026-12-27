@@ -91,6 +91,10 @@ class XliffFileDumper extends FileDumper
 
         $xliffBody = $xliffFile->appendChild($dom->createElement('body'));
         foreach ($messages->all($domain) as $source => $target) {
+            if (str_contains($source, "\0") || str_contains($target, "\0")) {
+                throw new InvalidArgumentException('XLIFF message identifiers and translations cannot contain null bytes.');
+            }
+
             $translation = $dom->createElement('trans-unit');
 
             $translation->setAttribute('id', strtr(substr(base64_encode(hash('xxh128', $source, true)), 0, 7), '/+', '._'));
@@ -170,6 +174,10 @@ class XliffFileDumper extends FileDumper
         }
 
         foreach ($messages->all($domain) as $source => $target) {
+            if (str_contains($source, "\0") || str_contains($target, "\0")) {
+                throw new InvalidArgumentException('XLIFF message identifiers and translations cannot contain null bytes.');
+            }
+
             $translation = $dom->createElement('unit');
             $translation->setAttribute('id', strtr(substr(base64_encode(hash('xxh128', $source, true)), 0, 7), '/+', '._'));
 

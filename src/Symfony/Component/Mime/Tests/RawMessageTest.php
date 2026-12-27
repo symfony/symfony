@@ -12,8 +12,10 @@
 namespace Symfony\Component\Mime\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Exception\LogicException;
+use Symfony\Component\Mime\Exception\RuntimeException;
 use Symfony\Component\Mime\RawMessage;
 
 class RawMessageTest extends TestCase
@@ -68,6 +70,27 @@ class RawMessageTest extends TestCase
         }
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testStalledStreamIsNotTreatedAsEndOfMessage(bool $stream)
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $this->expectException(RuntimeException::class);
+        $message = new RawMessage($reader);
+        if ($stream) {
+            iterator_to_array($message->toIterable());
+        } else {
+            $message->toString();
+        }
+    }
+
     public function testToIterableOnResourceRewindsAndYieldsLines()
     {
         $handle = fopen('php://memory', 'r+');
@@ -96,6 +119,26 @@ class RawMessageTest extends TestCase
         $this->assertIsClosedResource($handle);
     }
 
+    public function testIterationRejectsFailedStreamRead()
+    {
+        $this->expectException(RuntimeException::class);
+        iterator_to_array((new RawMessage($this->createFailingStream('iterate')))->toIterable());
+    }
+
+    public function testSerializationRejectsFailedStreamRead()
+    {
+        $this->expectException(RuntimeException::class);
+        serialize(new RawMessage($this->createFailingStream('read')));
+    }
+
+    public function testCloneRejectsFailedStreamCopy()
+    {
+        $stream = $this->createFailingStream('copy');
+        $message = new RawMessage($stream);
+        $this->expectException(RuntimeException::class);
+        clone $message;
+    }
+
     public function testDestructingACloneKeepsTheResourceOfTheOriginal()
     {
         $handle = fopen('php://memory', 'r+');
@@ -108,6 +151,26 @@ class RawMessageTest extends TestCase
 
         $this->assertSame("Subject: raw\r\n\r\nbody\r\n", implode('', iterator_to_array($message->toIterable(), false)));
         $this->assertSame("Subject: raw\r\n\r\nbody\r\n", $message->toString());
+    }
+
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testIncompleteGeneratorCopyIsRejected()
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $message = new RawMessage((static function () {
+            yield str_repeat('a', 3 * 1024 * 1024);
+        })());
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Unable to buffer the raw message');
+        iterator_to_array($message->toIterable());
     }
 
     public function testDestructingACloneKeepsTheStreamOfAConsumedGenerator()
@@ -136,5 +199,26 @@ class RawMessageTest extends TestCase
                 yield 'string';
             })(), false],
         ];
+    }
+
+    private function createFailingStream(string $operation)
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'data');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('mime.raw.failure.'.$operation, $filter::class);
+        stream_filter_append($stream, 'mime.raw.failure.'.$operation, \STREAM_FILTER_READ);
+
+        return $stream;
     }
 }

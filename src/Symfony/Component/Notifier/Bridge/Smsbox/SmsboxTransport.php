@@ -101,9 +101,8 @@ final class SmsboxTransport extends AbstractTransport
         }
 
         if (isset($options['variable'])) {
-            preg_match_all('%([0-9]+)%', $options['msg'], $matches);
-            $occurrenceValMsg = $matches[0];
-            $occurrenceValMsgMax = (int) max($occurrenceValMsg);
+            preg_match_all('/%([0-9]+)%/', $options['msg'], $matches);
+            $occurrenceValMsgMax = (int) max([0, ...$matches[1]]);
 
             if ($occurrenceValMsgMax !== \count($options['variable'])) {
                 throw new InvalidArgumentException(\sprintf('You must have the same amount of index in your array as you have variable. Expected %d variable, got %d.', $occurrenceValMsgMax, \count($options['variable'])));

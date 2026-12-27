@@ -13,6 +13,7 @@ namespace Symfony\Component\Lock\Tests\Store;
 
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Lock\BlockingStoreInterface;
+use Symfony\Component\Lock\Exception\InvalidArgumentException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
@@ -51,6 +52,14 @@ class CombinedStoreTest extends AbstractStoreTestCase
         }
 
         return new CombinedStore([new RedisStore($redis)], new UnanimousStrategy());
+    }
+
+    public function testEmptyStoreListCannotSatisfyUnanimousStrategy()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('At least one store must be specified.');
+
+        new CombinedStore([], new UnanimousStrategy());
     }
 
     public function testSaveThrowsExceptionOnFailure()

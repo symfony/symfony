@@ -76,6 +76,23 @@ final class ClickSendTransportTest extends TransportTestCase
         $transport->send($message);
     }
 
+    public function testRejectedSmsIsNotReportedAsSent()
+    {
+        $client = new MockHttpClient(new MockResponse('{"response_code":"SUCCESS","data":{"messages":[{"status":"INVALID_RECIPIENT"}]}}'));
+
+        $this->expectException(\Symfony\Component\Notifier\Exception\TransportException::class);
+        $this->expectExceptionMessage('INVALID_RECIPIENT');
+        self::createTransport($client, 'Alert', null, null, null)->send(new SmsMessage('+33612345678', 'Alert'));
+    }
+
+    public function testPartiallyAcceptedListIsNotRetried()
+    {
+        $client = new MockHttpClient(new MockResponse('{"data":{"messages":[{"status":"INVALID_RECIPIENT"},{"status":"SUCCESS"}]}}'));
+        $message = new SmsMessage('+33612345678', 'Alert');
+
+        $this->assertSame($message, self::createTransport($client, 'Alert')->send($message)->getOriginalMessage());
+    }
+
     public function testNoInvalidArgumentExceptionIsThrownIfFromIsValidWithoutOptionalParameters()
     {
         $message = new SmsMessage('+33612345678', 'Hello!');

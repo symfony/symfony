@@ -294,10 +294,14 @@ trait ContentLoaderTrait
     /**
      * @throws InvalidArgumentException When tags are invalid
      */
-    private function parseDefinition(string $id, array|string|null $service, string $file, array $defaults, bool $return = false, bool $trackBindings = true): Definition|Alias|null
+    private function parseDefinition(string $id, array|string|Reference|null $service, string $file, array $defaults, bool $return = false, bool $trackBindings = true): Definition|Alias|null
     {
         if (preg_match('/^_[a-zA-Z0-9_]*$/', $id)) {
             throw new InvalidArgumentException(\sprintf('Service names that start with an underscore are reserved. Rename the "%s" service or define it in XML instead.', $id));
+        }
+
+        if ($service instanceof Reference) {
+            $service = '@'.$service;
         }
 
         if (\is_string($service) && str_starts_with($service, '@')) {
@@ -728,6 +732,10 @@ trait ContentLoaderTrait
     {
         if ($callable instanceof Reference) {
             return [$callable, '__invoke'];
+        }
+
+        if ($callable instanceof Expression) {
+            $callable = '@='.$callable;
         }
 
         if (\is_string($callable)) {

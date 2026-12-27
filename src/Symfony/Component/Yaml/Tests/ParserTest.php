@@ -3715,6 +3715,21 @@ class ParserTest extends TestCase
         ));
     }
 
+    #[DataProvider('provideFlowCollectionsFollowedByATab')]
+    public function testParseFlowCollectionFollowedByATab(array $expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideFlowCollectionsFollowedByATab(): iterable
+    {
+        yield 'comment after a sequence' => [['a' => ['b'], 'c' => 'd'], "a: [b]\t# comment\nc: d"];
+        yield 'comment after a mapping' => [[['a' => 'b'], 'c'], "- {a: b} \t # comment\n- c"];
+        yield 'comment after a multi-line sequence' => [['a' => ['b', 'c']], "a: [\n    b,\n    c\n]\t# comment"];
+        yield 'comment after a root collection' => [['a' => 'b'], "{a: b}\t# comment"];
+        yield 'trailing tab' => [['a' => ['b'], 'c' => 'd'], "a: [b]\t\nc: d"];
+    }
+
     public function testParseMergeKeyWithSequenceOfTaggedValuesThrowsParseException()
     {
         $this->expectException(ParseException::class);

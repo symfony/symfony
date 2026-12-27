@@ -203,6 +203,32 @@ class AdapterTest extends LdapTestCase
         $this->destroyEntries($ldap, $entries);
     }
 
+    #[Group('functional')]
+    public function testCollectionWithEmptyPages()
+    {
+        $ldap = new Adapter($this->getLdapConfig());
+        $connection = $ldap->getConnection();
+        $connection->bind('cn=admin,dc=symfony,dc=com', 'symfony');
+
+        $emptyPage = ldap_list($connection->getResource(), 'dc=symfony,dc=com', '(cn=Unknown)');
+        $page = ldap_list($connection->getResource(), 'dc=symfony,dc=com', '(cn=Fabien Potencier)');
+
+        $query = new class($connection, 'dc=symfony,dc=com', '(cn=*)') extends Query {
+            public array $resources;
+
+            public function getResources(): array
+            {
+                return $this->resources;
+            }
+        };
+        $query->resources = [$emptyPage, $page, $emptyPage];
+        $collection = new Collection($connection, $query);
+
+        $this->assertCount(1, $collection);
+        $this->assertCount(1, $collection->toArray());
+        $this->assertSame(['Fabien Potencier'], $collection[0]->getAttribute('cn'));
+    }
+
     private function setupTestUsers($ldap)
     {
         $entries = [];
@@ -262,5 +288,25 @@ class AdapterTest extends LdapTestCase
         }
 
         $this->destroyEntries($ldap, $entries);
+    }
+
+    public function testLdapPaginationLimitsReturnEachEntryOnce()
+    {
+        $ldap = new Adapter($this->getLdapConfig());
+        $ldap->getConnection()->bind('cn=admin,dc=symfony,dc=com', 'symfony');
+
+        $entries = $this->setupTestUsers($ldap);
+
+        try {
+            $result = $ldap->createQuery('dc=symfony,dc=com', '(&(objectClass=applicationProcess)(cn=user*))', [
+                'scope' => Query::SCOPE_ONE,
+                'pageSize' => 10,
+                'maxItems' => 13,
+            ])->execute();
+
+            $this->assertCount(13, array_unique(array_map(static fn (Entry $entry) => $entry->getDn(), $result->toArray())));
+        } finally {
+            $this->destroyEntries($ldap, $entries);
+        }
     }
 }

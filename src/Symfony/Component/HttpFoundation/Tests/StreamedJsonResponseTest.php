@@ -235,6 +235,31 @@ class StreamedJsonResponseTest extends TestCase
         $this->assertSame($original, $item);
     }
 
+    public function testSelfReferencingIterableThrowsAJsonException()
+    {
+        $collection = new class implements \IteratorAggregate {
+            private int $calls = 0;
+
+            public function getIterator(): \Traversable
+            {
+                if (++$this->calls > 2) {
+                    throw new \LogicException('Unbounded recursion.');
+                }
+
+                yield ['children' => $this];
+            }
+        };
+
+        $this->expectException(\JsonException::class);
+        $this->expectExceptionCode(\JSON_ERROR_RECURSION);
+        ob_start();
+        try {
+            (new StreamedJsonResponse($collection))->sendContent();
+        } finally {
+            ob_end_clean();
+        }
+    }
+
     public function testSelfReferencingArrayRespectsTheJsonDepthLimit()
     {
         $data = ['title' => 'Example'];

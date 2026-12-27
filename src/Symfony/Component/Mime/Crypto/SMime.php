@@ -33,7 +33,9 @@ abstract class SMime
     protected function iteratorToFile(iterable $iterator, $stream): void
     {
         foreach ($iterator as $chunk) {
-            fwrite($stream, $chunk);
+            if (\strlen($chunk) !== @fwrite($stream, $chunk)) {
+                throw new RuntimeException('Unable to write the message to the temporary file.');
+            }
         }
     }
 

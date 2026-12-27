@@ -458,6 +458,74 @@ class ConnectionTest extends TestCase
         $this->assertSame(['ApproximateReceiveCount' => '3', 'SentTimestamp' => '1638000000000'], $message[0]['system_attributes']);
     }
 
+    public function testSendPacksReservedAttributeNamesRegardlessOfCase()
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('sendMessage')->willReturnCallback(function ($request) {
+            $attributes = $request['MessageAttributes'];
+            $this->assertSame(['aws.trace' => 'a', 'AmAzOn.event' => 'b'], json_decode($attributes['X-Symfony-Messenger']->getStringValue(), true));
+            $this->assertSame('c', $attributes['awsx.trace']->getStringValue());
+            $this->assertCount(2, $attributes);
+
+            return ResultMockFactory::create(SendMessageResult::class);
+        });
+
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection->send('foo', ['aws.trace' => 'a', 'AmAzOn.event' => 'b', 'awsx.trace' => 'c']);
+    }
+
+    public function testSendPreservesEmptyHeadersWithoutCreatingEmptyAttributes()
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('sendMessage')->willReturnCallback(function ($request) {
+            $attributes = $request['MessageAttributes'];
+            $this->assertArrayNotHasKey('optional', $attributes);
+            $this->assertSame(['optional' => ''], json_decode($attributes['X-Symfony-Messenger']->getStringValue(), true));
+            $this->assertSame('0', $attributes['count']->getStringValue());
+
+            return ResultMockFactory::create(SendMessageResult::class);
+        });
+
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection->send('foo', ['optional' => '', 'count' => '0']);
+    }
+
+    public function testInvalidPackedHeaderStopsTheSend()
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->never())->method('sendMessage');
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+
+        $this->expectException(TransportException::class);
+        $connection->send('foo', ['trace:id' => "\xFF", 'message:type' => 'order']);
+    }
+
+    public function testSendPacksExcessHeadersIntoTheMessengerAttribute()
+    {
+        $headers = [];
+        for ($i = 1; $i <= 11; ++$i) {
+            $headers['header'.$i] = 'value'.$i;
+        }
+        $headers['AWS.reserved'] = 'extra';
+
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('sendMessage')->willReturnCallback(static function ($request) use (&$attributes) {
+            $attributes = $request['MessageAttributes'];
+
+            return ResultMockFactory::create(SendMessageResult::class);
+        });
+
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection->send('foo', $headers);
+        $this->assertCount(10, $attributes);
+
+        $client->method('receiveMessage')->willReturn(ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+            new Message(['MessageId' => '1', 'ReceiptHandle' => 'a', 'Body' => 'foo', 'MessageAttributes' => $attributes]),
+        ]]));
+
+        $this->assertEquals($headers, $connection->get()[0]['headers']);
+    }
+
     public function testGetIgnoresMessengerHeadersThatAreNotAJsonObject()
     {
         $client = $this->createMock(SqsClient::class);

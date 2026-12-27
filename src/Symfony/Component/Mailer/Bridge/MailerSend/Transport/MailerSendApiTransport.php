@@ -13,7 +13,6 @@ namespace Symfony\Component\Mailer\Bridge\MailerSend\Transport;
 
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpClient\Exception\JsonException;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -66,8 +65,11 @@ final class MailerSendApiTransport extends AbstractApiTransport implements Remot
         }
 
         try {
-            $result = '' !== $content ? $response->toArray(false) : null;
-        } catch (JsonException $e) {
+            $result = '' !== $content ? json_decode($content, true, 512, \JSON_THROW_ON_ERROR | \JSON_BIGINT_AS_STRING) : null;
+            if ('' !== $content && !\is_array($result)) {
+                throw new \JsonException('Expected a JSON object.');
+            }
+        } catch (\JsonException $e) {
             throw new HttpTransportException(\sprintf('Unable to send an email: "%s" (code %d).', $content, $statusCode), $response, 0, $e);
         }
 

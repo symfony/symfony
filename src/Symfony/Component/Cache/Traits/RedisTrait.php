@@ -626,6 +626,9 @@ trait RedisTrait
 
     protected function doClear(string $namespace): bool
     {
+        $prefix = '';
+        $prefixLen = 0;
+
         if ($this->redis instanceof \Predis\ClientInterface) {
             $prefix = $this->redis->getOptions()->prefix ? $this->redis->getOptions()->prefix->getPrefix() : '';
             $prefixLen = \strlen($prefix ?? '');
@@ -675,14 +678,6 @@ trait RedisTrait
         }
 
         foreach ($hosts as $host) {
-            if (!isset($namespace[0])) {
-                $cleared = $host->flushDb() && $cleared;
-                continue;
-            }
-
-            $info = $host->info('Server');
-            $info = !$info instanceof ErrorInterface ? $info['Server'] ?? $info : ['redis_version' => '2.0'];
-
             if ($host instanceof Relay) {
                 $prefix = Relay::SCAN_PREFIX & $host->getOption(Relay::OPT_SCAN) ? '' : $host->getOption(Relay::OPT_PREFIX);
                 $prefixLen = \strlen($host->getOption(Relay::OPT_PREFIX) ?? '');
@@ -690,6 +685,14 @@ trait RedisTrait
                 $prefix = \defined('Redis::SCAN_PREFIX') && (\Redis::SCAN_PREFIX & $host->getOption(\Redis::OPT_SCAN)) ? '' : $host->getOption(\Redis::OPT_PREFIX);
                 $prefixLen = \strlen($host->getOption(\Redis::OPT_PREFIX) ?? '');
             }
+
+            if (!isset($namespace[0]) && !$prefixLen) {
+                $cleared = $host->flushDb() && $cleared;
+                continue;
+            }
+
+            $info = $host->info('Server');
+            $info = !$info instanceof ErrorInterface ? $info['Server'] ?? $info : ['redis_version' => '2.0'];
             $pattern = addcslashes($prefix.$namespace, '*?[]\\').'*';
 
             if (!version_compare($info['redis_version'], '2.8', '>=')) {

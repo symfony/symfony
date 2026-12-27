@@ -289,6 +289,27 @@ class BinaryFileResponseTest extends ResponseTestCase
         $this->assertNull($response->headers->get('Content-Range'));
     }
 
+    public function testStalledFileDoesNotCauseAnInfiniteLoop()
+    {
+        $file = new class extends \SplTempFileObject {
+            public int $reads = 0;
+
+            public function fread(int $length): string|false
+            {
+                if (++$this->reads > 1) {
+                    throw new \LogicException('Retried a stalled read.');
+                }
+
+                return '';
+            }
+        };
+        $file->fwrite('content');
+
+        (new BinaryFileResponse($file))->sendContent();
+
+        $this->assertSame(1, $file->reads);
+    }
+
     public function testUnpreparedResponseSendsFullFile()
     {
         $response = new BinaryFileResponse(__DIR__.'/File/Fixtures/test.gif', 200);
@@ -651,6 +672,40 @@ class BinaryFileResponseTest extends ResponseTestCase
         if (file_exists($path)) {
             @unlink($path);
         }
+    }
+
+    public function testTemporaryFileIsSentEvenWhenXSendfileIsEnabled()
+    {
+        $file = new \SplTempFileObject();
+        $file->fwrite('report');
+        $request = new Request();
+        $request->headers->set('X-Sendfile-Type', 'X-Sendfile');
+        BinaryFileResponse::trustXSendfileTypeHeader();
+
+        $response = new BinaryFileResponse($file);
+        $response->prepare($request);
+
+        $this->assertFalse($response->headers->has('X-Sendfile'));
+        $this->expectOutputString('report');
+        $response->sendContent();
+    }
+
+    public function testTemporaryFileEtagChangesWithTheContent()
+    {
+        $file = new \SplTempFileObject();
+        $file->fwrite('first');
+        $response = (new BinaryFileResponse($file))->setAutoEtag();
+        $request = Request::create('/');
+        $request->headers->set('If-None-Match', $response->getEtag());
+
+        $file->rewind();
+        $file->fwrite('other');
+        $file->fseek(2);
+        $response->setAutoEtag();
+
+        $this->assertSame(2, $file->ftell());
+        $this->assertFalse($response->isNotModified($request));
+        $this->assertSame('"'.base64_encode(hash('xxh128', 'other', true)).'"', $response->getEtag());
     }
 
     public function testCreateFromTemporaryFile()

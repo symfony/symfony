@@ -99,13 +99,15 @@ final class AsyncContext
         if (\is_callable($pause = $this->response->getInfo('pause_handler'))) {
             $pause($duration);
         } elseif (0 < $duration) {
-            if ($this->maxDurationExpiry && $this->maxDurationExpiry <= hrtime(true) / 1E9 + $duration) {
-                usleep((int) max(0, 1E6 * ($this->maxDurationExpiry - hrtime(true) / 1E9)));
-
-                throw new TransportException(\sprintf('Max duration was reached for "%s".', $this->getInfo('url')));
+            if ($maxDurationReached = $this->maxDurationExpiry && $this->maxDurationExpiry <= hrtime(true) / 1E9 + $duration) {
+                $duration = max(0, $this->maxDurationExpiry - hrtime(true) / 1E9);
             }
 
-            usleep((int) (1E6 * $duration));
+            time_nanosleep((int) $duration, (int) (1E9 * ($duration - (int) $duration)));
+
+            if ($maxDurationReached) {
+                throw new TransportException(\sprintf('Max duration was reached for "%s".', $this->getInfo('url')));
+            }
         }
     }
 

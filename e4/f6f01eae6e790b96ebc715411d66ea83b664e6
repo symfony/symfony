@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-14T12:16:32Z
+
+@nicolas-grekas I followed your suggestion in ed55ae45e. JavaScript targets now use a relative path and a lazy JavaScriptImport so the import map supplies the versioned URL. Other assets still use the digest. I added coverage for the circular dependency case, trailing commas and directory URLs such as `import.meta.resolve('./')`.

@@ -1030,12 +1030,12 @@ class Table
 
                     foreach ($row as $i => $cell) {
                         if ($cell instanceof TableCell) {
-                            $textContent = Helper::removeDecoration($this->output->getFormatter(), $cell);
-                            $textLength = Helper::width($textContent);
+                            $textLength = Helper::width(Helper::removeDecoration($this->output->getFormatter(), $cell));
                             if ($textLength > 0) {
-                                $contentColumns = mb_str_split($textContent, ceil($textLength / $cell->getColspan()));
+                                // split the width, not the text: a grapheme can have several characters, and a character can take several columns
+                                $contentColumns = str_split(str_repeat(' ', $textLength), (int) ceil($textLength / $cell->getColspan()));
                                 foreach ($contentColumns as $position => $content) {
-                                    $row[$i + $position] = OutputFormatter::escape($content);
+                                    $row[$i + $position] = $content;
                                 }
                             }
                         }

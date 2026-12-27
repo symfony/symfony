@@ -110,6 +110,17 @@ final class MercureTransportTest extends TransportTestCase
         self::createTransport(null, $hub)->send(new ChatMessage('subject'));
     }
 
+    public function testInvalidContentIsNotPublished()
+    {
+        $hub = $this->createMock(HubInterface::class);
+        $hub->expects($this->never())->method('publish');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Unable to post the Mercure message');
+
+        self::createTransport(null, $hub)->send(new ChatMessage('subject', new MercureOptions('/topic', true, null, null, null, ['body' => "\xFF"])));
+    }
+
     public function testSendWithMercureOptions()
     {
         $hub = new MockHub('https://foo.com/.well-known/mercure', new StaticTokenProvider('foo'), function (Update $update): string {

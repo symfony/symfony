@@ -38,6 +38,17 @@ class FixedWindowLimiterTest extends TestCase
         ClockMock::register(FixedWindowLimiter::class);
     }
 
+    public function testByteQuotaDoesNotRefillAfterFourGiB()
+    {
+        if (8 > \PHP_INT_SIZE) {
+            $this->markTestSkipped('A four GiB quota requires 64-bit integers.');
+        }
+
+        $limiter = new FixedWindowLimiter('bytes', 4294967296, new \DateInterval('PT1H'), new InMemoryStorage());
+        $this->assertTrue($limiter->consume(4294967296)->isAccepted());
+        $this->assertFalse($limiter->consume(1)->isAccepted());
+    }
+
     public function testConsume()
     {
         $now = microtime(true);

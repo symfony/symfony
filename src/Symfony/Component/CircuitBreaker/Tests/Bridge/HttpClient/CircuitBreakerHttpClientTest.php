@@ -36,7 +36,7 @@ class CircuitBreakerHttpClientTest extends TestCase
             new MockResponse('', ['http_code' => 503]),
             new MockResponse('down', ['http_code' => 503]),
         ]);
-        $client = new CircuitBreakerHttpClient(new RetryableHttpClient($mock, new GenericRetryStrategy(delayMs: 0), 1), new CircuitBreaker(new InMemoryStateStore(1)));
+        $client = new CircuitBreakerHttpClient(new RetryableHttpClient($mock, new GenericRetryStrategy(GenericRetryStrategy::DEFAULT_RETRY_STATUS_CODES, 0), 1), new CircuitBreaker(new InMemoryStateStore(1)));
 
         $this->assertSame('quote', $client->request('GET', self::URL)->getContent());
         $this->assertSame('down', $client->request('GET', self::URL)->getContent(false));

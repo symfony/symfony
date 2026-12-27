@@ -31,7 +31,7 @@ class CircuitBreakerSenderTest extends TestCase
         $failure = new TransportException('Broker unreachable');
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->exactly(2))->method('send')->with($this->identicalTo($message))->willReturnOnConsecutiveCalls($this->throwException($failure), $sent);
-        $sender = new CircuitBreakerSender($sender, new CircuitBreaker(new InMemoryStateStore(1, 10, clock: $clock = new MockClock())));
+        $sender = new CircuitBreakerSender($sender, new CircuitBreaker(new InMemoryStateStore(1, 10, 30, $clock = new MockClock())));
 
         try {
             $sender->send($message);

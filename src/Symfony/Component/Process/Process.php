@@ -1025,7 +1025,10 @@ class Process implements \IteratorAggregate
         $this->lastOutputTime = microtime(true);
 
         fseek($this->stdout, 0, \SEEK_END);
-        fwrite($this->stdout, $line);
+        if (\strlen($line) !== @fwrite($this->stdout, $line)) {
+            $this->callback = static fn () => false;
+            throw new RuntimeException('Unable to write process output to the temporary stream.');
+        }
         fseek($this->stdout, $this->incrementalOutputOffset);
     }
 
@@ -1039,7 +1042,10 @@ class Process implements \IteratorAggregate
         $this->lastOutputTime = microtime(true);
 
         fseek($this->stderr, 0, \SEEK_END);
-        fwrite($this->stderr, $line);
+        if (\strlen($line) !== @fwrite($this->stderr, $line)) {
+            $this->callback = static fn () => false;
+            throw new RuntimeException('Unable to write process output to the temporary stream.');
+        }
         fseek($this->stderr, $this->incrementalErrorOutputOffset);
     }
 

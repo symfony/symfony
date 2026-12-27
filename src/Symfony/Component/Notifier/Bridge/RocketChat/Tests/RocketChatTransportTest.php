@@ -38,6 +38,16 @@ final class RocketChatTransportTest extends TransportTestCase
         yield ['rocketchat://rocketchat.com?channel=testChannel', self::createTransport(null, 'testChannel')];
     }
 
+    public function testAcceptedRocketChatMessageWithoutResponseBuffering()
+    {
+        $response = new MockResponse('{"success":true,"message":{"_id":"123"}}');
+        $transport = self::createTransport((new MockHttpClient($response))->withOptions(['buffer' => false]));
+
+        $sent = $transport->send(new ChatMessage('Hello'));
+
+        $this->assertSame('123', $sent->getMessageId());
+    }
+
     public static function supportedMessagesProvider(): iterable
     {
         yield [new ChatMessage('Hello!')];

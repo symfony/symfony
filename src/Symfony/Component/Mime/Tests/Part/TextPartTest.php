@@ -221,22 +221,7 @@ class TextPartTest extends TestCase
     #[DataProvider('provideStreamEncodings')]
     public function testStreamReadFailure(string $encoding)
     {
-        $stream = fopen('php://temp', 'w+');
-        fwrite($stream, 'data');
-        rewind($stream);
-        $filter = new class extends \php_user_filter {
-            public function filter($in, $out, &$consumed, bool $closing): int
-            {
-                while ($bucket = stream_bucket_make_writeable($in)) {
-                    $consumed += $bucket->datalen;
-                }
-
-                return \PSFS_ERR_FATAL;
-            }
-        };
-        stream_filter_register('mime.encoder.'.$encoding, $filter::class);
-        stream_filter_append($stream, 'mime.encoder.'.$encoding, \STREAM_FILTER_READ);
-
+        $stream = $this->createFailingStream($encoding);
         $part = new TextPart($stream, null, 'plain', $encoding);
         $this->expectException(RuntimeException::class);
         iterator_to_array($part->bodyToIterable());
@@ -246,6 +231,13 @@ class TextPartTest extends TestCase
     {
         yield ['base64'];
         yield ['8bit'];
+    }
+
+    public function testSerializationFailsWhenTheBodyCannotBeRead()
+    {
+        $part = new TextPart($this->createFailingStream('serialization'));
+        $this->expectException(RuntimeException::class);
+        serialize($part);
     }
 
     public function testEncoding()
@@ -352,6 +344,27 @@ class TextPartTest extends TestCase
     {
         yield [TextPartTestSleepPart::class];
         yield [TextPartTestWakeupPart::class];
+    }
+
+    private function createFailingStream(string $encoding)
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'data');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('mime.encoder.'.$encoding, $filter::class);
+        stream_filter_append($stream, 'mime.encoder.'.$encoding, \STREAM_FILTER_READ);
+
+        return $stream;
     }
 }
 

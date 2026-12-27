@@ -12,8 +12,8 @@
 namespace Symfony\Component\Notifier\Transport;
 
 use Symfony\Component\Notifier\Exception\LogicException;
-use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
+use Symfony\Component\Notifier\Exception\TransportGroupException;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
@@ -99,7 +99,7 @@ class RoundRobinTransport implements TransportInterface
             }
         }
 
-        throw new RuntimeException('All transports failed.');
+        throw new TransportGroupException('All transports failed.');
     }
 
     /**

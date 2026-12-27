@@ -334,7 +334,13 @@ class Worker
         $this->logger?->info('Transport {transport} is being rate limited, waiting for token to become available...', ['transport' => $transportName]);
 
         $this->eventDispatcher?->dispatch(new WorkerRateLimitedEvent($rateLimiter, $transportName));
-        $rateLimiter->reserve()->wait();
+        $reservation = $rateLimiter->reserve();
+
+        do {
+            $reservation->wait();
+            // signals, like the keepalive ones, interrupt the wait: only the ones that stop the worker should end it
+            // wait() can't sleep for less than a microsecond
+        } while (!$this->shouldStop && 1e-6 <= $reservation->getWaitDuration());
     }
 
     private function flush(bool|float $force): bool

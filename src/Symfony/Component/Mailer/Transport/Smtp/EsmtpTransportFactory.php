@@ -55,11 +55,11 @@ final class EsmtpTransportFactory extends AbstractTransportFactory
 
         $stream->setStreamOptions($streamOptions);
 
-        if ($user = $dsn->getUser()) {
+        if (null !== ($user = $dsn->getUser())) {
             $transport->setUsername($user);
         }
 
-        if ($password = $dsn->getPassword()) {
+        if (null !== ($password = $dsn->getPassword())) {
             $transport->setPassword($password);
         }
 

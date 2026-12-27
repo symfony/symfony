@@ -126,12 +126,21 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                     }
                 }
             }
-            fputcsv($handle, $headerRow, $delimiter, $enclosure, $escapeChar, $endOfLine);
         }
 
-        $headers = array_fill_keys($headers, '');
-        foreach ($data as $row) {
-            fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, $escapeChar, $endOfLine);
+        // fputcsv() can return a positive byte count even when only part of the row was written.
+        set_error_handler(static fn ($type, $message) => throw new NotEncodableValueException($message), \E_NOTICE | \E_WARNING);
+        try {
+            if (isset($headerRow)) {
+                fputcsv($handle, $headerRow, $delimiter, $enclosure, $escapeChar, $endOfLine);
+            }
+
+            $headers = array_fill_keys($headers, '');
+            foreach ($data as $row) {
+                fputcsv($handle, array_replace($headers, $row), $delimiter, $enclosure, $escapeChar, $endOfLine);
+            }
+        } finally {
+            restore_error_handler();
         }
 
         rewind($handle);

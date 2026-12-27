@@ -44,6 +44,17 @@ class TranslationPushCommandTest extends TranslationProviderTestCase
         putenv($this->colSize ? 'COLUMNS='.$this->colSize : 'COLUMNS');
     }
 
+    public function testMissingDirectoryDoesNotDeleteRemoteTranslations()
+    {
+        $this->fs->remove($this->translationAppDir.'/translations');
+        $provider = $this->createMock(ProviderInterface::class);
+        $provider->method('read')->willReturn(new TranslatorBag());
+        $provider->expects($this->never())->method('delete');
+
+        $tester = $this->createCommandTester($provider);
+        $this->assertSame(1, $tester->execute(['--delete-missing' => true]));
+    }
+
     public function testPushNewMessages()
     {
         $arrayLoader = new ArrayLoader();

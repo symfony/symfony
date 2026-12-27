@@ -15,7 +15,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -74,6 +76,8 @@ abstract class AbstractHttpTransport extends AbstractTransport
             $e->appendDebug($e->getResponse()->getInfo('debug') ?? '');
 
             throw $e;
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException($e->getMessage(), 0, $e);
         }
     }
 }

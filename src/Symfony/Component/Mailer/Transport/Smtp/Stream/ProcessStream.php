@@ -47,7 +47,8 @@ final class ProcessStream extends AbstractStream
 
         $descriptorSpec = [
             0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
+            // Only interactive sendmail needs a pipe for SMTP replies.
+            1 => !$this->interactive && $err ? $err : ['pipe', 'w'],
             2 => $err ?: ['pipe', '\\' === \DIRECTORY_SEPARATOR ? 'a' : 'w'],
         ];
         $pipes = [];
@@ -56,7 +57,7 @@ final class ProcessStream extends AbstractStream
         }
         $this->stream = $stream;
         $this->in = &$pipes[0];
-        $this->out = &$pipes[1];
+        $this->out = $pipes[1] ?? null;
         $this->err = $err ?: $pipes[2];
     }
 
@@ -64,8 +65,11 @@ final class ProcessStream extends AbstractStream
     {
         if (null !== $this->stream) {
             fclose($this->in);
-            $out = stream_get_contents($this->out);
-            fclose($this->out);
+            $out = '';
+            if (null !== $this->out) {
+                $out = stream_get_contents($this->out);
+                fclose($this->out);
+            }
             $err = stream_get_contents($this->err);
             $exitCode = proc_close($this->stream);
             if (\is_resource($this->err)) {

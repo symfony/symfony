@@ -129,11 +129,11 @@ final class InfobipApiTransport extends AbstractApiTransport
             $this->addressesFormData($fields, 'replyto', $email->getReplyTo());
         }
 
-        if ($email->getTextBody()) {
+        if ('' !== ($email->getTextBody() ?? '')) {
             $fields['text'] = $email->getTextBody();
         }
 
-        if ($email->getHtmlBody()) {
+        if ('' !== ($email->getHtmlBody() ?? '')) {
             $fields['HTML'] = $email->getHtmlBody();
         }
 

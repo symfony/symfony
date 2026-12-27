@@ -71,7 +71,7 @@ final class ClickatellTransport extends AbstractTransport
                 'Content-Type' => 'application/json',
                 'X-Version' => 1,
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

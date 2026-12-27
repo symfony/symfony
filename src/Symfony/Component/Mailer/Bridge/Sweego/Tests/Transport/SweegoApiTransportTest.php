@@ -215,4 +215,16 @@ class SweegoApiTransportTest extends TestCase
 
         $this->assertSame('foobar', $message->getMessageId());
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('0')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(SweegoApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new SweegoApiTransport('ACCESS_KEY'), $email, $envelope);
+
+        $this->assertSame('0', $payload['message-txt'] ?? null);
+        $this->assertSame('0', $payload['message-html'] ?? null);
+    }
 }

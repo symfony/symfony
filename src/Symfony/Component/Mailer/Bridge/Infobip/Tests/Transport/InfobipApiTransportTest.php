@@ -603,4 +603,13 @@ class InfobipApiTransportTest extends TestCase
             ->to('bar@example.com')
             ->text('foobar');
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $this->transport->send($this->basicValidEmail()->text('0')->html('0'));
+
+        $body = $this->response->getRequestOptions()['body'];
+        $this->assertMatchesRegularExpression('/name="text"\r\n\r\n0\r\n/', $body);
+        $this->assertMatchesRegularExpression('/name="HTML"\r\n\r\n0\r\n/', $body);
+    }
 }

@@ -80,7 +80,7 @@ final class ContactEveryoneTransport extends AbstractTransport
 
         $endpoint = \sprintf('https://%s/api/light/diffusions/sms', $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
-            'query' => array_filter($options),
+            'query' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

@@ -85,7 +85,7 @@ final class BandwidthTransport extends AbstractTransport
 
         $response = $this->client->request('POST', $endpoint, [
             'auth_basic' => [$this->username, $this->password],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

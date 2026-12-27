@@ -117,7 +117,7 @@ class MicrosoftGraphApiTransport extends AbstractApiTransport
     private function getBodyPayload(Email $email): array
     {
         // Microsoft message can either be HTML or text, but not both
-        if ($email->getHtmlBody()) {
+        if ('' !== ($email->getHtmlBody() ?? '')) {
             return [
                 'content' => $email->getHtmlBody(),
                 'contentType' => 'html',

@@ -87,6 +87,9 @@ class DoctrinePostgreSqlKeepaliveIntegrationTest extends TestCase
     {
         $inFlightId = $this->connection->send('{"message": "in-flight"}', []);
 
+        $this->assertSame((string) $inFlightId, (string) $this->connection->get()['id']);
+        $this->driverConnection->executeStatement('UPDATE keepalive_queue_table SET delivered_at = ? WHERE id = ?', ['2000-01-01 00:00:00', $inFlightId]);
+
         // What ConsumeMessagesCommand::handleSignal() runs when the keepalive alarm fires
         $connection = $this->connection;
         pcntl_async_signals(true);
@@ -98,7 +101,7 @@ class DoctrinePostgreSqlKeepaliveIntegrationTest extends TestCase
         $victimId = $this->connection->send('{"message": "victim"}', []);
 
         $this->assertSame(1, (int) $this->driverConnection->fetchOne('SELECT COUNT(*) FROM keepalive_queue_table WHERE id = ?', [$victimId]), 'The interrupted send must store the message exactly once.');
-        $this->assertNotNull($this->driverConnection->fetchOne('SELECT delivered_at FROM keepalive_queue_table WHERE id = ?', [$inFlightId]), 'The keepalive must have renewed the delivered_at lease.');
+        $this->assertSame(1, (int) $this->driverConnection->fetchOne('SELECT COUNT(*) FROM keepalive_queue_table WHERE id = ? AND delivered_at > ?', [$inFlightId, '2000-01-01 00:00:00']), 'The keepalive must have renewed the delivered_at lease.');
         $this->assertFalse($this->driverConnection->isTransactionActive(), 'The transport connection must come out of the interrupted send with a clean transaction state.');
     }
 

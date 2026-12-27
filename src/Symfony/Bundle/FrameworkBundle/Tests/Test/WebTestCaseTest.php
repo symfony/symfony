@@ -14,6 +14,7 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Test;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresMethod;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +32,42 @@ use Symfony\Component\HttpFoundation\Response;
 
 class WebTestCaseTest extends TestCase
 {
+    public function testAssertResponseIsDownload()
+    {
+        $response = new Response();
+        $response->headers->set('Content-Disposition', 'Attachment; filename="orders; 42.csv"');
+        $this->getResponseTester($response)->assertResponseIsDownload();
+        $this->getResponseTester($response)->assertResponseIsDownload('orders; 42.csv');
+
+        $response->headers->set('Content-Disposition', $response->headers->makeDisposition('attachment', 'été +1.pdf', 'fallback.pdf'));
+        $this->getResponseTester($response)->assertResponseIsDownload('été +1.pdf');
+
+        $this->expectException(AssertionFailedError::class);
+        $this->getResponseTester($response)->assertResponseIsDownload('fallback.pdf');
+    }
+
+    #[TestWith([200, 'attachment; filename*'])]
+    #[TestWith([404, 'attachment; filename=test.csv'])]
+    #[TestWith([200, 'inline; filename=test.csv'])]
+    #[TestWith([200, 'attachment'])]
+    #[TestWith([200, null])]
+    public function testAssertResponseIsDownloadRejectsInvalidResponse(int $status, ?string $disposition)
+    {
+        $response = new Response('', $status);
+        if (null !== $disposition) {
+            $response->headers->set('Content-Disposition', $disposition);
+        }
+
+        $this->expectException(AssertionFailedError::class);
+        $this->getResponseTester($response)->assertResponseIsDownload('test.csv');
+    }
+
+    public function testDownloadWithLanguageAndFallbackFilename()
+    {
+        $response = new Response('', 200, ['Content-Disposition' => "attachment; filename=resume.pdf; filename*=UTF-8'fr'r%C3%A9sum%C3%A9.pdf"]);
+        $this->getResponseTester($response)->assertResponseIsDownload('résumé.pdf');
+    }
+
     public function testAssertResponseIsSuccessful()
     {
         $this->getResponseTester(new Response())->assertResponseIsSuccessful();

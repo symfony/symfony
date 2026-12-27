@@ -20,6 +20,7 @@ use Symfony\Component\BrowserKit\History;
 use Symfony\Component\BrowserKit\Request as BrowserKitRequest;
 use Symfony\Component\BrowserKit\Response as BrowserKitResponse;
 use Symfony\Component\BrowserKit\Test\Constraint as BrowserKitConstraint;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Test\Constraint as ResponseConstraint;
@@ -74,6 +75,27 @@ trait BrowserKitAssertionsTrait
         foreach ($constraints as $constraint) {
             self::assertThatForResponse($constraint, $message);
         }
+    }
+
+    public static function assertResponseIsDownload(?string $filename = null, string $message = ''): void
+    {
+        self::assertResponseIsSuccessful($message);
+        $header = self::getResponse()->headers->get('Content-Disposition', '');
+        $parts = HeaderUtils::split($header, ';=');
+        $disposition = array_shift($parts);
+        self::assertSame('attachment', strtolower($disposition[0] ?? ''), $message ?: 'Failed asserting that the response is a download.');
+
+        if (null === $filename) {
+            return;
+        }
+
+        $parameters = HeaderUtils::combine($parts);
+        $actual = $parameters['filename'] ?? null;
+        if (preg_match("/^utf-8'[^']*'(.*)$/i", $parameters['filename*'] ?? '', $matches)) {
+            $actual = rawurldecode($matches[1]);
+        }
+
+        self::assertSame($filename, $actual, $message ?: 'Failed asserting that the download has the expected filename.');
     }
 
     public static function assertResponseHasHeader(string $headerName, string $message = ''): void

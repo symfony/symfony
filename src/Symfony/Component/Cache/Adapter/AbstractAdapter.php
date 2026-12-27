@@ -156,7 +156,7 @@ abstract class AbstractAdapter implements AdapterInterface, CacheInterface, Name
 
         if ($expiredIds) {
             try {
-                $this->doDelete($expiredIds);
+                $ok = $this->doDelete($expiredIds) && $ok;
             } catch (\Exception $e) {
                 $ok = false;
                 CacheItem::log($this->logger, 'Failed to delete expired items: '.$e->getMessage(), ['exception' => $e, 'cache-adapter' => get_debug_type($this)]);

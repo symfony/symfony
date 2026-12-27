@@ -205,7 +205,7 @@ abstract class AbstractTagAwareAdapter implements TagAwareAdapterInterface, TagA
         if ($expiredIds) {
             // Tags are not cleaned up in this case, however that is done on invalidateTags().
             try {
-                $this->doDelete($expiredIds);
+                $ok = $this->doDelete($expiredIds) && $ok;
             } catch (\Exception $e) {
                 $ok = false;
                 CacheItem::log($this->logger, 'Failed to delete expired items: '.$e->getMessage(), ['exception' => $e, 'cache-adapter' => get_debug_type($this)]);

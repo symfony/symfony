@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T20:20:28Z
+
+I pushed a change: `feof()` alone rejected complete files too. PHP can copy a whole stream without setting its EOF flag. For example, this failed on PHP 8.2 to 8.5:
+
+```php
+$filesystem->appendToFile('b.txt', fopen('a.txt', 'r'));
+```
+
+On PHP 8.6, `dumpFile()` failed the same way. The code now tries to read one more byte before it checks `feof()`. #70498 had the same problem, I pushed the same change there.

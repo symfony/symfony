@@ -299,6 +299,7 @@ class RetryableHttpClientTest extends TestCase
                 yield 'load';
             },
             'iterator' => new \ArrayIterator(['pay', 'load']),
+            'filtered iterator' => new \CallbackFilterIterator(new \ArrayIterator(['pay', 'load']), static fn () => true),
         ];
 
         foreach ($bodies as $type => $body) {
@@ -319,6 +320,11 @@ class RetryableHttpClientTest extends TestCase
         $chunks = ['pay', 'load'];
         $bodies = [
             'non-rewindable iterator' => new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])),
+            'filtered non-rewindable iterator' => new \CallbackFilterIterator(new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])), static fn () => true),
+            'filtered generator' => new \CallbackFilterIterator((static function () {
+                yield 'pay';
+                yield 'load';
+            })(), static fn () => true),
             'generator' => (static function () {
                 yield 'pay';
                 yield 'load';

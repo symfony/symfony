@@ -146,6 +146,9 @@ class TextPart extends AbstractPart
             }
             $body .= $chunk;
         }
+        if (!feof($this->body)) {
+            throw new RuntimeException('Unable to read the content stream.');
+        }
 
         return $body;
     }

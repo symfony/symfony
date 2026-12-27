@@ -94,6 +94,23 @@ class TextPartTest extends TestCase
         yield 'encoding null' => ['encoding', null];
     }
 
+    public function testFormDataBodyCannotEndBeforeEof()
+    {
+        if (!\function_exists('stream_socket_pair')) {
+            $this->markTestSkipped('Socket pairs are required.');
+        }
+
+        [$reader, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        stream_set_blocking($reader, false);
+        fwrite($writer, 'partial');
+
+        $part = new TextPart($reader);
+        $part->setDisposition('form-data');
+
+        $this->expectException(RuntimeException::class);
+        $part->getBody();
+    }
+
     public function testConstructor()
     {
         $p = new TextPart('content');

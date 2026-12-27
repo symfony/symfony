@@ -191,6 +191,12 @@ class NodeExtension extends AbstractExtension
             $value = strtolower($value);
         }
 
+        // translate() turns a missing attribute into an empty string, so keep the attribute when the value is empty
+        if ($node->isCaseInsensitive() && '' !== $value) {
+            $value = strtolower($value);
+            $attribute = \sprintf("translate(%s, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')", $attribute);
+        }
+
         return $translator->addAttributeMatching($xpath, $node->getOperator(), $attribute, $value);
     }
 

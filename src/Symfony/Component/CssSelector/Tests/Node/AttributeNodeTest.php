@@ -22,6 +22,7 @@ class AttributeNodeTest extends AbstractNodeTestCase
             [new AttributeNode(new ElementNode(), null, 'attribute', 'exists', null), 'Attribute[Element[*][attribute]]'],
             [new AttributeNode(new ElementNode(), null, 'attribute', '$=', 'value'), "Attribute[Element[*][attribute $= 'value']]"],
             [new AttributeNode(new ElementNode(), 'namespace', 'attribute', '$=', 'value'), "Attribute[Element[*][namespace|attribute $= 'value']]"],
+            [new AttributeNode(new ElementNode(), null, 'attribute', '$=', 'value', true), "Attribute[Element[*][attribute $= 'value' i]]"],
         ];
     }
 
@@ -32,6 +33,7 @@ class AttributeNodeTest extends AbstractNodeTestCase
             [new AttributeNode(new ElementNode(null, 'element'), null, 'attribute', 'exists', null), 11],
             [new AttributeNode(new ElementNode(), null, 'attribute', '$=', 'value'), 10],
             [new AttributeNode(new ElementNode(), 'namespace', 'attribute', '$=', 'value'), 10],
+            [new AttributeNode(new ElementNode(), null, 'attribute', '$=', 'value', true), 10],
         ];
     }
 }

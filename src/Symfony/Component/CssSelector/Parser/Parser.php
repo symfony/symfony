@@ -507,12 +507,19 @@ class Parser implements ParserInterface
 
         $stream->skipWhitespace();
         $next = $stream->getNext();
+        $caseInsensitive = false;
+
+        if ($next->isIdentifier() && \in_array($flag = strtolower($next->getValue()), ['i', 's'], true)) {
+            $caseInsensitive = 'i' === $flag;
+            $stream->skipWhitespace();
+            $next = $stream->getNext();
+        }
 
         if (!$next->isDelimiter([']'])) {
             throw SyntaxErrorException::unexpectedToken('"]"', $next);
         }
 
-        return new Node\AttributeNode($selector, $namespace, $attribute, $operator, $value->getValue());
+        return new Node\AttributeNode($selector, $namespace, $attribute, $operator, $value->getValue(), $caseInsensitive);
     }
 
     private function countPart(): void

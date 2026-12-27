@@ -29,6 +29,7 @@ class AttributeNode extends AbstractNode
         private string $attribute,
         private string $operator,
         private ?string $value,
+        private bool $caseInsensitive = false,
     ) {
     }
 
@@ -57,6 +58,11 @@ class AttributeNode extends AbstractNode
         return $this->value;
     }
 
+    public function isCaseInsensitive(): bool
+    {
+        return $this->caseInsensitive;
+    }
+
     public function getSpecificity(): Specificity
     {
         return $this->selector->getSpecificity()->plus(new Specificity(0, 1, 0));
@@ -68,6 +74,6 @@ class AttributeNode extends AbstractNode
 
         return 'exists' === $this->operator
             ? \sprintf('%s[%s[%s]]', $this->getNodeName(), $this->selector, $attribute)
-            : \sprintf("%s[%s[%s %s '%s']]", $this->getNodeName(), $this->selector, $attribute, $this->operator, $this->value);
+            : \sprintf("%s[%s[%s %s '%s'%s]]", $this->getNodeName(), $this->selector, $attribute, $this->operator, $this->value, $this->caseInsensitive ? ' i' : '');
     }
 }

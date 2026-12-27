@@ -338,6 +338,36 @@ class TranslatorTest extends TestCase
         $this->assertSame(['a', 'b'], $checked);
     }
 
+    #[DataProvider('getCaseInsensitiveAttributeTestData')]
+    public function testCaseInsensitiveAttribute(string $css, array $expected)
+    {
+        $document = new \DOMDocument();
+        $document->loadXML('<r><a id="a" foo="Bar"/><a id="b" foo="bar"/><a id="c" foo="Baz BAR-x"/><a id="d" foo="BAR-É"/><a id="e" foo=""/><a id="f"/></r>');
+
+        $ids = [];
+        foreach ((new \DOMXPath($document))->query((new Translator())->cssToXPath($css)) as $node) {
+            $ids[] = $node->getAttribute('id');
+        }
+
+        $this->assertSame($expected, $ids);
+    }
+
+    public static function getCaseInsensitiveAttributeTestData(): iterable
+    {
+        yield ['a[foo="bAR" i]', ['a', 'b']];
+        yield ['a[foo="bAR" s]', []];
+        yield ['a[foo~="bar-X" i]', ['c']];
+        yield ['a[foo|="bar" i]', ['a', 'b', 'd']];
+        yield ['a[foo^="BA" i]', ['a', 'b', 'c', 'd']];
+        yield ['a[foo$="aR" i]', ['a', 'b']];
+        yield ['a[foo*="ar-" i]', ['c', 'd']];
+        yield ['a[foo="bar-é" i]', []];
+        yield ['a[foo="" i]', ['e']];
+        yield ['a[foo|="" i]', ['e']];
+        yield ['a[foo!="BAR" i]', ['c', 'd', 'e', 'f']];
+        yield ['a:not([foo="BAR" i])', ['c', 'd', 'e', 'f']];
+    }
+
     public function testCheckedMatchesSelectedOptions()
     {
         $translator = new Translator();
@@ -390,6 +420,9 @@ class TranslatorTest extends TestCase
             ['e[foo]', 'e[@foo]'],
             ['e[foo|bar]', 'e[@foo:bar]'],
             ['e[foo="bar"]', "e[@foo = 'bar']"],
+            ['e[foo="Bar" i]', "e[translate(@foo, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'bar']"],
+            ['e[foo="Bar" s]', "e[@foo = 'Bar']"],
+            ['e[foo="" i]', "e[@foo = '']"],
             ['e[foo~="bar"]', "e[@foo and contains(concat(' ', normalize-space(@foo), ' '), ' bar ')]"],
             ['e[foo^="bar"]', "e[@foo and starts-with(@foo, 'bar')]"],
             ['e[foo$="bar"]', "e[@foo and substring(@foo, string-length(@foo) - string-length('bar') + 1) = 'bar']"],

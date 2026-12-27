@@ -68,6 +68,17 @@ final class CompletionInput extends ArgvInput
     {
         parent::bind($definition);
 
+        if ($this->currentIndex < \count($this->tokens) - 1) {
+            // the tokens after the cursor do not tell what is completed
+            $input = self::fromTokens(\array_slice($this->tokens, 0, $this->currentIndex + 1), $this->currentIndex);
+            $input->bind($definition);
+            $this->completionType = $input->completionType;
+            $this->completionName = $input->completionName;
+            $this->completionValue = $input->completionValue;
+
+            return;
+        }
+
         $relevantToken = $this->getRelevantToken();
         if (str_starts_with($relevantToken, '-')) {
             // the current token is an input option: complete either option name or option value

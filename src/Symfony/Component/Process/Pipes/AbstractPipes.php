@@ -12,6 +12,7 @@
 namespace Symfony\Component\Process\Pipes;
 
 use Symfony\Component\Process\Exception\InvalidArgumentException;
+use Symfony\Component\Process\Exception\RuntimeException;
 
 /**
  * @author Romain Neutron <imprec@gmail.com>
@@ -23,6 +24,7 @@ abstract class AbstractPipes implements PipesInterface
     public array $pipes = [];
 
     private bool $writing = false;
+    private mixed $currentInput = null;
     private string $inputBuffer = '';
     /** @var resource|\Iterator|null */
     private $input;
@@ -118,7 +120,7 @@ abstract class AbstractPipes implements PipesInterface
         if ($input instanceof \Iterator) {
             if (!$input->valid()) {
                 $input = null;
-            } elseif (\is_resource($input = $input->current())) {
+            } elseif (\is_resource($input = $this->currentInput ??= $input->current())) {
                 stream_set_blocking($input, false);
             } elseif (!isset($this->inputBuffer[0])) {
                 if (!\is_string($input)) {
@@ -128,6 +130,7 @@ abstract class AbstractPipes implements PipesInterface
                     $input = (string) $input;
                 }
                 $this->inputBuffer = $input;
+                $this->currentInput = null;
                 $this->input->next();
                 $input = null;
             } else {
@@ -166,7 +169,12 @@ abstract class AbstractPipes implements PipesInterface
 
             if ($input) {
                 while (true) {
-                    $data = fread($input, self::CHUNK_SIZE);
+                    // a stream that isn't readable at all, eg STDIN under nohup, doesn't reach its end: the process may not need its input
+                    if (false === ($data = fread($input, self::CHUNK_SIZE)) && feof($input)) {
+                        $this->closeInputPipe();
+
+                        throw new RuntimeException('Failed to read the process input stream.');
+                    }
                     if (!isset($data[0])) {
                         break;
                     }
@@ -184,6 +192,7 @@ abstract class AbstractPipes implements PipesInterface
                 }
                 if (feof($input)) {
                     if ($this->input instanceof \Iterator) {
+                        $this->currentInput = null;
                         $this->input->next();
                     } else {
                         $this->input = null;
@@ -226,7 +235,7 @@ abstract class AbstractPipes implements PipesInterface
             return false;
         }
 
-        $input = $this->input->current();
+        $input = $this->currentInput ??= $this->input->current();
 
         return \is_scalar($input) && '' !== (string) $input;
     }
@@ -235,6 +244,7 @@ abstract class AbstractPipes implements PipesInterface
     {
         $this->closePipe(0);
 
+        $this->currentInput = null;
         $this->input = null;
         $this->inputBuffer = '';
     }

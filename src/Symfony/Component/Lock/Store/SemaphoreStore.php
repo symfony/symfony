@@ -99,7 +99,9 @@ class SemaphoreStore implements BlockingStoreInterface
 
     public function putOffExpiration(Key $key, float $ttl): void
     {
-        // do nothing, the semaphore locks forever.
+        if (!$this->exists($key)) {
+            throw new LockConflictedException();
+        }
     }
 
     public function exists(Key $key): bool

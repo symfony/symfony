@@ -1374,7 +1374,7 @@ class ContainerBuilder extends Container implements TaggedContainerInterface
             $value = fn () => $this->resolveServices($reference);
         } elseif ($value instanceof EnvClosureArgument) {
             $expr = $value->getValue();
-            $envClosure = new EnvClosure(fn () => $this->resolveEnvPlaceholders($expr, true), $value->getDefault());
+            $envClosure = new EnvClosure(fn () => $this->getParameterBag()->unescapeValue($this->resolveEnvPlaceholders($expr, true)), $value->getDefault());
             $value = $value->isStringable() ? $envClosure : $envClosure->__invoke(...);
         } elseif ($value instanceof IteratorArgument) {
             $value = new RewindableGenerator(function () use ($value, &$inlineServices) {

@@ -54,6 +54,21 @@ class SmtpTransportTest extends TestCase
         (new SmtpTransport($stream))->executeCommand(".\r\n", [250]);
     }
 
+    public function testReplyWithoutText()
+    {
+        $stream = new class extends DummyStream {
+            private array $lines = ["250\r\n", "354 Reply to the next command\r\n"];
+
+            public function readLine(): string
+            {
+                return array_shift($this->lines);
+            }
+        };
+        $stream->initialize();
+
+        $this->assertSame("250\r\n", (new SmtpTransport($stream))->executeCommand("RSET\r\n", [250]));
+    }
+
     public function testToString()
     {
         $t = new SmtpTransport();
@@ -93,6 +108,43 @@ class SmtpTransportTest extends TestCase
             }
         }
         $this->assertSame(2, $heloCommands, 'The transport must reconnect after a read timeout.');
+    }
+
+    public function testFailedResetClosesTheSessionAfterARejectedRecipient()
+    {
+        $stream = new class extends DummyStream {
+            public function initialize(): void
+            {
+                parent::initialize();
+                $this->clearCommands();
+            }
+
+            public function readLine(): string
+            {
+                $commands = $this->getCommands();
+                $command = end($commands);
+                if (\in_array("RSET\r\n", $commands, true) && str_starts_with($command, 'MAIL FROM:')) {
+                    return "503 Transaction still in progress\r\n";
+                }
+
+                return match ($command) {
+                    "RCPT TO:<missing@example.org>\r\n" => "550 Unknown recipient\r\n",
+                    "RSET\r\n" => "451 Reset failed\r\n",
+                    default => parent::readLine(),
+                };
+            }
+        };
+        $transport = new SmtpTransport($stream);
+        $sender = new Address('sender@example.org');
+
+        try {
+            $transport->send(new RawMessage('First'), new Envelope($sender, [new Address('missing@example.org')]));
+            $this->fail('The first recipient should be rejected.');
+        } catch (TransportException $e) {
+            $this->assertSame(550, $e->getCode());
+        }
+
+        $transport->send(new RawMessage('Second'), new Envelope($sender, [new Address('valid@example.org')]));
     }
 
     public function testConnectionIsResetAfterServiceUnavailableResponse()

@@ -111,8 +111,27 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
             $string = ($this->symbolsMap)($string, $locale);
         }
 
+        $map = null;
+        if (\is_array($this->symbolsMap)) {
+            if (isset($this->symbolsMap[$locale ?? ''])) {
+                $map = $this->symbolsMap[$locale ?? ''];
+            } else {
+                $parent = self::getParentLocale($locale);
+                if ($parent && isset($this->symbolsMap[$parent])) {
+                    $map = $this->symbolsMap[$parent];
+                }
+            }
+        }
+
         $unicodeString = new UnicodeString($string);
         if (preg_match('/[\x80-\xFF]/', $string)) {
+            foreach ($map ?? [] as $char => $replace) {
+                // Non-ASCII symbols must be replaced before ascii() transliterates them; letters are left to ascii()
+                if (preg_match('/[^\x00-\x7F\p{L}\p{Mn}\p{Mc}]/u', $char)) {
+                    $unicodeString = $unicodeString->replace($char, ' '.$replace.' ');
+                }
+            }
+
             $transliterator = [];
             if ($locale && ('de' === $locale || str_starts_with($locale, 'de_') || str_starts_with($locale, 'de-'))) {
                 // Use the shortcut for German in UnicodeString::ascii() if possible (faster and no requirement on intl)
@@ -128,21 +147,8 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
             $unicodeString = $unicodeString->ascii($transliterator);
         }
 
-        if (\is_array($this->symbolsMap)) {
-            $map = null;
-            if (isset($this->symbolsMap[$locale ?? ''])) {
-                $map = $this->symbolsMap[$locale ?? ''];
-            } else {
-                $parent = self::getParentLocale($locale);
-                if ($parent && isset($this->symbolsMap[$parent])) {
-                    $map = $this->symbolsMap[$parent];
-                }
-            }
-            if ($map) {
-                foreach ($map as $char => $replace) {
-                    $unicodeString = $unicodeString->replace($char, ' '.$replace.' ');
-                }
-            }
+        foreach ($map ?? [] as $char => $replace) {
+            $unicodeString = $unicodeString->replace($char, ' '.$replace.' ');
         }
 
         if ('-' === $separator && null !== $slug = preg_replace('/[^A-Za-z0-9]++/u', '-', (string) $unicodeString)) {

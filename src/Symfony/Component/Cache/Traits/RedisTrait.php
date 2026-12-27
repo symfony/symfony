@@ -655,7 +655,7 @@ trait RedisTrait
                                 $keys[$i] = substr($key, $prefixLen);
                             }
                         }
-                        $this->doDelete($keys);
+                        $cleared = $this->doDelete($keys) && $cleared;
                     }
                 } while ($cursor);
             }
@@ -718,7 +718,7 @@ trait RedisTrait
                             $keys[$i] = substr($key, $prefixLen);
                         }
                     }
-                    $this->doDelete($keys);
+                    $cleared = $this->doDelete($keys) && $cleared;
                 }
             } while ($cursor);
         }

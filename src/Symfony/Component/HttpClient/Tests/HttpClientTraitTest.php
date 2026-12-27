@@ -95,6 +95,22 @@ class HttpClientTraitTest extends TestCase
         $this->assertContains('Content-Type: application/x-www-form-urlencoded; charset=utf-8', $options['headers']);
     }
 
+    public function testNormalizeBodyAllowsRepeatedObjects()
+    {
+        $item = (object) ['id' => 42];
+
+        $this->assertSame('a%5Bid%5D=42&b%5Bid%5D=42', self::normalizeBody(['a' => $item, 'b' => $item]));
+    }
+
+    public function testNormalizeBodyRejectsCircularObjectReferences()
+    {
+        $order = new \stdClass();
+        $order->line = (object) ['order' => $order];
+
+        $this->expectException(InvalidArgumentException::class);
+        self::normalizeBody(['order' => $order]);
+    }
+
     public function testNormalizeBodyWithObjectWithoutPublicProperties()
     {
         $headers = [];

@@ -40,6 +40,36 @@ class QpContentEncoderTest extends TestCase
         iterator_to_array((new QpContentEncoder())->encodeByteStream($stream));
     }
 
+    public function testEmptyReadBeforeTheEndDoesNotCutTheContent()
+    {
+        $wrapper = new class {
+            public $context;
+            private array $chunks = ['', 'first ', '', 'last'];
+
+            public function stream_open($path, $mode, $options, &$openedPath): bool
+            {
+                return true;
+            }
+
+            public function stream_read($length): string
+            {
+                return array_shift($this->chunks);
+            }
+
+            public function stream_eof(): bool
+            {
+                return !$this->chunks;
+            }
+        };
+        stream_wrapper_register('paused', $wrapper::class);
+
+        try {
+            $this->assertSame('first last', implode('', iterator_to_array((new QpContentEncoder())->encodeByteStream(fopen('paused://body', 'r')))));
+        } finally {
+            stream_wrapper_unregister('paused');
+        }
+    }
+
     public function testReplaceLastChar()
     {
         $encoder = new QpContentEncoder();

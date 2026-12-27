@@ -60,14 +60,14 @@ class PredisStoreWithoutExceptionsTest extends AbstractRedisStoreTestCase
     {
         $resource = uniqid(__METHOD__, true);
         $redis = $this->getRedisConnection();
-        $redis->hset('{'.$resource.'}:weight', 'field', 'value');
+        $redis->hset('{'.$resource.'}:time', 'field', 'value');
 
         try {
             $this->expectException(SemaphoreStorageException::class);
             $this->expectExceptionMessage('WRONGTYPE');
             $this->getStore()->exists(new Key($resource, 1));
         } finally {
-            $redis->del('{'.$resource.'}:weight');
+            $redis->del('{'.$resource.'}:time');
         }
     }
 

@@ -41,8 +41,11 @@ class RawMessage
         if (\is_resource($this->message)) {
             $source = $this->message;
             $this->message = fopen('php://temp', 'w+');
-            rewind($source);
-            if (false === stream_copy_to_stream($source, $this->message)) {
+            if (stream_get_meta_data($source)['seekable'] && !rewind($source)) {
+                throw new RuntimeException('Unable to rewind the raw message stream.');
+            }
+            // PHP can copy a whole stream without setting its EOF flag, only a read does it for sure
+            if (false === stream_copy_to_stream($source, $this->message) || '' !== fread($source, 1) || !feof($source)) {
                 throw new RuntimeException('Unable to copy the raw message stream.');
             }
         }

@@ -2165,11 +2165,30 @@ class ContainerBuilderTest extends TestCase
         $this->assertInstanceOf(EnvClosure::class, $consumer->getMissingWithDefault);
         $this->assertSame('fallback', (string) $consumer->getMissingWithDefault);
 
+        $this->assertInstanceOf(EnvClosure::class, $consumer->getMissingWithNullDefault);
+        $this->assertSame('', (string) $consumer->getMissingWithNullDefault);
+
         $this->assertInstanceOf(EnvClosure::class, $consumer->getDsn);
         $this->assertSame('redis://example.com:6379', (string) $consumer->getDsn);
 
         $this->assertInstanceOf(EnvClosure::class, $consumer->getDsnFromParam);
         $this->assertSame('redis://example.com:6379', (string) $consumer->getDsnFromParam);
+    }
+
+    public function testEnvClosureUnescapesPercentSigns()
+    {
+        $container = new ContainerBuilder(new EnvPlaceholderParameterBag());
+        $container->setParameter('env(FOO)', 'p%%ss');
+        $container->register('consumer', EnvClosurePercentSignConsumer::class)
+            ->setPublic(true)
+            ->setAutowired(true)
+        ;
+        $container->compile();
+
+        $consumer = $container->get('consumer');
+
+        $this->assertSame('p%ss', ($consumer->getFoo)());
+        $this->assertSame('100%-p%ss', (string) $consumer->getTemplate);
     }
 
     public function testEnvClosureAutowireRefreshesAcrossEnvCacheReset()
@@ -2772,10 +2791,23 @@ class EnvClosureAutowireConsumer
         public \Stringable $getFooStringable,
         #[Autowire(env: 'MISSING')]
         public string|\Stringable $getMissingWithDefault = 'fallback',
+        #[Autowire(env: 'MISSING')]
+        public ?\Stringable $getMissingWithNullDefault = null,
         #[Autowire('redis://%env(HOST)%:%env(PORT)%')]
         public ?\Stringable $getDsn = null,
         #[Autowire('%dsn_template%')]
         public ?\Stringable $getDsnFromParam = null,
+    ) {
+    }
+}
+
+class EnvClosurePercentSignConsumer
+{
+    public function __construct(
+        #[Autowire(env: 'FOO')]
+        public \Closure $getFoo,
+        #[Autowire('100%%-%env(FOO)%')]
+        public \Stringable $getTemplate,
     ) {
     }
 }

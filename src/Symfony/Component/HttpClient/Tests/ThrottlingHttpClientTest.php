@@ -37,6 +37,24 @@ class ThrottlingHttpClientTest extends TestCase
         }
     }
 
+    public function testResetPreservesSharedQuota()
+    {
+        $factory = new RateLimiterFactory([
+            'id' => 'api',
+            'policy' => 'token_bucket',
+            'limit' => 1,
+            'rate' => ['interval' => '1 hour'],
+        ], new InMemoryStorage());
+        $inner = new MockHttpClient();
+        $client = new ThrottlingHttpClient($inner, $factory->create());
+
+        $client->request('GET', 'https://example.com/');
+        $client->reset();
+
+        $this->assertSame(0, $inner->getRequestsCount());
+        $this->assertFalse($factory->create()->consume()->isAccepted());
+    }
+
     public function testThrottling()
     {
         $failPauseHandler = static function (float $duration) {

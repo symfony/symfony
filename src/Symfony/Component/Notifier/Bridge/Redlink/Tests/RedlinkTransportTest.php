@@ -12,8 +12,10 @@
 namespace Symfony\Component\Notifier\Bridge\Redlink\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Redlink\RedlinkOptions;
 use Symfony\Component\Notifier\Bridge\Redlink\RedlinkTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
@@ -53,6 +55,15 @@ final class RedlinkTransportTest extends TransportTestCase
         yield [new PushMessage('Hi!', 'Hello!')];
         yield [new ChatMessage('Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendPreservesPercentSignsInProviderErrors()
+    {
+        $client = new MockHttpClient(new JsonMockResponse(['errors' => [['message' => 'Quota used: 100%']]], ['http_code' => 429]));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Quota used: 100%');
+        self::createTransport($client)->send(new SmsMessage('0611223344', 'Hello!'));
     }
 
     public function testMessageWithForeignOptionsIsNotSupported()

@@ -37,14 +37,14 @@ final class Preloader
 
         foreach ($list as $item) {
             if (str_starts_with($item, $cacheDir)) {
-                file_put_contents($file, \sprintf("require_once __DIR__.%s;\n", var_export(strtr(substr($item, \strlen($cacheDir)), \DIRECTORY_SEPARATOR, '/'), true)), \FILE_APPEND);
+                self::appendToFile($file, \sprintf("require_once __DIR__.%s;\n", var_export(strtr(substr($item, \strlen($cacheDir)), \DIRECTORY_SEPARATOR, '/'), true)));
                 continue;
             }
 
             $classes[] = \sprintf("\$classes[] = %s;\n", var_export($item, true));
         }
 
-        file_put_contents($file, \sprintf("\n\$classes = [];\n%s\$preloaded = Preloader::preload(\$classes, \$preloaded);\n", implode('', $classes)), \FILE_APPEND);
+        self::appendToFile($file, \sprintf("\n\$classes = [];\n%s\$preloaded = Preloader::preload(\$classes, \$preloaded);\n", implode('', $classes)));
     }
 
     public static function preload(array $classes, array $preloaded = []): array
@@ -76,6 +76,13 @@ final class Preloader
         }
 
         return $preloaded;
+    }
+
+    private static function appendToFile(string $file, string $content): void
+    {
+        if (\strlen($content) !== @file_put_contents($file, $content, \FILE_APPEND)) {
+            throw new \RuntimeException(\sprintf('Unable to append to the preload file "%s".', $file));
+        }
     }
 
     private static function doPreload(string $class, array &$preloaded): void

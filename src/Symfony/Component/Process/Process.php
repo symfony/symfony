@@ -95,7 +95,7 @@ class Process implements \IteratorAggregate
     private bool $stdioInherited = false;
     private array $options = ['suppress_errors' => true, 'bypass_shell' => true];
     private array $ignoredSignals = [];
-    /** @var list<array{'out'|'err', string}> */
+    /** @var list<array{'out'|'err', string, bool}> */
     private array $startOutput = [];
 
     private WindowsPipes|UnixPipes $processPipes;
@@ -432,10 +432,10 @@ class Process implements \IteratorAggregate
             return;
         }
 
-        // updateStatus() can already read some output: keep it for the callback of waitUntil(), which is not known yet
+        // updateStatus() can already read some output: keep it for the callback of wait() or waitUntil(), which is not known yet
         $previousCallback = $this->callback;
-        $this->callback = $startCallback = function (string $type, string $data) use ($previousCallback): bool {
-            $this->startOutput[] = [$type, $data];
+        $this->callback = $startCallback = function (string $type, string $data) use ($previousCallback, $callback): bool {
+            $this->startOutput[] = [$type, $data, null !== $callback];
 
             return $previousCallback($type, $data);
         };
@@ -499,16 +499,25 @@ class Process implements \IteratorAggregate
     {
         $this->requireProcessIsStarted(__FUNCTION__);
 
+        $startOutput = $this->startOutput;
         $this->startOutput = [];
-        $this->updateStatus(false);
 
         if (null !== $callback) {
             if (!$this->processPipes->haveReadSupport()) {
                 $this->stop(0);
                 throw new LogicException('Pass the callback to the "Process::start" method or call enableOutput to use a callback with "Process::wait".');
             }
-            $this->callback = $this->buildCallback($callback);
+            if (self::STATUS_STARTED === $this->status) {
+                $this->callback = $this->buildCallback($callback);
+            }
+            foreach ($startOutput as [$type, $data, $passedToStartCallback]) {
+                if (!$passedToStartCallback) {
+                    $callback($type, $data);
+                }
+            }
         }
+
+        $this->updateStatus(false);
 
         do {
             $this->checkTimeout();

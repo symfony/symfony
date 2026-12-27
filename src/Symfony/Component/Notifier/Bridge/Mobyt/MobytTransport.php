@@ -74,7 +74,7 @@ final class MobytTransport extends AbstractTransport
                 'user_key' => $this->accountSid,
                 'Access_token' => $this->authToken,
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

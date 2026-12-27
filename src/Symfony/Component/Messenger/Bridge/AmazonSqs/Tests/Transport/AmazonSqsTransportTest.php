@@ -25,6 +25,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use Symfony\Component\Messenger\Stamp\SentForRetryStamp;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
@@ -78,6 +79,18 @@ class AmazonSqsTransportTest extends TestCase
         $envelopes = [new Envelope(new \stdClass()), new Envelope(new \stdClass())];
         $receiver->expects($this->once())->method('get')->willReturn($envelopes);
         $this->assertSame($envelopes, $transport->get());
+    }
+
+    public function testWorkerAcknowledgementKeepsTheOriginalWhenSqsHandlesRetries()
+    {
+        $receiver = $this->createMock(AmazonSqsReceiver::class);
+        $transport = $this->getTransport(null, null, $receiver, null, false);
+        $envelope = new Envelope(new \stdClass(), [new SentForRetryStamp(true)]);
+
+        $receiver->expects($this->never())->method('ack');
+        $receiver->expects($this->once())->method('reject')->with($envelope);
+
+        $transport->ack($envelope);
     }
 
     public function testItCanAcknowledgeAMessageViaTheReceiver()

@@ -62,7 +62,7 @@ final class FortySixElksTransport extends AbstractTransport
         $endpoint = \sprintf('%s://%s/a1/sms', $this->getHttpScheme(), $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
             'auth_basic' => [$this->apiUsername, $this->apiPassword],
-            'body' => array_filter($options),
+            'body' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

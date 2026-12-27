@@ -115,10 +115,10 @@ class MailgunApiTransport extends AbstractApiTransport implements RemoteTemplate
         if ($emails = $email->getBcc()) {
             $payload['bcc'] = implode(',', $this->stringifyAddresses($emails));
         }
-        if ($email->getTextBody()) {
+        if ('' !== ($email->getTextBody() ?? '')) {
             $payload['text'] = $email->getTextBody();
         }
-        if ($html) {
+        if ('' !== ($html ?? '')) {
             $payload['html'] = $html;
         }
 

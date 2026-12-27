@@ -228,4 +228,16 @@ class TurboSmtpApiTransportTest extends TestCase
         $this->assertStringContainsString('cc@example.com', $payload['cc']);
         $this->assertStringContainsString('bcc@example.com', $payload['bcc']);
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('0')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(TurboSmtpApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new TurboSmtpApiTransport('KEY', 'SECRET'), $email, $envelope);
+
+        $this->assertSame('0', $payload['content'] ?? null);
+        $this->assertSame('0', $payload['html_content'] ?? null);
+    }
 }

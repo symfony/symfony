@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mailer\Bridge\Mailchimp\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
@@ -117,6 +118,34 @@ class MandrillApiTransportTest extends TestCase
             ['email' => 'bob@example.com', 'type' => 'to'],
             ['email' => 'alice@example.com', 'type' => 'to'],
         ], $payload['message']['to']);
+    }
+
+    public function testAllRecipientsRejected()
+    {
+        $transport = new MandrillApiTransport('KEY', new MockHttpClient(new JsonMockResponse([
+            ['_id' => 'first', 'status' => 'rejected', 'reject_reason' => 'unsigned'],
+            ['_id' => 'second', 'status' => 'invalid'],
+        ])));
+
+        $this->expectException(HttpTransportException::class);
+        $this->expectExceptionMessage('Unable to send an email: Mandrill rejected all recipients (unsigned, invalid).');
+        $transport->send((new Email())->from('a@example.org')->to('b@example.org', 'c@example.org')->text('Alert'));
+    }
+
+    #[TestWith([['status' => 'queued']])]
+    #[TestWith([['status' => 'rejected', 'reject_reason' => 'hard-bounce']])]
+    #[TestWith([['status' => 'rejected', 'reject_reason' => 'soft-bounce']])]
+    #[TestWith([['status' => 'rejected', 'reject_reason' => 'spam']])]
+    #[TestWith([['status' => 'rejected', 'reject_reason' => 'unsub']])]
+    #[TestWith([['status' => 'rejected', 'reject_reason' => 'custom']])]
+    public function testPartialDeliveriesAndDenylistedRecipientsDoNotTriggerFailover(array $second)
+    {
+        $transport = new MandrillApiTransport('KEY', new MockHttpClient(new JsonMockResponse([
+            ['_id' => 'first', 'status' => 'invalid'],
+            ['_id' => 'second'] + $second,
+        ])));
+
+        $this->assertNotNull($transport->send((new Email())->from('a@example.org')->to('b@example.org', 'c@example.org')->text('Alert')));
     }
 
     public function testSend()

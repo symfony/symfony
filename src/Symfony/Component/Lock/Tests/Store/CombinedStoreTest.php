@@ -12,14 +12,17 @@
 namespace Symfony\Component\Lock\Tests\Store;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Lock\BlockingStoreInterface;
 use Symfony\Component\Lock\Exception\InvalidArgumentException;
+use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\SharedLockStoreInterface;
 use Symfony\Component\Lock\Store\CombinedStore;
 use Symfony\Component\Lock\Store\RedisStore;
+use Symfony\Component\Lock\Strategy\ConsensusStrategy;
 use Symfony\Component\Lock\Strategy\StrategyInterface;
 use Symfony\Component\Lock\Strategy\UnanimousStrategy;
 use Symfony\Component\Lock\Test\AbstractStoreTestCase;
@@ -60,6 +63,33 @@ class CombinedStoreTest extends AbstractStoreTestCase
         $this->expectExceptionMessage('At least one store must be specified.');
 
         new CombinedStore([], new UnanimousStrategy());
+    }
+
+    #[TestWith(['save'])]
+    #[TestWith(['saveRead'])]
+    public function testStoreOutageIsNotReportedAsContention(string $method)
+    {
+        $key = new Key(__METHOD__);
+        $first = $this->createMock(SharedLockStoreInterface::class);
+        $first->expects($this->once())->method('delete')->with($key);
+        $offline = $this->createStub(SharedLockStoreInterface::class);
+        $offline->method($method)->willThrowException($failure = new LockAcquiringException('Store unavailable'));
+
+        $this->expectExceptionObject($failure);
+        (new CombinedStore([$first, $offline], new UnanimousStrategy()))->$method($key);
+    }
+
+    #[TestWith(['save'])]
+    #[TestWith(['saveRead'])]
+    public function testContentionIsReportedWhenAnotherStoreIsOffline(string $method)
+    {
+        $offline = $this->createStub(SharedLockStoreInterface::class);
+        $offline->method($method)->willThrowException(new LockAcquiringException('Store unavailable'));
+        $locked = $this->createStub(SharedLockStoreInterface::class);
+        $locked->method($method)->willThrowException(new LockConflictedException());
+
+        $this->expectException(LockConflictedException::class);
+        (new CombinedStore([$offline, $locked, $locked], new ConsensusStrategy()))->$method(new Key(__METHOD__));
     }
 
     public function testSaveThrowsExceptionOnFailure()

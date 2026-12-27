@@ -64,25 +64,30 @@ class Filesystem
                 throw new IOException(\sprintf('Failed to copy "%s" to "%s" because target file could not be opened for writing: ', $originFile, $targetFile).self::$lastError, 0, null, $originFile);
             }
 
-            $bytesCopied = stream_copy_to_stream($source, $target);
+            $bytesCopied = self::box('stream_copy_to_stream', $source, $target);
+            $error = self::$lastError ? ': '.self::$lastError : '.';
+            $incomplete = !$originIsLocal && (false === $bytesCopied || !feof($source));
             fclose($source);
             fclose($target);
             unset($source, $target);
 
-            if (!is_file($targetFile) || (!$originIsLocal && false === $bytesCopied)) {
-                throw new IOException(\sprintf('Failed to copy "%s" to "%s".', $originFile, $targetFile), 0, null, $originFile);
+            if (!is_file($targetFile) || $incomplete) {
+                throw new IOException(\sprintf('Failed to copy "%s" to "%s"', $originFile, $targetFile).$error, 0, null, $originFile);
             }
 
             if ($originIsLocal) {
                 // Like `cp`, preserve the source mode masked by the umask
                 self::box('chmod', $targetFile, fileperms($originFile) & 0o777 & ~umask());
 
-                // Like `cp`, preserve the file modification time
-                self::box('touch', $targetFile, filemtime($originFile));
-
+                $mtime = filemtime($originFile);
                 if ($bytesCopied !== $bytesOrigin = filesize($originFile)) {
-                    throw new IOException(\sprintf('Failed to copy the whole content of "%s" to "%s" (%g of %g bytes copied).', $originFile, $targetFile, $bytesCopied, $bytesOrigin), 0, null, $originFile);
+                    // Keep the incomplete copy older than its source so the next copy retries it.
+                    self::box('touch', $targetFile, $mtime - 1);
+
+                    throw new IOException(\sprintf('Failed to copy the whole content of "%s" to "%s" (%g of %g bytes copied)', $originFile, $targetFile, $bytesCopied, $bytesOrigin).$error, 0, null, $originFile);
                 }
+
+                self::box('touch', $targetFile, $mtime);
             }
         }
     }
@@ -319,7 +324,7 @@ class Filesystem
         }
 
         if (!self::box('rename', $origin, $target)) {
-            if (is_dir($origin)) {
+            if (is_dir($origin) && !is_link($target)) {
                 // The fallback removes the origin after copying, including any target inside it.
                 $parent = $target;
                 while (false === ($targetPath = realpath($parent)) && $parent !== \dirname($parent)) {
@@ -717,10 +722,15 @@ class Filesystem
 
         $dir = \dirname($filename);
 
-        if (is_link($filename) && $linkTarget = $this->readlink($filename)) {
-            $this->dumpFile(Path::makeAbsolute($linkTarget, Path::makeAbsolute($dir, getcwd())), $content);
+        $links = [];
+        while (is_link($filename) && '' !== $linkTarget = (string) $this->readlink($filename)) {
+            if (isset($links[$filename])) {
+                throw new IOException(\sprintf('Circular symbolic link detected at "%s".', $filename), 0, null, $filename);
+            }
 
-            return;
+            $links[$filename] = true;
+            $filename = Path::makeAbsolute($linkTarget, Path::makeAbsolute($dir, getcwd()));
+            $dir = \dirname($filename);
         }
 
         if (!is_dir($dir)) {
@@ -732,8 +742,8 @@ class Filesystem
         $tmpFile = $this->tempnam($dir, basename($filename));
 
         try {
-            if (false === self::box('file_put_contents', $tmpFile, $content)) {
-                throw new IOException(\sprintf('Failed to write file "%s": ', $filename).self::$lastError, 0, null, $filename);
+            if (false === self::box('file_put_contents', $tmpFile, $content) || !self::isFullyRead($content)) {
+                throw new IOException(\sprintf('Failed to write file "%s": ', $filename).(self::$lastError ?? 'The end of the input stream was not reached.'), 0, null, $filename);
             }
 
             self::box('chmod', $tmpFile, self::box('fileperms', $filename) ?: 0o666 & ~umask());
@@ -770,8 +780,8 @@ class Filesystem
             $this->mkdir($dir);
         }
 
-        if (false === self::box('file_put_contents', $filename, $content, \FILE_APPEND | ($lock ? \LOCK_EX : 0))) {
-            throw new IOException(\sprintf('Failed to write file "%s": ', $filename).self::$lastError, 0, null, $filename);
+        if (false === self::box('file_put_contents', $filename, $content, \FILE_APPEND | ($lock ? \LOCK_EX : 0)) || !self::isFullyRead($content)) {
+            throw new IOException(\sprintf('Failed to write file "%s": ', $filename).(self::$lastError ?? 'The end of the input stream was not reached.'), 0, null, $filename);
         }
     }
 
@@ -826,6 +836,15 @@ class Filesystem
         $realPath = realpath($file1);
 
         return false !== $realPath && $realPath === realpath($file2);
+    }
+
+    /**
+     * @param string|resource $content
+     */
+    private static function isFullyRead($content): bool
+    {
+        // PHP can copy a whole stream without setting its EOF flag, only a read does it for sure
+        return !\is_resource($content) || feof($content) || ('' === self::box('fread', $content, 1) && feof($content));
     }
 
     private static function assertFunctionExists(string $func): void

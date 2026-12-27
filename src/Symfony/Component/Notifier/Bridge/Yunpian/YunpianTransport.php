@@ -76,6 +76,10 @@ class YunpianTransport extends AbstractTransport
             throw new TransportException(\sprintf('Unable to send SMS: "Code: "%s". Message: "%s"".', $data['code'], $data['msg'] ?? 'Unknown reason'), $response);
         }
 
+        if (300 <= $response->getStatusCode()) {
+            throw new TransportException('Unable to send the SMS.', $response);
+        }
+
         return new SentMessage($message, (string) $this);
     }
 }

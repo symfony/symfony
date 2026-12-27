@@ -65,7 +65,7 @@ final class AllMySmsTransport extends AbstractTransport
         $endpoint = \sprintf('%s://%s/sms/send/', $this->getHttpScheme(), $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
             'auth_basic' => [$this->login, $this->apiKey],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

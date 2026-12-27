@@ -1266,6 +1266,27 @@ class InlineTest extends TestCase
         $this->assertSame(5, $value->getValue());
     }
 
+    public function testTaggedScalarsInFlowSequence()
+    {
+        $values = Inline::parse('[!number 5, !number "5", !flag false, !empty, !value null]', Yaml::PARSE_CUSTOM_TAGS);
+
+        $this->assertSame(5, $values[0]->getValue());
+        $this->assertSame('5', $values[1]->getValue());
+        $this->assertFalse($values[2]->getValue());
+        $this->assertSame('', $values[3]->getValue());
+        $this->assertNull($values[4]->getValue());
+    }
+
+    public function testTaggedScalarsInFlowMapping()
+    {
+        $values = Inline::parse('{count: !number 0, enabled: !flag false, label: !text "false", other: !value null}', Yaml::PARSE_CUSTOM_TAGS);
+
+        $this->assertSame(0, $values['count']->getValue());
+        $this->assertFalse($values['enabled']->getValue());
+        $this->assertSame('false', $values['label']->getValue());
+        $this->assertNull($values['other']->getValue());
+    }
+
     public function testUnfinishedInlineMap()
     {
         $this->expectException(ParseException::class);

@@ -38,6 +38,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
 
     private RetryStrategyInterface $strategy;
     private array $baseUris = [];
+    private array $defaultBody = [];
 
     /**
      * @param int                   $maxRetries  The maximum number of retries per request
@@ -67,6 +68,10 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
             }
         }
 
+        if (\array_key_exists('body', $options)) {
+            $clone->defaultBody = ['body' => $options['body']];
+        }
+
         $clone->maxRetries = (int) ($options['max_retries'] ?? $this->maxRetries);
         unset($options['max_retries']);
 
@@ -88,6 +93,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
             return new AsyncResponse($this->client, $method, $url, $options);
         }
 
+        $options += $this->defaultBody;
         $rewindBody = self::createBodyRewinder($options);
 
         return new AsyncResponse($this->client, $method, $url, $options, function (ChunkInterface $chunk, AsyncContext $context) use ($method, $url, $options, $maxRetries, &$baseUris, $rewindBody) {
@@ -222,7 +228,12 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
         $body = $options['body'] ?? '';
         $read = false;
 
-        if ($body instanceof \Generator || $body instanceof \NoRewindIterator) {
+        $inner = $body;
+        while ($inner instanceof \IteratorIterator && !$inner instanceof \NoRewindIterator) {
+            $inner = $inner->getInnerIterator();
+        }
+
+        if ($inner instanceof \Generator || $inner instanceof \NoRewindIterator) {
             $options['body'] = static function () use ($body, &$read) {
                 $read = true;
 

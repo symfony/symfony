@@ -71,4 +71,18 @@ final class SmsFactorTransportTest extends TransportTestCase
         $this->expectExceptionMessage('Unable to send the SMS: Unknown error');
         $transport->send(new SmsMessage('+33611223344', 'Hello World!'));
     }
+
+    public function testSendMessageEqualToZero()
+    {
+        $query = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$query): JsonMockResponse {
+            $query = $options['query'];
+
+            return new JsonMockResponse(['status' => 1, 'sent' => 1, 'ticket' => '1']);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
+
+        $this->assertSame('0', $query['text'] ?? null);
+    }
 }

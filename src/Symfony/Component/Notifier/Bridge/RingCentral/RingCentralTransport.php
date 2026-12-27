@@ -66,7 +66,7 @@ final class RingCentralTransport extends AbstractTransport
         $endpoint = \sprintf('%s://%s/restapi/v1.0/account/~/extension/~/sms', $this->getHttpScheme(), $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
             'auth_bearer' => $this->apiToken,
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

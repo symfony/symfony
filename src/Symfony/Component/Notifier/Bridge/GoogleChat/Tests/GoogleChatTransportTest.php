@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\GoogleChat\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\GoogleChat\GoogleChatOptions;
 use Symfony\Component\Notifier\Bridge\GoogleChat\GoogleChatTransport;
@@ -173,5 +174,19 @@ final class GoogleChatTransportTest extends TransportTestCase
         yield 'HTML error page' => [new MockResponse('<html>Bad Gateway</html>', ['http_code' => 502])];
         yield 'empty error body' => [new MockResponse('', ['http_code' => 502])];
         yield 'error body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 502])];
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['name' => 'spaces/a/messages/1']);
+        });
+
+        self::createTransport($client)->send(new ChatMessage('0'));
+
+        $this->assertSame('0', $body['text'] ?? null);
     }
 }

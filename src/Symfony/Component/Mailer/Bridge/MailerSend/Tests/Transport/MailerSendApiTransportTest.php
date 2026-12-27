@@ -391,4 +391,16 @@ class MailerSendApiTransportTest extends TestCase
         $this->expectExceptionMessage('Too many "Symfony\Component\Mailer\Header\TagHeader" instances present in the email headers. MailerSend does not accept more than 5 tags on an email.');
         $method->invoke($transport, $email, $envelope);
     }
+
+    public function testBodiesEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('0')->html('0');
+        $envelope = new Envelope(new Address('foo@example.com'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(MailerSendApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailerSendApiTransport('ACCESS_KEY'), $email, $envelope);
+
+        $this->assertSame('0', $payload['text'] ?? null);
+        $this->assertSame('0', $payload['html'] ?? null);
+    }
 }

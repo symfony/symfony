@@ -1981,7 +1981,7 @@ class PhpDumper extends Dumper
                 }
 
                 if ($value instanceof EnvClosureArgument) {
-                    $closure = \sprintf('fn () => %s', $this->export($value->getValue()));
+                    $closure = \sprintf('fn () => %s', str_replace('%%', '%', $this->export($value->getValue())));
                     $code = \sprintf('new \\%s(%s, %s)', EnvClosure::class, $closure, $this->export($value->getDefault()));
 
                     return $value->isStringable() ? $code : (null !== $value->getDefault() ? $code.'->__invoke(...)' : $closure);

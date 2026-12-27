@@ -62,7 +62,7 @@ final class RocketChatTransport extends AbstractTransport
 
         $endpoint = \sprintf('%s://%s/hooks/%s', $this->getHttpScheme(), $this->getEndpoint(), $this->accessToken);
         $response = $this->client->request('POST', $endpoint, [
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

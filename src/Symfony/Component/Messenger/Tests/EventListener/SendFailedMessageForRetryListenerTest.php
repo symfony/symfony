@@ -380,6 +380,33 @@ class SendFailedMessageForRetryListenerTest extends TestCase
         $this->assertTrue($sentForRetryStamp->isSent);
     }
 
+    #[DataProvider('provideShortHistorySizes')]
+    public function testShortRetryHistoryKeepsLatestAttempt(int $historySize)
+    {
+        $senders = new Container();
+        $sender = $this->createMock(SenderInterface::class);
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (Envelope $envelope) use ($historySize) {
+            $this->assertCount($historySize, $envelope->all(DelayStamp::class));
+            $this->assertCount($historySize, $envelope->all(RedeliveryStamp::class));
+            $this->assertSame(3, RedeliveryStamp::getRetryCountFromEnvelope($envelope));
+
+            return $envelope;
+        });
+        $senders->set('receiver', $sender);
+        $strategies = new Container();
+        $strategies->set('receiver', new MultiplierRetryStrategy());
+        $listener = new SendFailedMessageForRetryListener($senders, $strategies, null, null, $historySize);
+        $envelope = new Envelope(new \stdClass(), [new DelayStamp(100), new RedeliveryStamp(1), new DelayStamp(200), new RedeliveryStamp(2)]);
+
+        $listener->onMessageFailed(new WorkerMessageFailedEvent($envelope, 'receiver', new RecoverableMessageHandlingException()));
+    }
+
+    public static function provideShortHistorySizes(): iterable
+    {
+        yield [1];
+        yield [2];
+    }
+
     public function testEnvelopeKeepOnlyTheLast10Stamps()
     {
         $exception = new \Exception('no!');

@@ -130,6 +130,23 @@ class DoctrineReceiverTest extends TestCase
         $this->assertCount(1, $actualEnvelopes);
     }
 
+    public function testInspectingAnUndecodableMessageDoesNotRejectIt()
+    {
+        $serializer = $this->createStub(PhpSerializer::class);
+        $serializer->method('decode')->willThrowException(new MessageDecodingFailedException('Unknown message'));
+        $connection = $this->createMock(Connection::class);
+        $connection->method('find')->willReturn($this->createDoctrineEnvelope());
+        $connection->method('findAll')->willReturn([$this->createDoctrineEnvelope()]);
+        $connection->expects($this->never())->method('reject');
+        $receiver = new DoctrineReceiver($connection, $serializer);
+
+        foreach ([$receiver->find(1), ...$receiver->all()] as $envelope) {
+            $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());
+            $this->assertSame('Unknown message', $envelope->getMessage()->getMessage());
+            $this->assertSame(1, $envelope->last(TransportMessageIdStamp::class)->getId());
+        }
+    }
+
     public function testAll()
     {
         $serializer = $this->createSerializer();

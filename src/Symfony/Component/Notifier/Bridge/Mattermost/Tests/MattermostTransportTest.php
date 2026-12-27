@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Mattermost\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Mattermost\MattermostTransport;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
@@ -43,5 +44,19 @@ final class MattermostTransportTest extends TransportTestCase
     {
         yield [new SmsMessage('0611223344', 'Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendMessageEqualToZero()
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['id' => '1'], ['http_code' => 201]);
+        });
+
+        self::createTransport($client)->send(new ChatMessage('0'));
+
+        $this->assertSame('0', $body['message'] ?? null);
     }
 }

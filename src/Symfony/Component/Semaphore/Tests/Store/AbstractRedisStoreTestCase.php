@@ -61,4 +61,20 @@ abstract class AbstractRedisStoreTestCase extends AbstractStoreTestCase
 
         $store->delete($key);
     }
+
+    public function testExpiredPermitDoesNotExistBeforeCleanup()
+    {
+        $redis = $this->getRedisConnection();
+        $store = new RedisStore($redis);
+        $key = new Key(uniqid(__METHOD__, true), 1);
+
+        $store->save($key, 30);
+        $this->assertTrue($store->exists($key));
+
+        $store->putOffExpiration($key, 0.01);
+        usleep(20000);
+        $this->assertFalse($store->exists($key));
+
+        $store->delete($key);
+    }
 }

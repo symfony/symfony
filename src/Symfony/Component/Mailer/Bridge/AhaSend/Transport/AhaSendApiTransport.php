@@ -156,10 +156,10 @@ final class AhaSendApiTransport extends AbstractApiTransport
             'subject' => $email->getSubject(),
         ];
 
-        if ($text = $email->getTextBody()) {
+        if ('' !== $text = $email->getTextBody() ?? '') {
             $payload['text_content'] = $text;
         }
-        if ($html = $email->getHtmlBody()) {
+        if ('' !== $html = $email->getHtmlBody() ?? '') {
             $payload['html_content'] = $html;
         }
         if ($replyTo = $email->getReplyTo()) {
@@ -199,10 +199,10 @@ final class AhaSendApiTransport extends AbstractApiTransport
             ],
         ];
 
-        if ($text = $email->getTextBody()) {
+        if ('' !== $text = $email->getTextBody() ?? '') {
             $payload['content']['text_body'] = $text;
         }
-        if ($html = $email->getHtmlBody()) {
+        if ('' !== $html = $email->getHtmlBody() ?? '') {
             $payload['content']['html_body'] = $html;
         }
         if ($replyTo = $email->getReplyTo()) {

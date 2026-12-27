@@ -90,6 +90,22 @@ class CompletionInputTest extends TestCase
         yield 'end' => [CompletionInput::fromTokens(['bin/console', 'symfony', 'sensiolabs'], 3), CompletionInput::TYPE_NONE, null, ''];
     }
 
+    public function testBindWithTokensAfterTheCursor()
+    {
+        $definition = new InputDefinition([
+            new InputArgument('first-arg'),
+            new InputArgument('second-arg'),
+        ]);
+
+        $input = CompletionInput::fromTokens(['bin/console', 'symf', 'sensiolabs'], 1);
+        $input->bind($definition);
+
+        $this->assertSame(CompletionInput::TYPE_ARGUMENT_VALUE, $input->getCompletionType());
+        $this->assertSame('first-arg', $input->getCompletionName());
+        $this->assertSame('symf', $input->getCompletionValue());
+        $this->assertSame('sensiolabs', $input->getArgument('second-arg'));
+    }
+
     #[DataProvider('provideBindWithLastArrayArgumentData')]
     public function testBindWithLastArrayArgument(CompletionInput $input, ?string $expectedValue)
     {

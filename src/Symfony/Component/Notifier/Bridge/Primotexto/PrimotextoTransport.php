@@ -55,7 +55,7 @@ final class PrimotextoTransport extends AbstractTransport
                 'X-Primotexto-ApiKey' => $this->apiKey,
                 'Content-Type' => 'application/json',
             ],
-            'json' => array_filter($options),
+            'json' => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
         ]);
 
         try {

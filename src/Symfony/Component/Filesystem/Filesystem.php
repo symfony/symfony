@@ -65,11 +65,12 @@ class Filesystem
             }
 
             $bytesCopied = stream_copy_to_stream($source, $target);
+            $incomplete = !$originIsLocal && (false === $bytesCopied || !feof($source));
             fclose($source);
             fclose($target);
             unset($source, $target);
 
-            if (!is_file($targetFile) || (!$originIsLocal && false === $bytesCopied)) {
+            if (!is_file($targetFile) || $incomplete) {
                 throw new IOException(\sprintf('Failed to copy "%s" to "%s".', $originFile, $targetFile), 0, null, $originFile);
             }
 

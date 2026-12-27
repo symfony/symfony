@@ -26,16 +26,27 @@ use Symfony\Component\Process\Process;
  */
 class FilesystemTest extends FilesystemTestCase
 {
-    public function testCopyReportsRemoteReadFailure()
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([''])]
+    public function testCopyReportsRemoteReadFailure(string|false $failure)
     {
         if (!\ini_get('allow_url_fopen')) {
             $this->markTestSkipped('URL wrappers are disabled.');
         }
 
         $wrapper = new class extends Fixtures\MockStream\MockStream {
-            public function stream_read(int $count): false
+            public static string|false $failure;
+            private bool $started = false;
+
+            public function stream_read(int $count): string|false
             {
-                return false;
+                if ($this->started) {
+                    return self::$failure;
+                }
+
+                $this->started = true;
+
+                return 'partial';
             }
 
             public function stream_eof(): bool
@@ -48,6 +59,7 @@ class FilesystemTest extends FilesystemTestCase
                 return [];
             }
         };
+        $wrapper::$failure = $failure;
         stream_wrapper_register('failedcopy', $wrapper::class, \STREAM_IS_URL);
 
         try {

@@ -70,8 +70,7 @@ final class MultiChoiceInputTest extends AbstractInputTestCase
         yield 'style-normal' => ['normal'];
     }
 
-    #[DataProvider('styles')]
-    public function testStyleThrowsWithUnknownStyle(string $value)
+    public function testStyleThrowsWithUnknownStyle()
     {
         $this->expectException(InvalidArgumentException::class);
 

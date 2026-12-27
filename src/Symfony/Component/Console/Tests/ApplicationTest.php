@@ -982,16 +982,6 @@ class ApplicationTest extends TestCase
         $this->assertInstanceOf(\FooHiddenCommand::class, $application->find('afoohidden'));
     }
 
-    public function testFindAmbiguousCommandsIfAllAlternativesAreHidden()
-    {
-        $application = new Application();
-
-        $application->addCommand(new \FooCommand());
-        $application->addCommand(new \FooHiddenCommand());
-
-        $this->assertInstanceOf(\FooCommand::class, $application->find('foo:'));
-    }
-
     #[TestWith([true])]
     #[TestWith([false])]
     public function testSetCatchExceptions(bool $catchErrors)

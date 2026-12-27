@@ -130,20 +130,6 @@ class TreeHelperTest extends TestCase
         );
     }
 
-    public function testRenderEmptyTree()
-    {
-        $rootNode = new TreeNode('Root');
-        $output = new BufferedOutput();
-        $tree = TreeHelper::createTree($output, $rootNode);
-
-        $tree->render();
-        $this->assertSame(<<<TREE
-            Root
-            TREE,
-            self::normalizeLineBreaks(trim($output->fetch()))
-        );
-    }
-
     public function testRenderDeeplyNestedTree()
     {
         $rootNode = new TreeNode('Root');

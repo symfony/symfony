@@ -16,6 +16,29 @@ use Symfony\Component\Mime\Encoder\QpContentEncoder;
 
 class QpContentEncoderTest extends TestCase
 {
+    public function testFailedReadDoesNotProduceAnEmptyBody()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'payload');
+        rewind($stream);
+        $filter = new class extends \php_user_filter {
+            public function filter($in, $out, &$consumed, bool $closing): int
+            {
+                while ($bucket = stream_bucket_make_writeable($in)) {
+                    $consumed += $bucket->datalen;
+                }
+
+                return \PSFS_ERR_FATAL;
+            }
+        };
+        stream_filter_register('mime.quoted-printable.failure', $filter::class);
+        stream_filter_append($stream, 'mime.quoted-printable.failure', \STREAM_FILTER_READ);
+
+        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to read the content stream.');
+        iterator_to_array((new QpContentEncoder())->encodeByteStream($stream));
+    }
+
     public function testReplaceLastChar()
     {
         $encoder = new QpContentEncoder();

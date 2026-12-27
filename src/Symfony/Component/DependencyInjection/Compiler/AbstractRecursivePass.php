@@ -86,9 +86,16 @@ abstract class AbstractRecursivePass implements CompilerPassInterface
         } elseif ($value instanceof Expression && $this->processExpressions) {
             $this->getExpressionLanguage()->compile((string) $value, ['this' => 'container', 'args' => 'args']);
         } elseif ($value instanceof Definition) {
-            $value->setArguments($this->processValue($value->getArguments()));
-            $value->setProperties($this->processValue($value->getProperties()));
-            $value->setMethodCalls($this->processValue($value->getMethodCalls()));
+            // most passes leave most definitions unchanged
+            if (($arguments = $value->getArguments()) && $arguments !== $processedValue = $this->processValue($arguments)) {
+                $value->setArguments($processedValue);
+            }
+            if (($properties = $value->getProperties()) && $properties !== $processedValue = $this->processValue($properties)) {
+                $value->setProperties($processedValue);
+            }
+            if (($calls = $value->getMethodCalls()) && $calls !== $processedValue = $this->processValue($calls)) {
+                $value->setMethodCalls($processedValue);
+            }
 
             $changes = $value->getChanges();
             if (isset($changes['factory'])) {

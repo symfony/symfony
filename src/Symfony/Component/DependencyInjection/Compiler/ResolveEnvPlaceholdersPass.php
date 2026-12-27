@@ -52,7 +52,7 @@ class ResolveEnvPlaceholdersPass extends AbstractRecursivePass
 
         $value = parent::processValue($value, $isRoot);
 
-        if ($value && \is_array($value) && !$isRoot) {
+        if (\is_array($value) && !$isRoot && !array_is_list($value)) {
             $value = array_combine($this->container->resolveEnvPlaceholders(array_keys($value), $this->format), $value);
         }
 

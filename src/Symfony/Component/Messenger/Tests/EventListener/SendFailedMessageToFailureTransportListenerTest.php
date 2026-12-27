@@ -52,7 +52,7 @@ class SendFailedMessageToFailureTransportListenerTest extends TestCase
         $sender = $this->createMock(SenderInterface::class);
         $sender->expects($this->never())->method('send');
 
-        $listener = new SendFailedMessageToFailureTransportListener(new ServiceLocator([]));
+        $listener = new SendFailedMessageToFailureTransportListener(new ServiceLocator(['my_receiver' => static fn () => $sender]));
 
         $envelope = new Envelope(new \stdClass());
         $event = new WorkerMessageFailedEvent($envelope, 'my_receiver', new \Exception());
@@ -173,7 +173,10 @@ class SendFailedMessageToFailureTransportListenerTest extends TestCase
             return true;
         }))->willReturnArgument(0);
 
+        $otherSender = $this->createMock(SenderInterface::class);
+        $otherSender->expects($this->never())->method('send');
         $serviceLocator = new ServiceLocator([
+            'other_receiver' => static fn () => $otherSender,
             $receiverName => static fn () => $sender,
         ]);
 

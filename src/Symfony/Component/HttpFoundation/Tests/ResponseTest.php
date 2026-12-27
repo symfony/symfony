@@ -35,6 +35,9 @@ class ResponseTest extends ResponseTestCase
         $response = new Response();
         $responseClone = clone $response;
         $this->assertEquals($response, $responseClone);
+
+        $responseClone->headers->set('X-Test', 'clone');
+        $this->assertFalse($response->headers->has('X-Test'));
     }
 
     public function testSendHeaders()

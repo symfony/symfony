@@ -36,7 +36,7 @@ class RoutableMessageBusTest extends TestCase
         $bus1->expects($this->never())->method('dispatch');
         $bus2->expects($this->once())->method('dispatch')->with($envelope, [$stamp])->willReturn($envelope);
 
-        $routableBus = new RoutableMessageBus($container);
+        $routableBus = new RoutableMessageBus($container, $bus1);
         $this->assertSame($envelope, $routableBus->dispatch($envelope, [$stamp]));
     }
 

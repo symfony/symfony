@@ -762,6 +762,25 @@ class EmailTest extends TestCase
         $this->assertEquals([$att->getPreparedHeaders(), $inline->getPreparedHeaders()], array_map(static fn (DataPart $a) => $a->getPreparedHeaders(), $e->getAttachments()));
     }
 
+    public function testSerializationPreservesRenderedBodiesFromPipes()
+    {
+        if (!\function_exists('popen')) {
+            $this->markTestSkipped('popen is required.');
+        }
+
+        $email = (new Email())
+            ->from('sender@example.org')
+            ->to('receiver@example.org')
+            ->text(popen('echo plain', 'r'))
+            ->html(popen('echo html', 'r'));
+
+        $email->toString();
+        $queued = unserialize(serialize($email));
+
+        $this->assertSame('plain', trim($queued->getTextBody()));
+        $this->assertSame('html', trim($queued->getHtmlBody()));
+    }
+
     public function testSerialize()
     {
         $r = fopen('php://memory', 'r+', false);

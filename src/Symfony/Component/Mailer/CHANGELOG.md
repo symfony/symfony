@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the repeatable `--attach` option to `mailer:test` to send files with a test email
  * Allow env var processors in `mailer.envelope.recipients` to resolve lists of addresses
 
 8.2

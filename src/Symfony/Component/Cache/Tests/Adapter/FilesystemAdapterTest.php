@@ -57,6 +57,36 @@ class FilesystemAdapterTest extends AdapterTestCase
         $this->assertTrue($pool->hasItem('expired'));
     }
 
+    public function testVersionedClearKeepsParentAndSiblingEntries()
+    {
+        $root = new FilesystemAdapter('versioned');
+        $root->enableVersioning();
+        $root->save($root->getItem('item')->set('root'));
+        $child = $root->withSubNamespace('child');
+        $child->save($child->getItem('item')->set('child'));
+        $sibling = $root->withSubNamespace('sibling');
+        $sibling->save($sibling->getItem('item')->set('sibling'));
+
+        $this->assertTrue($child->clear());
+        $this->assertFalse($root->withSubNamespace('child')->hasItem('item'));
+        $root->reset();
+        $this->assertSame('root', $root->getItem('item')->get());
+        $this->assertSame('sibling', $root->withSubNamespace('sibling')->getItem('item')->get());
+    }
+
+    public function testVersionedClearByPrefixAfterReset()
+    {
+        $pool = new FilesystemAdapter('versioned-prefix');
+        $pool->enableVersioning();
+        $pool->save($pool->getItem('orders')->set('keep'));
+        $pool->save($pool->getItem('products')->set('discard'));
+        $pool->reset();
+
+        $this->assertTrue($pool->clear('prod'));
+        $this->assertFalse($pool->hasItem('products'));
+        $this->assertSame('keep', $pool->getItem('orders')->get());
+    }
+
     public function testDeleteItemsWhenUnlinkFails()
     {
         $cache = $this->createCachePool();

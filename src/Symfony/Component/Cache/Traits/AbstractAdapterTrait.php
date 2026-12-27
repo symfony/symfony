@@ -105,7 +105,7 @@ trait AbstractAdapterTrait
 
     public function clear(string $prefix = ''): bool
     {
-        if ($cleared = $this->versioningIsEnabled) {
+        if ($cleared = $this->versioningIsEnabled && '' === $prefix && ($this->rootNamespace ?? $this->namespace) === $this->namespace) {
             $this->deferred = [];
             $rootNamespace = $this->rootNamespace ??= $this->namespace;
             if ('' === $namespaceVersionToClear = $this->namespaceVersion) {
@@ -141,11 +141,24 @@ trait AbstractAdapterTrait
                     }
                 }
             }
-            $namespaceToClear = $this->namespace.$prefix;
+            $namespaceToClear = $this->namespace;
         }
 
         try {
-            return $this->doClear($namespaceToClear) || $cleared;
+            if ($this->versioningIsEnabled && '' !== $prefix) {
+                $version = $this->namespaceVersion;
+                if ('' === $version) {
+                    foreach ($this->doFetch([static::NS_SEPARATOR.($this->rootNamespace ?? $this->namespace)]) as $value) {
+                        $version = $value;
+                    }
+                    if ('' === $version) {
+                        return true;
+                    }
+                }
+                $namespaceToClear .= $version;
+            }
+
+            return $this->doClear($namespaceToClear.$prefix) || $cleared;
         } catch (\Exception $e) {
             CacheItem::log($this->logger, 'Failed to clear the cache: '.$e->getMessage(), ['exception' => $e, 'cache-adapter' => get_debug_type($this)]);
 

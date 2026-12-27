@@ -140,7 +140,7 @@ class RoundRobinTransport implements TransportInterface
 
     protected function isTransportDead(TransportInterface $transport): bool
     {
-        return $this->deadTransports->offsetExists($transport);
+        return $this->deadTransports->offsetExists($transport) || $this->triedTransports->offsetExists($transport);
     }
 
     protected function getInitialCursor(): int

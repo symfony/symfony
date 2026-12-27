@@ -11,7 +11,10 @@
 
 namespace Symfony\Component\Lock\Tests\Store;
 
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\Store\SemaphoreStore;
@@ -29,6 +32,17 @@ class SemaphoreStoreTest extends AbstractStoreTestCase
     protected function getStore(): PersistingStoreInterface
     {
         return new SemaphoreStore();
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testBlockingAcquisitionFailsWhenSemaphoreCannotBeAllocated()
+    {
+        require __DIR__.'/../Fixtures/sem_get.php';
+
+        $this->expectException(LockStorageException::class);
+
+        (new SemaphoreStore())->waitAndSave(new Key(__METHOD__));
     }
 
     public function testResourceRemoval()

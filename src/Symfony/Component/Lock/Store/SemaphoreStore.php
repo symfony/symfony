@@ -14,6 +14,7 @@ namespace Symfony\Component\Lock\Store;
 use Symfony\Component\Lock\BlockingStoreInterface;
 use Symfony\Component\Lock\Exception\InvalidArgumentException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\Lock\Key;
 
 /**
@@ -60,9 +61,13 @@ class SemaphoreStore implements BlockingStoreInterface
         $resource = @sem_get($keyId);
         $acquired = $resource && @sem_acquire($resource, !$blocking);
 
-        while ($blocking && !$acquired) {
+        while ($blocking && $resource && !$acquired) {
             $resource = @sem_get($keyId);
             $acquired = $resource && @sem_acquire($resource);
+        }
+
+        if (!$resource) {
+            throw new LockStorageException('Failed to obtain a semaphore.');
         }
 
         if (!$acquired) {

@@ -52,6 +52,44 @@ class DebugCommandTest extends TestCase
         putenv($this->colSize ? 'COLUMNS='.$this->colSize : 'COLUMNS');
     }
 
+    public function testJsonOutput()
+    {
+        $tester = new CommandTester(new DebugCommand(
+            ['commands' => [DummyCommand::class => [[DummyCommandHandler::class, ['priority' => 5]]], DummyQuery::class => []], 'queries' => []],
+            [DummyCommand::class => ['messenger.transport.async']],
+            ['async' => 'messenger.transport.async'],
+            [],
+            ['async' => 'failed'],
+            [],
+            ['commands' => [['handle', HandleMessageMiddleware::class]]],
+        ));
+
+        $this->assertSame(0, $tester->execute(['--format' => 'json', 'bus' => 'commands', '--message' => DummyCommand::class, '--middleware' => true], ['decorated' => true]));
+        $this->assertSame([
+            'buses' => [[
+                'name' => 'commands',
+                'messages' => [[
+                    'class' => DummyCommand::class,
+                    'handlers' => [['id' => DummyCommandHandler::class, 'options' => ['priority' => 5]]],
+                    'transports' => ['async'],
+                ]],
+                'middleware' => [['id' => 'handle', 'class' => HandleMessageMiddleware::class]],
+            ]],
+            'transports' => [[
+                'name' => 'async',
+                'rules' => [['message' => DummyCommand::class, 'source' => 'configuration']],
+                'failure_transport' => 'failed',
+            ]],
+        ], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testJsonWithoutHandlers()
+    {
+        $tester = new CommandTester(new DebugCommand(['default' => []]));
+        $tester->execute(['--format' => 'json']);
+        $this->assertSame(['buses' => [['name' => 'default', 'messages' => []]], 'transports' => []], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
     public function testOutput()
     {
         $command = new DebugCommand([

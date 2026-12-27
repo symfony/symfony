@@ -161,6 +161,23 @@ class GetSetMethodNormalizerTest extends TestCase
         );
     }
 
+    public function testAliasesOfIgnoredAttributesFollowTheContext()
+    {
+        $data = ['FOO' => 'foo', 'BAR' => 'bar'];
+
+        $obj = $this->normalizer->denormalize($data, GetSetDummy::class, 'any', [AbstractNormalizer::IGNORED_ATTRIBUTES => ['foo']]);
+        $this->assertNull($obj->getFoo());
+        $this->assertSame('bar', $obj->getBar());
+
+        $obj = $this->normalizer->denormalize($data, GetSetDummy::class, 'any', [AbstractNormalizer::IGNORED_ATTRIBUTES => ['bar']]);
+        $this->assertSame('foo', $obj->getFoo());
+        $this->assertNull($obj->getBar());
+
+        $obj = $this->normalizer->denormalize($data, GetSetDummy::class, 'any');
+        $this->assertSame('foo', $obj->getFoo());
+        $this->assertSame('bar', $obj->getBar());
+    }
+
     public function testDenormalizeWithObject()
     {
         $data = new \stdClass();

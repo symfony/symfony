@@ -47,6 +47,9 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
     /** @var array<string, PropertyWriteInfo|false> */
     private array $adderWriteInfoCache = [];
 
+    private array $ignoredAttributes = [];
+    private array $foldedIgnoredAttributes = [];
+
     protected PropertyAccessorInterface $propertyAccessor;
     protected $propertyInfoExtractor;
     private $writeInfoExtractor;
@@ -180,11 +183,13 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
         }
 
         if ($ignoredAttributes = $context[self::IGNORED_ATTRIBUTES] ?? $this->defaultContext[self::IGNORED_ATTRIBUTES]) {
-            $foldedAttribute = strtolower(str_replace(['_', ' '], '', $attribute));
-            foreach ($ignoredAttributes as $ignoredAttribute) {
-                if ($foldedAttribute === strtolower(str_replace(['_', ' '], '', $ignoredAttribute)) && $this->isWrittenByMethod($class, $attribute, $context)) {
-                    return false;
-                }
+            if ($ignoredAttributes !== $this->ignoredAttributes) {
+                $this->foldedIgnoredAttributes = array_fill_keys(array_map(static fn ($ignoredAttribute) => strtolower(str_replace(['_', ' '], '', $ignoredAttribute)), $ignoredAttributes), true);
+                $this->ignoredAttributes = $ignoredAttributes;
+            }
+
+            if (isset($this->foldedIgnoredAttributes[strtolower(str_replace(['_', ' '], '', $attribute))]) && $this->isWrittenByMethod($class, $attribute, $context)) {
+                return false;
             }
         }
 

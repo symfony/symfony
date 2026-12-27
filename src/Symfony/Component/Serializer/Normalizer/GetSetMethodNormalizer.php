@@ -41,6 +41,9 @@ final class GetSetMethodNormalizer extends AbstractObjectNormalizer
     private static array $reflectionCache = [];
     private static array $setterAccessibleCache = [];
 
+    private array $ignoredAttributes = [];
+    private array $lowercasedIgnoredAttributes = [];
+
     public function getSupportedTypes(?string $format): array
     {
         return ['object' => true];
@@ -212,13 +215,13 @@ final class GetSetMethodNormalizer extends AbstractObjectNormalizer
 
         $setter = 'set'.$attribute;
         if ($reflection->hasMethod($setter) && $this->isSetMethod($reflection->getMethod($setter))) {
-            foreach ($context[self::IGNORED_ATTRIBUTES] ?? $this->defaultContext[self::IGNORED_ATTRIBUTES] as $ignoredAttribute) {
-                if (!strcasecmp($attribute, $ignoredAttribute)) {
-                    return false;
-                }
+            $ignoredAttributes = $context[self::IGNORED_ATTRIBUTES] ?? $this->defaultContext[self::IGNORED_ATTRIBUTES];
+            if ($ignoredAttributes !== $this->ignoredAttributes) {
+                $this->lowercasedIgnoredAttributes = array_fill_keys(array_map(strtolower(...), $ignoredAttributes), true);
+                $this->ignoredAttributes = $ignoredAttributes;
             }
 
-            return true;
+            return !isset($this->lowercasedIgnoredAttributes[strtolower($attribute)]);
         }
 
         $constructor = $reflection->getConstructor();

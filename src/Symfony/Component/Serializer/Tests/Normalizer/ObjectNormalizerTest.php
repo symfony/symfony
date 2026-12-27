@@ -2354,6 +2354,29 @@ class ObjectNormalizerTest extends TestCase
         $this->assertSame(['a'], $object->categories);
     }
 
+    public function testAliasesOfIgnoredAttributesFollowTheContext()
+    {
+        $class = (new class {
+            public array $written = [];
+
+            public function setBarData(int $barData): void
+            {
+                $this->written[] = 'barData';
+            }
+
+            public function setBazData(int $bazData): void
+            {
+                $this->written[] = 'bazData';
+            }
+        })::class;
+        $normalizer = new ObjectNormalizer();
+        $data = ['BARDATA' => 1, 'BAZDATA' => 2];
+
+        $this->assertSame(['bazData'], $normalizer->denormalize($data, $class, null, [AbstractNormalizer::IGNORED_ATTRIBUTES => ['barData']])->written);
+        $this->assertSame(['barData'], $normalizer->denormalize($data, $class, null, [AbstractNormalizer::IGNORED_ATTRIBUTES => ['bazData']])->written);
+        $this->assertSame(['barData', 'bazData'], $normalizer->denormalize($data, $class)->written);
+    }
+
     #[DataProvider('provideExcludedCollections')]
     public function testExcludedCollectionCannotBeWrittenThroughAnotherNameOfItsAdder(string $class, string $key, array $context)
     {

@@ -13,6 +13,9 @@ namespace Symfony\Component\Mailer\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Completion\CompletionInput;
+use Symfony\Component\Console\Completion\CompletionSuggestions;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -31,6 +34,13 @@ final class MailerTestCommand extends Command
         parent::__construct();
     }
 
+    public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
+    {
+        if ($input->mustSuggestOptionValuesFor('attach')) {
+            $suggestions->suggestPaths();
+        }
+    }
+
     protected function configure(): void
     {
         $this
@@ -38,6 +48,7 @@ final class MailerTestCommand extends Command
             ->addOption('from', null, InputOption::VALUE_REQUIRED, 'The sender of the message', 'from@example.org')
             ->addOption('subject', null, InputOption::VALUE_REQUIRED, 'The subject of the message', 'Testing transport')
             ->addOption('body', null, InputOption::VALUE_REQUIRED, 'The body of the message', 'Testing body')
+            ->addOption('attach', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Path to a file to attach (repeat for multiple files)')
             ->addOption('transport', null, InputOption::VALUE_REQUIRED, 'The transport to be used')
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> command tests a Mailer transport by sending a simple email message:
@@ -47,6 +58,10 @@ final class MailerTestCommand extends Command
                 You can also specify a specific transport:
 
                     <info>%command.invocation% to@example.com --transport=transport_name</info>
+
+                To attach one or more files:
+
+                    <info>%command.invocation% to@example.com --attach=invoice.pdf --attach=report.csv</info>
 
                 Note that this command bypasses the Messenger bus if configured.
 
@@ -64,6 +79,14 @@ final class MailerTestCommand extends Command
         ;
         if ($transport = $input->getOption('transport')) {
             $message->getHeaders()->addTextHeader('X-Transport', $transport);
+        }
+
+        foreach ($input->getOption('attach') as $path) {
+            if (!is_file($path) || !is_readable($path)) {
+                throw new InvalidArgumentException(\sprintf('Cannot attach "%s": the file does not exist or is not readable.', $path));
+            }
+
+            $message->attachFromPath($path);
         }
 
         $this->transport->send($message);

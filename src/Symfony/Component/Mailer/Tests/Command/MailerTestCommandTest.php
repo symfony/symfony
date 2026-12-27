@@ -12,6 +12,9 @@
 namespace Symfony\Component\Mailer\Tests\Command;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Completion\CompletionInput;
+use Symfony\Component\Console\Completion\CompletionSuggestions;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Mailer\Command\MailerTestCommand;
 use Symfony\Component\Mailer\Transport\TransportInterface;
@@ -45,6 +48,42 @@ class MailerTestCommandTest extends TestCase
             '--subject' => $subject,
             '--body' => $body,
         ]);
+    }
+
+    public function testSendsAttachments()
+    {
+        $mailer = $this->createMock(TransportInterface::class);
+        $mailer->expects($this->once())->method('send')->willReturnCallback(function (Email $message) {
+            $attachments = $message->getAttachments();
+            $this->assertCount(2, $attachments);
+            $this->assertSame(basename(__FILE__), $attachments[0]->getFilename());
+            $this->assertSame(file_get_contents(__DIR__.'/../../LICENSE'), $attachments[1]->getBody());
+        });
+
+        $tester = new CommandTester(new MailerTestCommand($mailer));
+        $tester->execute(['to' => 'to@example.com', '--attach' => [__FILE__, __DIR__.'/../../LICENSE']]);
+    }
+
+    public function testMissingAttachmentPreventsSending()
+    {
+        $mailer = $this->createMock(TransportInterface::class);
+        $mailer->expects($this->never())->method('send');
+        $tester = new CommandTester(new MailerTestCommand($mailer));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('missing.pdf');
+        $tester->execute(['to' => 'to@example.com', '--attach' => [__FILE__, __DIR__.'/missing.pdf']]);
+    }
+
+    public function testCompletesAttachmentPaths()
+    {
+        $command = new MailerTestCommand($this->createStub(TransportInterface::class));
+        $input = CompletionInput::fromTokens(['bin/console', '--attach', ''], 2);
+        $input->bind($command->getDefinition());
+
+        $command->complete($input, $suggestions = new CompletionSuggestions());
+
+        $this->assertSame('paths', $suggestions->getPathSuggestion());
     }
 
     public function testUsesCustomTransport()

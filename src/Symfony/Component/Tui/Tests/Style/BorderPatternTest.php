@@ -43,6 +43,9 @@ class BorderPatternTest extends TestCase
         yield 'normal' => [BorderPattern::NORMAL, 'normal', false];
         yield 'rounded' => [BorderPattern::ROUNDED, 'rounded', false];
         yield 'double' => [BorderPattern::DOUBLE, 'double', false];
+        yield 'heavy' => [BorderPattern::HEAVY, 'heavy', false];
+        yield 'dashed' => [BorderPattern::DASHED, 'dashed', false];
+        yield 'dotted' => [BorderPattern::DOTTED, 'dotted', false];
         yield 'tall' => [BorderPattern::TALL, 'tall', false];
         yield 'wide' => [BorderPattern::WIDE, 'wide', false];
         yield 'tall-medium' => [BorderPattern::TALL_MEDIUM, 'tallMedium', false];

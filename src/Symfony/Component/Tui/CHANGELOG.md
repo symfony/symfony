@@ -10,6 +10,7 @@ CHANGELOG
  * Add a `group` key to the items of `SelectListWidget`, drawn as headings
  * Add `SelectListWidget::getItems()` and `SelectListWidget::getSelectedIndex()`
  * Add the `SteadyBlock`, `SteadyUnderline` and `SteadyBar` cases to `CursorShape` for a cursor that does not blink
+ * Add the `heavy`, `dashed` and `dotted` border patterns, with their `border-heavy`, `border-dashed` and `border-dotted` utility classes
 
 8.2
 ---

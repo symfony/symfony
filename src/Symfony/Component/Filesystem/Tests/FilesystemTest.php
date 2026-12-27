@@ -731,6 +731,19 @@ class FilesystemTest extends FilesystemTestCase
         }
     }
 
+    public function testRemoveSymlinkWithTrailingSlashPreservesTarget()
+    {
+        $this->markAsSkippedIfSymlinkIsMissing();
+        mkdir($this->workspace.'/data');
+        file_put_contents($this->workspace.'/data/file', 'keep');
+        symlink($this->workspace.'/data', $this->workspace.'/link');
+
+        $this->filesystem->remove($this->workspace.'/link/');
+
+        $this->assertStringEqualsFile($this->workspace.'/data/file', 'keep');
+        $this->assertFalse(is_link($this->workspace.'/link'));
+    }
+
     public function testRemoveCleansInvalidLinks()
     {
         $this->markAsSkippedIfSymlinkIsMissing();

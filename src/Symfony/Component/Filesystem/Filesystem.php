@@ -162,7 +162,8 @@ class Filesystem
     {
         $files = array_reverse($files);
         foreach ($files as $file) {
-            if (is_link($file)) {
+            if (is_link($link = rtrim($file, '\\' === \DIRECTORY_SEPARATOR ? '/\\' : '/'))) {
+                $file = $link;
                 // See https://bugs.php.net/52176
                 if (!(self::box('unlink', $file) || '\\' !== \DIRECTORY_SEPARATOR || self::box('rmdir', $file)) && file_exists($file)) {
                     throw new IOException(\sprintf('Failed to remove symlink "%s": ', $file).self::$lastError);

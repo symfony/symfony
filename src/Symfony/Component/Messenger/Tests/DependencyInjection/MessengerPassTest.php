@@ -1087,6 +1087,28 @@ class MessengerPassTest extends TestCase
         $this->assertSame(['amqp', 'dummy'], $container->getDefinition('console.command.messenger_show')->getArgument(1));
     }
 
+    public function testOnlyTransportsThatWorkersCanConsumeCanBePaused()
+    {
+        $container = $this->getContainerBuilder();
+        $ids = ['messenger.transport_pauser', 'console.command.messenger_pause_transports', 'console.command.messenger_resume_transports'];
+
+        foreach ($ids as $id) {
+            $container->register($id, \stdClass::class)->setArguments([null, null]);
+        }
+
+        $container->register(AmqpReceiver::class, AmqpReceiver::class)->addTag('messenger.receiver', ['alias' => 'amqp']);
+        $container->register(DummyReceiver::class, DummyReceiver::class)->addTag('messenger.receiver', ['alias' => 'dummy']);
+        $container->register('messenger.transport.sync', DummyReceiver::class)->addTag('messenger.receiver', ['alias' => 'sync', 'is_sync' => true, 'is_consumable' => false]);
+        // a worker can still consume it when it is given by name
+        $container->register('messenger.transport.other_application', DummyReceiver::class)->addTag('messenger.receiver', ['alias' => 'other_application', 'is_consumable' => false]);
+
+        (new MessengerPass())->process($container);
+
+        foreach ($ids as $id) {
+            $this->assertSame(['amqp', 'dummy', 'other_application'], $container->getDefinition($id)->getArgument(1));
+        }
+    }
+
     public function testOnlyConsumableTransportsAreAddedToConsumeCommand()
     {
         $container = new ContainerBuilder();

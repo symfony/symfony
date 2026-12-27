@@ -38,6 +38,7 @@ use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Execution\ParallelExecutionStrategy;
 use Symfony\Component\Messenger\RoutableMessageBus;
 use Symfony\Component\Messenger\Transport\Sync\SyncTransport;
+use Symfony\Component\Messenger\TransportPauser;
 use Symfony\Component\Messenger\Worker;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\EventDispatcher\ListenerIntrospectionInterface;
@@ -65,6 +66,7 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
         private ?array $signals = null,
         private string $console = '',
         private ?ContainerInterface $cooldownStrategyLocator = null,
+        private ?TransportPauser $transportPauser = null,
     ) {
         parent::__construct();
     }
@@ -371,7 +373,7 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
             }
         }
 
-        $this->worker = new Worker($receivers, $bus, $eventDispatcher, $this->logger, $rateLimiters, new Clock(), $messageExecutionStrategy, $cooldownStrategies);
+        $this->worker = new Worker($receivers, $bus, $eventDispatcher, $this->logger, $rateLimiters, new Clock(), $messageExecutionStrategy, $cooldownStrategies, $this->transportPauser);
         if ($this->shouldStop) {
             $this->worker->stop();
         }

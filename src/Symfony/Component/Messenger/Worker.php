@@ -70,9 +70,13 @@ class Worker
     private \WeakMap $batchReceipts;
     private readonly MessageExecutionCallback $completionCallback;
     /**
-     * @var array<string, CooldownStatus> The statuses of the transports the worker skips because they are cooling down
+     * @var array<string, CooldownStatus> The statuses of the transports the worker skips because they are cooling down or paused
      */
     private array $coolingDownTransports = [];
+    /**
+     * @var array<string, true> The transports whose pause was logged, until their consumption starts again
+     */
+    private array $pausedTransports = [];
 
     private readonly MessageExecutionStrategyInterface $messageExecutionStrategy;
 
@@ -89,6 +93,7 @@ class Worker
         private ClockInterface $clock = new Clock(),
         ?MessageExecutionStrategyInterface $messageExecutionStrategy = null,
         private array $cooldownStrategies = [],
+        private ?TransportPauser $transportPauser = null,
     ) {
         $this->metadata = new WorkerMetadata([
             'transportNames' => array_keys($receivers),
@@ -105,7 +110,7 @@ class Worker
      * Valid options are:
      *  * sleep (default: 1000000): Time in microseconds to sleep after no messages are found
      *  * time_limit: The time limit in seconds the worker can handle new messages
-     *  * stop_when_empty (default: false): Whether to stop once the receivers have no message left (a receiver cooling down or failing to fetch counts as having none), after handling the messages in flight and the pending batches
+     *  * stop_when_empty (default: false): Whether to stop once the receivers have no message left (a receiver cooling down, paused or failing to fetch counts as having none), after handling the messages in flight and the pending batches
      *  * queues: The queue names to consume from, instead of consuming from all queues. When this is used, all receivers must implement the QueueReceiverInterface
      */
     public function run(array $options = []): void
@@ -172,10 +177,23 @@ class Worker
                                 continue 2;
                             }
                         } else {
-                            $status = ($this->cooldownStrategies[$transportName] ?? null)?->checkStatus($transportName);
+                            if ($this->transportPauser?->isPaused($transportName)) {
+                                if (!isset($this->pausedTransports[$transportName])) {
+                                    $this->pausedTransports[$transportName] = true;
+                                    $this->logger?->info('Transport {transport} is paused, skipping it until it is resumed.', ['transport' => $transportName]);
+                                }
+
+                                // a pause is a cooldown that ends at an unknown time
+                                $status = CooldownStatus::indefinite();
+                            } else {
+                                $status = ($this->cooldownStrategies[$transportName] ?? null)?->checkStatus($transportName);
+                            }
 
                             if ($status?->isCoolingDown()) {
-                                if (!isset($this->coolingDownTransports[$transportName])) {
+                                $previousStatus = $this->coolingDownTransports[$transportName] ?? null;
+
+                                // a transport can be paused during a cooldown: its end is not known anymore
+                                if (!$previousStatus || ($previousStatus->getEnd() && !$status->getEnd())) {
                                     $this->eventDispatcher?->dispatch(new WorkerTransportCoolingDownEvent($transportName, $status));
                                 }
 
@@ -185,6 +203,11 @@ class Worker
                             }
 
                             unset($this->coolingDownTransports[$transportName]);
+
+                            if (isset($this->pausedTransports[$transportName])) {
+                                unset($this->pausedTransports[$transportName]);
+                                $this->logger?->info('Transport {transport} is not paused anymore, consuming it again.', ['transport' => $transportName]);
+                            }
 
                             $envelopes = $this->fetch($transportName, $receiver, $queueNames, $fetchSize);
 
@@ -259,7 +282,7 @@ class Worker
                             }
 
                             if ($this->coolingDownTransports) {
-                                $this->logger?->info('Worker stopped because no message was available outside of the transports that are cooling down: {transports}', ['transports' => implode(', ', array_keys($this->coolingDownTransports))]);
+                                $this->logger?->info('Worker stopped because no message was available outside of the transports that are cooling down or paused: {transports}', ['transports' => implode(', ', array_keys($this->coolingDownTransports))]);
                             } else {
                                 $this->logger?->info('Worker stopped because no message was available');
                             }

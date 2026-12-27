@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Tests\Command;
 
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -333,7 +334,7 @@ class FailedMessagesRetryCommandTest extends TestCase
             ]));
 
         $receiver->expects($this->never())->method('ack');
-        $receiver->expects($this->once())->method('reject');
+        $receiver->expects($this->never())->method('reject');
 
         $command = new FailedMessagesRetryCommand(
             $failureTransportName,
@@ -345,8 +346,27 @@ class FailedMessagesRetryCommandTest extends TestCase
         $tester = new CommandTester($command);
         $tester->setInputs(['skip']);
 
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Cannot requeue the skipped message');
         $tester->execute(['id' => ['10']]);
-        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
+    public function testSkipKeepsTheOriginalWhenNoSenderCanRequeueIt()
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->method('find')->willReturn(new Envelope(new \stdClass(), [new SentToFailureTransportStamp('removed')]));
+        $receiver->expects($this->never())->method('reject');
+        $receiver->expects($this->never())->method('ack');
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator([])));
+        $command = new FailedMessagesRetryCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver]), new MessageBus(), $dispatcher);
+        $tester = new CommandTester($command);
+        $tester->setInputs(['skip']);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Cannot requeue the skipped message');
+        $tester->execute(['id' => ['10']]);
     }
 
     public function testSkipRequeuesMessageWithoutOriginalTransportInFailureTransport()

@@ -246,6 +246,10 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             }
 
             if ('skip' === $choice) {
+                if (!$this->eventDispatcher->hasListeners(WorkerMessageSkipEvent::class)) {
+                    throw new RuntimeException('Cannot requeue the skipped message because no skip listener is registered.');
+                }
+
                 $event = $this->eventDispatcher->dispatch(new WorkerMessageSkipEvent($envelope->with(new ReceivedStamp($failureTransportName)), $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
                 $this->skippedIds[(string) $this->getMessageId($event->getEnvelope())] = true;
             }

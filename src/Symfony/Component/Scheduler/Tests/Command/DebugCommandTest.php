@@ -346,6 +346,63 @@ class DebugCommandTest extends TestCase
         $this->assertMatchesRegularExpression('/Mon, 15 Jan 2024 11:00:00 \+0000\s+-\d+ y,/', $display);
     }
 
+    #[DataProvider('providePreviewOptions')]
+    public function testPreview(array $options, array $expected)
+    {
+        $schedule = new Schedule();
+        $schedule->add(RecurringMessage::every('90 minutes', new \stdClass()), RecurringMessage::every('1 hour', new \stdClass()));
+        $schedules = $this->createStub(ServiceProviderInterface::class);
+        $schedules->method('getProvidedServices')->willReturn(['default' => $schedule]);
+        $schedules->method('get')->willReturn($schedule);
+
+        $tester = new CommandTester(new DebugCommand($schedules));
+        $tester->execute(['--date' => '2026-08-15 12:00:00 UTC'] + $options);
+
+        preg_match_all('/Sat, 15 Aug 2026 (\d\d:\d\d):00 \+0000\s+\d/', $tester->getDisplay(), $matches);
+        $this->assertSame($expected, $matches[1]);
+    }
+
+    public static function providePreviewOptions(): iterable
+    {
+        yield 'one per task' => [['--next' => '1'], ['13:00', '13:30']];
+        yield 'per task' => [['--next' => '2'], ['13:00', '13:30', '14:00', '15:00']];
+        yield 'until inclusive' => [['--until' => '2026-08-15 14:00:00 UTC'], ['13:00', '13:30', '14:00']];
+        yield 'limit each task' => [['--next' => '2', '--until' => '+150 minutes'], ['13:00', '13:30', '14:00']];
+    }
+
+    #[DataProvider('provideCutPreviews')]
+    public function testPreviewTellsWhenTheListIsCut(array $options, int $runs, bool $cut)
+    {
+        $schedule = new Schedule();
+        $schedule->add(RecurringMessage::every(1, new \stdClass()));
+        $schedules = $this->createStub(ServiceProviderInterface::class);
+        $schedules->method('getProvidedServices')->willReturn(['default' => $schedule]);
+        $schedules->method('get')->willReturn($schedule);
+
+        $tester = new CommandTester(new DebugCommand($schedules));
+        $tester->execute(['--date' => '2026-08-15 12:00:00 UTC'] + $options);
+
+        $this->assertSame($runs, substr_count($tester->getDisplay(), 'every 1 seconds'));
+        $this->assertSame($cut, str_contains($tester->getDisplay(), '[WARNING] The list stops after 1000 runs per recurring message.'));
+    }
+
+    public static function provideCutPreviews(): iterable
+    {
+        yield 'until only' => [['--until' => '+1 hour'], 1000, true];
+        yield 'until with few runs' => [['--until' => '+1 minute'], 60, false];
+        yield 'explicit limit' => [['--until' => '+1 hour', '--next' => '1000'], 1000, false];
+    }
+
+    public function testInvalidPreviewCount()
+    {
+        $schedules = $this->createStub(ServiceProviderInterface::class);
+        $schedules->method('getProvidedServices')->willReturn(['default' => Schedule::class]);
+        $tester = new CommandTester(new DebugCommand($schedules));
+
+        $this->assertSame(2, $tester->execute(['--next' => '0']));
+        $this->assertStringContainsString('positive integer', $tester->getDisplay());
+    }
+
     public function testExecuteRendersTheTimeUntilTheNextRun()
     {
         $schedule = new Schedule();

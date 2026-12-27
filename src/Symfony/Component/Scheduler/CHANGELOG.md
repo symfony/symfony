@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `--next` and `--until` to `debug:scheduler` to preview upcoming runs in chronological order
+
 8.2
 ---
 

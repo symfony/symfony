@@ -47,6 +47,8 @@ final class DebugCommand extends Command
         $this
             ->addArgument('schedule', InputArgument::OPTIONAL | InputArgument::IS_ARRAY, \sprintf('The schedule name (one of "%s")', implode('", "', $this->scheduleNames)), null, $this->scheduleNames)
             ->addOption('date', null, InputOption::VALUE_REQUIRED, 'The date to use for the next run date', 'now')
+            ->addOption('next', null, InputOption::VALUE_REQUIRED, 'Show up to this many runs per recurring message, in chronological order')
+            ->addOption('until', null, InputOption::VALUE_REQUIRED, 'Preview runs up to and including this date (up to 1000 per message unless --next is given)')
             ->addOption('all', null, InputOption::VALUE_NONE, 'Display all recurring messages, including the terminated ones')
             ->addOption('sort', null, InputOption::VALUE_NONE, 'Sort recurring messages by next run date')
             ->setHelp(<<<'EOF'
@@ -61,6 +63,13 @@ final class DebugCommand extends Command
                 You can also specify a date to use for the next run date:
 
                   <info>%command.invocation% --date=2025-10-18</info>
+
+                To preview the next five runs of each task or the runs in a time range:
+
+                  <info>%command.invocation% --next=5</info>
+                  <info>%command.invocation% --date=2027-01-01 --until=2027-01-02</info>
+
+                Relative end dates are resolved from --date. Run times with jitter are estimates.
 
                 To also display the terminated recurring messages, use the <info>--all</info> option:
 
@@ -94,6 +103,16 @@ final class DebugCommand extends Command
             $io->comment(\sprintf('All next run dates computed from %s.', $date->format('r')));
         }
 
+        $until = $input->getOption('until');
+        $until = null === $until ? null : new DatePoint($until, $date->getTimezone(), $date);
+        $next = $input->getOption('next');
+        $limit = $next ?? ($until ? 1000 : 1);
+        if (false === $limit = filter_var($limit, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+            $io->error('The "--next" option must be a positive integer.');
+
+            return self::INVALID;
+        }
+
         foreach ($names as $name) {
             $io->section($name);
 
@@ -110,9 +129,25 @@ final class DebugCommand extends Command
                 $io->comment(\sprintf('Schedule "%s" is stateful: next run dates computed from stored checkpoint %s.', $name, $effectiveDate->format('r')));
             }
 
-            $recurringMessages = array_filter(array_map(self::renderRecurringMessage(...), $messages, array_fill(0, \count($messages), $effectiveDate), array_fill(0, \count($messages), $date), array_fill(0, \count($messages), $input->getOption('all'))));
+            $recurringMessages = [];
+            $cut = false;
+            foreach ($messages as $message) {
+                $cursor = $effectiveDate;
+                for ($i = 0; $i < $limit; ++$i) {
+                    $row = self::renderRecurringMessage($message, $cursor, $date, 0 === $i && $input->getOption('all'));
+                    if (null === $row || ($until && $row[2] > $until) || ($i && $row[2] <= $cursor)) {
+                        break;
+                    }
+                    $recurringMessages[] = $row;
+                    if (null === $row[2] || $row[2] <= $cursor) {
+                        break;
+                    }
+                    $cursor = $row[2];
+                }
+                $cut = $cut || $i === $limit;
+            }
 
-            if ($input->getOption('sort')) {
+            if (null !== $next || $until || $input->getOption('sort')) {
                 usort($recurringMessages, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
             }
 
@@ -120,6 +155,10 @@ final class DebugCommand extends Command
                 ['Trigger', 'Provider', 'Next Run On', 'Next Run In'],
                 array_map(static fn (array $row): array => [$row[0], $row[1], $row[2]?->format('r') ?? '-', self::formatDateInterval($row[3]) ?? '-'], $recurringMessages),
             );
+
+            if ($cut && $until && null === $next) {
+                $io->warning(\sprintf('The list stops after %d runs per recurring message. Use the "--next" option to change this limit.', $limit));
+            }
         }
 
         return 0;

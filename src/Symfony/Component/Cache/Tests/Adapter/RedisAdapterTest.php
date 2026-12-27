@@ -41,6 +41,22 @@ class RedisAdapterTest extends AbstractRedisAdapterTestCase
         return $adapter;
     }
 
+    public function testClearWithClientPrefixKeepsUnrelatedKeys()
+    {
+        $redis = new \Redis();
+        $redis->connect(...explode(':', getenv('REDIS_HOST')));
+        $redis->set('other:job', 'pending');
+        $redis->setOption(\Redis::OPT_PREFIX, 'cache:');
+        $cache = new RedisAdapter($redis);
+        $cache->save($cache->getItem('entry')->set('value'));
+
+        $this->assertTrue($cache->clear());
+        $this->assertFalse($cache->hasItem('entry'));
+        $redis->setOption(\Redis::OPT_PREFIX, '');
+        $this->assertSame('pending', $redis->get('other:job'));
+        $redis->del('other:job');
+    }
+
     public function testCreateHostConnection()
     {
         $redis = RedisAdapter::createConnection('redis:?host[h1]&host[h2]&host[/foo:]');

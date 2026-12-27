@@ -289,6 +289,27 @@ class BinaryFileResponseTest extends ResponseTestCase
         $this->assertNull($response->headers->get('Content-Range'));
     }
 
+    public function testStalledFileDoesNotCauseAnInfiniteLoop()
+    {
+        $file = new class extends \SplTempFileObject {
+            public int $reads = 0;
+
+            public function fread(int $length): string|false
+            {
+                if (++$this->reads > 1) {
+                    throw new \LogicException('Retried a stalled read.');
+                }
+
+                return '';
+            }
+        };
+        $file->fwrite('content');
+
+        (new BinaryFileResponse($file))->sendContent();
+
+        $this->assertSame(1, $file->reads);
+    }
+
     public function testUnpreparedResponseSendsFullFile()
     {
         $response = new BinaryFileResponse(__DIR__.'/File/Fixtures/test.gif', 200);

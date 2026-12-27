@@ -338,12 +338,13 @@ class BinaryFileResponse extends Response
             while ($length && !$file->eof()) {
                 $read = $length > $this->chunkSize || 0 > $length ? $this->chunkSize : $length;
 
-                if (false === $data = $file->fread($read)) {
+                $data = $file->fread($read);
+                if (false === $data || '' === $data) {
                     break;
                 }
                 while ('' !== $data) {
                     $read = fwrite($out, $data);
-                    if (false === $read || connection_aborted()) {
+                    if (false === $read || 0 === $read || connection_aborted()) {
                         break 2;
                     }
                     if (0 < $length) {

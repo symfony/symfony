@@ -32,6 +32,8 @@ final class ThreadsOptions implements MessageOptionsInterface
 
     private ?string $videoUrl = null;
 
+    private ?string $altText = null;
+
     public function getRecipientId(): ?string
     {
         return null;
@@ -75,6 +77,21 @@ final class ThreadsOptions implements MessageOptionsInterface
         return $this->videoUrl;
     }
 
+    /**
+     * Describes the image or video for screen readers; not sent for text posts.
+     */
+    public function altText(string $altText): static
+    {
+        $this->altText = $altText;
+
+        return $this;
+    }
+
+    public function getAltText(): ?string
+    {
+        return $this->altText;
+    }
+
     public function toArray(): array
     {
         $options = ['media_type' => $this->mediaType];
@@ -85,6 +102,10 @@ final class ThreadsOptions implements MessageOptionsInterface
 
         if (self::MEDIA_TYPE_VIDEO === $this->mediaType) {
             $options['video_url'] = $this->videoUrl;
+        }
+
+        if (self::MEDIA_TYPE_TEXT !== $this->mediaType) {
+            $options['alt_text'] = $this->altText;
         }
 
         return array_filter($options, static fn ($value) => null !== $value && '' !== $value);

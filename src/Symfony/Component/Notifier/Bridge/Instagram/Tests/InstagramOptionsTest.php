@@ -72,6 +72,27 @@ final class InstagramOptionsTest extends TestCase
         ], $options->toArray());
     }
 
+    public function testAltTextIsSentForAnImage()
+    {
+        $options = (new InstagramOptions())->imageUrl('https://example.com/a.jpg')->altText('A red bicycle');
+
+        self::assertSame('A red bicycle', $options->getAltText());
+        self::assertSame([
+            'image_url' => 'https://example.com/a.jpg',
+            'alt_text' => 'A red bicycle',
+        ], $options->toArray());
+    }
+
+    public function testAltTextIsNotSentForAReel()
+    {
+        $options = (new InstagramOptions())->videoUrl('https://example.com/a.mp4')->altText('A red bicycle');
+
+        self::assertSame([
+            'media_type' => 'REELS',
+            'video_url' => 'https://example.com/a.mp4',
+        ], $options->toArray());
+    }
+
     public function testUnsupportedMediaTypeIsRejected()
     {
         $this->expectException(InvalidArgumentException::class);

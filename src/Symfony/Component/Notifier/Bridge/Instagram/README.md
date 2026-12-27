@@ -27,7 +27,9 @@ Sending an image feed post
 use Symfony\Component\Notifier\Bridge\Instagram\InstagramOptions;
 use Symfony\Component\Notifier\Message\ChatMessage;
 
-$options = (new InstagramOptions())->imageUrl('https://example.com/photo.jpg');
+$options = (new InstagramOptions())
+    ->imageUrl('https://example.com/photo.jpg')
+    ->altText('A red bicycle against a white wall');
 
 $chatter->send((new ChatMessage('Caption'))->options($options));
 ```

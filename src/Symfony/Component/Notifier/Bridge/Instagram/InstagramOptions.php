@@ -33,6 +33,8 @@ final class InstagramOptions implements MessageOptionsInterface
 
     private ?bool $shareToFeed = null;
 
+    private ?string $altText = null;
+
     public function getRecipientId(): ?string
     {
         return null;
@@ -95,6 +97,21 @@ final class InstagramOptions implements MessageOptionsInterface
         return $this->shareToFeed;
     }
 
+    /**
+     * Describes the image for screen readers; not sent for Reels, which don't support it.
+     */
+    public function altText(string $altText): static
+    {
+        $this->altText = $altText;
+
+        return $this;
+    }
+
+    public function getAltText(): ?string
+    {
+        return $this->altText;
+    }
+
     public function toArray(): array
     {
         if (self::MEDIA_TYPE_REELS === $this->mediaType) {
@@ -104,7 +121,10 @@ final class InstagramOptions implements MessageOptionsInterface
             ];
         } else {
             // Meta infers an image container from image_url alone, media_type is not sent
-            $options = ['image_url' => $this->imageUrl];
+            $options = [
+                'image_url' => $this->imageUrl,
+                'alt_text' => $this->altText,
+            ];
         }
 
         if (null !== $this->shareToFeed) {

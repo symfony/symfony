@@ -26,6 +26,39 @@ use Symfony\Component\Process\Process;
  */
 class FilesystemTest extends FilesystemTestCase
 {
+    public function testCopyReportsRemoteReadFailure()
+    {
+        if (!\ini_get('allow_url_fopen')) {
+            $this->markTestSkipped('URL wrappers are disabled.');
+        }
+
+        $wrapper = new class extends Fixtures\MockStream\MockStream {
+            public function stream_read(int $count): false
+            {
+                return false;
+            }
+
+            public function stream_eof(): bool
+            {
+                return false;
+            }
+
+            public function stream_stat(): array
+            {
+                return [];
+            }
+        };
+        stream_wrapper_register('failedcopy', $wrapper::class, \STREAM_IS_URL);
+
+        try {
+            $this->expectException(IOException::class);
+            $this->expectExceptionMessage('Failed to copy');
+            $this->filesystem->copy('failedcopy://host/export', $this->workspace.'/export');
+        } finally {
+            stream_wrapper_unregister('failedcopy');
+        }
+    }
+
     public function testCopyCreatesNewFile()
     {
         $sourceFilePath = $this->workspace.\DIRECTORY_SEPARATOR.'copy_source_file';

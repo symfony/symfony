@@ -45,6 +45,22 @@ trait MailerAssertionsTrait
         self::assertThat($email, new MimeConstraint\EmailAttachmentCount($count), $message);
     }
 
+    public static function assertEmailHasAttachment(RawMessage $email, string $filename, ?string $contentType = null, string $message = ''): void
+    {
+        if (!class_exists(MimeConstraint\EmailHasAttachment::class)) {
+            throw new \LogicException('The `assertEmailHasAttachment` method requires symfony/mime >= 8.3.');
+        }
+        self::assertThat($email, new MimeConstraint\EmailHasAttachment($filename, $contentType), $message);
+    }
+
+    public static function assertEmailNotHasAttachment(RawMessage $email, string $filename, ?string $contentType = null, string $message = ''): void
+    {
+        if (!class_exists(MimeConstraint\EmailHasAttachment::class)) {
+            throw new \LogicException('The `assertEmailNotHasAttachment` method requires symfony/mime >= 8.3.');
+        }
+        self::assertThat($email, new LogicalNot(new MimeConstraint\EmailHasAttachment($filename, $contentType)), $message);
+    }
+
     public static function assertEmailTextBodyContains(RawMessage $email, string $text, string $message = ''): void
     {
         self::assertThat($email, new MimeConstraint\EmailTextBodyContains($text), $message);

@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T17:34:57Z
+
+Thanks for the PR and the numbers! Could you split it? A failed prune making `save()` throw while the key is stored is a bug, so that part should target 7.4. The index can stay here on 8.3.
+
+---------------------------------------------------------------------------
+
+by prakash at 2026-12-18T23:02:56Z
+
+Done, the prune fix is now in #69777 for 7.4, and this PR keeps only the index.

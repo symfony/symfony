@@ -22,11 +22,11 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpKernel\CacheClearer\Psr6CacheClearer;
 
 /**
- * Delete an item from a cache pool.
+ * Delete one or more items from a cache pool.
  *
  * @author Pierre du Plessis <pdples@gmail.com>
  */
-#[AsCommand(name: 'cache:pool:delete', description: 'Delete an item from a cache pool')]
+#[AsCommand(name: 'cache:pool:delete', description: 'Delete one or more items from a cache pool')]
 final class CachePoolDeleteCommand extends Command
 {
     /**
@@ -43,13 +43,13 @@ final class CachePoolDeleteCommand extends Command
     {
         $this
             ->setDefinition([
-                new InputArgument('pool', InputArgument::REQUIRED, 'The cache pool from which to delete an item'),
-                new InputArgument('key', InputArgument::REQUIRED, 'The cache key to delete from the pool'),
+                new InputArgument('pool', InputArgument::REQUIRED, 'The cache pool from which to delete the items'),
+                new InputArgument('key', InputArgument::REQUIRED | InputArgument::IS_ARRAY, 'The cache keys to delete from the pool'),
             ])
             ->setHelp(<<<'EOF'
-                The <info>%command.name%</info> deletes an item from a given cache pool.
+                The <info>%command.name%</info> deletes one or more items from a given cache pool.
 
-                    %command.invocation% <pool> <key>
+                    %command.invocation% cache.app product_42 product_43
                 EOF
             )
         ;
@@ -59,20 +59,30 @@ final class CachePoolDeleteCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
         $pool = $input->getArgument('pool');
-        $key = $input->getArgument('key');
         $cachePool = $this->poolClearer->getPool($pool);
 
-        if (!$cachePool->hasItem($key)) {
-            $io->note(\sprintf('Cache item "%s" does not exist in cache pool "%s".', $key, $pool));
-
-            return 0;
+        // check all the keys first, so that an invalid one is reported before anything is deleted
+        $keys = [];
+        foreach (array_unique((array) $input->getArgument('key')) as $key) {
+            if ($cachePool->hasItem($key)) {
+                $keys[] = $key;
+            } else {
+                $io->note(\sprintf('Cache item "%s" does not exist in cache pool "%s".', $key, $pool));
+            }
         }
 
-        if (!$cachePool->deleteItem($key)) {
-            throw new \Exception(\sprintf('Cache item "%s" could not be deleted.', $key));
+        $failedKeys = [];
+        foreach ($keys as $key) {
+            if ($cachePool->deleteItem($key)) {
+                $io->success(\sprintf('Cache item "%s" was successfully deleted.', $key));
+            } else {
+                $failedKeys[] = $key;
+            }
         }
 
-        $io->success(\sprintf('Cache item "%s" was successfully deleted.', $key));
+        if ($failedKeys) {
+            throw new \Exception(\sprintf('Cache item%s "%s" could not be deleted.', 1 < \count($failedKeys) ? 's' : '', implode('", "', $failedKeys)));
+        }
 
         return 0;
     }

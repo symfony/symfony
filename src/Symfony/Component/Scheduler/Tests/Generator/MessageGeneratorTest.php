@@ -29,6 +29,7 @@ use Symfony\Component\Scheduler\Generator\MessageGenerator;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
+use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
 use Symfony\Component\Scheduler\Trigger\TriggerInterface;
 
 class MessageGeneratorTest extends TestCase
@@ -219,6 +220,37 @@ class MessageGeneratorTest extends TestCase
         $generator2 = null;
         $clock->sleep(30);
         $this->assertSame([], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testLosingTheLockStopsTheCurrentMessageProvider(bool $releaseBeforeResuming)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $first = (object) ['id' => 'first'];
+        $second = (object) ['id' => 'second'];
+        $provider = new StaticMessageProvider([$first, $second], 'batch');
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $provider))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+
+        $worker = $createGenerator($key = new Key('scheduler'));
+        $other = $createGenerator(new Key('scheduler'));
+        $this->assertSame([], iterator_to_array($worker->getMessages(), false));
+
+        $clock->sleep(60);
+        $messages = $worker->getMessages();
+        $this->assertSame($first, $messages->current());
+
+        $store->delete($key);
+        $key->reduceLifetime(0);
+        $this->assertSame([$first, $second], iterator_to_array($other->getMessages(), false));
+
+        if ($releaseBeforeResuming) {
+            $other = null;
+        }
+        $messages->next();
+        $this->assertFalse($messages->valid());
     }
 
     public function testRunIsSavedWhenNoOtherWorkerTookTheExpiredLock()

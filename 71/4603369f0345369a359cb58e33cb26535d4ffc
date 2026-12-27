@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T18:31:11Z
+
+I pushed a few tweaks. The title of a key is kept after a copy, and `"-0"` keys are quoted. The hint is also worded like the one of the toggles. And a copied key is now highlighted for a second, like search results.
+
+Note that Ctrl/Cmd+click on a key directly followed by its toggle used to expand all children (arrays in the profiler, stdClass objects). It now copies the path, and the arrow still expands all. I think that's fine, so I mentioned it in the description.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:22Z
+
+I pushed one more tweak. The copy hint is now shown only on keys that have a path. In the profiler, keys inside lists have none, because list indexes are hidden there. Keys below a closure's `use` have none either. On those keys, Ctrl/Cmd+click works as before.

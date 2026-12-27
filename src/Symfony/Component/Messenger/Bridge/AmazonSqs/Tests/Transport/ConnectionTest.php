@@ -107,6 +107,15 @@ class ConnectionTest extends TestCase
         );
     }
 
+    public function testZeroQueueNameInDsn()
+    {
+        $httpClient = new MockHttpClient();
+        $this->assertEquals(
+            Connection::fromDsn('sqs://default', ['queue_name' => '0'], $httpClient),
+            Connection::fromDsn('sqs://default/0', [], $httpClient)
+        );
+    }
+
     public function testDsnPrecedence()
     {
         $httpClient = new MockHttpClient();

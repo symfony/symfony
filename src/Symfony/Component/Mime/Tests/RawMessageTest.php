@@ -96,6 +96,12 @@ class RawMessageTest extends TestCase
         $this->assertIsClosedResource($handle);
     }
 
+    public function testIterationRejectsFailedStreamRead()
+    {
+        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        iterator_to_array((new RawMessage($this->createFailingStream('iterate')))->toIterable());
+    }
+
     public function testSerializationRejectsFailedStreamRead()
     {
         $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);

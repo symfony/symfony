@@ -91,9 +91,16 @@ class RawMessage
         }
 
         if (\is_resource($this->message)) {
-            rewind($this->message);
-            while (false !== $line = fgets($this->message)) {
-                yield $line;
+            if (stream_get_meta_data($this->message)['seekable']) {
+                rewind($this->message);
+            }
+
+            while ('' !== $chunk = fread($this->message, 16372)) {
+                if (false === $chunk) {
+                    throw new RuntimeException('Unable to read the raw message stream.');
+                }
+
+                yield $chunk;
             }
 
             return;

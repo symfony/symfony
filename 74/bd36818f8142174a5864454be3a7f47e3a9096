@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T21:35:49Z
+
+I pushed a change: `--exclude` now accepts paths too, as in `lint:yaml`. Before, `--exclude=translations/legacy` and `--exclude=translations/foo.en.xlf` had no effect and no error. Names like `--exclude=vendor` still work at any depth.

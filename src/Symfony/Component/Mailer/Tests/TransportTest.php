@@ -14,6 +14,8 @@ namespace Symfony\Component\Mailer\Tests;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\Mailer\Bridge\SendPulse\Transport\SendPulseApiTransport;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\SentMessage;
@@ -81,6 +83,14 @@ class TransportTest extends TestCase
             'failover(smtp://a smtp://b)',
             new FailoverTransport([new Transport\Smtp\EsmtpTransport('a'), new Transport\Smtp\EsmtpTransport('b')]),
         ];
+    }
+
+    public function testFromDsnCreatesTheSendPulseApiTransportWithoutHttpRequest()
+    {
+        $client = new MockHttpClient([]);
+
+        $this->assertInstanceOf(SendPulseApiTransport::class, Transport::fromDsn('sendpulse+api://api-key@default', null, $client));
+        $this->assertSame(0, $client->getRequestsCount());
     }
 
     #[DataProvider('fromWrongStringProvider')]

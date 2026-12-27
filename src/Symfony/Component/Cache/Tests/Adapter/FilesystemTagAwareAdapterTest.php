@@ -72,6 +72,24 @@ class FilesystemTagAwareAdapterTest extends FilesystemAdapterTest
         $this->assertFalse($adapter->commit(), 'Commit should return false when tag save fails');
     }
 
+    public function testFailedPoolClearKeepsTagInvalidationWorking()
+    {
+        $pool = new class extends FilesystemTagAwareAdapter {
+            public bool $fail = true;
+
+            protected function doUnlink(string $file): bool
+            {
+                return !$this->fail && parent::doUnlink($file);
+            }
+        };
+        $this->assertTrue($pool->save($pool->getItem('order')->set('old')->tag('orders')));
+        $this->assertFalse($pool->clear());
+        $pool->fail = false;
+
+        $this->assertTrue($pool->invalidateTags(['orders']));
+        $this->assertFalse($pool->hasItem('order'));
+    }
+
     public function testDeleteItemsWhenFetchingTagsFails()
     {
         $pool = new class extends FilesystemTagAwareAdapter {

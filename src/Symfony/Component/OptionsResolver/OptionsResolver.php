@@ -75,6 +75,13 @@ class OptionsResolver implements Options
     private array $resolved = [];
 
     /**
+     * The options whose default value was validated by a previous call to resolve() and that no closure can change.
+     *
+     * @var array<string, true>
+     */
+    private array $validDefaults = [];
+
+    /**
      * A list of normalizer closures.
      *
      * @var \Closure[][]
@@ -213,14 +220,14 @@ class OptionsResolver implements Options
                 $this->defined[$option] = true;
 
                 // Make sure the option is processed
-                unset($this->resolved[$option]);
+                unset($this->resolved[$option], $this->validDefaults[$option]);
 
                 return $this;
             }
         }
 
         // This option is not lazy anymore
-        unset($this->lazy[$option]);
+        unset($this->lazy[$option], $this->validDefaults[$option]);
 
         // Yet undefined options can be marked as resolved, because we only need
         // to resolve options with lazy closures, normalizers or validation
@@ -396,7 +403,7 @@ class OptionsResolver implements Options
         $this->defined[$option] = true;
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -455,7 +462,7 @@ class OptionsResolver implements Options
         ];
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -501,7 +508,7 @@ class OptionsResolver implements Options
         $this->normalizers[$option] = [$normalizer];
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -547,7 +554,7 @@ class OptionsResolver implements Options
         }
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -585,7 +592,7 @@ class OptionsResolver implements Options
         $this->allowedValues[$option] = \is_array($allowedValues) ? $allowedValues : [$allowedValues];
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -633,7 +640,7 @@ class OptionsResolver implements Options
         }
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -665,7 +672,7 @@ class OptionsResolver implements Options
         $this->allowedTypes[$option] = (array) $allowedTypes;
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -703,7 +710,7 @@ class OptionsResolver implements Options
         }
 
         // Make sure the option is processed
-        unset($this->resolved[$option]);
+        unset($this->resolved[$option], $this->validDefaults[$option]);
 
         return $this;
     }
@@ -800,7 +807,7 @@ class OptionsResolver implements Options
         }
 
         foreach ((array) $optionNames as $option) {
-            unset($this->defined[$option], $this->defaults[$option], $this->required[$option], $this->resolved[$option]);
+            unset($this->defined[$option], $this->defaults[$option], $this->required[$option], $this->resolved[$option], $this->validDefaults[$option]);
             unset($this->lazy[$option], $this->nested[$option], $this->normalizers[$option], $this->allowedTypes[$option], $this->allowedValues[$option], $this->info[$option], $this->deprecated[$option]);
         }
 
@@ -825,6 +832,7 @@ class OptionsResolver implements Options
         $this->nested = [];
         $this->required = [];
         $this->resolved = [];
+        $this->validDefaults = [];
         $this->lazy = [];
         $this->normalizers = [];
         $this->allowedTypes = [];
@@ -917,10 +925,16 @@ class OptionsResolver implements Options
         // Now process the individual options. Use offsetGet(), which resolves
         // the option itself and any options that the option depends on.
         // Options without rules were resolved when their default was set.
-        foreach ($clone->defaults as $option => $_) {
-            if (isset($clone->deprecated[$option]) || !\array_key_exists($option, $clone->resolved)) {
+        foreach ($clone->defaults as $option => $value) {
+            if (isset($clone->validDefaults[$option]) && !isset($clone->given[$option])) {
+                $clone->resolved[$option] = $value;
+            } elseif (isset($clone->deprecated[$option]) || !\array_key_exists($option, $clone->resolved)) {
                 $clone->offsetGet($option);
             }
+        }
+
+        if (self::class === static::class) {
+            $this->validDefaults = $clone->validDefaults;
         }
 
         return $clone->resolved;
@@ -964,6 +978,13 @@ class OptionsResolver implements Options
         }
 
         $value = $this->defaults[$option];
+
+        if (isset($this->validDefaults[$option]) && !isset($this->given[$option])) {
+            return $this->resolved[$option] = $value;
+        }
+
+        // Closures have to run each time
+        $isConstant = !isset($this->given[$option]) && !isset($this->lazy[$option]) && !isset($this->nested[$option]) && !isset($this->normalizers[$option]) && !isset($this->deprecated[$option]);
 
         // Resolve the option if the default value is lazily evaluated
         if (isset($this->lazy[$option])) {
@@ -1060,6 +1081,8 @@ class OptionsResolver implements Options
 
             foreach ($this->allowedValues[$option] as $allowedValue) {
                 if ($allowedValue instanceof \Closure) {
+                    $isConstant = false;
+
                     if ($allowedValue($value)) {
                         $success = true;
                         break;
@@ -1151,6 +1174,10 @@ class OptionsResolver implements Options
 
         // Mark as resolved
         $this->resolved[$option] = $value;
+
+        if ($isConstant) {
+            $this->validDefaults[$option] = true;
+        }
 
         return $value;
     }

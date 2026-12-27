@@ -83,6 +83,48 @@ class OptionsResolverTest extends TestCase
         $this->assertSame(['label'], $resolver->accessed->getArrayCopy());
     }
 
+    #[DataProvider('provideChangesThatInvalidateTheDefaultOfAnOption')]
+    public function testDefaultsAreValidatedAgainWhenTheOptionChangesAfterResolving(\Closure $change)
+    {
+        $this->resolver->setDefaults(['width' => 80, 'height' => 25]);
+        $this->resolver->setAllowedTypes('width', 'int');
+        $this->resolver->setAllowedValues('height', [25, 50]);
+
+        $this->assertSame(['width' => 80, 'height' => 25], $this->resolver->resolve());
+        $this->assertSame(['width' => 80, 'height' => 50], $this->resolver->resolve(['height' => 50]));
+
+        $change($this->resolver);
+
+        $this->expectException(InvalidOptionsException::class);
+
+        $this->resolver->resolve();
+    }
+
+    public static function provideChangesThatInvalidateTheDefaultOfAnOption(): iterable
+    {
+        yield 'default' => [static fn (OptionsResolver $resolver) => $resolver->setDefault('width', '80')];
+        yield 'lazy default' => [static fn (OptionsResolver $resolver) => $resolver->setDefault('width', static fn (Options $options) => '80')];
+        yield 'allowed types' => [static fn (OptionsResolver $resolver) => $resolver->setAllowedTypes('width', 'string')];
+        yield 'allowed values' => [static fn (OptionsResolver $resolver) => $resolver->setAllowedValues('height', 50)];
+        yield 'normalizer' => [static fn (OptionsResolver $resolver) => $resolver->setNormalizer('width', static fn () => throw new InvalidOptionsException())];
+    }
+
+    public function testClosuresAllowingTheDefaultRunOnEachCallToResolve()
+    {
+        $calls = 0;
+        $this->resolver->setDefault('width', 80);
+        $this->resolver->setAllowedValues('width', static function () use (&$calls) {
+            return 2 > $calls++;
+        });
+
+        $this->resolver->resolve();
+        $this->resolver->resolve();
+
+        $this->expectException(InvalidOptionsException::class);
+
+        $this->resolver->resolve();
+    }
+
     public function testResolveFailsIfNonExistingOption()
     {
         $this->expectException(UndefinedOptionsException::class);

@@ -417,6 +417,27 @@ class ConnectionTest extends TestCase
         $this->assertEquals($headers, $connection->get()['headers']);
     }
 
+    #[Group('time-sensitive')]
+    public function testGetDoesNotHandOutExpiredBufferedReceipts()
+    {
+        ClockMock::register(Connection::class);
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->exactly(2))->method('receiveMessage')->willReturn(
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'first', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'expired', 'Body' => 'bar']),
+            ]]),
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'fresh', 'Body' => 'bar']),
+            ]]),
+        );
+        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+
+        $this->assertSame('first', $connection->get()['id']);
+        ClockMock::sleep(31);
+        $this->assertSame('fresh', $connection->get()['id']);
+    }
+
     public function testGetIgnoresMessengerHeadersThatAreNotAJsonObject()
     {
         $client = $this->createMock(SqsClient::class);

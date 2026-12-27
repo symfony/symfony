@@ -1,0 +1,22 @@
+
+services:
+    service_container:
+        class: Symfony\Component\DependencyInjection\ContainerInterface
+        public: true
+        synthetic: true
+    Symfony\Component\DependencyInjection\Tests\Fixtures\Bar:
+        class: Symfony\Component\DependencyInjection\Tests\Fixtures\Bar
+        public: true
+    expression_factory:
+        class: Symfony\Component\DependencyInjection\Tests\Fixtures\Bar
+        public: true
+        factory: '@=service("bar_factory").getDefaultBar()'
+    stack:
+        class: stdClass
+        public: true
+        tags:
+            - container.decorator: { id: .stack.1Symfony\Component\DependencyInjection\Tests\Fixtures\Bar, inner: .stack.0.inner }
+        arguments: [!service { class: Symfony\Component\DependencyInjection\Tests\Fixtures\Bar }]
+    Symfony\Component\DependencyInjection\Tests\Fixtures\BarInterface:
+        alias: Symfony\Component\DependencyInjection\Tests\Fixtures\Bar
+        public: true

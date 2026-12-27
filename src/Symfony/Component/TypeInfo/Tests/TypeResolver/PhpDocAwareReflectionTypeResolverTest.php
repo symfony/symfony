@@ -13,6 +13,7 @@ namespace Symfony\Component\TypeInfo\Tests\TypeResolver;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Tests\Fixtures\AbstractDummy;
 use Symfony\Component\TypeInfo\Tests\Fixtures\AnotherNamespace\DummyInDifferentNs;
 use Symfony\Component\TypeInfo\Tests\Fixtures\Dummy;
@@ -20,6 +21,7 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\DummyUsingTraitInDifferentNs;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyUsingTraitWithUses;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithNullableNativeTypes;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithPhpDoc;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithPrefixedPhpDoc;
 use Symfony\Component\TypeInfo\Tests\Fixtures\PhpDocInheritance;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
@@ -159,6 +161,51 @@ class PhpDocAwareReflectionTypeResolverTest extends TestCase
         yield 'interface property' => [$items, new \ReflectionProperty(PhpDocInheritance\ImplementsPropertyInterface::class, 'items')];
         yield 'abstract property' => [$items, new \ReflectionProperty(PhpDocInheritance\ImplementsAbstractProperty::class, 'items')];
         yield 'property after a docblock on the use statement' => [$items, new \ReflectionProperty(PhpDocInheritance\AfterUseDocBlockProperty::class, 'typed')];
+    }
+
+    #[DataProvider('readPrefixedPhpDocDataProvider')]
+    public function testReadPrefixedPhpDoc(Type $expected, \Reflector $reflector)
+    {
+        $resolver = new PhpDocAwareReflectionTypeResolver(TypeResolver::create(), new StringTypeResolver(), new TypeContextFactory(new StringTypeResolver()));
+
+        $this->assertEquals($expected, $resolver->resolve($reflector));
+    }
+
+    /**
+     * @return iterable<string, array{0: Type, 1: \Reflector}>
+     */
+    public static function readPrefixedPhpDocDataProvider(): iterable
+    {
+        $reflection = new \ReflectionClass(DummyWithPrefixedPhpDoc::class);
+        $context = Type::array(Type::int(), Type::string());
+
+        yield '@phpstan-var' => [$context, $reflection->getProperty('phpstanVar')];
+        yield '@psalm-var' => [Type::list(Type::string()), $reflection->getProperty('psalmVar')];
+        yield '@phpstan-var wins over @psalm-var' => [Type::list(Type::string()), $reflection->getProperty('phpstanAndPsalmVar')];
+        yield '@phpstan-var wins over @var' => [Type::list(Type::int()), $reflection->getProperty('prefixedAndUnprefixedVar')];
+        yield '@phpstan-var with an unsupported type, then @psalm-var' => [Type::int(), $reflection->getProperty('unsupportedPhpstanVar')];
+        yield '@phpstan-var with an unsupported type only' => [Type::nullable(Type::int()), $reflection->getProperty('unsupportedVar')];
+        yield '@phpstan-param of a promoted property' => [Type::nullable($context), $reflection->getProperty('promoted')];
+        yield '@phpstan-param wins over @var' => [Type::list(Type::string()), $reflection->getProperty('promotedWithVar')];
+        yield '@phpstan-param' => [Type::list(Type::string()), $reflection->getMethod('method')->getParameters()[0]];
+        yield '@psalm-param' => [Type::list(Type::int()), $reflection->getMethod('method')->getParameters()[1]];
+        yield '@phpstan-return' => [$context, $reflection->getMethod('method')];
+        yield 'inherited @phpstan-param' => [Type::list(Type::int()), $reflection->getMethod('inherited')->getParameters()[0]];
+        yield 'inherited @phpstan-return' => [Type::list(Type::int()), $reflection->getMethod('inherited')];
+        yield '@phpstan-return with an unsupported type, then an inherited @return' => [Type::list(Type::string()), $reflection->getMethod('inheritedWhenUnsupported')];
+        yield 'inherited @phpstan-return with an unsupported type, then @return of an interface' => [Type::list(Type::bool()), $reflection->getMethod('unsupportedInherited')];
+        yield 'inherited @phpstan-return of another native type, then @return of an interface' => [Type::list(Type::int()), $reflection->getMethod('inheritedWithAnotherNativeType')];
+        yield 'inherited @phpstan-return that does not fit the native type, then @return of an interface' => [Type::list(Type::int()), $reflection->getMethod('inheritedThatDoesNotFit')];
+    }
+
+    public function testUnsupportedTypeInUnprefixedTagThrows()
+    {
+        $resolver = new PhpDocAwareReflectionTypeResolver(TypeResolver::create(), new StringTypeResolver(), new TypeContextFactory(new StringTypeResolver()));
+
+        $this->expectException(UnsupportedException::class);
+        $this->expectExceptionMessage('Cannot resolve "int-mask<1, 2>".');
+
+        $resolver->resolve(new \ReflectionProperty(DummyWithPrefixedPhpDoc::class, 'unsupportedUnprefixedVar'));
     }
 
     #[DataProvider('readRefinedPhpDocDataProvider')]

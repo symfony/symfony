@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `Process::setOutputLimit()` to keep only the last bytes of each output stream
  * Give the null device as standard input to processes that have no input, instead of a pipe that is closed right away
 
 8.2

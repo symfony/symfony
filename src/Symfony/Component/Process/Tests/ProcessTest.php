@@ -656,6 +656,73 @@ class ProcessTest extends TestCase
         $this->assertTrue($called, 'The callback should be executed with the output');
     }
 
+    public function testOutputLimitKeepsBothTailsAndForwardsAllOutput()
+    {
+        $p = $this->getProcessForCode('echo "0123456789"; fwrite(STDERR, "abcdefgh");');
+        $p->setOutputLimit(4);
+        $seen = [Process::OUT => '', Process::ERR => ''];
+        $p->run(static function ($type, $chunk) use (&$seen) {
+            $seen[$type] .= $chunk;
+        });
+
+        $this->assertSame([Process::OUT => '0123456789', Process::ERR => 'abcdefgh'], $seen);
+        $this->assertSame([Process::OUT => '6789', Process::ERR => 'efgh'], iterator_to_array($p->getIterator(Process::ITER_KEEP_OUTPUT)));
+        $this->assertSame('6789', $p->getOutput());
+        $this->assertSame('efgh', $p->getErrorOutput());
+        $this->assertSame('', $p->getIncrementalOutput());
+    }
+
+    public function testOutputLimitPreservesIncrementalOffsets()
+    {
+        $p = $this->getProcessForCode('echo "abc";');
+        $p->setOutputLimit(5)->run();
+        $this->assertSame('abc', $p->getIncrementalOutput());
+        $p->addOutput('def');
+        $this->assertSame('bcdef', $p->getOutput());
+        $this->assertSame('def', $p->getIncrementalOutput());
+        $p->addOutput('ghi');
+        $this->assertSame('efghi', $p->getOutput());
+        $this->assertSame('ghi', $p->getIncrementalOutput());
+        $p->addOutput('jk');
+        $p->addOutput('lmno');
+        $this->assertSame('klmno', $p->getIncrementalOutput());
+        $p->clearOutput()->addOutput('xy');
+        $this->assertSame('xy', $p->getOutput());
+        $p->setOutputLimit(null)->run();
+        $this->assertSame('abc', $p->getOutput());
+    }
+
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function testOutputLimitMustBePositive(int $limit)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->getProcessForCode('')->setOutputLimit($limit);
+    }
+
+    public function testOutputLimitCannotChangeWhileRunning()
+    {
+        $p = $this->getProcessForCode('sleep(30);');
+        $p->start();
+
+        try {
+            $this->expectException(RuntimeException::class);
+            $p->setOutputLimit(10);
+        } finally {
+            $p->stop(0);
+        }
+    }
+
+    public function testOutputLimitResetsOnRestart()
+    {
+        $p = $this->getProcessForCode('fwrite(STDERR, "abc");');
+        $p->setOutputLimit(4)->run();
+        $p->addErrorOutput('de');
+        $this->assertSame([Process::ERR => 'bcde'], iterator_to_array($p->getIterator(Process::ITER_KEEP_OUTPUT)));
+        $p->run();
+        $this->assertSame('abc', $p->getIncrementalErrorOutput());
+    }
+
     public function testGetErrorOutput()
     {
         $p = $this->getProcessForCode('$n = 0; while ($n < 3) { file_put_contents(\'php://stderr\', \'ERROR\'); $n++; }');

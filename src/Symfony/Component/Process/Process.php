@@ -81,6 +81,9 @@ class Process implements \IteratorAggregate
     private array $fallbackStatus = [];
     private array $processInformation;
     private bool $outputDisabled = false;
+    private ?int $outputLimit = null;
+    private int $stdoutStart = 0;
+    private int $stderrStart = 0;
     /** @var resource */
     private $stdout;
     /** @var resource */
@@ -694,6 +697,28 @@ class Process implements \IteratorAggregate
     }
 
     /**
+     * Keeps the last $bytes of each output stream on subsequent runs, or all output if null.
+     *
+     * Callbacks still receive all output. Incremental reads and iteration can
+     * only return bytes that have not yet been overwritten.
+     *
+     * @return $this
+     */
+    public function setOutputLimit(?int $bytes): static
+    {
+        if (null !== $bytes && $bytes < 1) {
+            throw new InvalidArgumentException('The output limit must be a positive number of bytes.');
+        }
+        if ($this->isRunning()) {
+            throw new RuntimeException('Changing the output limit while the process is running is not possible.');
+        }
+
+        $this->outputLimit = $bytes;
+
+        return $this;
+    }
+
+    /**
      * Returns the current output of the process (STDOUT).
      *
      * @throws LogicException in case the output has been disabled
@@ -703,7 +728,7 @@ class Process implements \IteratorAggregate
     {
         $this->readPipesForOutput(__FUNCTION__);
 
-        if (false === $ret = stream_get_contents($this->stdout, -1, 0)) {
+        if (false === $ret = self::readOutput($this->stdout, $this->stdoutStart, 0)) {
             return '';
         }
 
@@ -723,7 +748,7 @@ class Process implements \IteratorAggregate
     {
         $this->readPipesForOutput(__FUNCTION__);
 
-        $latest = stream_get_contents($this->stdout, -1, $this->incrementalOutputOffset);
+        $latest = self::readOutput($this->stdout, $this->stdoutStart, $this->incrementalOutputOffset);
         $this->incrementalOutputOffset = ftell($this->stdout);
 
         if (false === $latest) {
@@ -759,7 +784,7 @@ class Process implements \IteratorAggregate
 
         while (null !== $this->callback || ($yieldOut && !feof($this->stdout)) || ($yieldErr && !feof($this->stderr))) {
             if ($yieldOut) {
-                $out = stream_get_contents($this->stdout, -1, $this->incrementalOutputOffset);
+                $out = self::readOutput($this->stdout, $this->stdoutStart, $this->incrementalOutputOffset);
 
                 if (isset($out[0])) {
                     if ($clearOutput) {
@@ -773,7 +798,7 @@ class Process implements \IteratorAggregate
             }
 
             if ($yieldErr) {
-                $err = stream_get_contents($this->stderr, -1, $this->incrementalErrorOutputOffset);
+                $err = self::readOutput($this->stderr, $this->stderrStart, $this->incrementalErrorOutputOffset);
 
                 if (isset($err[0])) {
                     if ($clearOutput) {
@@ -804,6 +829,7 @@ class Process implements \IteratorAggregate
     {
         ftruncate($this->stdout, 0);
         fseek($this->stdout, 0);
+        $this->stdoutStart = 0;
         $this->incrementalOutputOffset = 0;
 
         return $this;
@@ -819,7 +845,7 @@ class Process implements \IteratorAggregate
     {
         $this->readPipesForOutput(__FUNCTION__);
 
-        if (false === $ret = stream_get_contents($this->stderr, -1, 0)) {
+        if (false === $ret = self::readOutput($this->stderr, $this->stderrStart, 0)) {
             return '';
         }
 
@@ -840,7 +866,7 @@ class Process implements \IteratorAggregate
     {
         $this->readPipesForOutput(__FUNCTION__);
 
-        $latest = stream_get_contents($this->stderr, -1, $this->incrementalErrorOutputOffset);
+        $latest = self::readOutput($this->stderr, $this->stderrStart, $this->incrementalErrorOutputOffset);
         $this->incrementalErrorOutputOffset = ftell($this->stderr);
 
         if (false === $latest) {
@@ -859,6 +885,7 @@ class Process implements \IteratorAggregate
     {
         ftruncate($this->stderr, 0);
         fseek($this->stderr, 0);
+        $this->stderrStart = 0;
         $this->incrementalErrorOutputOffset = 0;
 
         return $this;
@@ -1053,14 +1080,7 @@ class Process implements \IteratorAggregate
      */
     public function addOutput(string $line): void
     {
-        $this->lastOutputTime = microtime(true);
-
-        fseek($this->stdout, 0, \SEEK_END);
-        if (\strlen($line) !== @fwrite($this->stdout, $line)) {
-            $this->callback = static fn () => false;
-            throw new RuntimeException('Unable to write process output to the temporary stream.');
-        }
-        fseek($this->stdout, $this->incrementalOutputOffset);
+        $this->appendOutput($this->stdout, $this->stdoutStart, $this->incrementalOutputOffset, $line);
     }
 
     /**
@@ -1070,14 +1090,7 @@ class Process implements \IteratorAggregate
      */
     public function addErrorOutput(string $line): void
     {
-        $this->lastOutputTime = microtime(true);
-
-        fseek($this->stderr, 0, \SEEK_END);
-        if (\strlen($line) !== @fwrite($this->stderr, $line)) {
-            $this->callback = static fn () => false;
-            throw new RuntimeException('Unable to write process output to the temporary stream.');
-        }
-        fseek($this->stderr, $this->incrementalErrorOutputOffset);
+        $this->appendOutput($this->stderr, $this->stderrStart, $this->incrementalErrorOutputOffset, $line);
     }
 
     /**
@@ -1640,7 +1653,9 @@ class Process implements \IteratorAggregate
         $this->sentSignals = [];
         $this->startOutput = [];
         $this->status = self::STATUS_READY;
+        $this->stdoutStart = 0;
         $this->incrementalOutputOffset = 0;
+        $this->stderrStart = 0;
         $this->incrementalErrorOutputOffset = 0;
     }
 
@@ -1893,5 +1908,67 @@ class Process implements \IteratorAggregate
         if ($blockLength > self::WINDOWS_ENV_BLOCK_MAX_LENGTH) {
             throw new InvalidArgumentException(\sprintf('The environment block size (%d) exceeds the Windows limit of %d UTF-16 code units.', $blockLength, self::WINDOWS_ENV_BLOCK_MAX_LENGTH));
         }
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private function appendOutput($stream, int &$start, int &$offset, string $data): void
+    {
+        $this->lastOutputTime = microtime(true);
+        fseek($stream, 0, \SEEK_END);
+        $limit = $this->outputLimit;
+
+        if (null === $limit || 0 === $start && ftell($stream) + \strlen($data) <= $limit) {
+            $this->writeOutput($stream, $data);
+        } elseif (\strlen($data) >= $limit) {
+            rewind($stream);
+            $this->writeOutput($stream, substr($data, -$limit));
+            $start = $offset = 0;
+        } else {
+            // Once full, overwrite the oldest bytes in place.
+            $size = ftell($stream);
+            $offset = max(0, $offset - ($size + \strlen($data) - $limit));
+            $position = $start ?: $size;
+            fseek($stream, $position);
+            $length = min($limit - $position, \strlen($data));
+            if ($length) {
+                $this->writeOutput($stream, $data, $length);
+            }
+            if ($length < \strlen($data)) {
+                rewind($stream);
+                $this->writeOutput($stream, substr($data, $length));
+            }
+            $start = ($position + \strlen($data)) % $limit;
+        }
+
+        fseek($stream, $offset);
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private function writeOutput($stream, string $data, ?int $length = null): void
+    {
+        if (($length ?? \strlen($data)) !== @fwrite($stream, $data, $length)) {
+            $this->callback = static fn () => false;
+            throw new RuntimeException('Unable to write process output to the temporary stream.');
+        }
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private static function readOutput($stream, int $start, int $offset): string|false
+    {
+        if (!$start) {
+            return stream_get_contents($stream, -1, $offset);
+        }
+
+        $size = fstat($stream)['size'];
+        $position = $start + $offset;
+        $tail = stream_get_contents($stream, min($size - $offset, $start), max(0, $position - $size));
+
+        return stream_get_contents($stream, -1, min($position, $size)).$tail;
     }
 }

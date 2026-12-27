@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-11T18:15:41Z
+
+I'd keep both. With both options set, the media types are what we emit today, and the validator checks the extension anyway.
+
+FTR, `->add('photos', null, ['entry_type' => FileType::class])` on a property with `Count` and `All([new File()])` now fails. The guessed type is `FileType` instead of `CollectionType`. Passing `CollectionType::class` fixes it, so I think that's fine.

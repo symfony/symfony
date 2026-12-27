@@ -644,35 +644,6 @@ class Connection
         $this->acknowledge($id, $this->deleteAfterReject, 'Could not reject redis message "%s".');
     }
 
-    private function acknowledge(string $id, bool $delete, string $errorMessage): void
-    {
-        $redis = $this->getRedis();
-
-        try {
-            $acknowledged = isset($this->inflightIds[$id])
-                ? $redis->eval(self::ACK_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id], 1)
-                : $redis->xack($this->stream, $this->group, [$id]);
-
-            // the ack decides the outcome: the entry may already be gone from the stream (e.g. trimmed), deleting it is best effort
-            if ($acknowledged && $delete) {
-                $this->deleteStreamEntry($redis, $id);
-            }
-        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
-            $this->redis = null;
-
-            throw new TransportException($e->getMessage(), 0, $e);
-        }
-
-        if (!$acknowledged) {
-            if ($error = $redis->getLastError() ?: null) {
-                $redis->clearLastError();
-            }
-            throw new TransportException($error ?? \sprintf($errorMessage, $id));
-        }
-
-        unset($this->inflightIds[$id]);
-    }
-
     private function deleteStreamEntry(\Redis|Relay|\RedisCluster $redis, string $id): void
     {
         try {
@@ -943,5 +914,36 @@ class Connection
         $redis->clearLastError();
 
         throw new TransportException($error ?: \sprintf('Could not run "%s" on the Redis stream.', $command));
+    }
+
+    private function acknowledge(string $id, bool $delete, string $errorMessage): void
+    {
+        $redis = $this->getRedis();
+
+        try {
+            if (isset($this->inflightIds[$id])) {
+                $acknowledged = $redis->eval(self::ACK_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id], 1);
+            } else {
+                $acknowledged = $redis->xack($this->stream, $this->group, [$id]);
+            }
+
+            // the ack decides the outcome: the entry may already be gone from the stream (e.g. trimmed), deleting it is best effort
+            if ($acknowledged && $delete) {
+                $this->deleteStreamEntry($redis, $id);
+            }
+        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
+            $this->redis = null;
+
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+
+        if (!$acknowledged) {
+            if ($error = $redis->getLastError() ?: null) {
+                $redis->clearLastError();
+            }
+            throw new TransportException($error ?? \sprintf($errorMessage, $id));
+        }
+
+        unset($this->inflightIds[$id]);
     }
 }

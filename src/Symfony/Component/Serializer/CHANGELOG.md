@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add the `xml_bigint_as_string` option to `XmlEncoder` to preserve integer attributes outside the PHP integer range
  * Add the `csv_reject_duplicate_headers` option to reject duplicate headers when decoding CSV
+ * Add `CsvEncoder::decodeIterable()` to decode CSV rows one at a time
  * Tag the default and named serializer services with `serializer`
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
  * Add a `--group` option to `debug:serializer`

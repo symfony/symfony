@@ -203,29 +203,57 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
 
     public function decode(string $data, string $format, array $context = []): mixed
     {
-        $handle = fopen('php://temp', 'r+');
-        if (\strlen($data) !== @fwrite($handle, $data)) {
-            throw new NotEncodableValueException('Failed to write CSV data to the temporary stream.');
-        }
-        rewind($handle);
+        $result = iterator_to_array($this->decodeIterable($data, $context), false);
 
-        if (str_starts_with($data, self::UTF8_BOM)) {
-            fseek($handle, \strlen(self::UTF8_BOM));
+        if (!($context[self::AS_COLLECTION_KEY] ?? $this->defaultContext[self::AS_COLLECTION_KEY]) && 1 === \count($result)) {
+            return $result[0];
         }
 
+        return $result;
+    }
+
+    /**
+     * Yields one row at a time, even when the "as_collection" option is false.
+     *
+     * @return \Generator<int, array>
+     */
+    public function decodeIterable(string $data, array $context = []): \Generator
+    {
         $headers = null;
         $nbHeaders = 0;
         $headerCount = [];
         $parentPaths = [];
         $flat = false;
-        $result = [];
         $levelBudget = self::MAX_LEVELS_PER_BYTE * \strlen($data);
         $arrayBudget = self::MAX_ARRAYS_PER_BYTE * \strlen($data);
 
-        [$delimiter, $enclosure, $keySeparator, $userHeaders, , , $asCollection] = $this->getCsvOptions($context);
+        [$delimiter, $enclosure, $keySeparator, $userHeaders] = $this->getCsvOptions($context);
         $noHeaders = $context[self::NO_HEADERS_KEY] ?? $this->defaultContext[self::NO_HEADERS_KEY];
 
-        foreach ($this->readRows($handle, $delimiter, $enclosure) as $cols) {
+        $handle = fopen('php://temp', 'r+');
+        if (\strlen($data) !== @fwrite($handle, $data)) {
+            throw new NotEncodableValueException('Failed to write CSV data to the temporary stream.');
+        }
+        $start = str_starts_with($data, self::UTF8_BOM) ? \strlen(self::UTF8_BOM) : 0;
+        fseek($handle, $start);
+
+        // A blank line is an empty field in a single-column document. The first non-empty row determines the width.
+        $leadingEmptyLines = false;
+        while ([null] === $cols = fgetcsv($handle, 0, $delimiter, $enclosure, '')) {
+            $leadingEmptyLines = true;
+        }
+
+        $skipEmptyLines = false !== $cols && 1 < \count($cols);
+        if ($leadingEmptyLines && !$skipEmptyLines) {
+            fseek($handle, $start);
+            $cols = fgetcsv($handle, 0, $delimiter, $enclosure, '');
+        }
+
+        for (; false !== $cols; $cols = fgetcsv($handle, 0, $delimiter, $enclosure, '')) {
+            if ($skipEmptyLines && [null] === $cols) {
+                continue;
+            }
+
             $nbCols = \count($cols);
 
             if (null === $headers || ($noHeaders && $nbCols > $nbHeaders)) {
@@ -291,12 +319,12 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             }
 
             if ($flat) {
-                $count = min($nbCols, $nbHeaders);
+                $count = $nbCols < $nbHeaders ? $nbCols : $nbHeaders;
                 if (0 > $levelBudget -= $count) {
                     throw new NotEncodableValueException('CSV headers are nested too deeply for the size of the data.');
                 }
 
-                $result[] = array_combine($nbCols < $nbHeaders ? \array_slice($headers, 0, $count) : $headers, $nbCols > $nbHeaders ? \array_slice($cols, 0, $count) : $cols);
+                yield array_combine($nbCols < $nbHeaders ? \array_slice($headers, 0, $count) : $headers, $nbCols > $nbHeaders ? \array_slice($cols, 0, $count) : $cols);
                 continue;
             }
 
@@ -354,20 +382,9 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             }
             unset($parent);
 
-            $result[] = $item;
+            yield $item;
         }
         fclose($handle);
-
-        if ($asCollection) {
-            return $result;
-        }
-
-        if (!$result || isset($result[1])) {
-            return $result;
-        }
-
-        // If there is only one data line in the document, return it (the line), the result is not considered as a collection
-        return $result[0];
     }
 
     public function supportsDecoding(string $format): bool
@@ -407,13 +424,12 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         $headers = $context[self::HEADERS_KEY] ?? $this->defaultContext[self::HEADERS_KEY];
         $escapeFormulas = $context[self::ESCAPE_FORMULAS_KEY] ?? $this->defaultContext[self::ESCAPE_FORMULAS_KEY];
         $outputBom = $context[self::OUTPUT_UTF8_BOM_KEY] ?? $this->defaultContext[self::OUTPUT_UTF8_BOM_KEY];
-        $asCollection = $context[self::AS_COLLECTION_KEY] ?? $this->defaultContext[self::AS_COLLECTION_KEY];
 
         if (!\is_array($headers)) {
             throw new InvalidArgumentException(\sprintf('The "%s" context variable must be an array or null, given "%s".', self::HEADERS_KEY, get_debug_type($headers)));
         }
 
-        return [$delimiter, $enclosure, $keySeparator, $headers, $escapeFormulas, $outputBom, $asCollection];
+        return [$delimiter, $enclosure, $keySeparator, $headers, $escapeFormulas, $outputBom];
     }
 
     /**
@@ -461,29 +477,5 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         }
 
         return $headers;
-    }
-
-    /**
-     * @param resource $handle
-     */
-    private function readRows($handle, string $delimiter, string $enclosure): \Generator
-    {
-        $emptyLines = 0;
-        while ([null] === $cols = fgetcsv($handle, 0, $delimiter, $enclosure, '')) {
-            ++$emptyLines;
-        }
-
-        // fgetcsv() returns [null] for an empty line: it is a record with an empty value in a single-column document, and carries no data otherwise
-        $skipEmptyLines = false !== $cols && 1 < \count($cols);
-
-        if (!$skipEmptyLines) {
-            yield from array_fill(0, $emptyLines, [null]);
-        }
-
-        for (; false !== $cols; $cols = fgetcsv($handle, 0, $delimiter, $enclosure, '')) {
-            if (!$skipEmptyLines || [null] !== $cols) {
-                yield $cols;
-            }
-        }
     }
 }

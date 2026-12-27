@@ -64,6 +64,7 @@ class Connection
     private float $currentResponseDeadline = 0;
     /** @var array[] */
     private array $buffer = [];
+    private ?float $bufferExpiresAt = null;
 
     public function __construct(
         array $configuration,
@@ -228,6 +229,11 @@ class Connection
      */
     private function getPendingMessages(): \Generator
     {
+        if (null !== $this->bufferExpiresAt && microtime(true) >= $this->bufferExpiresAt) {
+            // Another consumer may already have received these messages.
+            $this->buffer = [];
+        }
+
         while ($this->buffer) {
             yield array_shift($this->buffer);
         }
@@ -277,6 +283,10 @@ class Connection
     {
         if (!$this->currentResponse->resolve($this->configuration['poll_timeout'])) {
             return false;
+        }
+
+        if (0 < $timeout = $this->configuration['visibility_timeout']) {
+            $this->bufferExpiresAt = microtime(true) + $timeout;
         }
 
         foreach ($this->currentResponse->getMessages() as $message) {

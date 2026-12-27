@@ -25,6 +25,7 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
+use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Name\Identifier;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
@@ -334,6 +335,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             ->addColumn(Column::editor()->setUnquotedName($this->tokenCol)->setTypeName('string')->setLength(44)->create())
             ->addColumn(Column::editor()->setUnquotedName($this->expirationCol)->setTypeName('bigint')->setUnsigned(true)->create())
             ->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true))
+            ->addIndex(Index::editor()->setUnquotedColumnNames($this->expirationCol))
             ->create();
     }
 
@@ -347,6 +349,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
         $table->addColumn($this->expirationCol, 'bigint', ['unsigned' => true]);
 
         $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true));
+        $table->addIndex([$this->expirationCol]);
     }
 
     /**

@@ -578,7 +578,6 @@ class PdoStoreTest extends AbstractStoreTestCase
 
         (new PdoStore($pdo))->createTable();
 
-        $this->assertCount(1, $queries);
         $this->assertStringContainsString($column, $queries[0]);
     }
 
@@ -589,5 +588,47 @@ class PdoStoreTest extends AbstractStoreTestCase
         yield 'SQL Server' => ['sqlsrv', 'key_expiration BIGINT)'];
         yield 'Oracle' => ['oci', 'key_expiration INTEGER)'];
         yield 'SQLite' => ['sqlite', 'key_expiration INTEGER)'];
+    }
+
+    #[DataProvider('provideExpirationIndexes')]
+    public function testCreateTableIndexesTheExpirationColumn(string $driver, string $index)
+    {
+        $queries = [];
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, $driver],
+            ]);
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        new PdoStore($pdo)->createTable();
+
+        $this->assertStringContainsString($index, implode("\n", $queries));
+    }
+
+    public static function provideExpirationIndexes(): iterable
+    {
+        yield 'MySQL' => ['mysql', ', INDEX idx_4fa992f8 (key_expiration)) ENGINE'];
+        yield 'PostgreSQL' => ['pgsql', "\nCREATE INDEX idx_4fa992f8 ON lock_keys (key_expiration)"];
+        yield 'SQL Server' => ['sqlsrv', "\nCREATE INDEX idx_4fa992f8 ON lock_keys (key_expiration)"];
+        yield 'Oracle' => ['oci', "\nCREATE INDEX idx_4fa992f8 ON lock_keys (key_expiration)"];
+        yield 'SQLite' => ['sqlite', "\nCREATE INDEX idx_4fa992f8 ON lock_keys (key_expiration)"];
+    }
+
+    public function testCreateTableIndexesEachTableWhateverItsName()
+    {
+        $pdo = new \PDO('sqlite::memory:');
+
+        foreach (['lock_keys', '"quoted-keys"'] as $table) {
+            new PdoStore($pdo, ['db_table' => $table])->createTable();
+        }
+
+        $sql = "SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND sql LIKE 'CREATE INDEX%' ORDER BY tbl_name";
+        $this->assertSame(['lock_keys', 'quoted-keys'], $pdo->query($sql)->fetchAll(\PDO::FETCH_COLUMN));
     }
 }

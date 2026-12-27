@@ -208,6 +208,19 @@ class HttpClientDataCollectorTest extends TestCase
         $this->assertArrayNotHasKey('size_upload', $traces[1]);
     }
 
+    public function testItShowsNextToTheContentThatTheContentIsTruncated()
+    {
+        $httpClient = new TraceableHttpClient(new MockHttpClient(new MockResponse('hello')));
+        $httpClient->request('GET', 'http://example.com/', ['extra' => ['trace_content' => 2]])->getContent();
+        $sut = new HttpClientDataCollector();
+        $sut->registerClient('http_client', $httpClient);
+        $sut->lateCollect();
+        $trace = $sut->getClients()['http_client']['traces'][0];
+
+        $this->assertSame(['he'], $trace['info']['response_content']->getValue(true));
+        $this->assertTrue($trace['info']['trace_content_truncated']);
+    }
+
     public function testItCollectsTotalTime()
     {
         $httpClient1 = new TraceableHttpClient(new MockHttpClient(new MockResponse('', ['total_time' => 0.5])));

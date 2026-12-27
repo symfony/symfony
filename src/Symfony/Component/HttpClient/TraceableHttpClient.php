@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpClient;
 
+use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Response\ResponseStream;
 use Symfony\Component\HttpClient\Response\TraceableResponse;
 use Symfony\Component\Stopwatch\Stopwatch;
@@ -41,9 +42,10 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
             return new TraceableResponse($this->client, $this->client->request($method, $url, $options));
         }
 
+        $tracedOptions = $options;
+        $maxSize = self::getTraceContentLimit($options['extra']['trace_content'] ?? true);
         $content = null;
         $traceInfo = [];
-        $tracedOptions = $options;
         $tracedRequest = [
             'method' => $method,
             'url' => $url,
@@ -59,8 +61,9 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
             unset($tracedOptions['body'], $tracedOptions['json']);
         } elseif (!isset($options['extra']['trace_content'])) {
             // Called by the decorated clients when their default options set "trace_content"
-            $options['extra']['on_default_trace_content'] = static function (bool $traceContent) use (&$content, &$tracedOptions): void {
-                if (!$traceContent) {
+            $options['extra']['on_default_trace_content'] = static function ($traceContent) use (&$content, &$tracedOptions, &$maxSize): void {
+                $maxSize = self::getTraceContentLimit($traceContent);
+                if (false === $traceContent) {
                     $content = false;
                     unset($tracedOptions['body'], $tracedOptions['json']);
                 }
@@ -76,7 +79,7 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
             }
         };
 
-        return new TraceableResponse($this->client, $this->client->request($method, $url, $options), $content, $this->stopwatch?->start("$method $url", 'http_client'));
+        return new TraceableResponse($this->client, $this->client->request($method, $url, $options), $content, $this->stopwatch?->start("$method $url", 'http_client'), $maxSize, $traceInfo);
     }
 
     public function stream(ResponseInterface|iterable $responses, ?float $timeout = null): ResponseStreamInterface
@@ -110,5 +113,18 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
         $clone->client = $this->client->withOptions($options);
 
         return $clone;
+    }
+
+    private static function getTraceContentLimit(mixed $value): ?int
+    {
+        if (\is_bool($value)) {
+            return null;
+        }
+
+        if (!\is_int($value) || $value < 0) {
+            throw new InvalidArgumentException('The "trace_content" option must be a boolean or a non-negative integer.');
+        }
+
+        return $value;
     }
 }

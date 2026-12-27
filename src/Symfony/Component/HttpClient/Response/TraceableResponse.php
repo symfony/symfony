@@ -32,11 +32,15 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  */
 class TraceableResponse implements ResponseInterface, StreamableInterface
 {
+    use JsonDecoderTrait;
+
     public function __construct(
         private HttpClientInterface $client,
         private ResponseInterface $response,
         private mixed &$content = false,
         private ?StopwatchEvent $event = null,
+        private ?int $maxContentSize = null,
+        private array &$traceInfo = [],
     ) {
         $this->canary = new Canary(static function () use ($event) {
             if ($event?->isStarted()) {
@@ -87,7 +91,10 @@ class TraceableResponse implements ResponseInterface, StreamableInterface
                 return $this->response->getContent($throw);
             }
 
-            return $this->content = $this->response->getContent(false);
+            $content = $this->response->getContent(false);
+            $this->traceContent($content, $content);
+
+            return $content;
         } finally {
             if ($this->event?->isStarted()) {
                 $this->event->stop();
@@ -103,6 +110,14 @@ class TraceableResponse implements ResponseInterface, StreamableInterface
         try {
             if (false === $this->content) {
                 return $this->response->toArray($throw);
+            }
+
+            if (null !== $this->maxContentSize) {
+                $content = $this->response->getContent(false);
+                $data = $this->decodeJson($content);
+                $this->traceContent($content, $data);
+
+                return $data;
             }
 
             return $this->content = $this->response->toArray(false);
@@ -193,6 +208,19 @@ class TraceableResponse implements ResponseInterface, StreamableInterface
             }
             yield $traceableMap[$r] => $chunk;
         }
+    }
+
+    private function traceContent(string $content, string|array $value): void
+    {
+        if (null === $this->maxContentSize || \strlen($content) <= $this->maxContentSize) {
+            $this->content = $value;
+
+            return;
+        }
+
+        // Remove the last character when it is cut, otherwise the profiler displays the whole string as binary
+        $this->content = preg_replace('/(?:[\xC0-\xDF]|[\xE0-\xEF][\x80-\xBF]?|[\xF0-\xF7][\x80-\xBF]{0,2})$/D', '', substr($content, 0, $this->maxContentSize));
+        $this->traceInfo['trace_content_truncated'] = true;
     }
 
     private function checkStatusCode(int $code): void

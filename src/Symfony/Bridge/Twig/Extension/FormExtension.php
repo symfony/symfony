@@ -21,6 +21,7 @@ use Symfony\Component\Form\FormRenderer;
 use Symfony\Component\Form\FormView;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Twig\Environment;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
@@ -68,6 +69,7 @@ final class FormExtension extends AbstractExtension
             new TwigFunction('field_help', $this->getFieldHelp(...)),
             new TwigFunction('field_errors', $this->getFieldErrors(...)),
             new TwigFunction('field_choices', $this->getFieldChoices(...)),
+            new TwigFunction('field_attributes', $this->getFieldAttributes(...), ['needs_environment' => true, 'needs_context' => true]),
             new TwigFunction('form_flow_total_steps', $this->getFormFlowTotalSteps(...)),
             new TwigFunction('form_flow_steps', $this->getFormFlowSteps(...)),
             new TwigFunction('form_flow_step_index', $this->getFormFlowStepIndex(...)),
@@ -161,6 +163,38 @@ final class FormExtension extends AbstractExtension
     public function getFieldChoices(FormView $view): iterable
     {
         yield from $this->createFieldChoicesList($view->vars['choices'], $view->vars['choice_translation_domain']);
+    }
+
+    /**
+     * @param string $blockName A block of the form theme that prints nothing but attributes
+     *
+     * @return array<string, string> The unescaped values of the attributes, indexed by name
+     */
+    public function getFieldAttributes(Environment $env, array $context, FormView $view, string $blockName = 'widget_attributes'): array
+    {
+        $renderer = $env->getRuntime(FormRenderer::class);
+        $engine = $renderer->getEngine();
+
+        // In a form theme, the context holds the variables of the view, with the changes made by the blocks.
+        // The renderer would put back the attributes that these blocks removed from "attr", so use the engine.
+        if ($view->vars['unique_block_prefix'] === ($context['unique_block_prefix'] ?? null) && $resource = $engine->getResourceForBlockName($view, $blockName)) {
+            $html = $engine->renderBlock($view, $resource, $blockName, $context);
+        } else {
+            $html = $renderer->renderBlock($view, $blockName);
+        }
+
+        preg_match_all('~([^\s/>=]+)(?:\s*=\s*(?|"([^"]*)"|\'([^\']*)\'|([^\s>]+)))?~', $html, $matches, \PREG_SET_ORDER);
+
+        $attributes = [];
+        foreach ($matches as $match) {
+            // Unlike browsers, html_entity_decode() ignores the references to a carriage return
+            $value = preg_replace('/&#(?:0*13|x0*d);/i', "\r", $match[2] ?? '');
+
+            // As in browsers, the first attribute wins when a name is repeated
+            $attributes[$match[1]] ??= html_entity_decode($value, \ENT_QUOTES | \ENT_HTML5, $env->getCharset());
+        }
+
+        return $attributes;
     }
 
     public function getFormFlowTotalSteps(FormView $view): ?int

@@ -133,6 +133,26 @@ class RawMessageTest extends TestCase
         $this->assertSame("Subject: raw\r\n\r\nbody\r\n", $message->toString());
     }
 
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('pcntl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('posix')]
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testIncompleteGeneratorCopyIsRejected()
+    {
+        pcntl_signal(\SIGXFSZ, \SIG_IGN);
+        if (!posix_setrlimit(\POSIX_RLIMIT_FSIZE, 65536, 65536)) {
+            $this->markTestSkipped('Cannot limit the size of files.');
+        }
+
+        $message = new RawMessage((static function () {
+            yield str_repeat('a', 3 * 1024 * 1024);
+        })());
+
+        $this->expectException(\Symfony\Component\Mime\Exception\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to buffer the raw message');
+        iterator_to_array($message->toIterable());
+    }
+
     public function testDestructingACloneKeepsTheStreamOfAConsumedGenerator()
     {
         $message = new RawMessage((static function () {

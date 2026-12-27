@@ -89,7 +89,7 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
     {
         $ok = $this->doClearCache($namespace);
 
-        if ('' !== $namespace) {
+        if (!$ok || '' !== $namespace) {
             return $ok;
         }
 

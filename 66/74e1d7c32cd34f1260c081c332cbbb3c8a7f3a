@@ -1,0 +1,19 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T14:50:33Z
+
+I pushed a change to the tests. With the default height of 7 rows, Page Down doesn't skip any line without this PR either. The paging test failed there only because it didn't record the first frame of the upward pass. It now uses an editor of 5 rows, where line 10 is never shown without the PR. I also added a test that the editor keeps its height and its cursor while scrolling through wrapped lines.
+
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-15T15:30:31Z
+
+Thank you, I hadn't seen that the upward pass skipped its first frame. I confirm: with the test's text, 8.3 shows every line at the default height, and at 5 rows it never shows lines 10 and 23 going down.
+
+The number in the description comes from random text, measured at the default height (7 rows): there 8.3 never shows 72 of the 3,000 lines. But the lines took 1 or 2 rows at that width, not "1 to 4" as I wrote. I fixed the description. The same 3,000 lines at other heights:
+
+| Rows | 8.3 | This PR |
+| --- | --- | --- |
+| 3 | 193 never shown | 0 |
+| 5 | 111 never shown | 0 |
+| 7 (default) | 72 never shown | 0 |

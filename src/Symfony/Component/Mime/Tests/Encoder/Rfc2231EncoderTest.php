@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mime\Tests\Encoder;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Encoder\Rfc2231Encoder;
 
@@ -55,6 +56,14 @@ class Rfc2231EncoderTest extends TestCase
         foreach (explode("\r\n", $encoded) as $line) {
             $this->assertMatchesRegularExpression($this->rfc2045Token, $line, 'Encoder should always return a valid RFC 2045 token.');
         }
+    }
+
+    #[TestWith(['abcd ef', 9, 'abcd%20ef'])]
+    #[TestWith(['abcd ef', 8, "abcd\r\n%20ef"])]
+    #[TestWith(['abcdé', 8, "abcd\r\n%C3%A9"])]
+    public function testWrappingUsesEncodedLength(string $input, int $limit, string $expected)
+    {
+        $this->assertSame($expected, (new Rfc2231Encoder())->encodeString($input, 'utf-8', 0, $limit));
     }
 
     public function testMaximumLineLengthCanBeSet()

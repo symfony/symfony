@@ -51,6 +51,9 @@ class CodePointStringTest extends AbstractUnicodeTestCase
             [
                 [[0x61], "Spa\u{0308}ßchen", 2],
                 [[0x0308], "Spa\u{0308}ßchen", 3],
+                [[0x1F600], "😀a\u{0308}", -3],
+                [[0x61], "😀a\u{0308}", -2],
+                [[0x0308], "😀a\u{0308}", -1],
                 [[0x094D], 'नमस्ते', 3],
             ]
         );

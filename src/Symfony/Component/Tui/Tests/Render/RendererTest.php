@@ -1058,6 +1058,87 @@ class RendererTest extends TestCase
         $this->assertSame(2, $widget->renderCount);
     }
 
+    /**
+     * @param \Closure(ContainerWidget): mixed $change
+     */
+    #[DataProvider('provideAncestorColorChanges')]
+    public function testBorderFollowsTheColorsOfAnAncestor(\Closure $change)
+    {
+        $build = static function (): ContainerWidget {
+            $row = new ContainerWidget();
+            $row->setStyle(new Style()->withDirection(Direction::Horizontal));
+            $row->add(new TextWidget('Hello')->setStyle(new Style()->withBorder([1])));
+            $box = new ContainerWidget();
+            $box->setStyle(new Style()->withColor('red'));
+            $box->add($row);
+            $root = new ContainerWidget();
+            $root->add($box);
+
+            return $root;
+        };
+        $styleSheet = new StyleSheet(['.alert' => new Style()->withBackground('yellow')]);
+
+        $root = $build();
+        $renderer = new Renderer($styleSheet);
+        $before = $renderer->render($root, 20, 5);
+        $change($root->all()[0]);
+        $after = $renderer->render($root, 20, 5);
+
+        $expected = $build();
+        $change($expected->all()[0]);
+        $this->assertNotSame($before, $after);
+        $this->assertSame(new Renderer($styleSheet)->render($expected, 20, 5), $after);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(ContainerWidget): mixed}>
+     */
+    public static function provideAncestorColorChanges(): iterable
+    {
+        yield 'color' => [static fn (ContainerWidget $box) => $box->setStyle(new Style()->withColor('green'))];
+        yield 'background' => [static fn (ContainerWidget $box) => $box->setStyle(new Style()->withColor('red')->withBackground('blue'))];
+        yield 'class' => [static fn (ContainerWidget $box) => $box->addStyleClass('alert')];
+    }
+
+    public function testBorderFollowsColorsThatAreEqualAsNumbers()
+    {
+        $box = new ContainerWidget();
+        $box->setStyle(new Style()->withBackground('#000000'));
+        $box->add(new TextWidget('Hello')->setStyle(new Style()->withBorder([1])));
+        $root = new ContainerWidget();
+        $root->add($box);
+        $renderer = new Renderer();
+        $renderer->render($root, 20, 5);
+
+        $box->setStyle(new Style()->withBackground('#00e676'));
+
+        $this->assertStringContainsString('48;2;0;230;118', $renderer->render($root, 20, 5)[0]);
+    }
+
+    public function testBorderFollowsTheColorsOfANewParent()
+    {
+        $box = new ContainerWidget();
+        $box->add(new TextWidget('Hello')->setStyle(new Style()->withBorder([1])));
+        $red = new ContainerWidget();
+        $red->setStyle(new Style()->withColor('red'));
+        $green = new ContainerWidget();
+        $green->setStyle(new Style()->withColor('green'));
+        $root = new ContainerWidget();
+        $root->add($red)->add($green);
+        $renderer = new Renderer();
+
+        $red->add($box);
+        $before = $renderer->render($root, 20, 5);
+        $red->remove($box);
+        $green->add($box);
+        $after = $renderer->render($root, 20, 5);
+
+        $this->assertCount(3, $after);
+        $this->assertNotSame($before, $after);
+        $this->assertStringContainsString("\e[32m", $after[1]);
+        $this->assertStringNotContainsString("\e[31m", implode('', $after));
+    }
+
     public function testRenderCacheSkipsSiblingWhenOnlyOneChildChanges()
     {
         $renderer = new Renderer();

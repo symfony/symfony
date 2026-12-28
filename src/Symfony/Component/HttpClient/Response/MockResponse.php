@@ -17,6 +17,7 @@ use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\HttpClientTrait;
 use Symfony\Component\HttpClient\Internal\ClientState;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -330,7 +331,7 @@ class MockResponse implements ResponseInterface, StreamableInterface
 
                     if ('' === $chunk = (string) $chunk) {
                         // simulate an idle timeout
-                        $response->body[] = new ErrorChunk($offset, \sprintf('Idle timeout reached for "%s".', $response->info['url']));
+                        $response->body[] = new ErrorChunk($offset, \sprintf('Idle timeout reached for "%s".', UrlRedactor::redact($response->info['url'])));
                     } else {
                         $response->body[] = $chunk;
                         $offset += \strlen($chunk);

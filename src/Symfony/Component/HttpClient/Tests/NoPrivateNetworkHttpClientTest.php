@@ -618,7 +618,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
             $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function () use (&$requests) {
                 ++$requests;
 
-                return new MockResponse('', ['http_code' => 307, 'redirect_url' => 'https://104.26.14.7/']);
+                return new MockResponse('', ['http_code' => 307, 'redirect_url' => 'https://104.26.14.7/?token=secret']);
             }));
             $response = $client->request('POST', 'https://104.26.14.6/', ['body' => $body]);
 
@@ -626,7 +626,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
                 $response->getStatusCode();
                 $this->fail(\sprintf('%s expected with a %s.', TransportException::class, $type));
             } catch (TransportException $e) {
-                $this->assertSame('Cannot follow the redirect to "https://104.26.14.7/": the request body cannot be read again.', $e->getMessage(), $type);
+                $this->assertSame('Cannot follow the redirect to "https://104.26.14.7/?token=REDACTED": the request body cannot be read again.', $e->getMessage(), $type);
             }
 
             $this->assertSame(1, $requests, $type);

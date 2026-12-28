@@ -125,6 +125,10 @@ class StringUtilTest extends TestCase
             ['Symfony\Component\Form\Form', 'form'],
             ['Vendor\Name\Space\BarTypeBazType', 'bar_type_baz'],
             ['FooBarBazType', 'foo_bar_baz'],
+            ['App\Form\URLFieldType', 'url_field'],
+            ['OAuth2ClientType', 'o_auth2_client'],
+            ['UserIDType', 'user_id'],
+            ['HTML5DateType', 'html5_date'],
         ];
     }
 }

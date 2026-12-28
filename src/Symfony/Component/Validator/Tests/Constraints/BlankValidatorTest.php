@@ -58,6 +58,9 @@ class BlankValidatorTest extends ConstraintValidatorTestCase
             ['foobar', '"foobar"'],
             [0, '0'],
             [false, 'false'],
+            ['0', '"0"'],
+            [' ', '" "'],
+            [[], 'array'],
             [1234, '1234'],
         ];
     }

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T21:48:36Z
+
+I removed the case with `%2E%2E/file`. Browsers resolve `%2E%2E/` like `../`, so this test would have required a wrong result. The two others are fine, thanks!

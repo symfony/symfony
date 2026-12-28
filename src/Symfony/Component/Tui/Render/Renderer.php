@@ -21,6 +21,7 @@ use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\Figlet\FontRegistry;
+use Symfony\Component\Tui\Widget\ParentInterface;
 
 /**
  * Renders the widget tree with style resolution, layout, and chrome.
@@ -54,6 +55,9 @@ final class Renderer implements WidgetRendererInterface
     /** @var array<class-string<AbstractWidget>, bool> */
     private array $beforeRenderOverridden = [];
 
+    /** @var \WeakMap<AbstractWidget, array{?string, ?string}> The codes of the color and background around each widget, which its border is drawn with */
+    private \WeakMap $outerColors;
+
     /** Current terminal columns, set during render() for breakpoint resolution */
     private ?int $currentColumns = null;
 
@@ -63,6 +67,7 @@ final class Renderer implements WidgetRendererInterface
         $this->positionTracker = new PositionTracker();
         $this->layoutEngine = new LayoutEngine($this, $this->positionTracker, $this->fontRegistry);
         $this->chromeApplier = new ChromeApplier($this);
+        $this->outerColors = new \WeakMap();
 
         if (null !== $styleSheet) {
             // Clone the user stylesheet to preserve its runtime type
@@ -146,6 +151,10 @@ final class Renderer implements WidgetRendererInterface
             $widget->setRenderCache([], $cacheColumns, $cacheRows);
 
             return [];
+        }
+
+        if ($widget instanceof ParentInterface) {
+            $this->refreshOuterColors($widget, $resolvedStyle);
         }
 
         // 2. Apply maxColumns constraint if set
@@ -272,6 +281,22 @@ final class Renderer implements WidgetRendererInterface
         } finally {
             // The ancestors are rendering and get the same invalidations as the parent. One that the widget leaves must render again
             $this->syncRevisions = $syncRevisions + ($parent === $widget->getParent() ? (int) $parent?->getRenderRevision() - $revision : 0);
+        }
+    }
+
+    /**
+     * Drop the render cache of the children that were rendered inside other colors.
+     */
+    private function refreshOuterColors(AbstractWidget&ParentInterface $widget, Style $resolvedStyle): void
+    {
+        [$color, $background] = $this->outerColors[$widget] ?? [null, null];
+        $colors = [$resolvedStyle->getColor()?->toForegroundCode() ?? $color, $resolvedStyle->getBackground()?->toBackgroundCode() ?? $background];
+
+        foreach ($widget->all() as $child) {
+            if ($colors !== ($this->outerColors[$child] ?? null)) {
+                $this->outerColors[$child] = $colors;
+                $child->clearRenderCache();
+            }
         }
     }
 

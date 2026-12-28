@@ -19,12 +19,6 @@ use Symfony\Component\Config\Loader\LoaderResolver;
 
 class DelegatingLoaderTest extends TestCase
 {
-    public function testConstructor()
-    {
-        new DelegatingLoader($resolver = new LoaderResolver());
-        $this->assertTrue(true, '__construct() takes a loader resolver as its first argument');
-    }
-
     public function testGetSetResolver()
     {
         $resolver = new LoaderResolver();
@@ -37,9 +31,9 @@ class DelegatingLoaderTest extends TestCase
     public function testSupports()
     {
         $loader1 = $this->createMock(LoaderInterface::class);
-        $loader1->expects($this->once())->method('supports')->willReturn(true);
+        $loader1->expects($this->once())->method('supports')->with('foo', 'xml')->willReturn(true);
         $loader = new DelegatingLoader(new LoaderResolver([$loader1]));
-        $this->assertTrue($loader->supports('foo.xml'), '->supports() returns true if the resource is loadable');
+        $this->assertTrue($loader->supports('foo', 'xml'), '->supports() returns true if the resource is loadable');
 
         $loader1 = $this->createMock(LoaderInterface::class);
         $loader1->expects($this->once())->method('supports')->willReturn(false);
@@ -50,23 +44,23 @@ class DelegatingLoaderTest extends TestCase
     public function testLoad()
     {
         $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->once())->method('supports')->willReturn(true);
-        $loader->expects($this->once())->method('load');
-        $resolver = new LoaderResolver([$loader]);
-        $loader = new DelegatingLoader($resolver);
+        $loader->expects($this->once())->method('supports')->with('foo', 'xml')->willReturn(true);
+        $loader->expects($this->once())->method('load')->with('foo', 'xml')->willReturn(['bar']);
+        $delegatingLoader = new DelegatingLoader(new LoaderResolver([$loader]));
 
-        $loader->load('foo');
+        $this->assertSame(['bar'], $delegatingLoader->load('foo', 'xml'));
     }
 
     public function testLoadThrowsAnExceptionIfTheResourceCannotBeLoaded()
     {
         $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->once())->method('supports')->willReturn(false);
-        $resolver = new LoaderResolver([$loader]);
-        $loader = new DelegatingLoader($resolver);
+        $loader->expects($this->once())->method('supports')->with('foo', 'unknown')->willReturn(false);
+        $loader->expects($this->never())->method('load');
+        $delegatingLoader = new DelegatingLoader(new LoaderResolver([$loader]));
 
         $this->expectException(LoaderLoadException::class);
+        $this->expectExceptionMessage('Make sure there is a loader supporting the "unknown" type.');
 
-        $loader->load('foo');
+        $delegatingLoader->load('foo', 'unknown');
     }
 }

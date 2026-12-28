@@ -142,6 +142,19 @@ final class MastodonTransport extends AbstractTransport
                     throw new TransportException(\sprintf('Unable to upload media as attachment: "%s" (%s).', $result['error_description'], $result['error']), $response);
                 }
 
+                for ($attempt = 1; \in_array($response->getStatusCode(), [202, 206], true) && !isset($result['url']); ++$attempt) {
+                    if (60 < $attempt) {
+                        throw new TransportException('Unable to upload media as attachment: the server is still processing it.', $response);
+                    }
+
+                    $response = $this->request('GET', '/api/v1/media/'.$result['id'], []);
+                    ($response->getInfo('pause_handler') ?? sleep(...))(min($attempt, 5));
+
+                    if (422 === $response->getStatusCode()) {
+                        throw new TransportException(\sprintf('Unable to upload media as attachment: "%s".', $response->toArray(false)['error']), $response);
+                    }
+                }
+
                 $mediaIds[] = $result['id'];
             }
         } finally {

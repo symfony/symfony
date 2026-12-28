@@ -11,39 +11,29 @@
 
 namespace Symfony\Component\DomCrawler\Tests\Field;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\DomCrawler\Field\InputFormField;
 
 class InputFormFieldTest extends FormFieldTestCase
 {
-    public function testInitialize()
+    public function testButtonUsesValueAttribute()
     {
-        $node = $this->createNode('input', '', ['type' => 'text', 'name' => 'name', 'value' => 'value']);
-        $field = new InputFormField($node);
+        $node = $this->createNode('button', 'Submit', ['value' => 'save']);
 
-        $this->assertEquals('value', $field->getValue(), '->initialize() sets the value of the field to the value attribute value');
+        $this->assertSame('save', (new InputFormField($node))->getValue());
+    }
 
-        $node = $this->createNode('textarea', '');
-        try {
-            new InputFormField($node);
-            $this->fail('->initialize() throws a \LogicException if the node is not an input');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->initialize() throws a \LogicException if the node is not an input');
-        }
+    #[TestWith(['textarea', []])]
+    #[TestWith(['input', ['type' => 'checkbox']])]
+    #[TestWith(['input', ['type' => 'file']])]
+    #[TestWith(['input', ['type' => 'CheckBox']])]
+    #[TestWith(['input', ['type' => 'FILE']])]
+    public function testRejectsInvalidNode(string $tag, array $attributes)
+    {
+        $node = $this->createNode($tag, '', $attributes);
 
-        $node = $this->createNode('input', '', ['type' => 'checkbox']);
-        try {
-            new InputFormField($node);
-            $this->fail('->initialize() throws a \LogicException if the node is a checkbox');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->initialize() throws a \LogicException if the node is a checkbox');
-        }
+        $this->expectException(\LogicException::class);
 
-        $node = $this->createNode('input', '', ['type' => 'file']);
-        try {
-            new InputFormField($node);
-            $this->fail('->initialize() throws a \LogicException if the node is a file');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->initialize() throws a \LogicException if the node is a file');
-        }
+        new InputFormField($node);
     }
 }

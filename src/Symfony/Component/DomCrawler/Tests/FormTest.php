@@ -65,75 +65,34 @@ class FormTest extends TestCase
         $this->assertSame('original', $form->getNode()->firstChild->getAttribute('value'));
     }
 
-    public function testConstructorThrowsExceptionIfTheNodeHasNoFormAncestor()
-    {
-        $dom = new \DOMDocument();
-        $dom->loadHTML('
-            <html>
-                <input type="submit" />
-                <form>
-                    <input type="foo" />
-                </form>
-                <button />
-            </html>
-        ');
-
-        $nodes = $dom->getElementsByTagName('input');
-
-        try {
-            new Form($nodes->item(0), 'http://example.com');
-            $this->fail('__construct() throws a \\LogicException if the node has no form ancestor');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '__construct() throws a \\LogicException if the node has no form ancestor');
-        }
-
-        try {
-            new Form($nodes->item(1), 'http://example.com');
-            $this->fail('__construct() throws a \\LogicException if the input type is not submit, button, or image');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '__construct() throws a \\LogicException if the input type is not submit, button, or image');
-        }
-
-        $nodes = $dom->getElementsByTagName('button');
-
-        try {
-            new Form($nodes->item(0), 'http://example.com');
-            $this->fail('__construct() throws a \\LogicException if the node has no form ancestor');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '__construct() throws a \\LogicException if the node has no form ancestor');
-        }
-    }
-
-    /**
-     * __construct() should throw a \LogicException if the form attribute is invalid.
-     */
-    #[DataProvider('constructorThrowsExceptionIfNoRelatedFormProvider')]
-    public function testConstructorThrowsExceptionIfNoRelatedForm(\DOMElement $node)
+    #[TestWith(['<input type="submit">'])]
+    #[TestWith(['<button>Save</button>'])]
+    public function testSubmitButtonWithoutFormAncestor(string $html)
     {
         $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('does not have a form ancestor');
 
-        new Form($node, 'http://example.com');
+        $this->createForm($html);
     }
 
-    public static function constructorThrowsExceptionIfNoRelatedFormProvider()
+    #[TestWith(['<form><input type="foo"></form>'])]
+    #[TestWith(['<input type="text" form="nonexistent">'])]
+    public function testCannotSubmitFromNonButtonInput(string $html)
     {
-        $dom = new \DOMDocument();
-        $dom->loadHTML('
-            <html>
-                <form id="bar">
-                    <input type="submit" form="nonexistent" />
-                </form>
-                <input type="text" form="nonexistent" />
-                <button />
-            </html>
-        ');
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Unable to submit on');
 
-        $nodes = $dom->getElementsByTagName('input');
+        $this->createForm($html);
+    }
 
-        return [
-            [$nodes->item(0)],
-            [$nodes->item(1)],
-        ];
+    #[TestWith(['<form id="bar"><input type="submit" form="nonexistent"></form>'])]
+    #[TestWith(['<button form="nonexistent">Save</button>'])]
+    public function testSubmitButtonReferencesMissingForm(string $html)
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('invalid form attribute (nonexistent)');
+
+        $this->createForm($html);
     }
 
     public function testConstructorLoadsOnlyFieldsOfTheRightForm()
@@ -393,28 +352,17 @@ class FormTest extends TestCase
         $this->assertSame($dom->getElementsByTagName('form')->item(0), $form->getFormNode(), '->getFormNode() returns the form node associated with this form');
     }
 
-    public function testGetMethod()
+    #[TestWith(['<form><input type="submit"></form>', null, 'GET'])]
+    #[TestWith(['<form method="post"><input type="submit"></form>', null, 'POST'])]
+    #[TestWith(['<form method="post"><input type="button"></form>', null, 'POST'])]
+    #[TestWith(['<form method="get"><input type="submit" formmethod="post"></form>', null, 'POST'])]
+    #[TestWith(['<form method="post"><button formmethod="get">Search</button></form>', null, 'GET'])]
+    #[TestWith(['<form method="post"><input type="submit"></form>', 'put', 'PUT'])]
+    #[TestWith(['<form method="post"><input type="submit"></form>', 'delete', 'DELETE'])]
+    #[TestWith(['<form method="post"><button formmethod="get">Save</button></form>', 'patch', 'PATCH'])]
+    public function testGetMethod(string $html, ?string $method, string $expected)
     {
-        $form = $this->createForm('<form><input type="submit" /></form>');
-        $this->assertEquals('GET', $form->getMethod(), '->getMethod() returns get if no method is defined');
-
-        $form = $this->createForm('<form method="post"><input type="submit" /></form>');
-        $this->assertEquals('POST', $form->getMethod(), '->getMethod() returns the method attribute value of the form');
-
-        $form = $this->createForm('<form method="post"><input type="submit" /></form>', 'put');
-        $this->assertEquals('PUT', $form->getMethod(), '->getMethod() returns the method defined in the constructor if provided');
-
-        $form = $this->createForm('<form method="post"><input type="submit" /></form>', 'delete');
-        $this->assertEquals('DELETE', $form->getMethod(), '->getMethod() returns the method defined in the constructor if provided');
-
-        $form = $this->createForm('<form method="post"><input type="submit" /></form>', 'patch');
-        $this->assertEquals('PATCH', $form->getMethod(), '->getMethod() returns the method defined in the constructor if provided');
-    }
-
-    public function testGetMethodWithOverride()
-    {
-        $form = $this->createForm('<form method="get"><input type="submit" formmethod="post" /></form>');
-        $this->assertEquals('POST', $form->getMethod(), '->getMethod() returns the method attribute value of the form');
+        $this->assertSame($expected, $this->createForm($html, $method)->getMethod());
     }
 
     public function testGetName()

@@ -621,6 +621,26 @@ class TuiTest extends TestCase
         $this->assertSame($input, $tui->getFocus());
     }
 
+    public function testFocusKeysFollowTheRowsOfTheScreen()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(40, 10));
+        $tui->add($top = new ContainerWidget())->add($bottom = new ContainerWidget());
+        foreach ([$bottom, $top, $bottom, $top] as $container) {
+            $container->add(new InputWidget());
+        }
+        $tui->setFocus($top->all()[0]);
+
+        $rows = [];
+        for ($i = 0; $i < 4; ++$i) {
+            $tui->requestRender();
+            $tui->processRender();
+            $rows[] = $tui->getWidgetRect($tui->getFocus())->row;
+            $tui->handleInput("\x1b[17~");
+        }
+
+        $this->assertSame([0, 1, 2, 3], $rows);
+    }
+
     #[DataProvider('provideSteadyCursorShapes')]
     public function testFocusedWidgetSetsASteadyCursor(AbstractWidget $widget, CursorShape $shape, string $expected)
     {

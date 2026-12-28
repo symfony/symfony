@@ -93,7 +93,7 @@ class FocusManager
         }
 
         // With nothing else to focus, the widget still gets the keys, like the ones to cancel
-        if ($this->explicit || null === $next = $this->findVisible((int) array_search($this->focused, $this->focusables, true), 1)) {
+        if ($this->explicit || null === $next = $this->findVisible(1)) {
             return false;
         }
 
@@ -230,11 +230,7 @@ class FocusManager
 
     public function focusNext(): ?FocusableInterface
     {
-        if (false === $index = array_search($this->focused, $this->focusables, true)) {
-            $index = -1;
-        }
-
-        if (null !== $next = $this->findVisible($index + 1, 1)) {
+        if (null !== $next = $this->findVisible(1)) {
             $this->changeFocus($next, false);
         }
 
@@ -243,9 +239,7 @@ class FocusManager
 
     public function focusPrevious(): ?FocusableInterface
     {
-        $index = (int) array_search($this->focused, $this->focusables, true);
-
-        if (null !== $previous = $this->findVisible($index - 1, -1)) {
+        if (null !== $previous = $this->findVisible(-1)) {
             $this->changeFocus($previous, false);
         }
 
@@ -277,20 +271,92 @@ class FocusManager
     }
 
     /**
-     * Go through the focusables once, from the given index, up to the first visible one.
+     * Go through the focusables once in the order of the screen, from the one next to the focused widget, up to the first visible one.
+     *
+     * @param 1|-1 $step
      */
-    private function findVisible(int $index, int $step): (FocusableInterface&AbstractWidget)|null
+    private function findVisible(int $step): (FocusableInterface&AbstractWidget)|null
     {
         $hidden = [];
-        $count = \count($this->focusables);
-        for ($i = 0; $i < $count; ++$i, $index += $step) {
-            $widget = $this->focusables[($index % $count + $count) % $count];
+        $focusables = $this->getScreenOrder();
+        $count = \count($focusables);
+        if (false === $index = array_search($this->focused, $focusables, true)) {
+            $index = 1 === $step ? -1 : 0;
+        }
+
+        for ($i = 0; $i < $count; ++$i) {
+            $index = ($index + $step + $count) % $count;
+            $widget = $focusables[$index];
             if (!$this->isHidden($widget, $hidden)) {
                 return $widget;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Sort the focusables depth-first, as their parents list them.
+     *
+     * @return list<FocusableInterface&AbstractWidget>
+     */
+    private function getScreenOrder(): array
+    {
+        // Only the branches that lead to a focusable are walked
+        $roots = $children = $focusables = [];
+        foreach ($this->focusables as $widget) {
+            $focusables[spl_object_id($widget)] = $widget;
+
+            while (null !== $parent = $widget->getParent()) {
+                $parentId = spl_object_id($parent);
+                $known = isset($children[$parentId]);
+                $children[$parentId][spl_object_id($widget)] = $widget;
+                if ($known) {
+                    continue 2;
+                }
+                $widget = $parent;
+            }
+
+            $roots[spl_object_id($widget)] = $widget;
+        }
+
+        $ordered = [];
+        foreach ($roots as $root) {
+            $this->collectFocusables($root, $focusables, $children, $ordered);
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * @param array<int, FocusableInterface&AbstractWidget> $focusables
+     * @param array<int, array<int, AbstractWidget>>        $children   The children that are or contain focusables, by parent
+     * @param list<FocusableInterface&AbstractWidget>       $ordered
+     */
+    private function collectFocusables(AbstractWidget $widget, array $focusables, array $children, array &$ordered): void
+    {
+        $id = spl_object_id($widget);
+        if (isset($focusables[$id])) {
+            $ordered[] = $focusables[$id];
+        }
+
+        if (!$remaining = $children[$id] ?? []) {
+            return;
+        }
+
+        if ($widget instanceof ParentInterface) {
+            foreach ($widget->all() as $child) {
+                if (isset($remaining[$childId = spl_object_id($child)])) {
+                    unset($remaining[$childId]);
+                    $this->collectFocusables($child, $focusables, $children, $ordered);
+                }
+            }
+        }
+
+        // Composites can attach children without listing them
+        foreach ($remaining as $child) {
+            $this->collectFocusables($child, $focusables, $children, $ordered);
+        }
     }
 
     /**

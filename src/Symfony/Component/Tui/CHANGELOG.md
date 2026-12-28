@@ -18,6 +18,7 @@ CHANGELOG
  * Add `InputWidget::setSuggestions()`, `getSuggestions()` and `getCompletion()` to complete the value while typing, with an `accept_suggestion` keybinding
  * Make `EditorWidget` scroll by rows instead of whole lines, so a line that wraps can be shown in part
  * Apply the color of the `::cursor` element to the cursor of the terminal
+ * Move the focus in the order of the widgets on the screen instead of the order they were added in
 
 8.2
 ---

@@ -62,6 +62,28 @@ class LinkTest extends TestCase
         $this->assertContains('reference', $link->getRels());
     }
 
+    public function testAddingAnExistingRelationKeepsItsPosition()
+    {
+        $link = (new Link('next'))->withRel('prev');
+
+        $this->assertSame(['next', 'prev'], $link->withRel('next')->getRels());
+    }
+
+    public function testRemovingAMiddleRelationPreservesAList()
+    {
+        $link = (new Link('first'))->withRel('next')->withRel('last');
+
+        $this->assertSame(['first', 'last'], $link->withoutRel('next')->getRels());
+        $this->assertSame(['first', 'next', 'last'], $link->getRels());
+    }
+
+    public function testAddingARemovedRelationAppendsIt()
+    {
+        $link = (new Link('next'))->withRel('prev');
+
+        $this->assertSame(['prev', 'next'], $link->withoutRel('next')->withRel('next')->getRels());
+    }
+
     public function testConstructor()
     {
         $link = new Link('next', 'http://www.google.com');

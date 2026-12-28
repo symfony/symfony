@@ -274,6 +274,33 @@ class ChoiceValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    public function testManyMultipleChoices()
+    {
+        $choices = [...range(1, 20), '1', 'foo', 2.5, true, null];
+
+        $this->validate($choices, new Choice(choices: $choices, multiple: true));
+
+        $this->assertNoViolation();
+    }
+
+    public function testStrictWithManyMultipleChoices()
+    {
+        $choices = range(1, 20);
+
+        $this->validate([...$choices, '3'], new Choice(
+            choices: $choices,
+            multiple: true,
+            multipleMessage: 'myMessage',
+        ));
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ value }}', '"3"')
+            ->setParameter('{{ choices }}', implode(', ', $choices))
+            ->setInvalidValue('3')
+            ->setCode(Choice::NO_SUCH_CHOICE_ERROR)
+            ->assertRaised();
+    }
+
     public function testMatchFalse()
     {
         $this->validate('foo', new Choice(

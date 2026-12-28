@@ -12,6 +12,7 @@
 namespace Symfony\Component\CssSelector\Tests\Parser;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\CssSelector\Exception\InternalErrorException;
 use Symfony\Component\CssSelector\Exception\SyntaxErrorException;
 use Symfony\Component\CssSelector\Parser\Token;
 use Symfony\Component\CssSelector\Parser\TokenStream;
@@ -42,6 +43,37 @@ class TokenStreamTest extends TestCase
         $this->assertSame($t2, $stream->getPeek());
         $this->assertSame($t2, $stream->getPeek());
         $this->assertSame($t2, $stream->getNext());
+    }
+
+    public function testReadingAnEmptyStreamFails()
+    {
+        $this->expectException(InternalErrorException::class);
+
+        (new TokenStream())->getNext();
+    }
+
+    public function testPeekingAfterTheLastTokenFails()
+    {
+        $stream = new TokenStream();
+        $stream->push(new Token(Token::TYPE_IDENTIFIER, 'h1', 0));
+        $stream->getNext();
+
+        $this->expectException(InternalErrorException::class);
+
+        $stream->getPeek();
+    }
+
+    public function testLastPeekedTokenCanOnlyBeConsumedOnce()
+    {
+        $stream = new TokenStream();
+        $stream->push($token = new Token(Token::TYPE_IDENTIFIER, 'h1', 0));
+
+        $this->assertSame($token, $stream->getPeek());
+        $this->assertSame($token, $stream->getNext());
+
+        $this->expectException(InternalErrorException::class);
+
+        $stream->getNext();
     }
 
     public function testGetNextIdentifier()

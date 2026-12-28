@@ -56,7 +56,7 @@ class MappedAssetFactory implements MappedAssetFactoryInterface
                     $asset->logicalPath,
                     $asset->sourcePath,
                     $asset->publicPathWithoutDigest,
-                    $this->getPublicPath($asset, $content),
+                    $this->getPublicPath($asset, $digest, $isPredigested),
                     $content,
                     $digest,
                     $isPredigested,
@@ -122,10 +122,8 @@ class MappedAssetFactory implements MappedAssetFactoryInterface
         return $compiled !== $content ? $compiled : null;
     }
 
-    private function getPublicPath(MappedAsset $asset, ?string $content): ?string
+    private function getPublicPath(MappedAsset $asset, string $digest, bool $isPredigested): ?string
     {
-        [$digest, $isPredigested] = $this->getDigest($asset, $content);
-
         if ($isPredigested) {
             return $this->assetsPathResolver->resolvePublicPath($asset->logicalPath);
         }

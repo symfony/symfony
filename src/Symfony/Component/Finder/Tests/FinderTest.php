@@ -850,82 +850,38 @@ class FinderTest extends Iterator\RealIteratorTestCase
         ]), $finder->in(self::$tmpDir)->getIterator());
     }
 
-    public function testSortByAccessedTime()
+    #[DataProvider('provideMetadataSorts')]
+    public function testSortByFileMetadata(string $method, array $expected)
     {
-        $finder = $this->buildFinder();
-        $this->assertSame($finder, $finder->sortByAccessedTime());
-        $this->assertIterator($this->toAbsolute([
-            'foo/bar.tmp',
-            'test.php',
-            'toto',
-            'toto/foo',
-            'test.py',
-            'foo',
-            'foo bar',
-            'qux',
-            'qux/baz_100_1.py',
-            'zebulon.php',
-            'Zephire.php',
-            'qux/baz_1_2.py',
-            'qux_0_1.php',
-            'qux_1000_1.php',
-            'qux_1002_0.php',
-            'qux_10_2.php',
-            'qux_12_0.php',
-            'qux_2_0.php',
-        ]), $finder->in(self::$tmpDir)->getIterator());
+        $files = [];
+        foreach ([
+            ['a.txt', 30, 20, 10, 40],
+            ['b.xml', 10, 40, 30, 20],
+            ['c.php', 20, 10, 40, 30],
+            ['d.css', 40, 30, 20, 10],
+        ] as [$path, $atime, $ctime, $mtime, $size]) {
+            $file = $this->createStub(SplFileInfo::class);
+            $file->method('getPathname')->willReturn($path);
+            $file->method('getATime')->willReturn($atime);
+            $file->method('getCTime')->willReturn($ctime);
+            $file->method('getMTime')->willReturn($mtime);
+            $file->method('getSize')->willReturn($size);
+            $file->method('getExtension')->willReturn(pathinfo($path, \PATHINFO_EXTENSION));
+            $files[] = $file;
+        }
+
+        $finder = $this->buildFinder()->append($files);
+        $this->assertSame($finder, $finder->$method());
+        $this->assertOrderedIterator($expected, $finder->getIterator());
     }
 
-    public function testSortByChangedTime()
+    public static function provideMetadataSorts(): iterable
     {
-        $finder = $this->buildFinder();
-        $this->assertSame($finder, $finder->sortByChangedTime());
-        $this->assertIterator($this->toAbsolute([
-            'toto',
-            'toto/foo',
-            'test.py',
-            'test.php',
-            'foo/bar.tmp',
-            'foo',
-            'foo bar',
-            'qux',
-            'qux/baz_100_1.py',
-            'zebulon.php',
-            'Zephire.php',
-            'qux/baz_1_2.py',
-            'qux_0_1.php',
-            'qux_1000_1.php',
-            'qux_1002_0.php',
-            'qux_10_2.php',
-            'qux_12_0.php',
-            'qux_2_0.php',
-        ]), $finder->in(self::$tmpDir)->getIterator());
-    }
-
-    public function testSortByModifiedTime()
-    {
-        $finder = $this->buildFinder();
-        $this->assertSame($finder, $finder->sortByModifiedTime());
-        $this->assertIterator($this->toAbsolute([
-            'foo/bar.tmp',
-            'test.php',
-            'toto',
-            'toto/foo',
-            'test.py',
-            'foo',
-            'foo bar',
-            'qux',
-            'qux/baz_100_1.py',
-            'zebulon.php',
-            'Zephire.php',
-            'qux/baz_1_2.py',
-            'qux_0_1.php',
-            'qux_1000_1.php',
-            'qux_1002_0.php',
-            'qux_10_2.php',
-            'qux_12_0.php',
-            'qux_2_0.php',
-        ]), $finder->in(self::$tmpDir)->getIterator());
+        yield 'access time' => ['sortByAccessedTime', ['b.xml', 'c.php', 'a.txt', 'd.css']];
+        yield 'change time' => ['sortByChangedTime', ['c.php', 'a.txt', 'd.css', 'b.xml']];
+        yield 'modification time' => ['sortByModifiedTime', ['a.txt', 'd.css', 'b.xml', 'c.php']];
+        yield 'size' => ['sortBySize', ['d.css', 'b.xml', 'c.php', 'a.txt']];
+        yield 'extension' => ['sortByExtension', ['d.css', 'c.php', 'a.txt', 'b.xml']];
     }
 
     public function testReverseSorting()
@@ -1355,7 +1311,7 @@ class FinderTest extends Iterator\RealIteratorTestCase
         }
     }
 
-    public function testIn()
+    public function testInWithMultipleDirectories()
     {
         $finder = $this->buildFinder();
         $iterator = $finder->files()->name('*.php')->depth('< 1')->in([self::$tmpDir, __DIR__])->getIterator();
@@ -1782,11 +1738,38 @@ class FinderTest extends Iterator\RealIteratorTestCase
     {
         $finder = $this->buildFinder()
             ->sortByName()
-            ->append([self::$tmpDir.\DIRECTORY_SEPARATOR.'qux_1000_1.php'])
-            ->append([self::$tmpDir.\DIRECTORY_SEPARATOR.'qux_1002_0.php'])
+            ->append(self::toAbsolute(['test.py', 'test.php']))
+            ->append(self::toAbsolute(['test.php', 'foo/bar.tmp']))
         ;
 
-        $this->assertOrderedIterator($this->toAbsolute(['qux_1000_1.php', 'qux_1002_0.php']), $finder->getIterator());
+        $this->assertOrderedIteratorInForeach(self::toAbsolute(['foo/bar.tmp', 'test.php', 'test.php', 'test.py']), $finder);
+    }
+
+    public function testReverseSortingWithoutComparatorPreservesRepeatedKeys()
+    {
+        $finder = $this->buildFinder()
+            ->append(self::toAbsolute(['test.php', 'test.py', 'test.php', 'foo/bar.tmp']))
+            ->reverseSorting()
+        ;
+
+        $paths = [];
+        foreach ($finder as $key => $file) {
+            $this->assertSame($file->getPathname(), $key);
+            $paths[] = $key;
+        }
+
+        $this->assertSame(self::toAbsolute(['foo/bar.tmp', 'test.php', 'test.py', 'test.php']), $paths);
+    }
+
+    public function testReverseSortingWithCustomComparator()
+    {
+        $finder = $this->buildFinder()
+            ->append(self::toAbsolute(['test.py', 'foo/bar.tmp', 'test.php']))
+            ->sort(static fn (\SplFileInfo $a, \SplFileInfo $b) => strcmp($a->getExtension(), $b->getExtension()))
+            ->reverseSorting()
+        ;
+
+        $this->assertOrderedIterator(self::toAbsolute(['foo/bar.tmp', 'test.py', 'test.php']), $finder);
     }
 
     public function testCountDirectories()

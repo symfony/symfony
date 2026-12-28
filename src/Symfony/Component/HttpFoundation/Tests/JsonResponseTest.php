@@ -154,6 +154,34 @@ class JsonResponseTest extends TestCase
         $this->assertSame('{"foo":"bar"}', $response->getContent());
     }
 
+    public function testClearingCallbackRestoresJson()
+    {
+        $response = new JsonResponse(['foo']);
+        $response->setCallback('show');
+        $response->setCallback(null);
+
+        $this->assertSame('["foo"]', $response->getContent());
+        $this->assertSame('application/json', $response->headers->get('Content-Type'));
+    }
+
+    public function testReplacingCallbackDoesNotNestCalls()
+    {
+        $response = new JsonResponse(['foo']);
+        $response->setCallback('first');
+        $response->setCallback('second');
+
+        $this->assertSame('/**/second(["foo"]);', $response->getContent());
+    }
+
+    public function testChangingDataKeepsCallback()
+    {
+        $response = new JsonResponse(['foo']);
+        $response->setCallback('show');
+        $response->setData(['bar']);
+
+        $this->assertSame('/**/show(["bar"]);', $response->getContent());
+    }
+
     public function testSetCallbackInvalidIdentifier()
     {
         $this->expectException(\InvalidArgumentException::class);

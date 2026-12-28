@@ -14,6 +14,7 @@ CHANGELOG
  * Make `EditorWidget` keep the column of the cursor when it moves up or down through shorter rows
  * Restore the title that the terminal had before `Terminal::setTitle()` when it stops
  * Break lines at zero-width spaces and soft hyphens, the latter drawn as a hyphen only where a line breaks
+ * Add `InputWidget::setSuggestions()`, `getSuggestions()` and `getCompletion()` to complete the value while typing, with an `accept_suggestion` keybinding
 
 8.2
 ---

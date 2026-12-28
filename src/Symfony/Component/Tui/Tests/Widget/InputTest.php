@@ -816,6 +816,95 @@ class InputTest extends TestCase
         $this->assertSame('', $input->getValue());
     }
 
+    public function testSuggestionIsDrawnAfterTheCursorAndTakenWithTab()
+    {
+        $input = new InputWidget()->setFocused(true)->setSuggestions(['admin', "Al\nice", 'Alicia']);
+        $changes = [];
+        $input->onChange(static function (ChangeEvent $event) use (&$changes) { $changes[] = $event->getValue(); });
+        $input->handleInput('a');
+        $input->handleInput('l');
+
+        $this->assertSame(['admin', 'Al ice', 'Alicia'], $input->getSuggestions());
+        $this->assertSame(' ice', $input->getCompletion());
+        $input->setSuggestions(['admin', 'Alice', 'Alicia']);
+        $this->assertSame('ice', $input->getCompletion());
+        $this->assertSame('> al'.AnsiUtils::cursorMarker(CursorShape::Block)."\x1b[90mice\x1b[39m   ", $input->render(new RenderContext(10, 1))[0]);
+        $this->assertSame('al', $input->getValue());
+
+        $input->handleInput("\t");
+        $this->assertSame('Alice', $input->getValue());
+        $this->assertSame(['a', 'al', 'Alice'], $changes);
+        $this->assertNull($input->getCompletion());
+    }
+
+    public function testSuggestionIsTakenWithTheKittyTabKey()
+    {
+        $input = new InputWidget()->setSuggestions(['admin'])->setValue('a');
+        $input->handleInput("\x1b[9u");
+
+        $this->assertSame('admin', $input->getValue());
+    }
+
+    public function testRightTakesTheSuggestionAtTheEndOnly()
+    {
+        $input = new InputWidget()->setFocused(true)->setSuggestions(['admin'])->setValue('ad');
+        $input->handleInput("\x1b[D");
+        $this->assertSame('> ad', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+        $input->handleInput("\x1b[C");
+        $this->assertSame('ad', $input->getValue());
+        $input->handleInput("\x1b[C");
+        $this->assertSame('admin', $input->getValue());
+    }
+
+    public function testSuggestionIsNotDrawnWithoutTheFocus()
+    {
+        $input = new InputWidget()->setSuggestions(['admin'])->setValue('ad');
+
+        $this->assertSame('> ad', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+    }
+
+    public function testMaskedAndReadOnlyInputsSuggestNothing()
+    {
+        $input = new InputWidget()->setFocused(true)->setSuggestions(['secret'])->setValue('se')->setMasked();
+        $this->assertNull($input->getCompletion());
+        $this->assertSame('> ••', rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+
+        $input->setMasked(false)->setReadOnly();
+        $this->assertNull($input->getCompletion());
+        $input->handleInput("\t");
+        $input->handleInput("\x1b[C");
+        $this->assertSame('se', $input->getValue());
+    }
+
+    public function testSuggestionsPastTheMaxLengthAreSkipped()
+    {
+        $input = new InputWidget()->setMaxLength(5)->setSuggestions(['symfony', 'sync'])->setValue('sy');
+
+        $this->assertSame('nc', $input->getCompletion());
+    }
+
+    public function testSuggestionDoesNotSplitACharacter()
+    {
+        $input = new InputWidget()->setSuggestions(["e\u{301}cole", 'Straße'])->setValue('e');
+        $this->assertNull($input->getCompletion());
+
+        $input->setValue('STRASS');
+        $this->assertNull($input->getCompletion());
+        $input->setValue('STRA');
+        $this->assertSame('ße', $input->getCompletion());
+    }
+
+    public function testSuggestionIsCutToTheWidth()
+    {
+        $input = new InputWidget()->setPrompt('')->setFocused(true)->setSuggestions(['ab日本'])->setValue('ab');
+
+        foreach (['', '日', 'ab', 'ab日', 'ab日', 'ab日本'] as $i => $expected) {
+            $line = $input->render(new RenderContext($i + 1, 1))[0];
+            $this->assertSame($i + 1, AnsiUtils::visibleWidth($line));
+            $this->assertSame($expected, rtrim(AnsiUtils::stripAnsiCodes($line)));
+        }
+    }
+
     private function assertValidUtf8(string $value, string $message = ''): void
     {
         $this->assertTrue(mb_check_encoding($value, 'UTF-8'), $message ?: 'Value should be valid UTF-8');

@@ -1079,17 +1079,9 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
             return $this->accessorsAttributes[$propertyHash];
         }
 
-        if (1000 < \count($this->accessorsAttributes)) {
-            // stop memory leak if there are many keys
-            $this->accessorsAttributes = \array_slice($this->accessorsAttributes, 500, null, true);
-        }
-
         if (!$refClass->hasProperty($property)) {
-            if ($parentClass = $refClass->getParentClass()) {
-                return $this->accessorsAttributes[$propertyHash] = $this->getAccessorsAttribute($parentClass, $property);
-            }
-
-            return $this->accessorsAttributes[$propertyHash] = null;
+            // names that the class doesn't declare can come from the input, so they aren't cached
+            return ($parentClass = $refClass->getParentClass()) ? $this->getAccessorsAttribute($parentClass, $property) : null;
         }
 
         $refProperty = $refClass->getProperty($property);

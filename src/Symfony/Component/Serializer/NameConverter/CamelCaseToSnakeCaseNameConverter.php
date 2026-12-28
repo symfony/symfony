@@ -57,14 +57,21 @@ class CamelCaseToSnakeCaseNameConverter implements NameConverterInterface
             return $this->normalizeCache[$propertyName];
         }
 
+        $snakeCasedName = null === $this->attributes || \in_array($propertyName, $this->attributes, true)
+            ? strtolower(preg_replace('/[A-Z]/', '_\\0', lcfirst($propertyName)))
+            : $propertyName;
+
+        // Avoid retaining arbitrarily long keys from the input: denormalizing also calls this method with the keys of the input.
+        if (256 < \strlen($propertyName)) {
+            return $snakeCasedName;
+        }
+
         if (1000 < \count($this->normalizeCache)) {
-            // stop memory leak if there are many keys: denormalizing also calls this method with the keys of the input
+            // stop memory leak if there are many keys
             $this->normalizeCache = \array_slice($this->normalizeCache, 500, null, true);
         }
 
-        return $this->normalizeCache[$propertyName] = null === $this->attributes || \in_array($propertyName, $this->attributes, true)
-            ? strtolower(preg_replace('/[A-Z]/', '_\\0', lcfirst($propertyName)))
-            : $propertyName;
+        return $this->normalizeCache[$propertyName] = $snakeCasedName;
     }
 
     /**

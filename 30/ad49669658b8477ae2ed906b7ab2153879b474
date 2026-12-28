@@ -1,0 +1,28 @@
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-09T22:06:15Z
+
+@nicolas-grekas thanks for the review, all done:
+
+* Added `testSensitiveQueryParametersAreNotReported()` next to `testUserinfoIsNotReported()`: a 404 on `?token=secret`, checking the exception message and the logs of every client.
+* `quoteUrlForMessage()` uses the redactor too.
+* `NativeResponse` replaces the URL in PHP's warning with its redacted version.
+* Added `X-Amz-Signature`, `X-Amz-Credential`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `Signature`, `sig` and `X-Goog-Signature` to the query parameters `DefaultRedactor` masks, with a test for S3, GCS and Azure SAS URLs.
+* Messages now read `key=REDACTED`. I kept `[REDACTED]` in `DefaultRedactor` itself: it is part of the URLs recorded in HAR files since 8.2, and those are matched on replay, so changing it would make existing recordings miss.
+* Reverted to `abstract protected` in `TransportResponseTrait`.
+* Removed `UrlRedactorTest`.
+* The `phpstan-diff.php` fix is now #69149, against 7.4.
+
+I also squashed the commits and rebased on 8.3.
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-14T15:06:07Z
+
+Thanks @nicolas-grekas! symfony/symfony-docs#23583 is updated: the example shows `key=REDACTED`, the list has the signed URL parameters, and the recorder section mentions them with a note about replaying older files.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T16:53:03Z
+
+Thanks @OskarStark. I pushed a few small changes. The "Cannot follow the redirect" and "Connection could not be established" messages now mask the URL too. HTTP exceptions work again when the response has no URL, for example with a mock. I also reverted the quotes that fabbot suggested for the DNS and `pre_connect` messages. They're unrelated to this PR, and the DNS one would quote a whole sentence.

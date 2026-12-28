@@ -131,6 +131,18 @@ class ArrayNodeTest extends TestCase
                 ['anything_with_dash_and_no_underscore' => 'first', 'no_dash' => 'second'],
             ],
             [
+                ['foo-bar' => 'first', 'foo_bar' => null],
+                ['foo-bar' => 'first', 'foo_bar' => null],
+            ],
+            [
+                ['foo_bar' => null, 'foo-bar' => 'second'],
+                ['foo_bar' => null, 'foo-bar' => 'second'],
+            ],
+            [
+                ['a-b' => 1, 'c-d' => 2, 'a_b' => 3],
+                ['a-b' => 1, 'c_d' => 2, 'a_b' => 3],
+            ],
+            [
                 ['foo-bar' => null, 'foo_bar' => 'foo'],
                 ['foo-bar' => null, 'foo_bar' => 'foo'],
             ],

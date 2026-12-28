@@ -13,9 +13,11 @@ namespace Symfony\Component\HttpClient\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpClient\Exception\ClientException;
+use Symfony\Component\HttpClient\Exception\JsonException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\NativeHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -36,6 +38,113 @@ class TraceableHttpClientTest extends TestCase
     public static function setUpBeforeClass(): void
     {
         TestHttpServer::start();
+    }
+
+    public function testContentLimitOnlyTruncatesTheTrace()
+    {
+        $client = new TraceableHttpClient(new MockHttpClient([new MockResponse('abcdef'), new MockResponse('abc')]));
+        $client = $client->withOptions(['extra' => ['trace_content' => 3]]);
+
+        $this->assertSame('abcdef', $client->request('GET', '/')->getContent());
+        $this->assertSame('abc', $client->request('GET', '/')->getContent());
+
+        [$long, $short] = $client->getTracedRequests();
+        $this->assertSame('abc', $long['content']);
+        $this->assertTrue($long['info']['trace_content_truncated']);
+        $this->assertSame('abc', $short['content']);
+        $this->assertArrayNotHasKey('trace_content_truncated', $short['info']);
+    }
+
+    #[DataProvider('provideContentsCutInsideACharacter')]
+    public function testContentLimitDoesNotCutInsideACharacter(string $content, int $limit, string $expected)
+    {
+        $client = new TraceableHttpClient(new MockHttpClient(new MockResponse($content)));
+
+        $this->assertSame($content, $client->request('GET', '/', ['extra' => ['trace_content' => $limit]])->getContent());
+        $this->assertSame($expected, $client->getTracedRequests()[0]['content']);
+    }
+
+    public static function provideContentsCutInsideACharacter(): iterable
+    {
+        yield '2 bytes, first one' => ['aéa', 2, 'a'];
+        yield '2 bytes, complete' => ['aéa', 3, 'aé'];
+        yield '3 bytes, first one' => ['a€a', 2, 'a'];
+        yield '3 bytes, first two' => ['a€a', 3, 'a'];
+        yield '3 bytes, complete' => ['a€a', 4, 'a€'];
+        yield '4 bytes, first three' => ['a😀a', 4, 'a'];
+        yield '4 bytes, complete' => ['a😀a', 5, 'a😀'];
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testContentLimitAppliesToDecodedArrays(bool $buffer)
+    {
+        $client = new TraceableHttpClient(new MockHttpClient([new MockResponse('[123]'), new MockResponse(' [123]')]));
+        $options = ['buffer' => $buffer, 'extra' => ['trace_content' => 5]];
+
+        $this->assertSame([123], $client->request('GET', '/', $options)->toArray());
+        $this->assertSame([123], $client->request('GET', '/', $options)->toArray());
+
+        [$short, $long] = $client->getTracedRequests();
+        $this->assertSame([123], $short['content']);
+        $this->assertArrayNotHasKey('trace_content_truncated', $short['info']);
+        $this->assertSame(' [123', $long['content']);
+        $this->assertTrue($long['info']['trace_content_truncated']);
+    }
+
+    #[TestWith(['[', true])]
+    #[TestWith(['[', 5])]
+    #[TestWith(['1', true])]
+    #[TestWith(['1', 5])]
+    public function testInvalidJsonDoesNotExposeTheSecretsOfTheUrl(string $content, bool|int $traceContent)
+    {
+        $client = new TraceableHttpClient(new MockHttpClient(new MockResponse($content)));
+        $response = $client->request('GET', 'https://example.com/?access_token=s3cret', ['extra' => ['trace_content' => $traceContent]]);
+
+        try {
+            $response->toArray();
+            $this->fail('Expected a JsonException.');
+        } catch (JsonException $e) {
+            $this->assertStringContainsString('https://example.com/?access_token=', $e->getMessage());
+            $this->assertStringNotContainsString('s3cret', $e->getMessage());
+        }
+    }
+
+    public function testTrueLiftsTheDefaultContentLimit()
+    {
+        $client = new TraceableHttpClient(new MockHttpClient(new MockResponse('abc')));
+        $client = $client->withOptions(['extra' => ['trace_content' => 1]]);
+        $client->request('GET', '/', ['extra' => ['trace_content' => true]])->getContent();
+
+        $this->assertSame('abc', $client->getTracedRequests()[0]['content']);
+    }
+
+    public function testContentLimitCanBeOverriddenForARequest()
+    {
+        $client = new TraceableHttpClient(ScopingHttpClient::forBaseUri(new MockHttpClient([new MockResponse('abc'), new MockResponse('abc')]), 'https://example.com/', ['extra' => ['trace_content' => 1]]));
+
+        $client->request('GET', '/', ['extra' => ['trace_content' => 2]])->getContent();
+        $client->request('GET', '/', ['extra' => ['trace_content' => false]])->getContent();
+
+        $this->assertSame('ab', $client->getTracedRequests()[0]['content']);
+        $this->assertNull($client->getTracedRequests()[1]['content']);
+    }
+
+    public function testZeroContentLimitOnScopedClient()
+    {
+        $client = new TraceableHttpClient(ScopingHttpClient::forBaseUri(new MockHttpClient(new MockResponse('error', ['http_code' => 503])), 'https://example.com/', ['extra' => ['trace_content' => 0]]));
+
+        $this->assertSame('error', $client->request('GET', '/')->getContent(false));
+        $this->assertSame('', $client->getTracedRequests()[0]['content']);
+        $this->assertTrue($client->getTracedRequests()[0]['info']['trace_content_truncated']);
+    }
+
+    public function testInvalidContentLimit()
+    {
+        $client = new TraceableHttpClient(new MockHttpClient());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $client->request('GET', '/', ['extra' => ['trace_content' => -1]]);
     }
 
     public function testItTracesRequest()

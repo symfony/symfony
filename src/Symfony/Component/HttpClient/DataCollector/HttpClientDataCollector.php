@@ -124,6 +124,7 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
             'user_data' => 1,
             'error' => 1,
             'url' => 1,
+            'trace_content_truncated' => 1,
         ];
 
         foreach ($traces as $i => $trace) {

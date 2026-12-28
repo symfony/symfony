@@ -270,7 +270,7 @@ trait HttpClientTrait
 
         if (isset($options['extra']['on_default_trace_content'], $defaultOptions['extra']['trace_content']) && !isset($options['extra']['trace_content'])) {
             // Set by TraceableHttpClient, to apply the "trace_content" option that the client it decorates sets by default
-            $options['extra']['on_default_trace_content']((bool) $defaultOptions['extra']['trace_content']);
+            $options['extra']['on_default_trace_content']($defaultOptions['extra']['trace_content']);
         }
 
         $defaultCredentials += array_diff_key(array_filter(array_intersect_key($defaultOptions, ['auth_basic' => true, 'auth_bearer' => true, 'auth_ntlm' => true])), $options);

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\BrowserKit\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\BrowserKit\Exception\LogicException;
 use Symfony\Component\BrowserKit\History;
@@ -18,30 +19,39 @@ use Symfony\Component\BrowserKit\Request;
 
 class HistoryTest extends TestCase
 {
-    public function testAdd()
+    public function testAddDiscardsAllForwardHistory()
     {
         $history = new History();
-        $history->add(new Request('http://www.example1.com/', 'get'));
-        $this->assertSame('http://www.example1.com/', $history->current()->getUri(), '->add() adds a request to the history');
+        $first = new Request('https://example.com/first', 'GET');
+        $second = new Request('https://example.com/second', 'GET');
+        $history->add($first);
+        $this->assertEquals($first, $history->current());
 
-        $history->add(new Request('http://www.example2.com/', 'get'));
-        $this->assertSame('http://www.example2.com/', $history->current()->getUri(), '->add() adds a request to the history');
+        $history->add($second);
+        $this->assertEquals($second, $history->current());
 
-        $history->add(new Request('http://www.example3.com/', 'get'));
+        $history->add(new Request('https://example.com/third', 'GET'));
+        $history->add(new Request('https://example.com/fourth', 'GET'));
         $history->back();
-        $history->add(new Request('http://www.example4.com/', 'get'));
-        $this->assertSame('http://www.example4.com/', $history->current()->getUri(), '->add() adds a request to the history');
-
         $history->back();
-        $this->assertSame('http://www.example2.com/', $history->current()->getUri(), '->add() adds a request to the history');
+
+        $newPage = new Request('https://example.com/new', 'GET');
+        $history->add($newPage);
+
+        $this->assertEquals($newPage, $history->current());
+        $this->assertTrue($history->isLastPage());
+        $this->assertEquals($second, $history->back());
+        $this->assertEquals($first, $history->back());
     }
 
-    public function testClearIsEmpty()
+    public function testClearRemovesBothBackAndForwardHistory()
     {
         $history = new History();
-        $history->add(new Request('http://www.example.com/', 'get'));
-
-        $this->assertFalse($history->isEmpty(), '->isEmpty() returns false if the history is not empty');
+        $history->add(new Request('https://example.com/first', 'GET'));
+        $history->add(new Request('https://example.com/second', 'GET'));
+        $history->add(new Request('https://example.com/third', 'GET'));
+        $history->back();
+        $this->assertFalse($history->isEmpty());
 
         $history->clear();
 
@@ -61,24 +71,20 @@ class HistoryTest extends TestCase
         $history->current();
     }
 
-    public function testBackOnFirstPage()
+    #[TestWith(['back'])]
+    #[TestWith(['forward'])]
+    public function testFailedNavigationKeepsTheCurrentRequest(string $action)
     {
         $history = new History();
-        $history->add(new Request('http://www.example.com/', 'GET'));
+        $request = new Request('https://example.com/', 'GET');
+        $history->add($request);
 
-        $this->expectException(LogicException::class);
-
-        $history->back();
-    }
-
-    public function testForwardOnLastPage()
-    {
-        $history = new History();
-        $history->add(new Request('http://www.example.com/', 'GET'));
-
-        $this->expectException(LogicException::class);
-
-        $history->forward();
+        try {
+            $history->$action();
+            $this->fail('Navigating past the end of the history should throw.');
+        } catch (LogicException) {
+            $this->assertEquals($request, $history->current());
+        }
     }
 
     public function testBackAndForwardReturnTheCurrentRequest()

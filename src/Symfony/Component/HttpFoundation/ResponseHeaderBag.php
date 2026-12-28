@@ -69,9 +69,21 @@ class ResponseHeaderBag extends HeaderBag
 
     public function allPreserveCaseWithoutCookies(): array
     {
-        $headers = $this->allPreserveCase();
-        if (isset($this->headerNames['set-cookie'])) {
-            unset($headers[$this->headerNames['set-cookie']]);
+        // Subclasses may override all() or getCookies().
+        if (self::class !== static::class) {
+            $headers = $this->allPreserveCase();
+            if (isset($this->headerNames['set-cookie'])) {
+                unset($headers[$this->headerNames['set-cookie']]);
+            }
+
+            return $headers;
+        }
+
+        // Cookies are not stored in $this->headers, so they don't need to be
+        // stringified by all() only to be removed from the result again.
+        $headers = [];
+        foreach ($this->headers as $name => $value) {
+            $headers[$this->headerNames[$name] ?? $name] = $value;
         }
 
         return $headers;

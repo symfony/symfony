@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Use the `Retry-After` header of rate limited responses as the delay before Messenger retries a message
  * Add a `$dispatcher` argument to `EmailChannel` to dispatch a queued Mailer `MessageEvent` before sending an email to the message bus
 
 8.2

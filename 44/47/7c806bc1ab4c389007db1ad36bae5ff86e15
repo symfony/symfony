@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T20:34:55Z
+
+Thanks! I only kept the change to `isMissing()`. `testResetOptionDeprecation()` already checks the deprecation after `remove()` and `clear()`.

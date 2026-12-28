@@ -28,6 +28,8 @@ class FirewallMap implements FirewallMapInterface
     private const ATTRIBUTE_FIREWALL_CONTEXT = '_firewall_context';
     private const FIREWALL_CONTEXT_PREFIX = 'security.firewall.map.context.';
 
+    private array $contexts = [];
+
     public function __construct(
         private ContainerInterface $container,
         private iterable $map,
@@ -63,7 +65,7 @@ class FirewallMap implements FirewallMapInterface
                 if ($mapContextId === $contextId) {
                     $request->attributes->set(self::ATTRIBUTE_FIREWALL_CONTEXT, $contextId);
 
-                    return $this->container->get($contextId);
+                    return $this->contexts[$contextId] ??= $this->container->get($contextId);
                 }
             }
 
@@ -75,7 +77,7 @@ class FirewallMap implements FirewallMapInterface
             $storedContextId = $request->attributes->get(self::ATTRIBUTE_FIREWALL_CONTEXT);
             foreach ($this->map as $contextId => $requestMatcher) {
                 if ($contextId === $storedContextId) {
-                    return $this->container->get($contextId);
+                    return $this->contexts[$contextId] ??= $this->container->get($contextId);
                 }
             }
 
@@ -86,7 +88,7 @@ class FirewallMap implements FirewallMapInterface
             if (null === $requestMatcher || $requestMatcher->matches($request)) {
                 $request->attributes->set(self::ATTRIBUTE_FIREWALL_CONTEXT, $contextId);
 
-                return $this->container->get($contextId);
+                return $this->contexts[$contextId] ??= $this->container->get($contextId);
             }
         }
 

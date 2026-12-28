@@ -56,7 +56,7 @@ class ProxyCacheWarmerTest extends TestCase
             $this->assertContains($proxyDir.'/__CG__Foo.php', $result);
             $this->assertNotContains($proxyDir.'/__CG__Foo.php.2eb37f8174836c6595d337b3', $result, 'warmUp() must not return atomic-write temp files that do not end in .php');
         } finally {
-            array_map('unlink', glob($proxyDir.'/*'));
+            \array_map('unlink', glob($proxyDir.'/*'));
             rmdir($proxyDir);
         }
     }

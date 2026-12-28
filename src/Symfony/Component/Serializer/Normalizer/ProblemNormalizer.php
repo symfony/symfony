@@ -67,7 +67,7 @@ class ProblemNormalizer implements NormalizerInterface, SerializerAwareInterface
             if ($exception instanceof PartialDenormalizationException) {
                 $trans = $this->translator ? $this->translator->trans(...) : static fn ($m, $p) => strtr($m, $p);
                 $template = 'This value should be of type {{ type }}.';
-                $violations = array_map(
+                $violations = \array_map(
                     static fn ($e) => [
                         'propertyPath' => $e->getPath(),
                         'title' => $trans($template, [
@@ -96,7 +96,7 @@ class ProblemNormalizer implements NormalizerInterface, SerializerAwareInterface
                     self::TITLE => 'Validation Failed',
                     'violations' => $violations,
                 ];
-                $error['detail'] = implode("\n", array_map(static fn ($e) => $e['propertyPath'].': '.$e['title'], $error['violations']));
+                $error['detail'] = implode("\n", \array_map(static fn ($e) => $e['propertyPath'].': '.$e['title'], $error['violations']));
             } elseif (($exception instanceof ValidationFailedException || $exception instanceof MessageValidationFailedException)
                 && $this->serializer instanceof NormalizerInterface
                 && $this->serializer->supportsNormalization($exception->getViolations(), $format, $context)

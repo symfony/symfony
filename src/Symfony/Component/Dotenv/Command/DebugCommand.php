@@ -81,7 +81,7 @@ final class DebugCommand extends Command
         }
 
         $io->section('Scanned Files (in descending priority)');
-        $io->listing(array_map(fn (string $envFile) => \in_array($envFile, $availableFiles, true)
+        $io->listing(\array_map(fn (string $envFile) => \in_array($envFile, $availableFiles, true)
             ? \sprintf('<fg=green>✓</> %s', $this->getRelativeName($envFile))
             : \sprintf('<fg=red>⨯</> %s', $this->getRelativeName($envFile)), $envFiles));
 
@@ -92,7 +92,7 @@ final class DebugCommand extends Command
 
         if ($variables || null === $nameFilter) {
             $io->table(
-                array_merge(['Variable', 'Value'], array_map($this->getRelativeName(...), $availableFiles)),
+                array_merge(['Variable', 'Value'], \array_map($this->getRelativeName(...), $availableFiles)),
                 $variables
             );
 

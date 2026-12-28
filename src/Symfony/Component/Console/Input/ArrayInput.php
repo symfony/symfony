@@ -107,7 +107,7 @@ class ArrayInput extends Input
                     $params[] = $param.(true !== $val && null !== $val ? $glue.$this->escapeToken($val) : '');
                 }
             } else {
-                $params[] = \is_array($val) ? implode(' ', array_map($this->escapeToken(...), $val)) : $this->escapeToken($val);
+                $params[] = \is_array($val) ? implode(' ', \array_map($this->escapeToken(...), $val)) : $this->escapeToken($val);
             }
         }
 

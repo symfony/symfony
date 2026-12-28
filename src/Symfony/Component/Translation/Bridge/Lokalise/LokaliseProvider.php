@@ -140,7 +140,7 @@ final class LokaliseProvider implements ProviderInterface
                 'format' => 'symfony_xliff',
                 'original_filenames' => true,
                 'filter_langs' => array_values($locales),
-                'filter_filenames' => array_values(array_map($this->getLokaliseFilenameFromDomain(...), $domains)),
+                'filter_filenames' => array_values(\array_map($this->getLokaliseFilenameFromDomain(...), $domains)),
                 'export_empty_as' => 'skip',
                 'replace_breaks' => false,
             ],
@@ -165,7 +165,7 @@ final class LokaliseProvider implements ProviderInterface
         $files = $response->toArray(false)['files'];
 
         // Lokalise returns languages with "-" separator, we need to reformat them to "_" separator.
-        $reformattedLanguages = array_map(static fn ($language) => str_replace('-', '_', $language), array_keys($files));
+        $reformattedLanguages = \array_map(static fn ($language) => str_replace('-', '_', $language), array_keys($files));
 
         return array_combine($reformattedLanguages, $files);
     }
@@ -180,7 +180,7 @@ final class LokaliseProvider implements ProviderInterface
                 'format' => 'symfony_xliff',
                 'original_filenames' => true,
                 'filter_langs' => array_values($locales),
-                'filter_filenames' => array_values(array_map($this->getLokaliseFilenameFromDomain(...), $domains)),
+                'filter_filenames' => array_values(\array_map($this->getLokaliseFilenameFromDomain(...), $domains)),
                 'export_empty_as' => 'skip',
                 'replace_breaks' => false,
             ],
@@ -472,7 +472,7 @@ final class LokaliseProvider implements ProviderInterface
     {
         $response = $this->client->request('POST', 'languages', [
             'json' => [
-                'languages' => array_map(static fn ($language) => ['lang_iso' => $language], $languages),
+                'languages' => \array_map(static fn ($language) => ['lang_iso' => $language], $languages),
             ],
         ]);
 

@@ -34,7 +34,7 @@ class TextDescriptor extends Descriptor
     {
         if ($options['core_types']) {
             $this->output->section('Built-in form types (Symfony\Component\Form\Extension\Core\Type)');
-            $shortClassNames = array_map(fn ($fqcn) => $this->formatClassLink($fqcn, \array_slice(explode('\\', $fqcn), -1)[0]), $options['core_types']);
+            $shortClassNames = \array_map(fn ($fqcn) => $this->formatClassLink($fqcn, \array_slice(explode('\\', $fqcn), -1)[0]), $options['core_types']);
             for ($i = 0, $loopsMax = \count($shortClassNames); $i * 5 < $loopsMax; ++$i) {
                 $this->output->writeln(' '.implode(', ', \array_slice($shortClassNames, $i * 5, 5)));
             }
@@ -42,18 +42,18 @@ class TextDescriptor extends Descriptor
 
         if ($options['service_types']) {
             $this->output->section('Service form types');
-            $this->output->listing(array_map($this->formatClassLink(...), $options['service_types']));
+            $this->output->listing(\array_map($this->formatClassLink(...), $options['service_types']));
         }
 
         if (!$options['show_deprecated']) {
             if ($options['extensions']) {
                 $this->output->section('Type extensions');
-                $this->output->listing(array_map($this->formatClassLink(...), $options['extensions']));
+                $this->output->listing(\array_map($this->formatClassLink(...), $options['extensions']));
             }
 
             if ($options['guessers']) {
                 $this->output->section('Type guessers');
-                $this->output->listing(array_map($this->formatClassLink(...), $options['guessers']));
+                $this->output->listing(\array_map($this->formatClassLink(...), $options['guessers']));
             }
         }
     }
@@ -89,12 +89,12 @@ class TextDescriptor extends Descriptor
 
         if ($this->parents) {
             $this->output->section('Parent types');
-            $this->output->listing(array_map($this->formatClassLink(...), $this->parents));
+            $this->output->listing(\array_map($this->formatClassLink(...), $this->parents));
         }
 
         if ($this->extensions) {
             $this->output->section('Type extensions');
-            $this->output->listing(array_map($this->formatClassLink(...), $this->extensions));
+            $this->output->listing(\array_map($this->formatClassLink(...), $this->extensions));
         }
     }
 
@@ -183,12 +183,12 @@ class TextDescriptor extends Descriptor
 
                 sort($opt);
                 $sorted = true;
-                $options[$group] = array_merge($options[$group], array_map($formatOption, $opt));
+                $options[$group] = array_merge($options[$group], \array_map($formatOption, $opt));
             }
 
             if (!$sorted) {
                 sort($options[$group]);
-                $options[$group] = array_map($formatOption, $options[$group]);
+                $options[$group] = \array_map($formatOption, $options[$group]);
             }
         }
 

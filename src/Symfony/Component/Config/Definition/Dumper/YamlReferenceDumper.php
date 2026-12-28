@@ -164,7 +164,7 @@ class YamlReferenceDumper
 
             $this->writeLine('# '.$message.':', $depth * 4 + 4);
 
-            $this->writeArray(array_map(Inline::dump(...), $example), $depth + 1, true);
+            $this->writeArray(\array_map(Inline::dump(...), $example), $depth + 1, true);
         }
 
         if ($children) {

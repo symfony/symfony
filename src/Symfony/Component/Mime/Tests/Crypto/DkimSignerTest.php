@@ -322,7 +322,7 @@ class DkimSignerTest extends TestCase
         }
         preg_match('/ bh=([^;]+);.* h=([^;]+);.* b=(.+)$/', $signature, $tags);
 
-        $lines = array_map(static fn (string $line): string => rtrim(preg_replace('/[ \t]+/', ' ', $line), ' '), explode("\r\n", $body));
+        $lines = \array_map(static fn (string $line): string => rtrim(preg_replace('/[ \t]+/', ' ', $line), ' '), explode("\r\n", $body));
         $body = rtrim(implode("\r\n", $lines), "\r\n");
         if (base64_encode(hash('sha256', '' === $body ? '' : $body."\r\n", true)) !== $tags[1]) {
             return false;

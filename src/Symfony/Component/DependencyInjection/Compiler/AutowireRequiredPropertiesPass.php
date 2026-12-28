@@ -61,7 +61,7 @@ class AutowireRequiredPropertiesPass extends AbstractRecursivePass
             }
 
             $type = $type->getName();
-            $value->setProperty($name, new TypedReference($type, $type, ContainerInterface::EXCEPTION_ON_INVALID_REFERENCE, $name, array_map(static fn ($a) => $a->newInstance(), array_merge(
+            $value->setProperty($name, new TypedReference($type, $type, ContainerInterface::EXCEPTION_ON_INVALID_REFERENCE, $name, \array_map(static fn ($a) => $a->newInstance(), array_merge(
                 $reflectionProperty->getAttributes(Autowire::class, \ReflectionAttribute::IS_INSTANCEOF),
                 $reflectionProperty->getAttributes(AutowireDecorated::class),
                 $reflectionProperty->getAttributes(Target::class),

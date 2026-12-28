@@ -422,7 +422,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
 
         if ($type instanceof GenericType) {
             $wrappedType = $this->resolveClassKeywords($type->getWrappedType(), $typeContext);
-            $variableTypes = array_map(fn (Type $variableType): Type => $this->resolveClassKeywords($variableType, $typeContext), $type->getVariableTypes());
+            $variableTypes = \array_map(fn (Type $variableType): Type => $this->resolveClassKeywords($variableType, $typeContext), $type->getVariableTypes());
 
             if ($wrappedType === $type->getWrappedType() && $variableTypes === $type->getVariableTypes()) {
                 return $type;
@@ -432,7 +432,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
         }
 
         if ($type instanceof UnionType) {
-            $types = array_map(fn (Type $unionType): Type => $this->resolveClassKeywords($unionType, $typeContext), $type->getTypes());
+            $types = \array_map(fn (Type $unionType): Type => $this->resolveClassKeywords($unionType, $typeContext), $type->getTypes());
 
             if ($types === $type->getTypes()) {
                 return $type;

@@ -394,7 +394,7 @@ abstract class Descriptor implements DescriptorInterface
     protected function getServiceEdges(ContainerBuilder $container, string $serviceId): array
     {
         try {
-            return array_values(array_unique(array_map(
+            return array_values(array_unique(\array_map(
                 static fn (ServiceReferenceGraphEdge $edge) => $edge->getSourceNode()->getId(),
                 $container->getCompiler()->getServiceReferenceGraph()->getNode($serviceId)->getInEdges()
             )));

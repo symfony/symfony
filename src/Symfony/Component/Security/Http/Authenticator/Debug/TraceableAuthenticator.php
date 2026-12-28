@@ -49,7 +49,7 @@ final class TraceableAuthenticator implements AuthenticatorInterface, Interactiv
             'duration' => $this->duration,
             'stub' => $this->stub ??= class_exists(ClassStub::class) ? new ClassStub($this->authenticator::class) : $this->authenticator::class,
             'authenticated' => $this->authenticated,
-            'badges' => array_map(
+            'badges' => \array_map(
                 static fn (BadgeInterface $badge): array => [
                     'stub' => class_exists(ClassStub::class) ? new ClassStub($badge::class) : $badge::class,
                     'resolved' => $badge->isResolved(),

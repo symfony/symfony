@@ -188,7 +188,7 @@ class SerializerPass implements CompilerPassInterface
                 'serializer' => $debug ? 'debug.'.$serializerId.'.inner' : $serializerId,
                 'name_converter' => $config['name_converter'],
                 'default_context' => $config['default_context'],
-                'children' => array_map('strval', $children),
+                'children' => \array_map('strval', $children),
             ];
 
             $container->registerChild($serializerId, 'serializer')->setArgument('$defaultContext', $config['default_context']);

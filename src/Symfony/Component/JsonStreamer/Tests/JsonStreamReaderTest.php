@@ -77,7 +77,7 @@ class JsonStreamReaderTest extends TestCase
         $this->streamReadersDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/stream_reader';
 
         if (is_dir($this->streamReadersDir)) {
-            array_map('unlink', glob($this->streamReadersDir.'/*'));
+            \array_map('unlink', glob($this->streamReadersDir.'/*'));
             rmdir($this->streamReadersDir);
         }
     }
@@ -144,7 +144,7 @@ class JsonStreamReaderTest extends TestCase
         );
 
         $this->assertRead($reader, function (mixed $read) {
-            $this->assertSame([1, 2], array_map(static fn (ClassicDummy $d): int => $d->id, $read));
+            $this->assertSame([1, 2], \array_map(static fn (ClassicDummy $d): int => $d->id, $read));
         }, '[{"id":1,"name":"a"},{"id":2,"name":"b"}]', Type::array(Type::object(ClassicDummy::class)));
 
         $this->assertRead(

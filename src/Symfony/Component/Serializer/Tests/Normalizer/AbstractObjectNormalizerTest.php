@@ -1434,7 +1434,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $this->assertInstanceOf(DummyWithIterableOfDtos::class, $result);
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items));
+        $this->assertSame(['foo', 'bar'], \array_map(static fn (DummyDtoItem $i) => $i->value, $result->items));
     }
 
     public function testDenormalizeArrayObjectConstructorParameterDenormalizesItems()
@@ -1455,7 +1455,7 @@ class AbstractObjectNormalizerTest extends TestCase
 
         $this->assertInstanceOf(DummyWithArrayObjectOfDtos::class, $result);
         $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $result->items);
-        $this->assertSame(['foo', 'bar'], array_map(static fn (DummyDtoItem $i) => $i->value, $result->items->getArrayCopy()));
+        $this->assertSame(['foo', 'bar'], \array_map(static fn (DummyDtoItem $i) => $i->value, $result->items->getArrayCopy()));
     }
 
     public function testDenormalizeWithNumberAsSerializedNameAndNoArrayReindex()
@@ -2258,7 +2258,7 @@ class AbstractObjectNormalizerTest extends TestCase
             ]);
             $this->fail(\sprintf('A "%s" should have been thrown.', PartialDenormalizationException::class));
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['ints[0]', 'ints[2]'], array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
+            $this->assertSame(['ints[0]', 'ints[2]'], \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
             $this->assertSame([1 => 2], $e->getData()->ints);
         }
     }
@@ -2274,7 +2274,7 @@ class AbstractObjectNormalizerTest extends TestCase
             ]);
             $this->fail(\sprintf('A "%s" should have been thrown.', PartialDenormalizationException::class));
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['ints[0]', 'ints[1]', 'ints[2]'], array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
+            $this->assertSame(['ints[0]', 'ints[1]', 'ints[2]'], \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
         }
     }
 
@@ -2651,7 +2651,7 @@ class AbstractObjectNormalizerTest extends TestCase
                 ['intersection', [$intersection], \sprintf('The type of the "intersection" attribute for class "%s" must be one of "%s" ("array" given).', DummyWithIntersectionTypes::class, $intersection)],
                 ['nullable', [$intersection, 'null'], \sprintf('The type of the "nullable" attribute for class "%s" must be one of "%s", "null" ("array" given).', DummyWithIntersectionTypes::class, $intersection)],
                 ['value', [$intersection, 'string'], \sprintf('The type of the "value" attribute for class "%s" must be one of "%s", "string" ("array" given).', DummyWithIntersectionTypes::class, $intersection)],
-            ], array_map(static fn (NotNormalizableValueException $e): array => [$e->getPath(), $e->getExpectedTypes(), $e->getMessage()], $e->getNotNormalizableValueErrors()));
+            ], \array_map(static fn (NotNormalizableValueException $e): array => [$e->getPath(), $e->getExpectedTypes(), $e->getMessage()], $e->getNotNormalizableValueErrors()));
         }
     }
 

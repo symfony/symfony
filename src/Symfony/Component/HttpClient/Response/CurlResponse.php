@@ -359,7 +359,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
                     || ('C' === $waitFor[0]
                         && 'OpenSSL SSL_read: SSL_ERROR_SYSCALL, errno 0' === curl_error($ch)
                         && -1.0 === curl_getinfo($ch, \CURLINFO_CONTENT_LENGTH_DOWNLOAD)
-                        && \in_array('close', array_map('strtolower', $responses[$id]->headers['connection'] ?? []), true)
+                        && \in_array('close', \array_map('strtolower', $responses[$id]->headers['connection'] ?? []), true)
                     )
                     ? null
                     : new TransportException(ucfirst(curl_error($ch) ?: curl_strerror($result)).\sprintf(' for "%s".', curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL)));
@@ -449,7 +449,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             }
 
             if (\function_exists('openssl_x509_read') && $certinfo = curl_getinfo($ch, \CURLINFO_CERTINFO)) {
-                $info['peer_certificate_chain'] = array_map('openssl_x509_read', array_column($certinfo, 'Cert'));
+                $info['peer_certificate_chain'] = \array_map('openssl_x509_read', array_column($certinfo, 'Cert'));
             }
 
             if (300 <= $info['http_code'] && $info['http_code'] < 400 && null !== $options) {

@@ -304,7 +304,7 @@ class AdapterTest extends LdapTestCase
                 'maxItems' => 13,
             ])->execute();
 
-            $this->assertCount(13, array_unique(array_map(static fn (Entry $entry) => $entry->getDn(), $result->toArray())));
+            $this->assertCount(13, array_unique(\array_map(static fn (Entry $entry) => $entry->getDn(), $result->toArray())));
         } finally {
             $this->destroyEntries($ldap, $entries);
         }

@@ -87,7 +87,7 @@ class NormalizationTest extends TestCase
             ],
         ];
 
-        return array_map(static fn ($v) => [$v], $configs);
+        return \array_map(static fn ($v) => [$v], $configs);
     }
 
     #[DataProvider('getAnonymousKeysTests')]
@@ -131,7 +131,7 @@ class NormalizationTest extends TestCase
             ],
         ];
 
-        return array_map(static fn ($v) => [$v], $configs);
+        return \array_map(static fn ($v) => [$v], $configs);
     }
 
     #[DataProvider('getScalarUnderSingularKeyTests')]
@@ -187,7 +187,7 @@ class NormalizationTest extends TestCase
             ],
         ];
 
-        return array_map(static fn ($v) => [$v], $configs);
+        return \array_map(static fn ($v) => [$v], $configs);
     }
 
     public function testNonAssociativeArrayThrowsExceptionIfAttributeNotSet()

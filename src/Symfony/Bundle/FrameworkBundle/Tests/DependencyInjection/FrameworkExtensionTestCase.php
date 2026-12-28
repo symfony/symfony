@@ -1177,7 +1177,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
             'transport_3' => new Reference('messenger.transport.failure_transport_3'),
         ];
 
-        $failureTransportsReferences = array_map(static function (ServiceClosureArgument $serviceClosureArgument) {
+        $failureTransportsReferences = \array_map(static function (ServiceClosureArgument $serviceClosureArgument) {
             $values = $serviceClosureArgument->getValues();
 
             return array_shift($values);
@@ -1218,7 +1218,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
             'transport_3' => new Reference('messenger.transport.failure_transport_3'),
         ];
 
-        $failureTransportsReferences = array_map(static function (ServiceClosureArgument $serviceClosureArgument) {
+        $failureTransportsReferences = \array_map(static function (ServiceClosureArgument $serviceClosureArgument) {
             $values = $serviceClosureArgument->getValues();
 
             return array_shift($values);
@@ -1292,7 +1292,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
             'schedule' => new Reference('messenger.transport.failed'),
         ];
 
-        $failureTransportsReferences = array_map(static function (ServiceClosureArgument $serviceClosureArgument) {
+        $failureTransportsReferences = \array_map(static function (ServiceClosureArgument $serviceClosureArgument) {
             $values = $serviceClosureArgument->getValues();
 
             return array_shift($values);
@@ -1497,7 +1497,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertArrayHasKey('cache_dir', $options);
         $this->assertSame($container->getParameter('kernel.cache_dir').'/translations', $options['cache_dir']);
 
-        $files = array_map('realpath', $options['resource_files']['en']);
+        $files = \array_map('realpath', $options['resource_files']['en']);
         $ref = new \ReflectionClass(Validation::class);
         $this->assertContains(
             strtr(\dirname($ref->getFileName()).'/Resources/translations/validators.en.xlf', '/', \DIRECTORY_SEPARATOR),
@@ -2287,7 +2287,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertCount(3, $chain->getArguments()[0]);
         $this->assertSame(12, $chain->getArgument(1));
 
-        $adapters = array_map(static fn ($adapter) => $adapter instanceof Reference ? $container->getDefinition((string) $adapter) : $adapter, $chain->getArgument(0));
+        $adapters = \array_map(static fn ($adapter) => $adapter instanceof Reference ? $container->getDefinition((string) $adapter) : $adapter, $chain->getArgument(0));
         $expectedSeed = $adapters[1]->getArgument(0);
         $expected = [
             (new ChildDefinition('cache.adapter.array'))
@@ -3173,7 +3173,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertSame('kernel.locale_aware', $switcherDef->getArgument(1)->getTag());
         $this->assertEquals(new Reference('router.request_context', ContainerBuilder::IGNORE_ON_INVALID_REFERENCE), $switcherDef->getArgument(2));
 
-        $localeAwareServices = array_map(static fn (Reference $r) => (string) $r, $switcherDef->getArgument(1)->getValues());
+        $localeAwareServices = \array_map(static fn (Reference $r) => (string) $r, $switcherDef->getArgument(1)->getValues());
 
         $this->assertNotContains('translation.locale_switcher', $localeAwareServices);
     }
@@ -3220,7 +3220,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
             ],
 
             // Convert references to their names for easier assertion
-            array_map(
+            \array_map(
                 static function ($call) {
                     foreach ($call[1] as $k => $arg) {
                         $call[1][$k] = $arg instanceof Reference ? '@'.$arg : $arg;
@@ -3452,7 +3452,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
             }, ['kernel.project_dir' => str_replace('%', '%%', $projectDir)]);
 
             $options = $container->getDefinition('translator.default')->getArgument(4);
-            $files = array_map(static fn ($file) => str_replace(['%%', '\\'], ['%', '/'], $file), $options['resource_files']['en']);
+            $files = \array_map(static fn ($file) => str_replace(['%%', '\\'], ['%', '/'], $file), $options['resource_files']['en']);
 
             $this->assertContains($projectDir.'/translations/messages.en.yaml', $files);
         } finally {
@@ -3504,7 +3504,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->hasDefinition('lock.baz.factory'));
         $storeDef = $container->getDefinition($container->getDefinition('lock.baz.factory')->getArgument(0));
         $this->assertIsArray($storeDefArg = $storeDef->getArgument(0));
-        $this->assertSame(['.lock.semaphore.store', '.lock.flock.store'], array_map('strval', $storeDefArg));
+        $this->assertSame(['.lock.semaphore.store', '.lock.flock.store'], \array_map('strval', $storeDefArg));
 
         $this->assertTrue($container->hasDefinition('lock.qux.factory'));
         $storeDef = $container->getDefinition($container->getDefinition('lock.qux.factory')->getArgument(0));

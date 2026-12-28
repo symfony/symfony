@@ -66,7 +66,7 @@ final class ImportMapUpdateCommand extends Command
         if (0 < \count($packages)) {
             $io->success(\sprintf(
                 'Updated %s package%s in importmap.php.',
-                implode(', ', array_map(static fn (ImportMapEntry $entry): string => $entry->importName, $updatedPackages)),
+                implode(', ', \array_map(static fn (ImportMapEntry $entry): string => $entry->importName, $updatedPackages)),
                 1 < \count($updatedPackages) ? 's' : '',
             ));
         } else {

@@ -451,7 +451,7 @@ class FormValidatorFunctionalTest extends TestCase
             ])
             ->getForm();
 
-        $form->submit(['customers' => array_map(static fn ($email) => ['email' => $email], $submittedEmails)]);
+        $form->submit(['customers' => \array_map(static fn ($email) => ['email' => $email], $submittedEmails)]);
 
         $names = [];
         foreach ($form->getErrors(true) as $error) {

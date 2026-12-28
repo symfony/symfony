@@ -219,7 +219,7 @@ class Connection implements ResetInterface
             // We need to be sure to empty the queue before blocking again
             $this->queueEmptiedAt = null;
 
-            $doctrineEnvelopes = array_map($this->decodeEnvelopeHeaders(...), $doctrineEnvelopes);
+            $doctrineEnvelopes = \array_map($this->decodeEnvelopeHeaders(...), $doctrineEnvelopes);
 
             $now = new \DateTimeImmutable('UTC');
 
@@ -360,7 +360,7 @@ class Connection implements ResetInterface
             $queryBuilder->setMaxResults($limit);
         }
 
-        return array_map(
+        return \array_map(
             $this->decodeEnvelopeHeaders(...),
             $this->executeQuery($queryBuilder->getSQL(), $queryBuilder->getParameters(), $queryBuilder->getParameterTypes())->fetchAllAssociative()
         );

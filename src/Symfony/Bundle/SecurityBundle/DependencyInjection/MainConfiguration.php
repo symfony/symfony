@@ -242,7 +242,7 @@ class MainConfiguration implements ConfigurationInterface
                     ->booleanNode('invalidate_session')->defaultTrue()->end()
                     ->arrayNode('clear_site_data')
                         ->performNoDeepMerging()
-                        ->beforeNormalization()->ifString()->then(static fn ($v) => $v ? array_map('trim', explode(',', $v)) : [])->end()
+                        ->beforeNormalization()->ifString()->then(static fn ($v) => $v ? \array_map('trim', explode(',', $v)) : [])->end()
                         ->enumPrototype()
                             ->values([
                                 '*', 'cache', 'cookies', 'storage', 'clientHints', 'executionContexts', 'prefetchCache', 'prerenderCache',
@@ -256,7 +256,7 @@ class MainConfiguration implements ConfigurationInterface
                         ->acceptAndWrap(['string'])
                         ->beforeNormalization()
                             ->ifArray()
-                            ->then(static fn ($v) => array_map(static fn ($v) => \is_string($v) ? ['name' => $v] : $v, $v))
+                            ->then(static fn ($v) => \array_map(static fn ($v) => \is_string($v) ? ['name' => $v] : $v, $v))
                         ->end()
                         ->useAttributeAsKey('name')
                         ->prototype('array')
@@ -285,7 +285,7 @@ class MainConfiguration implements ConfigurationInterface
                 ->validate()
                     ->always()
                     ->then(static function ($requiredBadges) {
-                        return array_map(static function ($requiredBadge) {
+                        return \array_map(static function ($requiredBadge) {
                             if (class_exists($requiredBadge)) {
                                 return $requiredBadge;
                             }

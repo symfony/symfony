@@ -444,7 +444,7 @@ final class ProxyHelper
                 default => self::exportSymbol($m[2], '(' !== $m[3], $namespace),
             }.$m[3];
 
-        return implode('', array_map(static fn ($part) => match ($part[0]) {
+        return implode('', \array_map(static fn ($part) => match ($part[0]) {
             '"' => $part, // for internal classes only
             "'" => false !== strpbrk($part, "\\\0\r\n") ? '"'.self::escapeDoubleQuoted(substr($part, 1, -1)).'"' : $part,
             default => preg_replace_callback($regexp, $callback, $part),

@@ -72,7 +72,7 @@ class PlantUmlDumper implements DumperInterface
         }
         $transitionIds = [];
         if ($this->isWorkflowTransitionType()) {
-            $names = array_map($this->escape(...), array_values($definition->getPlaces()));
+            $names = \array_map($this->escape(...), array_values($definition->getPlaces()));
             foreach ($definition->getTransitions() as $transition) {
                 $names[] = $this->escape($transition->getName());
             }

@@ -42,7 +42,7 @@ class SendgridUnsignedRequestParserTest extends AbstractRequestParserTestCase
     {
         $events = $this->createRequestParser()->parse($this->createBatchRequest('group_unsubscribe', 'delivered', 'open'), '');
 
-        $this->assertSame(['delivered', 'open'], array_map(static fn ($event) => $event->getName(), $events));
+        $this->assertSame(['delivered', 'open'], \array_map(static fn ($event) => $event->getName(), $events));
     }
 
     public function testBatchWithUnsupportedEventsOnly()
@@ -55,7 +55,7 @@ class SendgridUnsignedRequestParserTest extends AbstractRequestParserTestCase
 
     private function createBatchRequest(string ...$events): Request
     {
-        return $this->createRequest(json_encode(array_map(static fn ($event) => [
+        return $this->createRequest(json_encode(\array_map(static fn ($event) => [
             'email' => 'hello@world.com',
             'event' => $event,
             'sg_event_id' => 'event-id',

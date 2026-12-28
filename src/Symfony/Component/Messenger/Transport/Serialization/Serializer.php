@@ -189,7 +189,7 @@ class Serializer implements SerializerInterface, MessageTypeAwareSerializerInter
 
         // handler results are for synchronous callers: retries only need the names of the handlers that already ran
         if ($handledStamps = $envelope->all(HandledStamp::class)) {
-            $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_map(static fn (HandledStamp $stamp) => new HandledStamp(null, $stamp->getHandlerName()), $handledStamps));
+            $envelope = $envelope->withoutAll(HandledStamp::class)->with(...\array_map(static fn (HandledStamp $stamp) => new HandledStamp(null, $stamp->getHandlerName()), $handledStamps));
         }
 
         $headers = [

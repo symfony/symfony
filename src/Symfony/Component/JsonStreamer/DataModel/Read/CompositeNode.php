@@ -60,7 +60,7 @@ final class CompositeNode implements DataModelNodeInterface
     public function getIdentifier(): string
     {
         // unlike their types, the identifiers of object nodes include the variable types of generics
-        $identifiers = array_map(static fn (DataModelNodeInterface $n): string => $n->getIdentifier(), $this->nodes);
+        $identifiers = \array_map(static fn (DataModelNodeInterface $n): string => $n->getIdentifier(), $this->nodes);
         sort($identifiers);
 
         return implode('|', $identifiers);
@@ -68,7 +68,7 @@ final class CompositeNode implements DataModelNodeInterface
 
     public function getType(): UnionType
     {
-        return Type::union(...array_map(static fn (DataModelNodeInterface $n): Type => $n->getType(), $this->nodes));
+        return Type::union(...\array_map(static fn (DataModelNodeInterface $n): Type => $n->getType(), $this->nodes));
     }
 
     /**

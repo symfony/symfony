@@ -170,7 +170,7 @@ class ConsoleProfilerTest extends AbstractWebTestCase
 
         $this->assertCount(2, $tokens);
 
-        $profiles = array_map(static fn (array $t): Profile => $profiler->loadProfile($t['token']), $tokens);
+        $profiles = \array_map(static fn (array $t): Profile => $profiler->loadProfile($t['token']), $tokens);
         $parentProfile = current(array_filter($profiles, static fn (Profile $p): bool => null === $p->getParent()));
         $childProfile = current(array_filter($profiles, static fn (Profile $p): bool => null !== $p->getParent()));
 

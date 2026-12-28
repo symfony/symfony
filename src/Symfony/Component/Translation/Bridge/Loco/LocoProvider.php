@@ -245,7 +245,7 @@ final class LocoProvider implements ProviderInterface
             }
         }
 
-        return array_map(static fn ($asset) => $asset['id'], $response->toArray(false));
+        return \array_map(static fn ($asset) => $asset['id'], $response->toArray(false));
     }
 
     private function createAssets(array $keys, string $domain): array

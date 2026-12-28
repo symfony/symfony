@@ -77,6 +77,8 @@ class DateTimeValidatorTest extends ConstraintValidatorTestCase
             ['Y/m/d H:i', '2010/01/01 01:02'],
             ['F d, Y', 'December 31, 1999'],
             ['d-m-Y', '10-05-1995'],
+            ['Y-m-d\TH:i:s.uP', '2024-06-01T10:20:30.123456+05:30'],
+            ['Y-m-d\TH:i:s.vP', '2024-06-01T10:20:30.123-03:30'],
         ];
     }
 
@@ -101,6 +103,8 @@ class DateTimeValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             ['Y-m-d', 'foobar', DateTime::INVALID_FORMAT_ERROR],
+            ['Y-m-d\TH:i:s.vP', '2024-06-01T10:20:30.1234+05:30', DateTime::INVALID_FORMAT_ERROR],
+            ['Y-m-d\TH:i:s.uP', '2024-06-01T10:20:30.123456', DateTime::INVALID_FORMAT_ERROR],
             ['H:i', '00:00:00', DateTime::INVALID_FORMAT_ERROR],
             ['Y-m-d', '2010-01-01 00:00', DateTime::INVALID_FORMAT_ERROR],
             ['Y-m-d e', '2010-01-01 TCU', DateTime::INVALID_FORMAT_ERROR],

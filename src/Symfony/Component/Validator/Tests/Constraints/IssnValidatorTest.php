@@ -80,6 +80,10 @@ class IssnValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             [0, Issn::TOO_SHORT_ERROR],
+            ['1234-567', Issn::TOO_SHORT_ERROR],
+            ['1234-56789', Issn::TOO_LONG_ERROR],
+            ['123456789', Issn::TOO_LONG_ERROR],
+            ['123X-5678', Issn::INVALID_CHARACTERS_ERROR],
             ['1539', Issn::TOO_SHORT_ERROR],
             ['2156-537A', Issn::INVALID_CHARACTERS_ERROR],
             ['1119-0231', Issn::CHECKSUM_FAILED_ERROR],

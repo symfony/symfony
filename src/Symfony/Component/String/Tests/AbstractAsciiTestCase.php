@@ -753,6 +753,10 @@ abstract class AbstractAsciiTestCase extends TestCase
     {
         return [
             ['X is awesome', 0, 7],
+            ['XSymfony is awesome', 0, 0],
+            ['SymfonyX is awesome', 7, 0],
+            ['Symfony is Xawesome', -7, 0],
+            ['Symfony is awesomeX', 18, 0],
             ['SymfonyXis awesome', 7, 1],
             ['Symfony X awesome', 8, 2],
             ['Symfony X', 8, null],

@@ -346,8 +346,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             $this->terminal->write("\r\n");
         }
 
-        // Restore default cursor shape (DECSCUSR 0) and show cursor
-        $this->terminal->write("\x1b[0 q");
+        $this->screenWriter->restoreCursor();
         $this->terminal->showCursor();
         $this->terminal->stop();
     }

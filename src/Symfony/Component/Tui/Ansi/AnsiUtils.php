@@ -12,6 +12,7 @@
 namespace Symfony\Component\Tui\Ansi;
 
 use Symfony\Component\String\CodePointString;
+use Symfony\Component\Tui\Style\Color;
 use Symfony\Component\Tui\Style\CursorShape;
 
 /**
@@ -90,14 +91,16 @@ final class AnsiUtils
     private static array $graphemeWidths = [];
 
     /**
-     * Create a cursor marker embedding the given shape.
+     * Create a cursor marker embedding the given shape and color.
      *
      * The returned APC sequence is zero-width. The ScreenWriter strips
      * it, positions the hardware cursor, and sets the cursor style.
      */
-    public static function cursorMarker(CursorShape $shape = CursorShape::Block): string
+    public static function cursorMarker(CursorShape $shape = CursorShape::Block, ?Color $color = null): string
     {
-        return self::CURSOR_MARKER_PREFIX.$shape->value."\x07";
+        $color = null === $color || Color::named('default') == $color ? '' : ';'.$color->toHex();
+
+        return self::CURSOR_MARKER_PREFIX.$shape->value.$color."\x07";
     }
 
     /**

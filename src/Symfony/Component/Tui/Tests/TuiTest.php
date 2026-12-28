@@ -644,6 +644,54 @@ class TuiTest extends TestCase
         yield 'bar in an editor' => [new EditorWidget(), CursorShape::SteadyBar, "\x1b[6 q"];
     }
 
+    #[TestWith(['red', '#cd0000'])]
+    #[TestWith(['#12ab9f', '#12ab9f'])]
+    public function testCursorColor(string $color, string $expected)
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(new StyleSheet([
+            InputWidget::class.'::cursor' => new Style()->withColor($color),
+            EditorWidget::class.'::cursor' => new Style()->withColor($color),
+        ]), $terminal);
+        $tui->add($input = new InputWidget())->add($editor = new EditorWidget())->add($plain = new InputWidget());
+        $plain->addStyleClass('plain');
+        $tui->addStyleSheet(new StyleSheet(['.plain::cursor' => new Style()->withColor('default')]));
+        $render = static function (AbstractWidget $focused) use ($tui, $terminal): string {
+            $terminal->clearOutput();
+            $tui->setFocus($focused);
+            $tui->requestRender();
+            $tui->processRender();
+
+            return $terminal->getOutput();
+        };
+
+        $tui->start();
+        $this->assertStringContainsString("\x1b]12;".$expected."\x07", $render($input));
+        $this->assertStringNotContainsString("\x1b]12;", $render($editor), 'The color is only written when it changes.');
+        $this->assertStringContainsString("\x1b]112\x07", $render($plain));
+        $this->assertStringContainsString("\x1b]12;".$expected."\x07", $render($editor));
+
+        $terminal->clearOutput();
+        $tui->stop();
+        $this->assertStringContainsString("\x1b]112\x07", $terminal->getOutput());
+
+        $tui->start();
+        $this->assertStringContainsString("\x1b]12;".$expected."\x07", $render($editor));
+    }
+
+    public function testCursorColorIsLeftAloneByDefault()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add(new InputWidget());
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+
+        $this->assertStringNotContainsString("\x1b]12;", $terminal->getOutput());
+        $this->assertStringNotContainsString("\x1b]112", $terminal->getOutput());
+    }
+
     public function testRequestRenderForce()
     {
         $terminal = new VirtualTerminal(40, 10);

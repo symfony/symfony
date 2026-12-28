@@ -17,6 +17,7 @@ CHANGELOG
  * Break lines at zero-width spaces and soft hyphens, the latter drawn as a hyphen only where a line breaks
  * Add `InputWidget::setSuggestions()`, `getSuggestions()` and `getCompletion()` to complete the value while typing, with an `accept_suggestion` keybinding
  * Make `EditorWidget` scroll by rows instead of whole lines, so a line that wraps can be shown in part
+ * Apply the color of the `::cursor` element to the cursor of the terminal
 
 8.2
 ---

@@ -49,6 +49,44 @@ class SnakeCaseToCamelCaseNameConverterTest extends TestCase
         $this->assertSame($expected, (new SnakeCaseToCamelCaseNameConverter())->normalize($propertyName));
     }
 
+    public function testNormalizeKeepsConvertingAfterManyNames()
+    {
+        $nameConverter = new SnakeCaseToCamelCaseNameConverter();
+
+        for ($i = 0; $i < 2000; ++$i) {
+            $this->assertSame('name'.$i.'Foo', $nameConverter->normalize('name'.$i.'_foo'));
+        }
+
+        $this->assertLessThanOrEqual(1001, \count((new \ReflectionProperty($nameConverter, 'normalizeCache'))->getValue($nameConverter)));
+        $this->assertSame('fooBar', $nameConverter->normalize('foo_bar'));
+        $this->assertSame('name1Foo', $nameConverter->normalize('name1_foo'));
+    }
+
+    public function testDenormalizeKeepsConvertingAfterManyNames()
+    {
+        $nameConverter = new SnakeCaseToCamelCaseNameConverter();
+
+        for ($i = 0; $i < 2000; ++$i) {
+            $this->assertSame('name'.$i.'_foo', $nameConverter->denormalize('name'.$i.'Foo'));
+        }
+
+        $cache = (new \ReflectionProperty($nameConverter, 'denormalizeCache'))->getValue($nameConverter);
+        $this->assertLessThanOrEqual(1001, \count($cache));
+        $this->assertSame('name1999_foo', $cache['name1999Foo']);
+        $this->assertSame('name1_foo', $nameConverter->denormalize('name1Foo'));
+    }
+
+    public function testDoesNotCacheLongNames()
+    {
+        $nameConverter = new SnakeCaseToCamelCaseNameConverter();
+        $name = str_repeat('a', 100000);
+
+        $this->assertSame($name.'Foo', $nameConverter->normalize($name.'_foo'));
+        $this->assertSame($name.'_foo', $nameConverter->denormalize($name.'Foo'));
+        $this->assertSame([], (new \ReflectionProperty($nameConverter, 'normalizeCache'))->getValue($nameConverter));
+        $this->assertSame([], (new \ReflectionProperty($nameConverter, 'denormalizeCache'))->getValue($nameConverter));
+    }
+
     public function testDenormalizeWithContext()
     {
         $nameConverter = new SnakeCaseToCamelCaseNameConverter(null, true);

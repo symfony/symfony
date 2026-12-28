@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T16:01:57Z
+
+Thanks! I pushed a small change. Three tests still passed when `remove()` and `clear()` kept the old normalizer, allowed types or allowed values: a constant default isn't checked again in `resolve()`. They pass the option to `resolve()` now. I also added a case for the default value.

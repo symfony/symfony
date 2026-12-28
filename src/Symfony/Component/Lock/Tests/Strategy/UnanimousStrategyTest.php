@@ -27,59 +27,45 @@ class UnanimousStrategyTest extends TestCase
         $this->strategy = new UnanimousStrategy();
     }
 
-    public static function provideMetResults()
+    public static function provideMetResults(): iterable
     {
-        // success, failure, total, isMet
-        yield [3, 0, 3, true];
-        yield [2, 1, 3, false];
-        yield [2, 0, 3, false];
-        yield [1, 2, 3, false];
-        yield [1, 1, 3, false];
-        yield [1, 0, 3, false];
-        yield [0, 3, 3, false];
-        yield [0, 2, 3, false];
-        yield [0, 1, 3, false];
-        yield [0, 0, 3, false];
+        yield [1, 1, true];
+        yield [0, 1, false];
 
-        yield [2, 0, 2, true];
-        yield [1, 1, 2, false];
-        yield [1, 0, 2, false];
-        yield [0, 2, 2, false];
-        yield [0, 1, 2, false];
-        yield [0, 0, 2, false];
+        yield [2, 2, true];
+        yield [1, 2, false];
+        yield [0, 2, false];
+
+        yield [3, 3, true];
+        yield [2, 3, false];
+        yield [1, 3, false];
+        yield [0, 3, false];
     }
 
-    public static function provideIndeterminate()
+    public static function provideCanBeMetResults(): iterable
     {
-        // success, failure, total, canBeMet
-        yield [3, 0, 3, true];
-        yield [2, 1, 3, false];
-        yield [2, 0, 3, true];
-        yield [1, 2, 3, false];
-        yield [1, 1, 3, false];
-        yield [1, 0, 3, true];
-        yield [0, 3, 3, false];
-        yield [0, 2, 3, false];
-        yield [0, 1, 3, false];
-        yield [0, 0, 3, true];
+        yield [0, 1, true];
+        yield [1, 1, false];
 
-        yield [2, 0, 2, true];
-        yield [1, 1, 2, false];
-        yield [1, 0, 2, true];
-        yield [0, 2, 2, false];
-        yield [0, 1, 2, false];
-        yield [0, 0, 2, true];
+        yield [0, 2, true];
+        yield [1, 2, false];
+        yield [2, 2, false];
+
+        yield [0, 3, true];
+        yield [1, 3, false];
+        yield [2, 3, false];
+        yield [3, 3, false];
     }
 
     #[DataProvider('provideMetResults')]
-    public function testMet($success, $failure, $total, $isMet)
+    public function testMet(int $success, int $total, bool $isMet)
     {
         $this->assertSame($isMet, $this->strategy->isMet($success, $total));
     }
 
-    #[DataProvider('provideIndeterminate')]
-    public function testCanBeMet($success, $failure, $total, $isMet)
+    #[DataProvider('provideCanBeMetResults')]
+    public function testCanBeMet(int $failure, int $total, bool $canBeMet)
     {
-        $this->assertSame($isMet, $this->strategy->canBeMet($failure, $total));
+        $this->assertSame($canBeMet, $this->strategy->canBeMet($failure, $total));
     }
 }

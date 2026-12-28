@@ -130,29 +130,29 @@ class TextDescriptor extends Descriptor
     {
         $rawOutput = isset($options['raw_text']) && $options['raw_text'];
 
-        $defaults = $route->getDefaults();
-        if (isset($defaults['_controller'])) {
-            $controllerText = $this->formatCallable($defaults['_controller']);
-            $defaults['_controller'] = $rawOutput ? $controllerText : $this->formatControllerLink($defaults['_controller'], $controllerText, $options['container'] ?? null);
+        $controllerText = null;
+        if (null !== $controller = $route->getDefault('_controller')) {
+            $controllerText = $this->formatCallable($controller);
+            $controllerText = $rawOutput ? $controllerText : $this->formatControllerLink($controller, $controllerText, $options['container'] ?? null);
         }
 
         $tableHeaders = ['Property', 'Value'];
         $tableRows = [
             ['Route Name', $options['name'] ?? ''],
             ['Path', $route->getPath()],
-            ['Path Regex', $route->compile()->getRegex()],
+            ['Path Regex', OutputFormatter::escape($route->compile()->getRegex())],
             ['Host', '' !== $route->getHost() ? $route->getHost() : 'ANY'],
-            ['Host Regex', '' !== $route->getHost() ? $route->compile()->getHostRegex() : ''],
+            ['Host Regex', '' !== $route->getHost() ? OutputFormatter::escape($route->compile()->getHostRegex()) : ''],
             ['Scheme', $route->getSchemes() ? implode('|', $route->getSchemes()) : 'ANY'],
             ['Method', $this->formatMethods($route->getMethods())],
             ['Requirements', $route->getRequirements() ? $this->formatRouterConfig($route->getRequirements()) : 'NO CUSTOM'],
             ['Class', $route::class],
-            ['Defaults', $this->formatRouterConfig($defaults)],
+            ['Defaults', $this->formatRouterConfig($route->getDefaults(), $controllerText)],
             ['Options', $this->formatRouterConfig($route->getOptions())],
         ];
 
         if ('' !== $route->getCondition()) {
-            $tableRows[] = ['Condition', $route->getCondition()];
+            $tableRows[] = ['Condition', OutputFormatter::escape($route->getCondition())];
         }
 
         $table = new Table($this->getOutput());
@@ -601,7 +601,12 @@ class TextDescriptor extends Descriptor
         $io->table($tableHeaders, $tableRows);
     }
 
-    private function formatRouterConfig(array $config): string
+    protected function formatParameter(mixed $value): string
+    {
+        return OutputFormatter::escape(parent::formatParameter($value));
+    }
+
+    private function formatRouterConfig(array $config, ?string $controllerText = null): string
     {
         if (!$config) {
             return 'NONE';
@@ -611,7 +616,7 @@ class TextDescriptor extends Descriptor
 
         $configAsString = '';
         foreach ($config as $key => $value) {
-            $configAsString .= \sprintf("\n%s: %s", $key, $this->formatValue($value));
+            $configAsString .= \sprintf("\n%s: %s", $key, '_controller' === $key && null !== $controllerText ? $controllerText : OutputFormatter::escape($this->formatValue($value)));
         }
 
         return trim($configAsString);

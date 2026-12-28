@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mime\Tests\Encoder;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Encoder\Base64Encoder;
 
@@ -77,6 +78,17 @@ class Base64EncoderTest extends TestCase
             $input = pack('C*', random_int(0, 255), random_int(0, 255), random_int(0, 255));
             $this->assertMatchesRegularExpression('~^[a-zA-Z0-9/\+]{4}$~', $encoder->encodeString($input), 'Three bytes should have no padding');
         }
+    }
+
+    #[TestWith([57, 0, [76]])]
+    #[TestWith([58, 0, [76, 4]])]
+    #[TestWith([114, 100, [76, 76]])]
+    #[TestWith([115, -1, [76, 76, 4]])]
+    public function testLineLengths(int $bytes, int $maxLength, array $expected)
+    {
+        $encoded = (new Base64Encoder())->encodeString(str_repeat('a', $bytes), 'utf-8', 0, $maxLength);
+
+        $this->assertSame($expected, array_map('strlen', explode("\r\n", $encoded)));
     }
 
     public function testMaximumLineLengthIs76Characters()

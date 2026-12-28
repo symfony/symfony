@@ -248,14 +248,14 @@ class ArgumentResolverTest extends TestCase
         $this->assertEquals([$session], self::getResolver()->getArguments($request, $controller));
     }
 
-    public function testGetSessionMissMatchWithInterface()
+    public function testSessionInterfaceImplementationDoesNotMatchConcreteSession()
     {
-        $this->expectException(\RuntimeException::class);
-        $session = new Session(new MockArraySessionStorage());
         $request = Request::create('/');
-        $request->setSession($session);
-        $controller = (new ArgumentResolverTestController())->controllerWithExtendingSession(...);
+        $request->setSession($this->createStub(SessionInterface::class));
+        $controller = (new ArgumentResolverTestController())->controllerWithSession(...);
 
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('requires the "$session" argument that could not be resolved');
         self::getResolver()->getArguments($request, $controller);
     }
 

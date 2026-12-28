@@ -651,24 +651,21 @@ class DateTypeTest extends BaseTypeTestCase
         ], $view['month']->vars['choices']);
     }
 
-    public function testMonthsOptionLongFormatWithDifferentTimezone()
+    public function testDayLabelsWithNegativeTimezoneOffset()
     {
-        // we test against "de_AT", so we need the full implementation
-        IntlTestHelper::requireFullIntl($this);
-
-        \Locale::setDefault('de_AT');
+        date_default_timezone_set('America/New_York');
+        \Locale::setDefault('en');
 
         $view = $this->factory->create(static::TESTED_TYPE, null, [
-            'months' => [1, 4],
-            'format' => 'dd.MMMM.yy',
+            'days' => [1, 31],
+            'format' => 'dd.MM.yyyy',
             'widget' => 'choice',
-        ])
-            ->createView();
+        ])->createView();
 
         $this->assertEquals([
-            new ChoiceView(1, '1', 'Jänner'),
-            new ChoiceView(4, '4', 'April'),
-        ], $view['month']->vars['choices']);
+            new ChoiceView(1, '1', '01'),
+            new ChoiceView(31, '31', '31'),
+        ], $view['day']->vars['choices']);
     }
 
     public function testIsDayWithinRangeReturnsTrueIfWithin()

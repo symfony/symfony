@@ -1254,28 +1254,14 @@ class ApplicationTest extends TestCase
         $this->assertStringContainsString('Dummy type "class@anonymous" is invalid.', $tester->getDisplay(true));
     }
 
-    #[Group('transient-on-windows')]
     public function testRenderExceptionStackTraceContainsRootException()
     {
-        $application = new Application();
-        $application->setAutoExit(false);
-        $application->register('foo')->setCode(static function () {
-            throw new class('') extends \InvalidArgumentException {};
-        });
-        $tester = new ApplicationTester($application);
+        $exception = new \RuntimeException('Verbose exception');
+        $output = new BufferedOutput(Output::VERBOSITY_VERBOSE);
 
-        $tester->run(['command' => 'foo'], ['decorated' => false]);
-        $this->assertStringContainsString('[InvalidArgumentException@anonymous]', $tester->getDisplay(true));
+        (new Application())->renderThrowable($exception, $output);
 
-        $application = new Application();
-        $application->setAutoExit(false);
-        $application->register('foo')->setCode(static function () {
-            throw new \InvalidArgumentException(\sprintf('Dummy type "%s" is invalid.', (new class {})::class));
-        });
-        $tester = new ApplicationTester($application);
-
-        $tester->run(['command' => 'foo'], ['decorated' => false]);
-        $this->assertStringContainsString('Dummy type "class@anonymous" is invalid.', $tester->getDisplay(true));
+        $this->assertStringContainsString(\sprintf(' at %s:%d', $exception->getFile(), $exception->getLine()), $output->fetch());
     }
 
     public function testRenderExceptionEscapesLinesOfSynopsis()

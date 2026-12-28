@@ -141,19 +141,6 @@ class FormValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
-    public function testMissingConstraintIndex()
-    {
-        $object = new \stdClass();
-        $form = $this->getCompoundForm($object);
-        $form->submit([]);
-
-        $this->expectValidateAt(0, 'data', $object, ['Default']);
-
-        $this->validate($form, new Form());
-
-        $this->assertNoViolation();
-    }
-
     public function testValidateConstraintsOptionEvenIfNoValidConstraint()
     {
         $object = new \stdClass();

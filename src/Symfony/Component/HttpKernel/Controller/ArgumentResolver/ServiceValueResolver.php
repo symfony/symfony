@@ -25,6 +25,8 @@ use Symfony\Component\HttpKernel\Exception\NearMissValueResolverException;
  */
 final class ServiceValueResolver implements ValueResolverInterface
 {
+    private array $locators = [];
+
     public function __construct(
         private ContainerInterface $container,
     ) {
@@ -44,11 +46,23 @@ final class ServiceValueResolver implements ValueResolverInterface
             $controller = ltrim($controller, '\\');
         }
 
-        if (!$this->container->has($controller) && false !== $i = strrpos($controller, ':')) {
-            $controller = substr($controller, 0, $i).strtolower(substr($controller, $i));
+        if (!isset($this->locators[$controller])) {
+            if (!$this->container->has($controller) && false !== $i = strrpos($controller, ':')) {
+                $controller = substr($controller, 0, $i).strtolower(substr($controller, $i));
+            }
+
+            if (!$this->container->has($controller)) {
+                return [];
+            }
+
+            if (1000 < \count($this->locators)) {
+                $this->locators = \array_slice($this->locators, 500, null, true);
+            }
+
+            $this->locators[$controller] = $this->container->get($controller);
         }
 
-        if (!$this->container->has($controller) || !($locator = $this->container->get($controller))->has($argument->getName())) {
+        if (!($locator = $this->locators[$controller])->has($argument->getName())) {
             return [];
         }
 

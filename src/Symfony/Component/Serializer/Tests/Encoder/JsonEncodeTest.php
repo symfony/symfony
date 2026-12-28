@@ -45,6 +45,9 @@ class JsonEncodeTest extends TestCase
     {
         return [
             [[], '[]', []],
+            ["a\xFFb", '"ab"', ['json_encode_options' => \JSON_INVALID_UTF8_IGNORE]],
+            ["a\xFFb", '"a\ufffdb"', ['json_encode_options' => \JSON_INVALID_UTF8_SUBSTITUTE]],
+            [["\xFF", 'ok'], '[null,"ok"]', ['json_encode_options' => \JSON_PARTIAL_OUTPUT_ON_ERROR]],
             [[], '{}', ['json_encode_options' => \JSON_FORCE_OBJECT]],
             [new \ArrayObject(), '{}', []],
             [new \ArrayObject(['foo' => 'bar']), '{"foo":"bar"}', []],

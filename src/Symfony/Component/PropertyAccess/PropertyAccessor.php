@@ -61,6 +61,7 @@ class PropertyAccessor implements PropertyAccessorInterface
 
     private static array $dynamicPropertiesCache = [];
     private static array $readonlyPropertiesCache = [];
+    private static array $untypedPropertiesCache = [];
 
     private bool $ignoreInvalidIndices;
     private bool $ignoreInvalidProperty;
@@ -570,7 +571,12 @@ class PropertyAccessor implements PropertyAccessorInterface
                         return $valueOnly ? null : $result;
                     }
 
-                    if (!isset($object->$name) && !\array_key_exists($name, get_mangled_object_vars($object))) {
+                    // get_mangled_object_vars() copies every property of the object, and it only
+                    // tells an initialized null apart from an unset property for untyped public
+                    // properties: reading an uninitialized typed property throws below anyway
+                    if (!isset($object->$name)
+                        && (self::$untypedPropertiesCache[$class][$name] ??= self::isUntypedPublicProperty($class, $name))
+                        && !\array_key_exists($name, get_mangled_object_vars($object))) {
                         try {
                             $r = new \ReflectionProperty($class, $name);
 
@@ -990,5 +996,17 @@ class PropertyAccessor implements PropertyAccessorInterface
         }
 
         return true;
+    }
+
+    private static function isUntypedPublicProperty(string $class, string $name): bool
+    {
+        try {
+            $r = new \ReflectionProperty($class, $name);
+        } catch (\ReflectionException) {
+            // keep the current behavior for properties reflection cannot describe
+            return true;
+        }
+
+        return $r->isPublic() && !$r->isStatic() && !$r->hasType() && !$r->isVirtual();
     }
 }

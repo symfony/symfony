@@ -170,9 +170,7 @@ class PeriodicalTrigger implements StatefulTriggerInterface
 
             if (0 < $skip) {
                 $startTimestamp = self::toTimestamp($periodStart) + $skip * $seconds;
-                $startSecond = (int) floor($startTimestamp);
-                $startMicrosecond = (int) round(($startTimestamp - $startSecond) * 1e6);
-                $period = new \DatePeriod(\DateTimeImmutable::createFromTimestamp($startSecond)->modify('+'.$startMicrosecond.' microseconds'), $interval, $periodEnd);
+                $period = new \DatePeriod((\PHP_INT_SIZE >= 8 ? \DateTimeImmutable::createFromTimestamp($startTimestamp) : \DateTimeImmutable::createFromFormat('U.u', \sprintf('%.6F', $startTimestamp)))->setTimezone($utc), $interval, $periodEnd);
             }
         }
 

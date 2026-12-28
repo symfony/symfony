@@ -58,6 +58,37 @@ class StopwatchEventTest extends TestCase
         $this->assertCount(2, $event->getPeriods());
     }
 
+    public function testRunningEventHasNoCompletedPeriod()
+    {
+        $event = new StopwatchEvent(microtime(true) * 1000);
+        $event->start();
+
+        $this->assertNull($event->getLastPeriod());
+        $this->assertSame(0, $event->getEndTime());
+    }
+
+    public function testLapExposesTheCompletedPeriodWhileRunning()
+    {
+        $event = new StopwatchEvent(microtime(true) * 1000);
+        $event->start()->lap();
+
+        $this->assertSame($event->getPeriods()[0], $event->getLastPeriod());
+        $this->assertSame($event->getPeriods()[0]->getEndTime(), $event->getEndTime());
+    }
+
+    public function testStoppingAfterALapUpdatesTheLastPeriod()
+    {
+        $event = new StopwatchEvent(microtime(true) * 1000);
+        $event->start();
+        usleep(100000);
+        $event->lap();
+        usleep(100000);
+        $event->stop();
+
+        $this->assertSame($event->getPeriods()[1], $event->getLastPeriod());
+        $this->assertSame($event->getPeriods()[1]->getEndTime(), $event->getEndTime());
+    }
+
     public function testLap()
     {
         $event = new StopwatchEvent(microtime(true) * 1000);

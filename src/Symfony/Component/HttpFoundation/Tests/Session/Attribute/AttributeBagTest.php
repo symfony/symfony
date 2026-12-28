@@ -270,9 +270,10 @@ class AttributeBagTest extends TestCase
         $this->assertSame($copy, $bag->remove('obj'));
         $this->assertSame(['scalar' => 'value'], $array);
 
-        $bag->set('obj', $object);
-        $this->assertSame(['scalar' => 'value', 'obj' => $object], $bag->clear());
+        $bag->set('other', $object);
+        $this->assertSame(['scalar' => 'value', 'other' => $object], $bag->clear());
         $this->assertSame([], $array);
+        $this->assertSame([], $bag->clear());
     }
 
     public function testIsolatedAllCopiesValuesNotReadYet()
@@ -287,7 +288,20 @@ class AttributeBagTest extends TestCase
         $this->assertSame($all['obj'], $bag->get('obj'));
     }
 
-    public function testIsolatedReplaceAndInitializeDropPreviousValues()
+    public function testSettingAScalarReplacesTheIsolatedCopy()
+    {
+        $array = ['key' => new \stdClass()];
+        $bag = new AttributeBag('_sf2_attributes', true);
+        $bag->initialize($array);
+        $this->assertNotSame($array['key'], $bag->get('key'));
+
+        $bag->set('key', 'replacement');
+
+        $this->assertSame('replacement', $bag->get('key'));
+        $this->assertSame('replacement', $array['key']);
+    }
+
+    public function testIsolatedReplaceDropsPreviousValues()
     {
         $array = [];
         $bag = new AttributeBag('_sf2_attributes', true);
@@ -298,9 +312,28 @@ class AttributeBagTest extends TestCase
         $bag->replace(['other' => $object]);
         $this->assertNull($bag->get('obj'));
         $this->assertSame($object, $bag->get('other'));
+        $this->assertNotSame($object, $array['other']);
+        $this->assertSame(['other' => $object], $bag->clear());
+    }
 
-        $newArray = ['other' => $object];
+    public function testIsolatedInitializeDropsPreviousValues()
+    {
+        $object = new \stdClass();
+        $array = ['obj' => $object];
+        $bag = new AttributeBag('_sf2_attributes', true);
+        $bag->initialize($array);
+        $copy = $bag->get('obj');
+
+        $newArray = ['obj' => $object];
         $bag->initialize($newArray);
-        $this->assertNotSame($object, $bag->get('other'));
+
+        $newCopy = $bag->get('obj');
+        $this->assertInstanceOf(\stdClass::class, $newCopy);
+        $this->assertNotSame($copy, $newCopy);
+        $this->assertNotSame($object, $newCopy);
+
+        $bag->remove('obj');
+        $this->assertSame([], $newArray);
+        $this->assertSame(['obj' => $object], $array);
     }
 }

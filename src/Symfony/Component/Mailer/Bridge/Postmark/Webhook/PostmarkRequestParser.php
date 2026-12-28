@@ -52,7 +52,7 @@ final class PostmarkRequestParser extends AbstractRequestParser
         $payload = $request->toArray();
         if (
             !isset($payload['RecordType'])
-            || !isset($payload['MessageID'])
+            || ('SubscriptionChange' !== $payload['RecordType'] && !isset($payload['MessageID']))
             || !(isset($payload['Recipient']) || isset($payload['Email']))
         ) {
             throw new RejectWebhookException(406, 'Payload is malformed.');

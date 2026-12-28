@@ -1788,6 +1788,7 @@ class AutowirePassTest extends TestCase
 
         $this->assertSame('%env(bool:ENABLED)%', $container->resolveEnvPlaceholders($definition->getArguments()[0]));
         $this->assertSame('%env(default::OPTIONAL)%', $container->resolveEnvPlaceholders($definition->getArguments()[1]));
+        $this->assertSame('%env(default::UNTYPED)%', $container->resolveEnvPlaceholders($definition->getArguments()[2]));
     }
 
     public function testLazyProxyForInterfaceWithFinalImplementation()

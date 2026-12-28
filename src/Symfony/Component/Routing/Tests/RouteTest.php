@@ -239,6 +239,34 @@ class RouteTest extends TestCase
         $this->assertNotSame($compiled, $route->compile(), '->compile() recompiles if the route was modified');
     }
 
+    public function testChangingPathReplacesCompiledVariables()
+    {
+        $route = new Route('/{slug}');
+        $route->compile();
+        $route->setPath('/articles/{id}');
+
+        $this->assertSame(['id'], $route->compile()->getPathVariables());
+    }
+
+    public function testChangingHostReplacesCompiledVariables()
+    {
+        $route = new Route('/');
+        $route->compile();
+        $route->setHost('{tenant}.example.com');
+
+        $this->assertSame(['tenant'], $route->compile()->getHostVariables());
+    }
+
+    public function testAddingDefaultMakesCompiledSegmentOptional()
+    {
+        $route = new Route('/articles/{page}');
+        $this->assertDoesNotMatchRegularExpression($route->compile()->getRegex(), '/articles');
+
+        $route->setDefault('page', 1);
+
+        $this->assertMatchesRegularExpression($route->compile()->getRegex(), '/articles');
+    }
+
     public function testSerialize()
     {
         $route = new Route('/prefix/{foo}', ['foo' => 'default'], ['foo' => '\d+']);

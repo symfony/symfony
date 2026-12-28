@@ -176,8 +176,12 @@ final class LocoProvider implements ProviderInterface
 
         $responses = [];
 
-        foreach (array_keys($catalogue->all()) as $domain) {
+        foreach ($catalogue->all() as $domain => $messages) {
             foreach ($this->getAssetsIds($domain) as $id) {
+                if (!isset($messages[$this->retrieveKeyFromId($id, $domain)])) {
+                    continue;
+                }
+
                 $responses[$id] = $this->client->request('DELETE', \sprintf('assets/%s.json', rawurlencode($id)));
             }
         }

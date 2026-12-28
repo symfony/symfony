@@ -34,6 +34,11 @@ abstract class AbstractHeader implements HeaderInterface
 
     private static QpMimeHeaderEncoder $encoder;
 
+    /**
+     * @var array<class-string, bool>
+     */
+    private static array $generateTokenLinesOverridden = [];
+
     private string $name;
     private int $lineLength = 76;
     private ?string $lang = null;
@@ -265,7 +270,7 @@ abstract class AbstractHeader implements HeaderInterface
      */
     protected function generateTokenLines(string $token): array
     {
-        return preg_split('~(\r\n)~', $token, -1, \PREG_SPLIT_DELIM_CAPTURE);
+        return str_contains($token, "\r\n") ? preg_split('~(\r\n)~', $token, -1, \PREG_SPLIT_DELIM_CAPTURE) : [$token];
     }
 
     /**
@@ -275,11 +280,15 @@ abstract class AbstractHeader implements HeaderInterface
     {
         $string ??= $this->getBodyAsString();
 
+        // Generate atoms; split at all invisible boundaries followed by WSP, and keep CRLF as individual tokens.
+        // A subclass overriding generateTokenLines() keeps the two-step splitting it customizes.
+        if (!(self::$generateTokenLinesOverridden[static::class] ??= self::class !== (new \ReflectionMethod($this, 'generateTokenLines'))->getDeclaringClass()->getName())) {
+            return preg_split('~(\r\n)|(?=[ \t])~', $string, -1, \PREG_SPLIT_DELIM_CAPTURE);
+        }
+
         $tokens = [];
-        // Generate atoms; split at all invisible boundaries followed by WSP
         foreach (preg_split('~(?=[ \t])~', $string) as $token) {
-            $newTokens = $this->generateTokenLines($token);
-            foreach ($newTokens as $newToken) {
+            foreach ($this->generateTokenLines($token) as $newToken) {
                 $tokens[] = $newToken;
             }
         }

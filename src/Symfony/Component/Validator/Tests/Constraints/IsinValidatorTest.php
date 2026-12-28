@@ -52,6 +52,8 @@ class IsinValidatorTest extends ConstraintValidatorTestCase
             ['XS2125535901'], // Goldman Sachs International
             ['DE000HZ8VA77'], // UniCredit Bank AG
             ['CH0528261156'], // Leonteq Securities AG [Guernsey]
+            ['us0378331005'],
+            ['DE000hz8va77'],
             ['US0378331005'], // Apple, Inc.
             ['AU0000XVGZA3'], // TREASURY CORP VICTORIA 5 3/4% 2005-2016
             ['GB0002634946'], // BAE Systems
@@ -82,6 +84,7 @@ class IsinValidatorTest extends ConstraintValidatorTestCase
             ['XS2155696'],
             ['XS21556966'],
             ['XS215569667'],
+            ['US03783310050'],
         ];
     }
 
@@ -97,6 +100,7 @@ class IsinValidatorTest extends ConstraintValidatorTestCase
             ['X12155696679'],
             ['123456789101'],
             ['XS215569667E'],
+            ['US0378-31005'],
             ['XS215E69667A'],
         ];
     }

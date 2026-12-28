@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T09:21:51Z
+
+Thanks @AurelienPillevesse, good catch! I kept only the change about the digest. Resolving the vendor directory once saves 0.06 ms for 200 files, so I'd rather not add a property for that. I updated the description to match.

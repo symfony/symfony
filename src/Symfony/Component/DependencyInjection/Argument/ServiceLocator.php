@@ -30,11 +30,22 @@ class ServiceLocator extends BaseServiceLocator
 
     public function get(string $id): mixed
     {
-        return match (\count($this->serviceMap[$id] ?? [])) {
-            0 => parent::get($id),
-            1 => $this->serviceMap[$id][0],
-            default => ($this->factory)(...$this->serviceMap[$id]),
-        };
+        if (!$map = $this->serviceMap[$id] ?? []) {
+            return parent::get($id);
+        }
+
+        if (1 === \count($map)) {
+            return $map[0];
+        }
+
+        $service = ($this->factory)(...$map);
+
+        // shared services don't change once they're created, except the synthetic ones, which have a fifth item
+        if (null !== $service && isset($map[2]) && false !== $map[0] && !isset($map[4])) {
+            $this->serviceMap[$id] = [$service];
+        }
+
+        return $service;
     }
 
     public function getProvidedServices(): array

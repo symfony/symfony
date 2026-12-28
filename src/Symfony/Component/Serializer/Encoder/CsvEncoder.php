@@ -215,26 +215,46 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
     /**
      * Yields one row at a time, even when the "as_collection" option is false.
      *
+     * A stream is read from its current position and left open.
+     *
+     * @param string|resource $data CSV data or a seekable stream
+     *
      * @return \Generator<int, array>
      */
-    public function decodeIterable(string $data, array $context = []): \Generator
+    public function decodeIterable(mixed $data, array $context = []): \Generator
     {
         $headers = null;
         $nbHeaders = 0;
         $headerCount = [];
         $parentPaths = [];
         $flat = false;
-        $levelBudget = self::MAX_LEVELS_PER_BYTE * \strlen($data);
-        $arrayBudget = self::MAX_ARRAYS_PER_BYTE * \strlen($data);
-
         [$delimiter, $enclosure, $keySeparator, $userHeaders] = $this->getCsvOptions($context);
         $noHeaders = $context[self::NO_HEADERS_KEY] ?? $this->defaultContext[self::NO_HEADERS_KEY];
 
-        $handle = fopen('php://temp', 'r+');
-        if (\strlen($data) !== @fwrite($handle, $data)) {
-            throw new NotEncodableValueException('Failed to write CSV data to the temporary stream.');
+        if (\is_string($data)) {
+            $handle = fopen('php://temp', 'r+');
+            $size = \strlen($data);
+            if ($size !== @fwrite($handle, $data)) {
+                throw new NotEncodableValueException('Failed to write CSV data to the temporary stream.');
+            }
+            $start = str_starts_with($data, self::UTF8_BOM) ? \strlen(self::UTF8_BOM) : 0;
+        } elseif (\is_resource($data) && 'stream' === get_resource_type($data) && stream_get_meta_data($data)['seekable']) {
+            $handle = $data;
+            $start = ftell($handle);
+            if (false === $start || 0 !== fseek($handle, 0, \SEEK_END) || false === ($end = ftell($handle)) || 0 !== fseek($handle, $start)) {
+                throw new NotEncodableValueException('Cannot determine the size of the CSV stream.');
+            }
+
+            $size = $end - $start;
+            if (self::UTF8_BOM === fread($handle, \strlen(self::UTF8_BOM))) {
+                $start += \strlen(self::UTF8_BOM);
+            }
+        } else {
+            throw new InvalidArgumentException('Expected CSV data as a string or a seekable stream.');
         }
-        $start = str_starts_with($data, self::UTF8_BOM) ? \strlen(self::UTF8_BOM) : 0;
+
+        $levelBudget = self::MAX_LEVELS_PER_BYTE * $size;
+        $arrayBudget = self::MAX_ARRAYS_PER_BYTE * $size;
         fseek($handle, $start);
 
         // A blank line is an empty field in a single-column document. The first non-empty row determines the width.
@@ -384,7 +404,6 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
 
             yield $item;
         }
-        fclose($handle);
     }
 
     public function supportsDecoding(string $format): bool

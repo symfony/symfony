@@ -14,6 +14,7 @@ namespace Symfony\Component\Serializer\Tests\Encoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
+use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
 use Symfony\Component\Serializer\Exception\UnexpectedValueException;
 
@@ -27,6 +28,38 @@ class CsvEncoderTest extends TestCase
     protected function setUp(): void
     {
         $this->encoder = new CsvEncoder();
+    }
+
+    public function testDecodeIterableReadsFromTheCurrentStreamPosition()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, "skip\n\xEF\xBB\xBF\"id\";item.name\n1;\"red\nshirt\"\n2;hat\n");
+        fseek($stream, 5);
+
+        $rows = $this->encoder->decodeIterable($stream, [CsvEncoder::DELIMITER_KEY => ';']);
+        $this->assertSame(['id' => '1', 'item' => ['name' => "red\nshirt"]], $rows->current());
+        unset($rows);
+
+        $this->assertSame("2;hat\n", fgets($stream));
+        fclose($stream);
+    }
+
+    public function testDecodeIterableLeavesTheStreamOpenAfterReading()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, "\nvalue\n");
+        rewind($stream);
+
+        $this->assertSame([[0 => 'value']], iterator_to_array($this->encoder->decodeIterable($stream)));
+        $this->assertTrue(feof($stream));
+        fclose($stream);
+    }
+
+    public function testDecodeIterableRejectsInvalidInput()
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        iterator_to_array($this->encoder->decodeIterable([]));
     }
 
     public function testDecodeIterableOnlyDecodesRequestedRows()

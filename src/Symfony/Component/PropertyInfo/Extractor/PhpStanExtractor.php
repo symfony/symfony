@@ -425,13 +425,13 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
 
     private function filterDocBlockParams(PhpDocNode $docNode, string $allowedParam): ?ParamTagValueNode
     {
-        $tags = array_values(array_filter($docNode->getTagsByName('@param'), static fn ($tagNode) => $tagNode instanceof PhpDocTagNode && ('$'.$allowedParam) === $tagNode->value->parameterName));
-
-        if (!$tags) {
-            return null;
+        foreach ($docNode->getParamTagValues() as $tagValue) {
+            if ('$'.$allowedParam === $tagValue->parameterName) {
+                return $tagValue;
+            }
         }
 
-        return $tags[0]->value;
+        return null;
     }
 
     /**

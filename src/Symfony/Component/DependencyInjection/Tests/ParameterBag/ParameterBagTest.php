@@ -413,6 +413,32 @@ class ParameterBagTest extends TestCase
         $this->assertEquals(['bar' => ['ding' => 'I\'m a bar %%foo %%bar', 'zero' => null]], $bag->get('foo'), '->escapeValue() escapes % by doubling it');
     }
 
+    public function testUnescapeRemovesOneLevelOfEscaping()
+    {
+        $bag = new ParameterBag();
+
+        $this->assertSame('%%name%% and 50%', $bag->unescapeValue('%%%%name%%%% and 50%%'));
+    }
+
+    public function testUnescapeOnlyChangesStringValues()
+    {
+        $bag = new ParameterBag();
+        $value = ['%%key%%' => ['100%%', false, null, 0]];
+
+        $this->assertSame(['%%key%%' => ['100%', false, null, 0]], $bag->unescapeValue($value));
+    }
+
+    public function testEscapingRoundTripPreservesLiteralPlaceholders()
+    {
+        $bag = new ParameterBag(['name' => 'resolved']);
+        $value = ['message' => '%name%: 50%%'];
+
+        $bag->set('data', $bag->escapeValue($value));
+        $bag->resolve();
+
+        $this->assertSame($value, $bag->get('data'));
+    }
+
     public function testResolveParameterWithTrailingNewline()
     {
         $bag = new ParameterBag(['foo' => 'bar', 'number' => 42]);

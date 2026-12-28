@@ -436,7 +436,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         $value = $this->line->getText();
         $cursor = $this->line->getCursor();
         $cursorStyle = $this->resolveElement('cursor');
-        $marker = $this->focused ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block) : '';
+        $marker = $this->focused ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block, $cursorStyle->getColor()) : '';
 
         if ('' === $value && '' !== $this->placeholder) {
             // The cursor is on the first character of the placeholder

@@ -518,6 +518,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
             $this->focused,
             $cursorStyle->getCursorShape() ?? CursorShape::Block,
             $this->resolveElement('frame'),
+            $cursorStyle->getColor(),
         );
 
         return $result;

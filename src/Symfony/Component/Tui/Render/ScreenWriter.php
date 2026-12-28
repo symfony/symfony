@@ -36,6 +36,8 @@ use Symfony\Component\Tui\Terminal\TerminalInterface;
  */
 final class ScreenWriter
 {
+    private const RESET_CURSOR_COLOR = "\x1b]112\x07";
+
     private ?LineBufferInterface $previousLines = null;
     private int $previousWidth = 0;
     private int $hardwareCursorRow = 0;
@@ -58,8 +60,9 @@ final class ScreenWriter
     /** Whether the rows on the screen have to be written again on the next frame */
     private bool $screenStale = false;
 
-    /** @var array{row: int, col: int, shape: int}|null */
+    /** @var array{row: int, col: int, shape: int, color: ?string}|null */
     private ?array $previousCursorPos = null;
+    private ?string $cursorColor = null;
     private readonly LineBufferDiffer $lineBufferDiffer;
 
     public function __construct(
@@ -177,6 +180,15 @@ final class ScreenWriter
         $this->previousCursorPos = null;
         $this->previousWidth = -1; // -1 triggers widthChanged
         $this->maxLinesRendered = 0;
+    }
+
+    /**
+     * Give the cursor the shape and the color it has outside of the TUI.
+     */
+    public function restoreCursor(): void
+    {
+        $this->terminal->write("\x1b[0 q".(null !== $this->cursorColor ? self::RESET_CURSOR_COLOR : ''));
+        $this->cursorColor = null;
     }
 
     /**
@@ -400,7 +412,7 @@ final class ScreenWriter
     /**
      * Internal write implementation.
      *
-     * @param array{row: int, col: int, shape: int}|null $cursorPos
+     * @param array{row: int, col: int, shape: int, color: ?string}|null $cursorPos
      */
     private function writeInternal(LineBufferInterface $lines, ?array $cursorPos, int $firstChanged, int $lastChanged): void
     {
@@ -480,7 +492,7 @@ final class ScreenWriter
      *    erase exceeds the terminal height, clearing is more efficient than
      *    erasing them one by one.
      *
-     * @param array{row: int, col: int, shape: int}|null $cursorPos
+     * @param array{row: int, col: int, shape: int, color: ?string}|null $cursorPos
      */
     private function fullRender(LineBufferInterface $newLines, ?array $cursorPos, bool $clear): void
     {
@@ -524,7 +536,7 @@ final class ScreenWriter
      * Rows are erased one by one instead of clearing the screen, because tmux moves a cleared screen into the scrollback (its default scroll-on-clear option).
      * Lines already in the scrollback are painted in place and only the next ones scroll there, so that none reaches it twice.
      *
-     * @param array{row: int, col: int, shape: int}|null $cursorPos
+     * @param array{row: int, col: int, shape: int, color: ?string}|null $cursorPos
      */
     private function redrawViewport(LineBufferInterface $newLines, ?array $cursorPos, int $rows): void
     {
@@ -552,7 +564,7 @@ final class ScreenWriter
     }
 
     /**
-     * @param array{row: int, col: int, shape: int}|null $cursorPos
+     * @param array{row: int, col: int, shape: int, color: ?string}|null $cursorPos
      */
     private function handleDeletedLines(LineBufferInterface $newLines, ?array $cursorPos, int $height): void
     {
@@ -605,7 +617,7 @@ final class ScreenWriter
     }
 
     /**
-     * @param array{row: int, col: int, shape: int}|null $cursorPos
+     * @param array{row: int, col: int, shape: int, color: ?string}|null $cursorPos
      */
     private function differentialRender(LineBufferInterface $newLines, ?array $cursorPos, int $firstChanged, int $lastChanged, int $width): void
     {
@@ -689,7 +701,7 @@ final class ScreenWriter
     }
 
     /**
-     * @return array{row: int, col: int, shape: int}|null
+     * @return array{row: int, col: int, shape: int, color: ?string}|null
      */
     private function findCursorPosition(LineBufferInterface $lines, ?int $firstRow = null, ?int $lastRow = null): ?array
     {
@@ -704,9 +716,9 @@ final class ScreenWriter
                 continue;
             }
 
-            $shape = (int) substr($line, $markerIndex + \strlen(AnsiUtils::CURSOR_MARKER_PREFIX), $endIndex - $markerIndex - \strlen(AnsiUtils::CURSOR_MARKER_PREFIX));
+            [$shape, $color] = explode(';', substr($line, $markerIndex + \strlen(AnsiUtils::CURSOR_MARKER_PREFIX), $endIndex - $markerIndex - \strlen(AnsiUtils::CURSOR_MARKER_PREFIX)), 2) + [1 => null];
 
-            return ['row' => $row, 'col' => AnsiUtils::visibleWidth(substr($line, 0, $markerIndex)), 'shape' => $shape];
+            return ['row' => $row, 'col' => AnsiUtils::visibleWidth(substr($line, 0, $markerIndex)), 'shape' => (int) $shape, 'color' => $color];
         }
 
         return null;
@@ -764,9 +776,9 @@ final class ScreenWriter
     }
 
     /**
-     * Position the hardware cursor, set its shape, and manage visibility.
+     * Position the hardware cursor, set its shape and color, and manage visibility.
      *
-     * @param array{row: int, col: int, shape: int}|null $cursorPos
+     * @param array{row: int, col: int, shape: int, color: ?string}|null $cursorPos
      */
     private function positionHardwareCursor(?array $cursorPos, int $totalLines): void
     {
@@ -793,6 +805,11 @@ final class ScreenWriter
 
         // Set cursor shape via DECSCUSR (Set Cursor Style)
         $buffer .= "\x1b[".$cursorPos['shape'].' q';
+
+        if ($cursorPos['color'] !== $this->cursorColor) {
+            $this->cursorColor = $cursorPos['color'];
+            $buffer .= null !== $this->cursorColor ? "\x1b]12;".$this->cursorColor."\x07" : self::RESET_CURSOR_COLOR;
+        }
 
         $this->terminal->write($buffer);
 

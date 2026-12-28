@@ -13,6 +13,7 @@ namespace Symfony\Component\Tui\Widget\Editor;
 
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Ansi\TextWrapper;
+use Symfony\Component\Tui\Style\Color;
 use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Style\Style;
 
@@ -43,10 +44,11 @@ final class EditorRenderer
      * @param bool                                                                                                    $focused            Whether the editor has focus
      * @param CursorShape                                                                                             $cursorShape        Cursor shape
      * @param Style                                                                                                   $frameStyle         Style for borders
+     * @param Color|null                                                                                              $cursorColor        Cursor color, or null for the one of the terminal
      *
      * @return string[]
      */
-    public function render(array $lines, array $viewport, int $cursorLine, int $cursorCol, int $columns, int $maxDisplayRows, bool $verticallyExpanded, bool $focused, CursorShape $cursorShape, Style $frameStyle): array
+    public function render(array $lines, array $viewport, int $cursorLine, int $cursorCol, int $columns, int $maxDisplayRows, bool $verticallyExpanded, bool $focused, CursorShape $cursorShape, Style $frameStyle, ?Color $cursorColor = null): array
     {
         $result = [];
 
@@ -60,7 +62,7 @@ final class EditorRenderer
             $line = $lines[$lineIndex] ?? '';
             $isCursorLine = $lineIndex === $cursorLine;
 
-            foreach ($this->renderLine($line, $isCursorLine, $cursorCol, $columns, $cursorShape, $focused) as $renderedLine) {
+            foreach ($this->renderLine($line, $isCursorLine, $cursorCol, $columns, $cursorShape, $cursorColor, $focused) as $renderedLine) {
                 $contentRows[] = $renderedLine;
             }
         }
@@ -116,7 +118,7 @@ final class EditorRenderer
      *
      * @return string[] The display lines (one or more if wrapped)
      */
-    private function renderLine(string $line, bool $isCursorLine, int $cursorCol, int $columns, CursorShape $cursorShape, bool $focused): array
+    private function renderLine(string $line, bool $isCursorLine, int $cursorCol, int $columns, CursorShape $cursorShape, ?Color $cursorColor, bool $focused): array
     {
         $chunks = TextWrapper::wrapLineIntoChunks($line, $columns);
 
@@ -145,7 +147,7 @@ final class EditorRenderer
             }
 
             if ($hasCursor) {
-                $displayLine = $this->renderCursorInChunk($chunkText, $cursorPosInChunk, $columns, $cursorShape, $focused);
+                $displayLine = $this->renderCursorInChunk($chunkText, $cursorPosInChunk, $columns, $cursorShape, $cursorColor, $focused);
             }
 
             // A grapheme cannot be split, so a chunk still overflows when one
@@ -170,7 +172,7 @@ final class EditorRenderer
     /**
      * Render a chunk of text with the cursor marker inserted at the given byte position.
      */
-    private function renderCursorInChunk(string $chunkText, int $cursorPosInChunk, int $columns, CursorShape $cursorShape, bool $focused): string
+    private function renderCursorInChunk(string $chunkText, int $cursorPosInChunk, int $columns, CursorShape $cursorShape, ?Color $cursorColor, bool $focused): string
     {
         $atCursor = '';
         $afterCursor = '';
@@ -211,7 +213,7 @@ final class EditorRenderer
             $atCursor = $chunkText[$cursorPosInChunk] ?? '';
         }
 
-        $marker = $focused ? AnsiUtils::cursorMarker($cursorShape) : '';
+        $marker = $focused ? AnsiUtils::cursorMarker($cursorShape, $cursorColor) : '';
 
         if ('' !== $afterCursor || '' !== $atCursor) {
             // Cursor is on a character

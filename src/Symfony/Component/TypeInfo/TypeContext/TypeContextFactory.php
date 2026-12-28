@@ -25,6 +25,7 @@ use Symfony\Component\TypeInfo\Exception\ExceptionInterface;
 use Symfony\Component\TypeInfo\Exception\LogicException;
 use Symfony\Component\TypeInfo\Exception\RuntimeException;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 
@@ -221,46 +222,18 @@ final class TypeContextFactory
             return [];
         }
 
-        if (false === $lines = @file($fileName, \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES)) {
+        if (false === $lines = @file($fileName)) {
             throw new RuntimeException(\sprintf('Unable to read file "%s".', $fileName));
         }
 
+        // imports come before the class, and comments can be written anywhere around them
+        $code = preg_replace('~/\*.*?\*/|(?://|#(?!\[))\N*+~s', '', implode('', \array_slice($lines, 0, $reflection->getStartLine())));
+        preg_match_all('/^use\s++(?!(?:function|const)\s)([^;(]++);/m', $code, $matches);
+
         $uses = [];
-        $inUseSection = false;
-        $inGroupedUse = false;
-        $groupPrefix = '';
-
-        foreach ($lines as $line) {
-            $trimmed = trim($line, " \t");
-
-            if ($inGroupedUse) {
-                $this->parseGroupedUseMembers($trimmed, $groupPrefix, $uses);
-
-                if (str_contains($trimmed, '}')) {
-                    $inGroupedUse = false;
-                }
-
-                continue;
-            }
-
-            if (str_starts_with($line, 'use ')) {
-                $inUseSection = true;
-                $body = substr($trimmed, 4);
-
-                if (str_contains($body, '{')) {
-                    $groupPrefix = substr($body, 0, strpos($body, '{'));
-                    $inGroupedUse = !str_contains($body, '}');
-                    $segment = trim(substr($body, strpos($body, '{')), " \t\r\n{};");
-                    $this->parseGroupedUseMembers($segment, $groupPrefix, $uses);
-                } else {
-                    $use = preg_split('/\s+as\s+/', rtrim($body, ';'), 2);
-                    $fqcn = ltrim($use[0], '\\');
-                    $alias = $use[1] ?? (false !== ($p = strrpos($fqcn, '\\')) ? substr($fqcn, 1 + $p) : $fqcn);
-                    $uses[$alias] = $fqcn;
-                }
-            } elseif ($inUseSection) {
-                break;
-            }
+        foreach ($matches[1] as $import) {
+            [$prefix, $members] = str_contains($import, '{') ? explode('{', $import, 2) : ['', $import];
+            $this->parseGroupedUseMembers($members, trim($prefix), $uses);
         }
 
         $traitUses = [];
@@ -353,6 +326,9 @@ final class TypeContextFactory
             }
 
             $importedFromType = $this->stringTypeResolver->resolve((string) $tag->value->importedFrom, $typeContext);
+            if ($importedFromType instanceof CollectionType) {
+                $importedFromType = $importedFromType->getWrappedType();
+            }
             if (!$importedFromType instanceof ObjectType) {
                 throw new LogicException(\sprintf('Type alias "%s" is not imported from a valid class name.', $tag->value->importedAlias));
             }

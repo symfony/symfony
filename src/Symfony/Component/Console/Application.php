@@ -759,7 +759,7 @@ class Application implements ResetInterface
     public function findNamespace(string $namespace): string
     {
         $allNamespaces = $this->getNamespaces();
-        $expr = implode('[^:]*:', array_map('preg_quote', explode(':', $namespace))).'[^:]*';
+        $expr = implode('[^:]*:', \array_map('preg_quote', explode(':', $namespace))).'[^:]*';
         $namespaces = preg_grep('{^'.$expr.'}', $allNamespaces);
 
         if (!$namespaces) {
@@ -815,7 +815,7 @@ class Application implements ResetInterface
         }
 
         $allCommands = $this->commandLoader ? array_merge($this->commandLoader->getNames(), array_keys($this->commands)) : array_keys($this->commands);
-        $expr = implode('[^:]*:', array_map('preg_quote', explode(':', $name))).'[^:]*';
+        $expr = implode('[^:]*:', \array_map('preg_quote', explode(':', $name))).'[^:]*';
         $commands = preg_grep('{^'.$expr.'}', $allCommands);
 
         if (!$commands) {
@@ -861,7 +861,7 @@ class Application implements ResetInterface
 
         // check whether all commands left are aliases to the same one
         if (\count($commands) > 1) {
-            $uniqueCommands = array_unique(array_map(function ($nameOrAlias) use (&$commandList) {
+            $uniqueCommands = array_unique(\array_map(function ($nameOrAlias) use (&$commandList) {
                 if (!$commandList[$nameOrAlias] instanceof Command) {
                     $commandList[$nameOrAlias] = $this->commandLoader->get($nameOrAlias);
                 }
@@ -882,7 +882,7 @@ class Application implements ResetInterface
             foreach ($abbrevs as $abbrev) {
                 $maxLen = max(Helper::width($abbrev), $maxLen);
             }
-            $abbrevs = array_map(static function ($cmd) use ($commandList, $usableWidth, $maxLen, &$commands) {
+            $abbrevs = \array_map(static function ($cmd) use ($commandList, $usableWidth, $maxLen, &$commands) {
                 if ($commandList[$cmd]->isHidden()) {
                     unset($commands[array_search($cmd, $commands)]);
 
@@ -1694,7 +1694,7 @@ class Application implements ResetInterface
 
             if (!$option->acceptValue()) {
                 // the token is replayed as it was given, so that a repeated shortcut such as "-vv" keeps its meaning
-                $given = array_map(static fn ($shortcut) => '-'.$shortcut, array_filter(explode('|', $option->getShortcut() ?? '')));
+                $given = \array_map(static fn ($shortcut) => '-'.$shortcut, array_filter(explode('|', $option->getShortcut() ?? '')));
                 $tokens[] = $value ? (array_values(array_intersect($consumed, ['--'.$name, ...$given]))[0] ?? '--'.$name) : '--no-'.$name;
             } elseif (null === $value) {
                 $tokens[] = '--'.$name;

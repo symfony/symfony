@@ -95,7 +95,7 @@ final class WcswidthDataGenerator
 
     private function format(array $rawData): array
     {
-        $data = array_map(static function (array $row): array {
+        $data = \array_map(static function (array $row): array {
             $start = $row[1];
             $end = $row[2] ?? $start;
 

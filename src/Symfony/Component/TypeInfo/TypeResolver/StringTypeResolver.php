@@ -195,7 +195,7 @@ final class StringTypeResolver implements TypeResolverInterface
                     return Type::mixed();
                 }
 
-                return CollectionType::mergeCollectionValueTypes(array_map(Type::fromValue(...), $values));
+                return CollectionType::mergeCollectionValueTypes(\array_map(Type::fromValue(...), $values));
             }
 
             if ($this->refinements && null !== $type = $this->resolveLiteral($node)) {
@@ -279,7 +279,7 @@ final class StringTypeResolver implements TypeResolverInterface
                 return $this->refinements && BuiltinType::class === $type::class ? $this->resolveFloatRange($node, $typeContext) : $type;
             }
 
-            $variableTypes = array_map(fn (TypeNode $t): Type => $this->getTypeFromNode($t, $typeContext), $node->genericTypes);
+            $variableTypes = \array_map(fn (TypeNode $t): Type => $this->getTypeFromNode($t, $typeContext), $node->genericTypes);
 
             if ($type instanceof StringRefinementType && $type->getRefinement()->isClassLike() && 1 === \count($variableTypes) && $variableTypes[0] instanceof ObjectType) {
                 return Type::classString($type->getRefinement(), $variableTypes[0]);

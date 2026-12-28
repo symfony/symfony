@@ -31,13 +31,13 @@ class JsonDescriptorTest extends AbstractDescriptorTestCase
             return $output;
         }
 
-        return array_map($this->normalizeOutputRecursively(...), $output);
+        return \array_map($this->normalizeOutputRecursively(...), $output);
     }
 
     private function normalizeOutputRecursively($output)
     {
         if (\is_array($output)) {
-            return array_map($this->normalizeOutputRecursively(...), $output);
+            return \array_map($this->normalizeOutputRecursively(...), $output);
         }
 
         return match ($output) {

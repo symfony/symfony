@@ -49,7 +49,7 @@ class SymfonyTestsListenerTest extends TestCase
         }
 
         $command = [\PHP_BINARY, $_SERVER['argv'][0], '--stderr', '--colors=never', '--log-junit', 'php://stdout', __DIR__.'/FailTests/NoAssertionsTestNotRisky.php'];
-        $process = proc_open(implode(' ', array_map('escapeshellarg', $command)), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        $process = proc_open(implode(' ', \array_map('escapeshellarg', $command)), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
         $output = stream_get_contents($pipes[1]);
         $errors = stream_get_contents($pipes[2]);
         fclose($pipes[1]);

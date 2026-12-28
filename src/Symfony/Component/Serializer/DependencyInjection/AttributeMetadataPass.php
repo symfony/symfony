@@ -86,7 +86,7 @@ final class AttributeMetadataPass implements CompilerPassInterface
         }
 
         ksort($taggedClasses);
-        $loader->replaceArgument(1, array_map('array_keys', $taggedClasses));
+        $loader->replaceArgument(1, \array_map('array_keys', $taggedClasses));
     }
 
     private function checkSourceMapsToTarget(ContainerBuilder $container, string $source, string $target): void

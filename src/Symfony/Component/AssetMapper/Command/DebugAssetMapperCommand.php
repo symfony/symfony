@@ -103,7 +103,7 @@ final class DebugAssetMapperCommand extends Command
         if ('json' === $format) {
             $rows = $this->searchAssets($name, $extensionFilter, $vendorFilter);
             sort($rows);
-            $assets = array_map(static fn (array $row): array => ['logical_path' => $row[0], 'source_path' => $row[1]], $rows);
+            $assets = \array_map(static fn (array $row): array => ['logical_path' => $row[0], 'source_path' => $row[1]], $rows);
             $output->writeln(json_encode(['assets' => $assets], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
 
             return Command::SUCCESS;
@@ -134,7 +134,7 @@ final class DebugAssetMapperCommand extends Command
         $rows = $this->searchAssets($name, $extensionFilter, $vendorFilter);
         if ($rows) {
             if (!$input->getOption('full')) {
-                $rows = array_map(fn (array $row): array => [
+                $rows = \array_map(fn (array $row): array => [
                     $this->shortenPath($row[0]),
                     $this->shortenPath($row[1]),
                 ], $rows);

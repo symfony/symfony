@@ -39,7 +39,7 @@ class DateTimeZoneToStringTransformer implements DataTransformerInterface
                 throw new TransformationFailedException('Expected an array of \DateTimeZone objects.');
             }
 
-            return array_map([new self(), 'transform'], $dateTimeZone);
+            return \array_map([new self(), 'transform'], $dateTimeZone);
         }
 
         if (!$dateTimeZone instanceof \DateTimeZone) {
@@ -60,7 +60,7 @@ class DateTimeZoneToStringTransformer implements DataTransformerInterface
                 throw new TransformationFailedException('Expected an array of timezone identifier strings.');
             }
 
-            return array_map([new self(), 'reverseTransform'], $value);
+            return \array_map([new self(), 'reverseTransform'], $value);
         }
 
         if (!\is_string($value)) {

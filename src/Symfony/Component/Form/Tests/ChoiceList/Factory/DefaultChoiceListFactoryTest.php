@@ -335,7 +335,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             [$this->obj2, $this->obj1, $this->obj4, $this->obj3]
         );
 
-        $preferredLabels = array_map(static fn (ChoiceView $view): string => $view->label, $view->preferredChoices);
+        $preferredLabels = \array_map(static fn (ChoiceView $view): string => $view->label, $view->preferredChoices);
 
         $this->assertSame(
             [
@@ -358,7 +358,7 @@ class DefaultChoiceListFactoryTest extends TestCase
             $this->getGroup(...)
         );
 
-        $preferredLabels = array_map(static fn (ChoiceGroupView $groupView): array => array_map(static fn (ChoiceView $view): string => $view->label, $groupView->choices), $view->preferredChoices);
+        $preferredLabels = \array_map(static fn (ChoiceGroupView $groupView): array => \array_map(static fn (ChoiceView $view): string => $view->label, $groupView->choices), $view->preferredChoices);
 
         $this->assertEquals(
             [

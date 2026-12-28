@@ -187,7 +187,7 @@ class LoggerDataCollectorTest extends TestCase
         $this->assertEquals('logger', $c->getName());
         $this->assertEquals($nb, $c->countErrors());
 
-        $logs = array_map(static function ($v) {
+        $logs = \array_map(static function ($v) {
             if (isset($v['context']['exception'])) {
                 $e = &$v['context']['exception'];
                 $e = isset($e["\0*\0message"]) ? [$e["\0*\0message"], $e["\0*\0severity"]] : [$e["\0Symfony\Component\ErrorHandler\Exception\SilencedErrorContext\0severity"]];

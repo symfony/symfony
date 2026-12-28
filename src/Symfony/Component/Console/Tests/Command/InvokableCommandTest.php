@@ -106,7 +106,7 @@ class InvokableCommandTest extends TestCase
         self::assertSame(['ROLE_USER'], $rolesInputArgument->getDefault());
         self::assertTrue($rolesInputArgument->hasCompletion());
         $rolesInputArgument->complete(new CompletionInput(), $suggestions = new CompletionSuggestions());
-        self::assertSame(['ROLE_ADMIN', 'ROLE_USER'], array_map(static fn (Suggestion $s) => $s->getValue(), $suggestions->getValueSuggestions()));
+        self::assertSame(['ROLE_ADMIN', 'ROLE_USER'], \array_map(static fn (Suggestion $s) => $s->getValue(), $suggestions->getValueSuggestions()));
     }
 
     public function testCommandInputDescriptionFromCallable()
@@ -189,7 +189,7 @@ class InvokableCommandTest extends TestCase
         self::assertSame(['ROLE_USER'], $rolesInputOption->getDefault());
         self::assertTrue($rolesInputOption->hasCompletion());
         $rolesInputOption->complete(new CompletionInput(), $suggestions = new CompletionSuggestions());
-        self::assertSame(['ROLE_ADMIN', 'ROLE_USER'], array_map(static fn (Suggestion $s) => $s->getValue(), $suggestions->getValueSuggestions()));
+        self::assertSame(['ROLE_ADMIN', 'ROLE_USER'], \array_map(static fn (Suggestion $s) => $s->getValue(), $suggestions->getValueSuggestions()));
 
         $optInputOption = $command->getDefinition()->getOption('opt');
         self::assertSame('opt', $optInputOption->getName());

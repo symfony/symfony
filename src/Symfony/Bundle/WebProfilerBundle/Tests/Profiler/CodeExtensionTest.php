@@ -225,7 +225,7 @@ class CodeExtensionTest extends TestCase
 
         $this->assertStringStartsWith('<ol start="'.$expectedLines[0].'">', $html);
         preg_match_all('/id="line(\d+)"/', $html, $matches);
-        $this->assertSame($expectedLines, array_map('intval', $matches[1]));
+        $this->assertSame($expectedLines, \array_map('intval', $matches[1]));
         $this->assertStringContainsString('<li class="selected"><a class="anchor" id="line'.$line.'">', $html);
     }
 

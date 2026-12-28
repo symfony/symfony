@@ -101,7 +101,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
             ];
         }
 
-        $envelopeRecipients = array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients());
+        $envelopeRecipients = \array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients());
         $isInEnvelope = static fn (Address $address) => \in_array($address->getAddress(), $envelopeRecipients, true);
 
         if ($emails = array_values(array_filter($email->getCc(), $isInEnvelope))) {
@@ -166,7 +166,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
         $emailRecipients = array_merge($email->getCc(), $email->getBcc());
         $getAddress = static fn (Address $address) => $address->getAddress();
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
-        $emailRecipientAddresses = array_diff(array_map($getAddress, $emailRecipients), array_map($getAddress, $email->getTo()));
+        $emailRecipientAddresses = array_diff(\array_map($getAddress, $emailRecipients), \array_map($getAddress, $email->getTo()));
 
         return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $emailRecipients, true) && !\in_array($address->getAddress(), $emailRecipientAddresses, true)));
     }
@@ -221,7 +221,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport implements Remote
 
     protected function stringifyAddresses(array $addresses): array
     {
-        return array_map(fn (Address $a) => $this->stringifyAddress($a), $addresses);
+        return \array_map(fn (Address $a) => $this->stringifyAddress($a), $addresses);
     }
 
     protected function stringifyAddress(Address $a): string

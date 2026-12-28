@@ -173,7 +173,7 @@ final class DebugCommand extends Command
             if ($json) {
                 $data['schedules'][] = [
                     'name' => $name,
-                    'messages' => array_map(static fn (array $row): array => ['trigger' => $row[0], 'provider' => $row[1], 'next_run' => $row[2]?->format('Y-m-d\TH:i:s.uP')], array_values($recurringMessages)),
+                    'messages' => \array_map(static fn (array $row): array => ['trigger' => $row[0], 'provider' => $row[1], 'next_run' => $row[2]?->format('Y-m-d\TH:i:s.uP')], array_values($recurringMessages)),
                 ];
 
                 continue;
@@ -181,7 +181,7 @@ final class DebugCommand extends Command
 
             $io->table(
                 ['Trigger', 'Provider', 'Next Run On', 'Next Run In'],
-                array_map(static fn (array $row): array => [$row[0], $row[1], $row[2]?->format('r') ?? '-', self::formatDateInterval($row[3]) ?? '-'], $recurringMessages),
+                \array_map(static fn (array $row): array => [$row[0], $row[1], $row[2]?->format('r') ?? '-', self::formatDateInterval($row[3]) ?? '-'], $recurringMessages),
             );
 
             if ($cut && $until && null === $next) {

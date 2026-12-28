@@ -281,7 +281,7 @@ class XmlUtilsTest extends TestCase
         $target = __DIR__.'/../Fixtures/Util/invalid.xml';
         $parts = explode('/', ltrim(str_replace('\\', '/', $target), '/'));
         $drive = '\\' === \DIRECTORY_SEPARATOR ? array_shift($parts).'/' : '';
-        $uri = 'file:///'.$drive.implode('/', array_map('rawurlencode', $parts));
+        $uri = 'file:///'.$drive.implode('/', \array_map('rawurlencode', $parts));
         $content = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "'.$uri.'">]><root>&xxe;</root>';
 
         $internalErrors = libxml_use_internal_errors(true);

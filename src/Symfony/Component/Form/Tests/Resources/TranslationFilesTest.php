@@ -41,7 +41,7 @@ class TranslationFilesTest extends TestCase
 
     public static function provideTranslationFiles()
     {
-        return array_map(
+        return \array_map(
             static fn ($filePath) => (array) $filePath,
             glob(\dirname(__DIR__, 2).'/Resources/translations/*.xlf')
         );

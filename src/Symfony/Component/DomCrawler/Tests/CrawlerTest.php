@@ -293,7 +293,7 @@ class CrawlerTest extends TestCase
     public static function provideAmplifyingXmlContent(): iterable
     {
         yield 'parameter entity' => ['<!DOCTYPE r [<!ENTITY % a "'.str_repeat('<!--c-->', 800).'">'.str_repeat('%a;', 2000).']><r/>'];
-        yield 'attribute defaults' => ['<!DOCTYPE r ['.implode('', array_map(static fn ($i) => '<!ATTLIST e a'.$i.' CDATA "v">', range(1, 500))).']><r>'.str_repeat('<e/>', 500).'</r>'];
+        yield 'attribute defaults' => ['<!DOCTYPE r ['.implode('', \array_map(static fn ($i) => '<!ATTLIST e a'.$i.' CDATA "v">', range(1, 500))).']><r>'.str_repeat('<e/>', 500).'</r>'];
     }
 
     #[RequiresPhpExtension('iconv')]

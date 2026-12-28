@@ -313,7 +313,7 @@ class InputOptionTest extends TestCase
         $this->assertTrue($option->hasCompletion());
         $suggestions = new CompletionSuggestions();
         $option->complete(new CompletionInput(), $suggestions);
-        $this->assertSame($values, array_map(static fn (Suggestion $suggestion) => $suggestion->getValue(), $suggestions->getValueSuggestions()));
+        $this->assertSame($values, \array_map(static fn (Suggestion $suggestion) => $suggestion->getValue(), $suggestions->getValueSuggestions()));
     }
 
     public function testCompleteClosure()
@@ -323,7 +323,7 @@ class InputOptionTest extends TestCase
         $this->assertTrue($option->hasCompletion());
         $suggestions = new CompletionSuggestions();
         $option->complete(new CompletionInput(), $suggestions);
-        $this->assertSame($values, array_map(static fn (Suggestion $suggestion) => $suggestion->getValue(), $suggestions->getValueSuggestions()));
+        $this->assertSame($values, \array_map(static fn (Suggestion $suggestion) => $suggestion->getValue(), $suggestions->getValueSuggestions()));
     }
 
     public function testCompleteClosureGetsTheSuggestions()

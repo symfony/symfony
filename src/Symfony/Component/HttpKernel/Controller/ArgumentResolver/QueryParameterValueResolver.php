@@ -132,7 +132,7 @@ final class QueryParameterValueResolver implements ValueResolverInterface, Sourc
                 }
             };
 
-            $value = \is_array($value) ? array_map($enumFrom, $value) : $enumFrom($value);
+            $value = \is_array($value) ? \array_map($enumFrom, $value) : $enumFrom($value);
         }
 
         if (null !== $uidType && null !== $value) {
@@ -148,7 +148,7 @@ final class QueryParameterValueResolver implements ValueResolverInterface, Sourc
                 }
             };
 
-            $value = \is_array($value) ? array_map($uidFrom, $value) : $uidFrom($value);
+            $value = \is_array($value) ? \array_map($uidFrom, $value) : $uidFrom($value);
         }
 
         if (null === $value && !($attribute->flags & \FILTER_NULL_ON_FAILURE)) {

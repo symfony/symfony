@@ -66,7 +66,7 @@ class StreamReaderGeneratorTest extends TestCase
         $this->streamReadersDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/stream_reader';
 
         if (is_dir($this->streamReadersDir)) {
-            array_map('unlink', glob($this->streamReadersDir.'/*'));
+            \array_map('unlink', glob($this->streamReadersDir.'/*'));
             rmdir($this->streamReadersDir);
         }
     }

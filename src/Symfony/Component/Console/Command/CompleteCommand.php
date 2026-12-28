@@ -233,7 +233,7 @@ final class CompleteCommand extends Command
                 $this->log('  <comment>'.ucfirst($paths).'</> are completed by the shell');
             }
             if ($options = $suggestions->getOptionSuggestions()) {
-                $this->log('  --'.implode(' --', array_map(static fn ($o) => $o->getName(), $options)));
+                $this->log('  --'.implode(' --', \array_map(static fn ($o) => $o->getName(), $options)));
             } elseif ($values = $suggestions->getValueSuggestions()) {
                 $this->log('  '.implode(' ', $values));
             } elseif (!$paths) {

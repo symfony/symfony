@@ -22,7 +22,7 @@ class AbstractRequestRateLimiterTest extends TestCase
     #[DataProvider('provideRateLimits')]
     public function testConsume(array $rateLimits, ?RateLimit $expected)
     {
-        $rateLimiter = new MockAbstractRequestRateLimiter(array_map(function (RateLimit $rateLimit) {
+        $rateLimiter = new MockAbstractRequestRateLimiter(\array_map(function (RateLimit $rateLimit) {
             $limiter = $this->createStub(LimiterInterface::class);
             $limiter->method('consume')->willReturn($rateLimit);
 
@@ -39,7 +39,7 @@ class AbstractRequestRateLimiterTest extends TestCase
             $this->markTestSkipped('This test requires symfony/rate-limiter 8.2 or higher.');
         }
 
-        $rateLimiter = new MockAbstractRequestRateLimiter(array_map(function (RateLimit $rateLimit) {
+        $rateLimiter = new MockAbstractRequestRateLimiter(\array_map(function (RateLimit $rateLimit) {
             $limiter = $this->createStub(LimiterInterface::class);
             $limiter->method('consume')->willReturn($rateLimit);
 

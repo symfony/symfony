@@ -520,7 +520,7 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
             $pool->save($pool->getItem('bar')->set('bar'));
 
             $conn->beginTransaction();
-            $values = array_map(static fn ($item) => $item->get(), iterator_to_array($pool->getItems(['foo', 'bar'])));
+            $values = \array_map(static fn ($item) => $item->get(), iterator_to_array($pool->getItems(['foo', 'bar'])));
             $conn->commit();
 
             $this->assertSame(['foo' => 'foo', 'bar' => 'bar'], $values);

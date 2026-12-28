@@ -725,8 +725,8 @@ class YamlFileLoaderTest extends TestCase
         return match (true) {
             $value instanceof TaggedValue => self::toJsonData($value->getValue()),
             $value instanceof \UnitEnum => $value->name,
-            $value instanceof \stdClass => (object) array_map(self::toJsonData(...), (array) $value),
-            \is_array($value) => array_map(self::toJsonData(...), $value),
+            $value instanceof \stdClass => (object) \array_map(self::toJsonData(...), (array) $value),
+            \is_array($value) => \array_map(self::toJsonData(...), $value),
             default => $value,
         };
     }

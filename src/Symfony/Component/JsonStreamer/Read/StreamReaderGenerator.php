@@ -293,7 +293,7 @@ final class StreamReaderGenerator
 
             $variableTypes = [];
             foreach (array_keys($genericTypes[$groupKey][0]->getVariableTypes()) as $i) {
-                $variableTypes[] = CollectionType::mergeCollectionValueTypes(array_map(static function (GenericType $t) use ($i): Type {
+                $variableTypes[] = CollectionType::mergeCollectionValueTypes(\array_map(static function (GenericType $t) use ($i): Type {
                     $variableType = $t->getVariableTypes()[$i];
 
                     // "never" and "void" cannot be part of a union

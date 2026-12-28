@@ -410,7 +410,7 @@ class ArgvInput extends Input
      */
     public function __toString(): string
     {
-        $tokens = array_map(function ($token) {
+        $tokens = \array_map(function ($token) {
             if (preg_match('{^(-[^=]+=)(.+)}s', $token, $match)) {
                 return $match[1].$this->escapeToken($match[2]);
             }

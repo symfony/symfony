@@ -348,7 +348,7 @@ class AttributeLoaderTest extends TestCase
             $constraints = array_merge($constraints, $propertyMetadata->getConstraints());
         }
 
-        $constraintClasses = array_map('get_class', $constraints);
+        $constraintClasses = \array_map('get_class', $constraints);
         $this->assertCount(2, $constraintClasses);
         $this->assertContains(Length::class, $constraintClasses, "The target class' own constraints are dropped.");
         $this->assertContains(Regex::class, $constraintClasses, 'The extension class constraints are dropped.');

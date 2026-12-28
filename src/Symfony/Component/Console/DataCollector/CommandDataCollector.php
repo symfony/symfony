@@ -56,10 +56,10 @@ final class CommandDataCollector extends DataCollector
             'visible' => !$command->isHidden(),
             'input' => $this->cloneVar($command->input),
             'output' => $this->cloneVar($command->output),
-            'interactive_inputs' => array_map($this->cloneVar(...), $command->interactiveInputs),
+            'interactive_inputs' => \array_map($this->cloneVar(...), $command->interactiveInputs),
             'signalable' => $command->getSubscribedSignals(),
             'handled_signals' => $command->handledSignals,
-            'helper_set' => array_map($this->cloneVar(...), iterator_to_array($command->getHelperSet())),
+            'helper_set' => \array_map($this->cloneVar(...), iterator_to_array($command->getHelperSet())),
         ];
 
         $baseDefinition = $application->getDefinition();
@@ -208,7 +208,7 @@ final class CommandDataCollector extends DataCollector
 
     public function getSignalable(): array
     {
-        return array_map(
+        return \array_map(
             static fn (int $signal): string => \sprintf('%s (%d)', SignalMap::getSignalName($signal), $signal),
             $this->data['signalable']
         );
@@ -216,7 +216,7 @@ final class CommandDataCollector extends DataCollector
 
     public function getHandledSignals(): array
     {
-        $keys = array_map(
+        $keys = \array_map(
             static fn (int $signal): string => \sprintf('%s (%d)', SignalMap::getSignalName($signal), $signal),
             array_keys($this->data['handled_signals'])
         );

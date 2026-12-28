@@ -399,7 +399,7 @@ class SesApiAsyncAwsTransportTest extends TestCase
             ->from('newsletter@example.com')
             ->text('Hello There!');
 
-        $transport->send($mail, new Envelope(new Address('bounces@example.com'), array_map(static fn (string $address) => new Address($address), $envelopeRecipients)));
+        $transport->send($mail, new Envelope(new Address('bounces@example.com'), \array_map(static fn (string $address) => new Address($address), $envelopeRecipients)));
 
         $this->assertSame(1, $client->getRequestsCount());
     }

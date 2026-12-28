@@ -804,7 +804,7 @@ class VcsIgnoredFilterIteratorTest extends IteratorTestCase
                 ->ignoreVCSIgnored(true)
                 ->sortByName();
 
-            $this->assertSame(['b.txt', 'nested'.\DIRECTORY_SEPARATOR.'c.txt'], array_map(static fn ($file) => $file->getRelativePathname(), iterator_to_array($finder, false)));
+            $this->assertSame(['b.txt', 'nested'.\DIRECTORY_SEPARATOR.'c.txt'], \array_map(static fn ($file) => $file->getRelativePathname(), iterator_to_array($finder, false)));
         } finally {
             chdir($workingDir);
         }

@@ -62,7 +62,7 @@ final class CompositeNode implements DataModelNodeInterface
 
     public function withAccessor(string $accessor): self
     {
-        return new self($accessor, array_map(static fn (DataModelNodeInterface $n): DataModelNodeInterface => $n->withAccessor($accessor), $this->nodes));
+        return new self($accessor, \array_map(static fn (DataModelNodeInterface $n): DataModelNodeInterface => $n->withAccessor($accessor), $this->nodes));
     }
 
     public function getIdentifier(): string
@@ -77,7 +77,7 @@ final class CompositeNode implements DataModelNodeInterface
 
     public function getType(): UnionType
     {
-        return Type::union(...array_map(static fn (DataModelNodeInterface $n): Type => $n->getType(), $this->nodes));
+        return Type::union(...\array_map(static fn (DataModelNodeInterface $n): Type => $n->getType(), $this->nodes));
     }
 
     /**

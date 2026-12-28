@@ -53,7 +53,7 @@ class MoFileDumper extends FileDumper
             $targets .= $target."\0";
         }
 
-        return implode('', array_map($this->writeLong(...), $header))
+        return implode('', \array_map($this->writeLong(...), $header))
                .$sourceOffsets
                .$targetOffsets
                .$sources

@@ -43,7 +43,7 @@ final class ReflectionTypeResolver implements TypeResolverInterface
         }
 
         if ($subject instanceof \ReflectionIntersectionType) {
-            return Type::intersection(...array_map(fn (mixed $t): Type => $this->resolve($t, $typeContext), $subject->getTypes()));
+            return Type::intersection(...\array_map(fn (mixed $t): Type => $this->resolve($t, $typeContext), $subject->getTypes()));
         }
 
         if (!$subject instanceof \ReflectionNamedType) {

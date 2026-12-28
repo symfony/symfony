@@ -1755,7 +1755,7 @@ class FailureIntegrationTest extends TestCase
         $acknowledged = $transport->getAcknowledged();
         $this->assertCount(2, $acknowledged);
         $this->assertSame([], $transport->getRejected());
-        $this->assertSame(['Closure@a', 'Closure@b'], array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $acknowledged[1]->all(HandledStamp::class)));
+        $this->assertSame(['Closure@a', 'Closure@b'], \array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $acknowledged[1]->all(HandledStamp::class)));
     }
 
     public function testFailedMessageMovesFromJsonToXmlFailureTransport()

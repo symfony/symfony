@@ -231,7 +231,7 @@ class FormTest extends TestCase
         $form = $this->createForm('<form>'.$form.'</form>');
         $this->assertEquals(
             $values,
-            array_map(
+            \array_map(
                 static function ($field) {
                     $class = $field::class;
 

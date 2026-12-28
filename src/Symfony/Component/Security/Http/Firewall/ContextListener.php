@@ -355,7 +355,7 @@ class ContextListener extends AbstractListener
             }
         }
 
-        $userRoles = array_map('strval', (array) $refreshedUser->getRoles());
+        $userRoles = \array_map('strval', (array) $refreshedUser->getRoles());
         $tokenRoleNames = $token->getRoleNames();
 
         if (

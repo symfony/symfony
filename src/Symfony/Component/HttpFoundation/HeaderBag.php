@@ -46,7 +46,7 @@ class HeaderBag implements \IteratorAggregate, \Countable, \Stringable
         }
 
         ksort($headers);
-        $max = max(array_map('strlen', array_keys($headers))) + 1;
+        $max = max(\array_map('strlen', array_keys($headers))) + 1;
         $content = '';
         foreach ($headers as $name => $values) {
             $name = ucwords($name, '-');
@@ -81,7 +81,7 @@ class HeaderBag implements \IteratorAggregate, \Countable, \Stringable
      */
     public function keys(): array
     {
-        return array_map(strval(...), array_keys($this->all()));
+        return \array_map(\strval(...), array_keys($this->all()));
     }
 
     /**

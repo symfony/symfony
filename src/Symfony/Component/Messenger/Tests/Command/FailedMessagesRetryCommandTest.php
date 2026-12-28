@@ -1034,7 +1034,7 @@ class FailedMessagesRetryCommandTest extends TestCase
             $this->assertSame(3 - $i, substr_count($tester->getDisplay(), 'Please select an action'));
         }
 
-        $this->assertSame(['first'], array_map(static fn ($envelope) => $envelope->getMessage()->getMessage(), array_values($transport->envelopes)));
+        $this->assertSame(['first'], \array_map(static fn ($envelope) => $envelope->getMessage()->getMessage(), array_values($transport->envelopes)));
     }
 
     #[RequiresPhpExtension('pcntl')]

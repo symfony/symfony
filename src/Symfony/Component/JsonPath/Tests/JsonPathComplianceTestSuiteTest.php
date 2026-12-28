@@ -82,7 +82,7 @@ final class JsonPathComplianceTestSuiteTest extends TestCase
             yield $test->name => [
                 $test->selector,
                 $test->document ?? [],
-                isset($test->result) ? [self::convertToArray($test->result)] : (isset($test->results) ? array_map([self::class, 'convertToArray'], $test->results) : []),
+                isset($test->result) ? [self::convertToArray($test->result)] : (isset($test->results) ? \array_map([self::class, 'convertToArray'], $test->results) : []),
                 $test->invalid_selector ?? false,
             ];
         }
@@ -108,7 +108,7 @@ final class JsonPathComplianceTestSuiteTest extends TestCase
             yield $test->name => [
                 $test->selector,
                 $test->document,
-                isset($test->result) ? [self::convertToArray($test->result)] : (isset($test->results) ? array_map([self::class, 'convertToArray'], $test->results) : []),
+                isset($test->result) ? [self::convertToArray($test->result)] : (isset($test->results) ? \array_map([self::class, 'convertToArray'], $test->results) : []),
                 $test->invalid_selector ?? false,
             ];
         }
@@ -117,11 +117,11 @@ final class JsonPathComplianceTestSuiteTest extends TestCase
     private static function convertToArray(mixed $value): mixed
     {
         if ($value instanceof \stdClass) {
-            return array_map(static fn ($val) => self::convertToArray($val), get_object_vars($value));
+            return \array_map(static fn ($val) => self::convertToArray($val), get_object_vars($value));
         }
 
         if (\is_array($value)) {
-            return array_map([self::class, 'convertToArray'], $value);
+            return \array_map([self::class, 'convertToArray'], $value);
         }
 
         return $value;

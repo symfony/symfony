@@ -29,7 +29,7 @@ class NotNormalizableValueException extends UnexpectedValueException
         parent::__construct($message, $code, $previous);
 
         $this->currentType = $currentType;
-        $this->expectedTypes = $expectedTypes ? array_map(strval(...), $expectedTypes) : $expectedTypes;
+        $this->expectedTypes = $expectedTypes ? \array_map(\strval(...), $expectedTypes) : $expectedTypes;
         $this->path = $path;
         $this->useMessageForUser = $useMessageForUser;
     }

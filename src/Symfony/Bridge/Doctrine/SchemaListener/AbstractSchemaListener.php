@@ -80,8 +80,8 @@ abstract class AbstractSchemaListener
         $getName = static fn ($object) => $object instanceof NamedObject ? $object->getObjectName()->toString() : $object->getName();
 
         if (null !== $filter) {
-            $previousTableNames = array_map($getName, $schema->getTables());
-            $previousSequenceNames = array_map($getName, $schema->getSequences());
+            $previousTableNames = \array_map($getName, $schema->getTables());
+            $previousSequenceNames = \array_map($getName, $schema->getSequences());
         }
 
         $newSchema = $configurator() ?? $schema;

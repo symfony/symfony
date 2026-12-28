@@ -35,7 +35,7 @@ class TransportTest extends TestCase
             foreach ([null, new MockHttpClient()] as $client) {
                 $factories = iterator_to_array($method->invoke(null, $dispatcher, $client));
 
-                $this->assertSame($factoryClasses, array_map('get_class', $factories));
+                $this->assertSame($factoryClasses, \array_map('get_class', $factories));
                 foreach ($factories as $factory) {
                     $this->assertInstanceOf(TransportFactoryInterface::class, $factory);
                 }

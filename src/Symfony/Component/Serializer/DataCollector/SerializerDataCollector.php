@@ -61,7 +61,7 @@ class SerializerDataCollector extends DataCollector implements LateDataCollector
 
     public function getHandledCount(?string $name = null): int
     {
-        return array_sum(array_map('count', $this->getData($name)));
+        return array_sum(\array_map('count', $this->getData($name)));
     }
 
     public function getTotalTime(): float
@@ -69,7 +69,7 @@ class SerializerDataCollector extends DataCollector implements LateDataCollector
         $totalTime = 0;
 
         foreach ($this->data as $handled) {
-            $totalTime += array_sum(array_map(static fn (array $el): float => $el['time'], $handled));
+            $totalTime += array_sum(\array_map(static fn (array $el): float => $el['time'], $handled));
         }
 
         return $totalTime;

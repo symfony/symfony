@@ -1081,7 +1081,7 @@ class SerializerPassTest extends TestCase
         $this->assertSame(ContainerBuilder::IGNORE_ON_UNINITIALIZED_REFERENCE, $arguments[0]->getInvalidBehavior());
         $this->assertSame(ContainerBuilder::NULL_ON_INVALID_REFERENCE, $arguments[1]->getInvalidBehavior());
         $this->assertSame(ContainerBuilder::EXCEPTION_ON_INVALID_REFERENCE, $arguments[2]->getInvalidBehavior());
-        $this->assertSame(['dependency.api', 'dependency.api', 'dependency.api'], array_map(strval(...), $arguments));
+        $this->assertSame(['dependency.api', 'dependency.api', 'dependency.api'], \array_map(\strval(...), $arguments));
     }
 
     #[TestWith([false])]

@@ -210,7 +210,7 @@ class TraceableMessageBusTest extends TestCase
 
         $this->expectExceptionObject($exception);
 
-        array_map($traceableBus->dispatch(...), [$message]);
+        \array_map($traceableBus->dispatch(...), [$message]);
     }
 
     public function testItTracesTheCallerWhenDispatchIsCalledFromAnInternalFunction()
@@ -218,7 +218,7 @@ class TraceableMessageBusTest extends TestCase
         $traceableBus = new TraceableMessageBus(new MessageBus());
 
         $line = __LINE__ + 1;
-        array_map($traceableBus->dispatch(...), [new DummyMessage('Hello')]);
+        \array_map($traceableBus->dispatch(...), [new DummyMessage('Hello')]);
 
         $this->assertSame([
             'name' => 'TraceableMessageBusTest.php',
@@ -243,7 +243,7 @@ class TraceableMessageBusTest extends TestCase
         };
 
         $line = __LINE__ + 1;
-        array_map($bus->dispatch(...), [new DummyMessage('Hello')]);
+        \array_map($bus->dispatch(...), [new DummyMessage('Hello')]);
 
         $this->assertSame([
             'name' => 'TraceableMessageBusTest.php',

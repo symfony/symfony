@@ -324,7 +324,7 @@ class Connection
             $amqpOptions['delay']['granularity'] = $granularity;
         }
 
-        $queuesOptions = array_map(static function ($queueOptions) {
+        $queuesOptions = \array_map(static function ($queueOptions) {
             if (!\is_array($queueOptions)) {
                 $queueOptions = [];
             }
@@ -486,7 +486,7 @@ class Connection
      */
     public function countMessagesInQueues(): int
     {
-        return array_sum(array_map(fn ($queueName) => $this->queue($queueName)->declareQueue(), $this->getQueueNames()));
+        return array_sum(\array_map(fn ($queueName) => $this->queue($queueName)->declareQueue(), $this->getQueueNames()));
     }
 
     /**

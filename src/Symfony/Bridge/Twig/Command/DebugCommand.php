@@ -159,7 +159,7 @@ class DebugCommand extends Command
                 [$namespace, $shortname] = $this->parseTemplateName($name);
                 $alternatives = $this->findAlternatives($shortname, $shortnames);
                 if (FilesystemLoader::MAIN_NAMESPACE !== $namespace) {
-                    $alternatives = array_map(static fn ($shortname) => '@'.$namespace.'/'.$shortname, $alternatives);
+                    $alternatives = \array_map(static fn ($shortname) => '@'.$namespace.'/'.$shortname, $alternatives);
                 }
             }
 
@@ -281,7 +281,7 @@ class DebugCommand extends Command
             }
 
             foreach ($namespaces as $namespace) {
-                $paths = array_map($this->getRelativePath(...), $loader->getPaths($namespace));
+                $paths = \array_map($this->getRelativePath(...), $loader->getPaths($namespace));
 
                 if (FilesystemLoader::MAIN_NAMESPACE === $namespace) {
                     $namespace = '(None)';
@@ -340,7 +340,7 @@ class DebugCommand extends Command
             }
 
             // format args
-            return array_map(static function (\ReflectionParameter $param) {
+            return \array_map(static function (\ReflectionParameter $param) {
                 if ($param->isDefaultValueAvailable()) {
                     return $param->getName().' = '.json_encode($param->getDefaultValue());
                 }

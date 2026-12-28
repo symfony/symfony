@@ -487,7 +487,7 @@ class JsonPathTokenizerTest extends TestCase
     {
         $filter = '?'.str_repeat('@.a==1&&', 1249).'@.a==12';
 
-        $this->assertSame([$filter], array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
+        $this->assertSame([$filter], \array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
     }
 
     #[DataProvider('provideTooDeeplyNestedFilterExpressions')]
@@ -509,7 +509,7 @@ class JsonPathTokenizerTest extends TestCase
     #[DataProvider('provideFilterExpressionsOfMaximumDepth')]
     public function testTokenizeAcceptsFilterExpressionOfMaximumDepth(string $filter)
     {
-        $this->assertSame([$filter], array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
+        $this->assertSame([$filter], \array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
     }
 
     public static function provideFilterExpressionsOfMaximumDepth(): iterable
@@ -527,7 +527,7 @@ class JsonPathTokenizerTest extends TestCase
         $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
 
         try {
-            $this->assertSame([$filter], array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
+            $this->assertSame([$filter], \array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
         } finally {
             ini_set('pcre.backtrack_limit', $backtrackLimit);
         }
@@ -707,6 +707,6 @@ class JsonPathTokenizerTest extends TestCase
         $tokens = JsonPathTokenizer::tokenize(new JsonPath('$["'.str_repeat('\\\\', 15000).'"]'));
 
         $this->assertLessThan(1, (hrtime(true) - $start) / 1e9);
-        $this->assertSame(['"'.str_repeat('\\\\', 15000).'"'], array_map(static fn ($token) => $token->value, $tokens));
+        $this->assertSame(['"'.str_repeat('\\\\', 15000).'"'], \array_map(static fn ($token) => $token->value, $tokens));
     }
 }

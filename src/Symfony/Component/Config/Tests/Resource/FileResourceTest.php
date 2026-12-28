@@ -99,9 +99,16 @@ class FileResourceTest extends TestCase
 
     public function testSerializeUnserialize()
     {
-        unserialize(serialize($this->resource));
+        $resource = unserialize(serialize($this->resource));
 
-        $this->assertSame(realpath($this->file), $this->resource->getResource());
+        $this->assertSame(realpath($this->file), $resource->getResource());
+    }
+
+    public function testSerializationPreservesScheme()
+    {
+        $resource = unserialize(serialize(new FileResource('file://'.$this->file)));
+
+        $this->assertSame('file://'.$this->file, $resource->getResource());
     }
 
     public function testSerializedFormDoesNotDependOnModificationTimeWhenSourceDateEpochIsSet()

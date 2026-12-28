@@ -238,13 +238,17 @@ class DefinitionTest extends TestCase
     public function testClearTag()
     {
         $def = new Definition('stdClass');
-        $this->assertSame($def, $def->clearTags(), '->clearTags() implements a fluent interface');
         $def->addTag('1foo1', ['foo1' => 'bar1']);
         $def->addTag('2foo2', ['foo2' => 'bar2']);
         $def->addTag('3foo3', ['foo3' => 'bar3']);
-        $def->clearTag('2foo2');
+        $def->addTag('2foo2', ['foo2' => 'another']);
+        $this->assertSame($def, $def->clearTag('2foo2'));
         $this->assertTrue($def->hasTag('1foo1'));
         $this->assertFalse($def->hasTag('2foo2'));
+        $def->addTag('2foo2');
+        $this->assertSame([[]], $def->getTag('2foo2'));
+        $this->assertSame($def, $def->clearTag('missing'));
+        $this->assertSame([[]], $def->getTag('2foo2'));
         $this->assertTrue($def->hasTag('3foo3'));
         $def->clearTag('1foo1');
         $this->assertFalse($def->hasTag('1foo1'));

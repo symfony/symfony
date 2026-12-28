@@ -59,6 +59,8 @@ use Twig\Environment;
  */
 class ControllerHelper implements ServiceSubscriberInterface
 {
+    private array $services = [];
+
     public function __construct(
         private ContainerInterface $container,
     ) {
@@ -90,7 +92,7 @@ class ControllerHelper implements ServiceSubscriberInterface
             throw new ServiceNotFoundException('parameter_bag.', null, null, [], \sprintf('The "%s::getParameter()" method is missing a parameter bag to work properly. Did you forget to register your controller as a service subscriber? This can be fixed either by using autoconfiguration or by manually wiring a "parameter_bag" in the service locator passed to the controller.', static::class));
         }
 
-        return $this->container->get('parameter_bag')->get($name);
+        return $this->getService('parameter_bag')->get($name);
     }
 
     /**
@@ -100,7 +102,7 @@ class ControllerHelper implements ServiceSubscriberInterface
      */
     public function generateUrl(string $route, array $parameters = [], int $referenceType = UrlGeneratorInterface::ABSOLUTE_PATH): string
     {
-        return $this->container->get('router')->generate($route, $parameters, $referenceType);
+        return $this->getService('router')->generate($route, $parameters, $referenceType);
     }
 
     /**
@@ -110,11 +112,11 @@ class ControllerHelper implements ServiceSubscriberInterface
      */
     public function forward(string $controller, array $path = [], array $query = []): Response
     {
-        $request = $this->container->get('request_stack')->getCurrentRequest();
+        $request = $this->getService('request_stack')->getCurrentRequest();
         $path['_controller'] = $controller;
         $subRequest = $request->duplicate($query, null, $path);
 
-        return $this->container->get('http_kernel')->handle($subRequest, HttpKernelInterface::SUB_REQUEST);
+        return $this->getService('http_kernel')->handle($subRequest, HttpKernelInterface::SUB_REQUEST);
     }
 
     /**
@@ -145,7 +147,7 @@ class ControllerHelper implements ServiceSubscriberInterface
     public function json(mixed $data, int $status = 200, array $headers = [], array $context = []): JsonResponse
     {
         if ($this->container->has('serializer')) {
-            $json = $this->container->get('serializer')->serialize($data, 'json', array_merge([
+            $json = $this->getService('serializer')->serialize($data, 'json', array_merge([
                 'json_encode_options' => JsonResponse::DEFAULT_ENCODING_OPTIONS,
             ], $context));
 
@@ -178,7 +180,7 @@ class ControllerHelper implements ServiceSubscriberInterface
     public function addFlash(string $type, mixed $message): void
     {
         try {
-            $session = $this->container->get('request_stack')->getSession();
+            $session = $this->getService('request_stack')->getSession();
         } catch (SessionNotFoundException $e) {
             throw new \LogicException('You cannot use the addFlash method if sessions are disabled. Enable them in "config/packages/framework.yaml".', 0, $e);
         }
@@ -201,7 +203,7 @@ class ControllerHelper implements ServiceSubscriberInterface
             throw new \LogicException('The SecurityBundle is not registered in your application. Try running "composer require symfony/security-bundle".');
         }
 
-        return $this->container->get('security.authorization_checker')->isGranted($attribute, $subject);
+        return $this->getService('security.authorization_checker')->isGranted($attribute, $subject);
     }
 
     /**
@@ -214,7 +216,7 @@ class ControllerHelper implements ServiceSubscriberInterface
         }
 
         $accessDecision = new AccessDecision();
-        $accessDecision->isGranted = $this->container->get('security.authorization_checker')->isGranted($attribute, $subject, $accessDecision);
+        $accessDecision->isGranted = $this->getService('security.authorization_checker')->isGranted($attribute, $subject, $accessDecision);
 
         return $accessDecision;
     }
@@ -294,7 +296,7 @@ class ControllerHelper implements ServiceSubscriberInterface
             throw new \LogicException('You cannot use the "stream" method if the Twig Bundle is not available. Try running "composer require symfony/twig-bundle".');
         }
 
-        $twig = $this->container->get('twig');
+        $twig = $this->getService('twig');
 
         $callback = static function () use ($twig, $view, $parameters) {
             $twig->display($view, $parameters);
@@ -346,7 +348,7 @@ class ControllerHelper implements ServiceSubscriberInterface
      */
     public function createForm(string $type, mixed $data = null, array $options = []): FormInterface
     {
-        return $this->container->get('form.factory')->create($type, $data, $options);
+        return $this->getService('form.factory')->create($type, $data, $options);
     }
 
     /**
@@ -354,7 +356,7 @@ class ControllerHelper implements ServiceSubscriberInterface
      */
     public function createFormBuilder(mixed $data = null, array $options = []): FormBuilderInterface
     {
-        return $this->container->get('form.factory')->createBuilder(FormType::class, $data, $options);
+        return $this->getService('form.factory')->createBuilder(FormType::class, $data, $options);
     }
 
     /**
@@ -362,7 +364,7 @@ class ControllerHelper implements ServiceSubscriberInterface
      */
     public function createFormFlowBuilder(mixed $data = null, array $options = []): FormFlowBuilderInterface
     {
-        return $this->container->get('form.factory')->createBuilder(FormFlowType::class, $data, $options);
+        return $this->getService('form.factory')->createBuilder(FormFlowType::class, $data, $options);
     }
 
     /**
@@ -378,7 +380,7 @@ class ControllerHelper implements ServiceSubscriberInterface
             throw new \LogicException('The SecurityBundle is not registered in your application. Try running "composer require symfony/security-bundle".');
         }
 
-        if (null === $token = $this->container->get('security.token_storage')->getToken()) {
+        if (null === $token = $this->getService('security.token_storage')->getToken()) {
             return null;
         }
 
@@ -397,7 +399,7 @@ class ControllerHelper implements ServiceSubscriberInterface
             throw new \LogicException('CSRF protection is not enabled in your application. Enable it with the "csrf_protection" key in "config/packages/framework.yaml".');
         }
 
-        return $this->container->get('security.csrf.token_manager')->isTokenValid(new CsrfToken($id, $token));
+        return $this->getService('security.csrf.token_manager')->isTokenValid(new CsrfToken($id, $token));
     }
 
     /**
@@ -440,7 +442,7 @@ class ControllerHelper implements ServiceSubscriberInterface
             $populatedLinks[] = $link;
         }
 
-        $response->headers->set('Link', $this->container->get('web_link.http_header_serializer')->serialize($populatedLinks), false);
+        $response->headers->set('Link', $this->getService('web_link.http_header_serializer')->serialize($populatedLinks), false);
         $response->sendHeaders(103);
 
         return $response;
@@ -459,10 +461,10 @@ class ControllerHelper implements ServiceSubscriberInterface
         }
 
         if (null !== $block) {
-            return $this->container->get('twig')->load($view)->renderBlock($block, $parameters);
+            return $this->getService('twig')->load($view)->renderBlock($block, $parameters);
         }
 
-        return $this->container->get('twig')->render($view, $parameters);
+        return $this->getService('twig')->render($view, $parameters);
     }
 
     private function doRender(string $view, ?string $block, array $parameters, ?Response $response, string $method): Response
@@ -482,5 +484,10 @@ class ControllerHelper implements ServiceSubscriberInterface
         $response->setContent($content);
 
         return $response;
+    }
+
+    private function getService(string $id): mixed
+    {
+        return $this->services[$id] ??= $this->container->get($id);
     }
 }

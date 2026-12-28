@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T20:38:21Z
+
+Thanks! I added two short sleeps to the last test. Without them, all the periods end at the same time, so the test also passed when `getEndTime()` used the first period.

@@ -236,6 +236,9 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         return array_merge(
             parent::provideChunk(),
             [
+                ['🇫🇷a', [static::createFromString('🇫🇷'), static::createFromString('a')], 1],
+                ['a👍🏽b', [static::createFromString('a👍🏽'), static::createFromString('b')], 2],
+                ["ax\u{0301}", [static::createFromString('a'), static::createFromString("x\u{0301}")], 1],
                 [
                     str_repeat('a', 64).str_repeat('b', 64).'end',
                     [

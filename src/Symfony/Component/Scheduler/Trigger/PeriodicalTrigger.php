@@ -151,12 +151,34 @@ class PeriodicalTrigger implements StatefulTriggerInterface
         $from = $this->from;
         $timezone = $from->getTimezone();
         $fromWallClock = $from->format('Y-m-d H:i:s.u');
-        $this->period ??= new \DatePeriod(new \DateTimeImmutable($fromWallClock, $utc), $this->interval, (new \DateTimeImmutable($this->until->setTimezone($timezone)->format('Y-m-d H:i:s.u'), $utc))->modify('+1 day'));
+        $periodStart = new \DateTimeImmutable($fromWallClock, $utc);
+        $periodEnd = (new \DateTimeImmutable($this->until->setTimezone($timezone)->format('Y-m-d H:i:s.u'), $utc))->modify('+1 day');
         // whatever the UTC offsets, a wall clock time two days before $run is before $run: such runs are skipped without converting them
         $skipUntil = (new \DateTimeImmutable($run->setTimezone($timezone)->format('Y-m-d H:i:s.u'), $utc))->modify('-2 days');
+        $period = $this->period ??= new \DatePeriod($periodStart, $this->interval, $periodEnd);
+
+        // Without years or months, every recurrence is the same duration in
+        // wall clock time, and adding the interval k times in UTC is adding
+        // k durations: jump straight to a recurrence near $run instead of
+        // iterating every recurrence since the start date. Months and years
+        // keep the full iteration, repeated addition is not associative there.
+        $interval = $this->interval;
+        if (!$interval->y && !$interval->m && !$interval->invert
+            && 0 <= $interval->d && 0 <= $interval->h && 0 <= $interval->i && 0 <= $interval->s && 0 <= $interval->f
+            && 0 < $seconds = $interval->d * 86400 + $interval->h * 3600 + $interval->i * 60 + $interval->s + $interval->f) {
+            $skip = (int) floor((self::toTimestamp($skipUntil) - self::toTimestamp($periodStart)) / $seconds) - 2;
+
+            if (0 < $skip) {
+                $startTimestamp = self::toTimestamp($periodStart) + $skip * $seconds;
+                $startSecond = (int) floor($startTimestamp);
+                $startMicrosecond = (int) round(($startTimestamp - $startSecond) * 1e6);
+                $period = new \DatePeriod(\DateTimeImmutable::createFromTimestamp($startSecond)->modify('+'.$startMicrosecond.' microseconds'), $interval, $periodEnd);
+            }
+        }
+
         $previous = null;
 
-        foreach ($this->period as $wallClock) {
+        foreach ($period as $wallClock) {
             if (null !== $previous && $wallClock <= $previous) {
                 throw new InvalidArgumentException(\sprintf('The interval of the "%s" trigger does not move the run date forward. Consider using a cron expression instead.', $this->description));
             }

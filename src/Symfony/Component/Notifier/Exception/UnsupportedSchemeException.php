@@ -80,6 +80,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\FakeSms\FakeSmsTransportFactory::class,
             'package' => 'symfony/fake-sms-notifier',
         ],
+        'farazsms' => [
+            'class' => Bridge\FarazSms\FarazSmsTransportFactory::class,
+            'package' => 'symfony/faraz-sms-notifier',
+        ],
         'firebase' => [
             'class' => Bridge\Firebase\FirebaseTransportFactory::class,
             'package' => 'symfony/firebase-notifier',

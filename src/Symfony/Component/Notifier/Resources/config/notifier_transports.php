@@ -75,6 +75,7 @@ return static function (ContainerConfigurator $container) {
         'esendex' => Bridge\Esendex\EsendexTransportFactory::class,
         'expo' => Bridge\Expo\ExpoTransportFactory::class,
         'fake-sms' => Bridge\FakeSms\FakeSmsTransportFactory::class,
+        'faraz-sms' => Bridge\FarazSms\FarazSmsTransportFactory::class,
         'forty-six-elks' => Bridge\FortySixElks\FortySixElksTransportFactory::class,
         'free-mobile' => Bridge\FreeMobile\FreeMobileTransportFactory::class,
         'gateway-api' => Bridge\GatewayApi\GatewayApiTransportFactory::class,

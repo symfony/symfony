@@ -39,6 +39,34 @@ class DefinitionBuilderTest extends TestCase
         $this->assertSame((array) $initialPlaces, $builder->build()->getInitialPlaces());
     }
 
+    public function testClearResetsPlacesAndInitialPlaces()
+    {
+        $builder = new DefinitionBuilder(['a', 'b']);
+        $builder->setInitialPlaces('b');
+
+        $definition = $builder->clear()->addPlace('c')->build();
+
+        $this->assertSame(['c' => 'c'], $definition->getPlaces());
+        $this->assertSame(['c'], $definition->getInitialPlaces());
+    }
+
+    public function testClearRemovesTransitions()
+    {
+        $builder = new DefinitionBuilder(['a', 'b'], [new Transition('publish', 'a', 'b')]);
+        $builder->clear()->addPlaces(['a', 'b']);
+
+        $this->assertSame([], $builder->build()->getTransitions());
+    }
+
+    public function testClearResetsMetadataStore()
+    {
+        $store = new InMemoryMetadataStore();
+        $builder = new DefinitionBuilder(['a']);
+        $builder->setMetadataStore($store);
+
+        $this->assertNotSame($store, $builder->clear()->addPlace('a')->build()->getMetadataStore());
+    }
+
     public function testAddTransition()
     {
         $places = range('a', 'b');

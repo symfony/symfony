@@ -1,0 +1,309 @@
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-07T02:02:44Z
+
+I measured this on macOS arm64 with PHP 8.5.13 and 8.6.0.
+
+What holds up:
+
+- The suite passes on both versions: 2485 tests on 8.3, 2535 with this PR.
+- With the mode off, output is byte-identical to 8.3. I compared 300 random scenarios of 150 steps each (adding, editing, removing and hiding widgets, nested and horizontal containers with gaps, Markdown, resizes, forced renders), also with `finalize()`/`transient()` set at random. The existing mode-off test compares this branch with itself, flags on vs off, so this covers the comparison with 8.3.
+- The `getWidgetRect()` change is limited to the documented one: all 59,878 differences were "8.3 returns the previous rectangle, this PR returns `null`", always for an empty, hidden or detached widget.
+- In tmux (60x10), 45 streamed messages with a transient popup opening and closing: every message row reached scrollback exactly once, in order, each of 80 snapshots taken during the run was a prefix of the final scrollback, no live row ever entered it, and the prompt lands below the footer after `stop()`.
+
+Issues:
+
+**1. Changing a committed widget after it scrolled off loses or duplicates rows.** The writer replays only when the committed count drops below the number of rows already pushed (`$committed < $this->scrollbackLineCount`), not whenever the committed prefix gets shorter. With a final `A` (2 rows), final `m1` to `m4` and a footer, on 4 rows (`A1 A2 m1` already in scrollback):
+
+```php
+$tui = new Tui(committedRegions: true);
+$tui->add($a = (new TextWidget("A1\nA2"))->finalize());
+foreach (range(1, 4) as $i) {
+    $tui->add((new TextWidget("m$i"))->finalize());
+}
+$tui->add(new TextWidget('footer'));
+// later
+$a->setText('Y1');
+```
+
+In tmux, 40x4:
+
+```
+before:  A1 A2 m1 m2 m3 m4 footer
+after:   A1 A2 m1 m3 m4 (blank) footer
+```
+
+`m2` is gone from both scrollback and screen. If `A` grows to 3 rows instead, `m1` ends up twice in scrollback and the new rows never show (checked with `ScreenBuffer`). A change at the same height leaves the old text in scrollback. Since `finalize()` commits every rendered row above the widget, a widget that was never finalized is exposed too. Replaying whenever a row that was already pushed changes would fix it; otherwise the contract should say that committed rows must never change.
+
+**2. Every resize replays the whole transcript, and under Termux this happens on every keyboard toggle.** `handleResize()` calls `requestRender(true)`. Its `reset()` sets `previousWidth` to -1, which `writeSplitFrame()` treats as a width change. With 300 committed rows on 80x24, a same-size SIGWINCH (tmux reattach) and a height-only resize each clear the scrollback and rewrite all 300 rows. That matches the legacy writer, but the description mentions only width changes. Under Termux it is a regression: a height-only change writes 6 bytes with the mode off and 6577 bytes, including `\e[3J`, with it on, because `followTermuxHeightChange()` resets in this mode.
+
+**3. Rendering is slower with the mode off.** `cacheRegions()` walks the children of every container render even when the mode is off. With 3000 messages and only the footer changing, over 3 alternating rounds:
+
+| | 8.3 | this PR |
+|---|---|---|
+| flat | 6.69 to 6.90 ms/frame | 7.52 to 7.77 ms/frame |
+| each message in a container | 7.55 to 7.63 ms/frame | 8.61 to 9.46 ms/frame |
+
+In the flat case, skipping the walk brings it back to about 7.0 ms/frame; the rest comes from the new cache checks. Skipping the region bookkeeping when the mode is off should recover most of it.
+
+Not covered: the long streamed reply from the description (my tmux scenario never made the legacy writer replay), reflow on width changes in terminals other than tmux, and `getWidgetRect()` with the mode on.
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-07T03:29:23Z
+
+Thank you for the review and for measuring it, the reproductions made this easy to act on. Three commits on top:
+
+**1. Changing rows above a finalized widget.** You are right, and the description promised more than the code did. Rows that have scrolled out cannot be repaired in place; the only remedy is a replay, and detecting the change in the library means tracking every row above the boundary for an application that broke the contract it opted into. I took your second option: the contract now says that rows above a finalized widget must not change, and that an application which changes or removes them must call `requestRender(true)`, which replays the frame once (docblocks of `finalize()` and of the constructor argument, 3e3837b74a). A test covers your case with the forced render: shrink, growth, change in place and removal all end with a correct scrollback and screen. The replay when the committed part gets shorter than what already scrolled out is unchanged.
+
+**2. Resize.** A resize signal at an unchanged size no longer replays: the rows on screen are written again where they are, because multiplexers hand back a screen that cannot be trusted, and nothing is cleared or pushed again (c1a8d7405b). For 200 committed messages on 80x24 that is 1,566 bytes instead of 13,672, without `\e[3J`, and it does not depend on the transcript length.
+
+A real size change still replays, height-only included, and the description now says so instead of "width". What a terminal does with the rows on screen when its height changes differs between terminals, and the live part is anchored to the bottom, so a replay is the only result I can guarantee. That includes Termux: each keyboard toggle replays with the mode on. Keeping the cheap follow there means adjusting the count of rows already pushed for the rows Termux moves in both directions, with a replay whenever the shrink reaches the live part; a wrong count silently loses or duplicates committed rows and can only be verified on a device. I listed it as a known limit of the mode instead. It can be added later if someone needs it.
+
+**3. Mode-off cost.** With the mode off, the renderer now does no region bookkeeping at all (7c8b5d55a9). Same scenario as yours (3000 messages, only the footer changing, 120x24, PHP 8.5.12, medians of 7 alternating rounds of 300 frames, ms/frame):
+
+| | 8.3 | before, off | after, off | after, on |
+|---|---|---|---|---|
+| flat | 8.05 | 8.83 | 8.02 | 7.99 |
+| each message in a container | 8.82 | 10.27 | 9.00 | 8.91 |
+
+With the mode on, nothing scales with the committed count: at 1000 / 3000 / 10000 messages, on vs off is 2.68/2.63, 7.95/7.96 and 26.8/26.5 ms/frame flat.
+
+Mode-off output is still byte-identical to 8.3: 300 seeded random sessions of 61 frames each, including resizes, same-size signals, scroll offsets and forced renders, 0 mismatches, also with `finalize()`/`transient()` set at random. `getWidgetRect()` differs only in the documented way.
+
+I updated the description and the RFC text to match.
+
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-07T06:45:37Z
+
+Thanks, I re-measured all three points on c1a8d7405b.
+
+**What holds**
+
+- **Rows above a finalized widget:** with `requestRender(true)`, shrinking, growing, changing and removing the widget all end with a correct scrollback and screen.
+- **Same-size signal:**
+  - 300 committed messages on 80x24 now take 499 bytes without `\e[3J`. Before, they took 6,577 bytes with `\e[3J`.
+  - With 200 messages, scrollback and screen are identical before and after, with no duplicated row.
+  - New commits, or live rows that grow or shrink in the same frame, match a session that got no signal.
+- **Mode-off output:** still byte-identical to 8.3 over 300 seeded sessions.
+- **Mode-off cost:** gone. 3000 messages, 300 frames, 5 alternating rounds:
+
+  | | 8.3 | PR, mode off |
+  |---|---|---|
+  | flat | 16.0–16.5 ms/frame | 15.9–16.3 |
+  | in containers | 16.3–16.7 ms/frame | 16.0–16.4 |
+
+  The machine was loaded, which is why these numbers are about twice yours.
+- **Tests:** the suite passes, 2544 tests on PHP 8.5 and 8.6.
+
+**One regression in the same-size repaint**
+
+The repaint now writes only the frame's own rows. When the frame is shorter than the screen, whatever else is on the screen below it stays there. That is exactly the case the signal exists for: on a reattach the screen cannot be trusted. Before this commit the replay cleared it, and with the mode off it is still cleared.
+
+Reproduced in tmux (50x12):
+1. Run 3 committed messages plus an editor and a footer.
+2. Write over the whole screen through the pane's tty, then restore the cursor.
+3. Send `kill -WINCH` to the app.
+
+| | after the same-size SIGWINCH |
+|---|---|
+| 8.3, mode off | clean |
+| 3cb9cd6279, mode on | clean |
+| c1a8d7405b, mode on | the 7 rows below `footer` still show the junk |
+
+In a ScreenBuffer harness with the same setup, 4 of 6 scenarios with a short transcript keep stale rows (up to 6). With 40 messages, the frame fills the screen and all scenarios are clean. The existing tests don't notice: the suite passes with and without the fix below.
+
+Erasing below the frame on a stale repaint fixes it:
+
+```diff
+-        $screen = $this->screenStale ? [] : ($this->previousLines?->toArray() ?? []);
++        $stale = $this->screenStale;
++        $screen = $stale ? [] : ($this->previousLines?->toArray() ?? []);
+         $this->screenStale = false;
+@@
++        // Rows below a frame shorter than the screen are not ours either, but nothing else repaints them
++        if ($stale && $height > 0 && $height < $rows) {
++            $buffer .= $this->moveToRow($height - 1)."\x1b[B\r\x1b[J\x1b[A";
++        }
+         if (0 === $this->splitContentLineCount) {
+```
+
+With it, all 12 harness scenarios (3 cursor placements each) match the reference, the tmux pane is clean, and the suite still passes (2544 tests on 8.5 and 8.6). A ScreenBuffer test that writes junk below a short frame before the signal would cover it.
+
+**Minor:** with the mode on, I measure about 7% (flat) and 10% (containers) above mode off: 17.1–17.5 vs 15.9–16.3 ms/frame flat, 17.8–18.1 vs 16.0–16.4 in containers. Your table shows them equal. My bench finalizes every message except the last, so the setup may differ from yours; it is small either way.
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-07T14:25:29Z
+
+Thanks for re-measuring, both points are right.
+
+**Same-size repaint.** Fixed in 5e6bb148a5 with your change, plus the empty frame: with `$height > 0` alone, a TUI that owns no row yet left the whole screen as it was, so that case now erases from the first row down. Two tests fail on c1a8d7405b and pass now: junk written below a short frame, over a frame as high as the screen, and over an empty frame, each followed by a same-size signal. I also reproduced your tmux case (50x12): 7 junk rows below the footer on c1a8d7405b, clean with the fix, cursor back on the editor row; with 40 messages, scrollback plus screen is identical before and after, each row once.
+
+**Mode-on cost.** I measured again and you are correct: about 6% slower flat and 10% slower with a container per message, and the same whether the messages are finalized or not. My earlier table was wrong.
+
+The extra time is spent finding out which rows are committed. Each time a container is rendered again, the mode goes over its children once more to add up their committed rows, although the layout step has just visited the same children. Doing that bookkeeping during layout would remove most of the overhead. I'd keep it out of this PR unless you see the overhead as a blocker.
+
+Longer term the mode could make frames cheaper, not slower: committed rows are never repainted, so the renderer would not need to visit them at all, and a frame would cost what the live part costs, however long the transcript is. That is a bigger change and a separate proposal.
+
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-07T14:48:10Z
+
+Thanks, I checked 5e6bb148a5.
+
+- **Same-size repaint:**
+  - With rows of junk written below a short frame, 36 of 36 scenarios now match a session that got no signal. That covers 3 cursor placements, short and long transcripts, and new commits or live changes in the same frame.
+  - In tmux (50x12) the pane is clean after the signal, with the cursor on the same row as on 8.3.
+- **Empty frame:** you were right to add it. My version left a fully garbled screen in place when the TUI owned no row yet. With yours, all 8 cases are clean, with or without shell output above the TUI, and the shell rows above are kept.
+- **New tests:** run against c1a8d7405b's source, `testRepaintScreenErasesTheRowsBelowTheFrameAndKeepsTheCursorRow` and both data sets of `testSameSizeResizeErasesWhatLiesBelowTheFrame` fail. Against my patch, the empty-frame data set fails. With 5e6bb148a5 they pass.
+- **Unchanged since my last check:**
+  - The suite passes, 2548 tests on 8.5 and 8.6.
+  - Mode-off output is byte-identical to 8.3 over 300 seeded sessions.
+  - A same-size signal with 300 committed messages still takes 499 bytes without `\e[3J`.
+- **Mode-on cost:** agreed, ~6–10% is not a blocker for me. Moving the bookkeeping into layout is a fine follow-up.
+
+One correction to my previous comment: I wrote that the suite passed with my patch. That run used a vendor directory symlinked from another checkout, so PHPUnit loaded the unpatched source. The numbers above come from a fixed setup.
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-07T22:42:52Z
+
+As for performance followup, I'm working on it further.
+
+https://github.com/ineersa/agent-core/issues/993
+https://github.com/ineersa/symfony/compare/tui-committed-live...poc/tui-skip-committed
+
+Committed rows are never repainted on ordinary frames. If containers skip their committed prefix when they re-render, and the writer accepts a frame that is a tail with a count of rows already pushed, per-frame cost follows the live part and the rows on screen.
+
+So far wired up as an experiment to coding agent and did some benchmarks and results are very promising.
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-23T03:20:07Z
+
+@nicolas-grekas Rebased on 8.3, all checks are green.
+
+- I kept `removeWidgetRect()` from #69186 and added `placementPasses` to its `unset()`, as you suggested there. Thanks for that note.
+- The last commit is new. It makes the mode work with a Tui that is stopped and started again. At the same terminal size, rows already in scrollback are not written again, and only the rows that were on screen are drawn from the cursor on. If the size changed in between, the frame is replayed once.
+
+With the mode off, output is still byte-identical to 8.3 over 300 random sessions of 400 frames. With the mode on, those sessions also give the same bytes as before the rebase.
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-23T16:38:59Z
+
+Thanks @phcorp !
+Fixed with your patch and your test.
+
+My checks missed it because every session started on the top row of an empty terminal, now updated test harness for this case too.
+
+I also confirmed in tmux that erasing from the top-left corner pushes the screen into scrollback, and that erasing from the second column doesn't, including with an empty frame.
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-27T22:56:10Z
+
+@nicolas-grekas @phcorp
+I've tried `$tui->commit($widget)` both in Symfony TUI and integrating into my coding agent.
+I like idea, and performance gains are substantial, but if content needs redraw it brings some issues to the table.
+
+I've tried 2 options:
+ - `commit()` with an optional application-provided replay callback.
+ - `commit()` with an explicit `replaceCommitted(iterable $widgets)` and a resize event, leaving the application in control of when to reconstruct the history.
+
+The numbers below are from the second implementation.
+
+### Component benchmark
+
+10,000 synthetic messages in nested widgets, 120×40 terminal.
+
+The middle column is a separate optimization I'm using in my fork. It keeps the widgets in the tree but skips rendering subtrees that have already reached scrollback. This optimization is not part of this PR.
+
+```
+┌───────────────────────────────┬──────────────────┬───────────────┬───────────┐
+│ Median time per frame         │ Current approach │ With skipping │ commit()  │
+├───────────────────────────────┼──────────────────┼───────────────┼───────────┤
+│ Footer update                 │ 0.721 ms         │ 0.040 ms      │ 0.025 ms  │
+│ Streaming another chunk       │ 67.43 ms         │ 0.566 ms      │ 0.114 ms  │
+│ Finishing a message           │ 67.38 ms         │ 0.533 ms      │ 0.115 ms  │
+│ Full redraw at the same width │ 25.58 ms         │ 23.62 ms      │ 303.46 ms │
+└───────────────────────────────┴──────────────────┴───────────────┴───────────┘
+```
+
+### Application benchmark
+
+Hatfield, with a synthetic transcript of 1,998 blocks, also at 120×40.
+```
+┌─────────────────────────────────┬───────────────┬──────────┐
+│                                 │ With skipping │ commit() │
+├─────────────────────────────────┼───────────────┼──────────┤
+│ Retained transcript widgets     │ 1,664         │ 1        │
+│ PHP memory in use after loading │ 34.1 MiB      │ 16.4 MiB │
+│ Streaming another chunk         │ 0.421 ms      │ 0.274 ms │
+│ Resize to a different width     │ 314.5 ms      │ 263.3 ms │
+│ Full redraw at the same width   │ 5.1 ms        │ 263.2 ms │
+└─────────────────────────────────┴───────────────┴──────────┘
+```
+
+### Resize and full redraws
+Once the component forgets the widgets, the application needs to take responsibility for reconstructing them.
+This adds up a lot of complexity on application side, for example need to debounce resize events when dragging and changing terminal width.
+
+### Temporary content
+Even when dropping the widgets, we still need to retain the rendered committed rows that are currently on screen.
+
+For example:
+```
+Before          Menu open       Message E arrives    Menu closed
+A               A               B                    B
+B               B               C                    C
+C               > input         > input              D
+D               choice 1        choice 1             E
+> input         choice 2        choice 2             > input
+footer          footer          footer               footer
+```
+I also experimented with overlays separately, using the existing Compositor and Layer classes. They work well for content painted over an existing layout, but a completion menu like the one above also participates in layout, moving the input to scrollback as it grows.
+
+### Implementation complexity
+This was most surprising result for me.
+I expected implementation become simpler, but it actually was larger then current one, even larger then my optimized fork version with skips.
+Also a lot of complexity moved to application side, and overall it was larger.
+This might be my implementation rather than the approach itself, but I'm leaning towards keeping current approach in this PR and working on a simpler version of the skipping optimization as a separate follow-up.
+
+[Optimization](https://github.com/ineersa/tui/tree/tui-skip-committed) removes most of the performance overhead, although it does not solve the memory overhead of keeping the historical widget tree. That's still a real advantage of `commit()`.
+
+Everything else should be addressed.
+
+What do you think or you have any thoughts on `$tui->commit()`?
+
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-27T23:19:41Z
+
+Thanks for trying both. I prototyped them on top of this PR too ([skipping](https://github.com/phcorp/symfony/commit/c9b685a96d11c54fd75ea3987da5867f6262f885), [`commit()`](https://github.com/phcorp/symfony/commit/5d59a9d4bfc7c2b61261b0c669d00eb4da3690fa)), and I'd keep the current approach here.
+
+With 1,500 Markdown messages in one container:
+
+| | 8.3 | This PR | With skipping | `commit()` |
+|---|---|---|---|---|
+| Streaming | 5.8 ms | 6.2 ms | 0.12 ms | 0.02 ms |
+| Redraw, same width | 2.7 ms | 4.8 ms | 4.7 ms | 474 ms |
+| Memory | 120 MB | 121 MB | 121 MB | 5 MB |
+
+The streaming cost is already there in 8.3, and skipping fixes it without any API change. `commit()` makes redraws much slower, and the renderer still has to compute regions for `transient()`.
+
+Memory is its real advantage. My prototype is about 140 lines with the docblocks and reuses the screen writer from this PR, so it could be added later for long sessions.
+
+@nicolas-grekas would that work for you?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T17:53:03Z
+
+Works for me, thanks both for trying it :) Let's keep the current approach here.
+
+Skipping the finished widgets can be a follow-up. `commit()` too, if long sessions need less memory.
+
+I pushed a small change: `addStyleSheet()` now does a full render in this mode. Before, the first rows were twice in the scrollback, with the old style and with the new one.

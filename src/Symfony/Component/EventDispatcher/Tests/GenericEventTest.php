@@ -56,6 +56,30 @@ class GenericEventTest extends TestCase
         $this->assertEquals($this->event, $result);
     }
 
+    public function testNullArgumentIsAccessibleAsAnOffset()
+    {
+        $this->event->setArgument('name', null);
+
+        $this->assertTrue(isset($this->event['name']));
+        $this->assertNull($this->event['name']);
+    }
+
+    public function testNullOffsetIsAnExistingArgument()
+    {
+        $this->event['name'] = null;
+
+        $this->assertTrue($this->event->hasArgument('name'));
+        $this->assertNull($this->event->getArgument('name'));
+    }
+
+    public function testUnsettingNullArgumentRemovesIt()
+    {
+        $this->event->setArgument('extra', null);
+        unset($this->event['extra']);
+
+        $this->assertSame(['name' => 'Event'], $this->event->getArguments());
+    }
+
     public function testGetArgument()
     {
         // test getting key

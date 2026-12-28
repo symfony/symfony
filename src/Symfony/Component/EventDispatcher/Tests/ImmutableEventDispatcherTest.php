@@ -65,6 +65,42 @@ class ImmutableEventDispatcherTest extends TestCase
         $this->assertTrue($dispatcher->hasListeners('event'));
     }
 
+    public function testListenerPriorityIsSpecificToEachEvent()
+    {
+        $innerDispatcher = new EventDispatcher();
+        $dispatcher = new ImmutableEventDispatcher($innerDispatcher);
+        $listener = static function () {};
+        $innerDispatcher->addListener('before', $listener);
+        $innerDispatcher->addListener('after', $listener, -10);
+
+        $this->assertSame(0, $dispatcher->getListenerPriority('before', $listener));
+        $this->assertSame(-10, $dispatcher->getListenerPriority('after', $listener));
+
+        $innerDispatcher->removeListener('before', $listener);
+
+        $this->assertNull($dispatcher->getListenerPriority('before', $listener));
+        $this->assertSame(-10, $dispatcher->getListenerPriority('after', $listener));
+    }
+
+    public function testListenerListReflectsChangesToTheInnerDispatcher()
+    {
+        $innerDispatcher = new EventDispatcher();
+        $dispatcher = new ImmutableEventDispatcher($innerDispatcher);
+        $listener = static function () {};
+
+        $this->assertFalse($dispatcher->hasListeners());
+
+        $innerDispatcher->addListener('event', $listener);
+
+        $this->assertTrue($dispatcher->hasListeners());
+        $this->assertSame(['event' => [$listener]], $dispatcher->getListeners());
+
+        $innerDispatcher->removeListener('event', $listener);
+
+        $this->assertFalse($dispatcher->hasListeners());
+        $this->assertSame([], $dispatcher->getListeners());
+    }
+
     public function testAddListenerDisallowed()
     {
         $dispatcher = new ImmutableEventDispatcher(new EventDispatcher());

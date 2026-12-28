@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Translation\Tests\Loader;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\Translation\Exception\InvalidResourceException;
@@ -28,6 +29,25 @@ class CsvFileLoaderTest extends TestCase
         $this->assertEquals(['foo' => 'bar'], $catalogue->all('domain1'));
         $this->assertEquals('en', $catalogue->getLocale());
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
+    }
+
+    #[TestWith(["'one|two'|value", ['one|two' => 'value']])]
+    #[TestWith(["message|'It''s ready'", ['message' => "It's ready"]])]
+    #[TestWith(["message|'first\nsecond'", ['message' => "first\nsecond"]])]
+    public function testLoadWithCustomCsvControls(string $csv, array $expected)
+    {
+        $loader = new CsvFileLoader();
+        $loader->setCsvControl('|', "'");
+        $file = tempnam(sys_get_temp_dir(), 'translations');
+
+        try {
+            file_put_contents($file, $csv);
+            $catalogue = $loader->load($file, 'en');
+
+            $this->assertSame($expected, $catalogue->all('messages'));
+        } finally {
+            unlink($file);
+        }
     }
 
     public function testLoadWithUtf8Bom()

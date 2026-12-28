@@ -107,7 +107,7 @@ class TimeValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
-    #[DataProvider('getInvalidTimesWithoutSeconds')]
+    #[DataProvider('getValidTimesWithoutSeconds')]
     public function testInvalidTimesWithoutSeconds(string $time)
     {
         $this->validate($time, $constraint = new Time());
@@ -118,13 +118,25 @@ class TimeValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
-    public static function getInvalidTimesWithoutSeconds()
+    #[DataProvider('provideInvalidShortTimes')]
+    public function testInvalidShortTimes(string $time, string $code)
     {
-        return [
-            ['01:02'],
-            ['00:00'],
-            ['23:59'],
-        ];
+        $constraint = new Time();
+        $constraint->withSeconds = false;
+        $this->validate($time, $constraint);
+
+        $this->buildViolation($constraint->message)
+            ->setParameter('{{ value }}', '"'.$time.'"')
+            ->setCode($code)
+            ->assertRaised();
+    }
+
+    public static function provideInvalidShortTimes(): iterable
+    {
+        yield ['24:00', Time::INVALID_TIME_ERROR];
+        yield ['00:60', Time::INVALID_TIME_ERROR];
+        yield ['12:34:56', Time::INVALID_FORMAT_ERROR];
+        yield ['9:05', Time::INVALID_FORMAT_ERROR];
     }
 
     #[DataProvider('getInvalidTimes')]

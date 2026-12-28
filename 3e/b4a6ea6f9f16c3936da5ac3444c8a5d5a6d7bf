@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T17:07:19Z
+
+Thanks! I pushed a small change: we don't use named arguments in Symfony's code, also not in tests.

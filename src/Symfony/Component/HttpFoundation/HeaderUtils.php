@@ -48,6 +48,11 @@ class HeaderUtils
             throw new \InvalidArgumentException('At least one separator must be specified.');
         }
 
+        // Most headers have no quotes and no escapes: they don't need the regexp below
+        if (false === strpbrk($header, "\"\\\0") && false === strpbrk($separators, "\"\\ \t\n\r\f\v") && \strlen($separators) === \strlen(count_chars($separators, 3))) {
+            return self::splitUnquoted(trim($header), $separators);
+        }
+
         $quotedSeparators = preg_quote($separators, '/');
 
         // a partial result would miss the values at the end of the header
@@ -282,6 +287,48 @@ class HeaderUtils
         }
 
         return $query;
+    }
+
+    /**
+     * Gives the same result as the regexp in split() for headers that have no quotes and no escapes.
+     */
+    private static function splitUnquoted(string $header, string $separators, bool $first = true): array
+    {
+        $whitespace = " \t\n\r\f\v";
+        $nextSeparators = substr($separators, 1);
+
+        if ('' === $nextSeparators && !$first) {
+            $parts = explode($separators, $header, 2);
+            $parts[0] = trim($parts[0], $whitespace);
+
+            if (isset($parts[1])) {
+                $parts[1] = ltrim($parts[1], $whitespace);
+                $value = rtrim($parts[1], $whitespace);
+
+                // the spaces that follow a separator are part of the value, eg "b= " in "a=b= ; c=d"
+                if (!str_ends_with($value, $separators)) {
+                    $parts[1] = $value;
+                }
+            }
+
+            return $parts;
+        }
+
+        $parts = [];
+
+        foreach (explode($separators[0], $header) as $part) {
+            if ('' === $part = ltrim($part, $whitespace)) {
+                continue;
+            }
+
+            if ('' === $nextSeparators) {
+                $parts[] = rtrim($part, $whitespace);
+            } elseif ($subParts = self::splitUnquoted($part, $nextSeparators, false)) {
+                $parts[] = $subParts;
+            }
+        }
+
+        return $parts;
     }
 
     private static function groupParts(array $matches, string $separators, bool $first = true): array

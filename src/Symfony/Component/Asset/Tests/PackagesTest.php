@@ -58,6 +58,32 @@ class PackagesTest extends TestCase
         $this->assertSame('/foo?a', $packages->getUrl('/foo', 'a'));
     }
 
+    public function testNamedPackageWorksWithoutDefault()
+    {
+        $packages = new Packages(null, ['images' => new Package(new StaticVersionStrategy('v1'))]);
+
+        $this->assertSame('v1', $packages->getVersion('/logo.svg', 'images'));
+        $this->assertSame('/logo.svg?v1', $packages->getUrl('/logo.svg', 'images'));
+    }
+
+    public function testNamedPackageDoesNotBecomeTheDefault()
+    {
+        $packages = new Packages(null, ['images' => new Package(new StaticVersionStrategy('v1'))]);
+
+        $this->expectException(LogicException::class);
+        $packages->getUrl('/logo.svg');
+    }
+
+    public function testReplacingNamedPackageLeavesDefaultUnchanged()
+    {
+        $default = new Package(new StaticVersionStrategy('v1'));
+        $packages = new Packages($default, ['images' => $default]);
+        $packages->addPackage('images', new Package(new StaticVersionStrategy('v2')));
+
+        $this->assertSame('/logo.svg?v2', $packages->getUrl('/logo.svg', 'images'));
+        $this->assertSame('/logo.svg?v1', $packages->getUrl('/logo.svg'));
+    }
+
     public function testNoDefaultPackage()
     {
         $this->expectException(LogicException::class);

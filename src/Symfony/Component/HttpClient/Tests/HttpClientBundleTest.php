@@ -161,6 +161,14 @@ class HttpClientBundleTest extends TestCase
         $this->assertTrue($container->hasDefinition('data_collector.http_client'));
     }
 
+    public function testTheTagAwareCacheIsReset()
+    {
+        $container = $this->createContainer();
+        new HttpClientBundle()->getContainerExtension()->load([[]], $container);
+
+        $this->assertSame([['method' => 'reset', 'on_shutdown' => 'flag']], $container->getDefinition('cache.http_client')->getTag('kernel.reset'));
+    }
+
     private function createContainer(): ContainerBuilder
     {
         return new ContainerBuilder(new ParameterBag(['kernel.debug' => false]));

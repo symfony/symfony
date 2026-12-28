@@ -149,6 +149,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
      */
     private array $typeCache = [];
     private array $attributesCache = [];
+    private array $denormalizationAttributesCache = [];
     private array $typePropertiesCache = [];
     private array $discriminatorTypesCache = [];
     private ?TypeContextFactory $typeContextFactory = null;
@@ -293,6 +294,31 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     }
 
     /**
+     * Computes the denormalization context merged with current one. Metadata always wins over global context, as more specific.
+     *
+     * @internal
+     */
+    protected function getAttributeDenormalizationContext(string $class, string $attribute, array $context): array
+    {
+        $context['deserialization_path'] = PropertyPath::append($context['deserialization_path'] ?? '', $attribute);
+
+        if (null === $metadata = $this->getAttributeMetadata($class, $attribute)) {
+            return $context;
+        }
+
+        if (!$metadataContext = $metadata->getDenormalizationContextForGroups($this->getGroups($context))) {
+            return $context;
+        }
+
+        // the attributes cached for the children depend on the options that the metadata changes
+        if ($context['cache_key'] ?? false) {
+            $context['cache_key'] = false === ($metadataKey = $this->getCacheKey(null, $metadataContext)) ? false : $context['cache_key'].'-'.$metadataKey;
+        }
+
+        return array_merge($context, $metadataContext);
+    }
+
+    /**
      * Returns the attribute that the metadata or the callbacks declare for the key.
      *
      * Setters and adders are also reached through other spellings of their attribute, like a different case.
@@ -381,6 +407,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     public function reset(): void
     {
         $this->attributesCache = [];
+        $this->denormalizationAttributesCache = [];
     }
 
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
@@ -461,7 +488,23 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $mappedClass = $nextClass;
         }
 
-        $allowedAttributes = $this->getAllowedAttributes($mappedClass, $context, true);
+        // normalization caches the allowed attributes per class and context,
+        // denormalization recomputed them for every object
+        $allowedAttributesKey = \is_string($context['cache_key']) ? $mappedClass.'-'.$context['cache_key'] : null;
+        if (null !== $allowedAttributesKey && \array_key_exists($allowedAttributesKey, $this->denormalizationAttributesCache)) {
+            $allowedAttributes = $this->denormalizationAttributesCache[$allowedAttributesKey];
+        } else {
+            $allowedAttributes = $this->getAllowedAttributes($mappedClass, $context, true);
+
+            if (null !== $allowedAttributesKey) {
+                if (1000 < \count($this->denormalizationAttributesCache)) {
+                    // stop memory leak if there are many keys
+                    $this->denormalizationAttributesCache = \array_slice($this->denormalizationAttributesCache, 500, null, true);
+                }
+
+                $this->denormalizationAttributesCache[$allowedAttributesKey] = $allowedAttributes;
+            }
+        }
         $excludedTypeProperties = [];
 
         if (false !== $allowedAttributes && null !== $this->classDiscriminatorResolver) {

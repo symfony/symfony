@@ -25,6 +25,7 @@ use Symfony\Contracts\Service\ServiceSubscriberInterface;
 final class UsageTrackingTokenStorage implements TokenStorageInterface, ServiceSubscriberInterface
 {
     private bool $enableUsageTracking = false;
+    private ?RequestStack $requestStack = null;
 
     public function __construct(
         private TokenStorageInterface $storage,
@@ -74,11 +75,16 @@ final class UsageTrackingTokenStorage implements TokenStorageInterface, ServiceS
 
     private function getSession(): SessionInterface
     {
-        return $this->container->get('request_stack')->getSession();
+        return $this->getRequestStack()->getSession();
     }
 
     private function shouldTrackUsage(): bool
     {
-        return $this->enableUsageTracking && $this->container->get('request_stack')->getMainRequest();
+        return $this->enableUsageTracking && $this->getRequestStack()->getMainRequest();
+    }
+
+    private function getRequestStack(): RequestStack
+    {
+        return $this->requestStack ??= $this->container->get('request_stack');
     }
 }

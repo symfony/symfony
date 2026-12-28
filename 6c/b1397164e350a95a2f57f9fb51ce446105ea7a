@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T09:16:48Z
+
+Thanks @AurelienPillevesse. I pushed a shorter version. The valid values are found in one hash map, and `in_array()` still checks all the others, so the result can't change. I also added two tests with more than 16 values, and updated the title and the description.

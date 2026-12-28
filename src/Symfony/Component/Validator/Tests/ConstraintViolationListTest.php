@@ -11,10 +11,10 @@
 
 namespace Symfony\Component\Validator\Tests;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Exception\OutOfBoundsException;
 
 class ConstraintViolationListTest extends TestCase
 {
@@ -30,13 +30,14 @@ class ConstraintViolationListTest extends TestCase
         $this->assertCount(0, $this->list);
     }
 
-    public function testInitWithViolations()
+    public function testConstructorReindexesViolations()
     {
-        $violation = $this->getViolation('Error');
-        $this->list = new ConstraintViolationList([$violation]);
+        $first = $this->getViolation('Error 1');
+        $second = $this->getViolation('Error 2');
+        $list = new ConstraintViolationList(new \ArrayIterator([10 => $first, 20 => $second]));
 
-        $this->assertCount(1, $this->list);
-        $this->assertSame($violation, $this->list[0]);
+        $this->assertCount(2, $list);
+        $this->assertSame([$first, $second], iterator_to_array($list));
     }
 
     public function testAdd()
@@ -50,33 +51,17 @@ class ConstraintViolationListTest extends TestCase
 
     public function testAddAll()
     {
-        $violations = [
-            10 => $this->getViolation('Error 1'),
-            20 => $this->getViolation('Error 2'),
-            30 => $this->getViolation('Error 3'),
-        ];
-        $otherList = new ConstraintViolationList($violations);
-        $this->list->addAll($otherList);
+        $first = $this->getViolation('Error 1');
+        $second = $this->getViolation('Error 2');
+        $third = $this->getViolation('Error 3');
+        $this->list->add($first);
+        $other = new ConstraintViolationList([$second, $third]);
+
+        $this->list->addAll($other);
 
         $this->assertCount(3, $this->list);
-
-        $this->assertSame($violations[10], $this->list[0]);
-        $this->assertSame($violations[20], $this->list[1]);
-        $this->assertSame($violations[30], $this->list[2]);
-    }
-
-    public function testIterator()
-    {
-        $violations = [
-            10 => $this->getViolation('Error 1'),
-            20 => $this->getViolation('Error 2'),
-            30 => $this->getViolation('Error 3'),
-        ];
-
-        $this->list = new ConstraintViolationList($violations);
-
-        // indices are reset upon adding -> array_values()
-        $this->assertSame(array_values($violations), iterator_to_array($this->list));
+        $this->assertSame([$first, $second, $third], iterator_to_array($this->list));
+        $this->assertSame([$second, $third], iterator_to_array($other));
     }
 
     public function testArrayAccess()
@@ -87,14 +72,17 @@ class ConstraintViolationListTest extends TestCase
         $this->assertSame($violation, $this->list[0]);
         $this->assertArrayHasKey(0, $this->list);
 
+        $second = $this->getViolation('Second error');
+        $this->list[10] = $second;
         unset($this->list[0]);
 
         $this->assertArrayNotHasKey(0, $this->list);
-
-        $this->list[10] = $violation;
-
-        $this->assertSame($violation, $this->list[10]);
         $this->assertArrayHasKey(10, $this->list);
+        $this->assertSame($second, $this->list[10]);
+
+        $this->expectException(OutOfBoundsException::class);
+        $this->expectExceptionMessage('The offset "0" does not exist.');
+        $this->list->get(0);
     }
 
     public function testToString()
@@ -124,29 +112,23 @@ class ConstraintViolationListTest extends TestCase
         $this->assertSame($expected, (string) $this->list);
     }
 
-    #[DataProvider('findByCodesProvider')]
-    public function testFindByCodes($code, $violationsCount)
+    public function testFindByCodes()
     {
-        $violations = [
-            $this->getViolation('Error', null, null, 'code1'),
-            $this->getViolation('Error', null, null, 'code1'),
-            $this->getViolation('Error', null, null, 'code2'),
-        ];
+        $first = $this->getViolation('Error 1', null, null, '01');
+        $second = $this->getViolation('Error 2', null, null, '1');
+        $third = $this->getViolation('Error 3', null, null, '01');
+        $uncoded = $this->getViolation('Error without a code');
+        $violations = [$first, $uncoded, $second, $third];
         $list = new ConstraintViolationList($violations);
 
-        $specificErrors = $list->findByCodes($code);
+        $matches = $list->findByCodes('01');
 
-        $this->assertInstanceOf(ConstraintViolationList::class, $specificErrors);
-        $this->assertCount($violationsCount, $specificErrors);
-    }
-
-    public static function findByCodesProvider()
-    {
-        return [
-            ['code1', 2],
-            [['code1', 'code2'], 3],
-            ['code3', 0],
-        ];
+        $this->assertNotSame($list, $matches);
+        $this->assertSame([$first, $third], iterator_to_array($matches));
+        $this->assertSame($violations, iterator_to_array($list));
+        $this->assertSame([$first, $second, $third], iterator_to_array($list->findByCodes(['1', '01'])));
+        $this->assertCount(0, $list->findByCodes('unknown'));
+        $this->assertCount(0, $list->findByCodes([]));
     }
 
     public function testCreateFromMessage()

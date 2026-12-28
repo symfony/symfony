@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T21:19:05Z
+
+Thanks, nice find! I added a fourth fix. With more than 64 KB of message ids, the positions of the keys didn't fit in 16 bits, and some messages were lost. The dumper now uses the 32-bit table of ICU for such catalogues.

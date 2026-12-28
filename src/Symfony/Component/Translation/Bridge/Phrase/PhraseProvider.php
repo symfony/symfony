@@ -153,7 +153,7 @@ class PhraseProvider implements ProviderInterface
         }
 
         $keys = array_unique(array_merge(...$keys));
-        $names = array_map(static fn ($v): ?string => preg_replace('/([\s:,])/', '\\\\\\\\$1', $v), $keys);
+        $names = \array_map(static fn ($v): ?string => preg_replace('/([\s:,])/', '\\\\\\\\$1', $v), $keys);
 
         foreach ($names as $name) {
             $response = $this->client->request('DELETE', 'keys', [

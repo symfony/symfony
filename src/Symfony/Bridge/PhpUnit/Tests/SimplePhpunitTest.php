@@ -90,7 +90,7 @@ class SimplePhpunitTest extends TestCase
         $this->assertSame(1, proc_close($process), $output);
         $this->assertStringContainsString("KO\033[0m src/Fail", $output);
 
-        $counts = array_map('intval', file($project.'/counts'));
+        $counts = \array_map('intval', file($project.'/counts'));
         $this->assertCount(4, $counts);
         $this->assertLessThanOrEqual(2, max($counts));
     }

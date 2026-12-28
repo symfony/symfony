@@ -340,7 +340,7 @@ class TextDescriptor extends Descriptor
             $tagInformation = [];
             foreach ($tags as $tagName => $tagData) {
                 foreach ($tagData as $tagParameters) {
-                    $parameters = array_map(fn ($key, $value) => \sprintf('<info>%s</info>: %s', $key, $this->formatParameter($value)), array_keys($tagParameters), array_values($tagParameters));
+                    $parameters = \array_map(fn ($key, $value) => \sprintf('<info>%s</info>: %s', $key, $this->formatParameter($value)), array_keys($tagParameters), array_values($tagParameters));
                     $parameters = implode(', ', $parameters);
 
                     if ('' === $parameters) {
@@ -569,7 +569,7 @@ class TextDescriptor extends Descriptor
         } else {
             $title .= ' Grouped by Event';
             // Try to see if "events" exists
-            $registeredListeners = \array_key_exists('events', $options) ? array_combine($options['events'], array_map(static fn ($event) => $eventDispatcher->getListeners($event), $options['events'])) : $eventDispatcher->getListeners();
+            $registeredListeners = \array_key_exists('events', $options) ? array_combine($options['events'], \array_map(static fn ($event) => $eventDispatcher->getListeners($event), $options['events'])) : $eventDispatcher->getListeners();
         }
 
         $options['output']->title($title);
@@ -626,7 +626,7 @@ class TextDescriptor extends Descriptor
             $methods = ['ANY'];
         }
 
-        return implode('|', array_map(
+        return implode('|', \array_map(
             static fn (string $method): string => \sprintf('<fg=%s>%s</>', self::VERB_COLORS[$method] ?? 'default', $method),
             $methods
         ));

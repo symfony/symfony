@@ -280,7 +280,7 @@ final class StringTypeResolver implements TypeResolverInterface
                 return $type;
             }
 
-            $variableTypes = array_map(fn (TypeNode $t): Type => $this->getTypeFromNode($t, $typeContext), $node->genericTypes);
+            $variableTypes = \array_map(fn (TypeNode $t): Type => $this->getTypeFromNode($t, $typeContext), $node->genericTypes);
 
             if ($type instanceof CollectionType) {
                 $asList = $type->isList();

@@ -170,7 +170,7 @@ final class CodeExtension extends AbstractExtension
         }
 
         return $this->formatFileExcerpt(
-            array_map(
+            \array_map(
                 self::fixCodeMarkup(...),
                 $this->extractExcerptLines($lines, $line, $srcContext),
             ),
@@ -191,7 +191,7 @@ final class CodeExtension extends AbstractExtension
     {
         $start = max($selectedLine - $srcContext, 1);
 
-        return "<ol start=\"{$start}\">".implode("\n", array_map(
+        return "<ol start=\"{$start}\">".implode("\n", \array_map(
             static fn (string $line, int $num): string => '<li'.(++$num === $selectedLine ? ' class="selected"' : '')."><a class=\"anchor\" id=\"line{$num}\"></a><code>{$line}</code></li>",
             $lines,
             array_keys($lines),

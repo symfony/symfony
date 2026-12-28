@@ -733,7 +733,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
             if (!isset($normalizedHeaders[$lower])) {
                 $parts[$lower] = $lower.'=';
             } else {
-                $parts[$lower] = $lower.'='.implode(',', array_map(rawurlencode(...), (array) $normalizedHeaders[$lower]));
+                $parts[$lower] = $lower.'='.implode(',', \array_map(rawurlencode(...), (array) $normalizedHeaders[$lower]));
             }
         }
         ksort($parts);

@@ -60,7 +60,7 @@ class ArrayDenormalizer implements DenormalizerInterface, DenormalizerAwareInter
             if ($keyType instanceof Type) {
                 // BC layer for type-info < 7.2
                 if (method_exists(Type::class, 'getBaseType')) {
-                    $typeIdentifiers = array_map(static fn (Type $t): string => $t->getBaseType()->getTypeIdentifier()->value, $keyType instanceof UnionType ? $keyType->getTypes() : [$keyType]);
+                    $typeIdentifiers = \array_map(static fn (Type $t): string => $t->getBaseType()->getTypeIdentifier()->value, $keyType instanceof UnionType ? $keyType->getTypes() : [$keyType]);
                 } else {
                     while ($keyType instanceof WrappingTypeInterface) {
                         $keyType = $keyType->getWrappedType();
@@ -82,7 +82,7 @@ class ArrayDenormalizer implements DenormalizerInterface, DenormalizerAwareInter
                     }
                 }
             } else {
-                $typeIdentifiers = array_map(static fn (LegacyType $t): string => $t->getBuiltinType(), \is_array($keyType) ? $keyType : [$keyType]);
+                $typeIdentifiers = \array_map(static fn (LegacyType $t): string => $t->getBuiltinType(), \is_array($keyType) ? $keyType : [$keyType]);
             }
         }
 

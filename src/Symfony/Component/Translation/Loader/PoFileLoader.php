@@ -88,7 +88,7 @@ class PoFileLoader extends FileLoader
                 if (null !== $item['translated']) {
                     $this->saveItem($messages, $item, $flags, $defaults);
                 }
-                array_push($flags, ...array_map('trim', explode(',', substr($line, 2))));
+                array_push($flags, ...\array_map('trim', explode(',', substr($line, 2))));
             } elseif (str_starts_with($line, 'msgctxt "')) {
                 if (null !== $item['translated']) {
                     $this->saveItem($messages, $item, $flags, $defaults);
@@ -145,7 +145,7 @@ class PoFileLoader extends FileLoader
     {
         if (isset($item['ids']['singular'][0])) {
             $id = stripcslashes($item['ids']['singular']);
-            $translated = array_map('stripcslashes', (array) $item['translated']);
+            $translated = \array_map('stripcslashes', (array) $item['translated']);
             if (isset($item['ids']['plural'])) {
                 $id = str_replace('|', '||', $id).'|'.str_replace('|', '||', stripcslashes($item['ids']['plural']));
                 $translated = str_replace('|', '||', $translated);

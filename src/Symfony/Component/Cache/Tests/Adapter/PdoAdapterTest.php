@@ -409,7 +409,7 @@ class PdoAdapterTest extends AdapterTestCase
             $pool->save($pool->getItem('bar')->set('bar'));
 
             $pdo->beginTransaction();
-            $values = array_map(static fn ($item) => $item->get(), iterator_to_array($pool->getItems(['foo', 'bar'])));
+            $values = \array_map(static fn ($item) => $item->get(), iterator_to_array($pool->getItems(['foo', 'bar'])));
             $pdo->commit();
 
             $this->assertSame(['foo' => 'foo', 'bar' => 'bar'], $values);

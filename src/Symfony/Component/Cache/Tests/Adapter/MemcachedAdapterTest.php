@@ -125,9 +125,9 @@ class MemcachedAdapterTest extends AdapterTestCase
         ];
 
         $f = static fn ($s) => ['host' => $s['host'], 'port' => $s['port']];
-        $this->assertSame([$expect], array_map($f, $client1->getServerList()));
-        $this->assertSame([$expect], array_map($f, $client2->getServerList()));
-        $this->assertSame([$expect], array_map($f, $client3->getServerList()));
+        $this->assertSame([$expect], \array_map($f, $client1->getServerList()));
+        $this->assertSame([$expect], \array_map($f, $client2->getServerList()));
+        $this->assertSame([$expect], \array_map($f, $client3->getServerList()));
     }
 
     public static function provideServersSetting(): iterable

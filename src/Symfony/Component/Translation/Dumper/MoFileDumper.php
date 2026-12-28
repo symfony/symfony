@@ -32,7 +32,7 @@ class MoFileDumper extends FileDumper
         ksort($translations, \SORT_STRING);
 
         foreach ($translations as $source => $target) {
-            $offsets[] = array_map('strlen', [$sources, $source, $targets, $target]);
+            $offsets[] = \array_map('strlen', [$sources, $source, $targets, $target]);
             $sources .= $source."\0";
             $targets .= $target."\0";
             ++$size;
@@ -58,7 +58,7 @@ class MoFileDumper extends FileDumper
                           .$this->writeLong($offset[2] + $sourcesStart + $sourcesSize);
         }
 
-        return implode('', array_map($this->writeLong(...), $header))
+        return implode('', \array_map($this->writeLong(...), $header))
                .$sourceOffsets
                .$targetOffsets
                .$sources

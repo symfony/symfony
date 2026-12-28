@@ -159,7 +159,7 @@ final class PhpGenerator
 
             $php .= $decodeFromStream ? $this->line('$data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context) : '';
 
-            $conditions = array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data'), $node->getNodes());
+            $conditions = \array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data'), $node->getNodes());
             $needsFloatCast = $this->needsFloatCast($node);
             $checkJsonLists = $decodeFromStream && $this->hasListAndOtherCollection($node);
 

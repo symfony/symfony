@@ -400,7 +400,7 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyTyp
         $camelProp = $this->camelize($property);
         $getsetter = lcfirst($camelProp); // jQuery style, e.g. read: last(), write: last($item)
 
-        $accessorMethods = array_map(static fn ($prefix) => $prefix.$camelProp, $this->accessorPrefixes);
+        $accessorMethods = \array_map(static fn ($prefix) => $prefix.$camelProp, $this->accessorPrefixes);
 
         if ($allowGetterSetter) {
             $getterPosition = array_search('get'.$camelProp, $accessorMethods, true);

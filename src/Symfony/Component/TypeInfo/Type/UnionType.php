@@ -69,7 +69,7 @@ class UnionType extends Type implements CompositeTypeInterface
         usort($uniqueTypes, static fn (Type $a, Type $b): int => (string) $a <=> (string) $b);
         $this->types = $uniqueTypes;
 
-        $builtinTypesIdentifiers = array_map(
+        $builtinTypesIdentifiers = \array_map(
             static fn (BuiltinType $t): TypeIdentifier => $t->getTypeIdentifier(),
             array_filter($this->types, static fn (Type $t): bool => $t instanceof BuiltinType),
         );

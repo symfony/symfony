@@ -75,7 +75,7 @@ class MailchimpRequestParserTest extends AbstractRequestParserTestCase
 
         $events = $this->createRequestParser()->parse($request, $this->getSecret());
 
-        $this->assertSame(['delivered', 'open'], array_map(static fn ($event) => $event->getName(), $events));
+        $this->assertSame(['delivered', 'open'], \array_map(static fn ($event) => $event->getName(), $events));
     }
 
     public static function provideUnusableEvents(): iterable

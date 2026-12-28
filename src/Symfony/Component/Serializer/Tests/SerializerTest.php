@@ -1123,7 +1123,7 @@ class SerializerTest extends TestCase
 
         $this->assertInstanceOf(Php74Full::class, $th->getData());
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'expectedTypes' => $e->getExpectedTypes(),
             'path' => $e->getPath(),
@@ -1335,7 +1335,7 @@ class SerializerTest extends TestCase
         $this->assertInstanceOf(Php74Full::class, $th->getData()[0]);
         $this->assertInstanceOf(Php74Full::class, $th->getData()[1]);
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'expectedTypes' => $e->getExpectedTypes(),
             'path' => $e->getPath(),
@@ -1390,7 +1390,7 @@ class SerializerTest extends TestCase
 
         $this->assertInstanceOf(Php74Full::class, $th->getData());
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'expectedTypes' => $e->getExpectedTypes(),
             'path' => $e->getPath(),
@@ -1457,7 +1457,7 @@ class SerializerTest extends TestCase
 
         $this->assertInstanceOf(Php80WithPromotedTypedConstructor::class, $th->getData());
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'expectedTypes' => $e->getExpectedTypes(),
             'path' => $e->getPath(),
@@ -1525,7 +1525,7 @@ class SerializerTest extends TestCase
         $this->assertNull($object->bool);
         $this->assertNull($object->int);
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'expectedTypes' => $e->getExpectedTypes(),
             'path' => $e->getPath(),
@@ -1600,7 +1600,7 @@ class SerializerTest extends TestCase
         }
 
         $this->assertSame(0, VariadicIntDummy::$constructed);
-        $this->assertSame([['ints', 'float']], array_map(static fn (NotNormalizableValueException $e) => [$e->getPath(), $e->getCurrentType()], $e->getErrors()));
+        $this->assertSame([['ints', 'float']], \array_map(static fn (NotNormalizableValueException $e) => [$e->getPath(), $e->getCurrentType()], $e->getErrors()));
         $this->assertSame([0 => 1, 2 => 3], $e->getData()->ints);
     }
 
@@ -1638,7 +1638,7 @@ class SerializerTest extends TestCase
             $this->assertInstanceOf(PartialDenormalizationException::class, $th);
         }
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'expectedTypes' => $e->getExpectedTypes(),
             'path' => $e->getPath(),
@@ -1700,7 +1700,7 @@ class SerializerTest extends TestCase
             $serializer->deserialize('{"method":{"iban":1}}', DummyPayment::class, 'json', $context);
             $this->fail('An exception should have been thrown.');
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['method.number'], array_map(static fn (NotNormalizableValueException $e): ?string => $e->getPath(), $e->getErrors()));
+            $this->assertSame(['method.number'], \array_map(static fn (NotNormalizableValueException $e): ?string => $e->getPath(), $e->getErrors()));
         }
     }
 
@@ -1722,7 +1722,7 @@ class SerializerTest extends TestCase
             $this->assertInstanceOf(PartialDenormalizationException::class, $th);
         }
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'useMessageForUser' => $e->canUseMessageForUser(),
             'message' => $e->getMessage(),
@@ -1761,7 +1761,7 @@ class SerializerTest extends TestCase
             $this->assertInstanceOf(PartialDenormalizationException::class, $e);
         }
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'useMessageForUser' => $e->canUseMessageForUser(),
             'message' => $e->getMessage(),
@@ -1794,7 +1794,7 @@ class SerializerTest extends TestCase
             ]);
             self::fail(\sprintf('Failed asserting that exception of type "%s" is thrown.', PartialDenormalizationException::class));
         } catch (PartialDenormalizationException $e) {
-            $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $error): array => [
+            $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $error): array => [
                 'currentType' => $error->getCurrentType(),
                 'path' => $error->getPath(),
                 'useMessageForUser' => $error->canUseMessageForUser(),
@@ -1938,7 +1938,7 @@ class SerializerTest extends TestCase
             ]);
             $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['value', 'child.value', 'child.child.value'], array_map(static fn ($error) => $error->getPath(), $e->getErrors()));
+            $this->assertSame(['value', 'child.value', 'child.child.value'], \array_map(static fn ($error) => $error->getPath(), $e->getErrors()));
         }
     }
 
@@ -2084,7 +2084,7 @@ class SerializerTest extends TestCase
         $this->assertFalse(isset($object->two));
         $this->assertSame('three string', $object->three);
 
-        $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $e): array => [
+        $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $e): array => [
             'currentType' => $e->getCurrentType(),
             'expectedTypes' => $e->getExpectedTypes(),
             'path' => $e->getPath(),
@@ -2184,7 +2184,7 @@ class SerializerTest extends TestCase
             $this->assertIsArray($e->getErrors());
             $this->assertCount(2, $e->getErrors(), 'Expected two denormalization errors');
 
-            $exceptionsAsArray = array_map(static fn (NotNormalizableValueException $ex): array => [
+            $exceptionsAsArray = \array_map(static fn (NotNormalizableValueException $ex): array => [
                 'currentType' => $ex->getCurrentType(),
                 'expectedTypes' => $ex->getExpectedTypes(),
                 'path' => $ex->getPath(),
@@ -2255,7 +2255,7 @@ class SerializerTest extends TestCase
         }
         $this->assertSame('leaf', $object->name);
 
-        $this->assertSame($expectedPaths, array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getErrors()));
+        $this->assertSame($expectedPaths, \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getErrors()));
     }
 
     public static function provideRecursiveConstructorClasses(): iterable
@@ -2304,7 +2304,7 @@ class SerializerTest extends TestCase
             $expectedPaths[] = str_repeat('children[0].', $i).'name';
         }
 
-        $this->assertSame($expectedPaths, array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getErrors()));
+        $this->assertSame($expectedPaths, \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getErrors()));
     }
 }
 

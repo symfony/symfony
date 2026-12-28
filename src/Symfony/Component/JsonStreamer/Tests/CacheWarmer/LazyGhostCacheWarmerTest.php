@@ -30,7 +30,7 @@ class LazyGhostCacheWarmerTest extends TestCase
         $this->lazyGhostsDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/lazy_ghost';
 
         if (is_dir($this->lazyGhostsDir)) {
-            array_map('unlink', glob($this->lazyGhostsDir.'/*'));
+            \array_map('unlink', glob($this->lazyGhostsDir.'/*'));
             rmdir($this->lazyGhostsDir);
         }
     }
@@ -40,7 +40,7 @@ class LazyGhostCacheWarmerTest extends TestCase
         (new LazyGhostCacheWarmer([ClassicDummy::class], $this->lazyGhostsDir))->warmUp('useless');
 
         $this->assertSame(
-            array_map(fn (string $c): string => \sprintf('%s/%s.php', $this->lazyGhostsDir, hash('xxh128', $c)), [ClassicDummy::class]),
+            \array_map(fn (string $c): string => \sprintf('%s/%s.php', $this->lazyGhostsDir, hash('xxh128', $c)), [ClassicDummy::class]),
             glob($this->lazyGhostsDir.'/*'),
         );
     }

@@ -110,7 +110,7 @@ class StatsCommand extends Command
 
     private function outputText(SymfonyStyle $io, SymfonyStyle $errorIo, array $outputTable, array $uncountableTransports): void
     {
-        $rows = array_map(static fn (array $row): array => [OutputFormatter::escape($row[0]), $row[1]], $outputTable);
+        $rows = \array_map(static fn (array $row): array => [OutputFormatter::escape($row[0]), $row[1]], $outputTable);
         $io->table(['Transport', 'Count'], $rows);
 
         if ($uncountableTransports) {

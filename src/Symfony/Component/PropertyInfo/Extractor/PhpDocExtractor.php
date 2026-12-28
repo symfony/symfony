@@ -175,7 +175,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
         /** @var DocBlock\Tags\Var_|DocBlock\Tags\Return_|DocBlock\Tags\Param $tag */
         foreach ($docBlock->getTagsByName('param') as $tag) {
             if ($tag && null !== $tag->getType()) {
-                $types[] = array_map(fn (LegacyType $type) => $this->resolveLegacyClassKeywords($type, $class, $declaringClass), $this->phpDocTypeHelper->getTypes($tag->getType()));
+                $types[] = \array_map(fn (LegacyType $type) => $this->resolveLegacyClassKeywords($type, $class, $declaringClass), $this->phpDocTypeHelper->getTypes($tag->getType()));
             }
         }
 
@@ -486,7 +486,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
 
         if ($type instanceof GenericType) {
             $wrappedType = $this->resolveClassKeywords($type->getWrappedType(), $typeContext);
-            $variableTypes = array_map(fn (Type $variableType): Type => $this->resolveClassKeywords($variableType, $typeContext), $type->getVariableTypes());
+            $variableTypes = \array_map(fn (Type $variableType): Type => $this->resolveClassKeywords($variableType, $typeContext), $type->getVariableTypes());
 
             if ($wrappedType === $type->getWrappedType() && $variableTypes === $type->getVariableTypes()) {
                 return $type;
@@ -496,7 +496,7 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
         }
 
         if ($type instanceof UnionType) {
-            $types = array_map(fn (Type $unionType): Type => $this->resolveClassKeywords($unionType, $typeContext), $type->getTypes());
+            $types = \array_map(fn (Type $unionType): Type => $this->resolveClassKeywords($unionType, $typeContext), $type->getTypes());
 
             if ($types === $type->getTypes()) {
                 return $type;
@@ -601,6 +601,6 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
 
         $resolve = fn (LegacyType $type) => $this->resolveLegacyClassKeywords($type, $class, $declaringClass);
 
-        return new LegacyType($type->getBuiltinType(), $type->isNullable(), $resolvedClass, $type->isCollection(), array_map($resolve, $type->getCollectionKeyTypes()), array_map($resolve, $type->getCollectionValueTypes()));
+        return new LegacyType($type->getBuiltinType(), $type->isNullable(), $resolvedClass, $type->isCollection(), \array_map($resolve, $type->getCollectionKeyTypes()), \array_map($resolve, $type->getCollectionValueTypes()));
     }
 }

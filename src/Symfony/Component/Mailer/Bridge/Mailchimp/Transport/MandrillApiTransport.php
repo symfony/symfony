@@ -168,9 +168,9 @@ class MandrillApiTransport extends AbstractApiTransport
     {
         $getAddress = static fn (Address $address) => $address->getAddress();
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
-        $to = array_map($getAddress, $email->getTo());
-        $bcc = array_diff(array_map($getAddress, $email->getBcc()), $to);
-        $cc = array_diff(array_map($getAddress, $email->getCc()), $to);
+        $to = \array_map($getAddress, $email->getTo());
+        $bcc = array_diff(\array_map($getAddress, $email->getBcc()), $to);
+        $cc = array_diff(\array_map($getAddress, $email->getCc()), $to);
 
         $recipients = [];
         foreach ($envelope->getRecipients() as $recipient) {

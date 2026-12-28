@@ -358,7 +358,7 @@ class Connection implements ResetInterface
             $queryBuilder->setMaxResults($limit);
         }
 
-        return array_map(
+        return \array_map(
             $this->decodeEnvelopeHeaders(...),
             $this->executeQuery($queryBuilder->getSQL(), $queryBuilder->getParameters(), $queryBuilder->getParameterTypes())->fetchAllAssociative()
         );

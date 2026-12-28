@@ -66,9 +66,9 @@ class TemplateIteratorTest extends TestCase
 
             $iterator = new TemplateIterator($this->createStub(Kernel::class), [], $dir);
 
-            $this->assertSame(array_map(static fn ($letter) => $letter.'.html.twig', range('a', 'j')), iterator_to_array($iterator, false));
+            $this->assertSame(\array_map(static fn ($letter) => $letter.'.html.twig', range('a', 'j')), iterator_to_array($iterator, false));
         } finally {
-            array_map('unlink', glob($dir.'/*'));
+            \array_map('unlink', glob($dir.'/*'));
             rmdir($dir);
         }
     }

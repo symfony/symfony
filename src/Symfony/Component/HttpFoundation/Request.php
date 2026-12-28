@@ -680,7 +680,7 @@ class Request
      */
     public static function setTrustedHosts(array $hostPatterns): void
     {
-        self::$trustedHostPatterns = array_map(static fn ($hostPattern) => \sprintf('{%s}i', $hostPattern), $hostPatterns);
+        self::$trustedHostPatterns = \array_map(static fn ($hostPattern) => \sprintf('{%s}i', $hostPattern), $hostPatterns);
         self::$trustedHostsLiterals = [];
         $regexpPatterns = [];
 
@@ -1753,12 +1753,12 @@ class Request
             return $preferredLanguages[0] ?? null;
         }
 
-        $locales = array_map($this->formatLocale(...), array_values($locales));
+        $locales = \array_map($this->formatLocale(...), array_values($locales));
         if (!$preferredLanguages) {
             return $locales[0];
         }
 
-        $combinations = array_merge(...array_map($this->getLanguageCombinations(...), $preferredLanguages));
+        $combinations = array_merge(...\array_map($this->getLanguageCombinations(...), $preferredLanguages));
         foreach ($combinations as $combination) {
             foreach ($locales as $locale) {
                 if ($locale === $combination || str_starts_with($locale, $combination.'_')) {
@@ -1880,7 +1880,7 @@ class Request
      */
     public function getCharsets(): array
     {
-        return $this->charsets ??= array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept-Charset'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
+        return $this->charsets ??= \array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept-Charset'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
     }
 
     /**
@@ -1890,7 +1890,7 @@ class Request
      */
     public function getEncodings(): array
     {
-        return $this->encodings ??= array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept-Encoding'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
+        return $this->encodings ??= \array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept-Encoding'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
     }
 
     /**
@@ -1900,7 +1900,7 @@ class Request
      */
     public function getAcceptableContentTypes(): array
     {
-        return $this->acceptableContentTypes ??= array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
+        return $this->acceptableContentTypes ??= \array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
     }
 
     /**

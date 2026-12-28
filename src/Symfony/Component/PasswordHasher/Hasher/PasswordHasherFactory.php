@@ -94,7 +94,7 @@ class PasswordHasherFactory implements PasswordHasherFactoryInterface
         }
 
         if ($rawConfig ?? null) {
-            $extrapasswordHashers = array_map(function (string $algo) use ($rawConfig): PasswordHasherInterface {
+            $extrapasswordHashers = \array_map(function (string $algo) use ($rawConfig): PasswordHasherInterface {
                 $rawConfig['algorithm'] = $algo;
 
                 return $this->createHasher($rawConfig);

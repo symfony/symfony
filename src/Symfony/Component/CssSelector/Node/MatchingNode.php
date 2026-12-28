@@ -45,7 +45,7 @@ class MatchingNode extends AbstractNode
 
     public function __toString(): string
     {
-        $selectorArguments = array_map(
+        $selectorArguments = \array_map(
             static fn ($n): string => ltrim((string) $n, '*'),
             $this->arguments,
         );

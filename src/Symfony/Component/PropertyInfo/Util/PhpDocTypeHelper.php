@@ -362,7 +362,7 @@ final class PhpDocTypeHelper
                 return Type::collection($type, $value, $key);
             }
 
-            $variableTypes = array_map(fn ($t) => $this->getType($t), $genericTypes);
+            $variableTypes = \array_map(fn ($t) => $this->getType($t), $genericTypes);
 
             return Type::generic($type, ...array_filter($variableTypes));
         }

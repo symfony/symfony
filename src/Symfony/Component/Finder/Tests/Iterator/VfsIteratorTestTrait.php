@@ -168,7 +168,7 @@ trait VfsIteratorTestTrait
 
     protected function assertSameVfsIterator(array $expected, \Traversable $iterator)
     {
-        $values = array_map(fn (\SplFileInfo $fileinfo) => $this->stripSchemeFromVfsPath($fileinfo->getPathname()), iterator_to_array($iterator));
+        $values = \array_map(fn (\SplFileInfo $fileinfo) => $this->stripSchemeFromVfsPath($fileinfo->getPathname()), iterator_to_array($iterator));
 
         $this->assertEquals($expected, array_values($values));
     }

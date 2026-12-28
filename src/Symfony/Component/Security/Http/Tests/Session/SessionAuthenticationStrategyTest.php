@@ -129,7 +129,7 @@ class SessionAuthenticationStrategyTest extends TestCase
         }
 
         session_write_close();
-        array_map('unlink', glob($this->savePath.'/*'));
+        \array_map('unlink', glob($this->savePath.'/*'));
         rmdir($this->savePath);
         $this->savePath = null;
     }

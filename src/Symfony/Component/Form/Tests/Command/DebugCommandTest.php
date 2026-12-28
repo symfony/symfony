@@ -281,7 +281,7 @@ class DebugCommandTest extends TestCase
         $coreExtension = new CoreExtension();
         $loadTypesRefMethod = (new \ReflectionObject($coreExtension))->getMethod('loadTypes');
         $coreTypes = $loadTypesRefMethod->invoke($coreExtension);
-        $coreTypes = array_map(static fn (FormTypeInterface $type) => $type::class, $coreTypes);
+        $coreTypes = \array_map(static fn (FormTypeInterface $type) => $type::class, $coreTypes);
         sort($coreTypes);
 
         return $coreTypes;

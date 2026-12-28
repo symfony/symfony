@@ -22,7 +22,7 @@ class AbstractRequestRateLimiterTest extends TestCase
     #[DataProvider('provideRateLimits')]
     public function testConsume(array $rateLimits, ?RateLimit $expected)
     {
-        $rateLimiter = new MockAbstractRequestRateLimiter(array_map(function (RateLimit $rateLimit) {
+        $rateLimiter = new MockAbstractRequestRateLimiter(\array_map(function (RateLimit $rateLimit) {
             $limiter = $this->createStub(LimiterInterface::class);
             $limiter->method('consume')->willReturn($rateLimit);
 

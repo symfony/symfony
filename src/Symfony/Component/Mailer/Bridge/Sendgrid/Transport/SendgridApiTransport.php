@@ -102,16 +102,16 @@ class SendgridApiTransport extends AbstractApiTransport
         }
 
         $personalization = [
-            'to' => array_map($addressStringifier, $this->getRecipients($email, $envelope)),
+            'to' => \array_map($addressStringifier, $this->getRecipients($email, $envelope)),
             'subject' => $email->getSubject(),
         ];
-        if ($emails = array_map($addressStringifier, $email->getCc())) {
+        if ($emails = \array_map($addressStringifier, $email->getCc())) {
             $personalization['cc'] = $emails;
         }
-        if ($emails = array_map($addressStringifier, $email->getBcc())) {
+        if ($emails = \array_map($addressStringifier, $email->getBcc())) {
             $personalization['bcc'] = $emails;
         }
-        if ($emails = array_map($addressStringifier, $email->getReplyTo())) {
+        if ($emails = \array_map($addressStringifier, $email->getReplyTo())) {
             // Email class supports an array of reply-to addresses,
             // but SendGrid only supports a single address
             $payload['reply_to'] = $emails[0];

@@ -124,7 +124,7 @@ class ErrorDetailsStampTest extends TestCase
 
         // FlattenExceptionNormalizer drops trace args, mirror that on the expected stamp
         $flattenException = $stamp->getFlattenException();
-        $trace = array_map(static function (array $frame): array {
+        $trace = \array_map(static function (array $frame): array {
             unset($frame['args']);
 
             return $frame;

@@ -95,8 +95,8 @@ class FlockStoreTest extends AbstractStoreTestCase
 
     public function testCombinedStoreLocksEachDirectory()
     {
-        $directories = array_map(static fn ($name) => sys_get_temp_dir().'/sf_lock_combined_'.$name.'_'.hash('xxh32', __FILE__), ['a', 'b', 'c']);
-        $store = new CombinedStore(array_map(static fn ($directory) => new FlockStore($directory), $directories), new ConsensusStrategy());
+        $directories = \array_map(static fn ($name) => sys_get_temp_dir().'/sf_lock_combined_'.$name.'_'.hash('xxh32', __FILE__), ['a', 'b', 'c']);
+        $store = new CombinedStore(\array_map(static fn ($directory) => new FlockStore($directory), $directories), new ConsensusStrategy());
 
         $key1 = new Key(__METHOD__);
         $key2 = new Key(__METHOD__);
@@ -113,7 +113,7 @@ class FlockStoreTest extends AbstractStoreTestCase
             $store->delete($key2);
 
             foreach ($directories as $directory) {
-                array_map('unlink', glob($directory.'/*'));
+                \array_map('unlink', glob($directory.'/*'));
                 rmdir($directory);
             }
         }

@@ -27,7 +27,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
-use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\VarExporter\DeepCloner;
@@ -833,11 +832,6 @@ trait ContentLoaderTrait
 
                 if (!\is_string($envExpr) || !\is_bool($stringable) || !$validKeys) {
                     throw new InvalidArgumentException(\sprintf('"!env_closure" tag only accepts a string value or an array [value, default, stringable] in "%s".', $file));
-                }
-
-                try {
-                    $envExpr = $this->container->getParameterBag()->resolveValue($envExpr);
-                } catch (ParameterNotFoundException) {
                 }
 
                 return new EnvClosureArgument($envExpr, $default, $stringable);

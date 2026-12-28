@@ -13,8 +13,10 @@ namespace Symfony\Component\Lock\Store;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
+use Doctrine\DBAL\Exception\ConnectionLost;
 use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\ParameterType;
@@ -126,13 +128,15 @@ class DoctrineDbalStore implements PersistingStoreInterface
         $inTransaction = $this->conn->isTransactionActive();
 
         try {
-            $this->conn->executeStatement($sql, [
+            $this->retryOnLostConnection(fn () => $this->conn->executeStatement($sql, [
                 $this->getKeyName($key),
                 $this->getUniqueToken($key),
             ], [
                 ParameterType::STRING,
                 ParameterType::STRING,
-            ]);
+            ]));
+        } catch (ConnectionLost $e) {
+            throw $e;
         } catch (TableNotFoundException) {
             if (!$this->conn->isTransactionActive() || $this->platformSupportsTableCreationInTransaction()) {
                 $this->createMissingTable();
@@ -197,7 +201,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
         ];
 
         try {
-            $rows = $this->executeInSavepoint($sql, $params, $types);
+            $rows = $this->retryOnLostConnection(fn () => $this->executeInSavepoint($sql, $params, $types));
         } catch (TableNotFoundException) {
             // PostgreSQL supports DDL inside a transaction, so we can always create the table.
             $this->createMissingTable();
@@ -230,7 +234,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
         $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement($ttl)}, $this->tokenCol = ? WHERE $this->idCol = ? AND ($this->tokenCol = ? OR $this->expirationCol <= {$this->getCurrentTimestampStatement()})";
         $uniqueToken = $this->getUniqueToken($key);
 
-        $result = $this->conn->executeQuery($sql, [
+        $result = $this->retryOnLostConnection(fn () => $this->conn->executeQuery($sql, [
             $uniqueToken,
             $this->getKeyName($key),
             $uniqueToken,
@@ -238,7 +242,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             ParameterType::STRING,
             ParameterType::STRING,
             ParameterType::STRING,
-        ]);
+        ]));
 
         // If this method is called twice in the same second, the row wouldn't be updated. We have to call exists to know if we are the owner
         if (!$result->rowCount() && !$this->exists($key)) {
@@ -254,10 +258,10 @@ class DoctrineDbalStore implements PersistingStoreInterface
             return;
         }
 
-        $this->conn->delete($this->table, [
+        $this->retryOnLostConnection(fn () => $this->conn->delete($this->table, [
             $this->idCol => $this->getKeyName($key),
             $this->tokenCol => $this->getUniqueToken($key),
-        ]);
+        ]));
     }
 
     public function exists(Key $key): bool
@@ -267,13 +271,13 @@ class DoctrineDbalStore implements PersistingStoreInterface
         }
 
         $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = ? AND $this->tokenCol = ? AND $this->expirationCol > {$this->getCurrentTimestampStatement()}";
-        $result = $this->conn->fetchOne($sql, [
+        $result = $this->retryOnLostConnection(fn () => $this->conn->fetchOne($sql, [
             $this->getKeyName($key),
             $this->getUniqueToken($key),
         ], [
             ParameterType::STRING,
             ParameterType::STRING,
-        ]);
+        ]));
 
         return (bool) $result;
     }
@@ -436,6 +440,30 @@ class DoctrineDbalStore implements PersistingStoreInterface
             $platform instanceof SQLServerPlatform => true,
             default => false,
         };
+    }
+
+    /**
+     * Runs the statement again when the server ended the connection, e.g. while a worker was idle: DBAL closes it, so the second run opens a new one.
+     */
+    private function retryOnLostConnection(\Closure $statement): mixed
+    {
+        $inTransaction = $this->conn->isTransactionActive();
+
+        try {
+            return $statement();
+        } catch (ConnectionLost $e) {
+            // The transaction of the caller is lost too, so the caller has to know
+            if ($inTransaction) {
+                throw $e;
+            }
+        }
+
+        // A new connection would read from a replica
+        if ($this->conn instanceof PrimaryReadReplicaConnection) {
+            $this->conn->ensureConnectedToPrimary();
+        }
+
+        return $statement();
     }
 
     /**

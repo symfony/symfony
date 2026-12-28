@@ -50,6 +50,29 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
 
     #[RequiresPhpExtension('pdo_pgsql')]
     #[Group('integration')]
+    public function testReconnectsAfterPostgreSQLEndedTheConnection()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+
+        try {
+            $cache = new PdoAdapter($dsn.';application_name=sf_pdo_adapter');
+            $cache->get('foo', static fn () => 'bar');
+            $this->assertTrue($pdo->query("SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE application_name = 'sf_pdo_adapter'")->fetchColumn());
+            sleep(1);
+
+            $this->assertTrue($cache->hasItem('foo'));
+        } finally {
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
     public function testClearInsidePostgreSQLTransactionDoesNotBlockOtherConnections()
     {
         if (!$host = getenv('POSTGRES_HOST')) {

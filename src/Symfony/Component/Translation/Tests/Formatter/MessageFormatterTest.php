@@ -27,6 +27,21 @@ class MessageFormatterTest extends TestCase
     {
         return [
             [
+                'Ada / Ada',
+                '%name% / %name%',
+                ['%name%' => 'Ada'],
+            ],
+            [
+                'Ada Lovelace',
+                ':name :name_last',
+                [':name' => 'Ada', ':name_last' => 'Lovelace'],
+            ],
+            [
+                '%second% / done',
+                '%first% / %second%',
+                ['%first%' => '%second%', '%second%' => 'done'],
+            ],
+            [
                 'There is one apple',
                 'There is one apple',
             ],

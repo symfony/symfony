@@ -509,12 +509,54 @@ class AbstractBrowserTest extends TestCase
     public function testSubmit()
     {
         $client = $this->getBrowser();
-        $client->setNextResponse(new Response('<html><form action="/foo"><input type="submit" /></form></html>'));
-        $crawler = $client->request('GET', 'http://www.example.com/foo/foobar');
+        $client->setNextResponse(new Response(<<<'HTML'
+            <form action="/profile" method="post" enctype="multipart/form-data">
+                <input name="profile[name]" value="Alice">
+                <input type="file" name="profile[avatar]">
+                <button>Save</button>
+            </form>
+            HTML));
+        $crawler = $client->request('GET', 'http://www.example.com/profile/edit');
 
-        $client->submit($crawler->filter('input')->form());
+        $client->submit($crawler->selectButton('Save')->form(), [
+            'profile[name]' => 'Bob',
+            'profile[avatar]' => __FILE__,
+        ], ['Accept-Language' => 'de']);
 
-        $this->assertSame('http://www.example.com/foo', $client->getRequest()->getUri(), '->submit() submit forms');
+        $request = $client->getRequest();
+        $this->assertSame('http://www.example.com/profile', $request->getUri());
+        $this->assertSame(['profile' => ['name' => 'Bob']], $request->getParameters());
+        $this->assertSame(basename(__FILE__), $request->getFiles()['profile']['avatar']['name'] ?? null);
+        $this->assertSame('de', $request->getServer()['Accept-Language']);
+    }
+
+    public function testSubmitFormUsesSelectedButton()
+    {
+        $client = $this->getBrowser();
+        $client->setNextResponse(new Response(<<<'HTML'
+            <form action="/search"><button>Search</button></form>
+            <form action="/draft">
+                <button name="action" value="save">Save</button>
+                <button name="action" value="publish" formaction="/publish">Publish</button>
+            </form>
+            HTML));
+        $client->request('GET', 'http://www.example.com/edit');
+
+        $client->submitForm('Publish');
+
+        $request = $client->getRequest();
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('http://www.example.com/publish', $request->getUri());
+        $this->assertSame(['action' => 'publish'], $request->getParameters());
+    }
+
+    public function testSubmitFormBeforeRequest()
+    {
+        $client = $this->getBrowser();
+
+        $this->expectException(BadMethodCallException::class);
+
+        $client->submitForm('Register');
     }
 
     public function testSubmitForm()
@@ -574,20 +616,6 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame('foo', $server['PHP_AUTH_USER']);
         $this->assertArrayHasKey('PHP_AUTH_PW', $server);
         $this->assertSame('bar', $server['PHP_AUTH_PW']);
-    }
-
-    public function testSubmitPassthroughHeaders()
-    {
-        $client = $this->getBrowser();
-        $client->setNextResponse(new Response('<html><form action="/foo"><input type="submit" /></form></html>'));
-        $crawler = $client->request('GET', 'http://www.example.com/foo/foobar');
-        $headers = ['Accept-Language' => 'de'];
-
-        $client->submit($crawler->filter('input')->form(), [], $headers);
-
-        $server = $client->getRequest()->getServer();
-        $this->assertArrayHasKey('Accept-Language', $server);
-        $this->assertSame('de', $server['Accept-Language']);
     }
 
     public function testFollowRedirect()

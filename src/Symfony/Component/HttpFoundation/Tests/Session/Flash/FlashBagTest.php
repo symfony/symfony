@@ -81,6 +81,22 @@ class FlashBagTest extends TestCase
         $this->assertEquals([$tab], $this->bag->get('array_message'));
     }
 
+    public function testAddAppendsToExistingMessages()
+    {
+        $this->bag->add('notice', 'A new flash message');
+
+        $this->assertSame(['A previous flash message', 'A new flash message'], $this->bag->get('notice'));
+    }
+
+    public function testClear()
+    {
+        $this->bag->add('success', 'Saved');
+
+        $this->assertSame(['notice' => ['A previous flash message'], 'success' => ['Saved']], $this->bag->clear());
+        $this->assertSame([], $this->bag->peekAll());
+        $this->assertSame([], $this->array);
+    }
+
     public function testGet()
     {
         $this->assertEquals([], $this->bag->get('non_existing'));

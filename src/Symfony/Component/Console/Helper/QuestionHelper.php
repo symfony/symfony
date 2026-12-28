@@ -504,16 +504,19 @@ class QuestionHelper extends Helper
 
             try {
                 $value = $interviewer();
+                $validator = $question->getValidator();
+
+                // The validator of a choice question turns the typed text into the selected choices
+                if ($validator && $question instanceof ChoiceQuestion) {
+                    $value = $validator($value);
+                    $validator = null;
+                }
 
                 if ($constraints = $question->getConstraints()) {
                     $this->validateConstraints($value, $constraints);
                 }
 
-                if ($validator = $question->getValidator()) {
-                    return $validator($value);
-                }
-
-                return $value;
+                return $validator ? $validator($value) : $value;
             } catch (MissingInputException $e) {
                 throw $error ?? $e;
             } catch (RuntimeException $e) {

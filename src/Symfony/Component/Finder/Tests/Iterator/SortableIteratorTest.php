@@ -98,6 +98,13 @@ class SortableIteratorTest extends RealIteratorTestCase
         yield 'extension reversed' => [SortableIterator::SORT_BY_EXTENSION, true, ['number10', 'number2', 'lower', 'upper', 'b']];
     }
 
+    public function testSortingASingleFileDoesNotReadItsSize()
+    {
+        $file = new \SplFileInfo(__DIR__.'/not-found');
+
+        $this->assertSame([$file], iterator_to_array(new SortableIterator(new \ArrayIterator([$file]), SortableIterator::SORT_BY_SIZE)));
+    }
+
     public function testSortingPreservesRepeatedIteratorKeys()
     {
         $a = new \SplFileInfo(self::toAbsolute('a.php'));

@@ -52,6 +52,33 @@ class JsonDecodeTest extends TestCase
         ];
     }
 
+    public function testAssociativeDefaultCanBeDisabledForOneCall()
+    {
+        $decoder = new JsonDecode([JsonDecode::ASSOCIATIVE => true]);
+
+        $this->assertInstanceOf(\stdClass::class, $decoder->decode('{}', 'json', [JsonDecode::ASSOCIATIVE => false]));
+        $this->assertSame([], $decoder->decode('{}', 'json'));
+    }
+
+    public function testDecodeOptionsCanBeClearedForOneCall()
+    {
+        $decoder = new JsonDecode([JsonDecode::OPTIONS => \JSON_BIGINT_AS_STRING]);
+        $number = '9223372036854775808';
+
+        $this->assertIsFloat($decoder->decode($number, 'json', [JsonDecode::OPTIONS => 0]));
+        $this->assertSame($number, $decoder->decode($number, 'json'));
+    }
+
+    public function testRecursionDepthCanBeRaisedForOneCall()
+    {
+        $decoder = new JsonDecode([JsonDecode::RECURSION_DEPTH => 2]);
+
+        $this->assertSame([[]], $decoder->decode('[[]]', 'json', [JsonDecode::RECURSION_DEPTH => 3]));
+
+        $this->expectException(UnexpectedValueException::class);
+        $decoder->decode('[[]]', 'json');
+    }
+
     #[DataProvider('decodeProviderException')]
     public function testDecodeWithException(string $value, string $expectedExceptionMessage, array $context)
     {

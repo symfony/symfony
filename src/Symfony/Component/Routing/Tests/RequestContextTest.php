@@ -95,6 +95,18 @@ class RequestContextTest extends TestCase
         $this->assertSame($httpsPort, $context->getHttpsPort());
     }
 
+    #[TestWith(['/app', 'fallback.test', 8080, 8443])]
+    #[TestWith(['//example.org:444/app', 'example.org', 8080, 444])]
+    #[TestWith(['http://example.org:8000/app', 'example.org', 8000, 8443])]
+    public function testFromUriWithCustomFallbackPorts(string $uri, string $host, int $httpPort, int $httpsPort)
+    {
+        $context = RequestContext::fromUri($uri, 'fallback.test', 'https', 8080, 8443);
+
+        $this->assertSame($host, $context->getHost());
+        $this->assertSame($httpPort, $context->getHttpPort());
+        $this->assertSame($httpsPort, $context->getHttpsPort());
+    }
+
     public function testFromUriWithoutTrailingSlash()
     {
         $requestContext = RequestContext::fromUri('https://test.com');

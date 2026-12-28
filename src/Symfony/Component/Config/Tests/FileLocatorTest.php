@@ -62,47 +62,63 @@ class FileLocatorTest extends TestCase
             $loader->locate(__DIR__.'/Fixtures'.\DIRECTORY_SEPARATOR.'foo.xml', __DIR__),
             '->locate() returns the absolute filename if the file exists in one of the paths given in the constructor'
         );
-
-        $loader = new FileLocator([__DIR__.'/Fixtures', __DIR__.'/Fixtures/Again']);
-
-        $this->assertEquals(
-            [__DIR__.'/Fixtures'.\DIRECTORY_SEPARATOR.'foo.xml', __DIR__.'/Fixtures/Again'.\DIRECTORY_SEPARATOR.'foo.xml'],
-            $loader->locate('foo.xml', __DIR__, false),
-            '->locate() returns an array of absolute filenames'
-        );
-
-        $this->assertEquals(
-            [__DIR__.'/Fixtures'.\DIRECTORY_SEPARATOR.'foo.xml', __DIR__.'/Fixtures/Again'.\DIRECTORY_SEPARATOR.'foo.xml'],
-            $loader->locate('foo.xml', __DIR__.'/Fixtures', false),
-            '->locate() returns an array of absolute filenames'
-        );
-
-        $loader = new FileLocator(__DIR__.'/Fixtures/Again');
-
-        $this->assertEquals(
-            [__DIR__.'/Fixtures'.\DIRECTORY_SEPARATOR.'foo.xml', __DIR__.'/Fixtures/Again'.\DIRECTORY_SEPARATOR.'foo.xml'],
-            $loader->locate('foo.xml', __DIR__.'/Fixtures', false),
-            '->locate() returns an array of absolute filenames'
-        );
     }
 
-    public function testLocateThrowsAnExceptionIfTheFileDoesNotExists()
+    public function testCurrentPathTakesPrecedenceOnlyForTheCurrentLookup()
     {
-        $loader = new FileLocator([__DIR__.'/Fixtures']);
+        $first = __DIR__.'/Fixtures';
+        $second = __DIR__.'/Fixtures/Again';
+        $locator = new FileLocator([$first, $second]);
 
-        $this->expectException(FileLocatorFileNotFoundException::class);
-        $this->expectExceptionMessage('The file "foobar.xml" does not exist');
-
-        $loader->locate('foobar.xml', __DIR__);
+        $this->assertSame($second.\DIRECTORY_SEPARATOR.'foo.xml', $locator->locate('foo.xml', $second));
+        $this->assertSame($first.\DIRECTORY_SEPARATOR.'foo.xml', $locator->locate('foo.xml'));
     }
 
-    public function testLocateThrowsAnExceptionIfTheFileDoesNotExistsInAbsolutePath()
+    #[DataProvider('provideSearchPaths')]
+    public function testLocateReturnsAllMatchesInSearchOrderWithoutDuplicates(array $paths, string $currentPath)
     {
-        $loader = new FileLocator([__DIR__.'/Fixtures']);
+        $locator = new FileLocator($paths);
 
-        $this->expectException(FileLocatorFileNotFoundException::class);
+        $this->assertSame([
+            __DIR__.'/Fixtures'.\DIRECTORY_SEPARATOR.'foo.xml',
+            __DIR__.'/Fixtures/Again'.\DIRECTORY_SEPARATOR.'foo.xml',
+        ], $locator->locate('foo.xml', $currentPath, false));
+    }
 
-        $loader->locate(__DIR__.'/Fixtures/foobar.xml', __DIR__);
+    public static function provideSearchPaths(): iterable
+    {
+        $first = __DIR__.'/Fixtures';
+        $second = __DIR__.'/Fixtures/Again';
+
+        yield 'no match in the current path' => [[$first, $second], __DIR__];
+        yield 'current path already first' => [[$first, $second], $first];
+        yield 'current path already last' => [[$second, $first], $first];
+        yield 'current path outside the configured paths' => [[$second], $first];
+    }
+
+    #[DataProvider('provideMissingFiles')]
+    public function testMissingFileReportsThePathsSearchedInOrder(string $name, array $expectedPaths)
+    {
+        $locator = new FileLocator([__DIR__.'/Fixtures', __DIR__]);
+
+        try {
+            $locator->locate($name, __DIR__);
+            $this->fail('Locating a missing file should throw.');
+        } catch (FileLocatorFileNotFoundException $e) {
+            $this->assertStringContainsString(\sprintf('The file "%s" does not exist', $name), $e->getMessage());
+            $this->assertSame($expectedPaths, $e->getPaths());
+        }
+    }
+
+    public static function provideMissingFiles(): iterable
+    {
+        yield 'relative path' => ['foobar.xml', [
+            __DIR__.\DIRECTORY_SEPARATOR.'foobar.xml',
+            __DIR__.'/Fixtures'.\DIRECTORY_SEPARATOR.'foobar.xml',
+        ]];
+
+        $path = __DIR__.'/Fixtures/foobar.xml';
+        yield 'absolute path' => [$path, [$path]];
     }
 
     public function testLocateEmpty()

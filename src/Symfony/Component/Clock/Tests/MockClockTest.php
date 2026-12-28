@@ -97,6 +97,10 @@ class MockClockTest extends TestCase
             '2112-09-17 23:53:03.001000',
         ];
 
+        yield 'fractional carry into next day' => ['+419 seconds +1000 microseconds', '2112-09-18 00:00:00.000000'];
+        yield 'midnight on current date' => ['midnight', '2112-09-17 00:00:00.000000'];
+        yield 'time only' => ['01:02:03.456', '2112-09-17 01:02:03.456000'];
+
         yield 'relative modified date' => [
             '+2 days',
             '2112-09-19 23:53:00.999000',

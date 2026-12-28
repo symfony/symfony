@@ -24,10 +24,13 @@ class IcuResFileDumper extends FileDumper
 
     public function formatCatalogue(MessageCatalogue $messages, string $domain, array $options = []): string
     {
-        $data = $indexes = $resources = '';
+        $data = $resources = '';
+        $keyPositions = [];
+        $translations = $messages->all($domain);
+        ksort($translations, \SORT_STRING);
 
-        foreach ($messages->all($domain) as $source => $target) {
-            $indexes .= pack('v', \strlen($data) + 28);
+        foreach ($translations as $source => $target) {
+            $keyPositions[] = \strlen($data) + 28;
             $data .= $source."\0";
         }
 
@@ -35,32 +38,31 @@ class IcuResFileDumper extends FileDumper
 
         $keyTop = $this->getPosition($data);
 
-        foreach ($messages->all($domain) as $source => $target) {
+        foreach ($translations as $target) {
             $resources .= pack('V', $this->getPosition($data));
 
-            $data .= pack('V', \strlen($target))
-                .mb_convert_encoding($target."\0", 'UTF-16LE', 'UTF-8')
-                .$this->writePadding($data)
-            ;
+            $target = mb_convert_encoding($target, 'UTF-16LE', 'UTF-8');
+            $data .= pack('V', \strlen($target) / 2).$target."\0\0";
+            $data .= $this->writePadding($data);
         }
 
         $resOffset = $this->getPosition($data);
 
-        $data .= pack('v', \count($messages->all($domain)))
-            .$indexes
-            .$this->writePadding($data)
-            .$resources
-        ;
+        // A table stores the positions of its keys on 16 bits, and a "table32" on 32 bits
+        [$type, $format] = $keyPositions && 0xFFFF < end($keyPositions) ? [4, 'V*'] : [2, 'v*'];
+
+        $data .= pack($format, \count($translations), ...$keyPositions);
+        $data .= $this->writePadding($data).$resources;
 
         $bundleTop = $this->getPosition($data);
 
         $root = pack('V7',
-            $resOffset + (2 << 28), // Resource Offset + Resource Type
+            $resOffset + ($type << 28), // Resource Offset + Resource Type
             6,                      // Index length
             $keyTop,                        // Index keys top
             $bundleTop,                     // Index resources top
             $bundleTop,                     // Index bundle top
-            \count($messages->all($domain)), // Index max table length
+            \count($translations),          // Index max table length
             0                               // Index attributes
         );
 

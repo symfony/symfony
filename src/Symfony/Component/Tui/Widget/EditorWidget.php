@@ -48,6 +48,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
     private int $minVisibleLines = 0;
     private ?int $maxVisibleLines = null;
     private bool $verticallyExpanded = false;
+    private ?int $lastMaxVisibleLines = null;
     private int $lastColumns = \PHP_INT_MAX;
 
     private bool $submitted = false;
@@ -495,11 +496,13 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
         $viewport = $this->viewport->computeViewport(
             $this->document->getLines(),
             $this->document->getCursorLine(),
+            $this->document->getCursorCol(),
             $maxDisplayRows,
             $columns,
             $this->verticallyExpanded && $context->getRows() > 0,
             $minVisibleLines,
         );
+        $this->lastMaxVisibleLines = $maxDisplayRows;
         $this->lastColumns = $columns;
 
         // Render content
@@ -578,8 +581,8 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
 
     private function getPageSize(): int
     {
-        if (null !== $pageSize = $this->viewport->getPageSize()) {
-            return $pageSize;
+        if (null !== $this->lastMaxVisibleLines) {
+            return $this->lastMaxVisibleLines;
         }
 
         $terminalRows = $this->getContext()?->getTerminalRows() ?? 24;

@@ -33,16 +33,16 @@ final class EditorRenderer
     /**
      * Render the full editor output: borders + content lines + padding.
      *
-     * @param string[]                                                                               $lines              Document lines
-     * @param array{scroll_offset: int, visible_line_count: int, lines_above: int, lines_below: int} $viewport           Viewport parameters
-     * @param int                                                                                    $cursorLine         Current cursor line
-     * @param int                                                                                    $cursorCol          Current cursor column
-     * @param int                                                                                    $columns            Terminal columns
-     * @param int                                                                                    $maxDisplayRows     Maximum display rows
-     * @param bool                                                                                   $verticallyExpanded Whether to fill all rows
-     * @param bool                                                                                   $focused            Whether the editor has focus
-     * @param CursorShape                                                                            $cursorShape        Cursor shape
-     * @param Style                                                                                  $frameStyle         Style for borders
+     * @param string[]                                                                                                $lines              Document lines
+     * @param array{scroll_offset: int, scroll_row: int, visible_line_count: int, lines_above: int, lines_below: int} $viewport           Viewport parameters
+     * @param int                                                                                                     $cursorLine         Current cursor line
+     * @param int                                                                                                     $cursorCol          Current cursor column
+     * @param int                                                                                                     $columns            Terminal columns
+     * @param int                                                                                                     $maxDisplayRows     Maximum display rows
+     * @param bool                                                                                                    $verticallyExpanded Whether to fill all rows
+     * @param bool                                                                                                    $focused            Whether the editor has focus
+     * @param CursorShape                                                                                             $cursorShape        Cursor shape
+     * @param Style                                                                                                   $frameStyle         Style for borders
      *
      * @return string[]
      */
@@ -55,33 +55,18 @@ final class EditorRenderer
 
         // Render visible lines
         $contentRows = [];
-        $cursorRow = null;
         for ($i = 0; $i < $viewport['visible_line_count']; ++$i) {
             $lineIndex = $viewport['scroll_offset'] + $i;
             $line = $lines[$lineIndex] ?? '';
             $isCursorLine = $lineIndex === $cursorLine;
 
-            $rendered = $this->renderLine($line, $isCursorLine, $cursorCol, $columns, $cursorShape, $focused);
-            if (null !== $rendered['cursor_row']) {
-                $cursorRow = \count($contentRows) + $rendered['cursor_row'];
-            }
-            foreach ($rendered['lines'] as $renderedLine) {
+            foreach ($this->renderLine($line, $isCursorLine, $cursorCol, $columns, $cursorShape, $focused) as $renderedLine) {
                 $contentRows[] = $renderedLine;
             }
         }
 
-        // The viewport hands back whole logical lines and always keeps at
-        // least one, so the cursor line is drawn even when it wraps to more
-        // rows than the editor was given. Show the window of rows the cursor
-        // is in rather than every one of them, which would run the editor
-        // past its own frame and push whatever is laid out below off screen.
-        if (\count($contentRows) > $maxDisplayRows) {
-            $start = 0;
-            if (null !== $cursorRow && $cursorRow >= $maxDisplayRows) {
-                $start = min($cursorRow - $maxDisplayRows + 1, \count($contentRows) - $maxDisplayRows);
-            }
-            $contentRows = \array_slice($contentRows, $start, $maxDisplayRows);
-        }
+        // The first and the last lines can be shown in part
+        $contentRows = \array_slice($contentRows, $viewport['scroll_row'], $maxDisplayRows);
 
         $displayRowsRendered = \count($contentRows);
         foreach ($contentRows as $contentRow) {
@@ -129,16 +114,13 @@ final class EditorRenderer
     /**
      * Render a logical line, possibly wrapped into multiple display lines.
      *
-     * @return array{lines: string[], cursor_row: int|null} The display lines
-     *                                                      (one or more if wrapped), and which of
-     *                                                      them carries the cursor
+     * @return string[] The display lines (one or more if wrapped)
      */
     private function renderLine(string $line, bool $isCursorLine, int $cursorCol, int $columns, CursorShape $cursorShape, bool $focused): array
     {
         $chunks = TextWrapper::wrapLineIntoChunks($line, $columns);
 
         $result = [];
-        $cursorRow = null;
         $chunkCount = \count($chunks);
 
         foreach ($chunks as $i => $chunk) {
@@ -163,7 +145,6 @@ final class EditorRenderer
             }
 
             if ($hasCursor) {
-                $cursorRow ??= \count($result);
                 $displayLine = $this->renderCursorInChunk($chunkText, $cursorPosInChunk, $columns, $cursorShape, $focused);
             }
 
@@ -183,7 +164,7 @@ final class EditorRenderer
             $result[] = $displayLine.str_repeat(' ', $padding);
         }
 
-        return ['lines' => $result, 'cursor_row' => $cursorRow];
+        return $result;
     }
 
     /**

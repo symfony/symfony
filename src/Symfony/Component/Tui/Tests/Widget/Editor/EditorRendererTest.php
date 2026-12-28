@@ -62,7 +62,7 @@ class EditorRendererTest extends TestCase
     {
         $lines = $this->renderWithViewport(
             ['Line 0', 'Line 1', 'Line 2'],
-            ['scroll_offset' => 1, 'visible_line_count' => 2, 'lines_above' => 1, 'lines_below' => 0],
+            ['scroll_offset' => 1, 'scroll_row' => 0, 'visible_line_count' => 2, 'lines_above' => 1, 'lines_below' => 0],
             1, 0, 40, 10,
         );
 
@@ -75,7 +75,7 @@ class EditorRendererTest extends TestCase
     {
         $lines = $this->renderWithViewport(
             ['Line 0', 'Line 1', 'Line 2'],
-            ['scroll_offset' => 0, 'visible_line_count' => 2, 'lines_above' => 0, 'lines_below' => 1],
+            ['scroll_offset' => 0, 'scroll_row' => 0, 'visible_line_count' => 2, 'lines_above' => 0, 'lines_below' => 1],
             0, 0, 40, 10,
         );
 
@@ -182,6 +182,7 @@ class EditorRendererTest extends TestCase
         $docLines = ['one', 'two', 'three', 'four', 'five', 'six'];
         $viewport = [
             'scroll_offset' => 2,
+            'scroll_row' => 0,
             'visible_line_count' => 2,
             'lines_above' => 2,
             'lines_below' => 2,
@@ -199,6 +200,7 @@ class EditorRendererTest extends TestCase
         $docLines = ['one', 'two', 'three', 'four'];
         $viewport = [
             'scroll_offset' => 1,
+            'scroll_row' => 0,
             'visible_line_count' => 1,
             'lines_above' => 1,
             'lines_below' => 2,
@@ -210,11 +212,6 @@ class EditorRendererTest extends TestCase
         $this->assertSame('─── ↓ 2 more ───────', AnsiUtils::stripAnsiCodes($lines[\count($lines) - 1]));
     }
 
-    /**
-     * The viewport measures in logical lines and keeps at least one so the
-     * cursor line is drawn; a single line can wrap to more rows than the
-     * editor has.
-     */
     public function testAWrappedLineDoesNotRenderMoreRowsThanTheEditorHas()
     {
         $docLines = [str_repeat('word ', 40), 'second line', 'third line'];
@@ -223,6 +220,7 @@ class EditorRendererTest extends TestCase
             foreach ([1, 3, 5] as $maxDisplayRows) {
                 $viewport = [
                     'scroll_offset' => 0,
+                    'scroll_row' => 0,
                     'visible_line_count' => 1,
                     'lines_above' => 0,
                     'lines_below' => 2,
@@ -236,21 +234,19 @@ class EditorRendererTest extends TestCase
         }
     }
 
-    public function testTheCursorStaysOnScreenWhenItsLineIsCutDown()
+    public function testTheRowsAboveTheScrollPositionAreNotRendered()
     {
-        $docLines = [str_repeat('word ', 40)];
         $viewport = [
-            'scroll_offset' => 0,
-            'visible_line_count' => 1,
-            'lines_above' => 0,
-            'lines_below' => 0,
+            'scroll_offset' => 1,
+            'scroll_row' => 1,
+            'visible_line_count' => 2,
+            'lines_above' => 2,
+            'lines_below' => 1,
         ];
 
-        // The cursor sits at the very end, which wraps far past the third row.
-        $lines = $this->renderWithViewport($docLines, $viewport, 0, \strlen($docLines[0]) - 1, 10, 3, false, true);
+        $lines = $this->renderWithViewport(['first', 'aaaaaabbbbbbcccccc', 'ddddddeeeeee'], $viewport, 1, 6, 6, 3);
 
-        $this->assertCount(5, $lines);
-        $this->assertStringContainsString(AnsiUtils::CURSOR_MARKER_PREFIX, implode('', $lines), 'The window follows the cursor instead of showing the top of the line.');
+        $this->assertSame(['bbbbbb', 'cccccc', 'dddddd'], array_map(AnsiUtils::stripAnsiCodes(...), \array_slice($lines, 1, -1)));
     }
 
     /**
@@ -262,6 +258,7 @@ class EditorRendererTest extends TestCase
     {
         $viewport = [
             'scroll_offset' => 0,
+            'scroll_row' => 0,
             'visible_line_count' => \count($docLines),
             'lines_above' => 0,
             'lines_below' => 0,
@@ -271,8 +268,8 @@ class EditorRendererTest extends TestCase
     }
 
     /**
-     * @param string[]                                                                          $docLines
-     * @param array{scrollOffset: int, visibleLineCount: int, linesAbove: int, linesBelow: int} $viewport
+     * @param string[]                                                                                                $docLines
+     * @param array{scroll_offset: int, scroll_row: int, visible_line_count: int, lines_above: int, lines_below: int} $viewport
      *
      * @return string[]
      */

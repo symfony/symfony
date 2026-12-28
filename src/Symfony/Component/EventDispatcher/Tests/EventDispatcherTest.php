@@ -215,6 +215,56 @@ class EventDispatcherTest extends TestCase
         $this->assertEquals(['3', '2', '1'], $invoked);
     }
 
+    public function testListenerAddedDuringDispatchRunsOnNextDispatch()
+    {
+        $calls = 0;
+        $listener = static function () use (&$calls) {
+            ++$calls;
+        };
+        $this->dispatcher->addListener('foo', function () use ($listener) {
+            $this->dispatcher->addListener('foo', $listener);
+        });
+
+        $this->dispatcher->dispatch(new Event(), 'foo');
+        $this->assertSame(0, $calls);
+
+        $this->dispatcher->dispatch(new Event(), 'foo');
+        $this->assertSame(1, $calls);
+    }
+
+    public function testRemovingAPendingListenerTakesEffectOnNextDispatch()
+    {
+        $calls = 0;
+        $listener = static function () use (&$calls) {
+            ++$calls;
+        };
+        $this->dispatcher->addListener('foo', $listener);
+        $this->dispatcher->addListener('foo', function () use ($listener) {
+            $this->dispatcher->removeListener('foo', $listener);
+        }, 10);
+
+        $this->dispatcher->dispatch(new Event(), 'foo');
+        $this->assertSame(1, $calls);
+
+        $this->dispatcher->dispatch(new Event(), 'foo');
+        $this->assertSame(1, $calls);
+    }
+
+    public function testListenerCanRemoveItselfDuringDispatch()
+    {
+        $calls = 0;
+        $listener = function () use (&$listener, &$calls) {
+            ++$calls;
+            $this->dispatcher->removeListener('foo', $listener);
+        };
+        $this->dispatcher->addListener('foo', $listener);
+
+        $this->dispatcher->dispatch(new Event(), 'foo');
+        $this->dispatcher->dispatch(new Event(), 'foo');
+
+        $this->assertSame(1, $calls);
+    }
+
     public function testRemoveListener()
     {
         $this->dispatcher->addListener('pre.bar', $this->listener);

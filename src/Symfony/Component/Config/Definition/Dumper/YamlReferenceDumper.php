@@ -104,7 +104,7 @@ class YamlReferenceDumper
                 if (\is_array($default)) {
                     if (\count($defaultArray = $node->getDefaultValue())) {
                         $default = '';
-                    } elseif (!\is_array($example)) {
+                    } else {
                         $default = '[]';
                     }
                 } else {

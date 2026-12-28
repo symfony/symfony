@@ -125,9 +125,16 @@ final class TelegramTransport extends AbstractTransport
 
         $endpoint = \sprintf('%s://%s/bot%s/%s', $protocolSchema, $this->getEndpoint(), $this->token, $method);
 
-        $response = $this->client->request('POST', $endpoint, [
-            $optionsContainer => array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true)),
-        ]);
+        $payload = array_filter($options, static fn ($value): bool => !\in_array($value, ['', [], null], true));
+        if ('body' === $optionsContainer) {
+            foreach ($payload as $key => $value) {
+                if (\is_array($value)) {
+                    $payload[$key] = json_encode($value, \JSON_THROW_ON_ERROR);
+                }
+            }
+        }
+
+        $response = $this->client->request('POST', $endpoint, [$optionsContainer => $payload]);
 
         try {
             $statusCode = $response->getStatusCode();

@@ -42,7 +42,7 @@ class TwigErrorRenderer implements ErrorRendererInterface
 
     public function render(\Throwable $exception): FlattenException
     {
-        $flattenException = FlattenException::createFromThrowable($exception);
+        $flattenException = FlattenException::createFromThrowable($exception, null, ['Content-Type' => 'text/html; charset='.$this->twig->getCharset()]);
         $debug = \is_bool($this->debug) ? $this->debug : ($this->debug)($flattenException);
 
         if ($debug || !$template = $this->findTemplate($flattenException->getStatusCode())) {

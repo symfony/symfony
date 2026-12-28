@@ -11,10 +11,12 @@
 
 namespace Symfony\Component\DependencyInjection\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ServicesResetter;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\ClearableService;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\LazyResettableService;
+use Symfony\Component\DependencyInjection\Tests\Fixtures\LazyResettableServiceInterface;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\MultiResettableService;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\ResettableService;
 use Symfony\Component\VarExporter\ProxyHelper;
@@ -25,6 +27,7 @@ class ServicesResetterTest extends TestCase
     {
         ResettableService::$counter = 0;
         ClearableService::$counter = 0;
+        LazyResettableService::$counter = 0;
         MultiResettableService::$resetFirstCounter = 0;
         MultiResettableService::$resetSecondCounter = 0;
     }
@@ -132,6 +135,31 @@ class ServicesResetterTest extends TestCase
         unset($instance);
 
         $this->assertCount(0, $resetMap);
+    }
+
+    #[DataProvider('provideResetMethods')]
+    public function testResetServicesProxiedByInterfaceWithoutResetMethod(string $resetMethod, int $expectedCounter)
+    {
+        $proxyClass = 'LazyResettableServiceInterfaceProxy'.$expectedCounter;
+        eval('class '.$proxyClass.ProxyHelper::generateLazyProxy(null, [new \ReflectionClass(LazyResettableServiceInterface::class)]));
+
+        $lazyService = $proxyClass::createLazyProxy(static fn (): LazyResettableService => new LazyResettableService());
+
+        $resetter = new ServicesResetter(new \ArrayIterator(['lazy' => $lazyService]), ['lazy' => [$resetMethod]]);
+
+        $resetter->reset();
+        $this->assertSame(0, LazyResettableService::$counter);
+
+        $this->assertTrue($lazyService->foo());
+
+        $resetter->reset();
+        $this->assertSame($expectedCounter, LazyResettableService::$counter);
+    }
+
+    public static function provideResetMethods(): iterable
+    {
+        yield 'method of the service' => ['reset', 1];
+        yield 'missing method, ignored' => ['?missing', 0];
     }
 
     public function testResetThrowingServiceDoesNotPreventLaterServicesReset()

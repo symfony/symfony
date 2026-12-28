@@ -20,6 +20,7 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\ConstructorDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\ConstructorDummyWithoutDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\ConstructorDummyWithPropertyDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\ConstructorDummyWithUnsupportedType;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\ConstructorDummyWithUntypedParams;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\ConstructorDummyWithVarTagsDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DefaultValue;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DockBlockFallback;
@@ -400,6 +401,23 @@ class PhpStanExtractorTest extends TestCase
     public function testExtractConstructorTypesReturnNullOnUnsupportedType()
     {
         $this->assertNull($this->extractor->getTypeFromConstructor(ConstructorDummyWithUnsupportedType::class, 'flags'));
+    }
+
+    #[DataProvider('constructorTypesWithUntypedParamsProvider')]
+    public function testExtractConstructorTypesWithUntypedParams(string $property, ?Type $type)
+    {
+        $this->assertEquals($type, $this->extractor->getTypeFromConstructor(ConstructorDummyWithUntypedParams::class, $property));
+        $this->assertEquals($type, $this->extractor->getType(ConstructorDummyWithUntypedParams::class, $property));
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: ?Type}>
+     */
+    public static function constructorTypesWithUntypedParamsProvider(): iterable
+    {
+        yield ['name', null];
+        yield ['flags', null];
+        yield ['tags', Type::list(Type::string())];
     }
 
     /**

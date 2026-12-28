@@ -98,9 +98,9 @@ class PoFileDumper extends FileDumper
 
         $standardRules = [];
         foreach ($parts as $part) {
-            $part = trim(str_replace('||', '|', $part));
+            $part = str_replace('||', '|', $part);
 
-            if (preg_match($intervalRegexp, $part)) {
+            if (preg_match($intervalRegexp, trim($part))) {
                 // Explicit rule is not a standard rule.
                 return [];
             }

@@ -44,8 +44,8 @@ final class MailchimpPayloadConverter implements PayloadConverterInterface
             $event = new MailerEngagementEvent($name, $payload['msg']['_id'], $payload);
         }
 
-        if (!$date = \DateTimeImmutable::createFromFormat('U', $payload['msg']['ts'])) {
-            throw new ParseException(\sprintf('Invalid date "%s".', $payload['msg']['ts']));
+        if (!$date = \DateTimeImmutable::createFromFormat('U', $payload['ts'])) {
+            throw new ParseException(\sprintf('Invalid date "%s".', $payload['ts']));
         }
         $event->setDate($date);
         $event->setRecipientEmail($payload['msg']['email']);

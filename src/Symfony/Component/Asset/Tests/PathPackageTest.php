@@ -37,6 +37,9 @@ class PathPackageTest extends TestCase
             ['/foo', '', 'https://example.com/foo', 'https://example.com/foo'],
             ['/foo', '', '//example.com/foo', '//example.com/foo'],
             ['/foo', '', $svg, $svg],
+            ['/foo', '', 'HTTPS://example.com/a.js', 'HTTPS://example.com/a.js'],
+            ['/foo', '', 'web+demo://example.com/a.js', 'web+demo://example.com/a.js'],
+            ['/foo', '', 'proxy/https://example.com/a.js', '/foo/proxy/https://example.com/a.js?v1'],
 
             ['', '', '/foo', '/foo?v1'],
 

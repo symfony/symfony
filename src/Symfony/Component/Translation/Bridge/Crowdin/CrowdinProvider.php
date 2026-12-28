@@ -442,7 +442,9 @@ final class CrowdinProvider implements ProviderInterface
         $projectInfo = $response->toArray()['data'];
         $mapping = [];
         foreach ($projectInfo['languageMapping'] ?? [] as $key => $value) {
-            $mapping[$value['locale']] = $key;
+            if (isset($value['locale'])) {
+                $mapping[$value['locale']] = $key;
+            }
         }
 
         return $mapping;

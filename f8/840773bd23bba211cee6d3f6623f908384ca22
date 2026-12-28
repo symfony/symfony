@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T08:07:57Z
+
+Thanks @AurelienPillevesse, sorting by size or time gets a lot faster! I pushed a shorter version of the code, with the same order in all cases.
+
+It doesn't read the key when there's only one file. Otherwise, `sortBySize()` would throw for a single broken link. I added a test for this.

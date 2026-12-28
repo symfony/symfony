@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T06:32:57Z
+
+Good catch, thanks! The other methods of the base kernel are ignored as well, eg `getKernelParameters()` or `getContainerClass()`. I pushed the same fix for them to your branch, with a test.

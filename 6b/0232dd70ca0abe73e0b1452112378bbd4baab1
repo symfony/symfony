@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T13:19:27Z
+
+Thanks! I moved the calls to `isSecure()` and `getPort()` after `getHost()`. That way, the order doesn't change. When the proxy headers contradict each other, the context still contains the base URL and the host, like before.

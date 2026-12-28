@@ -12,6 +12,7 @@
 namespace Symfony\Component\BrowserKit\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\BrowserKit\Exception\LogicException;
 use Symfony\Component\BrowserKit\History;
 use Symfony\Component\BrowserKit\Request;
 
@@ -44,81 +45,59 @@ class HistoryTest extends TestCase
 
         $history->clear();
 
-        $this->assertTrue($history->isEmpty(), '->isEmpty() true if the history is empty');
+        $this->assertTrue($history->isEmpty());
+
+        $this->expectException(LogicException::class);
+
+        $history->current();
     }
 
-    public function testCurrent()
+    public function testCurrentOnEmptyHistory()
     {
         $history = new History();
 
-        try {
-            $history->current();
-            $this->fail('->current() throws a \LogicException if the history is empty');
-        } catch (\Exception $e) {
-            $this->assertInstanceOf(\LogicException::class, $e, '->current() throws a \LogicException if the history is empty');
-        }
+        $this->expectException(LogicException::class);
 
-        $history->add(new Request('http://www.example.com/', 'get'));
-
-        $this->assertSame('http://www.example.com/', $history->current()->getUri(), '->current() returns the current request in the history');
+        $history->current();
     }
 
-    public function testBack()
+    public function testBackOnFirstPage()
     {
         $history = new History();
-        $history->add(new Request('http://www.example.com/', 'get'));
+        $history->add(new Request('http://www.example.com/', 'GET'));
 
-        try {
-            $history->back();
-            $this->fail('->back() throws a \LogicException if the history is already on the first page');
-        } catch (\Exception $e) {
-            $this->assertInstanceOf(\LogicException::class, $e, '->current() throws a \LogicException if the history is already on the first page');
-        }
-
-        $history->add(new Request('http://www.example1.com/', 'get'));
-        $history->back();
-
-        $this->assertSame('http://www.example.com/', $history->current()->getUri(), '->back() returns the previous request in the history');
-    }
-
-    public function testForward()
-    {
-        $history = new History();
-        $history->add(new Request('http://www.example.com/', 'get'));
-        $history->add(new Request('http://www.example1.com/', 'get'));
-
-        try {
-            $history->forward();
-            $this->fail('->forward() throws a \LogicException if the history is already on the last page');
-        } catch (\Exception $e) {
-            $this->assertInstanceOf(\LogicException::class, $e, '->forward() throws a \LogicException if the history is already on the last page');
-        }
+        $this->expectException(LogicException::class);
 
         $history->back();
+    }
+
+    public function testForwardOnLastPage()
+    {
+        $history = new History();
+        $history->add(new Request('http://www.example.com/', 'GET'));
+
+        $this->expectException(LogicException::class);
+
         $history->forward();
-
-        $this->assertSame('http://www.example1.com/', $history->current()->getUri(), '->forward() returns the next request in the history');
     }
 
-    public function testIsFirstPage()
+    public function testBackAndForwardReturnTheCurrentRequest()
     {
         $history = new History();
-        $history->add(new Request('http://www.example.com/', 'get'));
-        $history->add(new Request('http://www.example1.com/', 'get'));
-        $history->back();
+        $first = new Request('http://www.example.com/first', 'GET');
+        $second = new Request('http://www.example.com/second', 'POST');
+        $history->add($first);
+        $history->add($second);
 
-        $this->assertFalse($history->isLastPage());
+        $this->assertEquals($first, $history->back());
+        $this->assertEquals($first, $history->current());
         $this->assertTrue($history->isFirstPage());
-    }
+        $this->assertFalse($history->isLastPage());
 
-    public function testIsLastPage()
-    {
-        $history = new History();
-        $history->add(new Request('http://www.example.com/', 'get'));
-        $history->add(new Request('http://www.example1.com/', 'get'));
-
-        $this->assertTrue($history->isLastPage());
+        $this->assertEquals($second, $history->forward());
+        $this->assertEquals($second, $history->current());
         $this->assertFalse($history->isFirstPage());
+        $this->assertTrue($history->isLastPage());
     }
 
     public function testIsFirstAndLastPage()

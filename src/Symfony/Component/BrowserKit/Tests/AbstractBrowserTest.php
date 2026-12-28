@@ -13,6 +13,7 @@ namespace Symfony\Component\BrowserKit\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\Exception\BadMethodCallException;
@@ -689,39 +690,43 @@ class AbstractBrowserTest extends TestCase
     {
         $client = $this->getBrowser();
         $client->setMaxRedirects(1);
-        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.com/redirected']));
-        $client->request('GET', 'http://www.example.com/foo/foobar');
-        $this->assertSame('http://www.example.com/redirected', $client->getRequest()->getUri(), '->followRedirect() follows a redirect if any');
+        $client->followRedirects(false);
+        $client->setNextResponse(new Response('', 302, ['Location' => '/first']));
+        $client->request('GET', 'http://www.example.com/start');
 
-        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.com/redirected2']));
-        try {
-            $client->followRedirect();
-            $this->fail('->followRedirect() throws a \LogicException if the request was redirected and limit of redirections was reached');
-        } catch (\Exception $e) {
-            $this->assertInstanceOf(\LogicException::class, $e, '->followRedirect() throws a \LogicException if the request was redirected and limit of redirections was reached');
+        $client->setNextResponse(new Response('', 302, ['Location' => '/second']));
+        $client->followRedirect();
+        $this->assertSame('http://www.example.com/first', $client->getRequest()->getUri());
+
+        $client->setNextResponse(new Response('', 302, ['Location' => '/third']));
+        $client->followRedirects(true);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The maximum number (1) of redirections was reached.');
+
+        $client->followRedirect();
+    }
+
+    public function testRedirectLimitResetsForEachRequest()
+    {
+        $client = $this->getBrowser();
+        $client->setMaxRedirects(1);
+
+        foreach (['/first', '/second', '/third'] as $target) {
+            $client->setNextResponse(new Response('', 302, ['Location' => $target]));
+            $client->request('GET', 'http://www.example.com/start');
+
+            $this->assertSame('http://www.example.com'.$target, $client->getRequest()->getUri());
         }
+    }
 
-        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.com/redirected']));
-        $client->request('GET', 'http://www.example.com/foo/foobar');
-        $this->assertSame('http://www.example.com/redirected', $client->getRequest()->getUri(), '->followRedirect() follows a redirect if any');
-
-        $client->setNextResponse(new Response('', 302, ['Location' => '/redirected']));
-        $client->request('GET', 'http://www.example.com/foo/foobar');
-
-        $this->assertSame('http://www.example.com/redirected', $client->getRequest()->getUri(), '->followRedirect() follows relative URLs');
-
+    public function testFollowRedirectPreservesSchemeForProtocolRelativeUrl()
+    {
         $client = $this->getBrowser();
         $client->setNextResponse(new Response('', 302, ['Location' => '//www.example.org/']));
         $client->request('GET', 'https://www.example.com/');
 
-        $this->assertSame('https://www.example.org/', $client->getRequest()->getUri(), '->followRedirect() follows protocol-relative URLs');
-
-        $client = $this->getBrowser();
-        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.com/redirected']));
-        $client->request('POST', 'http://www.example.com/foo/foobar', ['name' => 'bar']);
-
-        $this->assertSame('GET', $client->getRequest()->getMethod(), '->followRedirect() uses a GET for 302');
-        $this->assertSame([], $client->getRequest()->getParameters(), '->followRedirect() does not submit parameters when changing the method');
+        $this->assertSame('https://www.example.org/', $client->getRequest()->getUri());
     }
 
     public function testFollowRedirectWithCookies()
@@ -878,69 +883,46 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame(3, $client->getMaxRedirects(), '->getMaxRedirects() returns assigned value');
     }
 
-    public function testFollowRedirectPreservesHead()
+    #[TestWith([301])]
+    #[TestWith([302])]
+    #[TestWith([303])]
+    #[TestWith([307])]
+    #[TestWith([308])]
+    public function testFollowRedirectPreservesHead(int $status)
     {
         $client = $this->getBrowser();
-        foreach ([301, 302, 303] as $code) {
-            $client->setNextResponse(new Response('', $code, ['Location' => '/target']));
-            $client->request('HEAD', '/start');
+        $client->setNextResponse(new Response('', $status, ['Location' => '/target']));
+        $client->request('HEAD', 'http://www.example.com/start');
 
-            $this->assertSame('HEAD', $client->getRequest()->getMethod());
-        }
+        $this->assertSame('http://www.example.com/target', $client->getRequest()->getUri());
+        $this->assertSame('HEAD', $client->getRequest()->getMethod());
     }
 
-    public function testFollowRedirectWithPutMethod()
-    {
-        $client = $this->getBrowser();
-        foreach ([301, 302, 303] as $code) {
-            $client->setNextResponse(new Response('', $code, ['Location' => '/target']));
-            $client->request('PUT', '/start', [], [], [], 'payload');
-
-            $this->assertSame(303 === $code ? 'GET' : 'PUT', $client->getRequest()->getMethod());
-            $this->assertSame(303 === $code ? null : 'payload', $client->getRequest()->getContent());
-        }
-    }
-
-    public function testFollowRedirectWithPostMethod()
+    #[TestWith([301, 'POST', 'GET'])]
+    #[TestWith([302, 'POST', 'GET'])]
+    #[TestWith([303, 'POST', 'GET'])]
+    #[TestWith([307, 'POST', 'POST'])]
+    #[TestWith([308, 'POST', 'POST'])]
+    #[TestWith([301, 'PUT', 'PUT'])]
+    #[TestWith([302, 'PUT', 'PUT'])]
+    #[TestWith([303, 'PUT', 'GET'])]
+    #[TestWith([307, 'PUT', 'PUT'])]
+    #[TestWith([308, 'PUT', 'PUT'])]
+    public function testFollowRedirectWithRequestBody(int $status, string $method, string $expectedMethod)
     {
         $parameters = ['foo' => 'bar'];
         $files = ['myfile.foo' => 'baz'];
-        $server = ['X_TEST_FOO' => 'bazbar'];
-        $content = 'foobarbaz';
-
         $client = $this->getBrowser();
+        $client->setNextResponse(new Response('', $status, ['Location' => '/target']));
+        $client->request($method, 'http://www.example.com/start', $parameters, $files, ['X_TEST_FOO' => 'bazbar'], 'payload');
 
-        $client->setNextResponse(new Response('', 307, ['Location' => 'http://www.example.com/redirected']));
-        $client->request('POST', 'http://www.example.com/foo/foobar', $parameters, $files, $server, $content);
-
-        $this->assertSame('http://www.example.com/redirected', $client->getRequest()->getUri(), '->followRedirect() follows a redirect with POST method');
-        $this->assertArrayHasKey('foo', $client->getRequest()->getParameters(), '->followRedirect() keeps parameters with POST method');
-        $this->assertArrayHasKey('myfile.foo', $client->getRequest()->getFiles(), '->followRedirect() keeps files with POST method');
-        $this->assertArrayHasKey('X_TEST_FOO', $client->getRequest()->getServer(), '->followRedirect() keeps $_SERVER with POST method');
-        $this->assertSame($content, $client->getRequest()->getContent(), '->followRedirect() keeps content with POST method');
-        $this->assertSame('POST', $client->getRequest()->getMethod(), '->followRedirect() keeps request method');
-    }
-
-    public function testFollowRedirectDropPostMethod()
-    {
-        $parameters = ['foo' => 'bar'];
-        $files = ['myfile.foo' => 'baz'];
-        $server = ['X_TEST_FOO' => 'bazbar'];
-        $content = 'foobarbaz';
-
-        $client = $this->getBrowser();
-
-        foreach ([301, 302, 303] as $code) {
-            $client->setNextResponse(new Response('', $code, ['Location' => 'http://www.example.com/redirected']));
-            $client->request('POST', 'http://www.example.com/foo/foobar', $parameters, $files, $server, $content);
-
-            $this->assertSame('http://www.example.com/redirected', $client->getRequest()->getUri(), '->followRedirect() follows a redirect with POST method on response code: '.$code.'.');
-            $this->assertSame([], $client->getRequest()->getParameters(), '->followRedirect() drops parameters with POST method on response code: '.$code.'.');
-            $this->assertSame([], $client->getRequest()->getFiles(), '->followRedirect() drops files with POST method on response code: '.$code.'.');
-            $this->assertArrayHasKey('X_TEST_FOO', $client->getRequest()->getServer(), '->followRedirect() keeps $_SERVER with POST method on response code: '.$code.'.');
-            $this->assertNull($client->getRequest()->getContent(), '->followRedirect() drops content with POST method on response code: '.$code.'.');
-            $this->assertSame('GET', $client->getRequest()->getMethod(), '->followRedirect() drops request method to GET on response code: '.$code.'.');
-        }
+        $request = $client->getRequest();
+        $this->assertSame('http://www.example.com/target', $request->getUri());
+        $this->assertSame($expectedMethod, $request->getMethod());
+        $this->assertSame('bazbar', $request->getServer()['X_TEST_FOO']);
+        $this->assertSame('GET' === $expectedMethod ? [] : $parameters, $request->getParameters());
+        $this->assertSame('GET' === $expectedMethod ? [] : $files, $request->getFiles());
+        $this->assertSame('GET' === $expectedMethod ? null : 'payload', $request->getContent());
     }
 
     #[DataProvider('getTestsForMetaRefresh')]
@@ -1030,50 +1012,33 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame('https://www.example.com/', $client->getRequest()->getServer()['HTTP_REFERER']);
     }
 
-    public function testBack()
+    #[TestWith(['back', 'first'])]
+    #[TestWith(['reload', 'second'])]
+    #[TestWith(['forward', 'third'])]
+    public function testHistoryNavigationReplaysRequest(string $action, string $page)
     {
         $client = $this->getBrowser();
-
-        $parameters = ['foo' => 'bar'];
-        $files = ['myfile.foo' => 'baz'];
-        $server = ['X_TEST_FOO' => 'bazbar'];
-        $content = 'foobarbaz';
-
-        $client->request('GET', 'http://www.example.com/foo/foobar', $parameters, $files, $server, $content);
-        $client->request('GET', 'http://www.example.com/foo');
+        foreach (['first', 'second', 'third'] as $name) {
+            $client->request('POST', 'http://www.example.com/'.$name, ['page' => $name], ['file' => $name.'.txt'], ['HTTP_X_PAGE' => $name], 'content for '.$name);
+        }
         $client->back();
 
-        $this->assertSame('http://www.example.com/foo/foobar', $client->getRequest()->getUri(), '->back() goes back in the history');
-        $this->assertArrayHasKey('foo', $client->getRequest()->getParameters(), '->back() keeps parameters');
-        $this->assertArrayHasKey('myfile.foo', $client->getRequest()->getFiles(), '->back() keeps files');
-        $this->assertArrayHasKey('X_TEST_FOO', $client->getRequest()->getServer(), '->back() keeps $_SERVER');
-        $this->assertSame($content, $client->getRequest()->getContent(), '->back() keeps content');
-        $this->assertTrue($client->getHistory()->isFirstPage());
-        $this->assertFalse($client->getHistory()->isLastPage());
+        $client->setNextResponse(new Response('replayed'));
+        $client->$action();
+
+        $request = $client->getRequest();
+        $this->assertSame('replayed', $client->getResponse()->getContent());
+        $this->assertSame('http://www.example.com/'.$page, $request->getUri());
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame(['page' => $page], $request->getParameters());
+        $this->assertSame(['file' => $page.'.txt'], $request->getFiles());
+        $this->assertSame($page, $request->getServer()['HTTP_X_PAGE']);
+        $this->assertSame('content for '.$page, $request->getContent());
+        $this->assertSame('first' === $page, $client->getHistory()->isFirstPage());
+        $this->assertSame('third' === $page, $client->getHistory()->isLastPage());
     }
 
-    public function testForward()
-    {
-        $client = $this->getBrowser();
-
-        $parameters = ['foo' => 'bar'];
-        $files = ['myfile.foo' => 'baz'];
-        $server = ['X_TEST_FOO' => 'bazbar'];
-        $content = 'foobarbaz';
-
-        $client->request('GET', 'http://www.example.com/foo/foobar');
-        $client->request('GET', 'http://www.example.com/foo', $parameters, $files, $server, $content);
-        $client->back();
-        $client->forward();
-
-        $this->assertSame('http://www.example.com/foo', $client->getRequest()->getUri(), '->forward() goes forward in the history');
-        $this->assertArrayHasKey('foo', $client->getRequest()->getParameters(), '->forward() keeps parameters');
-        $this->assertArrayHasKey('myfile.foo', $client->getRequest()->getFiles(), '->forward() keeps files');
-        $this->assertArrayHasKey('X_TEST_FOO', $client->getRequest()->getServer(), '->forward() keeps $_SERVER');
-        $this->assertSame($content, $client->getRequest()->getContent(), '->forward() keeps content');
-    }
-
-    public function testBackAndFrowardWithRedirects()
+    public function testBackAndForwardWithRedirects()
     {
         $client = $this->getBrowser();
 
@@ -1094,29 +1059,13 @@ class AbstractBrowserTest extends TestCase
         $this->assertFalse($client->getHistory()->isFirstPage());
     }
 
-    public function testReload()
-    {
-        $client = $this->getBrowser();
-
-        $parameters = ['foo' => 'bar'];
-        $files = ['myfile.foo' => 'baz'];
-        $server = ['X_TEST_FOO' => 'bazbar'];
-        $content = 'foobarbaz';
-
-        $client->request('GET', 'http://www.example.com/foo/foobar', $parameters, $files, $server, $content);
-        $client->reload();
-
-        $this->assertSame('http://www.example.com/foo/foobar', $client->getRequest()->getUri(), '->reload() reloads the current page');
-        $this->assertArrayHasKey('foo', $client->getRequest()->getParameters(), '->reload() keeps parameters');
-        $this->assertArrayHasKey('myfile.foo', $client->getRequest()->getFiles(), '->reload() keeps files');
-        $this->assertArrayHasKey('X_TEST_FOO', $client->getRequest()->getServer(), '->reload() keeps $_SERVER');
-        $this->assertSame($content, $client->getRequest()->getContent(), '->reload() keeps content');
-    }
-
     public function testRestart()
     {
         $client = $this->getBrowser();
+        $client->setNextResponse(new Response('', 200, ['Set-Cookie' => 'foo=bar']));
         $client->request('GET', 'http://www.example.com/foo/foobar');
+        $this->assertCount(1, $client->getCookieJar()->all());
+
         $client->restart();
 
         $this->assertTrue($client->getHistory()->isEmpty(), '->restart() clears the history');

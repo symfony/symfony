@@ -53,6 +53,23 @@ class ResponseTest extends TestCase
         $this->assertEquals([], $response->getHeader('foo', false), '->getHeader() returns an empty array if the header is not defined and first is set to false');
     }
 
+    #[DataProvider('provideHeaderValues')]
+    public function testHeaderValues(string|array $value, string $first, array $all)
+    {
+        $response = new Response('', 200, ['X-Test' => $value]);
+
+        $this->assertSame($first, $response->getHeader('X-Test'));
+        $this->assertSame($all, $response->getHeader('X-Test', false));
+    }
+
+    public static function provideHeaderValues(): iterable
+    {
+        yield 'empty list' => [[], '', []];
+        yield 'empty string' => ['', '', ['']];
+        yield 'zero' => ['0', '0', ['0']];
+        yield 'empty first value' => [['', 'second'], '', ['', 'second']];
+    }
+
     public function testMagicToString()
     {
         $response = new Response('foo', 304, ['foo' => 'bar']);

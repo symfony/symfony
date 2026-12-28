@@ -81,9 +81,13 @@ class RequestContext
         $this->setPathInfo($request->getPathInfo());
         $this->setMethod($request->getMethod());
         $this->setHost($request->getHost());
-        $this->setScheme($request->getScheme());
-        $this->setHttpPort($request->isSecure() || null === $request->getPort() ? $this->httpPort : $request->getPort());
-        $this->setHttpsPort($request->isSecure() && null !== $request->getPort() ? $request->getPort() : $this->httpsPort);
+
+        $secure = $request->isSecure();
+        $this->setScheme($secure ? 'https' : 'http');
+
+        $port = $request->getPort();
+        $this->setHttpPort($secure || null === $port ? $this->httpPort : $port);
+        $this->setHttpsPort($secure && null !== $port ? $port : $this->httpsPort);
         $this->setQueryString($request->server->get('QUERY_STRING', ''));
 
         return $this;

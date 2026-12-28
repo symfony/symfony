@@ -429,6 +429,20 @@ class FormTest extends TestCase
         $this->assertArrayNotHasKey('foo', $form, '->offsetUnset() removes a field');
     }
 
+    public function testOffsetUnsetPreservesRemainingFieldIndices()
+    {
+        $form = $this->createForm('<form>
+            <input name="tags[]" value="first" />
+            <input name="tags[]" value="second" />
+            <input type="submit" />
+        </form>');
+
+        unset($form['tags[0]']);
+
+        $this->assertArrayNotHasKey('tags[0]', $form);
+        $this->assertSame(['tags[1]' => 'second'], $form->getValues());
+    }
+
     public function testOffsetExists()
     {
         $form = $this->createForm('<form><input type="text" name="foo" value="foo" /><input type="submit" /></form>');
@@ -968,6 +982,45 @@ class FormTest extends TestCase
         $form = $this->createForm('<form method="post"><input type="text" name="bar" value="bar" /><input type="submit" /></form>');
         $form->remove('bar');
         $this->assertFalse($form->has('bar'), '->remove() removes a field');
+    }
+
+    public function testRemovePreservesSiblingFields()
+    {
+        $form = $this->createForm('<form>
+            <input name="user[name]" value="Alice" />
+            <input name="user[email]" value="alice@example.com" />
+            <input type="submit" />
+        </form>');
+
+        $form->remove('user[email]');
+
+        $this->assertFalse($form->has('user[email]'));
+        $this->assertSame(['user[name]' => 'Alice'], $form->getValues());
+    }
+
+    public function testRemoveCompoundFieldRemovesItsChildren()
+    {
+        $form = $this->createForm('<form>
+            <input name="user[name]" value="Alice" />
+            <input name="user[address][city]" value="Paris" />
+            <input name="title" value="Profile" />
+            <input type="submit" />
+        </form>');
+
+        $form->remove('user');
+
+        $this->assertFalse($form->has('user'));
+        $this->assertSame(['title' => 'Profile'], $form->getValues());
+    }
+
+    public function testRemoveDoesNotCreateMissingParentFields()
+    {
+        $form = $this->createForm('<form><input name="user[name]" value="Alice" /><input type="submit" /></form>');
+
+        $form->remove('user[address][city]');
+
+        $this->assertFalse($form->has('user[address]'));
+        $this->assertSame(['user[name]' => 'Alice'], $form->getValues());
     }
 
     public function testGet()

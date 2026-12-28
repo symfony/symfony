@@ -358,7 +358,7 @@ final class JsonPathTokenizer
         foreach (self::splitLogicalOperands($filterExpr) as $operand) {
             foreach ($comparisonOps as $op) {
                 if (str_contains($operand, $op)) {
-                    [$left, $right] = array_map('trim', explode($op, $operand, 2));
+                    [$left, $right] = \array_map('trim', explode($op, $operand, 2));
 
                     // check if either side contains non-singular queries
                     if (self::isNonSingularQuery($left) || self::isNonSingularQuery($right)) {

@@ -961,7 +961,7 @@ class ConnectionTest extends TestCase
         foreach ($table->getIndexes() as $index) {
             // Doctrine DBAL 4+: use getIndexedColumns(); fallback to getColumns() for older versions
             $columns = method_exists($index, 'getIndexedColumns')
-                ? array_map(static fn ($ic) => $ic->getColumnName()->toString(), $index->getIndexedColumns())
+                ? \array_map(static fn ($ic) => $ic->getColumnName()->toString(), $index->getIndexedColumns())
                 : $index->getColumns();
 
             if ($columns === ['queue_name', 'available_at', 'delivered_at', 'id']) {

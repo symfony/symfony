@@ -26,7 +26,7 @@ class JitterTriggerTest extends TestCase
 
         $trigger = new JitterTrigger($inner);
 
-        $values = array_map(
+        $values = \array_map(
             static fn () => (int) $trigger->getNextRunDate($time)?->getTimestamp(),
             array_fill(0, 100, null)
         );

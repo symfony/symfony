@@ -26,7 +26,7 @@ class LockRegistryTest extends TestCase
         }
         $lockFiles = LockRegistry::setFiles([]);
         LockRegistry::setFiles($lockFiles);
-        $expected = array_map('realpath', glob(__DIR__.'/../Adapter/*.php'));
+        $expected = \array_map('realpath', glob(__DIR__.'/../Adapter/*.php'));
         $this->assertSame($expected, $lockFiles);
     }
 
@@ -153,7 +153,7 @@ class LockRegistryTest extends TestCase
             LockRegistry::setFiles($previousFiles);
             $release('shared');
             $release('wedged');
-            array_map('unlink', $files);
+            \array_map('unlink', $files);
         }
     }
 
@@ -219,7 +219,7 @@ class LockRegistryTest extends TestCase
             fclose($pipes[1]);
             proc_terminate($process);
             proc_close($process);
-            array_map('unlink', $files);
+            \array_map('unlink', $files);
         }
     }
 }

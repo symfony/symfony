@@ -28,7 +28,7 @@ class LazyInstantiatorTest extends TestCase
         $this->lazyGhostsDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/lazy_ghost';
 
         if (is_dir($this->lazyGhostsDir)) {
-            array_map('unlink', glob($this->lazyGhostsDir.'/*'));
+            \array_map('unlink', glob($this->lazyGhostsDir.'/*'));
             rmdir($this->lazyGhostsDir);
         }
     }

@@ -738,7 +738,7 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
             'inline_factories' => $buildParameters['.container.dumper.inline_factories'] ?? false,
             'inline_class_loader' => $buildParameters['.container.dumper.inline_class_loader'] ?? $this->debug,
             'build_time' => $container->hasParameter('kernel.container_build_time') ? $container->getParameter('kernel.container_build_time') : time(),
-            'preload_classes' => array_map('get_class', $this->bundles),
+            'preload_classes' => \array_map('get_class', $this->bundles),
         ]);
 
         $rootCode = array_pop($content);
@@ -806,7 +806,7 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
             $trustedHeaders = $container->getParameter('kernel.trusted_headers');
 
             if (\is_string($trustedHeaders)) {
-                $trustedHeaders = array_map('trim', explode(',', $trustedHeaders));
+                $trustedHeaders = \array_map('trim', explode(',', $trustedHeaders));
             }
 
             if (\is_array($trustedHeaders)) {
@@ -822,7 +822,7 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
                 $trustedHeaderSet = $trustedHeaders ?? (Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
             }
 
-            $trustedProxies = \is_array($trustedProxies) ? $trustedProxies : array_map('trim', explode(',', $trustedProxies));
+            $trustedProxies = \is_array($trustedProxies) ? $trustedProxies : \array_map('trim', explode(',', $trustedProxies));
 
             if (false !== $i = array_search('REMOTE_ADDR', $trustedProxies, true)) {
                 $trustedProxies[$i] = $this->remoteAddrTrustedProxy = (string) ($_SERVER['REMOTE_ADDR'] ?? '');

@@ -87,7 +87,7 @@ final class ImportMapOutdatedCommand extends Command
             return Command::SUCCESS;
         }
 
-        $displayData = array_map(static fn (string $importName, PackageUpdateInfo $packageUpdateInfo) => [
+        $displayData = \array_map(static fn (string $importName, PackageUpdateInfo $packageUpdateInfo) => [
             'name' => $importName,
             'current' => $packageUpdateInfo->currentVersion,
             'latest' => $packageUpdateInfo->latestVersion,

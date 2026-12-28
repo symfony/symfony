@@ -94,7 +94,7 @@ class SymfonyQuestionHelper extends QuestionHelper
 
     private function getDefaultChoice(array $choices, string|bool|int|float $default): string
     {
-        if (\in_array((string) $default, array_map('strval', $choices), true)) {
+        if (\in_array((string) $default, \array_map('strval', $choices), true)) {
             return $default;
         }
 

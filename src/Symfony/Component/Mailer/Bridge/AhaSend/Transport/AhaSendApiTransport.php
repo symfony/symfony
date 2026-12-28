@@ -88,7 +88,7 @@ final class AhaSendApiTransport extends AbstractApiTransport
      */
     private function formatAddresses(array $addresses): array
     {
-        return array_map(fn (Address $address) => $this->formatAddress($address), $addresses);
+        return \array_map(fn (Address $address) => $this->formatAddress($address), $addresses);
     }
 
     private function getPayload(Email $email, Envelope $envelope): array

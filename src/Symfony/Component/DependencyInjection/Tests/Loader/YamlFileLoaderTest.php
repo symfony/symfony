@@ -576,7 +576,7 @@ class YamlFileLoaderTest extends TestCase
         sort($ids);
         $this->assertSame([Prototype\Foo::class, Prototype\NotFoo::class, Prototype\Sub\Bar::class, 'service_container'], $ids);
 
-        $resources = array_map('strval', $container->getResources());
+        $resources = \array_map('strval', $container->getResources());
 
         $fixturesDir = \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Fixtures'.\DIRECTORY_SEPARATOR;
         $this->assertContains((string) new FileResource($fixturesDir.'yaml'.\DIRECTORY_SEPARATOR.'services_prototype.yml'), $resources);
@@ -983,7 +983,7 @@ class YamlFileLoaderTest extends TestCase
             '$quz' => 'quz',
             '$factory' => 'factory',
             'iterable $baz' => new TaggedIteratorArgument('bar'),
-        ], array_map(static fn (BoundArgument $v) => $v->getValues()[0], $definition->getBindings()));
+        ], \array_map(static fn (BoundArgument $v) => $v->getValues()[0], $definition->getBindings()));
         $this->assertEquals([
             'quz',
             null,
@@ -1001,7 +1001,7 @@ class YamlFileLoaderTest extends TestCase
             'NonExistent' => null,
             '$quz' => 'quz',
             '$factory' => 'factory',
-        ], array_map(static fn (BoundArgument $v) => $v->getValues()[0], $definition->getBindings()));
+        ], \array_map(static fn (BoundArgument $v) => $v->getValues()[0], $definition->getBindings()));
     }
 
     public function testProcessNotExistingActionParam()
@@ -1317,8 +1317,8 @@ class YamlFileLoaderTest extends TestCase
         return match (true) {
             $value instanceof TaggedValue => self::toJsonData($value->getValue()),
             $value instanceof \UnitEnum => $value->name,
-            $value instanceof \stdClass => (object) array_map(self::toJsonData(...), (array) $value),
-            \is_array($value) => array_map(self::toJsonData(...), $value),
+            $value instanceof \stdClass => (object) \array_map(self::toJsonData(...), (array) $value),
+            \is_array($value) => \array_map(self::toJsonData(...), $value),
             default => $value,
         };
     }

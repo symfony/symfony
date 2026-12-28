@@ -65,7 +65,7 @@ final class TraceableAuthenticatorManagerListener extends AbstractListener imple
 
     public function getAuthenticatorsInfo(): array
     {
-        return array_map(
+        return \array_map(
             static fn (TraceableAuthenticator $authenticator) => $authenticator->getInfo(),
             $this->authenticators
         );

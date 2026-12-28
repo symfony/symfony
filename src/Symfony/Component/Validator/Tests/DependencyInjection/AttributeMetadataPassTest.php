@@ -175,7 +175,7 @@ class AttributeMetadataPassTest extends TestCase
 
         $this->assertSame([], $container->getDefinition('validator.builder')->getMethodCalls());
 
-        $resources = array_map('strval', $container->getResources());
+        $resources = \array_map('strval', $container->getResources());
         $this->assertContains(__FILE__, $resources);
         $this->assertContains((new \ReflectionClass(TraitWithPrivateProperty::class))->getFileName(), $resources);
     }

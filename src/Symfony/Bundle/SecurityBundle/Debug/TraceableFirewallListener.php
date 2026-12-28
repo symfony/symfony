@@ -31,7 +31,7 @@ final class TraceableFirewallListener extends FirewallListener implements ResetI
 
     public function getWrappedListeners(): array
     {
-        return array_map(
+        return \array_map(
             static fn (WrappedListener|WrappedLazyListener $listener) => $listener->getInfo(),
             $this->wrappedListeners
         );

@@ -1383,7 +1383,7 @@ class OptionsResolver implements Options
                 $prefix .= \sprintf('[%s]', $this->prototypeIndex);
             }
 
-            $options = array_map(static fn (string $option): string => \sprintf('%s[%s]', $prefix, $option), $options);
+            $options = \array_map(static fn (string $option): string => \sprintf('%s[%s]', $prefix, $option), $options);
         }
 
         return implode('", "', $options);

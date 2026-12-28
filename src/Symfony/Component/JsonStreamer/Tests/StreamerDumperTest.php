@@ -42,7 +42,7 @@ class StreamerDumperTest extends TestCase
         $this->cacheDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/any';
 
         if (is_dir($this->cacheDir)) {
-            array_map('unlink', glob($this->cacheDir.'/*'));
+            \array_map('unlink', glob($this->cacheDir.'/*'));
             rmdir($this->cacheDir);
         }
     }

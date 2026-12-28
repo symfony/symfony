@@ -49,7 +49,7 @@ class MessengerPanelTest extends TestCase
         $bus = new TraceableMessageBus(new MessageBus());
 
         // array_map() called by array_map() leaves no frame with a file, so the caller is unknown
-        array_map('array_map', [$bus->dispatch(...)], [[new \stdClass()]]);
+        \array_map('array_map', [$bus->dispatch(...)], [[new \stdClass()]]);
 
         $this->assertNull($bus->getDispatchedMessages()[0]['caller']['file']);
 

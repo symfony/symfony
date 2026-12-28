@@ -22,7 +22,7 @@ class StringToRangeValueTransformer implements ValueTransformerInterface
 {
     public function transform(mixed $value, array $options = []): array
     {
-        return array_map(static fn (string $v): int => (int) $v, explode('..', $value));
+        return \array_map(static fn (string $v): int => (int) $v, explode('..', $value));
     }
 
     public static function getStreamValueType(): BuiltinType

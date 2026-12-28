@@ -284,7 +284,7 @@ class MemcachedAdapter extends AbstractAdapter
     protected function doFetch(array $ids): iterable
     {
         try {
-            $encodedIds = array_map([__CLASS__, 'encodeKey'], $ids);
+            $encodedIds = \array_map([__CLASS__, 'encodeKey'], $ids);
             $ids = array_combine($encodedIds, $ids);
 
             $encodedResult = $this->checkResultCode($this->getClient()->getMulti($encodedIds));
@@ -308,7 +308,7 @@ class MemcachedAdapter extends AbstractAdapter
     protected function doDelete(array $ids): bool
     {
         $ok = true;
-        $encodedIds = array_map([__CLASS__, 'encodeKey'], $ids);
+        $encodedIds = \array_map([__CLASS__, 'encodeKey'], $ids);
         foreach ($this->checkResultCode($this->getClient()->deleteMulti($encodedIds)) as $result) {
             if (\Memcached::RES_SUCCESS !== $result && \Memcached::RES_NOTFOUND !== $result) {
                 $ok = false;

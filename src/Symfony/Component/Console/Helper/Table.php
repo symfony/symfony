@@ -188,7 +188,7 @@ class Table
             $headers = [$headers];
         }
 
-        $this->headers = array_map(static fn ($row) => \is_array($row) ? array_values($row) : $row, $headers);
+        $this->headers = \array_map(static fn ($row) => \is_array($row) ? array_values($row) : $row, $headers);
 
         return $this;
     }
@@ -375,7 +375,7 @@ class Table
             }
         } elseif ($vertical) {
             $formatter = $this->output->getFormatter();
-            $headers = array_map($this->closeStyles(...), $this->headers[0] ?? []);
+            $headers = \array_map($this->closeStyles(...), $this->headers[0] ?? []);
             $maxHeaderLength = array_reduce($headers, static fn ($max, $header) => max($max, Helper::width(Helper::removeDecoration($formatter, $header))), 0);
 
             foreach ($this->rows as $row) {
@@ -424,7 +424,7 @@ class Table
             }
         } else {
             $closeStyles = $this->closeStyles(...);
-            $rows = array_map(static fn ($row) => $row instanceof TableSeparator ? $row : array_map($closeStyles, $row), array_merge($this->headers, [$divider], array_values($this->rows)));
+            $rows = \array_map(static fn ($row) => $row instanceof TableSeparator ? $row : \array_map($closeStyles, $row), array_merge($this->headers, [$divider], array_values($this->rows)));
         }
 
         $this->calculateNumberOfColumns($rows);
@@ -777,7 +777,7 @@ class Table
                 if (!$wrapped && !str_contains($cell ?? '', "\n")) {
                     continue;
                 }
-                $escaped = implode("\n", array_map(OutputFormatter::escapeTrailingBackslash(...), preg_split('/\r?\n/', $wrapped ? $cell : $this->closeStyles(str_replace("\r\n", "\n", $cell), "\n"))));
+                $escaped = implode("\n", \array_map(OutputFormatter::escapeTrailingBackslash(...), preg_split('/\r?\n/', $wrapped ? $cell : $this->closeStyles(str_replace("\r\n", "\n", $cell), "\n"))));
                 $lines = explode("\n", str_replace("\n", '<fg=default;bg=default></>'."\n", $escaped));
                 foreach ($lines as $lineKey => $line) {
                     if ($colspan > 1 || null !== $cellStyle) {

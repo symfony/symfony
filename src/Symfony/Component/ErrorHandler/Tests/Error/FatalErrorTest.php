@@ -19,7 +19,7 @@ class FatalErrorTest extends TestCase
     public function testGetTraceWithoutTraceArgs()
     {
         $originalExceptionWithTrace = (static fn () => new \Exception('Whoops!'))();
-        $originalExceptionTrace = array_map(static function ($frame) {
+        $originalExceptionTrace = \array_map(static function ($frame) {
             $frame['args'] ??= ['foo'];
 
             return $frame;
@@ -49,7 +49,7 @@ class FatalErrorTest extends TestCase
         $this->expectNotToPerformAssertions();
 
         $originalExceptionWithTrace = (static fn () => new \Exception('Whoops!'))();
-        $originalExceptionTrace = array_map(static function ($frame) {
+        $originalExceptionTrace = \array_map(static function ($frame) {
             $frame['args'] ??= ['foo'];
 
             return $frame;

@@ -123,7 +123,7 @@ class MappedAssetFactoryTest extends TestCase
         $factory = $this->createFactory();
 
         $asset = $factory->createMappedAsset('circular1.js', self::FIXTURES_DIR.'/circular_dir/circular1.js');
-        $this->assertSame(['circular2.js'], array_map(static fn ($import) => $import->assetLogicalPath, $asset->getJavaScriptImports()));
+        $this->assertSame(['circular2.js'], \array_map(static fn ($import) => $import->assetLogicalPath, $asset->getJavaScriptImports()));
     }
 
     public function testCreateMappedAssetCanBeRetriedAfterACompilerFailed()

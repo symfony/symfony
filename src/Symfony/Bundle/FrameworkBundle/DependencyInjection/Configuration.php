@@ -1730,7 +1730,7 @@ class Configuration implements ConfigurationInterface
                                                 'senders' => $v['senders'] ?? (\is_array($v) ? array_values($v) : [$v]),
                                             ];
                                         } else {
-                                            $newConfig[$v['message-class']]['senders'] = array_map(
+                                            $newConfig[$v['message-class']]['senders'] = \array_map(
                                                 static fn ($a) => \is_string($a) ? $a : $a['service'],
                                                 array_values($v['sender'])
                                             );
@@ -1832,7 +1832,7 @@ class Configuration implements ConfigurationInterface
                             ->beforeNormalization()
                                 ->ifArray()
                                 ->then(static function ($signals) {
-                                    return array_map(static function ($v) {
+                                    return \array_map(static function ($v) {
                                         if (\is_string($v) && str_starts_with($v, 'SIG') && \array_key_exists($v, get_defined_constants(true)['pcntl'])) {
                                             return \constant($v);
                                         }
@@ -2330,7 +2330,7 @@ class Configuration implements ConfigurationInterface
                                     ->acceptAndWrap(['string'])
                                     ->beforeNormalization()
                                     ->ifArray()
-                                        ->then(static fn ($v) => array_map('strtoupper', $v))
+                                        ->then(static fn ($v) => \array_map('strtoupper', $v))
                                     ->end()
                                     ->stringPrototype()->end()
                                     ->info('A list of HTTP methods that triggers a retry for this status code. When empty, all methods are retried.')

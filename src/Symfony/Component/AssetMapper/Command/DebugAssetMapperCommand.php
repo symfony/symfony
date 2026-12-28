@@ -114,7 +114,7 @@ final class DebugAssetMapperCommand extends Command
         $rows = $this->searchAssets($name, $extensionFilter, $vendorFilter);
         if ($rows) {
             if (!$input->getOption('full')) {
-                $rows = array_map(fn (array $row): array => [
+                $rows = \array_map(fn (array $row): array => [
                     $this->shortenPath($row[0]),
                     $this->shortenPath($row[1]),
                 ], $rows);

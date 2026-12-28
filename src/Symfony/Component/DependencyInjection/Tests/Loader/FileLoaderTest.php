@@ -283,7 +283,7 @@ class FileLoaderTest extends TestCase
         $this->assertSame([['priority' => 10], []], $container->getDefinition(FirstHandler::class)->getTag('app.handler'));
         $this->assertSame([['priority' => 100], []], $container->getDefinition(SecondHandler::class)->getTag('app.handler'));
 
-        $handlers = array_map(strval(...), $container->getDefinition('handlers')->getArgument(0)->getValues());
+        $handlers = \array_map(\strval(...), $container->getDefinition('handlers')->getArgument(0)->getValues());
         $this->assertSame([SecondHandler::class, FirstHandler::class], $handlers);
     }
 

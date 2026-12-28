@@ -94,7 +94,7 @@ class SerializerErrorRenderer implements ErrorRendererInterface
 
         $vary = preg_split('/[\s,]+/', implode(',', $vary), -1, \PREG_SPLIT_NO_EMPTY);
 
-        if (!array_intersect(['accept', '*'], array_map('strtolower', $vary))) {
+        if (!array_intersect(['accept', '*'], \array_map('strtolower', $vary))) {
             $vary[] = 'Accept';
         }
 

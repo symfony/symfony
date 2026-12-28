@@ -219,7 +219,7 @@ final class AmpClientStateV5 extends ClientState
                     }
 
                     usort($records, static fn (DnsRecord $a, DnsRecord $b) => $a->getType() - $b->getType());
-                    $ips = array_map(static fn (DnsRecord $record) => $record->getValue(), $records);
+                    $ips = \array_map(static fn (DnsRecord $record) => $record->getValue(), $records);
                 }
 
                 $rejection = $failure = null;

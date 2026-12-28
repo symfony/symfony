@@ -768,12 +768,12 @@ class XmlFileLoader extends FileLoader
                     $parts = explode('/', '\\' === \DIRECTORY_SEPARATOR ? str_replace('\\', '/', $location) : $location);
                     array_shift($parts);
                     $drive = '\\' === \DIRECTORY_SEPARATOR ? array_shift($parts).'/' : '';
-                    $location = 'phar:///'.$drive.implode('/', array_map('rawurlencode', $parts));
+                    $location = 'phar:///'.$drive.implode('/', \array_map('rawurlencode', $parts));
                 }
             } elseif ('\\' === \DIRECTORY_SEPARATOR && str_starts_with($location, '\\\\')) {
                 $parts = explode('/', $location);
                 $drive = array_shift($parts).'/';
-                $location = $drive.implode('/', array_map('rawurlencode', $parts));
+                $location = $drive.implode('/', \array_map('rawurlencode', $parts));
             } else {
                 $location = self::getFileUrl($location);
             }
@@ -846,7 +846,7 @@ class XmlFileLoader extends FileLoader
             $drive = '';
         }
 
-        return 'file:///'.$drive.implode('/', array_map('rawurlencode', $parts));
+        return 'file:///'.$drive.implode('/', \array_map('rawurlencode', $parts));
     }
 
     private function validateAlias(\DOMElement $alias, string $file): void
@@ -881,7 +881,7 @@ class XmlFileLoader extends FileLoader
 
             // can it be handled by an extension?
             if (!$this->prepend && !$this->container->hasExtension($node->namespaceURI)) {
-                $extensionNamespaces = array_filter(array_map(static fn (ExtensionInterface $ext) => $ext->getNamespace(), $this->container->getExtensions()));
+                $extensionNamespaces = array_filter(\array_map(static fn (ExtensionInterface $ext) => $ext->getNamespace(), $this->container->getExtensions()));
                 throw new InvalidArgumentException(UndefinedExtensionHandler::getErrorMessage($node->tagName, $file, $node->namespaceURI, $extensionNamespaces));
             }
         }

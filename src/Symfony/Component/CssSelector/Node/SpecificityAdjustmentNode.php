@@ -39,7 +39,7 @@ class SpecificityAdjustmentNode extends AbstractNode
 
     public function __toString(): string
     {
-        $selectorArguments = array_map(
+        $selectorArguments = \array_map(
             static fn ($n) => ltrim((string) $n, '*'),
             $this->arguments,
         );

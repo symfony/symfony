@@ -224,7 +224,7 @@ final class AmpClientStateV4 extends ClientState
                     } else {
                         $records = yield $this->resolver->resolve($url['host'], $context->getDnsTypeRestriction());
                         usort($records, static fn (Record $a, Record $b) => $a->getType() - $b->getType());
-                        $ips = array_map(static fn (Record $record) => $record->getValue(), $records);
+                        $ips = \array_map(static fn (Record $record) => $record->getValue(), $records);
                     }
 
                     $rejection = $failure = null;

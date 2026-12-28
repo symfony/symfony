@@ -112,7 +112,7 @@ class ProxyAdapterTest extends AdapterTestCase
 
         $this->assertFalse($cache->withSubNamespace('a')->getItem('b')->isHit());
         $this->assertSame('foo', $cache->getItem('.1.a_b')->get());
-        $this->assertSame(['.1.a_b' => 'foo'], array_map(static fn ($item) => $item->get(), iterator_to_array($cache->getItems(['.1.a_b']))));
+        $this->assertSame(['.1.a_b' => 'foo'], \array_map(static fn ($item) => $item->get(), iterator_to_array($cache->getItems(['.1.a_b']))));
         $this->assertTrue($cache->deleteItems(['.1.a_b']));
         $this->assertFalse($cache->hasItem('.1.a_b'));
     }

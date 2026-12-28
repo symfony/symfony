@@ -70,7 +70,7 @@ class ProblemNormalizer implements NormalizerInterface, SerializerAwareInterface
                 $error = [
                     self::TYPE => 'https://symfony.com/errors/validation',
                     self::TITLE => 'Validation Failed',
-                    'violations' => array_map(
+                    'violations' => \array_map(
                         static fn ($e) => [
                             'propertyPath' => $e->getPath(),
                             'title' => $trans($template, [
@@ -84,7 +84,7 @@ class ProblemNormalizer implements NormalizerInterface, SerializerAwareInterface
                         $exception->getErrors()
                     ),
                 ];
-                $error['detail'] = implode("\n", array_map(static fn ($e) => $e['propertyPath'].': '.$e['title'], $error['violations']));
+                $error['detail'] = implode("\n", \array_map(static fn ($e) => $e['propertyPath'].': '.$e['title'], $error['violations']));
             } elseif (($exception instanceof ValidationFailedException || $exception instanceof MessageValidationFailedException)
                 && $this->serializer instanceof NormalizerInterface
                 && $this->serializer->supportsNormalization($exception->getViolations(), $format, $context)

@@ -1058,7 +1058,7 @@ abstract class ResourceBundleTestCase extends TestCase
 
     public static function provideLocales()
     {
-        return array_map(
+        return \array_map(
             static fn ($locale) => [$locale],
             static::getLocales()
         );
@@ -1066,7 +1066,7 @@ abstract class ResourceBundleTestCase extends TestCase
 
     public static function provideLocaleAliases()
     {
-        return array_map(
+        return \array_map(
             static fn ($alias, $ofLocale) => [$alias, $ofLocale],
             array_keys(static::getLocaleAliases()),
             static::getLocaleAliases()
@@ -1075,7 +1075,7 @@ abstract class ResourceBundleTestCase extends TestCase
 
     public static function provideRootLocales()
     {
-        return array_map(
+        return \array_map(
             static fn ($locale) => [$locale],
             static::getRootLocales()
         );

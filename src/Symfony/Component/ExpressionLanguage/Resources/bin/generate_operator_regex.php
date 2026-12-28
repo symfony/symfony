@@ -22,8 +22,9 @@ foreach ($operators as $operator => $length) {
     // Collisions of character operators:
     // - an operator that begins with a character must have a space or a parenthesis before or starting at the beginning of a string
     // - an operator that ends with a character must be followed by a whitespace or a parenthesis
+    // - "not" begins an operand, so it can follow any punctuation, except a dot (property) or a curly brace (hash key)
     $regex[] =
-        (ctype_alpha($operator[0]) ? '(?<=^|[\s(])' : '')
+        (ctype_alpha($operator[0]) ? ('not' === $operator ? '(?<![\w\x7f-\xff.{])' : '(?<=^|[\s(])') : '')
         .preg_quote($operator, '/')
         .(ctype_alpha($operator[$length - 1]) ? '(?=[\s(])' : '');
 }

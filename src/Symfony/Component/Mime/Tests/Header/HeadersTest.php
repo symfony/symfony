@@ -170,12 +170,44 @@ class HeadersTest extends TestCase
         $this->assertTrue($headers->has('X-Foo'));
     }
 
-    public function testHasCanDistinguishMultipleHeaders()
+    public function testGetNamesListsRepeatedHeadersOnlyOnce()
     {
         $headers = new Headers();
-        $headers->addTextHeader('X-Test', 'some@id');
-        $headers->addTextHeader('X-Test', 'other@id');
-        $this->assertTrue($headers->has('X-Test'));
+        $headers->addTextHeader('X-Tag', 'first');
+        $headers->addTextHeader('X-Other', 'other');
+        $headers->addTextHeader('x-tag', 'second');
+
+        $this->assertTrue($headers->has('X-Tag'));
+        $this->assertSame(['x-tag', 'x-other'], $headers->getNames());
+    }
+
+    public function testCloningCopiesEveryHeaderWithTheSameName()
+    {
+        $first = new UnstructuredHeader('X-Tag', 'first');
+        $second = new UnstructuredHeader('X-Tag', 'second');
+        $headers = new Headers($first, $second);
+
+        $copy = clone $headers;
+        $tags = iterator_to_array($copy->all('X-Tag'));
+
+        $this->assertEquals([$first, $second], $tags);
+        $this->assertNotSame($first, $tags[0]);
+        $this->assertNotSame($second, $tags[1]);
+    }
+
+    public function testMaxLineLengthAppliesToExistingAndNewHeaders()
+    {
+        $first = new UnstructuredHeader('X-Tag', 'first');
+        $second = new UnstructuredHeader('X-Tag', 'second');
+        $third = new UnstructuredHeader('X-Tag', 'third');
+        $headers = new Headers($first, $second);
+
+        $headers->setMaxLineLength(60);
+        $headers->add($third);
+
+        $this->assertSame(60, $first->getMaxLineLength());
+        $this->assertSame(60, $second->getMaxLineLength());
+        $this->assertSame(60, $third->getMaxLineLength());
     }
 
     public function testGet()
@@ -238,9 +270,12 @@ class HeadersTest extends TestCase
         $headers = new Headers();
         $headers->addIdHeader('X-Test', 'some@id');
         $headers->addIdHeader('X-Test', 'other@id');
+        $headers->addTextHeader('X-Other', 'other');
+
         $headers->remove('X-Test');
+
         $this->assertFalse($headers->has('X-Test'));
-        $this->assertFalse($headers->has('X-Test'));
+        $this->assertTrue($headers->has('X-Other'));
     }
 
     public function testHasIsNotCaseSensitive()

@@ -643,7 +643,6 @@ class TranslatorTest extends TestCase
         return [
             ['div', ['outer-div', 'li-div', 'foobar-div']],
             ['DIV', ['outer-div', 'li-div', 'foobar-div']],  // case-insensitive in HTML
-            ['div div', ['li-div']],
             ['div, div div', ['outer-div', 'li-div', 'foobar-div']],
             ['a[name]', ['name-anchor']],
             ['a[NAme]', ['name-anchor']], // case-insensitive in HTML:

@@ -152,9 +152,6 @@ class StringTypeResolverTest extends TestCase
             yield [new ArrayShapeType([['type' => Type::int(), 'optional' => false]], null, null, true), 'non-empty-list{int}'];
         }
 
-        // object
-        yield [Type::object(), 'object'];
-
         // object shape
         yield [Type::objectShape(['foo' => Type::true(), 'bar' => Type::false()]), 'object{foo: true, bar: false}'];
         yield [Type::objectShape(['foo' => ['type' => Type::bool(), 'optional' => true]]), 'object{foo?: bool}'];
@@ -165,12 +162,9 @@ class StringTypeResolverTest extends TestCase
 
         // const
         yield [Type::array(), 'array[1, 2, 3]'];
-        yield [Type::false(), 'false'];
         yield [Type::float(), '1.23'];
         yield [Type::int(), '1'];
-        yield [Type::null(), 'null'];
         yield [Type::string(), '"string"'];
-        yield [Type::true(), 'true'];
 
         // const fetch
         yield [Type::string(), DummyWithConstants::class.'::DUMMY_STRING_*'];

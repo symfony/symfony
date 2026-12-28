@@ -132,9 +132,8 @@ class FileLoaderTest extends TestCase
     public function testExcludeTrailingSlashConsistency(string $exclude)
     {
         $loader = new TestFileLoader(new FileLocator(__DIR__.'/../Fixtures'));
-        $loadedFiles = $loader->import('ExcludeTrailingSlash/*', null, false, null, $exclude);
-        $this->assertCount(2, $loadedFiles);
-        $this->assertNotContains('baz.txt', $loadedFiles);
+        $loadedFiles = $loader->import('ExcludeTrailingSlash/**/*', null, false, null, $exclude);
+        $this->assertEqualsCanonicalizing(['bar.txt', 'foo.txt'], array_map('basename', $loadedFiles));
     }
 
     public static function importWithExcludeProvider(): iterable
@@ -157,13 +156,13 @@ class FileLoaderTest extends TestCase
 
     public static function excludeTrailingSlashConsistencyProvider(): iterable
     {
-        yield [__DIR__.'/../Fixtures/Exclude/ExcludeToo/'];
-        yield [__DIR__.'/../Fixtures/Exclude/ExcludeToo'];
-        yield [__DIR__.'/../Fixtures/Exclude/ExcludeToo/*'];
-        yield [__DIR__.'/../Fixtures/*/ExcludeToo'];
-        yield [__DIR__.'/../Fixtures/*/ExcludeToo/'];
-        yield [__DIR__.'/../Fixtures/Exclude/ExcludeToo/*'];
-        yield [__DIR__.'/../Fixtures/Exclude/ExcludeToo/AnotheExcludedFile.txt'];
+        yield [__DIR__.'/../Fixtures/ExcludeTrailingSlash/exclude/'];
+        yield [__DIR__.'/../Fixtures/ExcludeTrailingSlash/exclude'];
+        yield [__DIR__.'/../Fixtures/ExcludeTrailingSlash/exclude/*'];
+        yield [__DIR__.'/../Fixtures/*/exclude'];
+        yield [__DIR__.'/../Fixtures/*/exclude/'];
+        yield [__DIR__.'/../Fixtures/*/exclude/*'];
+        yield [__DIR__.'/../Fixtures/ExcludeTrailingSlash/exclude/baz.txt'];
     }
 }
 

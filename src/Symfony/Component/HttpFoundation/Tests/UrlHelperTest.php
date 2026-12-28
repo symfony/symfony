@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpFoundation\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -106,16 +107,14 @@ class UrlHelperTest extends TestCase
         $this->assertEquals($expected, $helper->getAbsoluteUrl($path));
     }
 
-    #[DataProvider('getGenerateAbsoluteUrlRequestContextData')]
-    public function testGenerateAbsoluteUrlWithoutRequestAndRequestContext($path, $baseUrl, $host, $scheme, $httpPort, $httpsPort, $expected)
+    #[TestWith(['/foo.png'])]
+    #[TestWith(['foo.png'])]
+    #[TestWith(['/login?next=https://example.com/baz'])]
+    public function testGenerateAbsoluteUrlWithoutRequestAndRequestContext(string $path)
     {
-        if (!class_exists(RequestContext::class)) {
-            $this->markTestSkipped('The Routing component is needed to run tests that depend on its request context.');
-        }
-
         $helper = new UrlHelper(new RequestStack());
 
-        $this->assertEquals($path, $helper->getAbsoluteUrl($path));
+        $this->assertSame($path, $helper->getAbsoluteUrl($path));
     }
 
     public static function getGenerateAbsoluteUrlRequestContextData()

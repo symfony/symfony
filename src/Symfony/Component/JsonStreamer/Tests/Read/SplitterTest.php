@@ -425,7 +425,7 @@ class SplitterTest extends TestCase
         yield ['{"1": 1}'];
         yield ['{"0": 1, "2": 2}'];
         yield ['{"a": 1}'];
-        yield ['{"0": 1}'];
+        yield ['{"\u0030": 1}'];
         yield ['{"00": 1}'];
         yield ['{"-0": 1}'];
         yield ['{"0": 1, "0": 2}'];

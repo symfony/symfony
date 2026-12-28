@@ -34,94 +34,75 @@ class EnvelopeTest extends TestCase
         $this->assertSame($receivedStamp, $stamps[ReceivedStamp::class][0]);
     }
 
-    public function testWithReturnsNewInstance()
+    public function testWithAppendsStampsToANewEnvelope()
     {
-        $envelope = new Envelope(new DummyMessage('dummy'));
+        $first = new ReceivedStamp('first');
+        $second = new ReceivedStamp('second');
+        $validation = new ValidationStamp(['foo']);
+        $envelope = (new Envelope(new DummyMessage('dummy')))->with($first);
 
-        $this->assertNotSame($envelope, $envelope->with(new ReceivedStamp('transport')));
+        $updated = $envelope->with($validation, $second);
+
+        $this->assertNotSame($envelope, $updated);
+        $this->assertSame([ReceivedStamp::class => [$first]], $envelope->all());
+        $this->assertSame([
+            ReceivedStamp::class => [$first, $second],
+            ValidationStamp::class => [$validation],
+        ], $updated->all());
+        $this->assertSame([$first, $second], $updated->all(ReceivedStamp::class));
     }
 
     public function testWithoutAll()
     {
-        $envelope = new Envelope(new DummyMessage('dummy'), [new ReceivedStamp('transport1'), new ReceivedStamp('transport2'), new DelayStamp(5000)]);
+        $first = new DummyImplementsFooBarStamp();
+        $second = new DummyImplementsFooBarStamp();
+        $child = new DummyExtendsFooBarStamp();
+        $envelope = new Envelope(new DummyMessage('dummy'), [$first, $child, $second]);
 
-        $envelope = $envelope->withoutAll(ReceivedStamp::class);
+        $updated = $envelope->withoutAll(DummyImplementsFooBarStamp::class);
 
-        $this->assertSame([], $envelope->all(ReceivedStamp::class));
-        $this->assertCount(1, $envelope->all(DelayStamp::class));
-    }
-
-    public function testWithoutAllWithNonExistentStampClass()
-    {
-        $envelope = new Envelope(new DummyMessage('dummy'));
-
-        $this->assertInstanceOf(Envelope::class, $envelope->withoutAll(NonExistentStamp::class));
+        $this->assertSame([DummyExtendsFooBarStamp::class => [$child]], $updated->all());
+        $this->assertSame([$first, $second], $envelope->all(DummyImplementsFooBarStamp::class));
     }
 
     public function testWithoutStampsOfType()
     {
-        $envelope = new Envelope(new DummyMessage('dummy'), [
-            new ReceivedStamp('transport1'),
-            new DummyExtendsFooBarStamp(),
-            new DummyImplementsFooBarStamp(),
-        ]);
+        $received = new ReceivedStamp('transport');
+        $parent = new DummyImplementsFooBarStamp();
+        $child = new DummyExtendsFooBarStamp();
+        $envelope = new Envelope(new DummyMessage('dummy'), [$received, $parent, $child]);
 
-        $envelope2 = $envelope->withoutStampsOfType(DummyNothingImplementsMeStampInterface::class);
-        $this->assertEquals($envelope, $envelope2);
+        $this->assertEquals($envelope, $envelope->withoutStampsOfType(DummyNothingImplementsMeStampInterface::class));
+        $this->assertSame([
+            DummyImplementsFooBarStamp::class => [$parent],
+            DummyExtendsFooBarStamp::class => [$child],
+        ], $envelope->withoutStampsOfType(ReceivedStamp::class)->all());
 
-        $envelope3 = $envelope2->withoutStampsOfType(ReceivedStamp::class);
-        $this->assertSame([], $envelope3->all(ReceivedStamp::class));
-
-        $envelope4 = $envelope3->withoutStampsOfType(DummyImplementsFooBarStamp::class);
-        $this->assertSame([], $envelope4->all(DummyImplementsFooBarStamp::class));
-        $this->assertSame([], $envelope4->all(DummyExtendsFooBarStamp::class));
-
-        $envelope5 = $envelope3->withoutStampsOfType(DummyFooBarStampInterface::class);
-        $this->assertSame([], $envelope5->all());
-    }
-
-    public function testWithoutStampsOfTypeWithNonExistentStampClass()
-    {
-        $envelope = new Envelope(new DummyMessage('dummy'));
-
-        $this->assertInstanceOf(Envelope::class, $envelope->withoutStampsOfType(NonExistentStamp::class));
+        $expected = [ReceivedStamp::class => [$received]];
+        $this->assertSame($expected, $envelope->withoutStampsOfType(DummyImplementsFooBarStamp::class)->all());
+        $this->assertSame($expected, $envelope->withoutStampsOfType(DummyFooBarStampInterface::class)->all());
     }
 
     public function testLast()
     {
-        $receivedStamp = new ReceivedStamp('transport');
-        $envelope = new Envelope($dummy = new DummyMessage('dummy'), [$receivedStamp]);
+        $last = new ReceivedStamp('second');
+        $envelope = new Envelope(new DummyMessage('dummy'), [new ReceivedStamp('first'), $last, new DelayStamp(5)]);
 
-        $this->assertSame($receivedStamp, $envelope->last(ReceivedStamp::class));
+        $this->assertSame($last, $envelope->last(ReceivedStamp::class));
         $this->assertNull($envelope->last(ValidationStamp::class));
     }
 
-    public function testLastWithNonExistentStampClass()
+    public function testNonExistentStampClass()
     {
-        $envelope = new Envelope(new DummyMessage('dummy'));
+        $stamp = new ReceivedStamp('transport');
+        $envelope = new Envelope(new DummyMessage('dummy'), [$stamp]);
 
         $this->assertNull($envelope->last(NonExistentStamp::class));
-    }
-
-    public function testAll()
-    {
-        $envelope = (new Envelope($dummy = new DummyMessage('dummy')))
-            ->with($receivedStamp = new ReceivedStamp('transport'))
-            ->with($validationStamp = new ValidationStamp(['foo']))
-        ;
-
-        $stamps = $envelope->all();
-        $this->assertArrayHasKey(ReceivedStamp::class, $stamps);
-        $this->assertSame($receivedStamp, $stamps[ReceivedStamp::class][0]);
-        $this->assertArrayHasKey(ValidationStamp::class, $stamps);
-        $this->assertSame($validationStamp, $stamps[ValidationStamp::class][0]);
-    }
-
-    public function testAllWithNonExistentStampClass()
-    {
-        $envelope = new Envelope(new DummyMessage('dummy'));
-
         $this->assertSame([], $envelope->all(NonExistentStamp::class));
+
+        $expected = [ReceivedStamp::class => [$stamp]];
+        $this->assertSame($expected, $envelope->withoutAll(NonExistentStamp::class)->all());
+        $this->assertSame($expected, $envelope->withoutStampsOfType(NonExistentStamp::class)->all());
     }
 
     public function testWrapWithMessage()
@@ -136,11 +117,18 @@ class EnvelopeTest extends TestCase
 
     public function testWrapWithEnvelope()
     {
-        $envelope = new Envelope(new \stdClass(), [new DelayStamp(5)]);
-        $envelope = Envelope::wrap($envelope, [new ReceivedStamp('transport')]);
+        $message = new \stdClass();
+        $delay = new DelayStamp(5);
+        $received = new ReceivedStamp('transport');
+        $newDelay = new DelayStamp(10);
+        $envelope = new Envelope($message, [$delay]);
 
-        $this->assertCount(1, $envelope->all(DelayStamp::class));
-        $this->assertCount(1, $envelope->all(ReceivedStamp::class));
+        $wrapped = Envelope::wrap($envelope, [$received, $newDelay]);
+
+        $this->assertSame($message, $wrapped->getMessage());
+        $this->assertSame([DelayStamp::class => [$delay]], $envelope->all());
+        $this->assertSame([$delay, $newDelay], $wrapped->all(DelayStamp::class));
+        $this->assertSame([$received], $wrapped->all(ReceivedStamp::class));
     }
 
     public function testUnserializeKeepsWellFormedEnvelopes()

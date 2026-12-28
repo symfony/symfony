@@ -1230,6 +1230,27 @@ class DumperTest extends TestCase
 
     public static function getNumericKeyData()
     {
+        yield 'Sparse integer keys' => [
+            [0 => 'foo', 2 => 'bar'],
+            false,
+            Yaml::DUMP_NUMERIC_KEY_AS_STRING,
+            "'0': foo\n'2': bar\n",
+        ];
+
+        yield 'Negative integer key' => [
+            [-1 => 'foo'],
+            true,
+            Yaml::DUMP_NUMERIC_KEY_AS_STRING,
+            "{ '-1': foo }",
+        ];
+
+        yield 'Mixed keys' => [
+            ['name' => 'foo', 0 => 'bar'],
+            true,
+            Yaml::DUMP_NUMERIC_KEY_AS_STRING,
+            "{ name: foo, '0': bar }",
+        ];
+
         yield 'Int key with flag inline' => [
             [200 => 'foo'],
             true,

@@ -53,12 +53,15 @@ class LockTest extends TestCase
         $this->assertTrue($lock->$acquire(true));
     }
 
-    public function testAcquireNoBlocking()
+    public function testAcquireNoBlockingWithBlockingStoreInterface()
     {
         $key = new Key(__METHOD__);
-        $store = $this->createMock(PersistingStoreInterface::class);
+        $store = $this->createMock(BlockingStoreInterface::class);
         $lock = new Lock($key, $store);
 
+        $store
+            ->expects($this->never())
+            ->method('waitAndSave');
         $store
             ->expects($this->once())
             ->method('save');
@@ -139,12 +142,15 @@ class LockTest extends TestCase
         $this->assertFalse($lock->acquire(false));
     }
 
-    public function testAcquireReturnsFalseStoreInterface()
+    public function testAcquireReturnsFalseWithBlockingStoreInterface()
     {
         $key = new Key(__METHOD__);
-        $store = $this->createMock(PersistingStoreInterface::class);
+        $store = $this->createMock(BlockingStoreInterface::class);
         $lock = new Lock($key, $store);
 
+        $store
+            ->expects($this->never())
+            ->method('waitAndSave');
         $store
             ->expects($this->once())
             ->method('save')

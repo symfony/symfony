@@ -30,6 +30,16 @@ class ServicesResetter implements ServicesResetterInterface
     private static array $reflectors = [];
 
     /**
+     * Services already known to be initialized, by id: an initialized lazy
+     * object never becomes uninitialized again, so the lazy check can be
+     * skipped for them on subsequent resets.
+     *
+     * @var array<string, object>
+     */
+    private array $initializedServices = [];
+    private bool $trackInitialized = false;
+
+    /**
      * @param \Traversable<string, object>                                               $resettableServices
      * @param array<string, string|list<string|array{string, bool, 'flag'|'only'|null}>> $resetMethods
      */
@@ -46,15 +56,39 @@ class ServicesResetter implements ServicesResetterInterface
     public function reset(bool $shutdown = false): void
     {
         $throwable = null;
+        $track = $this->trackInitialized;
 
         try {
             foreach ($this->resettableServices as $id => $service) {
-                $this->resetInstance($service, (array) $this->resetMethods[$id], $throwable, $shutdown);
+                $methods = $this->resetMethods[$id];
+
+                // fast path for the shape compiled containers generate for a
+                // single, non-optional reset method without shutdown semantics
+                if (!isset($methods[1]) && \is_array($method = $methods[0] ?? null) && isset($method[0]) && empty($method[1]) && empty($method[2])) {
+                    if (!$track || ($this->initializedServices[$id] ?? null) !== $service) {
+                        if ($this->isUninitializedLazyObject($service)) {
+                            continue;
+                        }
+                        if ($track) {
+                            $this->initializedServices[$id] = $service;
+                        }
+                    }
+
+                    try {
+                        $service->{$method[0]}();
+                    } catch (\Throwable $e) {
+                        $throwable ??= $e;
+                    }
+
+                    continue;
+                }
+
+                $this->resetInstance($service, (array) $methods, $throwable, $shutdown, $id);
             }
 
             if (null !== $this->resetMap) {
                 foreach ($this->resetMap as $service => $methods) {
-                    $this->resetInstance($service, $methods, $throwable, $shutdown);
+                    $this->resetInstance($service, $methods, $throwable, $shutdown, null);
                 }
             }
         } finally {
@@ -62,6 +96,11 @@ class ServicesResetter implements ServicesResetterInterface
                 $this->resettableServices = new \EmptyIterator();
                 $this->resetMethods = [];
                 $this->resetMap = null;
+                $this->initializedServices = [];
+            } else {
+                // only pay for tracking initialized services when reset() is
+                // called repeatedly, as in worker mode
+                $this->trackInitialized = true;
             }
         }
 
@@ -73,9 +112,18 @@ class ServicesResetter implements ServicesResetterInterface
     /**
      * @param list<string|array{string, bool, 'flag'|'only'|null}> $methods
      */
-    private function resetInstance(object $service, array $methods, ?\Throwable &$throwable, bool $shutdown): void
+    private function resetInstance(object $service, array $methods, ?\Throwable &$throwable, bool $shutdown, ?string $id): void
     {
-        if ($this->isUninitializedLazyObject($service)) {
+        if (null !== $id) {
+            if (!$this->trackInitialized || ($this->initializedServices[$id] ?? null) !== $service) {
+                if ($this->isUninitializedLazyObject($service)) {
+                    return;
+                }
+                if ($this->trackInitialized) {
+                    $this->initializedServices[$id] = $service;
+                }
+            }
+        } elseif ($this->isUninitializedLazyObject($service)) {
             return;
         }
 

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T17:53:02Z
+
+Thanks for the bridge! I pushed a simpler version of the transport that follows the API docs: `status` is `success` or `error`, and the id is always in `data.id`. The attributes and the DSN are the same.
+
+I can't test it for real. Could you send a simple SMS and a pattern SMS with this version? Also, the docs give `api.iranpayamak.com` as the address, and the bridge uses `api.farazsms.com`. Both answer, but which one should we use?

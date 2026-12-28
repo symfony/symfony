@@ -24,6 +24,7 @@ use Symfony\Component\Validator\Context\ExecutionContext;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Exception\ConstraintDefinitionException;
 use Symfony\Component\Validator\Exception\InvalidArgumentException;
+use Symfony\Component\Validator\Exception\LogicException;
 use Symfony\Component\Validator\Exception\NoSuchMetadataException;
 use Symfony\Component\Validator\Exception\RuntimeException;
 use Symfony\Component\Validator\Exception\UnexpectedValueException;
@@ -74,6 +75,17 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
     public function atPath(string $path): static
     {
         $this->defaultPropertyPath = $this->context->getPropertyPath($path);
+
+        return $this;
+    }
+
+    public function inLocale(string $locale): static
+    {
+        if (!$this->context instanceof ExecutionContext) {
+            throw new LogicException(\sprintf('The violations cannot be translated in the "%s" locale: the "%s" context does not support it.', $locale, get_debug_type($this->context)));
+        }
+
+        $this->context->setLocale($locale);
 
         return $this;
     }

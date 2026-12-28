@@ -195,7 +195,7 @@ class ViolationMapper implements ViolationMapperInterface
 
                     if (null !== $this->translator) {
                         if ($label instanceof TranslatableInterface) {
-                            $label = $label->trans($this->translator);
+                            $label = $label->trans($this->translator, $scope->getRoot()->getConfig()->getOption('error_translation_locale'));
                         } else {
                             $form = $scope;
                             $translationParameters[] = $form->getConfig()->getOption('label_translation_parameters', []);
@@ -213,7 +213,8 @@ class ViolationMapper implements ViolationMapperInterface
                             $label = $this->translator->trans(
                                 $label,
                                 $translationParameters,
-                                $translationDomain
+                                $translationDomain,
+                                $scope->getRoot()->getConfig()->getOption('error_translation_locale')
                             );
                         }
                     }

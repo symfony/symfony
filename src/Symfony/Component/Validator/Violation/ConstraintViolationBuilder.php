@@ -41,6 +41,7 @@ class ConstraintViolationBuilder implements ConstraintViolationBuilderInterface
         private mixed $invalidValue,
         private TranslatorInterface $translator,
         private string|false|null $translationDomain = null,
+        private ?string $locale = null,
     ) {
         $this->propertyPath = $propertyPath ?? '';
     }
@@ -120,7 +121,8 @@ class ConstraintViolationBuilder implements ConstraintViolationBuilderInterface
             $translatedMessage = $this->translator->trans(
                 $this->message,
                 $parameters,
-                $this->translationDomain
+                $this->translationDomain,
+                $this->locale
             );
         }
 

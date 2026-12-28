@@ -18,6 +18,7 @@
             "disabled",
             "empty_data",
             "error_bubbling",
+            "error_translation_locale",
             "form_attr",
             "getter",
             "help",

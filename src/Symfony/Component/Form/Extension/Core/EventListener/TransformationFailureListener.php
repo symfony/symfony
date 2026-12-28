@@ -70,7 +70,7 @@ class TransformationFailureListener implements EventSubscriberInterface
         $messageParameters = array_replace(['{{ value }}' => $clientDataAsString], $form->getConfig()->getOption('invalid_message_parameters', []));
 
         if (null !== $this->translator) {
-            $message = $this->translator->trans($messageTemplate, $messageParameters);
+            $message = $this->translator->trans($messageTemplate, $messageParameters, null, $form->getRoot()->getConfig()->getOption('error_translation_locale'));
         } else {
             $message = strtr($messageTemplate, $messageParameters);
         }

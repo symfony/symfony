@@ -6,6 +6,8 @@ CHANGELOG
 
  * Deprecate using `*` as a validation group name
  * Make the `Cascade` constraint also cascade to properties typed with an interface or with `iterable`
+ * Add `ContextualValidatorInterface::inLocale()` to translate the messages of the violations in another locale than the one of the translator
+ * Deprecate not implementing `inLocale()` in a custom contextual validator
 
 8.2
 ---

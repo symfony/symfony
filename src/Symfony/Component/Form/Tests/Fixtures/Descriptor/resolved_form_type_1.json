@@ -48,6 +48,7 @@
                 "by_reference",
                 "data",
                 "disabled",
+                "error_translation_locale",
                 "form_attr",
                 "getter",
                 "help",

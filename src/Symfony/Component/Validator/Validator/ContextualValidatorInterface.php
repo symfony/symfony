@@ -19,6 +19,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * A validator in a specific execution context.
  *
  * @author Bernhard Schussek <bschussek@gmail.com>
+ *
+ * @method $this inLocale(string $locale) Translates the messages of the violations in the given locale instead of the one of the translator.
  */
 interface ContextualValidatorInterface
 {

@@ -193,7 +193,7 @@ class ChoiceType extends AbstractType
                     $clientDataAsString = \is_scalar($form->getViewData()) ? (string) $form->getViewData() : (\is_array($form->getViewData()) ? implode('", "', array_keys($unknownValues)) : \gettype($form->getViewData()));
 
                     if ($translator) {
-                        $message = $translator->trans($messageTemplate, ['{{ value }}' => $clientDataAsString], 'validators');
+                        $message = $translator->trans($messageTemplate, ['{{ value }}' => $clientDataAsString], 'validators', $form->getRoot()->getConfig()->getOption('error_translation_locale'));
                     } else {
                         $message = strtr($messageTemplate, ['{{ value }}' => $clientDataAsString]);
                     }

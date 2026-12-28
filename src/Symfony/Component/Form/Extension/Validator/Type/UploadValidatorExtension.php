@@ -33,7 +33,12 @@ class UploadValidatorExtension extends AbstractTypeExtension
     {
         $translator = $this->translator;
         $translationDomain = $this->translationDomain;
-        $resolver->setNormalizer('upload_max_size_message', static fn (Options $options, $message) => static fn () => $translator->trans($message(), [], $translationDomain));
+        $resolver->setNormalizer('upload_max_size_message', static function (Options $options, $message) use ($translator, $translationDomain) {
+            // read here so that the returned closure doesn't keep the Options instance alive
+            $locale = $options['error_translation_locale'];
+
+            return static fn () => $translator->trans($message(), [], $translationDomain, $locale);
+        });
     }
 
     public static function getExtendedTypes(): iterable

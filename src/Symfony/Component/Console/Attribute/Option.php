@@ -163,7 +163,7 @@ class Option
 
     private function handleUnion(\ReflectionUnionType $type): self
     {
-        $types = array_map(
+        $types = \array_map(
             static fn (\ReflectionType $t) => $t instanceof \ReflectionNamedType ? $t->getName() : null,
             $type->getTypes(),
         );

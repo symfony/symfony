@@ -56,7 +56,7 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
         $ccAndBcc = array_merge($email->getCc(), $email->getBcc());
         $getAddress = static fn (Address $address) => $address->getAddress();
         // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
-        $ccAndBccAddresses = array_diff(array_map($getAddress, $ccAndBcc), array_map($getAddress, $email->getTo()));
+        $ccAndBccAddresses = array_diff(\array_map($getAddress, $ccAndBcc), \array_map($getAddress, $email->getTo()));
 
         return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
     }
@@ -80,7 +80,7 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
      */
     private function removeCopiesNotInEnvelope(Email $email, Envelope $envelope): Email
     {
-        $recipients = array_flip(array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients()));
+        $recipients = array_flip(\array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients()));
         $isInEnvelope = static fn (Address $address) => isset($recipients[$address->getAddress()]);
 
         $cc = array_filter($email->getCc(), $isInEnvelope);

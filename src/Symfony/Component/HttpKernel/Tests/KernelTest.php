@@ -1369,7 +1369,7 @@ class FragmentRenderingHttpCache implements HttpKernelInterface
             $responses[] = $this->kernel->handle(Request::create($path), self::MAIN_REQUEST, $catch);
         }
 
-        return new Response(implode('', array_map(static fn (Response $response) => $response->getContent(), $responses)));
+        return new Response(implode('', \array_map(static fn (Response $response) => $response->getContent(), $responses)));
     }
 }
 

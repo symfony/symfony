@@ -634,7 +634,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         if ($extraAttributes && !(isset($context['extra_attributes_exceptions'], $context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) + \count($context['extra_attributes_exceptions']) >= $context['_max_collected_denormalization_errors'])) {
-            $extraAttributeException = new ExtraAttributesException(array_map(static fn (string $extraAttribute) => PropertyPath::append($context['deserialization_path'] ?? '', $extraAttribute), $extraAttributes));
+            $extraAttributeException = new ExtraAttributesException(\array_map(static fn (string $extraAttribute) => PropertyPath::append($context['deserialization_path'] ?? '', $extraAttribute), $extraAttributes));
             if (!isset($context['extra_attributes_exceptions'])) {
                 throw $extraAttributeException;
             }
@@ -861,7 +861,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                             continue;
                         }
 
-                        $keyTypeIdentifiers = array_map('strval', $collectionKeyType instanceof UnionType ? $collectionKeyType->getTypes() : [$collectionKeyType]);
+                        $keyTypeIdentifiers = \array_map('strval', $collectionKeyType instanceof UnionType ? $collectionKeyType->getTypes() : [$collectionKeyType]);
 
                         $result = [];
 
@@ -1013,7 +1013,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     if ($skip) {
                         ++$work[3];
                     } elseif ($this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
-                        $errorCounts = $isUnionType ? array_map(\count(...), array_intersect_key($context, ['not_normalizable_value_exceptions' => true, 'extra_attributes_exceptions' => true])) : [];
+                        $errorCounts = $isUnionType ? \array_map(\count(...), array_intersect_key($context, ['not_normalizable_value_exceptions' => true, 'extra_attributes_exceptions' => true])) : [];
                         $value = $this->serializer->denormalize($data, $class, $format, $childContext);
 
                         if ($isUnionType) {

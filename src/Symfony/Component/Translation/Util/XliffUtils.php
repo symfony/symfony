@@ -112,7 +112,7 @@ class XliffUtils
             $drive = '';
         }
 
-        return 'file:///'.$drive.implode('/', array_map('rawurlencode', $parts));
+        return 'file:///'.$drive.implode('/', \array_map('rawurlencode', $parts));
     }
 
     private static function getSchema(string $xliffVersion): string
@@ -161,7 +161,7 @@ class XliffUtils
                 $parts = explode('/', '\\' === \DIRECTORY_SEPARATOR ? str_replace('\\', '/', $path) : $path);
                 array_shift($parts);
                 $drive = '\\' === \DIRECTORY_SEPARATOR ? array_shift($parts).'/' : '';
-                $newPath = 'phar:///'.$drive.implode('/', array_map('rawurlencode', $parts));
+                $newPath = 'phar:///'.$drive.implode('/', \array_map('rawurlencode', $parts));
             }
         }
 

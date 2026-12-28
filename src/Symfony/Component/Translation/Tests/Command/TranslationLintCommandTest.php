@@ -202,6 +202,6 @@ final class TranslationLintCommandTest extends TestCase
      */
     private function getNormalizedDisplay(CommandTester $commandTester): string
     {
-        return implode("\n", array_map(rtrim(...), explode("\n", $commandTester->getDisplay(true))));
+        return implode("\n", \array_map(rtrim(...), explode("\n", $commandTester->getDisplay(true))));
     }
 }

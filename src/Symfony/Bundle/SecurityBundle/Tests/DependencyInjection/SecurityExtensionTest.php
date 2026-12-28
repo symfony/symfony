@@ -1278,7 +1278,7 @@ class SecurityExtensionTest extends TestCase
 
         foreach ($definition->getArguments() as $argument) {
             if (\is_array($argument)) {
-                $argument = array_map(fn ($child) => $child instanceof Reference ? $this->createRequestMatcher($container, $child) : $child, $argument);
+                $argument = \array_map(fn ($child) => $child instanceof Reference ? $this->createRequestMatcher($container, $child) : $child, $argument);
             } elseif ($argument instanceof Reference) {
                 $argument = $this->createRequestMatcher($container, $argument);
             }
@@ -1997,7 +1997,7 @@ class SecurityExtensionTest extends TestCase
 
         $container->compile();
 
-        $this->assertEquals($expectedAuthenticators, array_map('strval', $container->getDefinition('security.authenticator.manager.main')->getArgument(0)));
+        $this->assertEquals($expectedAuthenticators, \array_map('strval', $container->getDefinition('security.authenticator.manager.main')->getArgument(0)));
     }
 
     public static function provideConfigureCustomAuthenticatorData(): iterable
@@ -2104,7 +2104,7 @@ class SecurityExtensionTest extends TestCase
         $responseListeners = 0;
         foreach (['admin', 'main'] as $firewallName) {
             $listeners = $container->getDefinition('security.firewall.map.context.'.$firewallName)->getArgument(0)->getValues();
-            $contextListeners = array_values(array_filter(array_map('strval', $listeners), static fn ($id) => str_starts_with($id, 'security.context_listener.')));
+            $contextListeners = array_values(array_filter(\array_map('strval', $listeners), static fn ($id) => str_starts_with($id, 'security.context_listener.')));
             $this->assertCount(1, $contextListeners);
 
             $contextListener = $container->getDefinition($contextListeners[0]);
@@ -2166,7 +2166,7 @@ class SecurityExtensionTest extends TestCase
 
         /** @var IteratorArgument $listenersIteratorArgument */
         $listenersIteratorArgument = $container->getDefinition('security.firewall.map.context.main')->getArgument(0);
-        $firewallListeners = array_map('strval', $listenersIteratorArgument->getValues());
+        $firewallListeners = \array_map('strval', $listenersIteratorArgument->getValues());
         $this->assertContains('custom_firewall_listener_id', $firewallListeners);
     }
 
@@ -2499,7 +2499,7 @@ class SecurityExtensionTest extends TestCase
 
         /** @var IteratorArgument $listenersIteratorArgument */
         $listenersIteratorArgument = $container->getDefinition('security.firewall.map.context.main')->getArgument(0);
-        $firewallListeners = array_map('strval', $listenersIteratorArgument->getValues());
+        $firewallListeners = \array_map('strval', $listenersIteratorArgument->getValues());
 
         $this->assertContains('security.authenticator.oidc_login.token_refresh_listener.main', $firewallListeners);
         $this->assertGreaterThan(
@@ -2528,7 +2528,7 @@ class SecurityExtensionTest extends TestCase
 
         /** @var IteratorArgument $listenersIteratorArgument */
         $listenersIteratorArgument = $container->getDefinition('security.firewall.map.context.main')->getArgument(0);
-        $firewallListeners = array_map('strval', $listenersIteratorArgument->getValues());
+        $firewallListeners = \array_map('strval', $listenersIteratorArgument->getValues());
 
         $this->assertNotContains('security.authenticator.oidc_login.token_refresh_listener.main', $firewallListeners);
     }

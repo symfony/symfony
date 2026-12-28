@@ -213,7 +213,7 @@ class ReStructuredTextDescriptor extends Descriptor
             $commands = $this->removeAliasesAndHiddenCommands($commands);
 
             $this->write("\n\n");
-            $this->write(implode("\n", array_map(static fn ($commandName) => \sprintf('- `%s`_', $commandName), array_keys($commands))));
+            $this->write(implode("\n", \array_map(static fn ($commandName) => \sprintf('- `%s`_', $commandName), array_keys($commands))));
         }
     }
 

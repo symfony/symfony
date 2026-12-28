@@ -1447,7 +1447,7 @@ class FinderTest extends Iterator\RealIteratorTestCase
 
         $finder = $this->buildFinder();
         $a = iterator_to_array($finder->directories()->in(self::$tmpDir));
-        $a = array_values(array_map('strval', $a));
+        $a = array_values(\array_map('strval', $a));
         sort($a);
         $this->assertEquals($expected, $a, 'implements the \IteratorAggregate interface');
     }
@@ -1577,7 +1577,7 @@ class FinderTest extends Iterator\RealIteratorTestCase
 
         $finder1->append($finder2);
         $finder1->append($this->toAbsolute(['foo']));
-        $finder1->append(array_map(static fn ($item) => new \SplFileInfo($item), $this->toAbsolute(['toto'])));
+        $finder1->append(\array_map(static fn ($item) => new \SplFileInfo($item), $this->toAbsolute(['toto'])));
 
         foreach ($finder1 as $item) {
             $this->assertInstanceOf(SplFileInfo::class, $item);

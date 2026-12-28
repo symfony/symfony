@@ -55,7 +55,7 @@ class FlattenExceptionNormalizerTest extends TestCase
         $this->assertSame($exception->getFile(), $normalized['file']);
         $this->assertSame($exception->getLine(), $normalized['line']);
         $this->assertSame($previous, $normalized['previous']);
-        $expectedTrace = array_map(static function (array $frame): array {
+        $expectedTrace = \array_map(static function (array $frame): array {
             unset($frame['args']);
 
             return $frame;

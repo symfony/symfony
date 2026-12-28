@@ -200,7 +200,7 @@ trait TypeFactoryTrait
      */
     public static function arrayShape(array $shape, bool $sealed = true, ?Type $extraKeyType = null, ?Type $extraValueType = null): ArrayShapeType
     {
-        $shape = array_map(static fn (array|Type $item): array => $item instanceof Type
+        $shape = \array_map(static fn (array|Type $item): array => $item instanceof Type
                 ? ['type' => $item, 'optional' => false]
                 : ['type' => $item['type'], 'optional' => $item['optional'] ?? false], $shape);
 
@@ -242,7 +242,7 @@ trait TypeFactoryTrait
      */
     public static function objectShape(array $shape): ObjectShapeType
     {
-        $shape = array_map(
+        $shape = \array_map(
             static fn (array|Type $item): array => $item instanceof Type
                 ? ['type' => $item, 'optional' => false]
                 : ['type' => $item['type'], 'optional' => $item['optional'] ?? false],

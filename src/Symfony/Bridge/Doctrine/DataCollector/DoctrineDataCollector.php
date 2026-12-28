@@ -93,7 +93,7 @@ class DoctrineDataCollector extends DataCollector implements LateDataCollectorIn
 
     public function getQueryCount(): int
     {
-        return array_sum(array_map('count', $this->data['queries']));
+        return array_sum(\array_map('count', $this->data['queries']));
     }
 
     public function getQueries(): array

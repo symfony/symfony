@@ -207,7 +207,7 @@ abstract class AbstractFailedMessagesCommand extends Command
             $io->writeln([
                 \sprintf('> Loading messages from the <info>global</info> failure transport <info>%s</info>.', OutputFormatter::escape((string) $failureTransportName)),
                 '> To use a different failure transport, pass <info>--transport=</info>.',
-                \sprintf('> Available failure transports are: <info>%s</info>', implode(', ', array_map(OutputFormatter::escape(...), $failureTransports))),
+                \sprintf('> Available failure transports are: <info>%s</info>', implode(', ', \array_map(OutputFormatter::escape(...), $failureTransports))),
                 "\n",
             ]);
         }

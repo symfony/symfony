@@ -296,7 +296,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         [$envelope, $e] = $acks[0];
         $this->assertInstanceOf(HandlerFailedException::class, $e);
         $this->assertSame($envelope, $e->getEnvelope());
-        $this->assertSame(['Closure@before', 'Closure@after', 'Closure@last'], array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $envelope->all(HandledStamp::class)));
+        $this->assertSame(['Closure@before', 'Closure@after', 'Closure@last'], \array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $envelope->all(HandledStamp::class)));
     }
 
     public function testBatchHandlerNackWhileHandlingTheMessageRunsTheNextHandlersAgainOnRetry()

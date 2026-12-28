@@ -176,7 +176,7 @@ final class Lox24Transport extends AbstractTransport
             try {
                 $lang = VoiceLanguage::from($voiceLang);
             } catch (\ValueError) {
-                $allowed = implode(', ', array_map(static fn ($case) => $case->value, VoiceLanguage::cases()));
+                $allowed = implode(', ', \array_map(static fn ($case) => $case->value, VoiceLanguage::cases()));
                 $str = 'The "voice_lang" option "%s" is not a valid language. Allowed languages are: %s.';
                 throw new InvalidArgumentException(\sprintf($str, $voiceLang, $allowed));
             }

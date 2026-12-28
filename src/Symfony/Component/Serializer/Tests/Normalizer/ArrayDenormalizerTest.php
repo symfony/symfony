@@ -239,7 +239,7 @@ class ArrayDenormalizerTest extends TestCase
         } catch (PartialDenormalizationException $e) {
             $this->assertSame(
                 ['[0][0].foo', '[0][0].bar', '[0][1].foo', '[0][1].bar', '[0][2].foo', '[0][2].bar', '[0][3].foo'],
-                array_map(static fn ($error) => $error->getPath(), $e->getNotNormalizableValueErrors())
+                \array_map(static fn ($error) => $error->getPath(), $e->getNotNormalizableValueErrors())
             );
             $this->assertCount(1, $e->getData());
             $this->assertCount(4, $e->getData()[0]);

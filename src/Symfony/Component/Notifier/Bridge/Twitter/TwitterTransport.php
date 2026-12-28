@@ -91,16 +91,16 @@ final class TwitterTransport extends AbstractTransport
 
         $oauth['oauth_signature'] = base64_encode(hash_hmac(
             'sha1',
-            implode('&', array_map('rawurlencode', [
+            implode('&', \array_map('rawurlencode', [
                 $method,
                 $endpoint,
-                implode('&', array_map(static fn ($k) => rawurlencode($k).'='.rawurlencode($sign[$k]), array_keys($sign))),
+                implode('&', \array_map(static fn ($k) => rawurlencode($k).'='.rawurlencode($sign[$k]), array_keys($sign))),
             ])),
             rawurlencode($this->apiSecret).'&'.rawurlencode($this->accessSecret),
             true
         ));
 
-        $options['headers'][] = 'Authorization: OAuth '.implode(', ', array_map(static fn ($k) => $k.'="'.rawurlencode($oauth[$k]).'"', array_keys($oauth)));
+        $options['headers'][] = 'Authorization: OAuth '.implode(', ', \array_map(static fn ($k) => $k.'="'.rawurlencode($oauth[$k]).'"', array_keys($oauth)));
 
         return $this->client->request($method, $endpoint, $options);
     }

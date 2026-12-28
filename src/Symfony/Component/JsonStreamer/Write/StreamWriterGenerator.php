@@ -260,7 +260,7 @@ final class StreamWriterGenerator
 
             $variableTypes = [];
             foreach (array_keys($genericTypes[$groupKey][0]->getVariableTypes()) as $i) {
-                $variableTypes[] = CollectionType::mergeCollectionValueTypes(array_map(static function (GenericType $t) use ($i): Type {
+                $variableTypes[] = CollectionType::mergeCollectionValueTypes(\array_map(static function (GenericType $t) use ($i): Type {
                     $variableType = $t->getVariableTypes()[$i];
 
                     // like "null", "never" and "void" are written as null, but they cannot be part of a union

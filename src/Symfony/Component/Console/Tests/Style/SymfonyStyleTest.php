@@ -77,14 +77,14 @@ class SymfonyStyleTest extends TestCase
     {
         $baseDir = __DIR__.'/../Fixtures/Style/SymfonyStyle';
 
-        return array_map(null, glob($baseDir.'/command/interactive_command_*.php'), glob($baseDir.'/output/interactive_output_*.txt'));
+        return \array_map(null, glob($baseDir.'/command/interactive_command_*.php'), glob($baseDir.'/output/interactive_output_*.txt'));
     }
 
     public static function inputCommandToOutputFilesProvider()
     {
         $baseDir = __DIR__.'/../Fixtures/Style/SymfonyStyle';
 
-        return array_map(null, glob($baseDir.'/command/command_*.php'), glob($baseDir.'/output/output_*.txt'));
+        return \array_map(null, glob($baseDir.'/command/command_*.php'), glob($baseDir.'/output/output_*.txt'));
     }
 
     public function testOutputProgressIterate()
@@ -221,9 +221,9 @@ class SymfonyStyleTest extends TestCase
         $lines = array_filter(explode("\n", $display), static fn (string $line): bool => '' !== trim($line));
 
         $this->assertStringContainsString("\u{FFFD}", $display);
-        $this->assertSame(str_replace([' ', "\xB3"], ['', "\u{FFFD}"], $message), str_replace(' ', '', implode('', array_map(static fn (string $line): string => substr($line, 9), $lines))));
+        $this->assertSame(str_replace([' ', "\xB3"], ['', "\u{FFFD}"], $message), str_replace(' ', '', implode('', \array_map(static fn (string $line): string => substr($line, 9), $lines))));
         $this->assertGreaterThan(1, \count($lines), 'The message is wrapped over several lines.');
-        $this->assertCount(1, array_unique(array_map(Helper::width(...), $lines)), 'Every line of the block is padded to the same width.');
+        $this->assertCount(1, array_unique(\array_map(Helper::width(...), $lines)), 'Every line of the block is padded to the same width.');
     }
 
     public function testBlockWithWideCharactersFitsInTheLineLength()
@@ -239,7 +239,7 @@ class SymfonyStyleTest extends TestCase
         $lines = array_filter(explode("\n", $this->tester->getDisplay(true)), static fn (string $line): bool => '' !== trim($line));
 
         $this->assertGreaterThan(1, \count($lines), 'The message is wrapped over several lines.');
-        $this->assertSame([120], array_values(array_unique(array_map(Helper::width(...), $lines))), 'Every line of the block uses the line length.');
+        $this->assertSame([120], array_values(array_unique(\array_map(Helper::width(...), $lines))), 'Every line of the block uses the line length.');
     }
 
     public function testErrorKeepsAnEscapedTagThatIsWrappedAsText()
@@ -256,7 +256,7 @@ class SymfonyStyleTest extends TestCase
 
         $lines = array_filter(explode("\n", $this->tester->getDisplay(true)), static fn (string $line): bool => '' !== trim($line));
 
-        $this->assertSame($message, implode('', array_map(static fn (string $line): string => trim(substr($line, 9)), $lines)));
+        $this->assertSame($message, implode('', \array_map(static fn (string $line): string => trim(substr($line, 9)), $lines)));
     }
 
     #[DataProvider('provideChoiceDefaults')]

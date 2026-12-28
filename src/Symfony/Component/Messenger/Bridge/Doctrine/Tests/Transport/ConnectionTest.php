@@ -885,7 +885,7 @@ class ConnectionTest extends TestCase
         foreach ($table->getIndexes() as $index) {
             // Doctrine DBAL 4+: use getIndexedColumns(); fallback to getColumns() for older versions
             $columns = method_exists($index, 'getIndexedColumns')
-                ? array_map(static fn ($ic) => $ic->getColumnName()->toString(), $index->getIndexedColumns())
+                ? \array_map(static fn ($ic) => $ic->getColumnName()->toString(), $index->getIndexedColumns())
                 : $index->getColumns();
 
             if ($columns === ['queue_name', 'available_at', 'delivered_at', 'id']) {
@@ -1001,8 +1001,8 @@ class ConnectionTest extends TestCase
         $driverConnection->method('createQueryBuilder')->willReturnCallback(static fn () => new QueryBuilder($driverConnection));
 
         $result = $this->createStub(Result::class);
-        $neverDelivered = array_map(static fn (int $id) => ['id' => $id, 'body' => '{}', 'headers' => '[]', 'available_at' => '2019-03-15 12:00:00', 'delivered_at' => null], range(1, 100));
-        $deliveryTimedOut = array_map(static fn (int $id) => ['id' => $id, 'body' => '{}', 'headers' => '[]', 'available_at' => '2019-03-15 12:00:00', 'delivered_at' => '2019-03-15 13:00:00'], range(101, 200));
+        $neverDelivered = \array_map(static fn (int $id) => ['id' => $id, 'body' => '{}', 'headers' => '[]', 'available_at' => '2019-03-15 12:00:00', 'delivered_at' => null], range(1, 100));
+        $deliveryTimedOut = \array_map(static fn (int $id) => ['id' => $id, 'body' => '{}', 'headers' => '[]', 'available_at' => '2019-03-15 12:00:00', 'delivered_at' => '2019-03-15 13:00:00'], range(101, 200));
         $result->method('fetchOne')->willReturn(500);
         $result->method('fetchAllAssociative')->willReturnOnConsecutiveCalls($neverDelivered, [], [], $deliveryTimedOut, [], [], []);
 

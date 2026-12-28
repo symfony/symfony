@@ -1154,7 +1154,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertArrayHasKey('cache_dir', $options);
         $this->assertSame($container->getParameter('kernel.cache_dir').'/translations', $options['cache_dir']);
 
-        $files = array_map('realpath', $options['resource_files']['en']);
+        $files = \array_map('realpath', $options['resource_files']['en']);
         $ref = new \ReflectionClass(Validation::class);
         $this->assertContains(
             strtr(\dirname($ref->getFileName()).'/Resources/translations/validators.en.xlf', '/', \DIRECTORY_SEPARATOR),
@@ -2611,7 +2611,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
      */
     protected function createContainerFromFile(string $file, array $data = [], bool $resetCompilerPasses = true, bool $compile = true, ?FrameworkExtension $extension = null, array $extraExtensions = []): ContainerBuilder
     {
-        $cacheKey = md5(static::class.$file.serialize($data).serialize(array_map(get_class(...), $extraExtensions)));
+        $cacheKey = md5(static::class.$file.serialize($data).serialize(\array_map(\get_class(...), $extraExtensions)));
         if ($compile && isset(self::$containerCache[$cacheKey])) {
             return self::$containerCache[$cacheKey];
         }

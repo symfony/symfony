@@ -484,7 +484,7 @@ class FormPassTest extends TestCase
 
         $container->compile();
 
-        $resources = array_map('strval', $container->getResources());
+        $resources = \array_map('strval', $container->getResources());
         $this->assertContains('reflection.'.Type1TypeExtension::class, $resources);
     }
 

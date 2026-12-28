@@ -78,7 +78,7 @@ class MicrosoftGraphApiTransport extends AbstractApiTransport
             'subject' => $email->getSubject(),
             'body' => $this->getBodyPayload($email),
             'importance' => $this->getImportanceLevel($email),
-            'toRecipients' => array_map($this->getEmailAddress(...), $this->getRecipients($email, $envelope)),
+            'toRecipients' => \array_map($this->getEmailAddress(...), $this->getRecipients($email, $envelope)),
         ];
 
         if ($email->getFrom()) {
@@ -90,11 +90,11 @@ class MicrosoftGraphApiTransport extends AbstractApiTransport
             $message['attachments'] = $attachments;
         }
 
-        if ($bcc = array_map($this->getEmailAddress(...), $email->getBcc())) {
+        if ($bcc = \array_map($this->getEmailAddress(...), $email->getBcc())) {
             $message['bccRecipients'] = $bcc;
         }
 
-        if ($cc = array_map($this->getEmailAddress(...), $email->getCc())) {
+        if ($cc = \array_map($this->getEmailAddress(...), $email->getCc())) {
             $message['ccRecipients'] = $cc;
         }
 
@@ -102,7 +102,7 @@ class MicrosoftGraphApiTransport extends AbstractApiTransport
             $message['internetMessageHeaders'] = $headers;
         }
 
-        if ($replyTo = array_map($this->getEmailAddress(...), $email->getReplyTo())) {
+        if ($replyTo = \array_map($this->getEmailAddress(...), $email->getReplyTo())) {
             $message['replyTo'] = $replyTo;
         }
 

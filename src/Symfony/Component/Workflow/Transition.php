@@ -36,8 +36,8 @@ class Transition
         string|array $froms,
         string|array $tos,
     ) {
-        $this->fromArcs = array_map($this->normalize(...), (array) $froms);
-        $this->toArcs = array_map($this->normalize(...), (array) $tos);
+        $this->fromArcs = \array_map($this->normalize(...), (array) $froms);
+        $this->toArcs = \array_map($this->normalize(...), (array) $tos);
     }
 
     public function getName(): string

@@ -110,7 +110,7 @@ final class DebugCommand extends Command
                 $io->comment(\sprintf('Schedule "%s" is stateful: next run dates computed from stored checkpoint %s.', $name, $effectiveDate->format('r')));
             }
 
-            $recurringMessages = array_filter(array_map(self::renderRecurringMessage(...), $messages, array_fill(0, \count($messages), $effectiveDate), array_fill(0, \count($messages), $date), array_fill(0, \count($messages), $input->getOption('all'))));
+            $recurringMessages = array_filter(\array_map(self::renderRecurringMessage(...), $messages, array_fill(0, \count($messages), $effectiveDate), array_fill(0, \count($messages), $date), array_fill(0, \count($messages), $input->getOption('all'))));
 
             if ($input->getOption('sort')) {
                 usort($recurringMessages, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
@@ -118,7 +118,7 @@ final class DebugCommand extends Command
 
             $io->table(
                 ['Trigger', 'Provider', 'Next Run On', 'Next Run In'],
-                array_map(static fn (array $row): array => [$row[0], $row[1], $row[2]?->format('r') ?? '-', self::formatDateInterval($row[3]) ?? '-'], $recurringMessages),
+                \array_map(static fn (array $row): array => [$row[0], $row[1], $row[2]?->format('r') ?? '-', self::formatDateInterval($row[3]) ?? '-'], $recurringMessages),
             );
         }
 

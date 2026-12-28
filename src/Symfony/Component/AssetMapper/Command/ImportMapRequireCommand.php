@@ -146,7 +146,7 @@ final class ImportMapRequireCommand extends Command
 
         $this->renderVersionProblems($this->importMapVersionChecker, $output);
 
-        $newPackageNames = array_map(static fn (ImportMapEntry $package): string => $package->importName, $newPackages);
+        $newPackageNames = \array_map(static fn (ImportMapEntry $package): string => $package->importName, $newPackages);
 
         if (1 === \count($newPackages)) {
             $messages = [\sprintf('Package "%s" added to importmap.php.', $newPackageNames[0])];
@@ -157,7 +157,7 @@ final class ImportMapRequireCommand extends Command
         if ($io->isVerbose()) {
             $io->table(
                 ['Package', 'Version', 'Path'],
-                array_map(fn (ImportMapEntry $package): array => [
+                \array_map(fn (ImportMapEntry $package): array => [
                     $package->importName,
                     $package->version ?? '-',
                     Path::makeRelative($package->path, $this->projectDir),

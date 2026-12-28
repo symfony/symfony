@@ -56,7 +56,7 @@ final class AttributeMetadataPass implements CompilerPassInterface
         ksort($mappedClasses);
 
         $container->getDefinition('validator.builder')
-            ->addMethodCall('addAttributeMappings', [array_map('array_keys', $mappedClasses)]);
+            ->addMethodCall('addAttributeMappings', [\array_map('array_keys', $mappedClasses)]);
     }
 
     private function checkSourceMapsToTarget(ContainerBuilder $container, string $source, string $target): void

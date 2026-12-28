@@ -96,7 +96,7 @@ class JsonStreamReaderTest extends TestCase
         $this->streamReadersDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/stream_reader';
 
         if (is_dir($this->streamReadersDir)) {
-            array_map('unlink', glob($this->streamReadersDir.'/*'));
+            \array_map('unlink', glob($this->streamReadersDir.'/*'));
             rmdir($this->streamReadersDir);
         }
     }
@@ -205,7 +205,7 @@ class JsonStreamReaderTest extends TestCase
         );
 
         $this->assertRead($reader, function (mixed $read) {
-            $this->assertSame([1, 2], array_map(static fn (ClassicDummy $d): int => $d->id, $read));
+            $this->assertSame([1, 2], \array_map(static fn (ClassicDummy $d): int => $d->id, $read));
         }, '[{"id":1,"name":"a"},{"id":2,"name":"b"}]', Type::array(Type::object(ClassicDummy::class)));
 
         $this->assertRead(
@@ -1025,7 +1025,7 @@ class JsonStreamReaderTest extends TestCase
         $list = $reader->read($this->createStream('[{"id":1,"name":"a"},{"id":2,"name":"b"}]'), Type::list(Type::object(ClassicDummy::class)));
 
         $this->assertFalse((new \ReflectionClass(ClassicDummy::class))->isUninitializedLazyObject($list[0]));
-        $this->assertSame([1, 2], array_map(static fn (ClassicDummy $d): int => $d->id, $list));
+        $this->assertSame([1, 2], \array_map(static fn (ClassicDummy $d): int => $d->id, $list));
 
         $object = $reader->read($this->createStream('{"dummies":[{"id":1,"name":"a"}],"dummy":{"id":2,"name":"b"}}'), Type::object(DummyWithDummiesAndDummy::class));
 
@@ -1179,7 +1179,7 @@ class JsonStreamReaderTest extends TestCase
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
         $list = $reader->read($this->createStream($json), Type::list(Type::object(DummyWithGenericDummies::class)));
 
-        $this->assertSame($ids, array_map(static fn (ClassicDummy $dummy): int => $dummy->id, $list[0]->dummies));
+        $this->assertSame($ids, \array_map(static fn (ClassicDummy $dummy): int => $dummy->id, $list[0]->dummies));
     }
 
     public static function genericStreamItemCollectionsDataProvider(): iterable

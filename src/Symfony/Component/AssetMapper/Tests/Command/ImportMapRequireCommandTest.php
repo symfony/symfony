@@ -272,6 +272,6 @@ class ImportMapRequireCommandTest extends KernelTestCase
 
     private function trimBeginEndOfEachLine(string $lines): string
     {
-        return trim(implode("\n", array_map('trim', explode("\n", $lines))));
+        return trim(implode("\n", \array_map('trim', explode("\n", $lines))));
     }
 }

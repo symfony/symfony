@@ -153,7 +153,7 @@ class TraceableSerializerTest extends TestCase
         $collector = new SerializerDataCollector();
         $traceableSerializer = new TraceableSerializer($serializer, $collector);
 
-        array_map([$traceableSerializer, 'normalize'], ['data']);
+        \array_map([$traceableSerializer, 'normalize'], ['data']);
         $collector->lateCollect();
 
         $this->assertSame([

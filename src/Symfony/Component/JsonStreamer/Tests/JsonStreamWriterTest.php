@@ -96,7 +96,7 @@ class JsonStreamWriterTest extends TestCase
         $this->streamWritersDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/stream_writer';
 
         if (is_dir($this->streamWritersDir)) {
-            array_map('unlink', glob($this->streamWritersDir.'/*'));
+            \array_map('unlink', glob($this->streamWritersDir.'/*'));
             rmdir($this->streamWritersDir);
         }
     }

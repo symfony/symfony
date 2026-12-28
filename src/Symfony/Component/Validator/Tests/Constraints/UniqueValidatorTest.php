@@ -167,7 +167,7 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
 
     public function testExpectsUniqueElementsInLargeCollection()
     {
-        $this->validator->validate(array_map(static fn (int $id) => ['id' => $id], range(1, 100000)), new Unique());
+        $this->validator->validate(\array_map(static fn (int $id) => ['id' => $id], range(1, 100000)), new Unique());
 
         $this->assertNoViolation();
     }

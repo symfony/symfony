@@ -116,7 +116,7 @@ final class AzureApiTransport extends AbstractApiTransport
                 'subject' => $email->getSubject(),
             ],
             'recipients' => [
-                'to' => array_map($addressStringifier, $this->getRecipients($email, $envelope)),
+                'to' => \array_map($addressStringifier, $this->getRecipients($email, $envelope)),
             ],
             'senderAddress' => $envelope->getSender()->getAddress(),
             'attachments' => $this->getMessageAttachments($email),
@@ -125,15 +125,15 @@ final class AzureApiTransport extends AbstractApiTransport
             'importance' => $this->getPriorityLevel($email->getPriority()),
         ];
 
-        if ($emails = array_map($addressStringifier, $email->getCc())) {
+        if ($emails = \array_map($addressStringifier, $email->getCc())) {
             $data['recipients']['cc'] = $emails;
         }
 
-        if ($emails = array_map($addressStringifier, $email->getBcc())) {
+        if ($emails = \array_map($addressStringifier, $email->getBcc())) {
             $data['recipients']['bcc'] = $emails;
         }
 
-        if ($emails = array_map($addressStringifier, $email->getReplyTo())) {
+        if ($emails = \array_map($addressStringifier, $email->getReplyTo())) {
             $data['replyTo'] = $emails;
         }
 

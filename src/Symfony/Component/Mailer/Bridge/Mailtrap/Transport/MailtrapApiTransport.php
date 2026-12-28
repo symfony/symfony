@@ -89,9 +89,9 @@ final class MailtrapApiTransport extends AbstractApiTransport implements RemoteT
 
         $payload = [
             'from' => self::encodeEmail($envelope->getSender()),
-            'to' => array_map(self::encodeEmail(...), $this->getRecipients($email, $envelope)),
-            'cc' => array_map(self::encodeEmail(...), $email->getCc()),
-            'bcc' => array_map(self::encodeEmail(...), $email->getBcc()),
+            'to' => \array_map(self::encodeEmail(...), $this->getRecipients($email, $envelope)),
+            'cc' => \array_map(self::encodeEmail(...), $email->getCc()),
+            'bcc' => \array_map(self::encodeEmail(...), $email->getBcc()),
         ];
         if (null === $template) {
             $payload['subject'] = $email->getSubject();

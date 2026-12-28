@@ -211,7 +211,7 @@ class FileBagTest extends TestCase
             'type' => $parallel,
             'tmp_name' => $parallel,
             'error' => $parallel,
-            'size' => array_map('intval', $parallel),
+            'size' => \array_map('intval', $parallel),
         ];
         // the values that PHP takes from the client, like file names, form a file record of their own
         $entry[$clientKey] = ['name' => 'a.txt', 'type' => 'text/plain', 'tmp_name' => $tmpFile, 'error' => '0', 'size' => '1'];

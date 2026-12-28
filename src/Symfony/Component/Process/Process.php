@@ -347,7 +347,7 @@ class Process implements \IteratorAggregate
         $env += $defaultEnv;
 
         if (\is_array($commandline = $this->commandline)) {
-            $commandline = array_values(array_map(strval(...), $commandline));
+            $commandline = array_values(\array_map(\strval(...), $commandline));
         } else {
             $commandline = $this->replacePlaceholders($commandline, $env);
         }
@@ -1716,7 +1716,7 @@ class Process implements \IteratorAggregate
             $commandline[0] = (self::$executables[$commandline[0]] ??= (new ExecutableFinder())->find($commandline[0])) ?? $commandline[0];
         }
 
-        return implode(' ', array_map($this->escapeArgument(...), $commandline));
+        return implode(' ', \array_map($this->escapeArgument(...), $commandline));
     }
 
     /**

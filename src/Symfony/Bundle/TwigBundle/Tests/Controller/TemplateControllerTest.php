@@ -29,8 +29,8 @@ class TemplateControllerTest extends TestCase
         $invokeRef = $ref->getMethod('__invoke');
 
         $this->assertSame(
-            array_map(strval(...), $templateActionRef->getParameters()),
-            array_map(strval(...), $invokeRef->getParameters()),
+            \array_map(\strval(...), $templateActionRef->getParameters()),
+            \array_map(\strval(...), $invokeRef->getParameters()),
         );
     }
 

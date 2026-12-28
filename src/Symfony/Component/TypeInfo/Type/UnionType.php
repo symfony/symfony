@@ -62,7 +62,7 @@ class UnionType extends Type implements CompositeTypeInterface
         usort($types, static fn (Type $a, Type $b): int => (string) $a <=> (string) $b);
         $this->types = $types;
 
-        $builtinTypesIdentifiers = array_map(
+        $builtinTypesIdentifiers = \array_map(
             static fn (BuiltinType $t): TypeIdentifier => $t->getTypeIdentifier(),
             array_filter($this->types, static fn (Type $t): bool => $t instanceof BuiltinType),
         );
@@ -136,14 +136,14 @@ class UnionType extends Type implements CompositeTypeInterface
      */
     public function map(callable $mapper): Type
     {
-        $types = array_map(static fn (Type $t): Type => $t->map($mapper), $this->types);
+        $types = \array_map(static fn (Type $t): Type => $t->map($mapper), $this->types);
 
         if ($types === $this->types) {
             return $mapper($this);
         }
 
         // flatten mapped unions first, so that duplicates inside them are removed as well (e.g. "?int|int" must become "?int")
-        $types = self::removeDuplicates(array_merge(...array_map(static fn (Type $t): array => $t instanceof self ? $t->getTypes() : [$t], $types)));
+        $types = self::removeDuplicates(array_merge(...\array_map(static fn (Type $t): array => $t instanceof self ? $t->getTypes() : [$t], $types)));
 
         foreach ($types as $type) {
             if ($type instanceof BuiltinType && TypeIdentifier::MIXED === $type->getTypeIdentifier()) {
@@ -152,7 +152,7 @@ class UnionType extends Type implements CompositeTypeInterface
         }
 
         // "never" adds nothing to a union, "bool" includes "true" and "false", and "object" includes all classes
-        $identifiers = array_map(static fn (Type $t): ?TypeIdentifier => $t instanceof BuiltinType ? $t->getTypeIdentifier() : null, $types);
+        $identifiers = \array_map(static fn (Type $t): ?TypeIdentifier => $t instanceof BuiltinType ? $t->getTypeIdentifier() : null, $types);
         $hasBool = \in_array(TypeIdentifier::BOOL, $identifiers, true) || (\in_array(TypeIdentifier::TRUE, $identifiers, true) && \in_array(TypeIdentifier::FALSE, $identifiers, true));
         $hasObject = \in_array(TypeIdentifier::OBJECT, $identifiers, true);
 

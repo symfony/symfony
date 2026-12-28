@@ -520,7 +520,7 @@ final class MetadataAwareNameConverterTest extends TestCase
 
         $denormalizeCache = \Closure::bind(fn () => $this->denormalizeCache, $nameConverter, MetadataAwareNameConverter::class)();
 
-        $this->assertSame(1, array_sum(array_map('count', $denormalizeCache)));
+        $this->assertSame(1, array_sum(\array_map('count', $denormalizeCache)));
     }
 
     public function testNormalizeDoesNotCacheStdClassProperties()

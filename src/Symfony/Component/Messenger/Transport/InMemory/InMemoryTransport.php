@@ -198,7 +198,7 @@ class InMemoryTransport implements TransportInterface, ListableReceiverInterface
             return $messagesEncoded;
         }
 
-        return array_map($this->serializer->decode(...), $messagesEncoded);
+        return \array_map($this->serializer->decode(...), $messagesEncoded);
     }
 
     /**

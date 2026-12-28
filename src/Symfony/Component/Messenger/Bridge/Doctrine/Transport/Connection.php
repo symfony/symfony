@@ -188,7 +188,7 @@ class Connection implements ResetInterface
         if (!$platform instanceof AbstractMySQLPlatform && !$platform instanceof PostgreSQLPlatform && !$platform instanceof SQLitePlatform && !$platform instanceof SQLServerPlatform) {
             $sql = $this->getInsertSql(1);
 
-            return $this->executeInsert(fn () => array_map(fn (array $message) => $this->insert($sql, $this->getInsertParameters($now, ...$message), self::INSERT_TYPES), $messages));
+            return $this->executeInsert(fn () => \array_map(fn (array $message) => $this->insert($sql, $this->getInsertParameters($now, ...$message), self::INSERT_TYPES), $messages));
         }
 
         $batches = [];
@@ -220,7 +220,7 @@ class Connection implements ResetInterface
                 $types = array_merge(...array_fill(0, \count($batch), self::INSERT_TYPES));
 
                 if ($platform instanceof PostgreSQLPlatform) {
-                    $ids += array_combine(array_keys($batch), array_map(strval(...), $this->driverConnection->fetchFirstColumn($sql.' RETURNING id', $parameters, $types)));
+                    $ids += array_combine(array_keys($batch), \array_map(\strval(...), $this->driverConnection->fetchFirstColumn($sql.' RETURNING id', $parameters, $types)));
                 } else {
                     $this->driverConnection->executeStatement($sql, $parameters, $types);
                 }
@@ -273,7 +273,7 @@ class Connection implements ResetInterface
             // We need to be sure to empty the queue before blocking again
             $this->queueEmptiedAt = null;
 
-            $doctrineEnvelopes = array_map($this->decodeEnvelopeHeaders(...), $doctrineEnvelopes);
+            $doctrineEnvelopes = \array_map($this->decodeEnvelopeHeaders(...), $doctrineEnvelopes);
 
             $now = \DateTimeImmutable::createFromTimestamp(microtime(true));
 
@@ -414,7 +414,7 @@ class Connection implements ResetInterface
             $queryBuilder->setMaxResults($limit);
         }
 
-        return array_map(
+        return \array_map(
             $this->decodeEnvelopeHeaders(...),
             $this->executeQuery($queryBuilder->getSQL(), $queryBuilder->getParameters(), $queryBuilder->getParameterTypes())->fetchAllAssociative()
         );
@@ -481,7 +481,7 @@ class Connection implements ResetInterface
 
                 foreach ($nextQueryBuilders as [$nextQueryBuilder, $columns]) {
                     $nextQueryBuilder->setMaxResults(self::LISTING_BATCH_SIZE - \count($doctrineEnvelopes));
-                    array_push($doctrineEnvelopes, ...$this->executeQuery($nextQueryBuilder->getSQL(), [...$parameters, ...array_map(static fn (string $column) => $last[$column], $columns)], $types)->fetchAllAssociative());
+                    array_push($doctrineEnvelopes, ...$this->executeQuery($nextQueryBuilder->getSQL(), [...$parameters, ...\array_map(static fn (string $column) => $last[$column], $columns)], $types)->fetchAllAssociative());
 
                     if (self::LISTING_BATCH_SIZE === \count($doctrineEnvelopes)) {
                         break;

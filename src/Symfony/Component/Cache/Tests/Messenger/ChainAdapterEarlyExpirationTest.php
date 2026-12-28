@@ -319,7 +319,7 @@ class ChainAdapterEarlyExpirationTest extends TestCase
      */
     private function snapshot(array $adapters): array
     {
-        return array_map(static function (AdapterInterface $adapter): array {
+        return \array_map(static function (AdapterInterface $adapter): array {
             $item = $adapter->getItem('key');
 
             return [$item->isHit(), $item->get(), $item->getMetadata()];

@@ -113,7 +113,7 @@ class SendgridApiTransport extends AbstractApiTransport implements RemoteTemplat
         }
 
         $personalization = [
-            'to' => array_map($addressStringifier, $this->getRecipients($email, $envelope)),
+            'to' => \array_map($addressStringifier, $this->getRecipients($email, $envelope)),
         ];
         if (null === $template || null !== $email->getSubject()) {
             $personalization['subject'] = $email->getSubject();
@@ -121,13 +121,13 @@ class SendgridApiTransport extends AbstractApiTransport implements RemoteTemplat
         if (null !== $template && $template->getVariables()) {
             $personalization['dynamic_template_data'] = $template->getVariables();
         }
-        if ($emails = array_map($addressStringifier, $email->getCc())) {
+        if ($emails = \array_map($addressStringifier, $email->getCc())) {
             $personalization['cc'] = $emails;
         }
-        if ($emails = array_map($addressStringifier, $email->getBcc())) {
+        if ($emails = \array_map($addressStringifier, $email->getBcc())) {
             $personalization['bcc'] = $emails;
         }
-        if ($emails = array_map($addressStringifier, $email->getReplyTo())) {
+        if ($emails = \array_map($addressStringifier, $email->getReplyTo())) {
             // Email class supports an array of reply-to addresses,
             // but SendGrid only supports a single address
             $payload['reply_to'] = $emails[0];

@@ -572,7 +572,7 @@ class RedisExtIntegrationTest extends TestCase
 
         $hosts = explode(' ', getenv('REDIS_CLUSTER_HOSTS'));
 
-        $dsn = array_map(static fn ($host) => 'redis://'.$host, $hosts);
+        $dsn = \array_map(static fn ($host) => 'redis://'.$host, $hosts);
         $dsn = implode(',', $dsn);
 
         $this->assertInstanceOf(Connection::class, Connection::fromDsn($dsn, []));
@@ -799,7 +799,7 @@ class RedisExtIntegrationTest extends TestCase
             $this->assertSame(['a', 'c'], array_keys($e->getEnvelopes()));
             $this->assertSame(['b'], array_keys($e->getExceptions()));
             $this->assertInstanceOf(TransportException::class, $e->getExceptions()['b']);
-            $this->assertSame(array_map(static fn (Envelope $envelope) => $envelope->last(TransportMessageIdStamp::class)->getId(), array_values($e->getEnvelopes())), array_column($connection->findAll(), 'id'));
+            $this->assertSame(\array_map(static fn (Envelope $envelope) => $envelope->last(TransportMessageIdStamp::class)->getId(), array_values($e->getEnvelopes())), array_column($connection->findAll(), 'id'));
         } finally {
             $redis->unlink('messenger-batch', 'messenger-batch__queue');
         }

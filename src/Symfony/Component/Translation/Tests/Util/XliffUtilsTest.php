@@ -276,7 +276,7 @@ class XliffUtilsTest extends TestCase
 </xsd:schema>');
         } finally {
             $libxmlErrors = array_values(array_filter(
-                array_map(static fn (\LibXMLError $e): string => trim($e->message), libxml_get_errors()),
+                \array_map(static fn (\LibXMLError $e): string => trim($e->message), libxml_get_errors()),
                 static fn (string $m): bool => str_contains($m, 'could not build an URI')
                     || str_contains($m, 'xmlSchemaParseIncludeOrRedefine')
             ));

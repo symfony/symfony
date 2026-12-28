@@ -164,7 +164,7 @@ final class PhpGenerator
 
             ++$context['indentation_level'];
 
-            $conditions = array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data', $denormalize), $node->getNodes());
+            $conditions = \array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data', $denormalize), $node->getNodes());
             $needsFloatCast = $this->needsFloatCast($node);
             $checkJsonLists = $decodeFromStream && $this->hasListAndOtherCollection($node);
 

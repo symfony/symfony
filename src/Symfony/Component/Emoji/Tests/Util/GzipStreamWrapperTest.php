@@ -49,7 +49,7 @@ class GzipStreamWrapperTest extends TestCase
             var_export(is_file(__FILE__));
             PHP);
 
-        exec(implode(' ', array_map(escapeshellarg(...), [
+        exec(implode(' ', \array_map(escapeshellarg(...), [
             \PHP_BINARY,
             '-d', 'opcache.enable=1',
             '-d', 'opcache.enable_cli=1',

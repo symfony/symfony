@@ -256,6 +256,51 @@ class MysqlStoreTest extends AbstractStoreTestCase
         }
     }
 
+    #[Group('time-sensitive')]
+    public function testReconnectsAfterTheServerEndedTheConnection()
+    {
+        [$dsn, $user, $pass] = $this->getEnv();
+        $store = new MysqlStore($dsn, ['db_username' => $user, 'db_password' => $pass]);
+        $store->save($lost = new Key(__METHOD__));
+        $this->assertTrue($store->exists($lost));
+        $this->killConnectionHolding($lost);
+        sleep(1);
+
+        try {
+            $store->save(new Key('other'));
+            $this->fail('Losing the locks of the session should be reported.');
+        } catch (\PDOException) {
+        }
+
+        $this->assertFalse($store->exists($lost));
+        $store->save($key = new Key(__METHOD__));
+        $this->assertTrue($store->exists($key));
+        $store->delete($key);
+        $this->assertFalse($store->exists($key));
+    }
+
+    #[Group('time-sensitive')]
+    public function testCloseAfterTheServerEndedTheConnection()
+    {
+        [$dsn, $user, $pass] = $this->getEnv();
+        $store = new MysqlStore($dsn, ['db_username' => $user, 'db_password' => $pass]);
+        $store->save($key = new Key(__METHOD__));
+        $this->killConnectionHolding($key);
+        sleep(1);
+
+        $store->close();
+
+        try {
+            $store->exists($key);
+            $this->fail('Losing the locks of the session should be reported.');
+        } catch (\PDOException) {
+        }
+
+        $store->close();
+        $store->save($key = new Key(__METHOD__));
+        $this->assertTrue($store->exists($key));
+    }
+
     public function testCloseClosesTheConnection()
     {
         [$dsn, $user, $pass] = $this->getEnv();
@@ -298,5 +343,13 @@ class MysqlStoreTest extends AbstractStoreTestCase
         $store->close();
 
         $this->assertSame($pdo, (new \ReflectionProperty($store, 'conn'))->getValue($store));
+    }
+
+    private function killConnectionHolding(Key $key): void
+    {
+        $pdo = $this->getPdo();
+        $id = (int) $pdo->query(\sprintf("SELECT IS_USED_LOCK('%s')", hash('sha256', (string) $key)))->fetchColumn();
+        $this->assertGreaterThan(0, $id);
+        $pdo->exec('KILL '.$id);
     }
 }

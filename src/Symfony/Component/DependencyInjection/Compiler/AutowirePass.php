@@ -345,7 +345,7 @@ class AutowirePass extends AbstractRecursivePass
                         }
 
                         if (\is_string($resolved) && preg_match('/env_[a-f0-9]{16}_\w+_[a-f0-9]{32}/', $resolved)) {
-                            foreach (explode('|', $type) as $t) {
+                            foreach (explode('|', $type ?? '') as $t) {
                                 if (!\in_array($t, ['Closure', 'Stringable'], true)) {
                                     continue;
                                 }

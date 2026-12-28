@@ -76,6 +76,22 @@ class PostgreSqlStoreTest extends AbstractStoreTestCase
         $this->assertTrue($store->exists($key));
     }
 
+    #[Group('time-sensitive')]
+    public function testCloseAfterTheServerEndedTheConnection()
+    {
+        $dsn = 'pgsql:host='.$this->getPostgresHost().';user=postgres;password=password';
+        $store = new PostgreSqlStore($dsn.';application_name=sf_postgresql_store_close');
+        $store->save($key = new Key(__METHOD__));
+        $store->delete($key);
+        $this->assertTrue((new \PDO($dsn))->query("SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE application_name = 'sf_postgresql_store_close'")->fetchColumn());
+        sleep(1);
+
+        $store->close();
+
+        $store->save($key);
+        $this->assertTrue($store->exists($key));
+    }
+
     #[\PHPUnit\Framework\Attributes\TestWith([false])]
     #[\PHPUnit\Framework\Attributes\TestWith([true])]
     public function testDeleteLeavesTransactionLockOnTheSameKey(bool $shared)

@@ -16,6 +16,8 @@ use Amp\Parallel\Worker\Task;
 use Amp\Sync\Channel;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\DelayedMessageHandlingException;
+use Symfony\Component\Messenger\Exception\EnvelopeAwareExceptionInterface;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\RuntimeException;
 use Symfony\Component\Messenger\Execution\Message\DeferredEnvelopeMessage;
@@ -132,7 +134,7 @@ final class DispatchTask implements Task
 
                 // when the bus throws, its exception wins over the acks sent during the dispatch
                 $dispatching = false;
-                $envelope = ParallelExecutionFailureSanitizer::decorateFailedEnvelope($message->envelope);
+                $envelope = ParallelExecutionFailureSanitizer::decorateFailedEnvelope(self::getFailedEnvelope($message->envelope, $e));
                 self::sendHandled($channel, $requestId, $envelope, ParallelExecutionFailureSanitizer::sanitizeError($e, $envelope));
 
                 unset($ack, $acked, $acks, $dispatching, $batch, $combine, $flushes);
@@ -242,6 +244,19 @@ final class DispatchTask implements Task
 
             foreach ($handledStamps as $stamp) {
                 $envelope = $envelope->with(new HandledStamp(null, $stamp->getHandlerName()));
+            }
+
+            if (null !== $error) {
+                // the failure matters more than a stamp that cannot be sent, and it holds the envelope too
+                foreach ($envelope->all() as $class => $stamps) {
+                    try {
+                        serialize($stamps);
+                    } catch (\Throwable) {
+                        $envelope = $envelope->withoutAll($class);
+                    }
+                }
+
+                $error = ParallelExecutionFailureSanitizer::sanitizeError($error, $envelope);
             }
 
             $channel->send(new HandledEnvelopeMessage($requestId, $envelope, $error));
@@ -416,6 +431,23 @@ final class DispatchTask implements Task
         }
 
         self::sendHandled($channel, $requestId, $envelope, $e);
+    }
+
+    /**
+     * Returns the envelope that the failure carries, so that a retry skips the handlers that succeeded.
+     */
+    private static function getFailedEnvelope(Envelope $sentEnvelope, \Throwable $e): Envelope
+    {
+        if (!$e instanceof EnvelopeAwareExceptionInterface || null === $envelope = $e->getEnvelope()) {
+            return $sentEnvelope;
+        }
+
+        if ($e instanceof DelayedMessageHandlingException) {
+            // a retry must run the handlers again to dispatch the delayed messages, except the ones from earlier attempts
+            $envelope = $envelope->withoutAll(HandledStamp::class)->with(...$sentEnvelope->all(HandledStamp::class));
+        }
+
+        return self::withoutAddedNonSendableStamps($envelope, $sentEnvelope->all());
     }
 
     /**

@@ -324,16 +324,16 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
         }
     }
 
-    private function getInternalStore(): SharedLockStoreInterface
+    private function getInternalStore(?\PDO $conn = null): SharedLockStoreInterface
     {
         static $storeRegistry = new \WeakMap();
 
-        return $storeRegistry[$this->getConnection()] ??= new InMemoryStore();
+        return $storeRegistry[$conn ?? $this->getConnection()] ??= new InMemoryStore();
     }
 
     private function hasAcquiredLocks(): bool
     {
         // the in-memory store tracks the locks acquired on the connection, and it equals a new instance when it holds none
-        return $this->getInternalStore() != new InMemoryStore();
+        return $this->getInternalStore($this->conn) != new InMemoryStore();
     }
 }

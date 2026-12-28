@@ -12,11 +12,13 @@
 namespace Symfony\Bundle\FrameworkBundle\Kernel;
 
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+use Symfony\Component\Config\ConfigCache;
+use Symfony\Component\Config\Loader\DelegatingLoader;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Resource\FileExistenceResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
-use Symfony\Component\HttpKernel\Bundle\BundleAdapter;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\Loader\PhpFileLoader as RoutingPhpFileLoader;
@@ -36,6 +38,38 @@ trait MicroKernelTrait
         initializeContainer as protected doInitializeContainer;
         getKernelParameters as private doGetKernelParameters;
         getBundlesDefinition as private doGetBundlesDefinition;
+    }
+
+    public function getCacheDir(): string
+    {
+        if (null !== $dir = $_SERVER['APP_CACHE_DIR'] ?? null) {
+            return $this->getEnvDir($dir);
+        }
+
+        return parent::getCacheDir();
+    }
+
+    public function getBuildDir(): string
+    {
+        if (null !== $dir = $_SERVER['APP_BUILD_DIR'] ?? null) {
+            return $this->getEnvDir($dir);
+        }
+
+        return parent::getBuildDir();
+    }
+
+    public function getShareDir(): ?string
+    {
+        if (null !== $dir = $_SERVER['APP_SHARE_DIR'] ?? null) {
+            if (false === $dir = filter_var($dir, \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE) ?? $dir) {
+                return null;
+            }
+            if (\is_string($dir)) {
+                return $this->getEnvDir($dir);
+            }
+        }
+
+        return parent::getShareDir();
     }
 
     public function getLogDir(): string
@@ -85,6 +119,41 @@ trait MicroKernelTrait
     protected function initializeContainer(): void
     {
         parent::initializeContainer();
+    }
+
+    protected function getContainerClass(): string
+    {
+        return parent::getContainerClass();
+    }
+
+    protected function getContainerBaseClass(): string
+    {
+        return parent::getContainerBaseClass();
+    }
+
+    protected function buildContainer(): ContainerBuilder
+    {
+        return parent::buildContainer();
+    }
+
+    protected function prepareContainer(ContainerBuilder $container): void
+    {
+        parent::prepareContainer($container);
+    }
+
+    protected function getContainerBuilder(): ContainerBuilder
+    {
+        return parent::getContainerBuilder();
+    }
+
+    protected function dumpContainer(ConfigCache $cache, ContainerBuilder $container, string $class, string $baseClass): void
+    {
+        parent::dumpContainer($cache, $container, $class, $baseClass);
+    }
+
+    protected function getContainerLoader(ContainerInterface $container): DelegatingLoader
+    {
+        return parent::getContainerLoader($container);
     }
 
     /**
@@ -149,17 +218,14 @@ trait MicroKernelTrait
      */
     protected function getKernelParameters(): array
     {
-        $parameters = $this->doGetKernelParameters();
-        $parameters['kernel.charset'] = $this->getCharset();
+        // These parameters depend on private methods that the kernel can define
+        $parameters = array_intersect_key($this->doGetKernelParameters(), [
+            '.kernel.config_dir' => true,
+            '.kernel.bundles_definition' => true,
+            '.container.known_envs' => true,
+        ]);
 
-        foreach ($this->getBundles() as $name => $bundle) {
-            if ($bundle instanceof BundleAdapter) {
-                $parameters['kernel.bundles'][$name] = $bundle->getInnerBundle()::class;
-            }
-            $parameters['kernel.bundles_metadata'][$name]['namespace'] = $bundle->getNamespace();
-        }
-
-        return $parameters;
+        return array_replace(parent::getKernelParameters(), $parameters);
     }
 
     private function getBundlesDefinition(): array

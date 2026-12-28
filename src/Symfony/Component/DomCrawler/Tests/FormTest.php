@@ -1299,6 +1299,37 @@ class FormTest extends TestCase
         $this->assertSame(['active' => '0'], $form->getPhpValues());
     }
 
+    public function testEmptyMultipleSelectKeepsPrecedingHiddenValue()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="tags" value=""><select name="tags[]" multiple><option value="news">News</option></select><button>Save</button></form>');
+
+        $this->assertSame(['tags' => ''], $form->getPhpValues());
+    }
+
+    public function testMultipleSelectWithOnlyDisabledSelectionKeepsPrecedingValue()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="tags" value="default"><select name="tags[]" multiple><option value="news">News</option></select><select name="tags[]" multiple><option value="sports" selected disabled>Sports</option></select><button>Save</button></form>');
+
+        $this->assertSame(['tags' => 'default'], $form->getValues());
+    }
+
+    public function testClearedMultipleSelectKeepsPrecedingHiddenValue()
+    {
+        $form = $this->createForm('<form><input type="hidden" name="tags" value=""><select name="tags[]" multiple><option value="news">News</option></select><button>Save</button></form>');
+
+        $form['tags']->select(['news']);
+        $this->assertSame(['tags' => ['news']], $form->getPhpValues());
+        $form['tags']->select([]);
+        $this->assertSame(['tags' => ''], $form->getPhpValues());
+    }
+
+    public function testEmptyMultipleSelectWithoutPrecedingValueKeepsEmptyArray()
+    {
+        $form = $this->createForm('<form><input type="checkbox" name="tags" value="news"><select name="tags[]" multiple><option value="sports">Sports</option></select><button>Save</button></form>');
+
+        $this->assertSame(['tags' => []], $form->getValues());
+    }
+
     public function testDisabledFieldsKeepPrecedingValue()
     {
         $form = $this->createForm('<form><input type="hidden" name="country" value="fr"><select name="country" disabled><option value="fr">France</option></select><input name="country" value="be" disabled><button>Save</button></form>');

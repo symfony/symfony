@@ -483,15 +483,17 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 $groups = array_merge($groups, $defaultGroups);
             }
 
+            // The type property doesn't pick the class of an existing object, so it needs a group like the other attributes
+            $isGroupRequired = null !== $this->extractObjectToPopulate($type, $context, self::OBJECT_TO_POPULATE);
+
             foreach ($typeProperties as $typeProperty) {
                 $attributeMetadata = $this->getAttributeMetadata($mappedClass, $typeProperty);
                 $attributeGroups = $attributeMetadata?->getGroups() ?: $defaultGroups;
 
-                if (!$this->isAllowedAttribute($mappedClass, $typeProperty, $format, $context) || ($attributeMetadata && (
-                    $attributeMetadata->isIgnored()
-                    || ($ignoredGroups && array_intersect($attributeGroups, $ignoredGroups))
-                    || ($groups && $attributeGroups && !array_intersect(array_merge($attributeGroups, ['*']), $groups))
-                ))) {
+                if (!$this->isAllowedAttribute($mappedClass, $typeProperty, $format, $context)
+                    || ($attributeMetadata && ($attributeMetadata->isIgnored() || ($ignoredGroups && array_intersect($attributeGroups, $ignoredGroups))))
+                    || ($groups && ($isGroupRequired || ($attributeMetadata && $attributeGroups)) && !array_intersect(array_merge($attributeGroups, ['*']), $groups))
+                ) {
                     $excludedTypeProperties[$typeProperty] = true;
                 }
             }

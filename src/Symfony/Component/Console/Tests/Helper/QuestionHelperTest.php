@@ -32,6 +32,8 @@ use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
+use Symfony\Component\Validator\Constraints\Count;
+use Symfony\Component\Validator\Constraints\EqualTo;
 use Symfony\Component\Validator\Constraints\Url;
 use Symfony\Component\Validator\Validation;
 
@@ -1307,6 +1309,35 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         rewind($output->getStream());
         $outputContent = stream_get_contents($output->getStream());
         $this->assertStringContainsString('This value is not a valid URL.', $outputContent);
+    }
+
+    public function testAskChoiceWithConstraintsValidatesTheSelectedChoice()
+    {
+        $dialog = new QuestionHelper();
+
+        $question = new ChoiceQuestion('Who is your favorite superhero?', ['Superman', 'Batman', 'Spiderman']);
+        $question->setConstraints([new EqualTo('Batman')]);
+
+        $output = $this->createOutputInterface();
+        $this->assertSame('Batman', $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream("0\n1\n")), $output, $question));
+
+        rewind($output->getStream());
+        $this->assertStringContainsString('This value should be equal to "Batman".', stream_get_contents($output->getStream()));
+    }
+
+    public function testAskMultiselectChoiceWithConstraintsValidatesTheSelectedChoices()
+    {
+        $dialog = new QuestionHelper();
+
+        $question = new ChoiceQuestion('Who are your favorite superheros?', ['Superman', 'Batman', 'Spiderman']);
+        $question->setMultiselect(true);
+        $question->setConstraints([new Count(min: 2, minMessage: 'Select at least two superheros.')]);
+
+        $output = $this->createOutputInterface();
+        $this->assertSame(['Superman', 'Batman'], $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream("2\n0,1\n")), $output, $question));
+
+        rewind($output->getStream());
+        $this->assertStringContainsString('Select at least two superheros.', stream_get_contents($output->getStream()));
     }
 }
 

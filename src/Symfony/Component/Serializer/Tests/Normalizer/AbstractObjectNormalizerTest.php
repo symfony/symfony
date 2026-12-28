@@ -935,6 +935,42 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertSame('admin_type', $object->getType());
     }
 
+    /**
+     * @dataProvider provideDiscriminatorAwareNormalizers
+     */
+    public function testDenormalizeWritesATypePropertyWithoutGroupsToNewObjectsOnly(AbstractObjectNormalizer $normalizer)
+    {
+        $context = [AbstractNormalizer::GROUPS => ['write'], AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false];
+
+        $object = $normalizer->denormalize(['type' => 'ungrouped_type', 'name' => 'foo'], RestrictedDiscriminatorBase::class, null, $context);
+
+        $this->assertInstanceOf(UngroupedTypeDiscriminatorChild::class, $object);
+        $this->assertSame('ungrouped_type', $object->getType());
+
+        $child = new UngroupedTypeDiscriminatorChild();
+        $object = $normalizer->denormalize(['type' => 'open', 'name' => 'foo'], RestrictedDiscriminatorBase::class, null, [AbstractNormalizer::OBJECT_TO_POPULATE => $child] + $context);
+
+        $this->assertSame($child, $object);
+        $this->assertSame('server', $object->getType());
+        $this->assertSame('foo', $object->getName());
+    }
+
+    /**
+     * @dataProvider provideDiscriminatorAwareNormalizers
+     */
+    public function testDenormalizeWritesAnAllowedTypePropertyToExistingObjects(AbstractObjectNormalizer $normalizer)
+    {
+        foreach ([[new UngroupedTypeDiscriminatorChild(), []], [new UngroupedTypeDiscriminatorChild(), ['*']], [new AdminTypeDiscriminatorChild(), ['write', 'admin']]] as [$child, $groups]) {
+            $object = $normalizer->denormalize(['type' => 'open', 'name' => 'foo'], RestrictedDiscriminatorBase::class, null, [
+                AbstractNormalizer::OBJECT_TO_POPULATE => $child,
+                AbstractNormalizer::GROUPS => $groups,
+            ]);
+
+            $this->assertSame('open', $object->getType());
+            $this->assertSame('foo', $object->getName());
+        }
+    }
+
     public static function provideDiscriminatorAwareNormalizers(): iterable
     {
         $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
@@ -2413,6 +2449,7 @@ class AbstractObjectNormalizerWithMetadataAndPropertyTypeExtractors extends Abst
     'restricted' => RestrictedDiscriminatorChild::class,
     'open' => OpenDiscriminatorChild::class,
     'admin_type' => AdminTypeDiscriminatorChild::class,
+    'ungrouped_type' => UngroupedTypeDiscriminatorChild::class,
 ])]
 abstract class RestrictedDiscriminatorBase
 {
@@ -2498,6 +2535,21 @@ class AdminTypeDiscriminatorChild extends RestrictedDiscriminatorBase
 {
     #[Groups(['admin'])]
     private string $type = 'server';
+
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    public function setType(string $type): void
+    {
+        $this->type = $type;
+    }
+}
+
+class UngroupedTypeDiscriminatorChild extends RestrictedDiscriminatorBase
+{
+    private $type = 'server';
 
     public function getType(): string
     {

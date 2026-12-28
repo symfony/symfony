@@ -62,4 +62,14 @@ final class LineNotifyTransportTest extends TransportTestCase
 
         $transport->send(new ChatMessage('testMessage'));
     }
+
+    public function testSendWhenTheServerCannotBeReached()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('', ['error' => 'Connection refused'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Could not reach the remote Line server.');
+
+        $transport->send(new ChatMessage('testMessage'));
+    }
 }

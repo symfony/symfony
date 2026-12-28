@@ -297,7 +297,7 @@ final class CrowdinProvider implements ProviderInterface
             }
 
             $providerCatalogue = $this->loader->load($sourceFile->getContent(), $this->defaultLocale, $domain);
-            $existingMessages = array_diff($providerCatalogue->all($domain), $messages);
+            $existingMessages = array_diff_key($providerCatalogue->all($domain), $messages);
 
             $content = $this->xliffFileDumper->formatCatalogue(
                 new MessageCatalogue($this->defaultLocale, [$domain => $existingMessages]),

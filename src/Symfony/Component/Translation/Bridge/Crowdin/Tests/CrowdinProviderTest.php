@@ -2243,7 +2243,7 @@ class CrowdinProviderTest extends ProviderTestCase
                   </trans-unit>
                   <trans-unit id="%2$s" resname="b">
                     <source>b</source>
-                    <target>trans_en_b</target>
+                    <target>trans_en_a</target>
                   </trans-unit>
                   <trans-unit id="%3$s" resname="c">
                     <source>c</source>
@@ -2332,7 +2332,7 @@ class CrowdinProviderTest extends ProviderTestCase
                 'en',
                 [
                     'messages' => [
-                        'b' => 'trans_en_b',
+                        'b' => 'trans_en_a',
                         'c' => 'trans_en_c',
                     ],
                 ]

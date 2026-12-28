@@ -1,7 +1,7 @@
 {
   "mandrill_events": [
     {
-      "ts": 1365109999,
+      "ts": 1365110000,
       "event": "open",
       "msg": {
         "ts": 1365109999,
@@ -33,5 +33,5 @@
       }
     }
   ],
-  "X-Mandrill-Signature": "47rODVxCjmwbf8ZXdhJk09rmIlY="
+  "X-Mandrill-Signature": "3WYn5uT+B+PSeRDonVMDZtbWTUk="
 }

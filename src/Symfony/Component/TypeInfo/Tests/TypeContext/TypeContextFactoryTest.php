@@ -23,6 +23,7 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\Dummy;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyBackedEnum;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyExtendingParentDummyWithTemplate;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyImplementingInterfaceWithTemplate;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyImportingTypeAliasFromCollection;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyImportingUnresolvableTypeAlias;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyInterfaceWithTemplate;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyReimportingUnresolvableTypeAlias;
@@ -48,6 +49,7 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTypeAliases;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTypeAliasImportedFromInvalidClassName;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithUnresolvableTypeAlias;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithUses;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithUsesAndComments;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithUsesWindowsLineEndings;
 use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\AbstractHolder;
 use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\ChildEnvelope;
@@ -76,6 +78,7 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\ParentDummyWithIntTemplate;
 use Symfony\Component\TypeInfo\Tests\Fixtures\ParentDummyWithTemplate;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 
 require_once __DIR__.'/../Fixtures/InheritedTemplates.php';
@@ -148,6 +151,16 @@ class TypeContextFactoryTest extends TestCase
         $this->assertEquals($uses, $this->typeContextFactory->createFromReflection(new \ReflectionProperty(DummyWithUses::class, 'createdAt'))->uses);
         $this->assertEquals($uses, $this->typeContextFactory->createFromReflection(new \ReflectionMethod(DummyWithUses::class, 'setCreatedAt'))->uses);
         $this->assertEquals($uses, $this->typeContextFactory->createFromReflection(new \ReflectionParameter([DummyWithUses::class, 'setCreatedAt'], 'createdAt'))->uses);
+    }
+
+    public function testCollectUsesWithComments()
+    {
+        $this->assertSame([
+            'Type' => Type::class,
+            'TI' => TypeIdentifier::class,
+            \DateTimeInterface::class => \DateTimeInterface::class,
+            'DateTime' => \DateTimeImmutable::class,
+        ], $this->typeContextFactory->createFromClassName(DummyWithUsesAndComments::class)->uses);
     }
 
     public function testCollectUsesWindowsLineEndings()
@@ -397,6 +410,7 @@ class TypeContextFactoryTest extends TestCase
         ], DummyWithTypeAliases::class];
 
         yield [['CustomInt' => Type::int()], DummyWithImportedOnlyTypeAliases::class];
+        yield [['CustomInt' => Type::int()], DummyImportingTypeAliasFromCollection::class];
         yield [['AliasWithTemplate' => Type::template('T')], DummyWithTemplateTypeAlias::class];
 
         // type aliases that cannot be resolved are left out

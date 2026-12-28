@@ -11,7 +11,7 @@
 
 namespace Symfony\Component\DependencyInjection\Tests\Fixtures;
 
-class LazyResettableService extends \stdClass
+class LazyResettableService extends \stdClass implements LazyResettableServiceInterface
 {
     public static $counter = 0;
 

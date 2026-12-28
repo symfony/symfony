@@ -21,6 +21,10 @@ final class PostmarkPayloadConverter implements PayloadConverterInterface
 {
     public function convert(array $payload): AbstractMailerEvent
     {
+        if ('SubscriptionChange' === $payload['RecordType'] && false === ($payload['SuppressSending'] ?? true)) {
+            throw new ParseException('Unsupported subscription reactivation.');
+        }
+
         if (\in_array($payload['RecordType'], ['Delivery', 'Bounce'], true)) {
             $name = match ($payload['RecordType']) {
                 'Delivery' => MailerDeliveryEvent::DELIVERED,
@@ -36,7 +40,7 @@ final class PostmarkPayloadConverter implements PayloadConverterInterface
                 'SpamComplaint' => MailerEngagementEvent::SPAM,
                 default => throw new ParseException(\sprintf('Unsupported event "%s".', $payload['RecordType'])),
             };
-            $event = new MailerEngagementEvent($name, $payload['MessageID'], $payload);
+            $event = new MailerEngagementEvent($name, $payload['MessageID'] ?? '', $payload);
         }
         $payloadDate = match ($payload['RecordType']) {
             'Delivery' => $payload['DeliveredAt'],

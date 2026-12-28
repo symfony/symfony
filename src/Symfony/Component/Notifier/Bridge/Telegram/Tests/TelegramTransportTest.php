@@ -17,6 +17,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Telegram\Reply\Markup\Button\InlineKeyboardButton;
+use Symfony\Component\Notifier\Bridge\Telegram\Reply\Markup\ForceReply;
 use Symfony\Component\Notifier\Bridge\Telegram\Reply\Markup\InlineKeyboardMarkup;
 use Symfony\Component\Notifier\Bridge\Telegram\TelegramOptions;
 use Symfony\Component\Notifier\Bridge\Telegram\TelegramTransport;
@@ -858,11 +859,12 @@ final class TelegramTransportTest extends TransportTestCase
     {
         return [
             'photo' => [
-                'messageOptions' => (new TelegramOptions())->uploadPhoto(self::FIXTURE_FILE)->hasSpoiler(true),
+                'messageOptions' => (new TelegramOptions())->uploadPhoto(self::FIXTURE_FILE)->hasSpoiler(true)->replyMarkup(new ForceReply(true)),
                 'endpoint' => 'sendPhoto',
                 'fileOption' => 'photo',
                 'expectedParameters' => [
                     'has_spoiler' => true,
+                    'reply_markup' => '{"force_reply":true,"selective":false}',
                     'chat_id' => 'testChannel',
                     'parse_mode' => 'MarkdownV2',
                     'photo' => self::FIXTURE_FILE,

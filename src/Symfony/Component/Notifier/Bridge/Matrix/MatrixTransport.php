@@ -21,6 +21,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -83,7 +84,7 @@ final class MatrixTransport extends AbstractTransport
         };
 
         $options['body'] = $message->getSubject();
-        if ('org.matrix.custom.html' === $options['format']) {
+        if ('org.matrix.custom.html' === ($options['format'] ?? null)) {
             $options['formatted_body'] = $message->getSubject();
             $options['body'] = strip_tags($message->getSubject());
         }
@@ -153,6 +154,11 @@ final class MatrixTransport extends AbstractTransport
     {
         $response = $this->request('GET', \sprintf('/_matrix/client/v3/user/%s/account_data/%s', urlencode($userId), $type));
 
+        // the server returns a 404 until data of this type is stored for the user
+        if (404 === $response->getStatusCode()) {
+            return [];
+        }
+
         return $response->toArray();
     }
 
@@ -172,7 +178,7 @@ final class MatrixTransport extends AbstractTransport
 
         try {
             $statusCode = $response->getStatusCode();
-        } catch (TransportException $e) {
+        } catch (TransportExceptionInterface $e) {
             throw new TransportException('Could not reach the Matrix server.', $response, 0, $e);
         }
 

@@ -98,6 +98,11 @@ class ServicesResetter implements ServicesResetterInterface
                 }
             }
 
+            if ($service instanceof LazyObjectInterface && !method_exists($service, $resetMethod)) {
+                // proxies of interfaces only have the methods of these interfaces
+                $service = $service->initializeLazyObject();
+            }
+
             if ($optional && !method_exists($service, $resetMethod)) {
                 continue;
             }

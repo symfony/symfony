@@ -1,0 +1,13 @@
+{
+    "RecordType": "SubscriptionChange",
+    "MessageID": null,
+    "ServerID": 23,
+    "MessageStream": "outbound",
+    "ChangedAt": "2022-09-02T14:32:30Z",
+    "Recipient": "john@example.com",
+    "Origin": "Customer",
+    "SuppressSending": true,
+    "SuppressionReason": "ManualSuppression",
+    "Tag": null,
+    "Metadata": {}
+}

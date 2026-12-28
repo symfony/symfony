@@ -878,7 +878,7 @@ class LocoProviderTest extends ProviderTestCase
                     $this->assertSame('https://localise.biz/api/assets?filter=messages', $url);
                     $this->assertSame(['filter' => 'messages'], $options['query']);
 
-                    return new MockResponse('[{"id":"messages__a"}]');
+                    return new MockResponse('[{"id":"messages__a"},{"id":"messages__keep"}]');
                 },
                 function (string $method, string $url): MockResponse {
                     $this->assertSame('DELETE', $method);

@@ -15,14 +15,19 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
 class RequestStackTest extends TestCase
 {
-    public function testConstruct()
+    public function testConstructorUsesTheOrderOfRequestsRegardlessOfArrayKeys()
     {
-        $request = Request::create('/foo');
-        $requestStack = new RequestStack([$request]);
-        $this->assertSame($request, $requestStack->getCurrentRequest());
+        $mainRequest = Request::create('/main');
+        $subRequest = Request::create('/sub');
+        $requestStack = new RequestStack([5 => $mainRequest, 2 => $subRequest]);
+
+        $this->assertSame($mainRequest, $requestStack->getMainRequest());
+        $this->assertSame($mainRequest, $requestStack->getParentRequest());
+        $this->assertSame($subRequest, $requestStack->getCurrentRequest());
     }
 
     public function testGetCurrentRequest()
@@ -39,6 +44,44 @@ class RequestStackTest extends TestCase
         $this->assertNull($requestStack->getCurrentRequest());
 
         $this->assertNull($requestStack->pop());
+    }
+
+    public function testPopRestoresThePreviousRequestAndItsParent()
+    {
+        $mainRequest = Request::create('/main');
+        $subRequest = Request::create('/sub');
+        $nestedRequest = Request::create('/nested');
+        $requestStack = new RequestStack([$mainRequest, $subRequest, $nestedRequest]);
+
+        $this->assertSame($nestedRequest, $requestStack->pop());
+        $this->assertSame($subRequest, $requestStack->getCurrentRequest());
+        $this->assertSame($mainRequest, $requestStack->getParentRequest());
+    }
+
+    public function testGetSessionFollowsTheCurrentRequest()
+    {
+        $mainRequest = Request::create('/main');
+        $mainRequest->setSession($mainSession = $this->createStub(SessionInterface::class));
+        $subRequest = Request::create('/sub');
+        $subRequest->setSession($subSession = $this->createStub(SessionInterface::class));
+        $requestStack = new RequestStack([$mainRequest, $subRequest]);
+
+        $this->assertSame($subSession, $requestStack->getSession());
+
+        $requestStack->pop();
+
+        $this->assertSame($mainSession, $requestStack->getSession());
+    }
+
+    public function testGetSessionDoesNotFallBackToTheParentRequest()
+    {
+        $mainRequest = Request::create('/main');
+        $mainRequest->setSession($this->createStub(SessionInterface::class));
+        $requestStack = new RequestStack([$mainRequest, Request::create('/sub')]);
+
+        $this->expectException(SessionNotFoundException::class);
+
+        $requestStack->getSession();
     }
 
     public function testGetSessionOnEmptyStack()

@@ -16,6 +16,7 @@ use Symfony\Component\Validator\Constraints\Luhn;
 use Symfony\Component\Validator\Constraints\LuhnValidator;
 use Symfony\Component\Validator\Exception\UnexpectedValueException;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
+use Symfony\Component\Validator\Tests\Constraints\Fixtures\StringableValue;
 
 class LuhnValidatorTest extends ConstraintValidatorTestCase
 {
@@ -67,6 +68,7 @@ class LuhnValidatorTest extends ConstraintValidatorTestCase
             ['4222222222222'],
             ['5019717010103742'],
             ['6331101999990016'],
+            [new StringableValue('6331101999990016')],
         ];
     }
 
@@ -87,6 +89,8 @@ class LuhnValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             ['1234567812345678', Luhn::CHECKSUM_FAILED_ERROR],
+            [new StringableValue('1234567812345678'), Luhn::CHECKSUM_FAILED_ERROR],
+            [new StringableValue('1234 5678'), Luhn::INVALID_CHARACTERS_ERROR],
             ['4222222222222222', Luhn::CHECKSUM_FAILED_ERROR],
             ['0000000000000000', Luhn::CHECKSUM_FAILED_ERROR],
             ['000000!000000000', Luhn::INVALID_CHARACTERS_ERROR],

@@ -54,6 +54,10 @@ class CamelCaseToSnakeCaseNameConverterTest extends TestCase
             ['coop_tilleuls', 'CoopTilleuls', false],
             ['_kevin_dunglas', '_kevinDunglas', false],
             ['this_is_a_test', 'ThisIsATest', false],
+            ['version2_id', 'version2Id', true],
+            ['version2_id', 'Version2Id', false],
+            ['user_i_d2', 'userID2', true],
+            ['user_i_d2', 'UserID2', false],
         ];
     }
 

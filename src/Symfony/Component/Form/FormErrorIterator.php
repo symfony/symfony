@@ -255,6 +255,15 @@ class FormErrorIterator implements \RecursiveIterator, \SeekableIterator, \Array
         $codes = (array) $codes;
         $errors = [];
         foreach ($this as $error) {
+            if ($error instanceof self) {
+                $children = $error->findByCodes($codes);
+                if (\count($children)) {
+                    $errors[] = $children;
+                }
+
+                continue;
+            }
+
             $cause = $error->getCause();
             if ($cause instanceof ConstraintViolation && \in_array($cause->getCode(), $codes, true)) {
                 $errors[] = $error;

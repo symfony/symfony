@@ -14,12 +14,14 @@ namespace Symfony\Component\Tui\Tests\Widget;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
+use Symfony\Component\Tui\Event\CancelEvent;
 use Symfony\Component\Tui\Event\ChangeEvent;
 use Symfony\Component\Tui\Event\PasteCompletedEvent;
 use Symfony\Component\Tui\Event\PasteStartedEvent;
 use Symfony\Component\Tui\Event\SubmitEvent;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
+use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
@@ -1752,6 +1754,233 @@ class EditorTest extends TestCase
         $this->assertLessThanOrEqual(15, \count($result), 'Total render should not exceed terminal height');
 
         $tui->stop();
+    }
+
+    public function testPlaceholderIsDrawnWhileTheTextIsEmpty()
+    {
+        $editor = new EditorWidget();
+        $this->assertSame('', $editor->getPlaceholder());
+        $empty = $editor->render(new RenderContext(20, 24));
+        $revision = $editor->getRenderRevision();
+
+        $editor->setPlaceholder("Write\r\nhere");
+        $this->assertNotSame($revision, $editor->getRenderRevision());
+        $this->assertSame('Write here', $editor->getPlaceholder(), 'On one line.');
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $editor->render(new RenderContext(20, 24)));
+        $this->assertSame('Write here          ', $lines[1]);
+        $this->assertCount(\count($empty), $lines);
+
+        $editor->handleInput('a');
+        $this->assertSame('a', rtrim(AnsiUtils::stripAnsiCodes($editor->render(new RenderContext(20, 24))[1])));
+        $editor->handleInput("\x7f");
+        $this->assertSame('Write here', rtrim(AnsiUtils::stripAnsiCodes($editor->render(new RenderContext(20, 24))[1])));
+        $editor->handleInput("\n");
+        $this->assertStringNotContainsString('Write', implode('', $editor->render(new RenderContext(20, 24))), 'A line break is text.');
+    }
+
+    public function testPlaceholderIsStyledByItsElement()
+    {
+        [$editor] = $this->createEditorWithTui();
+        $editor->setPlaceholder('hint');
+
+        // Gray by default
+        $this->assertStringContainsString("\x1b[90mhint", $editor->render(new RenderContext(20, 24))[1]);
+    }
+
+    public function testPlaceholderKeepsTheSizeOfTheEditor()
+    {
+        foreach (['', '日', '日', '日本', '日本'] as $i => $expected) {
+            foreach ([false, true] as $expanded) {
+                $editor = new EditorWidget()->setMinVisibleLines(2)->expandVertically($expanded)->setFocused(true);
+                $height = \count($editor->render(new RenderContext($i + 1, 10)));
+                $lines = $editor->setPlaceholder("日本\n語 and more")->render(new RenderContext($i + 1, 10));
+
+                $this->assertCount($height, $lines);
+                $this->assertStringStartsWith(AnsiUtils::cursorMarker(CursorShape::Block), $lines[1]);
+                $this->assertSame($expected, rtrim(AnsiUtils::stripAnsiCodes($lines[1])));
+                foreach ($lines as $line) {
+                    $this->assertSame($i + 1, AnsiUtils::visibleWidth($line));
+                }
+            }
+        }
+    }
+
+    public function testReadOnlyEditorIgnoresEdits()
+    {
+        $editor = new EditorWidget();
+        foreach (['a', 'b', "\n", 'c', 'd', "\x1f"] as $key) {
+            $editor->handleInput($key);
+        }
+        $this->assertSame("ab\nc", $editor->getText());
+        $this->assertFalse($editor->isReadOnly());
+        $editor->setReadOnly();
+        $this->assertTrue($editor->isReadOnly());
+        $changes = 0;
+        $editor->onChange(static function () use (&$changes) { ++$changes; });
+
+        // Typing, Shift+Space, a new line, a paste, deletions, a yank, undo and redo, at the end then at the start
+        foreach (["\x1b[F", "\x1b[H"] as $move) {
+            $editor->handleInput($move);
+            foreach (['x', "\x1b[32;2u", "\n", "\x1b[200~pasted\x1b[201~y", "\x7f", "\x1b[3~", "\x17", "\x1bd", "\x15", "\x0b", "\x1b[107;6u", "\x19", "\x1by", "\x1f", "\x1b[122;6u"] as $key) {
+                $editor->handleInput($key);
+                $this->assertSame("ab\nc", $editor->getText(), addcslashes($key, "\0..\37"));
+            }
+        }
+        $this->assertSame(0, $changes);
+
+        $editor->setReadOnly(false);
+        $editor->handleInput("\x19");
+        $this->assertSame("ab\nc", $editor->getText(), 'Nothing went to the kill ring.');
+        $editor->handleInput("\x1b[122;6u");
+        $this->assertSame("ab\ncd", $editor->getText(), 'The history is the one before.');
+    }
+
+    public function testReadOnlyEditorDoesNotYank()
+    {
+        $editor = new EditorWidget()->setText("a\nb");
+        foreach (["\x0b", "\x1b[B", "\x0b", "\x19"] as $key) { // Kill "a", then "b", and yank
+            $editor->handleInput($key);
+        }
+        $this->assertSame("\nb", $editor->getText());
+
+        $editor->setReadOnly();
+        $editor->handleInput("\x1by");
+        $editor->handleInput("\x19");
+        $this->assertSame("\nb", $editor->getText());
+    }
+
+    public function testReadOnlyEditorMovesSubmitsAndCancels()
+    {
+        $editor = new EditorWidget()->setText("ab\ncd")->setReadOnly();
+        $events = [];
+        $editor->onSubmit(static function (SubmitEvent $event) use (&$events) { $events[] = $event->getValue(); });
+        $editor->onCancel(static function (CancelEvent $event) use (&$events) { $events[] = 'cancel'; });
+        foreach (["\x1b[B", "\x1b[C", "\r", "\x1b"] as $key) {
+            $editor->handleInput($key);
+        }
+        $this->assertSame(["ab\ncd", 'cancel'], $events);
+
+        $editor->setReadOnly(false)->handleInput('x');
+        $this->assertSame("ab\ncxd", $editor->getText(), 'The cursor moved.');
+
+        $editor->setReadOnly()->setText('new');
+        $this->assertSame('new', $editor->getText());
+    }
+
+    public function testMaxLengthLimitsTypingAndPasting()
+    {
+        $editor = new EditorWidget();
+        $this->assertNull($editor->getMaxLength());
+        $editor->setMaxLength(5);
+        $this->assertSame(5, $editor->getMaxLength());
+        $changes = [];
+        $editor->onChange(static function (ChangeEvent $event) use (&$changes) { $changes[] = $event->getValue(); });
+
+        $editor->handleInput('a');
+        $editor->handleInput("\n");
+        $this->simulatePaste($editor, 'bcdef');
+        $this->assertSame("a\nbcd", $editor->getText(), 'A paste is cut to the room left, line breaks counted.');
+        foreach (['x', "\n", "\x1b[32;2u", "\x1b[200~y\x1b[201~", "\x1b[200~\x1b[201~"] as $key) {
+            $editor->handleInput($key);
+        }
+        $this->assertSame("a\nbcd", $editor->getText());
+        $this->assertSame(['a', "a\n", "a\nbcd"], $changes, 'No change for a refused edit.');
+        $editor->handleInput("\x1f");
+        $this->assertSame("a\n", $editor->getText(), 'Refused edits are not in the history.');
+        $editor->handleInput("\x1b[122;6u");
+        $this->assertSame("a\nbcd", $editor->getText());
+
+        $editor->setText('longer than five');
+        $this->assertSame('longer than five', $editor->getText(), 'setText() is not limited.');
+        $editor->handleInput("\x1b[F");
+        $editor->handleInput('x');
+        $editor->handleInput("\x7f");
+        $this->assertSame('longer than fiv', $editor->getText(), 'Deleting still works past the limit.');
+
+        $editor->setText('')->setMaxLength(-1)->handleInput('x');
+        $this->assertSame('', $editor->getText());
+        $editor->setMaxLength(null)->handleInput('x');
+        $this->assertSame('x', $editor->getText());
+    }
+
+    public function testMaxLengthCountsCharactersNotCodePoints()
+    {
+        $editor = new EditorWidget()->setMaxLength(3);
+        $this->simulatePaste($editor, "👨‍👩‍👧\ne\u{301}x");
+        $this->assertSame("👨‍👩‍👧\ne\u{301}", $editor->getText());
+
+        $editor->handleInput("\u{308}");
+        $this->assertSame("👨‍👩‍👧\ne\u{301}\u{308}", $editor->getText(), 'An accent combines with the character before it.');
+
+        // Between a letter and the accent that combines with it, a line break makes two characters more
+        $editor->setMaxLength(2)->setText("\u{301}");
+        $editor->handleInput('e');
+        $editor->handleInput("\n");
+        $this->assertSame("e\u{301}", $editor->getText());
+    }
+
+    public function testMaxLengthCountsTheContentsOfLargePastes()
+    {
+        $editor = new EditorWidget()->setMaxLength(24);
+        $this->simulatePaste($editor, implode("\n", array_fill(0, 20, 'a')));
+        $this->assertSame(implode("\n", array_fill(0, 12, 'a'))."\n", $editor->getText());
+
+        // The content ends with a line break, that an accent does not combine with
+        $editor->handleInput("\u{301}");
+        $this->assertSame(24, grapheme_strlen($editor->getText()));
+
+        // A copy of the marker, as read on the screen, stands for its content
+        $editor = new EditorWidget()->setMaxLength(200);
+        $this->simulatePaste($editor, implode("\n", array_fill(0, 60, 'a')));
+        $this->simulatePaste($editor, $editor->getPasteMarkers()[0]['marker']);
+        $this->assertSame(200, grapheme_strlen($editor->getText()));
+    }
+
+    public function testMaxLengthCutsYanks()
+    {
+        $editor = new EditorWidget()->setText("abc\nxyz");
+        $editor->handleInput("\x0b"); // Kill "abc"
+        $editor->handleInput("\x1b[B");
+        $editor->handleInput("\x0b"); // Kill "xyz"
+        $this->assertSame("\n", $editor->getText());
+
+        $changes = [];
+        $editor->setMaxLength(3)->onChange(static function (ChangeEvent $event) use (&$changes) { $changes[] = $event->getValue(); });
+        $editor->handleInput("\x19");
+        $this->assertSame("\nxy", $editor->getText());
+        $editor->handleInput("\x1by");
+        $this->assertSame("\nab", $editor->getText());
+        $editor->handleInput("\x1by");
+        $this->assertSame("\nxy", $editor->getText());
+        $editor->handleInput("\x19");
+        $this->assertSame(["\nxy", "\nab", "\nxy"], $changes, 'Nothing left to yank.');
+
+        $editor->handleInput("\x1f");
+        $this->assertSame("\nab", $editor->getText());
+        $editor->handleInput("\x15");
+        $editor->setMaxLength(null)->handleInput("\x7f");
+        $editor->handleInput("\x19");
+        $this->assertSame('ab', $editor->getText());
+        $editor->handleInput("\x1by");
+        $this->assertSame('xyz', $editor->getText(), 'The kill ring keeps the whole text.');
+    }
+
+    public function testYankPopToTheSameCutTextIsNoChange()
+    {
+        $editor = new EditorWidget()->setText("ab\nac")->setMaxLength(2);
+        $editor->handleInput("\x0b"); // Kill "ab"
+        $editor->handleInput("\x1b[B");
+        $editor->handleInput("\x0b"); // Kill "ac"
+        $editor->handleInput("\x19");
+        $this->assertSame("\na", $editor->getText());
+
+        $changes = 0;
+        $editor->onChange(static function () use (&$changes) { ++$changes; });
+        $editor->handleInput("\x1by");
+        $this->assertSame("\na", $editor->getText());
+        $this->assertSame(0, $changes);
+        $editor->handleInput("\x1f");
+        $this->assertSame("\n", $editor->getText());
     }
 
     private function assertValidUtf8(string $value, string $message = ''): void

@@ -58,6 +58,8 @@ final class EditorDocument
     /** @var array<array{marker: string, content: string}> */
     private array $pasteMarkers = [];
 
+    private ?int $maxLength = null;
+
     public function __construct(?KillRing $killRing = null)
     {
         $this->killRing = $killRing ?? new KillRing();
@@ -115,6 +117,19 @@ final class EditorDocument
         return $this->expandPasteMarkers(implode("\n", $this->lines));
     }
 
+    public function getMaxLength(): ?int
+    {
+        return $this->maxLength;
+    }
+
+    /**
+     * Limits the number of characters (grapheme clusters) that insertions can bring the text to, see getText().
+     */
+    public function setMaxLength(?int $maxLength): void
+    {
+        $this->maxLength = $maxLength;
+    }
+
     // --- Character Jump Mode ---
 
     public function getJumpMode(): ?string
@@ -151,22 +166,28 @@ final class EditorDocument
         return $needsReset;
     }
 
-    public function insertText(string $text): void
+    public function insertText(string $text): bool
     {
-        $this->rowMove = null;
-        $text = StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($text));
+        $text = $this->fit(StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($text)));
         if ('' === $text) {
-            return;
+            return false;
         }
 
+        $this->rowMove = null;
         $this->pushUndoSnapshot();
         $this->killRing->resetAction();
 
         $this->insertTextAtCursor($text);
+
+        return true;
     }
 
-    public function insertNewLine(): void
+    public function insertNewLine(): bool
     {
+        if ('' === $this->fit("\n")) {
+            return false;
+        }
+
         $this->rowMove = null;
         $this->pushUndoSnapshot();
         $this->killRing->resetAction();
@@ -180,6 +201,8 @@ final class EditorDocument
 
         ++$this->cursorLine;
         $this->cursorCol = 0;
+
+        return true;
     }
 
     public function deleteCharBackward(): bool
@@ -617,7 +640,7 @@ final class EditorDocument
     public function yank(): bool
     {
         $this->rowMove = null;
-        if (null === $text = $this->killRing->peek()) {
+        if ('' === $text = $this->fit($this->killRing->peek() ?? '')) {
             return false;
         }
 
@@ -646,6 +669,7 @@ final class EditorDocument
         }
 
         $this->pushUndoSnapshot();
+        $lines = $this->lines;
         $this->deleteYankedText();
 
         $text = $this->killRing->rotate();
@@ -656,7 +680,7 @@ final class EditorDocument
         $startLine = $this->cursorLine;
         $startCol = $this->cursorCol;
 
-        $this->insertTextAtCursor($text);
+        $this->insertTextAtCursor($this->fit($text));
 
         $this->killRing->recordYank([
             'start_line' => $startLine,
@@ -664,6 +688,13 @@ final class EditorDocument
             'end_line' => $this->cursorLine,
             'end_col' => $this->cursorCol,
         ]);
+
+        if (null !== $this->maxLength && $lines === $this->lines) {
+            // Both texts were cut to the same characters: there is nothing to undo
+            $this->undoStackBytes -= self::snapshotBytes(array_pop($this->undoStack));
+
+            return false;
+        }
 
         return true;
     }
@@ -675,14 +706,14 @@ final class EditorDocument
      *
      * Large pastes (>10 lines) create a marker for efficient display.
      */
-    public function handlePaste(string $content): void
+    public function handlePaste(string $content): bool
     {
         $this->rowMove = null;
         $content = str_replace(["\r\n", "\r"], "\n", StringUtils::decodeCtrlLetterKeys(StringUtils::sanitizeUtf8($content)));
-        $content = StringUtils::stripControlBytes($content);
+        $content = $this->fit(StringUtils::stripControlBytes($content));
 
         if ('' === $content) {
-            return;
+            return false;
         }
 
         $lines = explode("\n", $content);
@@ -693,9 +724,7 @@ final class EditorDocument
             $id = bin2hex(random_bytes(8));
             $marker = \sprintf('[paste #%d +%d lines <%s>]', $this->pasteCount, \count($lines), $id);
             $this->pasteMarkers[] = ['marker' => $marker, 'content' => $content];
-            $this->insertText($marker);
-
-            return;
+            $content = $marker;
         }
 
         // One paste is one edit: take a single snapshot and insert the whole
@@ -704,9 +733,28 @@ final class EditorDocument
         $this->killRing->resetAction();
 
         $this->insertTextAtCursor($content);
+
+        return true;
     }
 
     // --- Internal ---
+
+    /**
+     * Cuts a text to insert at the cursor to what the maximum length leaves room for.
+     */
+    private function fit(string $text): string
+    {
+        if (null === $this->maxLength || '' === $text) {
+            return $text;
+        }
+
+        $line = $this->lines[$this->cursorLine];
+        $before = implode("\n", [...\array_slice($this->lines, 0, $this->cursorLine), substr($line, 0, $this->cursorCol)]);
+        $after = implode("\n", [substr($line, $this->cursorCol), ...\array_slice($this->lines, $this->cursorLine + 1)]);
+
+        // A paste marker counts for its content, also when the text brings a copy of it
+        return StringUtils::cutToLength($this->expandPasteMarkers($text), $this->expandPasteMarkers($before), $this->expandPasteMarkers($after), $this->maxLength);
+    }
 
     private function insertTextAtCursor(string $text): void
     {

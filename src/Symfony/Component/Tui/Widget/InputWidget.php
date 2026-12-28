@@ -128,7 +128,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
      */
     public function setPlaceholder(string $placeholder): static
     {
-        $placeholder = self::singleLine($placeholder);
+        $placeholder = StringUtils::singleLine($placeholder);
         if ($this->placeholder !== $placeholder) {
             $this->placeholder = $placeholder;
             $this->invalidate();
@@ -224,7 +224,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
      */
     public function setSuggestions(array $suggestions): static
     {
-        $suggestions = array_map(self::singleLine(...), array_values($suggestions));
+        $suggestions = array_map(StringUtils::singleLine(...), array_values($suggestions));
         if ($this->suggestions !== $suggestions) {
             $this->suggestions = $suggestions;
             $this->invalidate();
@@ -693,23 +693,9 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         }
 
         $value = $this->line->getText();
-        $before = substr($value, 0, $this->line->getCursor());
-        $after = substr($value, $this->line->getCursor());
-        $length = (int) grapheme_strlen($value);
-        $maxLength = max($this->maxLength, $length);
+        $cursor = $this->line->getCursor();
 
-        // The ends of the text can combine with the characters around it, like an accent typed after its letter
-        $text = (string) grapheme_substr($text, 0, min($maxLength - $length, \strlen($text)) + 2);
-        while ('' !== $text && grapheme_strlen($before.$text.$after) > $maxLength) {
-            $text = (string) grapheme_substr($text, 0, -1);
-        }
-
-        return $text;
-    }
-
-    private static function singleLine(string $text): string
-    {
-        return StringUtils::stripControlBytes(StringUtils::sanitizeUtf8(str_replace(["\r\n", "\r", "\n"], ' ', $text)));
+        return StringUtils::cutToLength($text, substr($value, 0, $cursor), substr($value, $cursor), $this->maxLength);
     }
 
     private function notifyChange(): void

@@ -1,0 +1,15 @@
+forgot_password:
+    path: /forgot-password
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Controller\ResetPasswordController::request
+    methods: POST
+
+invite:
+    path: /invite
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Controller\ResetPasswordController::invite
+    methods: POST
+
+reset_password:
+    path: /reset-password/{token}
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Controller\ResetPasswordController::reset
+    defaults: { token: null }
+    methods: [GET, POST]

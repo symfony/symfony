@@ -19,6 +19,7 @@ use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Security\Core\ResetPassword\ResetPasswordRequestStorageInterface;
 use Symfony\Component\Security\Http\Authentication\ExposeSecurityLevel;
 use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\EntryPoint\ReAuthenticationEntryPointInterface;
@@ -129,6 +130,7 @@ class MainConfiguration implements ConfigurationInterface
         $this->addFirewallsSection($rootNode, $this->factories);
         $this->addAccessControlSection($rootNode);
         $this->addRoleHierarchySection($rootNode);
+        $this->addResetPasswordSection($rootNode);
 
         return $tb;
     }
@@ -572,6 +574,72 @@ class MainConfiguration implements ConfigurationInterface
                     ->end()
                 ->end()
         ->end();
+    }
+
+    private function addResetPasswordSection(ArrayNodeDefinition $rootNode): void
+    {
+        $rootNode
+            ->children()
+                ->arrayNode('reset_password')
+                    ->info('Tokens that let users who forgot their password choose a new one.')
+                    ->canBeEnabled()
+                    ->children()
+                        ->appendFromCallback($this->appendResetPasswordManagerOptions(...))
+                        ->arrayNode('named_managers', 'named_manager')
+                            ->info('Additional token managers with their own options, for example one per user provider.')
+                            ->normalizeKeys(false)
+                            ->useAttributeAsKey('name')
+                            ->validate()
+                                ->ifTrue(static fn ($v) => isset($v['default']))
+                                ->thenInvalid('"default" is a reserved name.')
+                            ->end()
+                            ->arrayPrototype()
+                                ->children()
+                                    ->appendFromCallback($this->appendResetPasswordManagerOptions(...))
+                                ->end()
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end()
+        ;
+    }
+
+    private function appendResetPasswordManagerOptions(NodeBuilder $builder): void
+    {
+        $builder
+            ->scalarNode('provider')
+                ->resolvesAtCompileTime()
+                ->info('The user provider to load users from, required when several are configured.')
+            ->end()
+            ->scalarNode('storage')
+                ->resolvesAtCompileTime()
+                ->info(\sprintf('A service id that implements "%s". Defaults to a table of the default Doctrine connection.', ResetPasswordRequestStorageInterface::class))
+            ->end()
+            ->integerNode('lifetime')
+                ->min(1)
+                ->defaultValue(3600)
+                ->info('The number of seconds a token is valid for.')
+            ->end()
+            ->integerNode('throttle_limit')
+                ->min(0)
+                ->defaultValue(60)
+                ->info('The number of seconds a user has to wait before asking for another token, unless the previous one has expired.')
+            ->end()
+            ->arrayNode('signature_properties', 'signature_property')
+                ->prototype('scalar')->end()
+                ->info('Properties of your User, besides the password, that invalidate the existing tokens when they change.')
+                ->example(['email'])
+            ->end()
+            ->arrayNode('secret')
+                ->info('Secret used to sign the tokens. List several to rotate it: the first one signs, all of them verify.')
+                ->acceptAndWrap(['string'])
+                ->requiresAtLeastOneElement()
+                ->performNoDeepMerging()
+                ->defaultValue(['%kernel.secret%'])
+                ->scalarPrototype()->cannotBeEmpty()->end()
+            ->end()
+        ;
     }
 
     private function getAccessDecisionStrategies(): array

@@ -15,10 +15,13 @@ use Jose\Component\Core\JWK;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Bridge\Doctrine\Security\ResetPassword\DoctrineResetPasswordRequestStorage;
+use Symfony\Bridge\PhpUnit\ClassExistsMock;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\FirewallListenerFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\UserProvider\UserProviderFactoryInterface;
@@ -71,6 +74,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\ExpressionVoter;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\ResetPassword\ResetPasswordRequestStorageInterface;
+use Symfony\Component\Security\Core\ResetPassword\ResetPasswordTokenManagerInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\InMemoryUserChecker;
 use Symfony\Component\Security\Core\User\InMemoryUserProvider;
@@ -3621,6 +3626,175 @@ class SecurityExtensionTest extends TestCase
         $this->assertSame(OidcLoginAuthenticator::class, $container->getDefinition('security.authenticator.oidc_login.client')->getClass());
         $this->assertSame(OidcClient::class, $container->getDefinition('security.authenticator.oidc_login.client.client')->getClass());
         $this->assertSame(OidcClient::class, $container->getDefinition('security.authenticator.oidc_login.client.main')->getClass());
+    }
+
+    public function testResetPasswordIsDisabledByDefault()
+    {
+        $container = $this->getResetPasswordContainer(null);
+
+        $this->assertFalse($container->has(ResetPasswordTokenManagerInterface::class));
+        $this->assertFalse($container->has('security.reset_password.token_manager'));
+    }
+
+    public function testResetPasswordUsesTheOnlyUserProviderAndTheDefaultConnection()
+    {
+        $container = $this->getResetPasswordContainer(true);
+
+        $this->assertSame('security.reset_password.token_manager.default', (string) $container->getAlias(ResetPasswordTokenManagerInterface::class));
+
+        $manager = $container->getDefinition('security.reset_password.token_manager.default');
+        $this->assertSame('security.user.provider.concrete.customers', (string) $manager->getArgument(0));
+        $this->assertSame('security.reset_password.doctrine_storage.default', (string) $manager->getArgument(1));
+        $this->assertSame('security.reset_password.signature_hasher.default', (string) $manager->getArgument(2));
+        $this->assertSame(3600, $manager->getArgument(3));
+        $this->assertSame(60, $manager->getArgument(4));
+
+        $signatureHasher = $container->getDefinition('security.reset_password.signature_hasher.default');
+        $this->assertSame(['%kernel.secret%'], $signatureHasher->getArgument(2));
+        $this->assertSame('reset_password', $signatureHasher->getArgument(6));
+
+        $storage = $container->getDefinition('security.reset_password.doctrine_storage.default');
+        $this->assertSame(DoctrineResetPasswordRequestStorage::class, $storage->getClass());
+        $this->assertSame('database_connection', (string) $storage->getArgument(0));
+        $this->assertSame('default', $storage->getArgument(1));
+
+        $listener = $container->getDefinition('security.reset_password.doctrine_schema_listener');
+        $this->assertSame(['security.reset_password.doctrine_storage.default'], array_map('strval', $listener->getArgument(0)->getValues()));
+        $this->assertSame([['event' => 'postGenerateSchema']], $listener->getTag('doctrine.event_listener'));
+    }
+
+    public function testResetPasswordOptions()
+    {
+        $container = $this->getResetPasswordContainer([
+            'provider' => 'back_office',
+            'storage' => 'app.reset_password_storage',
+            'lifetime' => 600,
+            'throttle_limit' => 120,
+            'secret' => ['new', 'old'],
+        ], ['customers' => ['id' => 'foo'], 'back-office' => ['id' => 'bar']]);
+
+        $manager = $container->getDefinition('security.reset_password.token_manager.default');
+        $this->assertSame('security.user.provider.concrete.back-office', (string) $manager->getArgument(0));
+        $this->assertSame('app.reset_password_storage', (string) $manager->getArgument(1));
+        $this->assertSame(600, $manager->getArgument(3));
+        $this->assertSame(120, $manager->getArgument(4));
+        $this->assertSame(['new', 'old'], $container->getDefinition('security.reset_password.signature_hasher.default')->getArgument(2));
+    }
+
+    public function testResetPasswordNamedManagersHaveTheirOwnOptions()
+    {
+        $container = $this->getResetPasswordContainer([
+            'provider' => 'customers',
+            'throttle_limit' => 120,
+            'signature_properties' => ['email'],
+            'secret' => 'customers-secret',
+            'named_managers' => [
+                'back-office' => ['provider' => 'admins', 'lifetime' => 900],
+                'partners' => ['provider' => 'customers', 'storage' => 'app.reset_password_storage', 'secret' => 'partners-secret'],
+            ],
+        ], ['customers' => ['id' => 'foo'], 'admins' => ['id' => 'bar']]);
+
+        $this->assertSame('security.reset_password.token_manager.default', (string) $container->getAlias(ResetPasswordTokenManagerInterface::class));
+        $this->assertSame('security.reset_password.token_manager.back-office', (string) $container->getAlias(ResetPasswordTokenManagerInterface::class.' $backOfficeResetPasswordTokenManager'));
+        $this->assertSame('security.reset_password.token_manager.back-office', (string) $container->getAlias('.'.ResetPasswordTokenManagerInterface::class.' $back-office'));
+
+        $manager = $container->getDefinition('security.reset_password.token_manager.back-office');
+        $this->assertSame('security.user.provider.concrete.admins', (string) $manager->getArgument(0));
+        $this->assertSame('security.reset_password.doctrine_storage.back-office', (string) $manager->getArgument(1));
+        $this->assertSame('security.reset_password.signature_hasher.back-office', (string) $manager->getArgument(2));
+        $this->assertSame(900, $manager->getArgument(3));
+        $this->assertSame(60, $manager->getArgument(4));
+
+        $signatureHasher = $container->getDefinition('security.reset_password.signature_hasher.back-office');
+        $this->assertSame(['password'], $signatureHasher->getArgument(1));
+        $this->assertSame(['%kernel.secret%'], $signatureHasher->getArgument(2));
+        $this->assertSame('reset_password:back-office', $signatureHasher->getArgument(6));
+
+        $this->assertSame(['customers-secret'], $container->getDefinition('security.reset_password.signature_hasher.default')->getArgument(2));
+        $this->assertSame(['partners-secret'], $container->getDefinition('security.reset_password.signature_hasher.partners')->getArgument(2));
+
+        $this->assertSame('back-office', $container->getDefinition('security.reset_password.doctrine_storage.back-office')->getArgument(1));
+        $this->assertSame('app.reset_password_storage', (string) $container->getDefinition('security.reset_password.token_manager.partners')->getArgument(1));
+
+        $listener = $container->getDefinition('security.reset_password.doctrine_schema_listener');
+        $this->assertSame(['security.reset_password.doctrine_storage.default', 'security.reset_password.doctrine_storage.back-office', 'app.reset_password_storage'], array_map('strval', $listener->getArgument(0)->getValues()));
+    }
+
+    public function testResetPasswordRejectsANamedManagerCalledDefault()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid configuration for path "security.reset_password.named_managers": "default" is a reserved name.');
+
+        $this->getResetPasswordContainer(['named_managers' => ['default' => null]]);
+    }
+
+    #[TestWith([[], ['password']])]
+    #[TestWith([['email'], ['password', 'email']])]
+    #[TestWith([['email', 'password'], ['password', 'email']])]
+    public function testResetPasswordTokensAlwaysDependOnThePassword(array $signatureProperties, array $expected)
+    {
+        $container = $this->getResetPasswordContainer($signatureProperties ? ['signature_properties' => $signatureProperties] : true);
+
+        $this->assertSame($expected, $container->getDefinition('security.reset_password.signature_hasher.default')->getArgument(1));
+    }
+
+    public function testResetPasswordRequiresAUserProvider()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The "security.reset_password" option requires a user provider, configure one under "security.providers".');
+
+        $this->getResetPasswordContainer(true, []);
+    }
+
+    #[TestWith([true, 'security.reset_password'])]
+    #[TestWith([['provider' => 'customers', 'named_managers' => ['partners' => null]], 'security.reset_password.named_managers.partners'])]
+    public function testResetPasswordRequiresAnExplicitProviderWhenThereAreSeveral(array|bool $resetPassword, string $path)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('Set the "%s.provider" option to one of the configured user providers: "customers", "admins".', $path));
+
+        $this->getResetPasswordContainer($resetPassword, ['customers' => ['id' => 'foo'], 'admins' => ['id' => 'bar']]);
+    }
+
+    #[TestWith([['provider' => 'admins'], 'security.reset_password'])]
+    #[TestWith([['named_managers' => ['partners' => ['provider' => 'admins']]], 'security.reset_password.named_managers.partners'])]
+    public function testResetPasswordRejectsAnUnknownProvider(array $resetPassword, string $path)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid "%s.provider" option: user provider "admins" not found.', $path));
+
+        $this->getResetPasswordContainer($resetPassword);
+    }
+
+    #[RunInSeparateProcess]
+    #[TestWith([true, 'security.reset_password'])]
+    #[TestWith([['storage' => 'app.reset_password_storage', 'named_managers' => ['partners' => null]], 'security.reset_password.named_managers.partners'])]
+    public function testResetPasswordRequiresTheDoctrineBridgeOrACustomStorage(array|bool $resetPassword, string $path)
+    {
+        ClassExistsMock::register(SecurityExtension::class);
+        ClassExistsMock::withMockedClasses([DoctrineResetPasswordRequestStorage::class => false]);
+
+        $container = $this->getResetPasswordContainer(['storage' => 'app.reset_password_storage']);
+
+        $this->assertSame('app.reset_password_storage', (string) $container->getDefinition('security.reset_password.token_manager.default')->getArgument(1));
+        $this->assertFalse($container->hasDefinition('security.reset_password.doctrine_storage'));
+        $this->assertFalse($container->hasDefinition('security.reset_password.doctrine_schema_listener'));
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('The "%s" option stores its data with Doctrine by default. Try running "composer require symfony/doctrine-bridge:^8.3", or set the "storage" option to a service that implements "%s".', $path, ResetPasswordRequestStorageInterface::class));
+
+        $this->getResetPasswordContainer($resetPassword);
+    }
+
+    private function getResetPasswordContainer(array|bool|null $resetPassword, array $providers = ['customers' => ['id' => 'foo']]): ContainerBuilder
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'firewalls' => ['main' => ['lazy' => true]],
+        ] + ($providers ? ['providers' => $providers] : []) + (null !== $resetPassword ? ['reset_password' => $resetPassword] : []));
+        $container->compile();
+
+        return $container;
     }
 
     private function getLdapUsersOnlyArgument(ContainerBuilder $container, string $key): bool

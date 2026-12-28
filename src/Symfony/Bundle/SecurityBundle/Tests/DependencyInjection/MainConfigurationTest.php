@@ -261,6 +261,19 @@ class MainConfigurationTest extends TestCase
         $this->assertSame(MainConfiguration::STRATEGY_UNANIMOUS, $processedConfig['access_decision_manager']['strategy']);
     }
 
+    public function testTheResetPasswordSecretIsOverriddenAcrossFiles()
+    {
+        $processor = new Processor();
+        $configuration = new MainConfiguration([], []);
+
+        $processedConfig = $processor->processConfiguration($configuration, [
+            array_merge(static::$minimalConfig, ['reset_password' => ['secret' => 'old']]),
+            ['reset_password' => ['secret' => ['new', 'old']]],
+        ]);
+
+        $this->assertSame(['new', 'old'], $processedConfig['reset_password']['secret']);
+    }
+
     #[Group('legacy')]
     #[IgnoreDeprecations]
     public function testEraseCredentialsDeprecation()

@@ -11,6 +11,7 @@ CHANGELOG
  * Add the `normalize_backed_enum_attributes` option to pass string-backed enum attributes to voters as their value
  * Register the methods and invokable classes marked with `#[AsVoter]` as voters
  * Show the name of the voters that implement `\Stringable` in the security profiler panel
+ * Add the `reset_password` option to manage the tokens that let users who forgot their password choose a new one
 
 8.2
 ---

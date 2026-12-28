@@ -23,6 +23,13 @@ trait TranslatorTrait
     private ?string $locale = null;
 
     /**
+     * Parsed pluralization rules by message, as [explicit rules, standard rules, number of parts].
+     *
+     * @var array<string, array{array, string[], int}>
+     */
+    private array $parsedPluralizationRules = [];
+
+    /**
      * @return void
      */
     public function setLocale(string $locale)
@@ -54,6 +61,51 @@ trait TranslatorTrait
         $number = (float) $parameters['%count%'];
         $locale = $locale ?: $this->getLocale();
 
+        [$explicitRules, $standardRules, $partsCount] = $this->parsedPluralizationRules[$id] ?? $this->parsePluralizationRules($id);
+
+        foreach ($explicitRules as $rule) {
+            if (isset($rule['numbers'])) {
+                foreach ($rule['numbers'] as $n) {
+                    if ($number == $n) {
+                        return strtr($rule['message'], $parameters);
+                    }
+                }
+            } elseif (($rule['leftInclusive'] ? $number >= $rule['left'] : $number > $rule['left'])
+                && ($rule['rightInclusive'] ? $number <= $rule['right'] : $number < $rule['right'])
+            ) {
+                return strtr($rule['message'], $parameters);
+            }
+        }
+
+        $position = $this->getPluralizationRule($number, $locale);
+
+        if (!isset($standardRules[$position])) {
+            // when there's exactly one rule given, and that rule is a standard
+            // rule, use this rule
+            if (1 === $partsCount && isset($standardRules[0])) {
+                return strtr($standardRules[0], $parameters);
+            }
+
+            $message = \sprintf('Unable to choose a translation for "%s" with locale "%s" for value "%d". Double check that this translation has the correct plural options (e.g. "There is one apple|There are %%count%% apples").', $id, $locale, $number);
+
+            if (class_exists(InvalidArgumentException::class)) {
+                throw new InvalidArgumentException($message);
+            }
+
+            throw new \InvalidArgumentException($message);
+        }
+
+        return strtr($standardRules[$position], $parameters);
+    }
+
+    /**
+     * Parses the pluralization rules of a message once, so that rendering the
+     * same message in a loop does not run the interval regexp on every part.
+     *
+     * @return array{array, string[], int}
+     */
+    private function parsePluralizationRules(string $id): array
+    {
         $parts = [];
         if (preg_match('/^\|++$/', $id)) {
             $parts = explode('|', $id);
@@ -79,6 +131,7 @@ trait TranslatorTrait
             )\s*(?P<message>.*?)$/xs
             EOF;
 
+        $explicitRules = [];
         $standardRules = [];
         foreach ($parts as $part) {
             $part = trim(str_replace('||', '|', $part));
@@ -86,20 +139,15 @@ trait TranslatorTrait
             // try to match an explicit rule, then fallback to the standard ones
             if (preg_match($intervalRegexp, $part, $matches)) {
                 if ($matches[2]) {
-                    foreach (explode(',', $matches[3]) as $n) {
-                        if ($number == $n) {
-                            return strtr($matches['message'], $parameters);
-                        }
-                    }
+                    $explicitRules[] = ['numbers' => explode(',', $matches[3]), 'message' => $matches['message']];
                 } else {
-                    $leftNumber = '-Inf' === $matches['left'] ? -\INF : (float) $matches['left'];
-                    $rightNumber = is_numeric($matches['right']) ? (float) $matches['right'] : \INF;
-
-                    if (('[' === $matches['left_delimiter'] ? $number >= $leftNumber : $number > $leftNumber)
-                        && (']' === $matches['right_delimiter'] ? $number <= $rightNumber : $number < $rightNumber)
-                    ) {
-                        return strtr($matches['message'], $parameters);
-                    }
+                    $explicitRules[] = [
+                        'left' => '-Inf' === $matches['left'] ? -\INF : (float) $matches['left'],
+                        'right' => is_numeric($matches['right']) ? (float) $matches['right'] : \INF,
+                        'leftInclusive' => '[' === $matches['left_delimiter'],
+                        'rightInclusive' => ']' === $matches['right_delimiter'],
+                        'message' => $matches['message'],
+                    ];
                 }
             } elseif (preg_match('/^\w+\:\s*(.*?)$/', $part, $matches)) {
                 $standardRules[] = $matches[1];
@@ -108,25 +156,19 @@ trait TranslatorTrait
             }
         }
 
-        $position = $this->getPluralizationRule($number, $locale);
+        $rules = [$explicitRules, $standardRules, \count($parts)];
 
-        if (!isset($standardRules[$position])) {
-            // when there's exactly one rule given, and that rule is a standard
-            // rule, use this rule
-            if (1 === \count($parts) && isset($standardRules[0])) {
-                return strtr($standardRules[0], $parameters);
+        // messages come from the catalogue, so the set of distinct ones is small;
+        // bound the cache anyway for dynamically built messages
+        if (1024 >= \strlen($id)) {
+            if (256 < \count($this->parsedPluralizationRules)) {
+                $this->parsedPluralizationRules = \array_slice($this->parsedPluralizationRules, 128, null, true);
             }
 
-            $message = \sprintf('Unable to choose a translation for "%s" with locale "%s" for value "%d". Double check that this translation has the correct plural options (e.g. "There is one apple|There are %%count%% apples").', $id, $locale, $number);
-
-            if (class_exists(InvalidArgumentException::class)) {
-                throw new InvalidArgumentException($message);
-            }
-
-            throw new \InvalidArgumentException($message);
+            $this->parsedPluralizationRules[$id] = $rules;
         }
 
-        return strtr($standardRules[$position], $parameters);
+        return $rules;
     }
 
     /**

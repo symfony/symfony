@@ -718,10 +718,24 @@ class Request
             return '';
         }
 
-        $qs = HeaderUtils::parseQuery($qs);
-        ksort($qs);
+        $params = HeaderUtils::parseQuery($qs);
 
-        return http_build_query($qs, '', '&', \PHP_QUERY_RFC3986);
+        // PHP reads names like "a.b", "a b" and "a_b" as the same parameter, so the order of such pairs matters
+        if (\count(array_unique(str_replace(['.', ' ', '['], '_', array_keys($params)))) < \count($params)) {
+            $pairs = [];
+
+            foreach (preg_split('/['.preg_quote(\ini_get('arg_separator.input'), '/').']/', $qs, -1, \PREG_SPLIT_NO_EMPTY) as $pair) {
+                foreach (HeaderUtils::parseQuery($pair, true) as $name => [$value]) {
+                    $pairs[] = rawurlencode($name).'='.rawurlencode($value);
+                }
+            }
+
+            return implode('&', $pairs);
+        }
+
+        ksort($params);
+
+        return http_build_query($params, '', '&', \PHP_QUERY_RFC3986);
     }
 
     /**

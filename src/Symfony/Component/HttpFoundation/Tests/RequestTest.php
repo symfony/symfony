@@ -1011,7 +1011,34 @@ b'])]
             ['foo[Z]=B&foo[A]=B', 'foo%5BZ%5D=B&foo%5BA%5D=B', 'keeps order of keys'],
 
             ['utf8=✓', 'utf8=%E2%9C%93', 'encodes UTF-8'],
+
+            ['b=1&a.b=2', 'a.b=2&b=1', 'keeps the dots of names'],
         ];
+    }
+
+    #[DataProvider('provideQueryStringsWithNamesThatPhpMerges')]
+    public function testGetQueryStringKeepsTheOrderOfNamesThatPhpMerges(string $query, string $expectedQuery)
+    {
+        $request = new Request();
+        $request->server->set('QUERY_STRING', $query);
+
+        $this->assertSame($expectedQuery, $request->getQueryString());
+
+        parse_str($query, $params);
+        parse_str($expectedQuery, $expectedParams);
+        $this->assertSame($params, $expectedParams);
+    }
+
+    public static function provideQueryStringsWithNamesThatPhpMerges(): iterable
+    {
+        yield ['a.b=1&a_b=2', 'a.b=1&a_b=2'];
+        yield ['a_b=2&a.b=1', 'a_b=2&a.b=1'];
+        yield ['c=0&a_b=2&a%2Eb=1&a=3', 'c=0&a_b=2&a.b=1&a=3'];
+        yield ['a_b=1&a.b=2&a_b=3', 'a_b=1&a.b=2&a_b=3'];
+        yield ['a_b=2&a+b=x y', 'a_b=2&a%20b=x%20y'];
+        yield ['a_b[]=1&a.b[]=2', 'a_b%5B%5D=1&a.b%5B%5D=2'];
+        yield ['a_b=2&a[b=1', 'a_b=2&a%5Bb=1'];
+        yield ['a_b=2&&a.b&=x&c="<b>"', 'a_b=2&a.b=&=x&c=%22%3Cb%3E%22'];
     }
 
     #[DataProvider('provideQueriesWithMorePairsThanMaxInputVars')]

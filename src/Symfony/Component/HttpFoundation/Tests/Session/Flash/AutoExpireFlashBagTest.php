@@ -76,8 +76,23 @@ class AutoExpireFlashBagTest extends TestCase
 
     public function testSet()
     {
-        $this->bag->set('notice', 'Foo');
-        $this->assertEquals(['A previous flash message'], $this->bag->peek('notice'));
+        $this->bag->add('notice', 'First');
+        $this->bag->set('notice', 'Replacement');
+        $this->assertSame(['A previous flash message'], $this->bag->peek('notice'));
+
+        $this->bag->initialize($this->array);
+
+        $this->assertSame(['Replacement'], $this->bag->get('notice'));
+    }
+
+    public function testUnreadMessagesExpireAfterOneRequest()
+    {
+        $this->bag->add('success', 'Saved');
+        $this->bag->initialize($this->array);
+        $this->assertSame(['success' => ['Saved']], $this->bag->peekAll());
+
+        $this->bag->initialize($this->array);
+        $this->assertSame([], $this->bag->peekAll());
     }
 
     public function testHas()
@@ -118,27 +133,43 @@ class AutoExpireFlashBagTest extends TestCase
     {
         $this->assertEquals([], $this->bag->get('non_existing'));
         $this->assertEquals(['default'], $this->bag->get('non_existing', ['default']));
-        $this->assertEquals(['A previous flash message'], $this->bag->get('notice'));
-        $this->assertEquals([], $this->bag->get('notice'));
+
+        $this->bag->add('notice', 'First');
+        $this->bag->add('notice', 'Second');
+        $this->assertSame(['A previous flash message'], $this->bag->get('notice'));
+        $this->assertSame([], $this->bag->get('notice'));
+
+        $this->bag->initialize($this->array);
+
+        $this->assertSame(['First', 'Second'], $this->bag->get('notice'));
     }
 
     public function testSetAll()
     {
-        $this->bag->setAll(['a' => 'first', 'b' => 'second']);
+        $messages = ['a' => ['first'], 'b' => ['second']];
+        $this->bag->add('success', 'Replaced');
+        $this->bag->setAll($messages);
         $this->assertFalse($this->bag->has('a'));
         $this->assertFalse($this->bag->has('b'));
+        $this->assertSame(['notice' => ['A previous flash message']], $this->bag->peekAll());
+
+        $this->bag->initialize($this->array);
+
+        $this->assertSame($messages, $this->bag->all());
     }
 
     public function testAll()
     {
         $this->bag->set('notice', 'Foo');
         $this->bag->set('error', 'Bar');
-        $this->assertEquals([
-            'notice' => ['A previous flash message'],
-        ], $this->bag->all()
-        );
+        $this->assertSame(['notice' => ['A previous flash message']], $this->bag->all());
+        $this->assertSame([], $this->bag->all());
 
-        $this->assertEquals([], $this->bag->all());
+        $messages = ['notice' => ['Foo'], 'error' => ['Bar']];
+        $this->assertSame(['new' => $messages, 'display' => []], $this->array);
+
+        $this->bag->initialize($this->array);
+        $this->assertSame($messages, $this->bag->all());
     }
 
     public function testClear()
@@ -152,13 +183,5 @@ class AutoExpireFlashBagTest extends TestCase
         $this->bag->initialize($this->array);
 
         $this->assertSame([], $this->bag->peekAll());
-    }
-
-    public function testDoNotRemoveTheNewFlashesWhenDisplayingTheExistingOnes()
-    {
-        $this->bag->add('success', 'Something');
-        $this->bag->all();
-
-        $this->assertEquals(['new' => ['success' => ['Something']], 'display' => []], $this->array);
     }
 }

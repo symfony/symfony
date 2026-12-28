@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T18:21:30Z
+
+(I made a closure static in the tests, for fabbot)

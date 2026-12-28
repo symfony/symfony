@@ -715,6 +715,9 @@ class CrowdinProviderTest extends ProviderTestCase
                 return new JsonMockResponse([
                     'data' => [
                         'languageMapping' => [
+                            'uk' => [
+                                'two_letters_code' => 'ua',
+                            ],
                             'pt-PT' => [
                                 'locale' => 'pt',
                             ],
@@ -1013,6 +1016,9 @@ class CrowdinProviderTest extends ProviderTestCase
                 return new JsonMockResponse([
                     'data' => [
                         'languageMapping' => [
+                            'uk' => [
+                                'two_letters_code' => 'ua',
+                            ],
                             'pt-PT' => [
                                 'locale' => 'pt',
                             ],

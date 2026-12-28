@@ -271,29 +271,63 @@ class MessageCatalogueTest extends TestCase
         $this->assertEquals([$r, $r1], $catalogue->getResources());
     }
 
-    public function testMetadataDelete()
+    public function testDeleteMetadataForOneKey()
     {
         $catalogue = new MessageCatalogue('en');
-        $this->assertEquals([], $catalogue->getMetadata('', ''), 'Metadata is empty');
-        $catalogue->deleteMetadata('key', 'messages');
-        $catalogue->deleteMetadata('', 'messages');
-        $catalogue->deleteMetadata();
+        $catalogue->setMetadata('title', 'keep');
+        $catalogue->setMetadata('body', []);
+        $this->assertSame([], $catalogue->getMetadata('body'));
+
+        $catalogue->deleteMetadata('body');
+
+        $this->assertNull($catalogue->getMetadata('body'));
+        $this->assertSame('keep', $catalogue->getMetadata('title'));
     }
 
-    public function testMetadataSetGetDelete()
+    public function testDeleteMetadataForMissingDomainLeavesOtherDomainsIntact()
     {
         $catalogue = new MessageCatalogue('en');
-        $catalogue->setMetadata('key', 'value');
-        $this->assertEquals('value', $catalogue->getMetadata('key', 'messages'), "Metadata 'key' = 'value'");
+        $catalogue->setMetadata('title', 'keep');
 
-        $catalogue->setMetadata('key2', []);
-        $this->assertEquals([], $catalogue->getMetadata('key2', 'messages'), 'Metadata key2 is array');
+        $catalogue->deleteMetadata('title', 'missing');
 
-        $catalogue->deleteMetadata('key2', 'messages');
-        $this->assertNull($catalogue->getMetadata('key2', 'messages'), 'Metadata key2 should is deleted.');
+        $this->assertNull($catalogue->getMetadata('title', 'missing'));
+        $this->assertSame(['messages' => ['title' => 'keep']], $catalogue->getMetadata('', ''));
+    }
 
-        $catalogue->deleteMetadata('key2', 'domain');
-        $this->assertNull($catalogue->getMetadata('key2', 'domain'), 'Metadata key2 should is deleted.');
+    public function testDeleteMetadataWithEmptyKeyClearsOnlyTheGivenDomain()
+    {
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->setMetadata('title', 'keep');
+        $catalogue->setMetadata('title', 'first', 'admin');
+        $catalogue->setMetadata('body', 'second', 'admin');
+
+        $catalogue->deleteMetadata('', 'admin');
+
+        $this->assertSame(['messages' => ['title' => 'keep']], $catalogue->getMetadata('', ''));
+    }
+
+    public function testDeleteMetadataWithoutArgumentsClearsOnlyTheDefaultDomain()
+    {
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->setMetadata('title', 'remove');
+        $catalogue->setMetadata('title', 'keep', 'admin');
+
+        $catalogue->deleteMetadata();
+
+        $this->assertSame(['admin' => ['title' => 'keep']], $catalogue->getMetadata('', ''));
+    }
+
+    public function testDeleteMetadataWithEmptyDomainClearsAllDomains()
+    {
+        $catalogue = new MessageCatalogue('en');
+        $this->assertSame([], $catalogue->getMetadata('', ''));
+        $catalogue->setMetadata('title', 'first');
+        $catalogue->setMetadata('body', 'second', 'admin');
+
+        $catalogue->deleteMetadata('', '');
+
+        $this->assertSame([], $catalogue->getMetadata('', ''));
     }
 
     public function testCatalogueMetadataWithZeroKey()

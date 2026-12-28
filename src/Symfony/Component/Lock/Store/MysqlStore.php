@@ -40,6 +40,8 @@ class MysqlStore implements BlockingStoreInterface
 {
     private \PDO $conn;
 
+    private int $connCheckedAt = 0;
+
     private string $dsn;
 
     private array $options;
@@ -118,8 +120,8 @@ class MysqlStore implements BlockingStoreInterface
 
     public function exists(Key $key): bool
     {
-        $stmt = $this->existsStmt ??
-            $this->existsStmt = $this->getConnection()->prepare('SELECT IS_USED_LOCK(:name) = CONNECTION_ID()');
+        $conn = $this->getConnection();
+        $stmt = $this->existsStmt ??= $conn->prepare('SELECT IS_USED_LOCK(:name) = CONNECTION_ID()');
 
         $stmt->execute(['name' => self::getHashedKey($key)]);
         $result = (int) $stmt->fetchColumn();
@@ -186,6 +188,20 @@ class MysqlStore implements BlockingStoreInterface
 
     private function getConnection(): \PDO
     {
+        // The server can end the connection of a long-running process, so check the one that was opened here at most once per second
+        if (isset($this->conn, $this->dsn) && $this->connCheckedAt < $now = time()) {
+            $this->connCheckedAt = $now;
+
+            try {
+                @$this->conn->query('SELECT 1');
+            } catch (\PDOException $e) {
+                unset($this->conn, $this->saveStmt, $this->existsStmt, $this->deleteStmt);
+
+                // The locks held by this process are lost too, so the caller has to know
+                throw $e;
+            }
+        }
+
         if (!isset($this->conn)) {
             $this->conn = new \PDO(
                 $this->dsn,
@@ -194,6 +210,7 @@ class MysqlStore implements BlockingStoreInterface
                 $this->options['db_connection_options'] ?? null
             );
             $this->conn->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+            $this->connCheckedAt = time();
             $this->assertMysqlDriver();
         }
 
@@ -215,16 +232,16 @@ class MysqlStore implements BlockingStoreInterface
         return hash('sha256', (string) $key);
     }
 
-    private function getInternalStore(): SharedLockStoreInterface
+    private function getInternalStore(?\PDO $conn = null): SharedLockStoreInterface
     {
         static $storeRegistry = new \WeakMap();
 
-        return $storeRegistry[$this->getConnection()] ??= new InMemoryStore();
+        return $storeRegistry[$conn ?? $this->getConnection()] ??= new InMemoryStore();
     }
 
     private function hasAcquiredLocks(): bool
     {
         // the in-memory store tracks the locks acquired on the connection, and it equals a new instance when it holds none
-        return $this->getInternalStore() != new InMemoryStore();
+        return $this->getInternalStore($this->conn) != new InMemoryStore();
     }
 }

@@ -51,6 +51,28 @@ class DefinitionTest extends TestCase
         new Definition([], [], 'd');
     }
 
+    public function testFirstSourceIsInitialWhenNoPlacesAreDeclared()
+    {
+        $definition = new Definition([], [new Transition('publish', ['draft', 'review'], 'published')]);
+
+        $this->assertSame(['draft'], $definition->getInitialPlaces());
+    }
+
+    public function testTransitionTargetCanBeAnInitialPlace()
+    {
+        $definition = new Definition([], [new Transition('publish', 'draft', 'published')], 'published');
+
+        $this->assertSame(['published'], $definition->getInitialPlaces());
+    }
+
+    public function testAllInitialPlacesMustExist()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Place "missing" cannot be the initial place as it does not exist.');
+
+        new Definition([], [new Transition('publish', 'draft', 'published')], ['draft', 'missing']);
+    }
+
     public function testAddTransition()
     {
         $places = range('a', 'b');

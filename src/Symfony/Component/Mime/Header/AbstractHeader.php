@@ -270,7 +270,11 @@ abstract class AbstractHeader implements HeaderInterface
      */
     protected function generateTokenLines(string $token): array
     {
-        return str_contains($token, "\r\n") ? preg_split('~(\r\n)~', $token, -1, \PREG_SPLIT_DELIM_CAPTURE) : [$token];
+        if (!str_contains($token, "\r\n")) {
+            return [$token];
+        }
+
+        return preg_split('~(\r\n)~', $token, -1, \PREG_SPLIT_DELIM_CAPTURE) ?: [$token];
     }
 
     /**
@@ -283,7 +287,7 @@ abstract class AbstractHeader implements HeaderInterface
         // Generate atoms; split at all invisible boundaries followed by WSP, and keep CRLF as individual tokens.
         // A subclass overriding generateTokenLines() keeps the two-step splitting it customizes.
         if (!(self::$generateTokenLinesOverridden[static::class] ??= self::class !== (new \ReflectionMethod($this, 'generateTokenLines'))->getDeclaringClass()->getName())) {
-            return preg_split('~(\r\n)|(?=[ \t])~', $string, -1, \PREG_SPLIT_DELIM_CAPTURE);
+            return preg_split('~(\r\n)|(?=[ \t])~', $string, -1, \PREG_SPLIT_DELIM_CAPTURE) ?: [$string];
         }
 
         $tokens = [];

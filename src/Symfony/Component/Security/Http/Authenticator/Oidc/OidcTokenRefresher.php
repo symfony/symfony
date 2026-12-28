@@ -16,6 +16,7 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\Exception\OidcInvalidGrantException;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 
 /**
  * Renews the OIDC tokens a security token carries.
@@ -113,7 +114,17 @@ final class OidcTokenRefresher
         // the whole response is validated before anything is stored, so that a rejected
         // ID token leaves the security token exactly as it was
         if (isset($tokenData['id_token'])) {
-            $sid = $this->verifyRefreshedIdToken($token, $tokenData['id_token'])['sid'] ?? null;
+            try {
+                $sid = $this->verifyRefreshedIdToken($token, $tokenData['id_token'])['sid'] ?? null;
+            } catch (AuthenticationException $e) {
+                // the ID token isn't rejected when the provider keys cannot be fetched: the next attempt needs the new refresh token
+                if ($e->getPrevious() instanceof HttpClientExceptionInterface) {
+                    $this->storeRefreshToken($token, $tokenData);
+                }
+
+                throw $e;
+            }
+
             $token->setAttribute('oidc_id_token', $tokenData['id_token']);
 
             if (\is_string($sid) && '' !== $sid) {
@@ -124,8 +135,16 @@ final class OidcTokenRefresher
         $token->setAttribute('oauth2_access_token', $tokenData['access_token']);
         $token->setAttribute('oauth2_access_token_expires_at', is_numeric($tokenData['expires_in'] ?? null) ? ($this->clock?->now()->getTimestamp() ?? time()) + (int) $tokenData['expires_in'] : null);
 
-        // RFC 6749, Section 6: issuing a new refresh token is a MAY, and the one just
-        // used stays valid until the provider replaces it
+        $this->storeRefreshToken($token, $tokenData);
+    }
+
+    /**
+     * RFC 6749, Section 6: issuing a new refresh token is a MAY, and the one just used stays valid until the provider replaces it.
+     *
+     * @param array<string, mixed> $tokenData
+     */
+    private function storeRefreshToken(TokenInterface $token, #[\SensitiveParameter] array $tokenData): void
+    {
         if (\is_string($tokenData['refresh_token'] ?? null) && '' !== $tokenData['refresh_token']) {
             $token->setAttribute('oauth2_refresh_token', $tokenData['refresh_token']);
         }

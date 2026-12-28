@@ -82,6 +82,10 @@ class JsonPathTest extends TestCase
         yield 'open end with zero step' => [0, null, 0, '$[0::0]', []];
         yield 'bounded' => [1, 3, null, '$[1:3]', [1, 2]];
         yield 'bounded with step' => [0, 4, 2, '$[0:4:2]', [0, 2]];
+        yield 'negative end' => [1, -1, null, '$[1:-1]', [1, 2, 3]];
+        yield 'negative bounds' => [-4, -1, 2, '$[-4:-1:2]', [1, 3]];
+        yield 'descending to zero' => [4, 0, -2, '$[4:0:-2]', [4, 2]];
+        yield 'step away from end' => [1, 4, -1, '$[1:4:-1]', []];
         yield 'zero end' => [0, 0, null, '$[0:0]', []];
     }
 

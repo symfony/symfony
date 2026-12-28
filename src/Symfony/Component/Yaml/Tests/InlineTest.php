@@ -1634,6 +1634,10 @@ class InlineTest extends TestCase
 
     public static function getAnchoredInlineValues(): iterable
     {
+        yield 'null in sequence' => ['[&a null, *a]', [null, null]];
+        yield 'false in mapping' => ['{ foo: &a false, bar: *a }', ['foo' => false, 'bar' => false]];
+        yield 'zero in sequence' => ['[&a 0, *a]', [0, 0]];
+        yield 'empty string in mapping' => ['{ foo: &a "", bar: *a }', ['foo' => '', 'bar' => '']];
         yield 'double-quoted value in mapping' => [
             '{ foo: &a "FOO", bar: *a }',
             ['foo' => 'FOO', 'bar' => 'FOO'],

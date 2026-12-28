@@ -47,11 +47,19 @@ class UlidValidatorTest extends ConstraintValidatorTestCase
         $this->validate(new \stdClass(), new Ulid());
     }
 
-    public function testValidUlid()
+    #[DataProvider('provideValidUlids')]
+    public function testValidUlid(string $ulid)
     {
-        $this->validate('01ARZ3NDEKTSV4RRFFQ69G5FAV', new Ulid());
+        $this->validate($ulid, new Ulid());
 
         $this->assertNoViolation();
+    }
+
+    public static function provideValidUlids(): iterable
+    {
+        yield ['01ARZ3NDEKTSV4RRFFQ69G5FAV'];
+        yield ['00000000000000000000000000'];
+        yield ['7ZZZZZZZZZZZZZZZZZZZZZZZZZ'];
     }
 
     public function testValidUlidAsBase58()
@@ -97,6 +105,7 @@ class UlidValidatorTest extends ConstraintValidatorTestCase
             ['01ARZ3NDEKTSV4RRFFQ69G5FA', Ulid::TOO_SHORT_ERROR],
             ['01ARZ3NDEKTSV4RRFFQ69G5FAVA', Ulid::TOO_LONG_ERROR],
             ['01ARZ3NDEKTSV4RRFFQ69G5FAO', Ulid::INVALID_CHARACTERS_ERROR],
+            ['80000000000000000000000000', Ulid::TOO_LARGE_ERROR],
             ['Z1ARZ3NDEKTSV4RRFFQ69G5FAV', Ulid::TOO_LARGE_ERROR],
             ['not-even-ulid-like', Ulid::TOO_SHORT_ERROR],
         ];

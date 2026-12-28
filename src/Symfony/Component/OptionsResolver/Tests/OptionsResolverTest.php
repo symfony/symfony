@@ -1747,50 +1747,87 @@ class OptionsResolverTest extends TestCase
         $this->assertSame(['baz' => 'boo'], $this->resolver->resolve());
     }
 
-    public function testRemoveLazyOption()
+    public static function provideOptionResets(): iterable
     {
-        $this->resolver->setDefault('foo', static fn (Options $options) => 'lazy');
-        $this->resolver->remove('foo');
+        yield 'remove' => [static fn (OptionsResolver $resolver, string $option) => $resolver->remove($option)];
+        yield 'clear' => [static fn (OptionsResolver $resolver, string $option) => $resolver->clear()];
+    }
+
+    #[DataProvider('provideOptionResets')]
+    public function testResetOptionInfo(\Closure $reset)
+    {
+        $this->resolver->setDefined('foo');
+        $this->resolver->setInfo('foo', 'Original description');
+        $this->assertSame('Original description', $this->resolver->getInfo('foo'));
+
+        $reset($this->resolver, 'foo');
+        $this->resolver->setDefined('foo');
+
+        $this->assertNull($this->resolver->getInfo('foo'));
+    }
+
+    #[DataProvider('provideOptionResets')]
+    public function testResetDefault(\Closure $reset)
+    {
+        $this->resolver->setDefault('foo', 'bar');
+        $reset($this->resolver, 'foo');
+        $this->resolver->setDefined('foo');
 
         $this->assertSame([], $this->resolver->resolve());
     }
 
-    public function testRemoveNormalizer()
+    #[DataProvider('provideOptionResets')]
+    public function testResetLazyOption(\Closure $reset)
+    {
+        $this->resolver->setDefault('foo', static fn (Options $options) => 'lazy');
+        $reset($this->resolver, 'foo');
+
+        $this->assertSame([], $this->resolver->resolve());
+
+        $this->resolver->setDefault('foo', static fn (Options $options, $previousValue) => $previousValue ?? 'new');
+        $this->assertSame(['foo' => 'new'], $this->resolver->resolve());
+    }
+
+    #[DataProvider('provideOptionResets')]
+    public function testResetNormalizer(\Closure $reset)
     {
         $this->resolver->setDefault('foo', 'bar');
         $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => 'normalized');
-        $this->resolver->remove('foo');
-        $this->resolver->setDefault('foo', 'bar');
+        $reset($this->resolver, 'foo');
+        $this->resolver->setDefined('foo');
 
-        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve());
+        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve(['foo' => 'bar']));
     }
 
-    public function testRemoveAllowedTypes()
+    #[DataProvider('provideOptionResets')]
+    public function testResetAllowedTypes(\Closure $reset)
     {
         $this->resolver->setDefault('foo', 'bar');
         $this->resolver->setAllowedTypes('foo', 'int');
-        $this->resolver->remove('foo');
-        $this->resolver->setDefault('foo', 'bar');
+        $reset($this->resolver, 'foo');
+        $this->resolver->setDefined('foo');
 
-        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve());
+        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve(['foo' => 'bar']));
     }
 
-    public function testRemoveAllowedValues()
+    #[DataProvider('provideOptionResets')]
+    public function testResetAllowedValues(\Closure $reset)
     {
         $this->resolver->setDefault('foo', 'bar');
         $this->resolver->setAllowedValues('foo', ['baz', 'boo']);
-        $this->resolver->remove('foo');
-        $this->resolver->setDefault('foo', 'bar');
+        $reset($this->resolver, 'foo');
+        $this->resolver->setDefined('foo');
 
-        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve());
+        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve(['foo' => 'bar']));
     }
 
-    public function testRemoveNestedOption()
+    #[DataProvider('provideOptionResets')]
+    public function testResetNestedOption(\Closure $reset)
     {
         $this->resolver->setOptions('database', static function (OptionsResolver $resolver) {
             $resolver->setDefault('host', 'localhost');
         });
-        $this->resolver->remove('database');
+        $reset($this->resolver, 'database');
 
         $this->assertFalse($this->resolver->isNested('database'));
 
@@ -1833,45 +1870,7 @@ class OptionsResolverTest extends TestCase
         $this->assertSame([], $this->resolver->resolve());
     }
 
-    public function testClearLazyOption()
-    {
-        $this->resolver->setDefault('foo', static fn (Options $options) => 'lazy');
-        $this->resolver->clear();
-
-        $this->assertSame([], $this->resolver->resolve());
-    }
-
-    public function testClearNormalizer()
-    {
-        $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setNormalizer('foo', static fn (Options $options, $value) => 'normalized');
-        $this->resolver->clear();
-        $this->resolver->setDefault('foo', 'bar');
-
-        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve());
-    }
-
-    public function testClearAllowedTypes()
-    {
-        $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedTypes('foo', 'int');
-        $this->resolver->clear();
-        $this->resolver->setDefault('foo', 'bar');
-
-        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve());
-    }
-
-    public function testClearAllowedValues()
-    {
-        $this->resolver->setDefault('foo', 'bar');
-        $this->resolver->setAllowedValues('foo', 'baz');
-        $this->resolver->clear();
-        $this->resolver->setDefault('foo', 'bar');
-
-        $this->assertSame(['foo' => 'bar'], $this->resolver->resolve());
-    }
-
-    public function testFailIfClearFromLazyption()
+    public function testFailIfClearFromLazyOption()
     {
         $this->expectException(AccessException::class);
         $this->resolver->setDefault('foo', static function (Options $options) {
@@ -2936,13 +2935,14 @@ class OptionsResolverTest extends TestCase
         $this->assertSame($expectedOptions, $actualOptions);
     }
 
-    public function testRemoveAlsoRemovesDeprecation()
+    #[DataProvider('provideOptionResets')]
+    public function testResetOptionDeprecation(\Closure $reset)
     {
         $this->resolver->setDefined('foo');
         $this->resolver->setDeprecated('foo', 'vendor/package', '1.0');
         $this->assertTrue($this->resolver->isDeprecated('foo'));
 
-        $this->resolver->remove('foo');
+        $reset($this->resolver, 'foo');
         $this->assertFalse($this->resolver->isDeprecated('foo'));
 
         $this->resolver->setDefault('foo', 'bar');

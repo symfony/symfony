@@ -354,6 +354,45 @@ class RouteCollectionTest extends TestCase
         $this->assertNotSame($collection->get('b'), $clonedCollection->get('b'));
     }
 
+    public function testClonedAliasResolvesToClonedRoute()
+    {
+        $routes = new RouteCollection();
+        $routes->add('home', new Route('/'));
+        $routes->addAlias('index', 'home');
+
+        $copy = clone $routes;
+        $copy->get('home')->setPath('/start');
+
+        $this->assertSame('/start', $copy->get('index')->getPath());
+        $this->assertSame('/', $routes->get('index')->getPath());
+    }
+
+    public function testDeprecatingClonedAliasLeavesOriginalUnchanged()
+    {
+        $routes = new RouteCollection();
+        $routes->add('home', new Route('/'));
+        $alias = $routes->addAlias('index', 'home');
+
+        $copy = clone $routes;
+        $copy->getAliases()['index']->setDeprecated('vendor/package', '1.0', 'The "%alias_id%" alias is deprecated.');
+
+        $this->assertFalse($alias->isDeprecated());
+    }
+
+    public function testRemovingClonedRouteLeavesOriginalAliasesIntact()
+    {
+        $routes = new RouteCollection();
+        $routes->add('home', $home = new Route('/'));
+        $routes->addAlias('index', 'home');
+        $routes->addAlias('start', 'index');
+
+        $copy = clone $routes;
+        $copy->remove('home');
+
+        $this->assertSame([], $copy->getAliases());
+        $this->assertSame($home, $routes->get('start'));
+    }
+
     public function testSetSchemes()
     {
         $collection = new RouteCollection();

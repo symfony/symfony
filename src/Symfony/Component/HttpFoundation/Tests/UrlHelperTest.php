@@ -121,6 +121,9 @@ class UrlHelperTest extends TestCase
     {
         return [
             ['/foo.png', '/foo', 'localhost', 'http', 80, 443, 'http://localhost/foo.png'],
+            ['foo.png', '/app', '', 'http', 8080, 443, 'foo.png'],
+            ['/foo.png', '/app', '', 'https', 80, 8443, '/foo.png'],
+            ['items?page=2#top', '/app', '', 'https', 80, 443, 'items?page=2#top'],
             ['foo.png', '/foo', 'localhost', 'http', 80, 443, 'http://localhost/foo/foo.png'],
             ['foo.png', '/foo/bar/', 'localhost', 'http', 80, 443, 'http://localhost/foo/bar/foo.png'],
             ['/foo.png', '/foo', 'localhost', 'https', 80, 443, 'https://localhost/foo.png'],

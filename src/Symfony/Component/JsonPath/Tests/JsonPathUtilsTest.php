@@ -274,6 +274,9 @@ class JsonPathUtilsTest extends TestCase
     {
         yield 'empty input' => ['', []];
         yield 'single value' => ['a', ['a']];
+        yield 'nested functions' => ['match(value(@.name), "a"), 2', ['match(value(@.name), "a")', '2']];
+        yield 'selector in function' => ["match(@['a','b'], 'x'), 2", ["match(@['a','b'], 'x')", '2']];
+        yield 'quoted closing bracket' => ["@['a]','b'], 2", ["@['a]','b']", '2']];
         yield 'trailing comma' => ['a,', ['a', '']];
         yield 'empty part' => ['a, ,b', ['a', '', 'b']];
         yield 'comma in brackets' => ["@['a','b'],1", ["@['a','b']", '1']];

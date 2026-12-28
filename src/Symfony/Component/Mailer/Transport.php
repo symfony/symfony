@@ -31,6 +31,7 @@ use Symfony\Component\Mailer\Bridge\MailKite\Transport\MailKiteTransportFactory;
 use Symfony\Component\Mailer\Bridge\Mailomat\Transport\MailomatTransportFactory;
 use Symfony\Component\Mailer\Bridge\MailPace\Transport\MailPaceTransportFactory;
 use Symfony\Component\Mailer\Bridge\Mailtrap\Transport\MailtrapTransportFactory;
+use Symfony\Component\Mailer\Bridge\Mailway\Transport\MailwayTransportFactory;
 use Symfony\Component\Mailer\Bridge\MicrosoftGraph\Transport\MicrosoftGraphTransportFactory;
 use Symfony\Component\Mailer\Bridge\Postal\Transport\PostalTransportFactory;
 use Symfony\Component\Mailer\Bridge\Postmark\Transport\PostmarkTransportFactory;
@@ -86,6 +87,7 @@ final class Transport
         PostmarkTransportFactory::class,
         PufferPostTransportFactory::class,
         MailtrapTransportFactory::class,
+        MailwayTransportFactory::class,
         MicrosoftGraphTransportFactory::class,
         ResendTransportFactory::class,
         ScalewayTransportFactory::class,

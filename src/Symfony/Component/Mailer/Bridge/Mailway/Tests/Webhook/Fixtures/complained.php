@@ -1,0 +1,11 @@
+<?php
+
+use Symfony\Component\RemoteEvent\Event\Mailer\MailerEngagementEvent;
+
+$event = new MailerEngagementEvent(MailerEngagementEvent::SPAM, 'm.01kx0q6v8b5q2c7m3n4p5r6s7t', json_decode(file_get_contents(str_replace('.php', '.json', __FILE__)), true));
+$event->setDate(new DateTimeImmutable('2026-11-02T08:12:38.000Z'));
+$event->setRecipientEmail('customer@example.org');
+$event->setTags(['invoice']);
+$event->setMetadata(['order_id' => '84412']);
+
+return [$event];

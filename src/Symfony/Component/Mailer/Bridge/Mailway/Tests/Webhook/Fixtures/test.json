@@ -1,0 +1,11 @@
+{
+    "id": "we.01kx0q8d2e3f4g5h6j7k8m9n0y",
+    "type": "webhook.test",
+    "created_at": "2026-11-01T21:00:00.000Z",
+    "data": {
+        "event_id": "ev.01kx0q7a1b2c3d4e5f6g7h8j9y",
+        "occurred_at": "2026-11-01T21:00:00.000Z",
+        "message": "This is a test event from Mailway.",
+        "endpoint": "w.01kx0m4d5e6f7g8h9j0k1m2n3p"
+    }
+}

@@ -92,6 +92,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Mailtrap\Transport\MailtrapTransportFactory::class,
             'package' => 'symfony/mailtrap-mailer',
         ],
+        'mailway' => [
+            'class' => Bridge\Mailway\Transport\MailwayTransportFactory::class,
+            'package' => 'symfony/mailway-mailer',
+        ],
         'microsoftgraph' => [
             'class' => Bridge\MicrosoftGraph\Transport\MicrosoftGraphTransportFactory::class,
             'package' => 'symfony/microsoft-graph-mailer',

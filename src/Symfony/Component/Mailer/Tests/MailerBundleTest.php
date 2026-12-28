@@ -448,7 +448,7 @@ class MailerBundleTest extends TestCase
         $container = $this->load([]);
         $clock = new Reference('clock', ContainerInterface::NULL_ON_INVALID_REFERENCE);
 
-        foreach (['ahasend' => 1, 'groundmail' => 1, 'mailgun' => 1, 'mailomat' => 2, 'resend' => 1, 'scaleway' => '$clock', 'sendgrid' => 1, 'sendora' => 1, 'sweego' => 1, 'teneo' => 1] as $provider => $argument) {
+        foreach (['ahasend' => 1, 'groundmail' => 1, 'mailgun' => 1, 'mailomat' => 2, 'mailway' => 1, 'resend' => 1, 'scaleway' => '$clock', 'sendgrid' => 1, 'sendora' => 1, 'sweego' => 1, 'teneo' => 1] as $provider => $argument) {
             $this->assertEquals($clock, $container->getDefinition('mailer.webhook.request_parser.'.$provider)->getArgument($argument), $provider);
         }
     }

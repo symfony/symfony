@@ -13,6 +13,7 @@ namespace Symfony\Component\Translation\Tests\Dumper;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\Dumper\PoFileDumper;
+use Symfony\Component\Translation\Loader\PoFileLoader;
 use Symfony\Component\Translation\MessageCatalogue;
 
 class PoFileDumperTest extends TestCase
@@ -70,5 +71,23 @@ class PoFileDumperTest extends TestCase
         $dumper = new PoFileDumper();
 
         $this->assertStringEqualsFile(__DIR__.'/../Fixtures/plurals.po', $dumper->formatCatalogue($catalogue, 'messages'));
+    }
+
+    public function testDumpKeepsSpacesAroundPipes()
+    {
+        $messages = [
+            'Home | My site' => 'Accueil | Mon site',
+            'one apple | %count% apples' => 'une pomme | %count% pommes',
+            ' {0} no foos | one foo ' => ' {0} no bars | one bar ',
+        ];
+        $file = tempnam(sys_get_temp_dir(), 'po');
+
+        try {
+            file_put_contents($file, (new PoFileDumper())->formatCatalogue(new MessageCatalogue('en', ['messages' => $messages]), 'messages'));
+
+            $this->assertSame($messages, (new PoFileLoader())->load($file, 'en')->all('messages'));
+        } finally {
+            unlink($file);
+        }
     }
 }

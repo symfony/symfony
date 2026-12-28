@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T16:53:15Z
+
+What about allowing an integer in `trace_content` instead of adding a second option? `false` keeps nothing, `true` keeps everything and `65536` keeps the first 64 KiB. A request could then lift a default limit with `true`.
+
+Also, `toArray()` should keep the JSON when it's under the limit. Otherwise setting a default limit removes all JSON responses from the profiler.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T19:02:20Z
+
+Thanks! I pushed some changes:
+
+- a JSON over the limit is cut like any other content, so we don't need the "omitted" flag anymore
+- the cut never splits a character. Otherwise, the profiler shows the whole content as binary
+- the profiler shows the "truncated" flag next to the content

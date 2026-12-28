@@ -65,8 +65,20 @@ class ChoiceValidator extends ConstraintValidator
         }
 
         if ($constraint->multiple) {
+            $knownChoices = [];
+            // with many values, look the valid ones up by key instead of searching the whole list for each of them
+            if (16 <= \count($value)) {
+                foreach ($choices as $choice) {
+                    if (\is_string($choice) || \is_int($choice)) {
+                        $knownChoices[$choice] = $choice;
+                    }
+                }
+            }
+
             foreach ($value as $_value) {
-                if ($constraint->match xor \in_array($_value, $choices, true)) {
+                $isKnown = $knownChoices && (\is_string($_value) || \is_int($_value)) && $_value === ($knownChoices[$_value] ?? null);
+
+                if ($constraint->match xor ($isKnown || \in_array($_value, $choices, true))) {
                     $this->context->buildViolation($constraint->multipleMessage)
                         ->setParameter('{{ value }}', $this->formatValue($_value))
                         ->setParameter('{{ choices }}', $this->formatValues($choices))

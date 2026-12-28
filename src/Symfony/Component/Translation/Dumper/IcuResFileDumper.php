@@ -38,19 +38,22 @@ class IcuResFileDumper extends FileDumper
         foreach ($messages->all($domain) as $source => $target) {
             $resources .= pack('V', $this->getPosition($data));
 
-            $data .= pack('V', \strlen($target))
-                .mb_convert_encoding($target."\0", 'UTF-16LE', 'UTF-8')
-                .$this->writePadding($data)
+            $target = mb_convert_encoding($target, 'UTF-16LE', 'UTF-8');
+
+            $data .= pack('V', \strlen($target) / 2) // Length in UTF-16 code units
+                .$target
+                ."\0\0"
             ;
+            $data .= $this->writePadding($data);
         }
 
         $resOffset = $this->getPosition($data);
 
         $data .= pack('v', \count($messages->all($domain)))
             .$indexes
-            .$this->writePadding($data)
-            .$resources
         ;
+        $data .= $this->writePadding($data);
+        $data .= $resources;
 
         $bundleTop = $this->getPosition($data);
 

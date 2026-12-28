@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\BrowserKit\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\BrowserKit\Request;
 
@@ -52,22 +53,12 @@ class RequestTest extends TestCase
         $this->assertEquals(['foo' => 'bar'], $request->getServer(), '->getServer() returns the server parameters of the request');
     }
 
-    public function testAllParameterValuesAreConvertedToString()
+    #[TestWith([['foo' => 1, 'bar' => ['baz' => 2]], ['foo' => '1', 'bar' => ['baz' => '2']]])]
+    #[TestWith([[true, false, null], ['1', '', '']])]
+    #[TestWith([['items' => [3 => 0, 7 => 1.5]], ['items' => [3 => '0', 7 => '1.5']]])]
+    #[TestWith([['items' => [[], ['id' => '001']]], ['items' => [[], ['id' => '001']]]])]
+    public function testAllParameterValuesAreConvertedToString(array $parameters, array $expected)
     {
-        $parameters = [
-            'foo' => 1,
-            'bar' => [
-                'baz' => 2,
-            ],
-        ];
-
-        $expected = [
-            'foo' => '1',
-            'bar' => [
-                'baz' => '2',
-            ],
-        ];
-
         $request = new Request('http://www.example.com/', 'get', $parameters);
         $this->assertSame($expected, $request->getParameters());
     }

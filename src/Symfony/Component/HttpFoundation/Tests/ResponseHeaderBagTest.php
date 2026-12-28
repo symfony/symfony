@@ -40,6 +40,28 @@ class ResponseHeaderBagTest extends TestCase
         }
     }
 
+    public function testAllPreserveCaseWithoutCookies()
+    {
+        $bag = new ResponseHeaderBag(['fOo' => 'BAR']);
+        $bag->setCookie(Cookie::create('foo', 'bar'));
+
+        $headers = $bag->allPreserveCaseWithoutCookies();
+
+        $this->assertSame(['BAR'], $headers['fOo']);
+        $this->assertArrayNotHasKey('Set-Cookie', $headers);
+        $this->assertArrayNotHasKey('set-cookie', $headers);
+
+        $bag = new class extends ResponseHeaderBag {
+            public function all(?string $key = null): array
+            {
+                return null === $key ? ['x-custom' => ['value'], 'set-cookie' => ['foo=bar']] : parent::all($key);
+            }
+        };
+        $bag->setCookie(Cookie::create('foo', 'bar'));
+
+        $this->assertSame(['x-custom' => ['value']], $bag->allPreserveCaseWithoutCookies());
+    }
+
     public function testCacheControlHeader()
     {
         $bag = new ResponseHeaderBag([]);

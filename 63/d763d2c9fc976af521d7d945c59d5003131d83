@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T18:08:54Z
+
+Thanks for the fix! I added two small ones to this PR. Messages without the `format` option triggered a warning. And network errors weren't converted to the exception of the Notifier component, also in the LINE Notify bridge.

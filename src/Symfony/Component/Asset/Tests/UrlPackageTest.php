@@ -85,6 +85,9 @@ class UrlPackageTest extends TestCase
             [false, ['//example.com/bar/'], '', 'foo', '//example.com/bar/foo?v1'],
 
             [true, ['http://example.com'], '', 'foo', 'http://example.com/foo?v1'],
+            [true, ['http://example.com', '//cdn.example.org/assets/'], '', 'fooa', '//cdn.example.org/assets/fooa?v1'],
+            [true, ['http://example.com', ''], '', 'fooa', '/fooa?v1'],
+            [true, ['https://cdn.example.org/assets/', 'http://example.com'], '', 'foo', 'https://cdn.example.org/assets/foo?v1'],
             [true, ['http://example.com', 'https://example.com'], '', 'foo', 'https://example.com/foo?v1'],
             [true, ['', 'https://example.com'], '', 'foo', 'https://example.com/foo?v1'],
             [true, ['', 'https://example.com'], '', 'bar', '/bar?v1'],

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T08:11:41Z
+
+Thanks @AurelienPillevesse! I only moved `isUntypedPublicProperty()` to the end of the class, because private methods come last.

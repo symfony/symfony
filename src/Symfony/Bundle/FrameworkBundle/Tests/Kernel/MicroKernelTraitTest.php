@@ -16,10 +16,13 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Component\Config\ConfigCache;
+use Symfony\Component\Config\Loader\DelegatingLoader;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Loader\ClosureLoader;
@@ -375,6 +378,53 @@ class MicroKernelTraitTest extends TestCase
         $this->assertSame($projectDir.'/var/custom-share/test', $kernel->getShareDir());
     }
 
+    #[BackupGlobals(true)]
+    public function testDirsOfTheParentKernelAreUsed()
+    {
+        unset($_SERVER['APP_CACHE_DIR'], $_SERVER['APP_BUILD_DIR'], $_SERVER['APP_SHARE_DIR']);
+
+        $kernel = new ChildOfCustomDirsKernel('test', false);
+
+        $this->assertSame('/custom/cache', $kernel->getCacheDir());
+        $this->assertSame('/custom/build', $kernel->getBuildDir());
+        $this->assertSame('/custom/share', $kernel->getShareDir());
+
+        $_SERVER['APP_CACHE_DIR'] = '/env/cache';
+        $_SERVER['APP_BUILD_DIR'] = '/env/build';
+        $_SERVER['APP_SHARE_DIR'] = '/env/share';
+
+        $this->assertSame('/env/cache/test', $kernel->getCacheDir());
+        $this->assertSame('/env/build/test', $kernel->getBuildDir());
+        $this->assertSame('/env/share/test', $kernel->getShareDir());
+    }
+
+    public function testContainerMethodsOfTheParentKernelAreUsed()
+    {
+        $fs = new Filesystem();
+        $fs->remove($projectDir = sys_get_temp_dir().'/sf_micro_kernel_parent_methods');
+
+        try {
+            $kernel = new ChildOfCustomContainerKernel($projectDir);
+            $kernel->boot();
+
+            $methods = array_keys($kernel->calledMethods);
+            sort($methods);
+            $this->assertSame([
+                'buildContainer',
+                'dumpContainer',
+                'getContainerBaseClass',
+                'getContainerBuilder',
+                'getContainerClass',
+                'getContainerLoader',
+                'getKernelParameters',
+                'prepareContainer',
+            ], $methods);
+            $this->assertSame('bar', $kernel->getContainer()->getParameter('foo'));
+        } finally {
+            $fs->remove($projectDir);
+        }
+    }
+
     public function testOverriddenConfigDirIsUsedToRegisterBundles()
     {
         $projectDir = sys_get_temp_dir().'/'.uniqid('sf_custom_config_dir_', true);
@@ -463,6 +513,105 @@ class EnvDirKernel extends Kernel
     {
         return $this->projectDir;
     }
+}
+
+abstract class CustomDirsKernel extends Kernel
+{
+    public function getCacheDir(): string
+    {
+        return '/custom/cache';
+    }
+
+    public function getBuildDir(): string
+    {
+        return '/custom/build';
+    }
+
+    public function getShareDir(): ?string
+    {
+        return '/custom/share';
+    }
+}
+
+class ChildOfCustomDirsKernel extends CustomDirsKernel
+{
+    use MicroKernelTrait;
+}
+
+abstract class CustomContainerKernel extends Kernel
+{
+    public array $calledMethods = [];
+
+    public function __construct(private readonly string $projectDir)
+    {
+        parent::__construct('test', false);
+    }
+
+    public function getProjectDir(): string
+    {
+        return $this->projectDir;
+    }
+
+    protected function getContainerClass(): string
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        return parent::getContainerClass();
+    }
+
+    protected function getContainerBaseClass(): string
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        return parent::getContainerBaseClass();
+    }
+
+    protected function buildContainer(): ContainerBuilder
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        return parent::buildContainer();
+    }
+
+    protected function prepareContainer(ContainerBuilder $container): void
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        parent::prepareContainer($container);
+    }
+
+    protected function getContainerBuilder(): ContainerBuilder
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        return parent::getContainerBuilder();
+    }
+
+    protected function dumpContainer(ConfigCache $cache, ContainerBuilder $container, string $class, string $baseClass): void
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        parent::dumpContainer($cache, $container, $class, $baseClass);
+    }
+
+    protected function getContainerLoader(ContainerInterface $container): DelegatingLoader
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        return parent::getContainerLoader($container);
+    }
+
+    protected function getKernelParameters(): array
+    {
+        $this->calledMethods[__FUNCTION__] = true;
+
+        return ['foo' => 'bar'] + parent::getKernelParameters();
+    }
+}
+
+class ChildOfCustomContainerKernel extends CustomContainerKernel
+{
+    use MicroKernelTrait;
 }
 
 class CustomConfigDirKernel extends Kernel

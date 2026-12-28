@@ -36,6 +36,7 @@ class ParameterBagTest extends TestCase
         $bag = new ParameterBag(['foo' => ['bar', 'baz'], 'null' => null]);
 
         $this->assertEquals(['bar', 'baz'], $bag->all('foo'), '->all() gets the value of a parameter');
+        $this->assertSame([], $bag->all('null'));
         $this->assertEquals([], $bag->all('unknown'), '->all() returns an empty array if a parameter is not defined');
     }
 
@@ -82,6 +83,14 @@ class ParameterBagTest extends TestCase
         $this->assertEquals(['foo' => 'bar'], $bag->all());
     }
 
+    public function testRemovingANullParameterRestoresTheDefault()
+    {
+        $bag = new ParameterBag(['foo' => null]);
+        $bag->remove('foo');
+
+        $this->assertSame('default', $bag->get('foo', 'default'));
+    }
+
     public function testReplace()
     {
         $bag = new ParameterBag(['foo' => 'bar']);
@@ -120,9 +129,10 @@ class ParameterBagTest extends TestCase
 
     public function testHas()
     {
-        $bag = new ParameterBag(['foo' => 'bar']);
+        $bag = new ParameterBag(['foo' => 'bar', 'null' => null]);
 
         $this->assertTrue($bag->has('foo'), '->has() returns true if a parameter is defined');
+        $this->assertTrue($bag->has('null'));
         $this->assertFalse($bag->has('unknown'), '->has() return false if a parameter is not defined');
     }
 

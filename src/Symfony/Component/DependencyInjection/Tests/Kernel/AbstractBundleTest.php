@@ -12,7 +12,9 @@
 namespace Symfony\Component\DependencyInjection\Tests\Kernel;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Kernel\BundleExtension;
@@ -62,25 +64,25 @@ class AbstractBundleTest extends TestCase
     public function testSetContainer()
     {
         $bundle = new FooBarBundle();
-        $container = $this->createStub(\Symfony\Component\DependencyInjection\ContainerInterface::class);
+        $container = new ContainerBuilder();
 
         $bundle->setContainer($container);
-        $bundle->setContainer(null);
+        $this->assertSame($container, $bundle->getContainer());
 
-        // No assertion needed; verifies no error is thrown
-        $this->assertTrue(true);
+        $bundle->setContainer(null);
+        $this->assertNull($bundle->getContainer());
     }
 
-    public function testLoadExtensionHookIsCalled()
+    public function testLoadExtensionReceivesProcessedConfig()
     {
         $bundle = new LoadExtensionBundle();
         $extension = $bundle->getContainerExtension();
 
         $container = new ContainerBuilder();
         $container->setParameter('kernel.environment', 'test');
-        $extension->load([], $container);
+        $extension->load([['name' => 'foo']], $container);
 
-        $this->assertTrue($container->hasParameter('load_extension.called'));
+        $this->assertSame(['name' => 'foo', 'enabled' => true], $container->getParameter('load_extension.config'));
     }
 
     public function testBuildHook()
@@ -95,6 +97,10 @@ class AbstractBundleTest extends TestCase
 
 class FooBarBundle extends AbstractBundle
 {
+    public function getContainer(): ?ContainerInterface
+    {
+        return $this->container;
+    }
 }
 
 class ExplicitlyNamedBundle extends AbstractBundle
@@ -107,9 +113,18 @@ class ExplicitlyNamedBundle extends AbstractBundle
 
 class LoadExtensionBundle extends AbstractBundle
 {
+    public function configure(DefinitionConfigurator $definition): void
+    {
+        $definition->rootNode()
+            ->children()
+                ->scalarNode('name')->end()
+                ->booleanNode('enabled')->defaultTrue()->end()
+            ->end();
+    }
+
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        $builder->setParameter('load_extension.called', true);
+        $builder->setParameter('load_extension.config', $config);
     }
 }
 

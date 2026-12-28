@@ -28,18 +28,18 @@ class RemoveEmptyCommandArgumentLocatorsPassTest extends TestCase
 
         $pass->process($container);
 
-        $this->assertTrue(true);
+        $this->assertFalse($container->hasDefinition('console.argument_resolver.service'));
     }
 
     public function testProcessWithNullArgument()
     {
         $container = new ContainerBuilder();
-        $container->register('console.argument_resolver.service')->addArgument(null);
+        $resolver = $container->register('console.argument_resolver.service')->addArgument(null);
 
         $pass = new RemoveEmptyCommandArgumentLocatorsPass();
         $pass->process($container);
 
-        $this->assertTrue(true);
+        $this->assertNull($resolver->getArgument(0));
     }
 
     public function testProcessRemovesEmptyLocators()

@@ -38,11 +38,28 @@ class LoaderResolverTest extends TestCase
         $this->assertEquals($loader, $resolver->resolve(static function () {}), '->resolve() returns the loader for the given resource');
     }
 
-    public function testLoaders()
+    public function testResolveStopsAtFirstSupportingLoader()
+    {
+        $unsupported = $this->createMock(LoaderInterface::class);
+        $unsupported->expects($this->once())->method('supports')->with('routes', 'xml')->willReturn(false);
+        $supported = $this->createMock(LoaderInterface::class);
+        $supported->expects($this->once())->method('supports')->with('routes', 'xml')->willReturn(true);
+        $unused = $this->createMock(LoaderInterface::class);
+        $unused->expects($this->never())->method('supports');
+
+        $resolver = new LoaderResolver([$unsupported, $supported, $unused]);
+
+        $this->assertSame($supported, $resolver->resolve('routes', 'xml'));
+    }
+
+    public function testAddLoader()
     {
         $resolver = new LoaderResolver();
-        $resolver->addLoader($loader = $this->createStub(LoaderInterface::class));
+        $loader = $this->createMock(LoaderInterface::class);
+        $loader->expects($this->once())->method('setResolver')->with($this->identicalTo($resolver));
 
-        $this->assertEquals([$loader], $resolver->getLoaders(), 'addLoader() adds a loader');
+        $resolver->addLoader($loader);
+
+        $this->assertSame([$loader], $resolver->getLoaders());
     }
 }

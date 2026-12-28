@@ -504,6 +504,13 @@ class QuestionHelper extends Helper
 
             try {
                 $value = $interviewer();
+                $validator = $question->getValidator();
+
+                // The validator of a choice question turns the typed text into the selected choices
+                if ($validator && $question instanceof ChoiceQuestion) {
+                    $value = $validator($value);
+                    $validator = null;
+                }
 
                 if ($constraints = $question->getConstraints()) {
                     if ($question instanceof FileQuestion && $question->isMultiple()) {
@@ -516,11 +523,7 @@ class QuestionHelper extends Helper
                     }
                 }
 
-                if ($validator = $question->getValidator()) {
-                    return $validator($value);
-                }
-
-                return $value;
+                return $validator ? $validator($value) : $value;
             } catch (MissingInputException $e) {
                 throw $error ?? $e;
             } catch (RuntimeException $e) {

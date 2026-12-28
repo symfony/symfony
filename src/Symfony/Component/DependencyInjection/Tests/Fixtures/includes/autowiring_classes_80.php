@@ -145,6 +145,8 @@ class AutowireAttributeEnv
         public bool $enabled,
         #[Autowire(env: 'OPTIONAL')]
         public ?string $optional = null,
+        #[Autowire(env: 'UNTYPED')]
+        public $untyped = null,
     ) {
     }
 }

@@ -82,12 +82,17 @@ class Form extends Link implements \ArrayAccess
         $values = [];
         foreach ($this->fields->all() as $name => $field) {
             // when several fields have the same name, the last one that has a value to submit wins
-            while ($field && ($field->isDisabled() || $field instanceof Field\FileFormField || !$field->hasValue())) {
-                $field = $this->previousFields[$field] ?? null;
-            }
+            for (; $field; $field = $this->previousFields[$field] ?? null) {
+                if ($field->isDisabled() || $field instanceof Field\FileFormField || !$field->hasValue()) {
+                    continue;
+                }
 
-            if ($field) {
                 $values[$name] = $field instanceof ChoiceFormField ? $field->getSubmittedValue() : $field->getValue();
+
+                // Keep an empty selection as the fallback while looking for an earlier submitted value.
+                if (!$field instanceof ChoiceFormField || [] !== $values[$name]) {
+                    break;
+                }
             }
         }
 

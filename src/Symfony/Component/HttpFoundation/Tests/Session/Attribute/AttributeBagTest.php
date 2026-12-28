@@ -95,11 +95,25 @@ class AttributeBagTest extends TestCase
         $this->assertEquals('default', $this->bag->get('user2.login', 'default'));
     }
 
-    #[DataProvider('attributesProvider')]
-    public function testSet($key, $value, $expected)
+    public function testSet()
     {
-        $this->bag->set($key, $value);
-        $this->assertEquals($value, $this->bag->get($key));
+        $this->bag->set('user.login', 'fabien');
+
+        $this->assertSame('fabien', $this->bag->get('user.login'));
+        $this->assertSame('fabien', $this->array['user.login']);
+    }
+
+    public function testNullAttribute()
+    {
+        $this->bag->set('new', null);
+
+        $this->assertTrue($this->bag->has('new'));
+        $this->assertNull($this->bag->get('new', 'default'));
+
+        $this->bag->remove('new');
+
+        $this->assertFalse($this->bag->has('new'));
+        $this->assertSame('default', $this->bag->get('new', 'default'));
     }
 
     public function testAll()
@@ -126,23 +140,18 @@ class AttributeBagTest extends TestCase
 
     public function testRemove()
     {
-        $this->assertEquals('world', $this->bag->get('hello'));
-        $this->bag->remove('hello');
-        $this->assertNull($this->bag->get('hello'));
-
-        $this->assertEquals('be happy', $this->bag->get('always'));
-        $this->bag->remove('always');
-        $this->assertNull($this->bag->get('always'));
-
-        $this->assertEquals('drak', $this->bag->get('user.login'));
-        $this->bag->remove('user.login');
-        $this->assertNull($this->bag->get('user.login'));
+        $this->assertSame('drak', $this->bag->remove('user.login'));
+        $this->assertFalse($this->bag->has('user.login'));
+        $this->assertNull($this->bag->remove('user.login'));
+        $this->assertSame('world', $this->bag->get('hello'));
     }
 
     public function testClear()
     {
-        $this->bag->clear();
-        $this->assertEquals([], $this->bag->all());
+        $attributes = $this->array;
+
+        $this->assertSame($attributes, $this->bag->clear());
+        $this->assertSame([], $this->bag->all());
     }
 
     public static function attributesProvider()

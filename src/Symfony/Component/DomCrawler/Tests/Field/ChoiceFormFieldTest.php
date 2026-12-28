@@ -11,45 +11,32 @@
 
 namespace Symfony\Component\DomCrawler\Tests\Field;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 
 class ChoiceFormFieldTest extends FormFieldTestCase
 {
-    public function testInitialize()
+    #[TestWith(['textarea', []])]
+    #[TestWith(['input', ['type' => 'text']])]
+    public function testRejectsInvalidNode(string $tag, array $attributes)
     {
-        $node = $this->createNode('textarea', '');
-        try {
-            new ChoiceFormField($node);
-            $this->fail('->initialize() throws a \LogicException if the node is not an input or a select');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->initialize() throws a \LogicException if the node is not an input or a select');
-        }
+        $node = $this->createNode($tag, '', $attributes);
 
-        $node = $this->createNode('input', '', ['type' => 'text']);
-        try {
-            new ChoiceFormField($node);
-            $this->fail('->initialize() throws a \LogicException if the node is an input with a type different from checkbox or radio');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->initialize() throws a \LogicException if the node is an input with a type different from checkbox or radio');
-        }
+        $this->expectException(\LogicException::class);
+
+        new ChoiceFormField($node);
     }
 
-    public function testGetType()
+    #[TestWith(['input', ['type' => 'radio'], 'radio'])]
+    #[TestWith(['input', ['type' => 'checkbox'], 'checkbox'])]
+    #[TestWith(['input', ['type' => 'Radio'], 'radio'])]
+    #[TestWith(['input', ['type' => 'CHECKBOX'], 'checkbox'])]
+    #[TestWith(['select', [], 'select'])]
+    public function testGetType(string $tag, array $attributes, string $expected)
     {
-        $node = $this->createNode('input', '', ['type' => 'radio', 'name' => 'name', 'value' => 'foo']);
-        $field = new ChoiceFormField($node);
+        $field = new ChoiceFormField($this->createNode($tag, '', $attributes));
 
-        $this->assertEquals('radio', $field->getType(), '->getType() returns radio for radio buttons');
-
-        $node = $this->createNode('input', '', ['type' => 'checkbox', 'name' => 'name', 'value' => 'foo']);
-        $field = new ChoiceFormField($node);
-
-        $this->assertEquals('checkbox', $field->getType(), '->getType() returns radio for a checkbox');
-
-        $node = $this->createNode('select', '');
-        $field = new ChoiceFormField($node);
-
-        $this->assertEquals('select', $field->getType(), '->getType() returns radio for a select');
+        $this->assertSame($expected, $field->getType());
     }
 
     public function testIsMultiple()
@@ -96,20 +83,17 @@ class ChoiceFormFieldTest extends FormFieldTestCase
 
         $field->setValue('foo');
         $this->assertEquals('foo', $field->getValue(), '->setValue() changes the selected option');
+    }
 
-        try {
-            $field->setValue('foobar');
-            $this->fail('->setValue() throws an \InvalidArgumentException if the value is not one of the selected options');
-        } catch (\InvalidArgumentException $e) {
-            $this->assertTrue(true, '->setValue() throws an \InvalidArgumentException if the value is not one of the selected options');
-        }
+    #[TestWith(['unknown'])]
+    #[TestWith([['foo']])]
+    public function testSingleSelectRejectsInvalidValue(string|array $value)
+    {
+        $field = new ChoiceFormField($this->createSelectNode(['foo' => true]));
 
-        try {
-            $field->setValue(['foobar']);
-            $this->fail('->setValue() throws an \InvalidArgumentException if the value is an array');
-        } catch (\InvalidArgumentException $e) {
-            $this->assertTrue(true, '->setValue() throws an \InvalidArgumentException if the value is an array');
-        }
+        $this->expectException(\InvalidArgumentException::class);
+
+        $field->setValue($value);
     }
 
     public function testAddChoiceTracksSelectedDuplicateOption()
@@ -295,13 +279,16 @@ class ChoiceFormFieldTest extends FormFieldTestCase
         $field = new ChoiceFormField($node);
 
         $this->assertEquals(['foo', 'bar'], $field->getValue(), '->getValue() returns the selected options');
+    }
 
-        try {
-            $field->setValue(['foobar']);
-            $this->fail('->setValue() throws an \InvalidArgumentException if the value is not one of the options');
-        } catch (\InvalidArgumentException $e) {
-            $this->assertTrue(true, '->setValue() throws an \InvalidArgumentException if the value is not one of the options');
-        }
+    public function testMultipleSelectValidatesEveryValue()
+    {
+        $field = new ChoiceFormField($this->createSelectNode(['foo' => true], ['multiple' => 'multiple']));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('unknown');
+
+        $field->setValue(['foo', 'unknown']);
     }
 
     public function testRadioButtons()
@@ -451,40 +438,30 @@ class ChoiceFormFieldTest extends FormFieldTestCase
         $this->assertTrue($field->isDisabled(), '->isDisabled() returns true when the checkbox is disabled, even if it is checked');
     }
 
-    public function testTick()
+    public function testTickAndUntickCheckbox()
     {
-        $node = $this->createSelectNode(['foo' => false, 'bar' => false]);
-        $field = new ChoiceFormField($node);
+        $field = new ChoiceFormField($this->createNode('input', '', ['type' => 'checkbox']));
 
-        try {
-            $field->tick();
-            $this->fail('->tick() throws a \LogicException for select boxes');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->tick() throws a \LogicException for select boxes');
-        }
-
-        $node = $this->createNode('input', '', ['type' => 'checkbox', 'name' => 'name']);
-        $field = new ChoiceFormField($node);
         $field->tick();
-        $this->assertEquals('on', $field->getValue(), '->tick() ticks checkboxes');
+        $this->assertSame('on', $field->getValue());
+
+        $field->untick();
+        $this->assertNull($field->getValue());
     }
 
-    public function testUntick()
+    #[TestWith(['tick', 'select'])]
+    #[TestWith(['untick', 'select'])]
+    #[TestWith(['tick', 'radio'])]
+    #[TestWith(['untick', 'radio'])]
+    public function testOnlyCheckboxesCanBeTickedOrUnticked(string $method, string $type)
     {
-        $node = $this->createSelectNode(['foo' => false, 'bar' => false]);
+        $node = 'select' === $type ? $this->createSelectNode(['foo' => false]) : $this->createNode('input', '', ['type' => 'radio']);
         $field = new ChoiceFormField($node);
 
-        try {
-            $field->untick();
-            $this->fail('->untick() throws a \LogicException for select boxes');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->untick() throws a \LogicException for select boxes');
-        }
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('not a checkbox');
 
-        $node = $this->createNode('input', '', ['type' => 'checkbox', 'name' => 'name', 'checked' => 'checked']);
-        $field = new ChoiceFormField($node);
-        $field->untick();
-        $this->assertNull($field->getValue(), '->untick() unticks checkboxes');
+        $field->$method();
     }
 
     public function testSelect()

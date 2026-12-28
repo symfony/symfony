@@ -12,32 +12,30 @@
 namespace Symfony\Component\DomCrawler\Tests\Field;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\DomCrawler\Field\FileFormField;
 
 class FileFormFieldTest extends FormFieldTestCase
 {
-    public function testInitialize()
+    #[TestWith(['file'])]
+    #[TestWith(['File'])]
+    public function testInitialize(string $type)
     {
-        $node = $this->createNode('input', '', ['type' => 'file']);
+        $node = $this->createNode('input', '', ['type' => $type]);
         $field = new FileFormField($node);
 
-        $this->assertEquals(['name' => '', 'type' => '', 'tmp_name' => '', 'error' => \UPLOAD_ERR_NO_FILE, 'size' => 0], $field->getValue(), '->initialize() sets the value of the field to no file uploaded');
+        $this->assertSame(['name' => '', 'type' => '', 'tmp_name' => '', 'error' => \UPLOAD_ERR_NO_FILE, 'size' => 0], $field->getValue());
+    }
 
-        $node = $this->createNode('textarea', '');
-        try {
-            new FileFormField($node);
-            $this->fail('->initialize() throws a \LogicException if the node is not an input field');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->initialize() throws a \LogicException if the node is not an input field');
-        }
+    #[TestWith(['textarea', 'file'])]
+    #[TestWith(['input', 'text'])]
+    public function testRejectsInvalidNode(string $tag, string $type)
+    {
+        $node = $this->createNode($tag, '', ['type' => $type]);
 
-        $node = $this->createNode('input', '', ['type' => 'text']);
-        try {
-            new FileFormField($node);
-            $this->fail('->initialize() throws a \LogicException if the node is not a file input field');
-        } catch (\LogicException $e) {
-            $this->assertTrue(true, '->initialize() throws a \LogicException if the node is not a file input field');
-        }
+        $this->expectException(\LogicException::class);
+
+        new FileFormField($node);
     }
 
     #[DataProvider('getSetValueMethods')]
@@ -175,21 +173,32 @@ class FileFormFieldTest extends FormFieldTestCase
         }
     }
 
-    public function testSetErrorCode()
+    #[TestWith([\UPLOAD_ERR_INI_SIZE])]
+    #[TestWith([\UPLOAD_ERR_FORM_SIZE])]
+    #[TestWith([\UPLOAD_ERR_PARTIAL])]
+    #[TestWith([\UPLOAD_ERR_NO_FILE])]
+    #[TestWith([\UPLOAD_ERR_NO_TMP_DIR])]
+    #[TestWith([\UPLOAD_ERR_CANT_WRITE])]
+    #[TestWith([\UPLOAD_ERR_EXTENSION])]
+    public function testSetErrorCodeClearsPreviousUpload(int $error)
     {
-        $node = $this->createNode('input', '', ['type' => 'file']);
-        $field = new FileFormField($node);
+        $field = new FileFormField($this->createNode('input', '', ['type' => 'file']));
+        $field->upload(__FILE__);
 
-        $field->setErrorCode(\UPLOAD_ERR_FORM_SIZE);
-        $value = $field->getValue();
-        $this->assertEquals(\UPLOAD_ERR_FORM_SIZE, $value['error'], '->setErrorCode() sets the file input field error code');
+        $field->setErrorCode($error);
 
-        try {
-            $field->setErrorCode(12345);
-            $this->fail('->setErrorCode() throws a \InvalidArgumentException if the error code is not valid');
-        } catch (\InvalidArgumentException $e) {
-            $this->assertTrue(true, '->setErrorCode() throws a \InvalidArgumentException if the error code is not valid');
-        }
+        $this->assertSame(['name' => '', 'type' => '', 'tmp_name' => '', 'error' => $error, 'size' => 0], $field->getValue());
+    }
+
+    #[TestWith([\UPLOAD_ERR_OK])]
+    #[TestWith([12345])]
+    public function testRejectsInvalidErrorCode(int $error)
+    {
+        $field = new FileFormField($this->createNode('input', '', ['type' => 'file']));
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $field->setErrorCode($error);
     }
 
     public function testSetRawFilePath()

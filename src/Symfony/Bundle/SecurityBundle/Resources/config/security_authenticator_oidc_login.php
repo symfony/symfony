@@ -231,7 +231,11 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('leeway'),
                 service('clock'),
                 abstract_arg('firewall name'),
+                abstract_arg('lock factory'),
+                abstract_arg('cache pool'),
+                service('logger')->nullOnInvalid(),
             ])
+            ->tag('monolog.logger', ['channel' => 'security'])
 
         ->set('security.authenticator.oidc_login.token_refresh_listener', OidcTokenRefreshListener::class)
             ->abstract()

@@ -16,14 +16,19 @@ use Jose\Component\Core\JWK;
 use Jose\Component\Signature\Algorithm\ES256;
 use Jose\Component\Signature\JWSBuilder;
 use Jose\Component\Signature\Serializer\CompactSerializer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Lock\Exception\LockStorageException;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -35,6 +40,7 @@ use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
 use Symfony\Component\Security\Http\Exception\OidcInvalidGrantException;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretPost;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
+use Symfony\Component\Security\Http\Tests\Fixtures\RecordingLockStore;
 
 class OidcTokenRefresherTest extends TestCase
 {
@@ -361,6 +367,399 @@ class OidcTokenRefresherTest extends TestCase
         $this->assertSame('access-456', $token->getAttribute('oauth2_access_token'));
     }
 
+    public function testConcurrentRequestsRenewTheRefreshTokenOnce()
+    {
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300, 'id_token' => $this->buildIdToken(['sid' => 'session-43'])])]);
+        $pool = $this->createPool();
+        $first = $this->createToken();
+        $second = $this->createToken();
+        $renewedAt = $this->clock->now()->getTimestamp();
+
+        $this->createSharingRefresher($httpClient, $pool, new LockFactory(new RecordingLockStore()))->refresh($first);
+        $this->clock->sleep(10);
+        $this->createSharingRefresher($httpClient, $pool, new LockFactory(new RecordingLockStore()))->refresh($second);
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('access-456', $second->getAttribute('oauth2_access_token'));
+        $this->assertSame('refresh-456', $second->getAttribute('oauth2_refresh_token'));
+        $this->assertSame($renewedAt + 300, $second->getAttribute('oauth2_access_token_expires_at'));
+        $this->assertSame(serialize($first), serialize($second));
+    }
+
+    /**
+     * A request waiting for the lock finds the response the request holding it kept meanwhile.
+     */
+    public function testThePoolIsReadOnceTheLockIsAcquired()
+    {
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]);
+        $pool = $this->createPool();
+        $first = $this->createToken();
+        $second = $this->createToken();
+        $firstRefresher = $this->createSharingRefresher($httpClient, $pool);
+        $lockFactory = new LockFactory(new RecordingLockStore(static function () use ($firstRefresher, $first): void {
+            $firstRefresher->refresh($first);
+        }));
+
+        $this->createSharingRefresher($httpClient, $pool, $lockFactory)->refresh($second);
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('refresh-456', $first->getAttribute('oauth2_refresh_token'));
+        $this->assertSame(serialize($first), serialize($second));
+    }
+
+    /**
+     * Without a pool, nothing is shared and each request calls the provider, as before.
+     */
+    #[DataProvider('provideResponsesRotatingNothing')]
+    public function testAResponseThatDoesNotRotateTheRefreshTokenIsNotKept(array $response)
+    {
+        $pool = $this->createPool();
+        $httpClient = new MockHttpClient([new JsonMockResponse($response), new JsonMockResponse(['access_token' => 'access-789', 'expires_in' => 300])]);
+        $refresher = $this->createSharingRefresher($httpClient, $pool);
+        $token = $this->createToken();
+
+        $refresher->refresh($token);
+        $refresher->refresh($token);
+
+        $this->assertSame([], array_filter($pool->getValues()));
+        $this->assertSame(2, $httpClient->getRequestsCount());
+        $this->assertSame('access-789', $token->getAttribute('oauth2_access_token'));
+    }
+
+    public static function provideResponsesRotatingNothing(): iterable
+    {
+        yield 'no refresh token' => [['access_token' => 'access-456', 'expires_in' => 300]];
+        yield 'the same refresh token' => [['access_token' => 'access-456', 'refresh_token' => 'refresh-123', 'expires_in' => 300]];
+        yield 'an empty refresh token' => [['access_token' => 'access-456', 'refresh_token' => '', 'expires_in' => 300]];
+    }
+
+    public function testWithoutAPoolEachRequestCallsTheProvider()
+    {
+        $httpClient = new MockHttpClient([
+            new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300]),
+            new JsonMockResponse(['access_token' => 'access-789', 'refresh_token' => 'refresh-789', 'expires_in' => 300]),
+        ]);
+        $first = $this->createToken();
+        $second = $this->createToken();
+
+        $this->createSharingRefresher($httpClient, null)->refresh($first);
+        $this->createSharingRefresher($httpClient, null)->refresh($second);
+
+        $this->assertSame(2, $httpClient->getRequestsCount());
+        $this->assertSame('access-789', $second->getAttribute('oauth2_access_token'));
+    }
+
+    /**
+     * The security token ends up the same, byte for byte, whether the response is shared or not.
+     */
+    public function testASharedRenewalStoresWhatAPlainOneStores()
+    {
+        $response = ['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300, 'id_token' => $this->buildIdToken(['sid' => 'session-43'])];
+        $plain = $this->createToken(['oidc_sid' => 'session-42']);
+        $shared = $this->createToken(['oidc_sid' => 'session-42']);
+        $reused = $this->createToken(['oidc_sid' => 'session-42']);
+        $pool = $this->createPool();
+
+        $this->createRefresher(new JsonMockResponse($response))->refresh($plain);
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse($response)]), $pool, new LockFactory(new RecordingLockStore()))->refresh($shared);
+        $this->createSharingRefresher(new MockHttpClient([]), $pool, new LockFactory(new RecordingLockStore()))->refresh($reused);
+
+        $this->assertSame(serialize($plain), serialize($shared));
+        $this->assertSame(serialize($plain), serialize($reused));
+    }
+
+    public function testTheReusedIdTokenIsValidatedAgain()
+    {
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'id_token' => $this->buildIdToken(['exp' => $this->clock->now()->getTimestamp() + 20])])]);
+        $pool = $this->createPool();
+        $this->createSharingRefresher($httpClient, $pool)->refresh($this->createToken());
+        $this->clock->sleep(30);
+        $token = $this->createToken();
+
+        try {
+            $this->createSharingRefresher($httpClient, $pool)->refresh($token);
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException $e) {
+            $this->assertStringContainsString('Invalid ID token', $e->getMessage());
+        }
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('access-123', $token->getAttribute('oauth2_access_token'));
+        $this->assertSame('refresh-123', $token->getAttribute('oauth2_refresh_token'));
+    }
+
+    public function testAReusedResponseOfAnotherSubjectIsRefused()
+    {
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'id_token' => $this->buildIdToken()])]);
+        $pool = $this->createPool();
+        $this->createSharingRefresher($httpClient, $pool)->refresh($this->createToken());
+        $token = $this->createToken(['oidc_id_token' => $this->buildIdToken(['sub' => 'user-99'])]);
+
+        try {
+            $this->createSharingRefresher($httpClient, $pool)->refresh($token);
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException $e) {
+            $this->assertStringContainsString('The "sub" claim of the refreshed ID token does not match', $e->getMessage());
+        }
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('access-123', $token->getAttribute('oauth2_access_token'));
+        $this->assertSame('refresh-123', $token->getAttribute('oauth2_refresh_token'));
+    }
+
+    public function testNoTokenIsKeptInClear()
+    {
+        $idToken = $this->buildIdToken();
+        $pool = $this->createPool();
+        $store = new RecordingLockStore();
+
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300, 'id_token' => $idToken])]), $pool, new LockFactory($store))->refresh($this->createToken());
+
+        $names = array_keys(array_filter($pool->getValues()));
+        $this->assertCount(1, $names);
+        $this->assertCount(2, $store->events);
+        $kept = $names[0]."\n".$pool->getItem($names[0])->get()."\n".implode("\n", $store->events);
+        foreach (['refresh-123', 'refresh-456', 'access-456', $idToken, 'access_token', 'user-42'] as $secret) {
+            $this->assertStringNotContainsString($secret, $kept);
+        }
+    }
+
+    /**
+     * The entry is the IV, the tag and the AES-256-GCM ciphertext of the response and of when it was received.
+     *
+     * Its key and its name are derived from the refresh token with HKDF-SHA-256 under two "info",
+     * the lock is named like the entry, and the firewall and the client are the additional data.
+     */
+    public function testTheEntryFormat()
+    {
+        $idToken = $this->buildIdToken();
+        $pool = $this->createPool();
+        $store = new RecordingLockStore();
+
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'token_type' => 'Bearer', 'refresh_token' => 'refresh-456', 'expires_in' => 300, 'id_token' => $idToken])]), $pool, new LockFactory($store))->refresh($this->createToken());
+
+        $name = bin2hex(hash_hkdf('sha256', 'refresh-123', 16, 'Symfony OidcTokenRefresher response name'));
+        $this->assertSame(['oidc_token_refresh.'.$name], array_keys($pool->getValues()));
+        $this->assertSame(['save oidc_token_refresh_lock.'.$name, 'delete oidc_token_refresh_lock.'.$name], $store->events);
+
+        $entry = $pool->getItem('oidc_token_refresh.'.$name)->get();
+        $plaintext = openssl_decrypt(substr($entry, 28), 'aes-256-gcm', hash_hkdf('sha256', 'refresh-123', 32, 'Symfony OidcTokenRefresher response key'), \OPENSSL_RAW_DATA, substr($entry, 0, 12), substr($entry, 12, 16), pack('Na4a*', 4, 'main', 'test-client-id'));
+
+        $this->assertSame([
+            'issued_at' => $this->clock->now()->getTimestamp(),
+            'response' => ['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300, 'id_token' => $idToken],
+        ], json_decode($plaintext, true));
+    }
+
+    public function testEachEntryHasARandomIv()
+    {
+        $response = ['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300];
+        $firstPool = $this->createPool();
+        $secondPool = $this->createPool();
+
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse($response)]), $firstPool)->refresh($this->createToken());
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse($response)]), $secondPool)->refresh($this->createToken());
+
+        $first = $firstPool->getItem(array_key_first($firstPool->getValues()))->get();
+        $second = $secondPool->getItem(array_key_first($secondPool->getValues()))->get();
+        $this->assertSame(\strlen($first), \strlen($second));
+        $this->assertNotSame(substr($first, 0, 12), substr($second, 0, 12));
+    }
+
+    #[DataProvider('provideAlteredEntries')]
+    public function testAnAlteredEntryIsIgnored(\Closure $alter)
+    {
+        $pool = $this->createPool();
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool)->refresh($this->createToken());
+        $name = array_key_first($pool->getValues());
+        $pool->save($pool->getItem($name)->set($alter($pool->getItem($name)->get())));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with('Ignored an unreadable OIDC token response kept by a concurrent request.');
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-789', 'refresh_token' => 'refresh-789', 'expires_in' => 300])]);
+        $token = $this->createToken();
+
+        $this->createSharingRefresher($httpClient, $pool, null, $logger)->refresh($token);
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('access-789', $token->getAttribute('oauth2_access_token'));
+        $this->assertSame('refresh-789', $token->getAttribute('oauth2_refresh_token'));
+    }
+
+    public static function provideAlteredEntries(): iterable
+    {
+        yield 'a flipped IV bit' => [static fn (string $entry): string => substr_replace($entry, $entry[0] ^ "\x01", 0, 1)];
+        yield 'a flipped tag bit' => [static fn (string $entry): string => substr_replace($entry, $entry[12] ^ "\x01", 12, 1)];
+        yield 'a flipped ciphertext bit' => [static fn (string $entry): string => substr_replace($entry, $entry[-1] ^ "\x01", -1, 1)];
+        yield 'a truncated tag' => [static fn (string $entry): string => substr($entry, 0, 20)];
+        yield 'a value in clear' => [static fn (string $entry): array => ['issued_at' => 0, 'response' => ['access_token' => 'forged']]];
+        yield 'an encrypted JSON string' => [static fn (string $entry): string => self::encryptEntry('"forged"')];
+        yield 'an encrypted JSON list' => [static fn (string $entry): string => self::encryptEntry('[0, {"access_token": "forged"}]')];
+        yield 'an encrypted response without issued_at' => [static fn (string $entry): string => self::encryptEntry('{"response": {"access_token": "forged"}}')];
+        yield 'an encrypted response that is not an object' => [static fn (string $entry): string => self::encryptEntry('{"issued_at": 0, "response": "forged"}')];
+    }
+
+    public function testAWellFormedEntryIsApplied()
+    {
+        $pool = $this->createPool();
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool)->refresh($this->createToken());
+        $name = array_key_first($pool->getValues());
+        $pool->save($pool->getItem($name)->set(self::encryptEntry(json_encode(['issued_at' => $this->clock->now()->getTimestamp(), 'response' => ['access_token' => 'access-kept', 'refresh_token' => 'refresh-kept', 'expires_in' => 300]]))));
+        $httpClient = new MockHttpClient([]);
+        $token = $this->createToken();
+
+        $this->createSharingRefresher($httpClient, $pool)->refresh($token);
+
+        $this->assertSame(0, $httpClient->getRequestsCount());
+        $this->assertSame('access-kept', $token->getAttribute('oauth2_access_token'));
+        $this->assertSame('refresh-kept', $token->getAttribute('oauth2_refresh_token'));
+    }
+
+    public function testAnUnreadableEntryIsDeleted()
+    {
+        $pool = $this->createPool();
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool)->refresh($this->createToken());
+        $name = array_key_first($pool->getValues());
+        $pool->save($pool->getItem($name)->set(substr($pool->getItem($name)->get(), 0, -1)));
+
+        try {
+            $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['error' => 'invalid_grant'], ['http_code' => 400])]), $pool)->refresh($this->createToken());
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', OidcInvalidGrantException::class));
+        } catch (OidcInvalidGrantException) {
+        }
+
+        $this->assertSame([], array_filter($pool->getValues()));
+    }
+
+    public function testAnEntryKeptForAnotherRefreshTokenIsIgnored()
+    {
+        $pool = $this->createPool();
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool)->refresh($this->createToken());
+        $entry = $pool->getItem(array_key_first($pool->getValues()))->get();
+        $scratchPool = $this->createPool();
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-000', 'refresh_token' => 'refresh-000'])]), $scratchPool)->refresh($this->createToken(['oauth2_refresh_token' => 'refresh-999']));
+        $pool->save($pool->getItem(array_key_first($scratchPool->getValues()))->set($entry));
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-789', 'refresh_token' => 'refresh-789', 'expires_in' => 300])]);
+        $token = $this->createToken(['oauth2_refresh_token' => 'refresh-999']);
+
+        $this->createSharingRefresher($httpClient, $pool)->refresh($token);
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('access-789', $token->getAttribute('oauth2_access_token'));
+        $this->assertSame('refresh-789', $token->getAttribute('oauth2_refresh_token'));
+    }
+
+    #[DataProvider('provideOtherClients')]
+    public function testAnEntryKeptForAnotherClientIsIgnored(string $clientId, ?string $firewallName)
+    {
+        $pool = $this->createPool();
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool)->refresh($this->createToken());
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-789', 'refresh_token' => 'refresh-789', 'expires_in' => 300])]);
+        $token = $this->createToken();
+
+        $this->createSharingRefresher($httpClient, $pool, null, null, $clientId, $firewallName)->refresh($token);
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('access-789', $token->getAttribute('oauth2_access_token'));
+    }
+
+    public static function provideOtherClients(): iterable
+    {
+        yield 'another client' => ['other-client-id', 'main'];
+        yield 'another firewall' => ['test-client-id', null];
+    }
+
+    public function testAnExpiredEntryIsIgnored()
+    {
+        $pool = $this->createPool();
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool)->refresh($this->createToken());
+        $this->clock->sleep(61);
+        $httpClient = new MockHttpClient([new JsonMockResponse(['access_token' => 'access-789', 'refresh_token' => 'refresh-789', 'expires_in' => 300])]);
+        $token = $this->createToken();
+
+        $this->createSharingRefresher($httpClient, $pool)->refresh($token);
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('access-789', $token->getAttribute('oauth2_access_token'));
+    }
+
+    public function testTheResponseIsKeptBeforeTheLockIsReleased()
+    {
+        $pool = $this->createPool();
+        $keptOnRelease = [];
+        $store = new RecordingLockStore(null, static function () use ($pool, &$keptOnRelease): void {
+            $keptOnRelease[] = \count(array_filter($pool->getValues()));
+        });
+
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool, new LockFactory($store))->refresh($this->createToken());
+
+        $this->assertCount(2, $store->events);
+        $this->assertStringStartsWith('save oidc_token_refresh_lock.', $store->events[0]);
+        $this->assertSame('delete '.substr($store->events[0], 5), $store->events[1]);
+        $this->assertSame([1], $keptOnRelease);
+    }
+
+    public function testTheLockIsReleasedWhenTheProviderFails()
+    {
+        $pool = $this->createPool();
+        $store = new RecordingLockStore();
+
+        try {
+            $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['error' => 'invalid_grant'], ['http_code' => 400])]), $pool, new LockFactory($store))->refresh($this->createToken());
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', OidcInvalidGrantException::class));
+        } catch (OidcInvalidGrantException) {
+        }
+
+        $this->assertCount(2, $store->events);
+        $this->assertSame('delete '.substr($store->events[0], 5), $store->events[1]);
+        $this->assertSame([], array_filter($pool->getValues()));
+    }
+
+    public function testNothingIsKeptWhenTheResponseIsRejected()
+    {
+        $pool = $this->createPool();
+        $store = new RecordingLockStore();
+        $token = $this->createToken();
+
+        try {
+            $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'id_token' => $this->buildIdToken(['sub' => 'user-99'])])]), $pool, new LockFactory($store))->refresh($token);
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException) {
+        }
+
+        $this->assertSame([], array_filter($pool->getValues()));
+        $this->assertCount(2, $store->events);
+        $this->assertSame('refresh-123', $token->getAttribute('oauth2_refresh_token'));
+    }
+
+    public function testALockStoreThatFailsDoesNotPreventTheRenewal()
+    {
+        $store = $this->createStub(PersistingStoreInterface::class);
+        $store->method('save')->willThrowException(new LockStorageException('The lock store is down.'));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with('Could not lock the renewal of the OIDC refresh token, renewing without the lock.');
+        $pool = $this->createPool();
+        $token = $this->createToken();
+
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), $pool, new LockFactory($store), $logger)->refresh($token);
+
+        $this->assertSame('access-456', $token->getAttribute('oauth2_access_token'));
+        $this->assertCount(1, array_filter($pool->getValues()));
+    }
+
+    /**
+     * A lock alone serializes the requests, and the one waiting still replays the refresh token it holds.
+     */
+    public function testALockFactoryIsNotUsedWithoutAPool()
+    {
+        $store = new RecordingLockStore();
+        $token = $this->createToken();
+
+        $this->createSharingRefresher(new MockHttpClient([new JsonMockResponse(['access_token' => 'access-456', 'refresh_token' => 'refresh-456', 'expires_in' => 300])]), null, new LockFactory($store))->refresh($token);
+
+        $this->assertSame([], $store->events);
+        $this->assertSame('access-456', $token->getAttribute('oauth2_access_token'));
+    }
+
     private function createRefresher(MockResponse $tokenEndpointResponse, ?OidcSignatureVerifier $signatureVerifier = null, int $leeway = 30, bool $withClock = true): OidcTokenRefresher
     {
         return new OidcTokenRefresher(
@@ -372,6 +771,39 @@ class OidcTokenRefresherTest extends TestCase
             $leeway,
             $withClock ? $this->clock : null,
         );
+    }
+
+    private function createSharingRefresher(MockHttpClient $httpClient, ?ArrayAdapter $pool, ?LockFactory $lockFactory = null, ?LoggerInterface $logger = null, string $clientId = 'test-client-id', ?string $firewallName = 'main'): OidcTokenRefresher
+    {
+        return new OidcTokenRefresher(
+            new OidcClient($httpClient, $this->discovery, $clientId, new ClientSecretPost('test-client-secret')),
+            $this->discovery,
+            new OidcIdToken($this->clock),
+            $clientId,
+            null,
+            30,
+            $this->clock,
+            $firewallName,
+            $lockFactory,
+            $pool,
+            $logger,
+        );
+    }
+
+    private function createPool(): ArrayAdapter
+    {
+        return new ArrayAdapter(0, true, 0, 0, $this->clock);
+    }
+
+    /**
+     * Encrypts a plaintext the way the refresher keeps a response for "refresh-123", the "main" firewall and the "test-client-id" client.
+     */
+    private static function encryptEntry(string $plaintext): string
+    {
+        $iv = random_bytes(12);
+        $ciphertext = openssl_encrypt($plaintext, 'aes-256-gcm', hash_hkdf('sha256', 'refresh-123', 32, 'Symfony OidcTokenRefresher response key'), \OPENSSL_RAW_DATA, $iv, $tag, pack('Na4a*', 4, 'main', 'test-client-id'), 16);
+
+        return $iv.$tag.$ciphertext;
     }
 
     /**

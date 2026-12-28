@@ -27,12 +27,13 @@
     },
     "require-dev": {
         "psr/log": "^1|^2|^3",
-        "symfony/cache": "^7.4.8|^8.0.8",
+        "symfony/cache": "^7.4.21|^8.1.9",
         "symfony/clock": "^7.4|^8.0",
         "symfony/console": "^7.4|^8.0",
         "symfony/expression-language": "^7.4|^8.0",
         "symfony/http-client": "^7.4|^8.0",
         "symfony/http-client-contracts": "^3.0",
+        "symfony/lock": "^7.4|^8.0",
         "symfony/notifier": "^7.4|^8.0",
         "symfony/rate-limiter": "^7.4|^8.0",
         "symfony/routing": "^7.4|^8.0",
@@ -45,6 +46,9 @@
         "symfony/http-client-contracts": "<3.0",
         "symfony/rate-limiter": "<7.4.5|>=8,<8.0.5",
         "symfony/security-bundle": "<8.2"
+    },
+    "suggest": {
+        "symfony/lock": "For OidcTokenRefresher to renew a refresh token from one request at a time"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Security\\Http\\": "" },

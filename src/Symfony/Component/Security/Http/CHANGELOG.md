@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+ * Add the `$lockFactory`, `$pool` and `$logger` arguments of `OidcTokenRefresher`, to renew a refresh token once across concurrent requests; the pool now receives the renewed tokens, encrypted
 
 8.2
 ---

@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Add the `lock_factory` and `pool` options of `oidc_login.refresh_access_token`, `auto` and `cache.security` by default, to renew a refresh token once across concurrent requests; the pool now receives the renewed tokens, encrypted
 
 8.2
 ---

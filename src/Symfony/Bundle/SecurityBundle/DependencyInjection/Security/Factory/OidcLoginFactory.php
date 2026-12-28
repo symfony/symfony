@@ -17,6 +17,7 @@ use Symfony\Component\Config\Definition\Builder\NodeDefinition;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
@@ -322,12 +323,30 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
             ->end()
             ->arrayNode('refresh_access_token')
                 ->canBeEnabled()
-                ->info('Renew the access token with the refresh token grant of RFC 6749, Section 6, so that it stays usable to call an API on behalf of the logged-in user. The provider only issues a refresh token when it was asked for one, e.g. with the "offline_access" scope, and the renewal needs the "expires_in" it is optional for the provider to report. Whether this is enabled or not, the tokens are held as the "oauth2_refresh_token", "oauth2_access_token" and "oauth2_access_token_expires_at" attributes of the security token, and the "security.authenticator.oidc_login.token_refresher.<firewall>" service renews them on demand. A provider rotating refresh tokens expects the previous one never to be replayed, which a session handler locking the session guarantees, and the default one does.')
+                ->info('Renew the access token with the refresh token grant of RFC 6749, Section 6, so that it stays usable to call an API on behalf of the logged-in user. The provider only issues a refresh token when it was asked for one, e.g. with the "offline_access" scope, and the renewal needs the "expires_in" it is optional for the provider to report. Whether this is enabled or not, the tokens are held as the "oauth2_refresh_token", "oauth2_access_token" and "oauth2_access_token_expires_at" attributes of the security token, and the "security.authenticator.oidc_login.token_refresher.<firewall>" service renews them on demand. Concurrent requests holding the same refresh token renew it once, under "lock_factory", and share the response through "pool".')
                 ->children()
                     ->integerNode('leeway')
                         ->defaultValue(30)
                         ->min(0)
                         ->info('How many seconds before its expiry the access token is renewed, so that one handed to a call in flight does not expire on the way.')
+                    ->end()
+                    ->scalarNode('lock_factory')
+                        ->resolvesAtCompileTime()
+                        ->defaultValue('auto')
+                        ->validate()
+                            ->ifTrue(static fn ($v): bool => null !== $v && (!\is_string($v) || '' === $v))
+                            ->thenInvalid('The "lock_factory" option of "refresh_access_token" takes "auto", null, or the id of a lock factory, got %s.')
+                        ->end()
+                        ->info('The id of the lock factory that lets one request at a time renew a refresh token. Every instance of the application must share its store. "auto" takes the one of the Lock component when it is enabled, null takes none.')
+                    ->end()
+                    ->scalarNode('pool')
+                        ->resolvesAtCompileTime()
+                        ->defaultValue('cache.security')
+                        ->validate()
+                            ->ifTrue(static fn ($v): bool => null !== $v && (!\is_string($v) || '' === $v))
+                            ->thenInvalid('The "pool" option of "refresh_access_token" takes null or the id of a cache pool, got %s.')
+                        ->end()
+                        ->info('The id of the cache pool that hands a response rotating the refresh token, encrypted, to the concurrent requests holding the previous one. Every instance of the application must share it. null keeps nothing and takes no lock.')
                     ->end()
                 ->end()
             ->end()
@@ -603,6 +622,9 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
             $signatureVerifier = new Reference($signatureVerifierId);
         }
 
+        $refreshPool = $config['refresh_access_token']['pool'];
+        $refreshLockFactory = null === $refreshPool ? null : $config['refresh_access_token']['lock_factory'];
+
         $container
             ->setDefinition('security.authenticator.oidc_login.token_refresher.'.$firewallName, new ChildDefinition('security.authenticator.oidc_login.token_refresher'))
             ->replaceArgument(0, new Reference($oidcClientId))
@@ -612,6 +634,12 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
             ->replaceArgument(4, $signatureVerifier)
             ->replaceArgument(5, $config['refresh_access_token']['leeway'])
             ->replaceArgument(7, $firewallName)
+            ->replaceArgument(8, match ($refreshLockFactory) {
+                null => null,
+                'auto' => new Reference('lock.factory', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+                default => new Reference($refreshLockFactory),
+            })
+            ->replaceArgument(9, null === $refreshPool ? null : new Reference($refreshPool))
         ;
 
         $authenticatorId = 'security.authenticator.oidc_login.'.$firewallName;

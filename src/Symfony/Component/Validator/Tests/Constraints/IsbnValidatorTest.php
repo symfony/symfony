@@ -83,6 +83,7 @@ class IsbnValidatorTest extends ConstraintValidatorTestCase
             ['978-0321812704'],
             ['978-0451225245'],
             ['978-0471292319'],
+            ['978-0-321-81270-4'],
         ];
     }
 
@@ -93,6 +94,9 @@ class IsbnValidatorTest extends ConstraintValidatorTestCase
             ['978-272344228', Isbn::TOO_SHORT_ERROR],
             ['978-2723442-82', Isbn::TOO_SHORT_ERROR],
             ['978-2723442281', Isbn::CHECKSUM_FAILED_ERROR],
+            ['978-0-321-81270-5', Isbn::CHECKSUM_FAILED_ERROR],
+            ['978-0-321-81270-', Isbn::TOO_SHORT_ERROR],
+            ['978-0-321-81270-X', Isbn::INVALID_CHARACTERS_ERROR],
             ['978-0321513774', Isbn::CHECKSUM_FAILED_ERROR],
             ['979-0431225385', Isbn::CHECKSUM_FAILED_ERROR],
             ['980-0474292319', Isbn::CHECKSUM_FAILED_ERROR],

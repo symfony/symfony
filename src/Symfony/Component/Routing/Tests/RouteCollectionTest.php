@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Routing\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\Routing\Controller\RedirectController;
@@ -57,10 +58,36 @@ class RouteCollectionTest extends TestCase
     public function testOverriddenRoute()
     {
         $collection = new RouteCollection();
-        $collection->add('foo', new Route('/foo'));
-        $collection->add('foo', new Route('/foo1'));
+        $collection->add('foo', new Route('/foo'), 10);
+        $collection->add('bar', $bar = new Route('/bar'));
+        $this->assertSame(10, $collection->getPriority('foo'));
 
-        $this->assertEquals('/foo1', $collection->get('foo')->getPath());
+        $collection->add('foo', $foo = new Route('/foo1'));
+
+        $this->assertSame($foo, $collection->get('foo'));
+        $this->assertNull($collection->getPriority('foo'));
+        $this->assertSame(['bar' => $bar, 'foo' => $foo], $collection->all());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRoutesAndAliasesCanReplaceEachOther(bool $merge)
+    {
+        $collection = new RouteCollection();
+        $collection->add('old', new Route('/old'), 10);
+        $collection->addAlias('current', 'old');
+
+        $overrides = $merge ? new RouteCollection() : $collection;
+        $overrides->add('current', $route = new Route('/current'));
+        $overrides->addAlias('old', 'current');
+        if ($merge) {
+            $collection->addCollection($overrides);
+        }
+
+        $this->assertSame(['current' => $route], $collection->all());
+        $this->assertNull($collection->getPriority('old'));
+        $this->assertNull($collection->getAlias('current'));
+        $this->assertSame($route, $collection->get('old'));
     }
 
     public function testDeepOverriddenRoute()
@@ -69,13 +96,15 @@ class RouteCollectionTest extends TestCase
         $collection->add('foo', new Route('/foo'));
 
         $collection1 = new RouteCollection();
-        $collection1->add('foo', new Route('/foo1'));
+        $collection1->add('foo', new Route('/foo1'), 10);
 
         $collection2 = new RouteCollection();
         $collection2->add('foo', new Route('/foo2'));
 
         $collection1->addCollection($collection2);
         $collection->addCollection($collection1);
+
+        $this->assertNull($collection1->getPriority('foo'));
 
         $this->assertEquals('/foo2', $collection1->get('foo')->getPath());
         $this->assertEquals('/foo2', $collection->get('foo')->getPath());
@@ -245,22 +274,27 @@ class RouteCollectionTest extends TestCase
     public function testRemove()
     {
         $collection = new RouteCollection();
-        $collection->add('foo', new Route('/foo'));
+        $collection->add('foo', new Route('/foo'), 10);
 
         $collection1 = new RouteCollection();
         $collection1->add('bar', $bar = new Route('/bar'));
         $collection->addCollection($collection1);
         $collection->add('last', $last = new Route('/last'));
-        $collection->addAlias('alias_removed_when_removing_route_foo', 'foo');
-        $collection->addAlias('alias_directly_removed', 'bar');
+        $collection->addAlias('foo_alias', 'foo');
+        $collection->addAlias('foo_chain', 'foo_alias');
+        $alias = $collection->addAlias('bar_alias', 'bar');
 
         $collection->remove('foo');
         $this->assertSame(['bar' => $bar, 'last' => $last], $collection->all(), '->remove() can remove a single route');
-        $collection->remove('alias_directly_removed');
-        $this->assertNull($collection->getAlias('alias_directly_removed'));
+        $this->assertNull($collection->getPriority('foo'));
+        $this->assertSame(['bar_alias' => $alias], $collection->getAliases());
+
+        $collection->remove('bar_alias');
+        $this->assertSame([], $collection->getAliases());
+        $this->assertSame($bar, $collection->get('bar'));
+
         $collection->remove(['bar', 'last']);
         $this->assertSame([], $collection->all(), '->remove() accepts an array and can remove multiple routes at once');
-        $this->assertNull($collection->getAlias('alias_removed_when_removing_route_foo'));
     }
 
     public function testSetHost()

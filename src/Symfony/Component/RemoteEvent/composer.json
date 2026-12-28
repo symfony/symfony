@@ -19,6 +19,14 @@
         "php": ">=8.2",
         "symfony/messenger": "^6.4|^7.0|^8.0"
     },
+    "require-dev": {
+        "symfony/property-access": "^6.4|^7.0|^8.0",
+        "symfony/property-info": "^6.4|^7.0|^8.0",
+        "symfony/serializer": "^7.3|^8.0"
+    },
+    "conflict": {
+        "symfony/serializer": "<7.3"
+    },
     "autoload": {
         "psr-4": { "Symfony\\Component\\RemoteEvent\\": "" },
         "exclude-from-classmap": [

@@ -1,0 +1,8 @@
+parameters:
+    overridden: 'old-%env(FOO)%'
+
+services:
+    foo:
+        class: Foo
+        public: true
+        arguments: [!env_closure '%overridden%', !env_closure '%defined_later%']

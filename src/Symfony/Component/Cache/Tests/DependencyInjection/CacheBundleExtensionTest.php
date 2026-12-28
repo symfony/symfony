@@ -81,6 +81,16 @@ class CacheBundleExtensionTest extends TestCase
         $this->assertSame('.cache.bar.inner', (string) $bar->getArgument(0));
     }
 
+    #[TestWith(['cache.app.taggable'])]
+    #[TestWith(['.cache.foo.taggable'])]
+    #[TestWith(['cache.bar'])]
+    public function testTheTagAwarePoolsAreReset(string $id)
+    {
+        $pool = $this->createContainerFromFile('cache')->getDefinition($id);
+
+        $this->assertSame([['method' => 'reset', 'on_shutdown' => 'flag']], $pool->getTag('kernel.reset'));
+    }
+
     #[TestWith(['cache.adapter.mongodb'])]
     #[TestWith(['cache.adapter.mongodb_tag_aware'])]
     public function testTheMongoDbAdaptersUseTheClock(string $id)

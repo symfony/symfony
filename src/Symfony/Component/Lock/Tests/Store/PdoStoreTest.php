@@ -136,6 +136,30 @@ class PdoStoreTest extends AbstractStoreTestCase
 
     #[RequiresPhpExtension('pdo_pgsql')]
     #[Group('integration')]
+    #[Group('time-sensitive')]
+    public function testReconnectsAfterTheServerEndedTheConnection()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+
+        try {
+            $store = new PdoStore($dsn.';application_name=sf_pdo_store');
+            $store->save($key = new Key(__METHOD__));
+            $this->assertTrue($pdo->query("SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE application_name = 'sf_pdo_store'")->fetchColumn());
+            sleep(1);
+
+            $this->assertTrue($store->exists($key));
+        } finally {
+            $pdo->exec('DROP TABLE IF EXISTS lock_keys');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
     public function testSaveCreatesTheTableInsidePostgresTransaction()
     {
         if (!$host = getenv('POSTGRES_HOST')) {

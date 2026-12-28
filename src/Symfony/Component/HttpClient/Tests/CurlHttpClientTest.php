@@ -76,7 +76,9 @@ class CurlHttpClientTest extends HttpClientTestCase
         unset($response, $client);
 
         $request = stream_get_contents(stream_socket_accept($server, 5));
-        $this->assertStringContainsString('Transfer-Encoding: chunked', $request);
+        if ('' !== $request) { // recent versions of cURL send nothing when the first read of the body fails
+            $this->assertStringContainsString('Transfer-Encoding: chunked', $request);
+        }
         if (\PHP_VERSION_ID >= 80204) { // older versions ignore the abort code returned by CURLOPT_READFUNCTION
             $this->assertStringEndsNotWith("0\r\n\r\n", $request);
         }

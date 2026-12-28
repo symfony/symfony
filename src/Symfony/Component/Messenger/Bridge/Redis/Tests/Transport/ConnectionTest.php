@@ -433,6 +433,23 @@ class ConnectionTest extends TestCase
         yield 'options' => ['redis://localhost/queue', ['cluster' => true]];
     }
 
+    #[DataProvider('provideClusterStreamContexts')]
+    public function testClusterStreamContext(string $dsn, array $options, array $hosts, ?array $ssl)
+    {
+        $connection = Connection::fromDsn($dsn, ['lazy' => true] + $options);
+        $initializer = $this->getInitializerStaticVariables($connection);
+
+        $this->assertSame($hosts, $initializer['hosts']);
+        $this->assertSame($ssl, $initializer['options']['ssl']);
+    }
+
+    public static function provideClusterStreamContexts(): \Generator
+    {
+        yield 'TLS' => ['rediss://node1,rediss://node2:6380', [], ['tls://node1:6379', 'tls://node2:6380'], []];
+        yield 'TCP' => ['redis://node1,redis://node2:6380', [], ['node1:6379', 'node2:6380'], null];
+        yield 'explicit context' => ['rediss://node1?cluster=1', ['ssl' => ['verify_peer' => true]], ['tls://node1:6379'], ['verify_peer' => true]];
+    }
+
     public function testClusterAndSentinelCannotBeUsedTogether()
     {
         $this->expectException(\InvalidArgumentException::class);

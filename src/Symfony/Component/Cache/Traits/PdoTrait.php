@@ -25,6 +25,7 @@ trait PdoTrait
 
     private MarshallerInterface $marshaller;
     private \PDO $conn;
+    private int $connCheckedAt = 0;
     private string $dsn;
     private string $driver;
     private string $serverVersion;
@@ -358,6 +359,17 @@ trait PdoTrait
 
     private function getConnection(): \PDO
     {
+        // The server can end the connection of a long-running process, so check the one that was opened here at most once per second
+        if (isset($this->conn, $this->dsn) && $this->connCheckedAt < $now = time()) {
+            $this->connCheckedAt = $now;
+
+            try {
+                @$this->conn->query('oci' === $this->getDriver() ? 'SELECT 1 FROM DUAL' : 'SELECT 1');
+            } catch (\PDOException) {
+                unset($this->conn);
+            }
+        }
+
         if (!isset($this->conn)) {
             $conn = new \PDO($this->dsn, $this->username, $this->password, $this->connectionOptions);
             $conn->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -365,6 +377,7 @@ trait PdoTrait
                 self::enableWal($conn);
             }
             $this->conn = $conn;
+            $this->connCheckedAt = time();
         }
 
         return $this->conn;

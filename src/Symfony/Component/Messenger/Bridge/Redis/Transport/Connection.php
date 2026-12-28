@@ -138,6 +138,11 @@ class Connection
 
         if ((\is_array($host) && null === $sentinelMaster) || $redis instanceof \RedisCluster || filter_var($options['cluster'], \FILTER_VALIDATE_BOOLEAN)) {
             $hosts = \is_string($host) ? [$host.':'.$port] : $host; // Always ensure we have an array
+            // phpredis needs a stream context to use TLS for nodes discovered after connecting.
+            if (null === $options['ssl'] && \is_string($firstHost = reset($hosts)) && str_starts_with($firstHost, 'tls://')) {
+                $options['ssl'] = [];
+            }
+
             $this->redisInitializer = static fn () => self::initializeRedisCluster($redis, $hosts, $auth, $options);
         } else {
             $this->redisInitializer = static function () use ($redis, $sentinelMaster, $host, $port, $options, $auth, $sentinelAuth) {
@@ -264,10 +269,7 @@ class Connection
      */
     private static function initializeRedisCluster(?\RedisCluster $redis, array $hosts, #[\SensitiveParameter] string|array|null $auth, #[\SensitiveParameter] array $params): \RedisCluster
     {
-        // phpredis connects over TLS to the nodes it discovers only when it is given a stream context
-        $ssl = $params['ssl'] ?? (\is_string($host = reset($hosts)) && str_starts_with($host, 'tls://') ? [] : null);
-
-        $redis ??= new \RedisCluster(null, $hosts, $params['timeout'], $params['read_timeout'], (bool) ($params['persistent'] ?? false), $auth, ...\defined('Redis::SCAN_PREFIX') ? [$ssl] : []);
+        $redis ??= new \RedisCluster(null, $hosts, $params['timeout'], $params['read_timeout'], (bool) ($params['persistent'] ?? false), $auth, ...\defined('Redis::SCAN_PREFIX') ? [$params['ssl']] : []);
         $redis->setOption(\Redis::OPT_SERIALIZER, $params['serializer']);
 
         return $redis;

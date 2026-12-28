@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T07:42:23Z
+
+Thanks @AurelienPillevesse! I pushed a simpler version, with the same results. The country code comes from the constraint, so I removed the limit on its length.

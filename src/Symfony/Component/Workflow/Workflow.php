@@ -65,6 +65,15 @@ class Workflow implements WorkflowInterface
     private MarkingStoreInterface $markingStore;
 
     /**
+     * Transitions indexed by name, in definition order. The definition is
+     * immutable, so can(), apply() and friends do not scan every transition
+     * of the workflow to find the ones they were asked for.
+     *
+     * @var array<string, Transition[]>
+     */
+    private array $transitionsByName = [];
+
+    /**
      * @param string[]|null $eventsToDispatch Controls which {@see WorkflowEvents} are dispatched:
      *                                        - `null` (default): fire all events.
      *                                        - `[]`: fire no event (except the {@see GuardEvent}).
@@ -85,6 +94,10 @@ class Workflow implements WorkflowInterface
         private ?array $eventsToDispatch = null,
     ) {
         $this->markingStore = $markingStore ?? new MethodMarkingStore();
+
+        foreach ($definition->getTransitions() as $transition) {
+            $this->transitionsByName[$transition->getName()][] = $transition;
+        }
 
         if (null !== $this->eventsToDispatch && [] !== $this->eventsToDispatch) {
             $hasAllowList = false;
@@ -155,14 +168,9 @@ class Workflow implements WorkflowInterface
 
     public function can(object $subject, string $transitionName): bool
     {
-        $transitions = $this->definition->getTransitions();
         $marking = $this->getMarking($subject);
 
-        foreach ($transitions as $transition) {
-            if ($transition->getName() !== $transitionName) {
-                continue;
-            }
-
+        foreach ($this->transitionsByName[$transitionName] ?? [] as $transition) {
             if ($this->isTransitionEnabled($subject, $marking, $transition)) {
                 return true;
             }
@@ -173,15 +181,10 @@ class Workflow implements WorkflowInterface
 
     public function buildTransitionBlockerList(object $subject, string $transitionName): TransitionBlockerList
     {
-        $transitions = $this->definition->getTransitions();
         $marking = $this->getMarking($subject);
         $bestTransitionBlockerList = null;
 
-        foreach ($transitions as $transition) {
-            if ($transition->getName() !== $transitionName) {
-                continue;
-            }
-
+        foreach ($this->transitionsByName[$transitionName] ?? [] as $transition) {
             $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
 
             if ($transitionBlockerList->isEmpty()) {
@@ -214,11 +217,7 @@ class Workflow implements WorkflowInterface
         $approvedTransitions = [];
         $bestTransitionBlockerList = null;
 
-        foreach ($this->definition->getTransitions() as $transition) {
-            if ($transition->getName() !== $transitionName) {
-                continue;
-            }
-
+        foreach ($this->transitionsByName[$transitionName] ?? [] as $transition) {
             $transitionExist = true;
 
             $tmpTransitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
@@ -289,10 +288,7 @@ class Workflow implements WorkflowInterface
     {
         $marking = $this->getMarking($subject);
 
-        foreach ($this->definition->getTransitions() as $transition) {
-            if ($transition->getName() !== $name) {
-                continue;
-            }
+        foreach ($this->transitionsByName[$name] ?? [] as $transition) {
             if (!$this->isTransitionEnabled($subject, $marking, $transition)) {
                 continue;
             }

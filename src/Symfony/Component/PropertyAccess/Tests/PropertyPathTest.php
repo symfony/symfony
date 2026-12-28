@@ -145,6 +145,9 @@ class PropertyPathTest extends TestCase
         yield ['root?.child[first\.name?]', 'root?.child'];
         yield ['root[first\.name].child\.name', 'root[first\.name]'];
         yield ['[root][first\.name]', '[root]'];
+        yield ['root.first\.name?.child', 'root.first\.name?'];
+        yield ['root[first\.name?][child]', 'root[first\.name?]'];
+        yield ['[first\[name?].child', '[first\[name?]'];
     }
 
     public function testGetParentOfParentWithEscapedElements()

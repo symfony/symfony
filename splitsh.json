@@ -72,6 +72,7 @@
         "mailjet-mailer": "src/Symfony/Component/Mailer/Bridge/Mailjet",
         "mailomat-mailer": "src/Symfony/Component/Mailer/Bridge/Mailomat",
         "mailtrap-mailer": "src/Symfony/Component/Mailer/Bridge/Mailtrap",
+        "mailway-mailer": "src/Symfony/Component/Mailer/Bridge/Mailway",
         "microsoft-graph-mailer": "src/Symfony/Component/Mailer/Bridge/MicrosoftGraph",
         "postal-mailer": "src/Symfony/Component/Mailer/Bridge/Postal",
         "postmark-mailer": "src/Symfony/Component/Mailer/Bridge/Postmark",

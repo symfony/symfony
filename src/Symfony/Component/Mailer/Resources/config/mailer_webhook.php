@@ -31,6 +31,8 @@ use Symfony\Component\Mailer\Bridge\Mailomat\RemoteEvent\MailomatPayloadConverte
 use Symfony\Component\Mailer\Bridge\Mailomat\Webhook\MailomatRequestParser;
 use Symfony\Component\Mailer\Bridge\Mailtrap\RemoteEvent\MailtrapPayloadConverter;
 use Symfony\Component\Mailer\Bridge\Mailtrap\Webhook\MailtrapRequestParser;
+use Symfony\Component\Mailer\Bridge\Mailway\RemoteEvent\MailwayPayloadConverter;
+use Symfony\Component\Mailer\Bridge\Mailway\Webhook\MailwayRequestParser;
 use Symfony\Component\Mailer\Bridge\Postmark\RemoteEvent\PostmarkPayloadConverter;
 use Symfony\Component\Mailer\Bridge\Postmark\Webhook\PostmarkRequestParser;
 use Symfony\Component\Mailer\Bridge\Resend\RemoteEvent\ResendPayloadConverter;
@@ -94,6 +96,10 @@ return static function (ContainerConfigurator $container) {
         ->set('mailer.webhook.request_parser.mailtrap', MailtrapRequestParser::class)
             ->args([service('mailer.payload_converter.mailtrap')])
         ->alias(MailtrapRequestParser::class, 'mailer.webhook.request_parser.mailtrap')
+
+        ->set('mailer.payload_converter.mailway', MailwayPayloadConverter::class)
+        ->set('mailer.webhook.request_parser.mailway', MailwayRequestParser::class)
+            ->args([service('mailer.payload_converter.mailway'), service('clock')->nullOnInvalid()])
 
         ->set('mailer.payload_converter.resend', ResendPayloadConverter::class)
         ->set('mailer.webhook.request_parser.resend', ResendRequestParser::class)

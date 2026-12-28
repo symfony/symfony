@@ -1,0 +1,33 @@
+{
+    "id": "we.01kx0q8d2e3f4g5h6j7k8m9n0w",
+    "type": "mail.failed",
+    "created_at": "2026-11-01T21:05:12.400Z",
+    "data": {
+        "event_id": "ev.01kx0q7a1b2c3d4e5f6g7h8j9w",
+        "occurred_at": "2026-11-01T21:05:12.300Z",
+        "mail": {
+            "uid": "m.01kx0q6v8b5q2c7m3n4p5r6s7t",
+            "subject": "Invoice INV-2041",
+            "from": "billing@example.com",
+            "to": [
+                "customer@example.org"
+            ],
+            "project": {
+                "uid": "p.01kx0p2a3b4c5d6e7f8g9h0j1k",
+                "name": "Acme Billing"
+            },
+            "tags": [
+                "invoice"
+            ],
+            "metadata": {
+                "order_id": "84412"
+            }
+        },
+        "reason": "rule",
+        "rule": {
+            "uid": "r.01kx0n5e6f7g8h9j0k1m2n3p4q",
+            "name": "Hold test domains",
+            "reason": "Test domain"
+        }
+    }
+}

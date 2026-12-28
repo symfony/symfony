@@ -31,6 +31,7 @@ use Symfony\Component\Mailer\Bridge\MailKite\Transport\MailKiteTransportFactory;
 use Symfony\Component\Mailer\Bridge\Mailomat\Transport\MailomatTransportFactory;
 use Symfony\Component\Mailer\Bridge\MailPace\Transport\MailPaceTransportFactory;
 use Symfony\Component\Mailer\Bridge\Mailtrap\Transport\MailtrapTransportFactory;
+use Symfony\Component\Mailer\Bridge\Mailway\Transport\MailwayTransportFactory;
 use Symfony\Component\Mailer\Bridge\Postal\Transport\PostalTransportFactory;
 use Symfony\Component\Mailer\Bridge\Postmark\Transport\PostmarkTransportFactory;
 use Symfony\Component\Mailer\Bridge\PufferPost\Transport\PufferPostTransportFactory;
@@ -72,6 +73,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             PostmarkTransportFactory::class => false,
             PufferPostTransportFactory::class => false,
             MailtrapTransportFactory::class => false,
+            MailwayTransportFactory::class => false,
             ResendTransportFactory::class => false,
             ScalewayTransportFactory::class => false,
             SendgridTransportFactory::class => false,
@@ -122,6 +124,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['postmark', 'symfony/postmark-mailer'];
         yield ['pufferpost', 'symfony/puffer-post-mailer'];
         yield ['mailtrap', 'symfony/mailtrap-mailer'];
+        yield ['mailway', 'symfony/mailway-mailer'];
         yield ['resend', 'symfony/resend-mailer'];
         yield ['scaleway', 'symfony/scaleway-mailer'];
         yield ['sendgrid', 'symfony/sendgrid-mailer'];

@@ -55,6 +55,32 @@ class MarkingTest extends TestCase
         $this->assertPlaces([], $marking);
     }
 
+    public function testMarkAddsTokensToAnExistingPlace()
+    {
+        $marking = new Marking(['a' => 2]);
+        $marking->mark('a', 3);
+
+        $this->assertSame(5, $marking->getTokenCount('a'));
+    }
+
+    public function testUnmarkLeavesRemainingTokens()
+    {
+        $marking = new Marking(['a' => 5]);
+        $marking->unmark('a', 3);
+
+        $this->assertSame(2, $marking->getTokenCount('a'));
+        $this->assertTrue($marking->has('a'));
+    }
+
+    public function testUnmarkRemovesOnlyTheExhaustedPlace()
+    {
+        $marking = new Marking(['a' => 3, 'b' => 2]);
+        $marking->unmark('a', 3);
+
+        $this->assertSame(0, $marking->getTokenCount('a'));
+        $this->assertPlaces(['b' => 2], $marking);
+    }
+
     public function testGuardNotMarked()
     {
         $marking = new Marking([]);

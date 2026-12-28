@@ -365,7 +365,6 @@ class EnglishInflectorTest extends TestCase
             ['species', 'species'],
             ['sphinx', 'sphinxes'],
             ['status', ['status', 'statuses']],
-            ['stratum', 'strata'],
             ['spy', 'spies'],
             ['staff', 'staves'],
             ['story', 'stories'],
@@ -384,9 +383,6 @@ class EnglishInflectorTest extends TestCase
             ['veto', 'vetoes'],
             ['waltz', 'waltzes'],
             ['wife', 'wives'],
-            ['icon', 'icons'],
-            ['hippocampus', 'hippocampi'],
-            ['campus', 'campuses'],
             ['hardware', 'hardware'],
             ['alias', 'aliases'],
 

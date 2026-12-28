@@ -633,7 +633,7 @@ class ArgvInputTest extends TestCase
         yield [['app/console', 'foo:bar'], []];
         yield [['app/console', 'foo:bar', '--env=prod'], ['--env=prod']];
         yield [['app/console', 'foo:bar', '--env', 'prod'], ['--env', 'prod']];
-        yield [['app/console', '--no-ansi', 'foo:bar', '--env', 'prod'], ['--env', 'prod']];
+        yield [['app/console', '--no-ansi', '--'], []];
         yield [['app/console', '--no-ansi', 'foo:bar', '--env', 'prod'], ['--env', 'prod']];
         yield [['app/console', '--no-ansi', 'foo:bar', 'argument'], ['argument']];
         yield [['app/console', '--no-ansi', 'foo:bar', 'foo:bar'], ['foo:bar']];

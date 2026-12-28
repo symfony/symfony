@@ -123,7 +123,7 @@ class MemcachedStoreTest extends AbstractStoreTestCase
 
     public function testFailedServerRemovedFromThePoolCanBeRetried()
     {
-        $memcached = $this->createMock(\Memcached::class);
+        $memcached = $this->createStub(\Memcached::class);
         $memcached->method('add')->willReturn(false);
         $memcached->method('get')->willReturn(\Memcached::GET_ERROR_RETURN_VALUE);
         $memcached->method('getResultCode')->willReturn(\Memcached::RES_SERVER_MARKED_DEAD);

@@ -43,6 +43,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             Bridge\FacebookPage\FacebookPageTransportFactory::class => false,
             Bridge\FakeChat\FakeChatTransportFactory::class => false,
             Bridge\FakeSms\FakeSmsTransportFactory::class => false,
+            Bridge\FarazSms\FarazSmsTransportFactory::class => false,
             Bridge\Firebase\FirebaseTransportFactory::class => false,
             Bridge\FortySixElks\FortySixElksTransportFactory::class => false,
             Bridge\FreeMobile\FreeMobileTransportFactory::class => false,
@@ -199,6 +200,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['facebook-page', 'symfony/facebook-page-notifier'];
         yield ['fakechat', 'symfony/fake-chat-notifier'];
         yield ['fakesms', 'symfony/fake-sms-notifier'];
+        yield ['farazsms', 'symfony/faraz-sms-notifier'];
         yield ['firebase', 'symfony/firebase-notifier'];
         yield ['forty-six-elks', 'symfony/forty-six-elks-notifier'];
         yield ['freemobile', 'symfony/free-mobile-notifier'];

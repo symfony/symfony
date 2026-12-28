@@ -42,6 +42,7 @@ final class Transport
         Bridge\Esendex\EsendexTransportFactory::class,
         Bridge\Expo\ExpoTransportFactory::class,
         Bridge\FacebookPage\FacebookPageTransportFactory::class,
+        Bridge\FarazSms\FarazSmsTransportFactory::class,
         Bridge\Firebase\FirebaseTransportFactory::class,
         Bridge\FortySixElks\FortySixElksTransportFactory::class,
         Bridge\FreeMobile\FreeMobileTransportFactory::class,

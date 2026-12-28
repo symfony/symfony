@@ -62,6 +62,9 @@ final class Renderer implements WidgetRendererInterface
     /** @var \WeakMap<AbstractWidget, array{?string, ?string}> The codes of the color and background around each widget, which its border is drawn with */
     private \WeakMap $outerColors;
 
+    /** Whether a widget can tell where it draws its children: only in a frame, when the widget is not just measured and its parent told where it draws it */
+    private bool $tracksComposites = false;
+
     /** Current terminal columns, set during render() for breakpoint resolution */
     private ?int $currentColumns = null;
 
@@ -154,7 +157,12 @@ final class Renderer implements WidgetRendererInterface
         $this->styleCache = new \WeakMap();
         $this->positionTracker->reset();
 
-        $result = $this->renderWidgetLines($root, $context);
+        $this->tracksComposites = true;
+        try {
+            $result = $this->renderWidgetLines($root, $context);
+        } finally {
+            $this->tracksComposites = false;
+        }
 
         $this->positionTracker->setWidgetRect($root, new WidgetRect(0, 0, $columns, \count($result)));
 
@@ -220,7 +228,8 @@ final class Renderer implements WidgetRendererInterface
             $lines = $this->renderContainer($widget, $styledContext, $resolvedStyle);
         } else {
             $innerContext = $this->chromeApplier->computeInnerContext($styledContext, $resolvedStyle);
-            $lines = $this->chromeApplier->apply(new ArrayLineBuffer(array_values($widget->render($innerContext))), $context->getColumns(), $resolvedStyle, $widget);
+            $lines = new ArrayLineBuffer(array_values($widget instanceof ParentInterface && $this->tracksComposites ? $this->renderComposite($widget, $innerContext, $context->getColumns(), $resolvedStyle) : $widget->render($innerContext)));
+            $lines = $this->chromeApplier->apply($lines, $context->getColumns(), $resolvedStyle, $widget);
         }
 
         // Reflection once per class: the hook costs nothing to widgets that
@@ -237,6 +246,48 @@ final class Renderer implements WidgetRendererInterface
         $this->positionTracker->markRendered($widget);
         if ($this->committedRegions) {
             $this->cacheRegions($widget, $lines);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Render a widget that another one draws in its own lines without telling where.
+     */
+    public function renderUnplacedWidgetLines(AbstractWidget $widget, RenderContext $context): LineBufferInterface
+    {
+        return $this->withoutPositions(fn () => $this->renderWidgetLines($widget, $context));
+    }
+
+    /**
+     * Render a widget that another one draws at the given row and column of its own lines, and track its position.
+     */
+    public function renderWidgetLinesAt(AbstractWidget $widget, RenderContext $context, int $row, int $column): LineBufferInterface
+    {
+        if (!$this->tracksComposites) {
+            return $this->renderWidgetLines($widget, $context);
+        }
+
+        [$parentRow, $parentColumn] = $this->positionTracker->currentOffset();
+        $row += $parentRow;
+        $column += $parentColumn;
+
+        // The descendants of a cached widget are not rendered: their positions move with it, or need a new render when they are not known
+        if ($widget instanceof ParentInterface
+            && null !== ($cached = $widget->getRenderCache($context->getColumns(), $context->getRows()))
+            && !$this->positionTracker->moveSubtree($widget, new WidgetRect($row, $column, $context->getColumns(), \count($cached)))
+        ) {
+            $widget->clearRenderCache();
+        }
+
+        $this->positionTracker->push($row, $column);
+        $lines = $this->renderWidgetLines($widget, $context);
+        $this->positionTracker->pop();
+
+        if ($this->resolveStyle($widget)->getHidden()) {
+            $this->positionTracker->removeWidgetRect($widget);
+        } else {
+            $this->positionTracker->setWidgetRect($widget, new WidgetRect($row, $column, $context->getColumns(), \count($lines)));
         }
 
         return $lines;
@@ -300,7 +351,8 @@ final class Renderer implements WidgetRendererInterface
                 $resolvedStyle,
             );
             $this->syncWidget($widget);
-            $contentLines = $widget->render($innerContext);
+            // The descendants keep the positions of their last render, as this one is not drawn
+            $contentLines = $this->withoutPositions(static fn () => $widget->render($innerContext));
             $widget->clearRenderCache();
 
             $contentWidth = 0;
@@ -346,6 +398,61 @@ final class Renderer implements WidgetRendererInterface
                 $child->clearRenderCache();
             }
         }
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $render
+     *
+     * @return T
+     */
+    private function withoutPositions(\Closure $render): mixed
+    {
+        $tracksComposites = $this->tracksComposites;
+        $this->tracksComposites = false;
+        $stack = $this->positionTracker->suppressStack();
+        try {
+            return $render();
+        } finally {
+            $this->positionTracker->restoreStack($stack);
+            $this->tracksComposites = $tracksComposites;
+        }
+    }
+
+    /**
+     * Render a widget that draws its children itself, which gives their positions with renderWidgetLinesAt().
+     *
+     * @return string[]
+     */
+    private function renderComposite(AbstractWidget&ParentInterface $widget, RenderContext $innerContext, int $columns, Style $resolvedStyle): array
+    {
+        $previousRects = array_map($this->positionTracker->getWidgetRect(...), $children = $widget->all());
+
+        // While a layout measures the widget, the positions start at the origin: they are moved once it has its place
+        [$row, $column] = $this->positionTracker->isActive() ? $this->positionTracker->currentOffset() : [0, 0];
+        [$chromeTop, $chromeLeft] = $this->chromeApplier->computeChromeOffset($resolvedStyle, $columns);
+        $stack = $this->positionTracker->suppressStack();
+        $this->positionTracker->push($row + $chromeTop, $column + $chromeLeft);
+        try {
+            $lines = $widget->render($innerContext);
+        } finally {
+            $this->positionTracker->restoreStack($stack);
+        }
+
+        foreach ($children as $i => $child) {
+            if (null !== $previousRects[$i] && $previousRects[$i] === $this->positionTracker->getWidgetRect($child)) {
+                // Not drawn this time
+                $this->positionTracker->removeWidgetRect($child);
+            }
+        }
+
+        if (null !== $textAlign = $resolvedStyle->getTextAlign()) {
+            // The lines are shifted when the chrome is applied
+            $this->positionTracker->shiftContentPositions($children, $this->chromeApplier->computeTextAlignOffset($textAlign, new ArrayLineBuffer(array_values($lines))->getMaxVisibleWidth(), $innerContext->getColumns()));
+        }
+
+        return $lines;
     }
 
     /**

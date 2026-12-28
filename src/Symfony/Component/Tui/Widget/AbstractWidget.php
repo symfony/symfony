@@ -65,7 +65,7 @@ abstract class AbstractWidget
      * the frame once.
      *
      * Flags are honored on widgets placed by ContainerWidget layout. Descendants
-     * rendered through WidgetContext::renderWidget() by a composite are ignored;
+     * rendered through WidgetContext::renderWidget() or renderWidgetAt() by a composite are ignored;
      * flag the composite itself. Any overridden postRender() suppresses descendant
      * region flags; flags on the post-processed widget itself still work.
      *
@@ -97,7 +97,7 @@ abstract class AbstractWidget
      * container or child itself is transient. Direct children of the expanded root are not suppressed.
      *
      * Flags are honored on widgets placed by ContainerWidget layout. Descendants
-     * rendered through WidgetContext::renderWidget() by a composite are ignored;
+     * rendered through WidgetContext::renderWidget() or renderWidgetAt() by a composite are ignored;
      * flag the composite itself. Any overridden postRender() suppresses descendant
      * region flags; flags on the post-processed widget itself still work.
      *

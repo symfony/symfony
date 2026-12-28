@@ -26,6 +26,8 @@ class Inline
 {
     public const REGEX_QUOTED_STRING = '(?:"([^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+)"|\'([^\']*+(?:\'\'[^\']*+)*+)\')';
 
+    private const POSITIVE_INFINITY_WITH_SIGN = ['+.inf', '+.Inf', '+.INF'];
+
     public static int $parsedLineNumber = -1;
     public static ?string $parsedFilename = null;
 
@@ -184,6 +186,7 @@ class Inline
             case Escaper::requiresDoubleQuoting($value):
             case Yaml::DUMP_FORCE_DOUBLE_QUOTES_ON_VALUES & $flags:
                 return Escaper::escapeWithDoubleQuotes($value);
+            case \in_array($value, self::POSITIVE_INFINITY_WITH_SIGN, true):
             case Escaper::requiresSingleQuoting($value):
                 $singleQuoted = Escaper::escapeWithSingleQuotes($value);
                 if (!str_contains($value, "'")) {
@@ -1012,6 +1015,7 @@ class Inline
 
                         return '0x' === $scalar[0].$scalar[1] ? hexdec($scalar) : (float) $scalar;
                     case '.inf' === $scalarLower:
+                    case \in_array($scalar, self::POSITIVE_INFINITY_WITH_SIGN, true):
                         return -log(0);
                     case '.nan' === $scalarLower:
                         return \NAN;

@@ -16,12 +16,14 @@ use Amp\Parallel\Worker\ContextWorkerFactory;
 use Amp\Sync\Channel;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\DelayedMessageHandlingException;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Execution\DispatchTask;
 use Symfony\Component\Messenger\Execution\Message\DeferredEnvelopeMessage;
 use Symfony\Component\Messenger\Execution\Message\DispatchEnvelopeMessage;
 use Symfony\Component\Messenger\Execution\Message\FlushBatchHandlersMessage;
 use Symfony\Component\Messenger\Execution\Message\HandledEnvelopeMessage;
+use Symfony\Component\Messenger\Stamp\AckStamp;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -35,6 +37,8 @@ use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyStampHoldingAnObject;
 use Symfony\Component\Messenger\Tests\Fixtures\SecondMessage;
 use Symfony\Component\Messenger\Tests\Fixtures\ThirdMessage;
+use Symfony\Component\Messenger\Tests\Fixtures\UnionTypeOneMessage;
+use Symfony\Component\Messenger\Tests\Fixtures\UnionTypeTwoMessage;
 use Symfony\Contracts\Service\ContainerProviderInterface;
 
 class DispatchTaskTest extends TestCase
@@ -150,6 +154,46 @@ class DispatchTaskTest extends TestCase
 
             $this->assertSame([$stamp], $envelope->all(ConnectionStamp::class));
         }
+    }
+
+    public function testAFailedDispatchKeepsTheStampsThatItAdded()
+    {
+        [$handled] = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new SecondMessage(), [new ReceivedStamp('async'), new ConnectStamp()])));
+
+        $this->assertInstanceOf(HandlerFailedException::class, $handled->error);
+
+        foreach ([$handled->envelope, $handled->error->getEnvelope()] as $envelope) {
+            $this->assertEquals([new HandledStamp('second', 'Closure@succeeds')], $envelope->all(HandledStamp::class));
+            $this->assertSame('default.bus', $envelope->last(HandledByBusStamp::class)?->getBusName());
+            $this->assertSame('async', $envelope->last(ReceivedStamp::class)?->getTransportName());
+            $this->assertNull($envelope->last(ConnectionStamp::class));
+            $this->assertNull($envelope->last(AckStamp::class));
+        }
+    }
+
+    public function testAFailedDispatchKeepsTheHandlerNamesWhenTheirResultsCannotBeSent()
+    {
+        [$handled] = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new UnionTypeOneMessage())));
+
+        $this->assertInstanceOf(HandlerFailedException::class, $handled->error);
+        $this->assertSame('Expected handler failure.', $handled->error->getPrevious()->getMessage());
+
+        foreach ([$handled->envelope, $handled->error->getEnvelope()] as $envelope) {
+            $this->assertEquals([new HandledStamp(null, 'Closure@succeeds')], $envelope->all(HandledStamp::class));
+            $this->assertSame('default.bus', $envelope->last(HandledByBusStamp::class)?->getBusName());
+            $this->assertNull($envelope->last(DummyStampHoldingAnObject::class));
+        }
+    }
+
+    public function testAFailedDelayedMessageKeepsOnlyTheHandlersOfEarlierAttempts()
+    {
+        $earlier = new HandledStamp('one', 'earlier');
+
+        [$handled] = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new UnionTypeTwoMessage(), [$earlier])));
+
+        $this->assertInstanceOf(DelayedMessageHandlingException::class, $handled->error);
+        $this->assertSame([$earlier], $handled->envelope->all(HandledStamp::class));
+        $this->assertSame('default.bus', $handled->envelope->last(HandledByBusStamp::class)?->getBusName());
     }
 
     public function testAnOutcomeThatCannotBeSentEndsTheTask()

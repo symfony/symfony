@@ -29,6 +29,37 @@ abstract class AbstractRedisStoreTestCase extends AbstractStoreTestCase
         return new RedisStore($this->getRedisConnection());
     }
 
+    public function testStoreWorksWhenTheScriptCommandIsNotAvailable()
+    {
+        $redis = $this->getRedisConnection();
+
+        if ($redis instanceof \RedisCluster || $redis instanceof RelayCluster) {
+            $this->markTestSkipped('ACL users are defined on each node of a cluster.');
+        }
+
+        $execute = static function (object $redis, string ...$command): void {
+            $redis = $redis instanceof \RedisArray ? $redis->_instance($redis->_hosts()[0]) : $redis;
+            $redis instanceof \Predis\ClientInterface ? $redis->executeRaw($command) : $redis->rawCommand(...$command);
+        };
+        $user = uniqid('symfony_no_script_');
+        $execute($redis, 'ACL', 'SETUSER', $user, 'on', '>secret', '~*', '+@all', '-script');
+
+        try {
+            $execute($redis, 'SCRIPT', 'FLUSH');
+            $execute($redis, 'AUTH', $user, 'secret');
+            $store = new RedisStore($redis);
+            $key = new Key(uniqid(__METHOD__, true), 1);
+
+            $store->save($key, 10);
+            $this->assertTrue($store->exists($key));
+
+            $store->delete($key);
+            $this->assertFalse($store->exists($key));
+        } finally {
+            $execute($this->getRedisConnection(), 'ACL', 'DELUSER', $user);
+        }
+    }
+
     public function testSaveTwicePutsOffExpiration()
     {
         $redis = $this->getRedisConnection();

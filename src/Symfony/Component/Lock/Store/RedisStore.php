@@ -239,19 +239,7 @@ class RedisStore implements SharedLockStoreInterface
             if (null !== ($err = $this->redis->getLastError()) && str_starts_with($err, self::NO_SCRIPT_ERROR_MESSAGE_PREFIX)) {
                 $this->redis->clearLastError();
 
-                if ($this->redis instanceof \RedisCluster || $this->redis instanceof RelayCluster) {
-                    foreach ($this->redis->_masters() as $master) {
-                        $this->redis->script($master, 'LOAD', $script);
-                    }
-                } else {
-                    $this->redis->script('LOAD', $script);
-                }
-
-                if (null !== $err = $this->redis->getLastError()) {
-                    throw new LockStorageException($err);
-                }
-
-                $result = $this->redis->evalSha($scriptSha, array_merge([$resource], $args), 1);
+                $result = $this->redis->eval($script, array_merge([$resource], $args), 1);
             }
 
             if (null !== $err = $this->redis->getLastError()) {
@@ -268,13 +256,7 @@ class RedisStore implements SharedLockStoreInterface
             if (null !== ($err = $client->getLastError()) && str_starts_with($err, self::NO_SCRIPT_ERROR_MESSAGE_PREFIX)) {
                 $client->clearLastError();
 
-                $client->script('LOAD', $script);
-
-                if (null !== $err = $client->getLastError()) {
-                    throw new LockStorageException($err);
-                }
-
-                $result = $client->evalSha($scriptSha, array_merge([$resource], $args), 1);
+                $result = $client->eval($script, array_merge([$resource], $args), 1);
             }
 
             if (null !== $err = $client->getLastError()) {
@@ -295,15 +277,7 @@ class RedisStore implements SharedLockStoreInterface
             }
         }
 
-        if ($this->redis->getConnection() instanceof \Predis\Connection\Cluster\ClusterInterface) {
-            foreach ($this->redis as $connection) {
-                $this->handlePredisError(static fn () => $connection->script('LOAD', $script));
-            }
-        } else {
-            $this->handlePredisError(fn () => $this->redis->script('LOAD', $script));
-        }
-
-        return $this->handlePredisError(fn () => $this->redis->evalSha($scriptSha, 1, $resource, ...$args));
+        return $this->handlePredisError(fn () => $this->redis->eval($script, 1, $resource, ...$args));
     }
 
     private function getUniqueToken(Key $key): string

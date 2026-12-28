@@ -93,6 +93,29 @@ class NumericNodeDefinitionTest extends TestCase
         $this->assertEquals(4.5, $node->finalize(4.5));
     }
 
+    public function testIntegerBoundsAreInclusive()
+    {
+        $node = (new IntegerNodeDefinition('foo'))->min(-2)->max(0)->getNode();
+
+        $this->assertSame(-2, $node->finalize(-2));
+        $this->assertSame(0, $node->finalize(0));
+    }
+
+    public function testFloatBoundsAreInclusive()
+    {
+        $node = (new FloatNodeDefinition('foo'))->min(-0.5)->max(0.5)->getNode();
+
+        $this->assertSame(-0.5, $node->finalize(-0.5));
+        $this->assertSame(0.5, $node->finalize(0.5));
+    }
+
+    public function testEqualBoundsAllowTheOnlyValue()
+    {
+        $node = (new IntegerNodeDefinition('foo'))->max(0)->min(0)->getNode();
+
+        $this->assertSame(0, $node->finalize(0));
+    }
+
     public function testCannotBeEmptyThrowsAnException()
     {
         $node = new IntegerNodeDefinition('foo');

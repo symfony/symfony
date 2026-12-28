@@ -85,6 +85,9 @@ class MockClockTest extends TestCase
         yield 'before 1970' => ['1969-12-31T23:59:59.5Z', 'UTC', 0.75, '1970-01-01T00:00:00.250000+00:00'];
         yield 'long before 1970' => ['1961-07-09T12:00:31.961111Z', 'UTC', 0.5, '1961-07-09T12:00:32.461111+00:00'];
         yield 'DST fall-back' => ['2026-10-25T00:59:59.9Z', 'Europe/Madrid', 0.2, '2026-10-25T02:00:00.100000+01:00'];
+        yield 'DST spring-forward' => ['2026-03-29T00:59:59.9Z', 'Europe/Madrid', 0.2, '2026-03-29T03:00:00.100000+02:00'];
+        yield 'half-hour fall-back' => ['2024-04-06T14:59:59.9Z', 'Australia/Lord_Howe', 0.2, '2024-04-07T01:30:00.100000+10:30'];
+        yield 'half-hour spring-forward' => ['2024-10-05T15:29:59.9Z', 'Australia/Lord_Howe', 0.2, '2024-10-06T02:30:00.100000+11:00'];
     }
 
     public static function provideValidModifyStrings(): iterable

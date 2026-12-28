@@ -21,6 +21,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -140,11 +141,15 @@ final class MatrixTransport extends AbstractTransport
 
     private function getAccountData(string $userId, string $type): ?array
     {
-        $response = $this->request('GET', \sprintf('/_matrix/client/v3/user/%s/account_data/%s', urlencode($userId), $type));
+        try {
+            $response = $this->request('GET', \sprintf('/_matrix/client/v3/user/%s/account_data/%s', urlencode($userId), $type));
+        } catch (TransportException $e) {
+            // the server returns a 404 until data of this type is stored for the user
+            if (404 === $e->getResponse()->getInfo('http_code')) {
+                return [];
+            }
 
-        // the server returns a 404 until data of this type is stored for the user
-        if (404 === $response->getStatusCode()) {
-            return [];
+            throw $e;
         }
 
         return $response->toArray();
@@ -175,9 +180,14 @@ final class MatrixTransport extends AbstractTransport
             throw new TransportException('Could not reach the Matrix server.', $response, 0, $e);
         }
 
-        if (\in_array($statusCode, [400, 403, 405], true)) {
-            $result = $response->toArray(false);
-            throw new TransportException(\sprintf('Error: Matrix responded with "%s (%s)"', $result['error'], $result['errcode']), $response);
+        if (300 <= $statusCode) {
+            try {
+                $result = $response->toArray(false);
+            } catch (ExceptionInterface) {
+                $result = [];
+            }
+
+            throw new TransportException(\sprintf('Error: Matrix responded with "%s (%s)"', $result['error'] ?? 'unknown error', $result['errcode'] ?? $statusCode), $response);
         }
 
         return $response;

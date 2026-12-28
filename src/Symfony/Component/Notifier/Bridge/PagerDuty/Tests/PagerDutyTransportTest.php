@@ -12,8 +12,10 @@
 namespace Symfony\Component\Notifier\Bridge\PagerDuty\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\PagerDuty\PagerDutyOptions;
 use Symfony\Component\Notifier\Bridge\PagerDuty\PagerDutyTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
@@ -45,5 +47,16 @@ final class PagerDutyTransportTest extends TransportTestCase
         yield [new SmsMessage('0611223344', 'Hello!')];
         yield [new ChatMessage('Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendWithErrorResponseThrows()
+    {
+        $body = '{"status":"invalid event","message":"Event object is invalid","errors":["Length of \'routing_key\' is incorrect (should be 32 characters)"]}';
+        $transport = self::createTransport(new MockHttpClient(new MockResponse($body, ['http_code' => 400])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to post the PagerDuty message: "'.$body.'".');
+
+        $transport->send(new PushMessage('Source', 'Summary'));
     }
 }

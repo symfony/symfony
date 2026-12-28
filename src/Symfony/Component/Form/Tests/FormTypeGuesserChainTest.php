@@ -18,47 +18,26 @@ use Symfony\Component\Form\FormTypeGuesserInterface;
 use Symfony\Component\Form\Guess\Guess;
 use Symfony\Component\Form\Guess\TypeGuess;
 use Symfony\Component\Form\Guess\ValueGuess;
+use Symfony\Component\Form\Tests\Fixtures\NullFormTypeGuesser;
 
 class FormTypeGuesserChainTest extends TestCase
 {
-    public function testOptionalMinLengthGuesserCachesItsResult()
+    public function testChainCachesTheBestMinLengthGuess()
     {
-        $guesser = new class implements FormTypeGuesserInterface {
-            public int $calls = 0;
+        $first = $this->createStub(NullFormTypeGuesser::class);
+        $first->method('guessMinLength')->willReturn(new ValueGuess(5, Guess::LOW_CONFIDENCE));
 
-            public function guessType(string $class, string $property): ?TypeGuess
-            {
-                return null;
-            }
+        $bestGuess = new ValueGuess(3, Guess::HIGH_CONFIDENCE);
+        $last = $this->createMock(NullFormTypeGuesser::class);
+        $last->expects($this->once())
+            ->method('guessMinLength')
+            ->with(\stdClass::class, 'name')
+            ->willReturn($bestGuess);
 
-            public function guessRequired(string $class, string $property): ?ValueGuess
-            {
-                return null;
-            }
+        $chain = new FormTypeGuesserChain([$first, $this->createStub(FormTypeGuesserInterface::class), $last]);
 
-            public function guessMinLength(string $class, string $property): ?ValueGuess
-            {
-                ++$this->calls;
-
-                return new ValueGuess(3, Guess::HIGH_CONFIDENCE);
-            }
-
-            public function guessMaxLength(string $class, string $property): ?ValueGuess
-            {
-                return null;
-            }
-
-            public function guessPattern(string $class, string $property): ?ValueGuess
-            {
-                return null;
-            }
-        };
-
-        $chain = new FormTypeGuesserChain([$guesser]);
-
-        $this->assertEquals(new ValueGuess(3, Guess::HIGH_CONFIDENCE), $chain->guessMinLength(\stdClass::class, 'name'));
-        $this->assertEquals(new ValueGuess(3, Guess::HIGH_CONFIDENCE), $chain->guessMinLength(\stdClass::class, 'name'));
-        $this->assertSame(1, $guesser->calls);
+        $this->assertSame($bestGuess, $chain->guessMinLength(\stdClass::class, 'name'));
+        $this->assertSame($bestGuess, $chain->guessMinLength(\stdClass::class, 'name'));
     }
 
     public function testGuessesAreComputedOncePerClassAndProperty()

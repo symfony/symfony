@@ -28,8 +28,9 @@ class DateHeaderTest extends TestCase
 
     public function testDateTimeCanBeSetBySetter()
     {
-        $header = new DateHeader('Date', new \DateTimeImmutable());
-        $header->setDateTime($dateTime = new \DateTimeImmutable());
+        $header = new DateHeader('Date', new \DateTimeImmutable('2000-01-01 UTC'));
+        $dateTime = new \DateTimeImmutable('2001-02-03 04:05:06 +05:30');
+        $header->setDateTime($dateTime);
         $this->assertEquals($dateTime, $header->getDateTime());
     }
 
@@ -59,14 +60,16 @@ class DateHeaderTest extends TestCase
 
     public function testSetBody()
     {
-        $header = new DateHeader('Date', $dateTime = new \DateTimeImmutable());
+        $header = new DateHeader('Date', new \DateTimeImmutable('2000-01-01 UTC'));
+        $dateTime = new \DateTimeImmutable('2001-02-03 04:05:06 +05:30');
         $header->setBody($dateTime);
         $this->assertEquals($dateTime->format('r'), $header->getBodyAsString());
     }
 
     public function testGetBody()
     {
-        $header = new DateHeader('Date', $dateTime = new \DateTimeImmutable());
+        $header = new DateHeader('Date', new \DateTimeImmutable('2000-01-01 UTC'));
+        $dateTime = new \DateTimeImmutable('2001-02-03 04:05:06 +05:30');
         $header->setDateTime($dateTime);
         $this->assertEquals($dateTime, $header->getBody());
     }

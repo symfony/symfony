@@ -24,6 +24,7 @@ final class UidValueResolver implements ValueResolverInterface
         if ($argument->isVariadic()
             || !\is_string($value = $request->attributes->get($argument->getName()))
             || null === ($uidClass = $argument->getType())
+            || \in_array($uidClass, ['int', 'float', 'string', 'bool', 'array'], true) // is_subclass_of() would try to autoload a class named like the built-in type
             || !is_subclass_of($uidClass, AbstractUid::class, true)
         ) {
             return [];

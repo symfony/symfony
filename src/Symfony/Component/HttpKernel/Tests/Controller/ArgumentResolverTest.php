@@ -23,12 +23,14 @@ use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestHeader;
 use Symfony\Component\HttpKernel\Attribute\ValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver\BackedEnumValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\DateTimeValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\DefaultValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\QueryParameterValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestAttributeValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestHeaderValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\TraceableSourceValueResolver;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver\UidValueResolver;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
@@ -334,6 +336,27 @@ class ArgumentResolverTest extends TestCase
         $controller = (new ArgumentResolverTestController())->controllerDisablingResolver(...);
 
         $this->assertSame([1], $resolver->getArguments($request, $controller));
+    }
+
+    public function testBuiltInTypesAreNotAutoloaded()
+    {
+        $request = Request::create('/');
+        $request->attributes->add(['id' => '42', 'slug' => 'foo']);
+        $autoloadedClasses = [];
+        $autoloader = static function (string $class) use (&$autoloadedClasses) {
+            $autoloadedClasses[] = $class;
+        };
+        $resolver = self::getResolver([new UidValueResolver(), new BackedEnumValueResolver(), new DateTimeValueResolver(), new RequestAttributeValueResolver()]);
+
+        spl_autoload_register($autoloader, true, true);
+        try {
+            $arguments = $resolver->getArguments($request, static fn (int $id, string $slug) => null);
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+
+        $this->assertSame([42, 'foo'], $arguments);
+        $this->assertSame([], array_intersect(['int', 'string'], $autoloadedClasses));
     }
 
     public function testSourceResolverStagesTheValueForATypeResolver()

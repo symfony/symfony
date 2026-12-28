@@ -26,7 +26,8 @@ final class BackedEnumValueResolver implements ValueResolverInterface
 {
     public function resolve(Request $request, ArgumentMetadata $argument): iterable
     {
-        if (!is_subclass_of($argument->getType(), \BackedEnum::class)) {
+        // is_subclass_of() would try to autoload a class named like the built-in type
+        if (\in_array($argument->getType(), ['int', 'float', 'string', 'bool', 'array'], true) || !is_subclass_of($argument->getType(), \BackedEnum::class)) {
             return [];
         }
 

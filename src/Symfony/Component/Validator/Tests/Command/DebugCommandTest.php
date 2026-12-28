@@ -17,6 +17,7 @@ use Symfony\Component\Validator\Command\DebugCommand;
 use Symfony\Component\Validator\Mapping\Factory\LazyLoadingMetadataFactory;
 use Symfony\Component\Validator\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Validator\Tests\Dummy\DummyClassOne;
+use Symfony\Component\Validator\Tests\Fixtures\DebugCommand\DocumentedClass;
 
 /**
  * @author Loïc Frémont <lc.fremont@gmail.com>
@@ -175,6 +176,18 @@ class DebugCommandTest extends TestCase
             TXT,
             $tester->getDisplay(true)
         );
+    }
+
+    public function testOutputWithPathArgumentAndClassInComment()
+    {
+        $command = new DebugCommand(new LazyLoadingMetadataFactory(new AttributeLoader()));
+
+        $tester = new CommandTester($command);
+        $tester->execute(['class' => __DIR__.'/../Fixtures/DebugCommand'], ['decorated' => false]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertStringContainsString(DocumentedClass::class."\n", $tester->getDisplay(true));
+        $this->assertStringContainsString('| name     | Symfony\Component\Validator\Constraints\NotBlank   | Default, DocumentedClass |', $tester->getDisplay(true));
     }
 
     public function testOutputWithInvalidClassArgument()

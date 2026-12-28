@@ -222,13 +222,14 @@ class DebugCommand extends Command
         $classes = [];
 
         foreach ($finder as $file) {
-            $fileContent = file_get_contents($file->getRealPath());
+            // the words "namespace" and "class" can also be used in comments
+            $fileContent = php_strip_whitespace($file->getRealPath());
 
-            preg_match('/namespace (.+);/', $fileContent, $matches);
+            preg_match('/namespace ([^;]+);/', $fileContent, $matches);
 
             $namespace = $matches[1] ?? null;
 
-            if (!preg_match('/class +([^{ ]+)/', $fileContent, $matches)) {
+            if (!preg_match('/(?<!::)class +([^{ ]+)/', $fileContent, $matches)) {
                 // no class found
                 continue;
             }

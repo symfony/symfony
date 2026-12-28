@@ -66,10 +66,14 @@ class HtmlSanitizerAllTest extends TestCase
     #[DataProvider('provideSanitizeBody')]
     public function testSanitizeBody(string $input, string $expected, ?string $legacyExpected = null)
     {
-        if (\PHP_VERSION_ID < 80400) {
+        $actual = $this->createSanitizer()->sanitize($input);
+
+        // masterminds/html5 2.15 and PHP's native parser give the same result for some of these inputs
+        if (\PHP_VERSION_ID < 80400 && $expected !== $actual) {
             $expected = $legacyExpected ?? $expected;
         }
-        $this->assertSame($expected, $this->createSanitizer()->sanitize($input));
+
+        $this->assertSame($expected, $actual);
     }
 
     public static function provideSanitizeBody()

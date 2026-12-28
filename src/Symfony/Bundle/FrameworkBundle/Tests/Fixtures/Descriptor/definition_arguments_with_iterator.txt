@@ -1,0 +1,23 @@
+ ---------------- --------------------------- 
+ [32m Option         [39m [32m Value                     [39m 
+ ---------------- --------------------------- 
+  Service ID       -                          
+  Class            definition_with_iterator   
+  Tags             -                          
+  Public           no                         
+  Synthetic        no                         
+  Lazy             no                         
+  Shared           yes                        
+  Abstract         no                         
+  Autowired        no                         
+  Autoconfigured   no                         
+  Arguments        Iterator (6 element(s))    
+                   - Service(service_1)       
+                   - Service(service_2)       
+                   - Inlined Service          
+                   - foo                      
+                   - Array (2 element(s))     
+                   - Iterator (1 element(s))  
+                   - - Service(service_3)     
+  Usages           none                       
+ ---------------- --------------------------- 

@@ -1,0 +1,52 @@
+{
+    "class": "definition_with_iterator",
+    "public": false,
+    "synthetic": false,
+    "lazy": false,
+    "shared": true,
+    "abstract": false,
+    "autowire": false,
+    "autoconfigure": false,
+    "deprecated": false,
+    "arguments": [
+        [
+            {
+                "type": "service",
+                "id": "service_1"
+            },
+            {
+                "type": "service",
+                "id": "service_2"
+            },
+            {
+                "class": "inlined_service",
+                "public": false,
+                "synthetic": false,
+                "lazy": false,
+                "shared": true,
+                "abstract": false,
+                "autowire": false,
+                "autoconfigure": false,
+                "deprecated": false,
+                "arguments": [],
+                "file": null,
+                "tags": [],
+                "usages": []
+            },
+            "foo",
+            [
+                "foo",
+                "bar"
+            ],
+            [
+                {
+                    "type": "service",
+                    "id": "service_3"
+                }
+            ]
+        ]
+    ],
+    "file": null,
+    "tags": [],
+    "usages": []
+}

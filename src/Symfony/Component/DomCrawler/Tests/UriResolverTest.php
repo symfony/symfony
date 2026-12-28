@@ -85,6 +85,8 @@ class UriResolverTest extends TestCase
             ['../bar/./../../foo', 'http://localhost/bar/foo/', 'http://localhost/foo'],
             ['../../', 'http://localhost/', 'http://localhost/'],
             ['../../', 'http://localhost', 'http://localhost/'],
+            ['a%2Fb/../file', 'https://example.org/base/', 'https://example.org/base/file'],
+            ['../file', 'https://example.org/base/a%2Fb/', 'https://example.org/base/file'],
 
             ['/foo', 'http://localhost?bar=1', 'http://localhost/foo'],
             ['/foo', 'http://localhost#bar', 'http://localhost/foo'],

@@ -137,6 +137,33 @@ class MessageCatalogueTest extends TestCase
         $this->assertEquals($messages, $catalogue->all('domain1'));
     }
 
+    public function testReplacingWithEmptyMessagesClearsBothVariants()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => ['a' => 'A'], 'messages+intl-icu' => ['b' => 'B']]);
+        $catalogue->replace([]);
+
+        $this->assertFalse($catalogue->defines('a'));
+        $this->assertFalse($catalogue->defines('b'));
+    }
+
+    public function testReplacingOneDomainLeavesOtherDomainsIntact()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => ['a' => 'A'], 'errors' => ['a' => 'Error']]);
+        $catalogue->replace([], 'errors');
+
+        $this->assertSame('A', $catalogue->get('a'));
+        $this->assertFalse($catalogue->defines('a', 'errors'));
+    }
+
+    public function testReplacingMessagesRevealsFallback()
+    {
+        $catalogue = new MessageCatalogue('fr', ['messages' => ['hello' => 'Bonjour']]);
+        $catalogue->addFallbackCatalogue(new MessageCatalogue('en', ['messages' => ['hello' => 'Hello']]));
+        $catalogue->replace([]);
+
+        $this->assertSame('Hello', $catalogue->get('hello'));
+    }
+
     public function testAddCatalogue()
     {
         $r = $this->createStub(ResourceInterface::class);

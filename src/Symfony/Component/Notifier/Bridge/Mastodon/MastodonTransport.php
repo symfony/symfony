@@ -91,7 +91,7 @@ final class MastodonTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            throw new TransportException(\sprintf('Unable to post the Mastodon message: "%s" (%s).', $result['error_description'], $result['error']), $response);
+            throw new TransportException(\sprintf('Unable to post the Mastodon message: %s.', $this->getErrorMessage($response)), $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);
@@ -139,7 +139,7 @@ final class MastodonTransport extends AbstractTransport
                 $result = $response->toArray(false);
 
                 if (300 <= $response->getStatusCode()) {
-                    throw new TransportException(\sprintf('Unable to upload media as attachment: "%s" (%s).', $result['error_description'], $result['error']), $response);
+                    throw new TransportException(\sprintf('Unable to upload media as attachment: %s.', $this->getErrorMessage($response)), $response);
                 }
 
                 for ($attempt = 1; \in_array($response->getStatusCode(), [202, 206], true) && !isset($result['url']); ++$attempt) {
@@ -164,5 +164,13 @@ final class MastodonTransport extends AbstractTransport
         }
 
         return $mediaIds;
+    }
+
+    private function getErrorMessage(ResponseInterface $response): string
+    {
+        $result = $response->toArray(false);
+        $error = $result['error'] ?? $response->getContent(false);
+
+        return isset($result['error_description']) ? \sprintf('"%s" (%s)', $result['error_description'], $error) : \sprintf('"%s"', $error);
     }
 }

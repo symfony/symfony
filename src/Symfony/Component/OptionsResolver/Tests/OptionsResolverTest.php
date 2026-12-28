@@ -441,7 +441,7 @@ class OptionsResolverTest extends TestCase
     {
         $this->resolver->setRequired('foo');
         $this->resolver->clear();
-        $this->assertFalse($this->resolver->isRequired('foo'));
+        $this->assertFalse($this->resolver->isMissing('foo'));
     }
 
     public function testGetMissingOptions()

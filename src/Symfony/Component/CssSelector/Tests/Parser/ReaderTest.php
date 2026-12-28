@@ -24,10 +24,10 @@ class ReaderTest extends TestCase
         $reader = new Reader('hello');
         $this->assertFalse($reader->isEOF());
 
-        $this->assignPosition($reader, 2);
+        $reader->moveForward(2);
         $this->assertFalse($reader->isEOF());
 
-        $this->assignPosition($reader, 5);
+        $reader->moveForward(3);
         $this->assertTrue($reader->isEOF());
     }
 
@@ -36,10 +36,10 @@ class ReaderTest extends TestCase
         $reader = new Reader('hello');
         $this->assertEquals(5, $reader->getRemainingLength());
 
-        $this->assignPosition($reader, 2);
+        $reader->moveForward(2);
         $this->assertEquals(3, $reader->getRemainingLength());
 
-        $this->assignPosition($reader, 5);
+        $reader->moveForward(3);
         $this->assertEquals(0, $reader->getRemainingLength());
     }
 
@@ -49,7 +49,7 @@ class ReaderTest extends TestCase
         $this->assertEquals('he', $reader->getSubstring(2));
         $this->assertEquals('el', $reader->getSubstring(2, 1));
 
-        $this->assignPosition($reader, 2);
+        $reader->moveForward(2);
         $this->assertEquals('ll', $reader->getSubstring(2));
         $this->assertEquals('lo', $reader->getSubstring(2, 1));
     }
@@ -60,7 +60,7 @@ class ReaderTest extends TestCase
         $this->assertEquals(2, $reader->getOffset('ll'));
         $this->assertFalse($reader->getOffset('w'));
 
-        $this->assignPosition($reader, 2);
+        $reader->moveForward(2);
         $this->assertEquals(0, $reader->getOffset('ll'));
         $this->assertFalse($reader->getOffset('he'));
     }
@@ -72,7 +72,7 @@ class ReaderTest extends TestCase
         $this->assertFalse($reader->findPattern('/world/'));
         $this->assertEquals(['hello', 'h'], $reader->findPattern('/^([a-z]).*/'));
 
-        $this->assignPosition($reader, 2);
+        $reader->moveForward(2);
         $this->assertFalse($reader->findPattern('/^h.*/'));
         $this->assertEquals(['llo'], $reader->findPattern('/^llo$/'));
     }
@@ -104,11 +104,5 @@ class ReaderTest extends TestCase
         $reader = new Reader('hello');
         $reader->moveToEnd();
         $this->assertTrue($reader->isEOF());
-    }
-
-    private function assignPosition(Reader $reader, int $value)
-    {
-        $position = new \ReflectionProperty($reader, 'position');
-        $position->setValue($reader, $value);
     }
 }

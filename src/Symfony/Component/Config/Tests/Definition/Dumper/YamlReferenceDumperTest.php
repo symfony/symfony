@@ -189,6 +189,33 @@ class YamlReferenceDumperTest extends TestCase
         ], Yaml::parse($reference));
     }
 
+    public function testDumpEmptyArrayDefaultValueWithArrayExample()
+    {
+        $treeBuilder = new TreeBuilder('acme_root');
+        $treeBuilder->getRootNode()
+            ->children()
+                ->variableNode('options')
+                    ->defaultValue([])
+                    ->example(['timeout' => 10, 'headers' => ['X-Foo' => 'bar']])
+                ->end()
+            ->end()
+        ;
+
+        $dumper = new YamlReferenceDumper();
+        $reference = $dumper->dumpNode($treeBuilder->buildTree());
+
+        $this->assertSame(<<<'EOL'
+            acme_root:
+                options:              []
+
+                    # Examples:
+                    # timeout:             10
+                    # headers:             { X-Foo: bar }
+
+            EOL, $reference);
+        $this->assertSame(['acme_root' => ['options' => []]], Yaml::parse($reference));
+    }
+
     private function getConfigurationAsString(): string
     {
         return file_get_contents(__DIR__.'/../../Fixtures/Configuration/ExampleConfiguration.yaml');

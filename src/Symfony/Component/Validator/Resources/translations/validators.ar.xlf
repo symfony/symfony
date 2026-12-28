@@ -108,7 +108,7 @@
             </trans-unit>
             <trans-unit id="27">
                 <source>This value is not a valid URL.</source>
-                <target>هذه القيمة ليست رابط الكترونى صحيح.</target>
+                <target>هذه القيمة ليست عنوان URL صالحًا.</target>
             </trans-unit>
             <trans-unit id="31">
                 <source>The two values should be equal.</source>
@@ -120,7 +120,7 @@
             </trans-unit>
             <trans-unit id="33">
                 <source>The file is too large.</source>
-                <target>الملف كبير جدا.</target>
+                <target>الملف كبير جدًا.</target>
             </trans-unit>
             <trans-unit id="34">
                 <source>The file could not be uploaded.</source>
@@ -136,7 +136,7 @@
             </trans-unit>
             <trans-unit id="37" resname="This is not a valid IP address.">
                 <source>This value is not a valid IP address.</source>
-                <target>هذا ليس عنوان IP صحيح.</target>
+                <target>هذه القيمة ليست عنوان IP صالحًا.</target>
             </trans-unit>
             <trans-unit id="38">
                 <source>This value is not a valid language.</source>
@@ -148,7 +148,7 @@
             </trans-unit>
             <trans-unit id="40">
                 <source>This value is not a valid country.</source>
-                <target>هذه القيمة ليست بلدا صالحا.</target>
+                <target>هذه القيمة ليست بلدًا صالحًا.</target>
             </trans-unit>
             <trans-unit id="41">
                 <source>This value is already used.</source>
@@ -156,27 +156,27 @@
             </trans-unit>
             <trans-unit id="42">
                 <source>The size of the image could not be detected.</source>
-                <target>لم استطع معرفة حجم الصورة.</target>
+                <target>تعذّر تحديد حجم الصورة.</target>
             </trans-unit>
             <trans-unit id="43">
                 <source>The image width is too big ({{ width }}px). Allowed maximum width is {{ max_width }}px.</source>
-                <target>عرض الصورة كبير جدا ({{ width }}px). اقصى عرض مسموح به هو{{ max_width }}px.</target>
+                <target>عرض الصورة كبير جدًا ({{ width }}px). أقصى عرض مسموح به هو {{ max_width }}px.</target>
             </trans-unit>
             <trans-unit id="44">
                 <source>The image width is too small ({{ width }}px). Minimum width expected is {{ min_width }}px.</source>
-                <target>عرض الصورة صغير جدا ({{ width }}px). اقل عرض مسموح به هو{{ min_width }}px.</target>
+                <target>عرض الصورة صغير جدًا ({{ width }}px). أقل عرض مسموح به هو {{ min_width }}px.</target>
             </trans-unit>
             <trans-unit id="45">
                 <source>The image height is too big ({{ height }}px). Allowed maximum height is {{ max_height }}px.</source>
-                <target>طول الصورة كبير جدا ({{ height }}px). اقصى طول مسموح به هو{{ max_height }}px.</target>
+                <target>طول الصورة كبير جدًا ({{ height }}px). أقصى طول مسموح به هو {{ max_height }}px.</target>
             </trans-unit>
             <trans-unit id="46">
                 <source>The image height is too small ({{ height }}px). Minimum height expected is {{ min_height }}px.</source>
-                <target>طول الصورة صغير جدا ({{ height }}px). اقل طول مسموح به هو{{ min_height }}px.</target>
+                <target>طول الصورة صغير جدًا ({{ height }}px). أقل طول مسموح به هو {{ min_height }}px.</target>
             </trans-unit>
             <trans-unit id="47">
                 <source>This value should be the user's current password.</source>
-                <target>هذه القيمة يجب ان تكون كلمة سر المستخدم الحالية.</target>
+                <target>هذه القيمة يجب أن تكون كلمة مرور المستخدم الحالية.</target>
             </trans-unit>
             <trans-unit id="48">
                 <source>This value should have exactly {{ limit }} character.|This value should have exactly {{ limit }} characters.</source>
@@ -196,7 +196,7 @@
             </trans-unit>
             <trans-unit id="52">
                 <source>Cannot write temporary file to disk.</source>
-                <target>لم استطع كتابة الملف المؤقت.</target>
+                <target>تعذّر كتابة الملف المؤقت على القرص.</target>
             </trans-unit>
             <trans-unit id="53">
                 <source>A PHP extension caused the upload to fail.</source>
@@ -216,11 +216,11 @@
             </trans-unit>
             <trans-unit id="57">
                 <source>Invalid card number.</source>
-                <target>رقم البطاقه غير صحيح.</target>
+                <target>رقم البطاقة غير صحيح.</target>
             </trans-unit>
             <trans-unit id="58">
                 <source>Unsupported card type or invalid card number.</source>
-                <target>نوع البطاقه غير مدعوم او الرقم غير صحيح.</target>
+                <target>نوع البطاقة غير مدعوم أو الرقم غير صحيح.</target>
             </trans-unit>
             <trans-unit id="59" resname="This is not a valid International Bank Account Number (IBAN).">
                 <source>This value is not a valid International Bank Account Number (IBAN).</source>
@@ -280,11 +280,11 @@
             </trans-unit>
             <trans-unit id="73">
                 <source>The image ratio is too big ({{ ratio }}). Allowed maximum ratio is {{ max_ratio }}.</source>
-                <target>نسبة العرض على الارتفاع للصورة كبيرة جدا ({{ ratio }}). الحد الأقصى للنسبة المسموح به هو {{ max_ratio }}.</target>
+                <target>نسبة العرض على الارتفاع للصورة كبيرة جدًا ({{ ratio }}). الحد الأقصى للنسبة المسموح به هو {{ max_ratio }}.</target>
             </trans-unit>
             <trans-unit id="74">
                 <source>The image ratio is too small ({{ ratio }}). Minimum ratio expected is {{ min_ratio }}.</source>
-                <target>نسبة العرض على الارتفاع للصورة صغيرة جدا ({{ ratio }}). الحد الأدنى للنسبة المسموح به هو {{ min_ratio }}.</target>
+                <target>نسبة العرض على الارتفاع للصورة صغيرة جدًا ({{ ratio }}). الحد الأدنى للنسبة المسموح به هو {{ min_ratio }}.</target>
             </trans-unit>
             <trans-unit id="75">
                 <source>The image is square ({{ width }}x{{ height }}px). Square images are not allowed.</source>
@@ -324,7 +324,7 @@
             </trans-unit>
             <trans-unit id="84">
                 <source>This value should be a multiple of {{ compared_value }}.</source>
-                <target>هذه القيمة يجب أن تكون مضاعف ل {{ compared_value }}.</target>
+                <target>هذه القيمة يجب أن تكون مضاعفًا لـ {{ compared_value }}.</target>
             </trans-unit>
             <trans-unit id="85">
                 <source>This Business Identifier Code (BIC) is not associated with IBAN {{ iban }}.</source>
@@ -332,11 +332,11 @@
             </trans-unit>
             <trans-unit id="86">
                 <source>This value should be valid JSON.</source>
-                <target>هذه القيمة يجب أن تكون صالحة ل JSON.</target>
+                <target>هذه القيمة يجب أن تكون JSON صالحًا.</target>
             </trans-unit>
             <trans-unit id="87">
                 <source>This collection should contain only unique elements.</source>
-                <target>يجب أن تحتوي هذه المجموعة علي عناصر فريدة فقط.</target>
+                <target>يجب أن تحتوي هذه المجموعة على عناصر فريدة فقط.</target>
             </trans-unit>
             <trans-unit id="88">
                 <source>This value should be positive.</source>
@@ -344,7 +344,7 @@
             </trans-unit>
             <trans-unit id="89">
                 <source>This value should be either positive or zero.</source>
-                <target>يجب أن تكون هذه القيمة إما موجبة او صفر.</target>
+                <target>يجب أن تكون هذه القيمة إما موجبة أو صفر.</target>
             </trans-unit>
             <trans-unit id="90">
                 <source>This value should be negative.</source>
@@ -360,7 +360,7 @@
             </trans-unit>
             <trans-unit id="93">
                 <source>This password has been leaked in a data breach, it must not be used. Please use another password.</source>
-                <target>تم تسريب كلمة المرور هذه في خرق للبيانات، ويجب عدم استخدامها. يرجي استخدام كلمة مرور أخري.</target>
+                <target>تم تسريب كلمة المرور هذه في خرق للبيانات، ويجب عدم استخدامها. يرجى استخدام كلمة مرور أخرى.</target>
             </trans-unit>
             <trans-unit id="94">
                 <source>This value should be between {{ min }} and {{ max }}.</source>
@@ -368,11 +368,11 @@
             </trans-unit>
             <trans-unit id="95">
                 <source>This value is not a valid hostname.</source>
-                <target>هذه القيمة ليست اسم مضيف صالح.</target>
+                <target>هذه القيمة ليست اسم مضيف صالحًا.</target>
             </trans-unit>
             <trans-unit id="96">
                 <source>The number of elements in this collection should be a multiple of {{ compared_value }}.</source>
-                <target>يجب أن يكون عدد العناصر في هذه المجموعة مضاعف {{ compared_value }}.</target>
+                <target>يجب أن يكون عدد العناصر في هذه المجموعة مضاعفًا لـ {{ compared_value }}.</target>
             </trans-unit>
             <trans-unit id="97">
                 <source>This value should satisfy at least one of the following constraints:</source>
@@ -468,7 +468,7 @@
             </trans-unit>
             <trans-unit id="121">
                 <source>This value is not a valid Twig template.</source>
-                <target>هذه القيمة ليست نموذج Twig صالح.</target>
+                <target>هذه القيمة ليست نموذج Twig صالحًا.</target>
             </trans-unit>
             <trans-unit id="122">
                 <source>This file is not a valid video.</source>
@@ -532,7 +532,7 @@
             </trans-unit>
             <trans-unit id="137">
                 <source>Unsupported video codec "{{ codec }}".</source>
-                <target>الترميز المستخدم في الفيديو غير مدعوم. "{{ codec }}".</target>
+                <target>ترميز الفيديو "{{ codec }}" غير مدعوم.</target>
             </trans-unit>
             <trans-unit id="138">
                 <source>Unsupported video container "{{ container }}".</source>

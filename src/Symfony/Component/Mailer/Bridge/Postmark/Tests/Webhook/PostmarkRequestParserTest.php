@@ -97,4 +97,26 @@ class PostmarkRequestParserTest extends AbstractRequestParserTestCase
         $this->expectExceptionMessage('Invalid credentials.');
         $parser->parse($request, 'symfony:top-secret');
     }
+
+    public function testRejectsReactivation()
+    {
+        $payload = json_decode(file_get_contents(__DIR__.'/Fixtures/subscription_change_manual_suppression.json'), true);
+        $payload['SuppressSending'] = false;
+        $payload['SuppressionReason'] = null;
+        $payload['Metadata'] = new \stdClass();
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Unsupported subscription reactivation.');
+        $this->createRequestParser()->parse($this->createRequest(json_encode($payload)), $this->getSecret());
+    }
+
+    public function testRejectsDeliveryWithoutMessageId()
+    {
+        $payload = json_decode(file_get_contents(__DIR__.'/Fixtures/delivery.json'), true);
+        $payload['MessageID'] = null;
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Payload is malformed.');
+        $this->createRequestParser()->parse($this->createRequest(json_encode($payload)), $this->getSecret());
+    }
 }

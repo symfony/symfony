@@ -411,6 +411,31 @@ class ExpressionLanguageTest extends TestCase
         $this->assertTrue($result);
     }
 
+    #[DataProvider('provideNotOperatorAfterPunctuation')]
+    public function testNotOperatorAfterPunctuation(string $expression, mixed $expected)
+    {
+        $expressionLanguage = new ExpressionLanguage();
+        $expressionLanguage->register('both', static fn ($a, $b) => \sprintf('(%s && %s)', $a, $b), static fn ($values, $a, $b) => $a && $b);
+
+        $this->assertSame($expected, $expressionLanguage->evaluate($expression, ['foo' => false]));
+
+        $foo = false;
+        $this->assertSame($expected, eval(\sprintf('return %s;', $expressionLanguage->compile($expression, ['foo']))));
+    }
+
+    public static function provideNotOperatorAfterPunctuation(): iterable
+    {
+        yield 'array' => ['[not foo, 1]', [true, 1]];
+        yield 'array without whitespace' => ['[1,not foo]', [1, true]];
+        yield 'array access' => ['["a", "b"][not foo]', 'b'];
+        yield 'function arguments' => ['both(true,not foo)', true];
+        yield 'hash value' => ['{a:not foo}', ['a' => true]];
+        yield 'ternary' => ['foo ?not foo:not (not foo)', false];
+        yield 'unary operator' => ['!not foo', false];
+        yield 'binary operator' => ['true==not foo', true];
+        yield 'hash key' => ['{not : 1}', ['not' => 1]];
+    }
+
     #[DataProvider('getRegisterCallbacks')]
     public function testRegisterAfterParse($registerCallback)
     {

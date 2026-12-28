@@ -69,6 +69,9 @@ class AcceptHeaderItemTest extends TestCase
     public static function provideToStringData()
     {
         return [
+            ['text/html', ['q' => '0'], 'text/html;q=0'],
+            ['text/html', ['q' => '1'], 'text/html'],
+            ['text/plain', ['charset' => 'utf-8', 'q' => '0.5'], 'text/plain;q=0.5; charset=utf-8'],
             [
                 'text/html', [],
                 'text/html',

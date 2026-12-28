@@ -864,6 +864,103 @@ class HtmlSanitizerCustomTest extends TestCase
         $this->assertSame('<img />', $this->sanitize($config, '<img src="https://0/image.png" />'));
     }
 
+    #[DataProvider('provideAllowedCss')]
+    public function testAllowCssProperties(string $style, string $expected)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p', ['style'])
+            ->allowCssProperties(['color', 'background', 'font', 'font-family', 'width', '--Progress'])
+        ;
+
+        $this->assertSame(\sprintf('<p style="%s">Hello</p>', $expected), $this->sanitize($config, \sprintf('<p style="%s">Hello</p>', $style)));
+    }
+
+    public static function provideAllowedCss(): iterable
+    {
+        yield 'keyword and length' => ['color: red; width: 50.5%', 'color: red; width: 50.5%'];
+        yield 'negative number' => ['width: -.5em', 'width: -.5em'];
+        yield 'hex color' => ['color: #1a1f36', 'color: #1a1f36'];
+        yield 'rgb color' => ['color: rgb(1 2 3 / 50%)', 'color: rgb(1 2 3 / 50%)'];
+        yield 'hsla color' => ['color: HSLA(120deg, 50%, 50%, .5)', 'color: HSLA(120deg, 50%, 50%, .5)'];
+        yield 'oklch color' => ['color: oklch(0.7 0.1 200)', 'color: oklch(0.7 0.1 200)'];
+        yield 'slash' => ['font: 12px/1.5 Arial, sans-serif', 'font: 12px/1.5 Arial, sans-serif'];
+        yield 'single quotes' => ["font-family: 'Segoe UI'", 'font-family: &#039;Segoe UI&#039;'];
+        yield 'double quotes' => ['font-family: &quot;Segoe UI&quot;, serif', 'font-family: &#34;Segoe UI&#34;, serif'];
+        yield 'underscores' => ['font-family: __Inter_d65c78', 'font-family: __Inter_d65c78'];
+        yield 'non-ASCII letters' => ["font-family: 微软雅黑, 'ＭＳ Ｐゴシック'", 'font-family: 微软雅黑, &#039;ＭＳ Ｐゴシック&#039;'];
+        yield 'no spaces, and one semicolon too many' => ['color:red;;width:1px;', 'color: red; width: 1px'];
+        yield 'line breaks' => ["\n  font:\r\n    12px\n\tArial;\n", 'font: 12px Arial'];
+        yield 'upper case' => ['COLOR: Red', 'color: Red'];
+        yield 'custom property' => ['--Progress: 50%; --progress: 10%', '--Progress: 50%'];
+        yield 'important' => ['color: red !important; width: 1px ! IMPORTANT', 'color: red; width: 1px'];
+        yield 'comment' => ['color: /* red; width: 1px; */ blue', 'color: blue'];
+        yield 'unclosed comment' => ['color: red /*; width: 1px', 'color: red'];
+    }
+
+    #[DataProvider('provideDroppedCss')]
+    public function testAllowCssPropertiesDropsOtherDeclarations(string $declaration)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p', ['style'])
+            ->allowCssProperties(['color', 'background', 'font-family', 'width'])
+        ;
+
+        $this->assertSame('<p>Hello</p>', $this->sanitize($config, \sprintf('<p style="%s">Hello</p>', $declaration)));
+        $this->assertSame('<p style="color: red; width: 1px">Hello</p>', $this->sanitize($config, \sprintf('<p style="color: red; %s; width: 1px">Hello</p>', $declaration)));
+    }
+
+    public static function provideDroppedCss(): iterable
+    {
+        yield 'other property' => ['position: fixed'];
+        yield 'other property with an escape' => ['\\70osition: fixed'];
+        yield 'other property split by a comment' => ['pos/**/ition: fixed'];
+        yield 'allowed property split by a comment' => ['co/**/lor: blue'];
+        yield 'url' => ['background: url(https://evil.example/t.gif)'];
+        yield 'quoted url' => ["background: red url('https://evil.example/t.gif')"];
+        yield 'upper case url' => ['background: URL(https://evil.example/t.gif)'];
+        yield 'url with an escape' => ['background: u\\72l(https://evil.example/t.gif)'];
+        yield 'relative url' => ['background: url(t.gif)'];
+        yield 'image-set' => ["background: image-set('t.gif' 1x)"];
+        yield 'src' => ["background: src('t.gif')"];
+        yield 'variable' => ['color: var(--color)'];
+        yield 'expression' => ['width: expression(alert)'];
+        yield 'url in a color' => ['color: rgb(url(t.gif))'];
+        yield 'function with the name of a color at the end' => ['color: x-rgb(1 2 3)'];
+        yield 'other property in quotes' => ["font-family: 'a;position: fixed'"];
+        yield 'unclosed quote' => ["font-family: 'a"];
+        yield 'colon in quotes' => ["font-family: 'a: b'"];
+        yield 'escape' => ['width: 1px\\9'];
+        yield 'escape in quotes' => ["font-family: 'a\\' b'"];
+        yield 'block' => ['color: {red}'];
+        yield 'closing brace' => ['color: red}'];
+        yield 'unclosed parenthesis' => ['color: rgb(1 2 3'];
+        yield 'less-than sign' => ['color: &lt;red'];
+        yield 'at sign' => ['color: @red'];
+        yield 'no value' => ['color:'];
+        yield 'only important' => ['color: !important'];
+        yield 'no colon' => ['color'];
+    }
+
+    public function testAllowCssPropertiesWithAnEmptyList()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p', ['style'])
+            ->allowCssProperties([])
+        ;
+
+        $this->assertSame('<p>Hello</p>', $this->sanitize($config, '<p style="color: red">Hello</p>'));
+    }
+
+    public function testAllowCssPropertiesDoesNotAllowTheStyleAttribute()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p')
+            ->allowCssProperties(['color'])
+        ;
+
+        $this->assertSame('<p>Hello</p>', $this->sanitize($config, '<p style="color: red">Hello</p>'));
+    }
+
     public function testAllowMediasHostsInSrcset()
     {
         $config = (new HtmlSanitizerConfig())

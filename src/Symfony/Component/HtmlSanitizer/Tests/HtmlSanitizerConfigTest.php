@@ -27,6 +27,7 @@ class HtmlSanitizerConfigTest extends TestCase
         $this->assertNull($config->getAllowedLinkHosts());
         $this->assertSame(['http', 'https', 'data'], $config->getAllowedMediaSchemes());
         $this->assertNull($config->getAllowedMediaHosts());
+        $this->assertNull($config->getAllowedCssProperties());
         $this->assertFalse($config->getForceHttpsUrls());
     }
 
@@ -56,6 +57,9 @@ class HtmlSanitizerConfigTest extends TestCase
 
         $config = $config->allowRelativeMedias();
         $this->assertTrue($config->getAllowRelativeMedias());
+
+        $config = $config->allowCssProperties(['color']);
+        $this->assertSame(['color'], $config->getAllowedCssProperties());
 
         $config = $config->forceHttpsUrls();
         $this->assertTrue($config->getForceHttpsUrls());

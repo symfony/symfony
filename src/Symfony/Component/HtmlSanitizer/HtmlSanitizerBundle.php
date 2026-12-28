@@ -144,6 +144,12 @@ class HtmlSanitizerBundle extends AbstractBundle
                                 ->info('Allows relative URLs to be used in media source attributes (img, audio, video, ...).')
                                 ->defaultFalse()
                             ->end()
+                            ->arrayNode('allowed_css_properties', 'allowed_css_property')
+                                ->info('Allows only a given list of CSS properties to be used in style attributes.')
+                                ->defaultNull()
+                                ->acceptAndWrap(['string'])
+                                ->stringPrototype()->end()
+                            ->end()
                             ->arrayNode('with_attribute_sanitizers', 'with_attribute_sanitizer')
                                 ->resolvesAtCompileTime()
                                 ->info('Registers custom attribute sanitizers.')
@@ -234,6 +240,7 @@ class HtmlSanitizerBundle extends AbstractBundle
             }
             $def->addMethodCall('allowMediaHosts', [$sanitizerConfig['allowed_media_hosts']], true);
             $def->addMethodCall('allowRelativeMedias', [$sanitizerConfig['allow_relative_medias']], true);
+            $def->addMethodCall('allowCssProperties', [$sanitizerConfig['allowed_css_properties']], true);
 
             // Custom attribute sanitizers
             foreach ($sanitizerConfig['with_attribute_sanitizers'] as $serviceName) {

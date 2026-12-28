@@ -26,6 +26,11 @@ use Symfony\Component\Validator\Exception\UnexpectedValueException;
  */
 class TimezoneValidator extends ConstraintValidator
 {
+    /**
+     * @var array<int, array<string, array<string, true>>>
+     */
+    private static array $timezones = [];
+
     public function validate(mixed $value, Constraint $constraint): void
     {
         if (!$constraint instanceof Timezone) {
@@ -51,10 +56,12 @@ class TimezoneValidator extends ConstraintValidator
             return;
         }
 
-        if (
-            \in_array($value, self::getPhpTimezones($constraint->zone, $constraint->countryCode), true)
-            || \in_array($value, self::getIntlTimezones($constraint->zone, $constraint->countryCode), true)
-        ) {
+        $timezones = self::$timezones[$constraint->zone][$constraint->countryCode ?? ''] ??= array_fill_keys(array_merge(
+            self::getPhpTimezones($constraint->zone, $constraint->countryCode),
+            self::getIntlTimezones($constraint->zone, $constraint->countryCode),
+        ), true);
+
+        if (isset($timezones[$value])) {
             return;
         }
 

@@ -52,6 +52,13 @@ class HeaderUtilsTest extends TestCase
             [[['foo_cookie', 'foo='], ['expires', 'Tue, 22-Sep-2020 06:27:09 GMT'], ['path', '/']], 'foo_cookie=foo=; expires=Tue, 22-Sep-2020 06:27:09 GMT; path=/', ';='],
             [[['foo_cookie', 'foo=a=b'], ['expires', 'Tue, 22-Sep-2020 06:27:09 GMT'], ['path', '/']], 'foo_cookie=foo="a=b"; expires=Tue, 22-Sep-2020 06:27:09 GMT; path=/', ';='],
 
+            // unquoted values keep the same semantics as quoted ones
+            [[['a', 'b= '], ['c', 'd']], 'a=b= ; c=d', ';='],
+            [[['a', 'b c'], ['d', 'e f']], 'a b c, d e f', ', '],
+            [[['a'], ['b', 'c']], 'a;;b=c', ';='],
+            [[['', ''], ['a', '']], '=,a=', ',='],
+            [[[['a']], [['b', 'c']]], 'a,,;, ; ;,b=c;', ',;='],
+
             // These are not a valid header values. We test that they parse anyway,
             // and that both the valid and invalid parts are returned.
             [[], '', ','],
@@ -321,7 +328,11 @@ class HeaderUtilsTest extends TestCase
         $limit = ini_set('pcre.backtrack_limit', '100');
 
         try {
-            $this->assertSame([], HeaderUtils::split('a=b, c='.str_repeat('d ', 100).'d, e=f', ',='));
+            // the quoted value forces the regexp path, which gives up rather than returning a partial result
+            $this->assertSame([], HeaderUtils::split('a="b", c='.str_repeat('d ', 100).'d, e=f', ',='));
+
+            // without quotes, splitting does not use the regexp and is not affected by the backtrack limit
+            $this->assertSame([['a', 'b'], ['c', str_repeat('d ', 100).'d'], ['e', 'f']], HeaderUtils::split('a=b, c='.str_repeat('d ', 100).'d, e=f', ',='));
         } finally {
             ini_set('pcre.backtrack_limit', $limit);
         }

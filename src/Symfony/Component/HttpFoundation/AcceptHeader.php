@@ -172,6 +172,10 @@ class AcceptHeader
      */
     private function getCanonicalKey(AcceptHeaderItem $item): string
     {
+        if (!$item->getAttributes()) {
+            return $item->getValue();
+        }
+
         $parts = [];
 
         // Normalize and sort attributes for consistent key generation

@@ -313,12 +313,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     #[DataProvider('getInvalidRGB')]
     public function testInvalidRGB($cssColor)
     {
-        $this->validate($cssColor, new CssColor([
-            CssColor::BASIC_NAMED_COLORS,
-            CssColor::EXTENDED_NAMED_COLORS,
-            CssColor::SYSTEM_COLORS,
-            CssColor::KEYWORDS,
-        ], 'myMessage'));
+        $this->validate($cssColor, new CssColor(CssColor::RGB, 'myMessage'));
 
         $this->buildViolation('myMessage')
             ->setParameter('{{ value }}', '"'.$cssColor.'"')
@@ -334,12 +329,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     #[DataProvider('getInvalidRGBA')]
     public function testInvalidRGBA($cssColor)
     {
-        $this->validate($cssColor, new CssColor([
-            CssColor::BASIC_NAMED_COLORS,
-            CssColor::EXTENDED_NAMED_COLORS,
-            CssColor::SYSTEM_COLORS,
-            CssColor::KEYWORDS,
-        ], 'myMessage'));
+        $this->validate($cssColor, new CssColor(CssColor::RGBA, 'myMessage'));
 
         $this->buildViolation('myMessage')
             ->setParameter('{{ value }}', '"'.$cssColor.'"')
@@ -361,12 +351,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     #[DataProvider('getInvalidHSL')]
     public function testInvalidHSL($cssColor)
     {
-        $this->validate($cssColor, new CssColor([
-            CssColor::BASIC_NAMED_COLORS,
-            CssColor::EXTENDED_NAMED_COLORS,
-            CssColor::SYSTEM_COLORS,
-            CssColor::KEYWORDS,
-        ], 'myMessage'));
+        $this->validate($cssColor, new CssColor(CssColor::HSL, 'myMessage'));
 
         $this->buildViolation('myMessage')
             ->setParameter('{{ value }}', '"'.$cssColor.'"')
@@ -382,12 +367,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     #[DataProvider('getInvalidHSLA')]
     public function testInvalidHSLA($cssColor)
     {
-        $this->validate($cssColor, new CssColor([
-            CssColor::BASIC_NAMED_COLORS,
-            CssColor::EXTENDED_NAMED_COLORS,
-            CssColor::SYSTEM_COLORS,
-            CssColor::KEYWORDS,
-        ], 'myMessage'));
+        $this->validate($cssColor, new CssColor(CssColor::HSLA, 'myMessage'));
 
         $this->buildViolation('myMessage')
             ->setParameter('{{ value }}', '"'.$cssColor.'"')

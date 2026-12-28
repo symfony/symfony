@@ -446,11 +446,14 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
             // A type property is read to pick the class, but it's written only when the metadata of the class and the context allow it
             $groups = $this->getGroups($context);
+            // The type property doesn't pick the class of an existing object, so it needs a group like the other attributes
+            $isGroupRequired = null !== $this->extractObjectToPopulate($type, $context, self::OBJECT_TO_POPULATE);
 
             foreach ($typeProperties as $typeProperty) {
                 $attributeMetadata = $this->getAttributeMetadata($mappedClass, $typeProperty);
+                $attributeGroups = $attributeMetadata?->getGroups() ?? [];
 
-                if (!$this->isAllowedAttribute($mappedClass, $typeProperty, $format, $context) || ($attributeMetadata && ($attributeMetadata->isIgnored() || ($groups && $attributeMetadata->getGroups() && !array_intersect(array_merge($attributeMetadata->getGroups(), ['*']), $groups))))) {
+                if (!$this->isAllowedAttribute($mappedClass, $typeProperty, $format, $context) || $attributeMetadata?->isIgnored() || ($groups && ($attributeGroups || $isGroupRequired) && !array_intersect(array_merge($attributeGroups, ['*']), $groups))) {
                     $excludedTypeProperties[$typeProperty] = true;
                 }
             }

@@ -69,6 +69,33 @@ class GenericLinkProviderTest extends TestCase
         $this->assertNotContains($link1, $links);
     }
 
+    public function testAddingTheSameLinkPreservesOrder()
+    {
+        $first = new Link('next', '/2');
+        $second = new Link('last', '/5');
+        $provider = new GenericLinkProvider([$first, $second]);
+
+        $this->assertSame([$first, $second], $provider->withLink($first)->getLinks());
+    }
+
+    public function testRemovingOneOfTwoEqualLinks()
+    {
+        $first = new Link('next', '/2');
+        $second = clone $first;
+        $provider = new GenericLinkProvider([$first, $second]);
+
+        $this->assertSame([$second], $provider->withoutLink($first)->getLinks());
+        $this->assertSame([$first, $second], $provider->getLinks());
+    }
+
+    public function testRemovingAnUnknownLinkPreservesRelations()
+    {
+        $link = new Link('next', '/2');
+        $provider = new GenericLinkProvider([$link]);
+
+        $this->assertSame([$link], $provider->withoutLink(clone $link)->getLinksByRel('next'));
+    }
+
     public function testCanRemoveLinks()
     {
         $link = (new Link())

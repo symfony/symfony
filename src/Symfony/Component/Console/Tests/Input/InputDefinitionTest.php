@@ -54,16 +54,36 @@ class InputDefinitionTest extends TestCase
         $this->assertSame(['foo' => $this->foo, 'bar' => $this->bar], $definition->getOptions(), '__construct() takes an array of InputOption objects as its first argument');
     }
 
+    public function testSetDefinitionReplacesArgumentsAndOptions()
+    {
+        $definition = new InputDefinition([new InputArgument('source'), new InputOption('format', 'f')]);
+        $option = new InputOption('force', 'f');
+        $argument = new InputArgument('target');
+
+        $definition->setDefinition([$option, $argument]);
+
+        $this->assertSame(['target' => $argument], $definition->getArguments());
+        $this->assertSame(['force' => $option], $definition->getOptions());
+        $this->assertSame($option, $definition->getOptionForShortcut('f'));
+    }
+
     public function testSetArguments()
     {
-        $this->initializeArguments();
-
         $definition = new InputDefinition();
-        $definition->setArguments([$this->foo]);
-        $this->assertSame(['foo' => $this->foo], $definition->getArguments(), '->setArguments() sets the array of InputArgument objects');
-        $definition->setArguments([$this->bar]);
+        $definition->setArguments([
+            new InputArgument('source', InputArgument::REQUIRED),
+            new InputArgument('destination', InputArgument::REQUIRED),
+            new InputArgument('files', InputArgument::IS_ARRAY),
+        ]);
+        $this->assertSame(\PHP_INT_MAX, $definition->getArgumentCount());
+        $this->assertSame(2, $definition->getArgumentRequiredCount());
 
-        $this->assertSame(['bar' => $this->bar], $definition->getArguments(), '->setArguments() clears all InputArgument objects');
+        $target = new InputArgument('target', InputArgument::REQUIRED);
+        $definition->setArguments([$target]);
+
+        $this->assertSame(['target' => $target], $definition->getArguments());
+        $this->assertSame(1, $definition->getArgumentCount());
+        $this->assertSame(1, $definition->getArgumentRequiredCount());
     }
 
     public function testAddArguments()
@@ -192,23 +212,21 @@ class InputDefinitionTest extends TestCase
 
     public function testSetOptions()
     {
-        $this->initializeOptions();
+        $definition = new InputDefinition([new InputOption('color', 'c', InputOption::VALUE_NEGATABLE)]);
+        $this->assertTrue($definition->hasShortcut('c'));
+        $this->assertTrue($definition->hasNegation('no-color'));
+        $this->assertSame('color', $definition->negationToName('no-color'));
 
-        $definition = new InputDefinition([$this->foo]);
-        $this->assertSame(['foo' => $this->foo], $definition->getOptions(), '->setOptions() sets the array of InputOption objects');
-        $definition->setOptions([$this->bar]);
-        $this->assertSame(['bar' => $this->bar], $definition->getOptions(), '->setOptions() clears all InputOption objects');
-    }
+        $option = new InputOption('verbose', 'v');
+        $definition->setOptions([$option]);
 
-    public function testSetOptionsClearsOptions()
-    {
+        $this->assertSame(['verbose' => $option], $definition->getOptions());
+        $this->assertSame($option, $definition->getOptionForShortcut('v'));
+        $this->assertFalse($definition->hasNegation('no-color'));
+
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('The "-f" option does not exist.');
-        $this->initializeOptions();
-
-        $definition = new InputDefinition([$this->foo]);
-        $definition->setOptions([$this->bar]);
-        $definition->getOptionForShortcut('f');
+        $this->expectExceptionMessage('The "-c" option does not exist.');
+        $definition->getOptionForShortcut('c');
     }
 
     public function testAddOptions()

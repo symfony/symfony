@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T17:53:00Z
+
+Thanks @AurelienPillevesse, that's a nice gain! I pushed a shorter version of `splitUnquoted()`. It gives the same results as the regexp and it's a bit faster.
+
+I also added a test case for empty groups like `a,,;,b=c`. My first attempt broke them, and no test failed.

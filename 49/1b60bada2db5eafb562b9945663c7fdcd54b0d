@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T07:29:20Z
+
+Thanks @AurelienPillevesse! I pushed a small addition: the converter now throws when the regexp fails, like `CamelCaseToSnakeCaseNameConverter` does. That was also what Psalm reported.

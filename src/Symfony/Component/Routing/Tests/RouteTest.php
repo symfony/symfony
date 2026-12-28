@@ -328,6 +328,9 @@ class RouteTest extends TestCase
     {
         yield [new Route('/foo/{bar?}'), '/foo/{bar}', '', ['bar' => null], []];
         yield [new Route('/foo/{bar?baz}'), '/foo/{bar}', '', ['bar' => 'baz'], []];
+        yield [new Route('/{lang<[a-z]{2}>?en}/{page<\d+>?0}'), '/{lang}/{page}', '', ['lang' => 'en', 'page' => '0'], ['lang' => '[a-z]{2}', 'page' => '\d+']];
+        yield [new Route('/{!lang?en}/{page?}'), '/{!lang}/{page}', '', ['lang' => 'en', 'page' => null], []];
+        yield [new Route('/{lang?en}/{page?1}', ['lang' => 'fr']), '/{lang}/{page}', '', ['lang' => 'fr', 'page' => '1'], []];
         yield [new Route('/foo/{bar?baz<buz>}'), '/foo/{bar}', '', ['bar' => 'baz<buz>'], []];
         yield [new Route('/foo/{!bar?baz<buz>}'), '/foo/{!bar}', '', ['bar' => 'baz<buz>'], []];
         yield [new Route('/foo/{bar?}', ['bar' => 'baz']), '/foo/{bar}', '', ['bar' => 'baz'], []];

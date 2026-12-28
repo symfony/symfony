@@ -17,6 +17,9 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\DependencyInjection\RegisterCommandArgumentLocatorsPass;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\RawInputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireInline;
@@ -38,7 +41,7 @@ class RegisterCommandArgumentLocatorsPassTest extends TestCase
 
         $pass->process($container);
 
-        $this->assertTrue(true);
+        $this->assertFalse($container->hasDefinition('console.argument_resolver.service'));
     }
 
     public function testProcessWithServiceArguments()
@@ -149,8 +152,9 @@ class RegisterCommandArgumentLocatorsPassTest extends TestCase
     public function testProcessWithManualArgumentMapping()
     {
         $container = new ContainerBuilder();
-        $container->register('my.logger', LoggerInterface::class);
-        $container->register('console.argument_resolver.service')->addArgument(null);
+        $container->register(LoggerInterface::class, NullLogger::class);
+        $container->register('my.logger', NullLogger::class)->setPublic(true);
+        $resolver = $container->register('console.argument_resolver.service', \stdClass::class)->addArgument(null);
 
         $command = new Definition(CommandWithServiceArguments::class);
         $command->addTag('console.command', ['command' => 'test:command']);
@@ -163,13 +167,12 @@ class RegisterCommandArgumentLocatorsPassTest extends TestCase
         $pass = new RegisterCommandArgumentLocatorsPass();
         $pass->process($container);
 
-        $serviceResolverDef = $container->getDefinition('console.argument_resolver.service');
-        $commandLocatorRef = $serviceResolverDef->getArgument(0);
+        $locatorId = (string) $resolver->getArgument(0);
+        $container->getDefinition($locatorId)->setPublic(true);
+        $container->compile();
 
-        $commandLocator = $container->getDefinition((string) $commandLocatorRef);
-        $commands = $commandLocator->getArgument(0);
-
-        $this->assertArrayHasKey('test:command', $commands);
+        $locator = $container->get($locatorId)->get('test:command');
+        $this->assertSame($container->get('my.logger'), $locator->get('logger'));
     }
 
     public function testProcessSkipsInputOutputParameters()
@@ -487,7 +490,7 @@ class CommandWithCompositeTypes
 
 class CommandWithInputOutput
 {
-    public function __invoke(\Symfony\Component\Console\Input\InputInterface $input, \Symfony\Component\Console\Output\OutputInterface $output): void
+    public function __invoke(InputInterface $input, RawInputInterface $rawInput, OutputInterface $output): void
     {
     }
 }

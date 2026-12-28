@@ -12,6 +12,7 @@
 namespace Symfony\Component\Routing\Tests\Loader;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Exception\LoaderLoadException;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Loader\LoaderResolver;
 use Symfony\Component\Config\Loader\LoaderResolverInterface;
@@ -22,10 +23,22 @@ use Symfony\Component\Routing\RouteCompiler;
 
 class DelegatingLoaderTest extends TestCase
 {
-    public function testConstructorApi()
+    public function testNestedLoadIsRejectedButCanBeRetriedAfterwards()
     {
-        new DelegatingLoader(new LoaderResolver());
-        $this->assertTrue(true, '__construct() takes a LoaderResolverInterface as its first argument.');
+        $routes = new RouteCollection();
+        $loader = $this->createStub(LoaderInterface::class);
+        $loader->method('supports')->willReturn(true);
+        $delegatingLoader = new DelegatingLoader(new LoaderResolver([$loader]));
+        $loader->method('load')->willReturnCallback(static fn (string $resource) => 'routes.yaml' === $resource ? $delegatingLoader->load('nested.yaml') : $routes);
+
+        try {
+            $delegatingLoader->load('routes.yaml');
+            $this->fail('A nested load should throw a LoaderLoadException.');
+        } catch (LoaderLoadException $e) {
+            $this->assertStringContainsString('nested.yaml', $e->getMessage());
+        }
+
+        $this->assertSame($routes, $delegatingLoader->load('nested.yaml'));
     }
 
     public function testLoadDefaultOptions()

@@ -462,7 +462,8 @@ class TextDescriptor extends Descriptor
 
     protected function describeContainerEnvVars(array $envs, array $options = []): void
     {
-        $dump = new Dumper($this->output);
+        $dumper = new Dumper($this->output);
+        $dump = static fn (mixed $value) => OutputFormatter::escape($dumper($value));
         $options['output']->title('Symfony Container Environment Variables');
 
         if (null !== $name = $options['name'] ?? null) {

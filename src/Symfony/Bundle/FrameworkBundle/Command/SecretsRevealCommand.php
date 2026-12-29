@@ -56,7 +56,7 @@ final class SecretsRevealCommand extends Command
         $name = (string) $input->getArgument('name');
 
         if (null !== $localSecrets && \array_key_exists($name, $localSecrets)) {
-            $io->writeln($localSecrets[$name]);
+            $io->writeln($localSecrets[$name], OutputInterface::OUTPUT_RAW);
         } else {
             if (!\array_key_exists($name, $secrets)) {
                 $io->error(\sprintf('The secret "%s" does not exist.', $name));
@@ -68,7 +68,7 @@ final class SecretsRevealCommand extends Command
                 return self::INVALID;
             }
 
-            $io->writeln($secrets[$name]);
+            $io->writeln($secrets[$name], OutputInterface::OUTPUT_RAW);
         }
 
         return self::SUCCESS;

@@ -34,6 +34,17 @@ class SecretsRevealCommandTest extends TestCase
         $this->assertEquals('secretValue', trim($tester->getDisplay(true)));
     }
 
+    public function testExecuteKeepsTextThatLooksLikeStyleTags()
+    {
+        $vault = $this->createStub(AbstractVault::class);
+        $vault->method('list')->willReturn(['secretKey' => '<info>a</info>\\<b']);
+
+        $tester = new CommandTester(new SecretsRevealCommand($vault));
+        $this->assertSame(Command::SUCCESS, $tester->execute(['name' => 'secretKey']));
+
+        $this->assertSame('<info>a</info>\\<b', trim($tester->getDisplay(true)));
+    }
+
     public function testInvalidName()
     {
         $vault = $this->createStub(AbstractVault::class);

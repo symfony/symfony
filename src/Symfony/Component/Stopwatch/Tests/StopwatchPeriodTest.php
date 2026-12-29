@@ -20,14 +20,14 @@ class StopwatchPeriodTest extends TestCase
     #[DataProvider('provideTimeValues')]
     public function testGetStartTime($start, $useMorePrecision, $expected)
     {
-        $period = new StopwatchPeriod($start, $start, $useMorePrecision);
+        $period = new StopwatchPeriod($start, $start + 1, $useMorePrecision);
         $this->assertSame($expected, $period->getStartTime());
     }
 
     #[DataProvider('provideTimeValues')]
     public function testGetEndTime($end, $useMorePrecision, $expected)
     {
-        $period = new StopwatchPeriod($end, $end, $useMorePrecision);
+        $period = new StopwatchPeriod($end - 1, $end, $useMorePrecision);
         $this->assertSame($expected, $period->getEndTime());
     }
 
@@ -59,5 +59,8 @@ class StopwatchPeriodTest extends TestCase
         yield [2, 3.13, true, 1.13];
         yield [2.71, 3.14, false, 1];
         yield [2.71, 3.14, true, 0.43];
+        yield [1.25, 1.75, false, 0];
+        yield [1.25, 1.75, true, 0.5];
+        yield [1.75, 2.25, true, 0.5];
     }
 }

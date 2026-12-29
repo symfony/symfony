@@ -187,7 +187,7 @@ class PeriodicalTrigger implements StatefulTriggerInterface
         $offset = $date->getOffset();
         $previousOffset = $date->modify('-1 day')->getOffset();
         if ($previousOffset > $offset) {
-            $first = $date->setTimestamp($date->getTimestamp() + $offset - $previousOffset);
+            $first = $date->sub(new \DateInterval(\sprintf('PT%dS', $previousOffset - $offset)));
             if ($first->format('Y-m-d H:i:s.u') === $formatted && $first->getOffset() === $previousOffset) {
                 return $first;
             }

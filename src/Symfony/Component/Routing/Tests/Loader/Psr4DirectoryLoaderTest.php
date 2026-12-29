@@ -96,7 +96,45 @@ class Psr4DirectoryLoaderTest extends TestCase
         );
 
         $this->assertNull($collection->get('my_route'));
+        $this->assertNotNull($collection->get('sub_my_route'));
         $this->assertNotNull($collection->get('my_other_controller_one'));
+    }
+
+    public function testNestedControllersAreImportedOnce()
+    {
+        $imported = [];
+        $locator = new FileLocator(\dirname(__DIR__).'/Fixtures');
+        $loader = new DelegatingLoader(
+            new LoaderResolver([
+                new Psr4DirectoryLoader($locator),
+                new class($imported) extends AttributeClassLoader {
+                    public function __construct(
+                        private array &$imported,
+                    ) {
+                        parent::__construct();
+                    }
+
+                    public function load(mixed $class, ?string $type = null): RouteCollection
+                    {
+                        $this->imported[] = $class;
+
+                        return parent::load($class, $type);
+                    }
+
+                    protected function configureRoute(Route $route, \ReflectionClass $class, \ReflectionMethod $method, object $attr): void
+                    {
+                        $route->setDefault('_controller', $class->getName().'::'.$method->getName());
+                    }
+                },
+            ])
+        );
+
+        $loader->load(
+            ['path' => 'Psr4Controllers', 'namespace' => 'Symfony\Component\Routing\Tests\Fixtures\Psr4Controllers'],
+            'attribute'
+        );
+
+        $this->assertSame(array_values(array_unique($imported)), $imported);
     }
 
     #[DataProvider('provideNamespacesThatNeedTrimming')]

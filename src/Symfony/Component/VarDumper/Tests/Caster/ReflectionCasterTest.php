@@ -11,8 +11,13 @@
 
 namespace Symfony\Component\VarDumper\Tests\Caster;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\VarDumper\Caster\Caster;
+use Symfony\Component\VarDumper\Cloner\ClonerInterface;
+use Symfony\Component\VarDumper\Cloner\Data;
+use Symfony\Component\VarDumper\Cloner\Stub;
+use Symfony\Component\VarDumper\Dumper\DataDumperInterface;
 use Symfony\Component\VarDumper\Test\VarDumperTestTrait;
 use Symfony\Component\VarDumper\Tests\Fixtures\ExtendsReflectionTypeFixture;
 use Symfony\Component\VarDumper\Tests\Fixtures\GeneratorDemo;
@@ -451,6 +456,51 @@ class ReflectionCasterTest extends TestCase
                 EOTXT,
             $f
         );
+    }
+
+    #[DataProvider('provideNamespacedReturnTypes')]
+    public function testNamespacedReturnTypes(\Closure $closure, string $expectedSignature, string $expectedReturnType)
+    {
+        $this->assertDumpMatchesFormat(
+            <<<EOTXT
+                Closure(): {$expectedSignature} {
+                  returnType: "{$expectedReturnType}"
+                  class: "Symfony\Component\VarDumper\Tests\Caster\ReflectionCasterTest"
+                  file: "%s"
+                  line: "%s"
+                }
+                EOTXT,
+            $closure
+        );
+    }
+
+    public static function provideNamespacedReturnTypes(): iterable
+    {
+        yield 'nullable' => [
+            static fn (): ?Stub => null,
+            '?Stub',
+            '?Symfony\Component\VarDumper\Cloner\Stub',
+        ];
+        yield 'union' => [
+            static function (): Stub|Data { throw new \LogicException(); },
+            'Stub|Data',
+            'Symfony\Component\VarDumper\Cloner\Stub|Symfony\Component\VarDumper\Cloner\Data',
+        ];
+        yield 'intersection' => [
+            static function (): ClonerInterface&DataDumperInterface { throw new \LogicException(); },
+            'ClonerInterface&DataDumperInterface',
+            'Symfony\Component\VarDumper\Cloner\ClonerInterface&Symfony\Component\VarDumper\Dumper\DataDumperInterface',
+        ];
+        yield 'DNF' => [
+            static fn (): (ClonerInterface&DataDumperInterface)|null => null,
+            '(ClonerInterface&DataDumperInterface)|null',
+            '(Symfony\Component\VarDumper\Cloner\ClonerInterface&Symfony\Component\VarDumper\Dumper\DataDumperInterface)|null',
+        ];
+        yield 'named' => [
+            static function (): Stub { throw new \LogicException(); },
+            'Stub',
+            'Symfony\Component\VarDumper\Cloner\Stub',
+        ];
     }
 
     public function testGenerator()

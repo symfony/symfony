@@ -45,13 +45,13 @@
     {%- set attr = attr|merge({class: attr.class|default('mt-2')}) -%}
     <div {{ block('widget_container_attributes') }}>
         {%- for child in form %}
-            <label class="flex items-center label mb-2">
+            <div class="flex items-center gap-1.5 mb-2">
                 {%- set child_attr = child.vars.help ? child.vars.attr|merge({'aria-describedby': child.vars.id ~ '_help'}) : child.vars.attr -%}
                 {{- form_widget(child, {attr: child_attr}) -}}
                 {%- if child.vars.label is not same as(false) -%}
                     {{- form_label(child, null, {translation_domain: choice_translation_domain, label_attr: {class: ''}, required: false}) -}}
                 {%- endif -%}
-            </label>
+            </div>
             {{- form_help(child) -}}
         {% endfor -%}
     </div>
@@ -62,6 +62,10 @@
     {%- set widget_attr = {} -%}
     {%- if help is not empty -%}
         {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
+    {%- endif -%}
+    {%- if errors|length > 0 -%}
+        {%- set aria_describedby = (help is not empty ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
+        {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' '), 'aria-invalid': 'true'}} -%}
     {%- endif -%}
     <div{% with {attr: row_attr} %}{{ block('attributes') }}{% endwith %}>
         {{- form_errors(form) -}}

@@ -29,6 +29,7 @@ class EmptyStringParserTest extends TestCase
         /** @var SelectorNode $selector */
         $selector = $selectors[0];
         $this->assertSame('Element[*]', (string) $selector->getTree());
+        $this->assertSame(0, $selector->getSpecificity()->getValue());
 
         $selectors = $parser->parse('this will produce an empty array');
         $this->assertCount(0, $selectors);

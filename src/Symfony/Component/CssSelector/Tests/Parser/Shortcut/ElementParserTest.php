@@ -22,7 +22,7 @@ use Symfony\Component\CssSelector\Parser\Shortcut\ElementParser;
 class ElementParserTest extends TestCase
 {
     #[DataProvider('getParseTestData')]
-    public function testParse($source, $representation)
+    public function testParse($source, $representation, int $specificity)
     {
         $parser = new ElementParser();
         $selectors = $parser->parse($source);
@@ -31,15 +31,16 @@ class ElementParserTest extends TestCase
         /** @var SelectorNode $selector */
         $selector = $selectors[0];
         $this->assertEquals($representation, (string) $selector->getTree());
+        $this->assertSame($specificity, $selector->getSpecificity()->getValue());
     }
 
     public static function getParseTestData()
     {
         return [
-            ['*', 'Element[*]'],
-            ['testel', 'Element[testel]'],
-            ['testns|*', 'Element[testns|*]'],
-            ['testns|testel', 'Element[testns|testel]'],
+            ['*', 'Element[*]', 0],
+            ['testel', 'Element[testel]', 1],
+            ['testns|*', 'Element[testns|*]', 0],
+            ['testns|testel', 'Element[testns|testel]', 1],
         ];
     }
 }

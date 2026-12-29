@@ -37,6 +37,10 @@ class CssAssetUrlCompilerTest extends TestCase
                         publicPathWithoutDigest: '/assets/images/foo(1).png',
                         publicPath: '/assets/images/foo(1).123456.png',
                     ),
+                    '/project/assets/images/foo bar.png' => new MappedAsset('images/foo bar.png',
+                        publicPathWithoutDigest: '/assets/images/foo bar.png',
+                        publicPath: '/assets/images/foo bar.123456.png',
+                    ),
                     '/project/assets/data/foo.png' => new MappedAsset('data/foo.png',
                         publicPathWithoutDigest: '/assets/data/foo.png',
                         publicPath: '/assets/data/foo.123456.png',
@@ -156,6 +160,24 @@ class CssAssetUrlCompilerTest extends TestCase
             'input' => 'body { background: url("images/foo(1).png"); }',
             'expectedOutput' => 'body { background: url("images/foo(1).123456.png"); }',
             'expectedDependencies' => ['images/foo(1).png'],
+        ];
+
+        yield 'spaces_in_double_quoted_path' => [
+            'input' => 'body { background: url("images/foo bar.png?v=1"); }',
+            'expectedOutput' => 'body { background: url("images/foo bar.123456.png?v=1"); }',
+            'expectedDependencies' => ['images/foo bar.png'],
+        ];
+
+        yield 'spaces_in_single_quoted_path' => [
+            'input' => "body { background: url( 'images/foo bar.png' ); }",
+            'expectedOutput' => 'body { background: url("images/foo bar.123456.png"); }',
+            'expectedDependencies' => ['images/foo bar.png'],
+        ];
+
+        yield 'spaces_in_unquoted_path_left_alone' => [
+            'input' => 'body { background: url(images/foo bar.png); }',
+            'expectedOutput' => 'body { background: url(images/foo bar.png); }',
+            'expectedDependencies' => [],
         ];
 
         yield 'single_quotes_in_double_quoted_query' => [
@@ -294,6 +316,12 @@ class CssAssetUrlCompilerTest extends TestCase
             'input' => "@import 'more-styles.css'",
             'expectedOutput' => '@import "more-styles.abcd123.css"',
             'expectedDependencies' => ['more-styles.css'],
+        ];
+
+        yield 'import_without_url_without_whitespace' => [
+            'input' => '@import"more-styles.css";@import\'more-styles.css\';',
+            'expectedOutput' => '@import"more-styles.abcd123.css";@import"more-styles.abcd123.css";',
+            'expectedDependencies' => ['more-styles.css', 'more-styles.css'],
         ];
 
         yield 'import_without_url_with_media_query' => [

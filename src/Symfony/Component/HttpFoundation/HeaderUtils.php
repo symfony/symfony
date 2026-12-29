@@ -364,8 +364,10 @@ class HeaderUtils
         }
 
         foreach ($partMatches as $matches) {
-            if ('' === $separators && '' !== $unquoted = self::unquote($matches[0][0])) {
-                $parts[] = $unquoted;
+            if ('' === $separators) {
+                if ('' !== $unquoted = self::unquote($matches[0][0])) {
+                    $parts[] = $unquoted;
+                }
             } elseif ($groupedParts = self::groupParts($matches, $separators, false)) {
                 $parts[] = $groupedParts;
             }

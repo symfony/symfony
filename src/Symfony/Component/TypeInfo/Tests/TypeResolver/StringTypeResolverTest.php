@@ -314,6 +314,7 @@ class StringTypeResolverTest extends TestCase
         yield [Type::collection(Type::object(\IteratorAggregate::class), Type::string()), \IteratorAggregate::class.'<string>'];
         yield [Type::collection(Type::object(\IteratorAggregate::class), Type::bool(), Type::string()), \IteratorAggregate::class.'<string, bool>'];
         yield [Type::collection(Type::object(DummyCollection::class), Type::bool(), Type::string()), DummyCollection::class.'<string, bool>'];
+        yield [Type::collection(Type::object(\Generator::class), Type::bool(), Type::string()), \Generator::class.'<string, bool, mixed, void>'];
 
         yield [Type::string(), 'String'];
         yield [Type::int(), 'Int'];

@@ -2127,7 +2127,15 @@ class FinderTest extends Iterator\RealIteratorTestCase
         $finder = new Finder();
 
         $this->assertSame('s3://bucket/test_dir/', $normalize->invoke($finder, 's3://bucket/test_dir'));
+        $this->assertSame('s3://bucket/test_dir/', $normalize->invoke($finder, 's3://bucket/test_dir/'));
         $this->assertSame('sftp://host/test_dir/', $normalize->invoke($finder, 'sftp://host/test_dir'));
+        $this->assertSame('s3://', $normalize->invoke($finder, 's3://'));
+        $this->assertSame('ftp://', $normalize->invoke($finder, 'ftp://'));
+        $this->assertSame('file:///', $normalize->invoke($finder, 'file:///'));
+        $this->assertSame('file:///', $normalize->invoke($finder, 'file://////'));
+        $this->assertSame('file:///tmp/', $normalize->invoke($finder, 'file:///tmp/'));
+        $this->assertSame('/', $normalize->invoke($finder, '/'));
+        $this->assertSame('/', $normalize->invoke($finder, '///'));
         $this->assertSame(__DIR__, $normalize->invoke($finder, __DIR__.'/'));
     }
 }

@@ -55,6 +55,9 @@ class CssSelectorConverterTest extends TestCase
         $converter = new CssSelectorConverter(false);
 
         $this->assertEquals('descendant-or-self::H1', $converter->toXPath('H1'));
+        $this->assertEquals('descendant-or-self::ns:*', $converter->toXPath('ns|*'));
+        $this->assertEquals("descendant-or-self::ns:*[@class and contains(concat(' ', normalize-space(@class), ' '), ' foo ')]", $converter->toXPath('ns|*.foo'));
+        $this->assertEquals("descendant-or-self::ns:*[@id = 'bar']", $converter->toXPath('ns|*#bar'));
 
         $converter = new CssSelectorConverter(false);
         // Test the cache layer

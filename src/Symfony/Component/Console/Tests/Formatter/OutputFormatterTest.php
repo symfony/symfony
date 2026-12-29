@@ -543,6 +543,20 @@ class OutputFormatterTest extends TestCase
         $this->assertSame("a\u{0301} e\u{0301}", $formatter->format("a\u{0301} <info>e\u{0301}</info>"));
         $this->assertSame('não é válido 日本語 😀', $formatter->format('não <info>é válido</info> 日本語 <comment>😀</comment>'));
     }
+
+    public function testInlineStyleCacheRespectsCustomStylesAndHrefCase()
+    {
+        $formatter = new OutputFormatter(true);
+
+        $this->assertSame("\033[31mfoo\033[39m", $formatter->format('<fg=red>foo</>'));
+        $this->assertSame("\033[31mbar\033[39m", $formatter->format('<FG=RED>bar</>'));
+
+        $formatter->setStyle('fg=red', new OutputFormatterStyle('green'));
+        $this->assertSame("\033[32mbaz\033[39m", $formatter->format('<fg=red>baz</>'));
+
+        $this->assertSame("\033]8;;https://example.com/Foo\033\\a\033]8;;\033\\", $formatter->format('<href=https://example.com/Foo>a</>'));
+        $this->assertSame("\033]8;;https://example.com/foo\033\\b\033]8;;\033\\", $formatter->format('<href=https://example.com/foo>b</>'));
+    }
 }
 
 class TableCell

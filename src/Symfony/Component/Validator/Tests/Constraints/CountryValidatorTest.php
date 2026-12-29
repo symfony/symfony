@@ -96,6 +96,8 @@ class CountryValidatorTest extends ConstraintValidatorTestCase
         return [
             ['foobar'],
             ['EN'],
+            ['GBR'],
+            ['gb'],
         ];
     }
 
@@ -138,6 +140,8 @@ class CountryValidatorTest extends ConstraintValidatorTestCase
             ['foobar'],
             ['GB'],
             ['ZZZ'],
+            ['gbr'],
+            ['Gbr'],
             ['zzz'],
         ];
     }

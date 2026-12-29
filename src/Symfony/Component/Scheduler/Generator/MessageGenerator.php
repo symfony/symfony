@@ -63,11 +63,15 @@ final class MessageGenerator implements MessageGeneratorInterface
         // the checkpoint has the timezone of the last run, and triggers without one use the timezone of the date they get
         $lastTime = $checkpoint->time()->setTimezone($now->getTimezone());
         $lastIndex = $checkpoint->index();
-        $heap = $this->heap($lastTime, $startTime, $lastIndex, $now, $previousHeap);
-        if ($previousHeap) {
-            // only pending messages are still due at $lastTime, and removing a message changes the index of the next ones
-            $lastIndex = -1;
+        $resuming = null !== $checkpoint->completed();
+        $completed = $checkpoint->completed() ?? [];
+        if (!$resuming && $lastIndex >= 0) {
+            // Older checkpoints only recorded the position in the schedule.
+            foreach (\array_slice($this->getSchedule()->getRecurringMessages(), 0, $lastIndex + 1) as $message) {
+                $completed[$message->getId()] = true;
+            }
         }
+        $heap = $this->heap($lastTime, $startTime, $lastIndex, $now, $previousHeap, $completed);
         $lock = $this->getSchedule()->getLock();
 
         while (!$heap->isEmpty() && $heap->top()[0] <= $now) {
@@ -82,7 +86,11 @@ final class MessageGenerator implements MessageGeneratorInterface
             if ($time < $lastTime) {
                 $time = $lastTime;
                 $yield = false;
-            } elseif ($time == $lastTime && $index <= $lastIndex) {
+            } elseif ($time > $lastTime) {
+                $resuming = false;
+                $lastTime = $time;
+                $completed = [];
+            } elseif (isset($completed[$id])) {
                 $yield = false;
             }
 
@@ -101,21 +109,25 @@ final class MessageGenerator implements MessageGeneratorInterface
             if ($yield) {
                 $context = new MessageContext($this->name, $id, $trigger, $time, $nextTime);
                 $lockLost = false;
+                $finished = false;
                 try {
                     foreach ($recurringMessage->getMessages($context) as $message) {
-                        if ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] >= [$time, $index])) {
+                        if ($lock?->isExpired() && !$this->reacquire($checkpoint, $now)) {
                             $lockLost = true;
                             break;
                         }
 
                         yield $context => $message;
                     }
+                    $finished = true;
                 } finally {
                     // when the lock expired during the run and another worker acquired it, that worker continues from the checkpoint
-                    $lockLost = $lockLost || ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] > [$time, $index]));
+                    $lockLost = $lockLost || ($lock?->isExpired() && !$this->reacquire($checkpoint, $now));
 
                     if (!$lockLost) {
-                        $checkpoint->save($time, $index);
+                        $completed[$id] = true;
+                        // Persist the set only when interrupted or resuming an interrupted tick.
+                        $checkpoint->saveProgress($time, $index, $resuming || !$finished ? $completed : null);
                     }
                 }
 
@@ -135,7 +147,19 @@ final class MessageGenerator implements MessageGeneratorInterface
         return $this->schedule ??= $this->scheduleProvider->getSchedule();
     }
 
-    private function heap(\DateTimeImmutable $time, \DateTimeImmutable $startTime, int $lastIndex, \DateTimeImmutable $now, ?TriggerHeap $previousHeap): TriggerHeap
+    private function reacquire(Checkpoint $checkpoint, \DateTimeImmutable $now): bool
+    {
+        $time = $checkpoint->time();
+        $index = $checkpoint->index();
+        $completed = $checkpoint->completed();
+
+        return $checkpoint->acquire($now) && $time == $checkpoint->time() && $index === $checkpoint->index() && $completed === $checkpoint->completed();
+    }
+
+    /**
+     * @param array<string, true> $completed
+     */
+    private function heap(\DateTimeImmutable $time, \DateTimeImmutable $startTime, int $lastIndex, \DateTimeImmutable $now, ?TriggerHeap $previousHeap, array $completed): TriggerHeap
     {
         if (isset($this->triggerHeap) && $this->triggerHeap->time <= $time) {
             return $this->triggerHeap;
@@ -145,8 +169,8 @@ final class MessageGenerator implements MessageGeneratorInterface
 
         $pending = [];
         while ($previousHeap && !$previousHeap->isEmpty() && $previousHeap->top()[0] == $time) {
-            [, $index, $message] = $previousHeap->extract();
-            if ($index > $lastIndex) {
+            [, , $message] = $previousHeap->extract();
+            if (!isset($completed[$message->getId()])) {
                 $pending[$message->getId()] = true;
             }
         }

@@ -24,6 +24,8 @@ final class Checkpoint implements CheckpointInterface
     private \DateTimeImmutable $from;
     private \DateTimeImmutable $time;
     private int $index = -1;
+    /** @var array<string, true>|null */
+    private ?array $completed = null;
     private bool $reset = false;
 
     public function __construct(
@@ -47,21 +49,23 @@ final class Checkpoint implements CheckpointInterface
 
         if ($this->cache) {
             // When the cache lost the state, restore the local one, unless another Worker held the Lock in the meantime.
-            $state = !$this->reset && isset($this->time) ? [$this->time, $this->index, $this->from] : [$now, -1, $now];
+            $state = !$this->reset && isset($this->time) ? [$this->time, $this->index, $this->from, 'completed' => $this->completed] : [$now, -1, $now];
             $this->reset = false;
 
-            [$this->time, $this->index, $this->from, $time, $from] = $this->cache->get($this->name, static function (CacheItemInterface $item) use ($state) {
+            $state = $this->cache->get($this->name, static function (CacheItemInterface $item) use ($state) {
                 $item->expiresAfter(self::CACHE_EXPIRY);
 
                 return $state;
-            }) + [2 => $now, 3 => null, 4 => null];
+            });
+            [$this->time, $this->index, $this->from, $time, $from] = $state + [2 => $now, 3 => null, 4 => null];
+            $this->completed = $state['completed'] ?? null;
 
             if ($time && $from) {
                 $this->time = $time->setTimezone($this->time->getTimezone());
                 $this->from = $from->setTimezone($this->from->getTimezone());
             }
 
-            $this->save($this->time, $this->index);
+            $this->saveProgress($this->time, $this->index, $this->completed);
         } elseif ($this->reset) {
             $this->reset = false;
             $this->save($now, -1);
@@ -90,6 +94,27 @@ final class Checkpoint implements CheckpointInterface
 
     public function save(\DateTimeImmutable $time, int $index): void
     {
+        $this->saveProgress($time, $index, null);
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<string, true>|null
+     */
+    public function completed(): ?array
+    {
+        return $this->completed;
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<string, true>|null $completed
+     */
+    public function saveProgress(\DateTimeImmutable $time, int $index, ?array $completed): void
+    {
+        $this->completed = $completed;
         $this->time = $time;
         $this->index = $index;
         $this->from ??= $time;
@@ -99,6 +124,9 @@ final class Checkpoint implements CheckpointInterface
         // Older versions read only the first three elements.
         $utc = new \DateTimeZone('UTC');
         $state = [$time, $index, $from, $time->setTimezone($utc), $from->setTimezone($utc)];
+        if (null !== $completed) {
+            $state['completed'] = $completed;
+        }
 
         if (!$this->cache instanceof CacheItemPoolInterface) {
             $this->cache?->get($this->name, static function (CacheItemInterface $item) use ($state) {

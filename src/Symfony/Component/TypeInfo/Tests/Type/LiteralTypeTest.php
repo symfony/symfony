@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\TypeInfo\Tests\Type;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\LiteralType;
@@ -38,6 +39,14 @@ class LiteralTypeTest extends TestCase
     public function testGetValue()
     {
         $this->assertSame('draft', (new LiteralType('draft'))->getValue());
+    }
+
+    #[TestWith(['a\\b', "'a\\\\b'"])]
+    #[TestWith(['a\\', "'a\\\\'"])]
+    #[TestWith(["a\\'b", "'a\\\\\\'b'"])]
+    public function testEscapesBackslashes(string $value, string $expected)
+    {
+        $this->assertSame($expected, (string) new LiteralType($value));
     }
 
     public function testAccepts()

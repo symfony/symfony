@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T06:07:22Z
+
+Thanks! Eight other bridges had the same problem with `if ($address->getName())`, so I pushed the same fix for them here, with a test for each.

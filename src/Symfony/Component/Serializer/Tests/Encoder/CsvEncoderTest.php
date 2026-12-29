@@ -319,6 +319,29 @@ class CsvEncoderTest extends TestCase
         $this->assertEquals($csv, $this->encoder->encode($value, 'csv'));
     }
 
+    public function testEncodeInsertsNewColumnsAfterThePrecedingColumnOfTheirRow()
+    {
+        $value = [
+            [],
+            ['id' => 1, 'total' => 2],
+            ['id' => 3, 'é' => 4, 7 => 5, 'total' => 6],
+            ['new' => 7, 'id' => 8, '07' => 9],
+            ['total' => 10, 'last' => 11],
+            ['other' => 12],
+        ];
+
+        $this->assertSame(<<<'CSV'
+            id,07,é,7,total,last,new,other
+            ,,,,,,,
+            1,,,,2,,,
+            3,,4,5,6,,,
+            8,9,,,,,7,
+            ,,,,10,11,,
+            ,,,,,,,12
+
+            CSV, $this->encoder->encode($value, 'csv'));
+    }
+
     public function testEncodeCustomHeaders()
     {
         $context = [

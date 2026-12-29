@@ -12,6 +12,7 @@
 namespace Symfony\Component\PropertyAccess\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\PropertyAccess\PropertyPathBuilder;
@@ -315,6 +316,18 @@ class PropertyPathBuilderTest extends TestCase
         $path = new PropertyPath('old1[old2].old3[old5].old6');
 
         $this->assertEquals($path, $this->builder->getPropertyPath());
+    }
+
+    #[TestWith([0, 2, 'name?[id]'])]
+    #[TestWith([1, 2, 'root?[id]'])]
+    #[TestWith([2, 2, 'root?[key]'])]
+    #[TestWith([0, 4, null])]
+    public function testRemoveRange(int $offset, int $length, ?string $expected)
+    {
+        $builder = new PropertyPathBuilder(new PropertyPath('root?[key].name?[id]'));
+        $builder->remove($offset, $length);
+
+        $this->assertEquals(null === $expected ? null : new PropertyPath($expected), $builder->getPropertyPath());
     }
 
     public function testRemoveDoesNotAllowInvalidOffsets()

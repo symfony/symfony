@@ -13,6 +13,7 @@ namespace Symfony\Component\RateLimiter\Tests\Policy;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\RateLimiter\Exception\InvalidIntervalException;
@@ -73,6 +74,18 @@ class RateTest extends TestCase
         $this->expectExceptionMessage('The refill amount must be a positive integer, "-1" given.');
 
         new Rate(new \DateInterval('PT1S'), -1);
+    }
+
+    #[TestWith([59.5, 0, 0])]
+    #[TestWith([60.0, 3, 60])]
+    #[TestWith([119.5, 3, 60])]
+    #[TestWith([120.0, 6, 120])]
+    public function testOnlyCompleteCyclesRefillTokens(float $duration, int $tokens, int $elapsed)
+    {
+        $rate = Rate::perMinute(3);
+
+        self::assertSame($tokens, $rate->calculateNewTokensDuringInterval($duration));
+        self::assertSame($elapsed, $rate->calculateRefillInterval($duration));
     }
 
     public function testCalculateTimeForTokensBelowTheCapIsNotChanged()

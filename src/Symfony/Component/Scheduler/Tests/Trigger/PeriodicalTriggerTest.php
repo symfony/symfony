@@ -129,6 +129,15 @@ class PeriodicalTriggerTest extends TestCase
         ]];
     }
 
+    public function testCalendarIntervalPreservesMicrosecondsDuringARepeatedHour()
+    {
+        $from = new \DateTimeImmutable('2026-10-24 02:30:00.123456', new \DateTimeZone('Europe/Paris'));
+        $until = new \DateTimeImmutable('2026-10-25 01:00:00 UTC');
+        $trigger = new PeriodicalTrigger('P1D', $from, $until);
+
+        $this->assertSame('2026-10-25 02:30:00.123456+02:00', $trigger->getNextRunDate($from)?->format('Y-m-d H:i:s.uP'));
+    }
+
     public function testCalendarIntervalWhenAWholeLocalDayDoesNotExist()
     {
         // Pacific/Apia skipped 2011-12-30: the runs of 12-30 and 12-31 are the same instant

@@ -1848,7 +1848,7 @@ class Request
     private static function getLanguageComponents(string $locale): array
     {
         $locale = str_replace('_', '-', strtolower($locale));
-        $pattern = '/^([a-zA-Z]{2,3}|i-[a-zA-Z]{5,})(?:-([a-zA-Z]{4}))?(?:-([a-zA-Z]{2}))?(?:-(.+))?$/';
+        $pattern = '/^([a-zA-Z]{2,3}|i-[a-zA-Z]{5,})(?:-([a-zA-Z]{4}))?(?:-([a-zA-Z]{2}|\d{3}))?(?:-(.+))?$/';
         if (!preg_match($pattern, $locale, $matches)) {
             return [$locale, null, null];
         }

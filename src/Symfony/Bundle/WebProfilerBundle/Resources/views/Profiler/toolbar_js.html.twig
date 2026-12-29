@@ -856,7 +856,9 @@
                                 }
 
                                 renderAjaxRequests();
-                                addEventListener(document.querySelector('.sf-toolbar-ajax-clear'), 'click', function() {
+                                addEventListener(document.querySelector('.sf-toolbar-ajax-clear'), 'click', function(event) {
+                                    event.preventDefault();
+
                                     requestStack = [];
                                     renderAjaxRequests();
                                     successStreak = 4;

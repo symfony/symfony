@@ -1095,6 +1095,56 @@ class PhpDumperTest extends TestCase
         $dumper->dump();
     }
 
+    public function testLazyServicesReferencingThemselvesInTheirConstructor()
+    {
+        $container = new ContainerBuilder();
+        $container->register('ghost', PhpDumperTest_ConstructorSelfReference::class)
+            ->setPublic(true)
+            ->setLazy(true)
+            ->addArgument(new Reference('ghost'));
+        $container->register('non_shared_ghost', PhpDumperTest_ConstructorSelfReference::class)
+            ->setPublic(true)
+            ->setShared(false)
+            ->setLazy(true)
+            ->addArgument(new Reference('non_shared_ghost'));
+        $container->register('proxy', PhpDumperTest_ConstructorSelfReference::class)
+            ->setPublic(true)
+            ->setLazy(true)
+            ->setFactory([PhpDumperTest_ConstructorSelfReference::class, 'create'])
+            ->addArgument(new Reference('proxy'));
+        $container->compile();
+        $dumper = new PhpDumper($container);
+
+        eval('?>'.$dumper->dump(['class' => $class = 'Symfony_DI_PhpDumper_Test_Lazy_Constructor_Self_Reference']));
+
+        foreach ([$container, new $class()] as $container) {
+            foreach (['ghost', 'non_shared_ghost', 'proxy'] as $id) {
+                $service = $container->get($id);
+                $this->assertSame($service, $service->self);
+            }
+        }
+    }
+
+    public function testInlinedServiceReferencingItsConsumerDirectlyAndLazily()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo', \ArrayObject::class)
+            ->setPublic(true)
+            ->addArgument([new Reference('bar')]);
+        $container->register('bar', \stdClass::class)
+            ->setProperty('foo', new Reference('foo'))
+            ->setProperty('lazyFoo', new ServiceClosureArgument(new Reference('foo')));
+        $container->compile();
+        $dumper = new PhpDumper($container);
+
+        eval('?>'.$dumper->dump(['class' => $class = 'Symfony_DI_PhpDumper_Test_Inlined_Service_Referencing_Its_Consumer']));
+
+        $foo = (new $class())->get('foo');
+        $this->assertInstanceOf(\ArrayObject::class, $foo);
+        $this->assertSame($foo, $foo[0]->foo);
+        $this->assertSame($foo, ($foo[0]->lazyFoo)());
+    }
+
     public function testDedupLazyProxy()
     {
         $container = new ContainerBuilder();
@@ -3374,5 +3424,17 @@ class PhpDumperTest_ExpressionSelfReferenceLocator
 {
     public function __construct(public string $directory)
     {
+    }
+}
+
+class PhpDumperTest_ConstructorSelfReference
+{
+    public function __construct(public self $self)
+    {
+    }
+
+    public static function create(self $self): self
+    {
+        return new self($self);
     }
 }

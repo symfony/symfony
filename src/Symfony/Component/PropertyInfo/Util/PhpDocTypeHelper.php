@@ -18,6 +18,7 @@ use phpDocumentor\Reflection\PseudoTypes\List_;
 use phpDocumentor\Reflection\PseudoTypes\Scalar;
 use phpDocumentor\Reflection\Type as DocType;
 use phpDocumentor\Reflection\Types\Array_;
+use phpDocumentor\Reflection\Types\Callable_;
 use phpDocumentor\Reflection\Types\Collection;
 use phpDocumentor\Reflection\Types\Compound;
 use phpDocumentor\Reflection\Types\Expression;
@@ -107,8 +108,9 @@ final class PhpDocTypeHelper
 
         $unionTypes = [];
         foreach ($varTypes as $varType) {
-            if (!$t = $this->createType($varType)) {
-                continue;
+            if (!$t = $varType instanceof Expression ? $this->getType($varType->getValueType()) : $this->createType($varType)) {
+                // It's safer to fall back to other extractors here, as a union without this type would be wrong
+                return null;
             }
 
             if ($t instanceof BuiltinType && TypeIdentifier::MIXED === $t->getTypeIdentifier()) {
@@ -222,6 +224,10 @@ final class PhpDocTypeHelper
             return null;
         }
 
+        if ($docType instanceof Callable_) {
+            return Type::callable();
+        }
+
         if ($docType instanceof Array_ && $this->hasNoExplicitKeyType($docType) && str_starts_with($docTypeString, 'array<')) {
             return Type::array($this->getType($docType->getValueType()));
         }
@@ -260,7 +266,7 @@ final class PhpDocTypeHelper
         return match (true) {
             'array' === $docTypeString => Type::array(),
             null === $class => Type::builtin($phpType),
-            $docType instanceof LegacyScalar || $docType instanceof Scalar => Type::object('scalar'),
+            $docType instanceof LegacyScalar || $docType instanceof Scalar => Type::union(Type::int(), Type::float(), Type::string(), Type::bool()),
             $docType instanceof PseudoType => match (true) {
                 $docType->underlyingType() instanceof Integer => Type::int(),
                 $docType->underlyingType() instanceof String_ => Type::string(),

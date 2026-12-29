@@ -191,6 +191,7 @@ class RouterListenerTest extends TestCase
         $response = $kernel->handle($request);
         $this->assertSame(404, $response->getStatusCode());
         $this->assertStringContainsString('Welcome', $response->getContent());
+        $this->assertStringContainsString('<meta name="viewport" content="width=device-width,initial-scale=1" />', $response->getContent());
 
         $response = $kernel->handle($request);
         $this->assertSame(404, $response->getStatusCode());

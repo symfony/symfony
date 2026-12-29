@@ -113,7 +113,7 @@ trait ContentLoaderTrait
     private int $anonymousServicesCount;
     private string $anonymousServicesSuffix;
 
-    private function loadContent(array $content, string $path): void
+    private function loadContent(array $content, string $path, string $when = ''): void
     {
         // imports
         $this->parseImports($content, $path);
@@ -136,7 +136,7 @@ trait ContentLoaderTrait
         $this->anonymousServicesCount = 0;
         $projectDir = $this->container->hasParameter('kernel.project_dir') ? $this->container->getParameter('kernel.project_dir') : null;
         // hashing the path relative to the project keeps the ids independent from where the project is
-        $this->anonymousServicesSuffix = '~'.ContainerBuilder::hash(\is_string($projectDir) && str_starts_with($path, $projectDir) ? substr($path, \strlen($projectDir)) : $path);
+        $this->anonymousServicesSuffix = '~'.ContainerBuilder::hash((\is_string($projectDir) && str_starts_with($path, $projectDir) ? substr($path, \strlen($projectDir)) : $path).$when);
         $this->setCurrentDir(\dirname($path));
         try {
             $this->parseDefinitions($content, $path);

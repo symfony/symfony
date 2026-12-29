@@ -745,7 +745,10 @@ class Process implements \IteratorAggregate
         $yieldOut = !(self::ITER_SKIP_OUT & $flags);
         $yieldErr = !(self::ITER_SKIP_ERR & $flags);
 
-        while (null !== $this->callback || ($yieldOut && !feof($this->stdout)) || ($yieldErr && !feof($this->stderr))) {
+        while (null !== $this->callback
+            || ($yieldOut && (!feof($this->stdout) || ftell($this->stdout) > $this->incrementalOutputOffset))
+            || ($yieldErr && (!feof($this->stderr) || ftell($this->stderr) > $this->incrementalErrorOutputOffset))
+        ) {
             if ($yieldOut) {
                 $out = stream_get_contents($this->stdout, -1, $this->incrementalOutputOffset);
 

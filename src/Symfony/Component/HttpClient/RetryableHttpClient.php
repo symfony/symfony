@@ -220,12 +220,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
         $body = $options['body'] ?? '';
         $read = false;
 
-        $inner = $body;
-        while ($inner instanceof \IteratorIterator && !$inner instanceof \NoRewindIterator) {
-            $inner = $inner->getInnerIterator();
-        }
-
-        if ($inner instanceof \Generator || $inner instanceof \NoRewindIterator) {
+        if ($body instanceof \Iterator && self::isOneShotIterator($body)) {
             $options['body'] = static function () use ($body, &$read) {
                 $read = true;
 
@@ -299,5 +294,28 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
         }
 
         return $options;
+    }
+
+    private static function isOneShotIterator(\Iterator $body): bool
+    {
+        if ($body instanceof \AppendIterator) {
+            foreach ($body->getArrayIterator() as $part) {
+                if (self::isOneShotIterator($part)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if ($body instanceof \NoRewindIterator || $body instanceof \Generator || $body instanceof \SplHeap || $body instanceof \SplPriorityQueue) {
+            return true;
+        }
+
+        if ($body instanceof \IteratorIterator) {
+            return null !== ($inner = $body->getInnerIterator()) && self::isOneShotIterator($inner);
+        }
+
+        return $body instanceof \SplDoublyLinkedList && ($body->getIteratorMode() & \SplDoublyLinkedList::IT_MODE_DELETE);
     }
 }

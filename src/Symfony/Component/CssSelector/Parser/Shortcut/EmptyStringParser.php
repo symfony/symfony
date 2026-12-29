@@ -35,7 +35,7 @@ class EmptyStringParser implements ParserInterface
     {
         // Matches an empty string
         if ('' == $source) {
-            return [new SelectorNode(new ElementNode(null, '*'))];
+            return [new SelectorNode(new ElementNode())];
         }
 
         return [];

@@ -33,29 +33,29 @@ class EmojiTransliteratorTest extends TestCase
         yield [
             'fr',
             'un 😺, 🐈‍⬛, et a 🦁 vont au 🏞️',
-            'un chat qui sourit, chat noir, et a tête de lion vont au parc national️',
+            'un chat qui sourit, chat noir, et a tête de lion vont au parc national',
         ];
         yield [
             'en',
             'a 😺, 🐈‍⬛, and a 🦁 go to 🏞️... 😍 🎉 💛',
-            'a grinning cat, black cat, and a lion go to national park️... smiling face with heart-eyes party popper yellow heart',
+            'a grinning cat, black cat, and a lion go to national park... smiling face with heart-eyes party popper yellow heart',
         ];
 
         $specialArrowInput = '↔ - ↔️'; // The first arrow is particularly problematic!
         yield [
             'en',
             $specialArrowInput,
-            'left-right arrow - left-right arrow️',
+            'left-right arrow - left-right arrow',
         ];
         yield [
             'fr',
             $specialArrowInput,
-            'flèche gauche droite - flèche gauche droite️',
+            'flèche gauche droite - flèche gauche droite',
         ];
         yield [
             'github',
             $specialArrowInput,
-            ':left_right_arrow: - :left_right_arrow:️',
+            ':left_right_arrow: - :left_right_arrow:',
         ];
         yield [
             'slack',
@@ -83,6 +83,29 @@ class EmojiTransliteratorTest extends TestCase
             $specialArrowInput,
             ' - ',
         ];
+    }
+
+    #[DataProvider('provideFullyQualifiedEmoji')]
+    public function testFullyQualifiedEmoji(string $locale, string $input, string $expected)
+    {
+        $this->assertSame($expected, EmojiTransliterator::create('emoji-'.$locale)->transliterate($input));
+    }
+
+    public static function provideFullyQualifiedEmoji(): iterable
+    {
+        yield ['en', "I \u{2764}\u{FE0F} PHP", 'I red heart PHP'];
+        yield ['en', "\u{1F3F3}\u{FE0F}\u{200D}\u{1F308}", 'rainbow flag'];
+        yield ['en', "\u{1F937}\u{200D}\u{2640}\u{FE0F}", 'woman shrugging'];
+        yield ['en', "\u{2764}\u{FE0F}\u{2764}\u{FE0F}", 'red heartred heart'];
+        yield ['github', "1\u{FE0F}\u{20E3}", ':one:'];
+        yield ['github', "\u{1F3F3}\u{FE0F}\u{200D}\u{1F308}", ':rainbow_flag:'];
+        yield ['slack', "\u{2764}\u{FE0F}\u{200D}\u{1F525}", ':heart_on_fire:'];
+        yield ['en', "\u{A9}\u{FE0F} 1\u{FE0F}", "\u{A9}\u{FE0F} 1\u{FE0F}"];
+    }
+
+    public function testFullyQualifiedEmojiInSlice()
+    {
+        $this->assertSame("\u{2764}\u{FE0F} red heart", EmojiTransliterator::create('emoji-en')->transliterate("\u{2764}\u{FE0F} \u{2764}\u{FE0F}", 3));
     }
 
     #[DataProvider('provideLocaleTest')]

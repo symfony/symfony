@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Translation\Tests\Catalogue;
 
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use Symfony\Component\Translation\Catalogue\AbstractOperation;
 use Symfony\Component\Translation\Catalogue\TargetOperation;
 use Symfony\Component\Translation\MessageCatalogue;
 use Symfony\Component\Translation\MessageCatalogueInterface;
@@ -153,6 +155,25 @@ class TargetOperationTest extends AbstractOperationTestCase
                 $rightCatalogue
             )->getResult()
         );
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testMovingObsoleteMessagesToIntlDomainsKeepsExistingNonIntlMessages()
+    {
+        $source = new MessageCatalogue('en', [
+            'messages' => ['kept_plain' => 'Kept Plain', 'obsolete_plain' => 'Obsolete Plain'],
+            'messages+intl-icu' => ['kept_intl' => 'Kept ICU'],
+        ]);
+        $target = new MessageCatalogue('en', [
+            'messages' => ['kept_plain' => 'Kept Plain', 'kept_intl' => 'Kept ICU'],
+        ]);
+
+        $operation = $this->createOperation($source, $target);
+        $operation->moveMessagesToIntlDomainsIfPossible(AbstractOperation::OBSOLETE_BATCH);
+        $result = $operation->getResult();
+
+        $this->assertSame(['kept_intl' => 'Kept ICU', 'obsolete_plain' => 'Obsolete Plain'], $result->all('messages+intl-icu'));
+        $this->assertSame(['kept_intl' => 'Kept ICU', 'obsolete_plain' => 'Obsolete Plain', 'kept_plain' => 'Kept Plain'], $result->all('messages'));
     }
 
     protected function createOperation(MessageCatalogueInterface $source, MessageCatalogueInterface $target): TargetOperation

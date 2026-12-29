@@ -133,7 +133,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --sidebar-shadow: inset 0 0 0 1px var(--menu-border-color), 0 0 0 3px var(--gray-50), 0 0 0 5px var(--page-background);
     --menu-border-color: var(--gray-300);
     --menu-color: var(--gray-700);
-    --menu-disabled-color: var(--gray-400);
+    --menu-disabled-color: var(--gray-500);
     --menu-icon-color: var(--gray-500);
     --menu-icon-disabled-color: var(--gray-200);
     --menu-active-color: var(--color-link);
@@ -146,12 +146,12 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --tab-active-background: var(--page-background);
     --tab-active-color: var(--color-text);
     --tab-disabled-background: #f5f5f5;
-    --tab-disabled-color: #999;
+    --tab-disabled-color: #6b6b6b;
     --code-block-background: var(--gray-50);
     --metric-value-background: var(--page-background);
     --metric-border-color: var(--gray-300);
     --metric-value-color: inherit;
-    --metric-unit-color: #999;
+    --metric-unit-color: var(--gray-500);
     --metric-label-background: #e0e0e0;
     --metric-label-color: inherit;
     --metric-icon-green-color: var(--color-success);
@@ -195,6 +195,10 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --base-6: #222;
     --card-label-background: var(--gray-200);
     --card-label-color: var(--gray-800);
+}
+
+:root:has(> .theme-dark) {
+    color-scheme: dark;
 }
 
 .theme-dark {
@@ -275,7 +279,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --sidebar-shadow: inset 0 0 0 1px var(--menu-border-color), 0 0 0 5px var(--page-background);
     --menu-border-color: var(--gray-500);
     --menu-color: var(--gray-300);
-    --menu-disabled-color: var(--gray-500);
+    --menu-disabled-color: var(--gray-400);
     --menu-icon-color: var(--gray-400);
     --menu-icon-disabled-color: var(--gray-600);
     --menu-active-color: var(--gray-800);
@@ -288,7 +292,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --tab-active-background: var(--gray-300);
     --tab-active-color: var(--gray-800);
     --tab-disabled-background: var(--page-background);
-    --tab-disabled-color: var(--gray-400);
+    --tab-disabled-color: #adadad;
     --code-block-background: var(--gray-900);
     --metric-value-background: var(--page-background);
     --metric-border-color: var(--gray-500);
@@ -1644,14 +1648,8 @@ tr.status-warning td {
     padding: 4px 14px;
     position: relative;
     text-align: center;
-    z-index: 1;
-}
-.tab-navigation .tab-control a {
-    color: var(--page-color);
     text-decoration: none;
-}
-.tab-navigation .tab-control.active a {
-    color: var(--tab-active-color);
+    z-index: 1;
 }
 .sf-tabs-sm .tab-navigation .tab-control {
     font-size: 13px;
@@ -1912,25 +1910,25 @@ body.theme-dark #collector-content .sf-dump .trace li.selected {
         overflow-x: hidden;
         transition: flex-basis 200ms ease-out;
     }
-    #sidebar:hover, #sidebar.expanded {
+    #sidebar:hover, #sidebar:focus-within {
         flex-basis: 220px;
     }
 
     #sidebar-search {
         display: none;
     }
-    #sidebar:hover #sidebar-search.sf-toggle-visible, #sidebar.expanded #sidebar-search.sf-toggle-visible {
+    #sidebar:hover #sidebar-search.sf-toggle-visible, #sidebar:focus-within #sidebar-search.sf-toggle-visible {
         display: block;
     }
 
     #sidebar .module {
         display: none;
     }
-    #sidebar:hover .module, #sidebar.expanded .module {
+    #sidebar:hover .module, #sidebar:focus-within .module {
         display: block;
     }
 
-    #sidebar:not(:hover):not(.expanded) .label .count {
+    #sidebar:not(:hover):not(:focus-within) .label .count {
         border-radius: 50%;
         border: 1px solid #eee;
         height: 8px;

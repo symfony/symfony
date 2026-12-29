@@ -654,6 +654,14 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target state="needs-translation">The video stream is a thumbnail, not a video.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">ⵜⴰⴳⵓⵔⵉ ⵏ ⵓⵣⵔⴰⵢ ⵜⵔⵅⴰ ⴰⵟⵟⴰⵚ ⵉ ⵓⵙⵏⵓⵎⵎⵍ. ⴰⴳⴳⵓⴷ ⵉⵎⵙⵍⵙⵍⵏ, ⵉⵙⴽⴽⵉⵍⵏ ⵉⵜⵜⵓⵄⴰⵡⴷⵏ, ⵉⵙⵓⵔⵔⵉⴼⵏ ⵏ ⵓⵏⵙⵙⴰⵖ ⴷ ⵉⵣⵎⵣⴰ.</target>
+            </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">ⵜⴰⴳⵓⵔⵉ ⵏ ⵓⵣⵔⴰⵢ ⴰⴷ ⵜⴳⵔ ⵉⵏⴼⴽⴰⵏ ⵉⵏⵎⵎⴰⵍⵏ ⵏⵖ ⵢⴰⵜ ⵜⴳⵓⵔⵉ ⵉⵜⵜⵓⴳⴷⵍⵏ. ⵙⵎⵔⵙ ⵜⴰⴳⵓⵔⵉ ⵏ ⵓⵣⵔⴰⵢ ⵢⴰⴹⵏ.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

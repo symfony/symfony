@@ -14,6 +14,7 @@ namespace Symfony\Component\Validator\Tests\Constraints;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Validator\Constraints\PasswordStrength;
 use Symfony\Component\Validator\Constraints\PasswordStrengthValidator;
+use Symfony\Component\Validator\Exception\InvalidArgumentException;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
 use Symfony\Component\Validator\Tests\Constraints\Fixtures\StringableValue;
 
@@ -97,5 +98,41 @@ class PasswordStrengthValidatorWithClosureTest extends ConstraintValidatorTestCa
             PasswordStrength::PASSWORD_STRENGTH_ERROR,
             (string) PasswordStrength::STRENGTH_WEAK,
         ];
+    }
+
+    public function testAClosureIsAChoiceOfAlgorithm()
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $this->validate('password', new PasswordStrength());
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $deprecations);
+    }
+
+    public function testAClosureReturningAnIntegerKeepsTheGenericMessage()
+    {
+        $this->validate('Password1234567', new PasswordStrength(null, PasswordStrength::STRENGTH_VERY_STRONG));
+
+        $this->buildViolation('The password strength is too low. Please use a stronger password.')
+            ->setCode(PasswordStrength::PASSWORD_STRENGTH_ERROR)
+            ->setParameter('{{ strength }}', (string) PasswordStrength::STRENGTH_STRONG)
+            ->assertRaised();
+    }
+
+    public function testAClosureAndAnAlgorithmCannotBeCombined()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Pass either a password strength estimator or an algorithm, not both.');
+
+        new PasswordStrengthValidator(static fn (string $password): int => PasswordStrength::STRENGTH_VERY_STRONG, 'patterns');
     }
 }

@@ -4,6 +4,10 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `patterns` algorithm to `PasswordStrengthValidator`, which counts code points and detects sequences, repetitions, keyboard rows and dates; enable it with the `validation.password_strength.algorithm` option or the `$algorithm` argument of the validator
+ * Add the `PasswordStrength::PREDICTABLE_PATTERN_ERROR` code and the `patternMessage` option, used by the `patterns` algorithm when the patterns make the password fail
+ * Deprecate validating a password with `PasswordStrength` without choosing its strength algorithm, `patterns` will be the default in 9.0
+ * Add the `NoRestrictedData` constraint, which refuses a value that contains one of the given words or of the values of the given properties of the validated object
  * Deprecate using `*` as a validation group name
  * Make the `Cascade` constraint also cascade to properties typed with an interface or with `iterable`
 

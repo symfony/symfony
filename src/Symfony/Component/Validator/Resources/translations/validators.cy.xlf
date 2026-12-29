@@ -654,6 +654,14 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target state="needs-review-translation">Mae'r ffrwd fideo yn fân-lun, nid yn fideo.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">Mae'r cyfrinair yn rhy rhagweladwy. Osgowch ddilyniannau, nodau wedi'u hailadrodd, rhesi bysellfwrdd a dyddiadau.</target>
+            </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Mae'r cyfrinair hwn yn cynnwys gwybodaeth bersonol neu air gwaharddedig. Defnyddiwch gyfrinair arall.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

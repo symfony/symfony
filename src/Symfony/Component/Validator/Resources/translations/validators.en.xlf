@@ -654,6 +654,14 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target>The video stream is a thumbnail, not a video.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</target>
+            </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target>This password contains personal information or a forbidden word. Please use another password.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

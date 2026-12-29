@@ -38,6 +38,8 @@ use Symfony\Component\Form\Tests\Fixtures\Flow\NestedStepsFlowType;
 use Symfony\Component\Form\Tests\Fixtures\Flow\OrderType;
 use Symfony\Component\Form\Tests\Fixtures\Flow\SkippedParentStepsFlowType;
 use Symfony\Component\Form\Tests\Fixtures\Flow\UserSignUpType;
+use Symfony\Component\Validator\Constraints\PasswordStrengthValidator;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Mapping\Factory\LazyLoadingMetadataFactory;
 use Symfony\Component\Validator\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Validator\Validation;
@@ -50,6 +52,7 @@ class FormFlowTest extends TestCase
     {
         $validator = Validation::createValidatorBuilder()
             ->setMetadataFactory(new LazyLoadingMetadataFactory(new AttributeLoader()))
+            ->setConstraintValidatorFactory(new ConstraintValidatorFactory([PasswordStrengthValidator::class => new PasswordStrengthValidator(null, 'alphabet')]))
             ->getValidator();
 
         $this->factory = Forms::createFormFactoryBuilder()

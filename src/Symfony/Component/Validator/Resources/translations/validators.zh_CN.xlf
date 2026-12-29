@@ -654,6 +654,14 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target>视频流是缩略图，而不是视频。</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">密码太容易被猜到。请避免使用连续字符、重复字符、键盘上的连续按键和日期。</target>
+            </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">该密码包含个人信息或禁用词。请更换密码。</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

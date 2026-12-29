@@ -654,6 +654,14 @@
                 <source>The video stream is a thumbnail, not a video.</source>
                 <target state="needs-review-translation">Ang video stream ay isang thumbnail, hindi isang video.</target>
             </trans-unit>
+            <trans-unit id="168">
+                <source>The password is too predictable. Avoid sequences, repeated characters, keyboard rows and dates.</source>
+                <target state="needs-review-translation">Masyadong madaling hulaan ang password. Iwasan ang mga pagkakasunod-sunod, mga inuulit na karakter, mga hanay ng keyboard at mga petsa.</target>
+            </trans-unit>
+            <trans-unit id="169">
+                <source>This password contains personal information or a forbidden word. Please use another password.</source>
+                <target state="needs-review-translation">Ang password na ito ay naglalaman ng personal na impormasyon o isang ipinagbabawal na salita. Mangyaring gumamit ng ibang password.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

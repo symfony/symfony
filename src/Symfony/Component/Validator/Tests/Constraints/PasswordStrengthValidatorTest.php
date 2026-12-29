@@ -12,6 +12,8 @@
 namespace Symfony\Component\Validator\Tests\Constraints;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use Symfony\Component\Validator\Constraints\PasswordStrength;
 use Symfony\Component\Validator\Constraints\PasswordStrengthValidator;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
@@ -21,7 +23,7 @@ class PasswordStrengthValidatorTest extends ConstraintValidatorTestCase
 {
     protected function createValidator(): PasswordStrengthValidator
     {
-        return new PasswordStrengthValidator();
+        return new PasswordStrengthValidator(null, 'alphabet');
     }
 
     #[DataProvider('getValidValues')]
@@ -102,5 +104,56 @@ class PasswordStrengthValidatorTest extends ConstraintValidatorTestCase
         yield ['Reasonable-pwd', PasswordStrength::STRENGTH_MEDIUM];
         yield ['This 1s a very g00d Pa55word! ;-)', PasswordStrength::STRENGTH_VERY_STRONG];
         yield ['pudding-smack-👌🏼-fox-😎', PasswordStrength::STRENGTH_VERY_STRONG];
+    }
+
+    public function testChoosingTheAlphabetAlgorithmIsNotDeprecated()
+    {
+        $deprecations = $this->collectDeprecations(fn () => $this->validate('password', new PasswordStrength()));
+
+        $this->assertSame([], $deprecations);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testNotChoosingAnAlgorithmIsDeprecated()
+    {
+        $this->validator = new PasswordStrengthValidator();
+
+        $this->expectUserDeprecationMessage('Since symfony/validator 8.3: Validating a password without choosing its strength algorithm is deprecated, the default will change from "alphabet" to "patterns" in 9.0. Set the "validation.password_strength.algorithm" option or the "$algorithm" argument of "Symfony\Component\Validator\Constraints\PasswordStrengthValidator".');
+
+        $this->validate('password', new PasswordStrength());
+
+        $this->buildViolation('The password strength is too low. Please use a stronger password.')
+            ->setCode(PasswordStrength::PASSWORD_STRENGTH_ERROR)
+            ->setParameter('{{ strength }}', '0')
+            ->assertRaised();
+    }
+
+    public function testNotChoosingAnAlgorithmIsNotDeprecatedWithoutAPassword()
+    {
+        $this->validator = new PasswordStrengthValidator();
+
+        $deprecations = $this->collectDeprecations(fn () => $this->validate(null, new PasswordStrength()));
+
+        $this->assertSame([], $deprecations);
+        $this->assertNoViolation();
+    }
+
+    private function collectDeprecations(callable $callback): array
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
     }
 }

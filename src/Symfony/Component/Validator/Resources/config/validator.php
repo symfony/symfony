@@ -29,6 +29,7 @@ use Symfony\Component\Validator\Constraints\NoSuspiciousCharactersValidator;
 use Symfony\Component\Validator\Constraints\NotCompromisedPasswordValidator;
 use Symfony\Component\Validator\Constraints\NotEqualToValidator;
 use Symfony\Component\Validator\Constraints\NotIdenticalToValidator;
+use Symfony\Component\Validator\Constraints\PasswordStrengthValidator;
 use Symfony\Component\Validator\Constraints\RangeValidator;
 use Symfony\Component\Validator\Constraints\WhenValidator;
 use Symfony\Component\Validator\ContainerConstraintValidatorFactory;
@@ -131,6 +132,13 @@ return static function (ContainerConfigurator $container) {
                 service('http_client')->nullOnInvalid(),
                 param('kernel.charset'),
                 false,
+            ])
+            ->tag('validator.constraint_validator')
+
+        ->set('validator.password_strength', PasswordStrengthValidator::class)
+            ->args([
+                null,
+                abstract_arg('Password strength algorithm'),
             ])
             ->tag('validator.constraint_validator')
 

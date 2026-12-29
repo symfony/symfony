@@ -125,6 +125,28 @@ class HtmlErrorRendererTest extends TestCase
         );
     }
 
+    public function testRendersOnlyTheEdgesOfLongTraces()
+    {
+        $exception = $this->getRecursiveException(1000);
+        $omitted = \count($exception->getTrace()) + 1 - 200;
+
+        $rendered = (new HtmlErrorRenderer(true))->render($exception)->getAsString();
+
+        $this->assertStringContainsString('>'.$omitted.' frames omitted</div>', $rendered);
+        $this->assertStringContainsString('... '.$omitted.' frames omitted ...', $rendered);
+        $this->assertSame(200, substr_count($rendered, 'class="trace-code sf-toggle-content'));
+    }
+
+    public function testRendersShortTracesInFull()
+    {
+        $this->assertStringNotContainsString(' frames omitted</div>', (new HtmlErrorRenderer(true))->render($this->getRecursiveException(500))->getAsString());
+    }
+
+    private function getRecursiveException(int $depth): \RuntimeException
+    {
+        return $depth ? $this->getRecursiveException($depth - 1) : new \RuntimeException('Foo');
+    }
+
     private function getRuntimeException(string $unusedArgument): \RuntimeException
     {
         return $this->buildRuntimeException('FooException');

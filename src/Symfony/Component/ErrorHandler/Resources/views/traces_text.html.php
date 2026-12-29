@@ -25,7 +25,12 @@
                         echo $this->escape($exception['message'])."\n";
                     }
 
-                    foreach ($exception['trace'] as $trace) {
+                    $nextFrame = 0;
+                    foreach ($this->shortenTrace($exception['trace']) as $i => $trace) {
+                        if ($omittedFrames = $i - $nextFrame) {
+                            echo "\n  ... ".$omittedFrames.' frames omitted ...';
+                        }
+                        $nextFrame = $i + 1;
                         echo "\n  ";
                         if ($trace['function']) {
                             echo $this->escape('at '.$trace['class'].$trace['type'].$trace['function']).'('.(isset($trace['args']) ? $this->formatArgsAsText($trace['args']) : '').')';

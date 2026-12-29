@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:23:22Z
+
+Thanks for the rebase! I moved the factory to the list of the other SMS factories, because it doesn't need the cache anymore. The rest looks good to me.

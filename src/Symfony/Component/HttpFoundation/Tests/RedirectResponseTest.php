@@ -81,6 +81,9 @@ class RedirectResponseTest extends TestCase
 
         $response = new RedirectResponse('foo.bar', 302);
         $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'));
+
+        $response = new RedirectResponse('foo.bar', 303);
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'));
     }
 
     public function testPermanentRedirectKeepingTheMethodHasNoDefaultCacheHeaders()

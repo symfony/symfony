@@ -64,8 +64,8 @@ final class ExpoTransport extends AbstractTransport
             throw new InvalidArgumentException(\sprintf('The "%s" transport required the "to" option to be set.', __CLASS__));
         }
 
-        $options['title'] = $message->getSubject();
-        $options['body'] = $message->getContent();
+        $options['title'] ??= $message->getSubject();
+        $options['body'] ??= $message->getContent();
         $options['data'] ??= [];
 
         $response = $this->client->request('POST', $endpoint, [

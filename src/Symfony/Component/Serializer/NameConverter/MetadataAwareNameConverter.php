@@ -62,6 +62,11 @@ final class MetadataAwareNameConverter implements NameConverterInterface
             return $this->normalizeFallback($propertyName, $class, $format, $context);
         }
 
+        // Avoid retaining arbitrarily long keys from the input: denormalizing also calls this method with the keys of the input.
+        if (256 < \strlen($propertyName)) {
+            return $this->getCacheValueForNormalization($propertyName, $class, $context) ?? $this->normalizeFallback($propertyName, $class, $format, $context);
+        }
+
         $cacheKey = $this->getCacheKey($class, $context);
 
         if (1000 < \count($this->normalizeCache[$cacheKey] ?? [])) {

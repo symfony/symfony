@@ -21,6 +21,7 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\SerializedNameDummy;
@@ -530,6 +531,18 @@ final class MetadataAwareNameConverterTest extends TestCase
         for ($i = 0; $i < 2000; ++$i) {
             $this->assertSame('property'.$i, $nameConverter->normalize('property'.$i, \stdClass::class));
         }
+
+        $normalizeCache = \Closure::bind(fn () => $this->normalizeCache, $nameConverter, MetadataAwareNameConverter::class)();
+
+        $this->assertSame([], $normalizeCache);
+    }
+
+    public function testNormalizeDoesNotCacheLongNames()
+    {
+        $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()), new CamelCaseToSnakeCaseNameConverter());
+        $name = str_repeat('a', 100000);
+
+        $this->assertSame($name.'_foo', $nameConverter->normalize($name.'Foo', OtherSerializedNameDummy::class));
 
         $normalizeCache = \Closure::bind(fn () => $this->normalizeCache, $nameConverter, MetadataAwareNameConverter::class)();
 

@@ -14,7 +14,9 @@ namespace Symfony\Component\Notifier\Bridge\Telegram\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Notifier\Bridge\Telegram\Reply\Markup\Button\InlineKeyboardButton;
+use Symfony\Component\Notifier\Bridge\Telegram\Reply\Markup\Button\KeyboardButton;
 use Symfony\Component\Notifier\Bridge\Telegram\Reply\Markup\InlineKeyboardMarkup;
+use Symfony\Component\Notifier\Bridge\Telegram\Reply\Markup\ReplyKeyboardMarkup;
 use Symfony\Component\Notifier\Bridge\Telegram\TelegramOptions;
 
 final class TelegramOptionsTest extends TestCase
@@ -159,6 +161,25 @@ final class TelegramOptionsTest extends TestCase
         ];
 
         $this->assertSame($expected, $options->toArray());
+    }
+
+    public function testWithPollButton()
+    {
+        $markup = (new ReplyKeyboardMarkup())->keyboard([
+            (new KeyboardButton('Share contact'))->requestContact(true),
+            (new KeyboardButton('Create quiz'))->requestPollType('quiz'),
+        ]);
+
+        $this->assertSame([
+            'reply_markup' => [
+                'keyboard' => [
+                    [
+                        ['text' => 'Share contact', 'request_contact' => true],
+                        ['text' => 'Create quiz', 'request_poll' => ['type' => 'quiz']],
+                    ],
+                ],
+            ],
+        ], (new TelegramOptions())->replyMarkup($markup)->toArray());
     }
 
     public function testOptionsChaining()

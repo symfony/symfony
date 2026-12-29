@@ -30,6 +30,10 @@ final class SmscTransportFactoryTest extends AbstractTransportFactoryTestCase
             'smsc://host.test?from=MyApp',
             'smsc://login:password@host.test?from=MyApp',
         ];
+        yield [
+            'smsc://host.test:8080?from=MyApp',
+            'smsc://login:password@host.test:8080?from=MyApp',
+        ];
     }
 
     public static function supportsProvider(): iterable

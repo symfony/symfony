@@ -48,7 +48,7 @@ final class KeyboardButton extends AbstractKeyboardButton
      */
     public function requestPollType(string $type): static
     {
-        $this->options['request_contact']['type'] = $type;
+        $this->options['request_poll']['type'] = $type;
 
         return $this;
     }

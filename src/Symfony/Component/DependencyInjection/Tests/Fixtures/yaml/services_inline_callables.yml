@@ -1,0 +1,10 @@
+
+services:
+    service_container:
+        class: Symfony\Component\DependencyInjection\ContainerInterface
+        public: true
+        synthetic: true
+    foo:
+        class: Class1
+        factory: [!service { class: Class2, arguments: [bar] }, create]
+        configurator: [!service { class: Class3 }, configure]

@@ -8,8 +8,8 @@
       "sourceType": "github"
     },
     "public-api": {
-      "commit": "a5a2ffe952a1e0731463cc689799592dbb717237",
-      "computedHash": "ebc6d1a102f1295791fdd6358a48495c8fc03a325ca701d65a0d6311d967d3c7",
+      "commit": "f4aa34639c7cb5c64653b6affe34ae06f2612959",
+      "computedHash": "65f10241abd5158f36a767ecf66d1e7cb0ac5aa6e3c62f487273c659db50cf88",
       "skillPath": "skills/public-api/SKILL.md",
       "source": "symfony/skills",
       "sourceType": "github"

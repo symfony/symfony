@@ -98,7 +98,10 @@ class SignatureHasher
             throw new ExpiredSignatureException('Signature has expired.');
         }
 
-        if (!hash_equals($this->computeFieldsHash($user, $parameters), substr($hash, 44)) || !$this->hasValidHmac($hash, $expires, $user->getUserIdentifier(), $parameters)) {
+        $fieldsHash = substr($hash, 44);
+
+        // hashes made before the second half was keyed with the secret stay valid until they expire
+        if (!array_any([...$this->secrets, null], fn ($secret) => hash_equals($this->computeFieldsHash($user, $parameters, $secret), $fieldsHash)) || !$this->hasValidHmac($hash, $expires, $user->getUserIdentifier(), $parameters)) {
             throw new InvalidSignatureException('Invalid or expired signature.');
         }
 
@@ -117,17 +120,19 @@ class SignatureHasher
     public function computeSignatureHash(UserInterface $user, int $expires/* , array $parameters = [] */): string
     {
         $parameters = 2 < \func_num_args() ? func_get_arg(2) : [];
-        $fieldsHash = $this->computeFieldsHash($user, $parameters);
+        $fieldsHash = $this->computeFieldsHash($user, $parameters, $this->secrets[0]);
 
         return $this->generateHash($this->secrets[0], $fieldsHash.':'.$expires.':'.$user->getUserIdentifier().self::squashParameters($parameters)).$fieldsHash;
     }
 
     /**
-     * Hashes the signature properties and the extra parameters, the part of the hash that does not depend on the secret.
+     * Hashes the signature properties and the extra parameters, the second half of the hash.
+     *
+     * Without a secret, it computes the unkeyed hash of older versions.
      */
-    private function computeFieldsHash(UserInterface $user, array $parameters): string
+    private function computeFieldsHash(UserInterface $user, array $parameters, #[\SensitiveParameter] ?string $secret): string
     {
-        $fieldsHash = hash_init('sha256');
+        $fields = '';
 
         foreach ($this->signatureProperties as $property) {
             $value = $this->propertyAccessor->getValue($user, $property) ?? '';
@@ -141,16 +146,21 @@ class SignatureHasher
                 }
                 $value = base64_encode($value);
             }
-            hash_update($fieldsHash, ':'.$value);
+            $fields .= ':'.$value;
         }
 
-        hash_update($fieldsHash, self::squashParameters($parameters));
+        $fields .= self::squashParameters($parameters);
 
-        return strtr(base64_encode(hash_final($fieldsHash, true)), '+/=', '-_~');
+        return strtr(base64_encode(null !== $secret ? hash_hmac('sha256', $fields, $secret, true) : hash('sha256', $fields, true)), '+/=', '-_~');
     }
 
     private function hasValidHmac(string $hash, int $expires, string $userIdentifier, array $parameters): bool
     {
+        // the expiry time and the identifier must not be able to move into the second half of the hash
+        if (88 !== \strlen($hash)) {
+            return false;
+        }
+
         $hmac = substr($hash, 0, 44);
         $payload = substr($hash, 44).':'.$expires.':'.$userIdentifier.self::squashParameters($parameters);
 

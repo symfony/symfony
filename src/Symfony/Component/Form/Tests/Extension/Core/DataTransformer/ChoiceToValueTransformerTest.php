@@ -68,6 +68,23 @@ class ChoiceToValueTransformerTest extends TestCase
         $this->assertSame($outWithNull, $this->transformerWithNull->reverseTransform($inWithNull));
     }
 
+    public function testReverseTransformNullSelectsEmptyValue()
+    {
+        $this->assertSame('', $this->transformer->reverseTransform(null));
+    }
+
+    public function testReverseTransformEmptyValueWithoutEmptyChoice()
+    {
+        $this->assertNull($this->transformerWithNull->reverseTransform(''));
+    }
+
+    public function testReverseTransformUnknownValue()
+    {
+        $this->expectException(TransformationFailedException::class);
+
+        $this->transformer->reverseTransform('missing');
+    }
+
     public static function reverseTransformExpectsStringOrNullProvider()
     {
         return [

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T00:27:45Z
+
+I pushed a small change: a file that's imported lazily is now skipped only when jsDelivr answers 404. With any other error, the command still fails. Otherwise a short outage could leave files out without any message. Thanks for the fix!

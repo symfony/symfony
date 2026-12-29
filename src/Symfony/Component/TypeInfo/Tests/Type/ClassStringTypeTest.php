@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\TypeInfo\Tests\Type;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\StringRefinement;
@@ -36,6 +37,17 @@ class ClassStringTypeTest extends TestCase
         $this->assertSame(TypeIdentifier::STRING, $type->getTypeIdentifier());
         $this->assertSame(StringRefinement::ClassString, $type->getRefinement());
         $this->assertEquals(Type::object(Dummy::class), $type->getObjectType());
+    }
+
+    #[TestWith([\Traversable::class, true])]
+    #[TestWith([\Iterator::class, true])]
+    #[TestWith([\ArrayIterator::class, false])]
+    #[TestWith([\Countable::class, false])]
+    public function testBoundedInterfaceString(string $name, bool $expected)
+    {
+        $type = new ClassStringType(StringRefinement::InterfaceString, Type::object(\Traversable::class));
+
+        $this->assertSame($expected, $type->accepts($name));
     }
 
     public function testAccepts()

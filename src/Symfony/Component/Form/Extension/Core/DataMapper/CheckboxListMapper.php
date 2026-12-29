@@ -31,9 +31,26 @@ class CheckboxListMapper implements DataMapperInterface
             throw new UnexpectedTypeException($choices, 'array');
         }
 
+        $stringChoices = [];
+        $intChoices = [];
+        $otherChoices = [];
+        foreach ($choices as $choice) {
+            if (\is_string($choice)) {
+                $stringChoices[$choice] = true;
+            } elseif (\is_int($choice)) {
+                $intChoices[$choice] = true;
+            } else {
+                $otherChoices[] = $choice;
+            }
+        }
+
         foreach ($checkboxes as $checkbox) {
             $value = $checkbox->getConfig()->getOption('value');
-            $checkbox->setData(\in_array($value, $choices, true));
+            $checkbox->setData(match (true) {
+                \is_string($value) => isset($stringChoices[$value]),
+                \is_int($value) => isset($intChoices[$value]),
+                default => \in_array($value, $otherChoices, true),
+            });
         }
     }
 

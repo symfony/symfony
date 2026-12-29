@@ -22,7 +22,7 @@ use Symfony\Component\CssSelector\Parser\Shortcut\ClassParser;
 class ClassParserTest extends TestCase
 {
     #[DataProvider('getParseTestData')]
-    public function testParse($source, $representation)
+    public function testParse($source, $representation, int $specificity)
     {
         $parser = new ClassParser();
         $selectors = $parser->parse($source);
@@ -31,16 +31,18 @@ class ClassParserTest extends TestCase
         /** @var SelectorNode $selector */
         $selector = $selectors[0];
         $this->assertEquals($representation, (string) $selector->getTree());
+        $this->assertSame($specificity, $selector->getSpecificity()->getValue());
     }
 
     public static function getParseTestData()
     {
         return [
-            ['.testclass', 'Class[Element[*].testclass]'],
-            ['testel.testclass', 'Class[Element[testel].testclass]'],
-            ['testns|.testclass', 'Class[Element[testns|*].testclass]'],
-            ['testns|*.testclass', 'Class[Element[testns|*].testclass]'],
-            ['testns|testel.testclass', 'Class[Element[testns|testel].testclass]'],
+            ['.testclass', 'Class[Element[*].testclass]', 10],
+            ['*.testclass', 'Class[Element[*].testclass]', 10],
+            ['testel.testclass', 'Class[Element[testel].testclass]', 11],
+            ['testns|.testclass', 'Class[Element[testns|*].testclass]', 10],
+            ['testns|*.testclass', 'Class[Element[testns|*].testclass]', 10],
+            ['testns|testel.testclass', 'Class[Element[testns|testel].testclass]', 11],
         ];
     }
 }

@@ -22,7 +22,7 @@ use Symfony\Component\CssSelector\Parser\Shortcut\HashParser;
 class HashParserTest extends TestCase
 {
     #[DataProvider('getParseTestData')]
-    public function testParse($source, $representation)
+    public function testParse($source, $representation, int $specificity)
     {
         $parser = new HashParser();
         $selectors = $parser->parse($source);
@@ -31,16 +31,18 @@ class HashParserTest extends TestCase
         /** @var SelectorNode $selector */
         $selector = $selectors[0];
         $this->assertEquals($representation, (string) $selector->getTree());
+        $this->assertSame($specificity, $selector->getSpecificity()->getValue());
     }
 
     public static function getParseTestData()
     {
         return [
-            ['#testid', 'Hash[Element[*]#testid]'],
-            ['testel#testid', 'Hash[Element[testel]#testid]'],
-            ['testns|#testid', 'Hash[Element[testns|*]#testid]'],
-            ['testns|*#testid', 'Hash[Element[testns|*]#testid]'],
-            ['testns|testel#testid', 'Hash[Element[testns|testel]#testid]'],
+            ['#testid', 'Hash[Element[*]#testid]', 100],
+            ['*#testid', 'Hash[Element[*]#testid]', 100],
+            ['testel#testid', 'Hash[Element[testel]#testid]', 101],
+            ['testns|#testid', 'Hash[Element[testns|*]#testid]', 100],
+            ['testns|*#testid', 'Hash[Element[testns|*]#testid]', 100],
+            ['testns|testel#testid', 'Hash[Element[testns|testel]#testid]', 101],
         ];
     }
 }

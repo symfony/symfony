@@ -404,7 +404,7 @@ class ReflectionCaster
         $signature = (empty($a[$prefix.'returnsReference']) ? '' : '&').'('.substr($signature, 2).')';
 
         if (isset($a[$prefix.'returnType'])) {
-            $signature .= ': '.substr(strrchr('\\'.$a[$prefix.'returnType'], '\\'), 1);
+            $signature .= ': '.preg_replace('/[^?|&()\s\\\\]*+\\\\/', '', (string) $a[$prefix.'returnType']);
         }
 
         return $signature;

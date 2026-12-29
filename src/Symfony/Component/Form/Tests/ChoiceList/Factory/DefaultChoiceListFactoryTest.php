@@ -348,6 +348,16 @@ class DefaultChoiceListFactoryTest extends TestCase
         );
     }
 
+    public function testPreferredStringsKeepTheFirstPositionAndMatchStrictly()
+    {
+        $choices = new ArrayChoiceList([1, '1', '01', 'a', 'b', 'c', ...range(2, 64)], static fn ($choice) => serialize($choice));
+        $preferred = array_pad(['b', '01', '1', 'a', 'b'], 64, 'missing');
+
+        $view = $this->factory->createView($choices, $preferred);
+
+        $this->assertSame(['b', '01', '1', 'a'], array_column($view->preferredChoices, 'data'));
+    }
+
     public function testCreateViewFlatPreferredChoiceGroupsSameOrder()
     {
         $view = $this->factory->createView(

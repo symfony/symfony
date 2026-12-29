@@ -70,7 +70,15 @@ class DefaultChoiceListFactory implements ChoiceListFactoryInterface
             } else {
                 // make sure we have keys that reflect order
                 $preferredChoices = array_values($preferredChoices);
-                $preferredChoices = static fn ($choice) => array_search($choice, $preferredChoices, true);
+                if (64 <= \count($preferredChoices) && \count($preferredChoices) <= \count($choices) && array_all($preferredChoices, static fn ($choice) => \is_string($choice))) {
+                    $positions = [];
+                    foreach ($preferredChoices as $i => $choice) {
+                        $positions[$choice] ??= $i;
+                    }
+                    $preferredChoices = static fn ($choice) => \is_string($choice) ? ($positions[$choice] ?? false) : false;
+                } else {
+                    $preferredChoices = static fn ($choice) => array_search($choice, $preferredChoices, true);
+                }
             }
         }
 
@@ -146,6 +154,11 @@ class DefaultChoiceListFactory implements ChoiceListFactoryInterface
                 $otherViews,
                 $duplicatePreferredChoices,
             );
+        }
+
+        // Release the lookup table before sorting the preferred views.
+        if (isset($positions)) {
+            unset($positions, $preferredChoices);
         }
 
         uksort($preferredViews, static fn ($a, $b) => isset($preferredViewsOrder[$a], $preferredViewsOrder[$b]) ? $preferredViewsOrder[$a] <=> $preferredViewsOrder[$b] : 0);

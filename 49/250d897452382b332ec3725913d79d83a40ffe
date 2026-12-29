@@ -1,0 +1,51 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T17:06:41Z
+
+If the sibling value is wrong or missing, the error path is `payload.kind`, but the client sent `type`, so the violation lands on a field that isn't in the payload. Could the path use the sibling key when the type came from `external_discriminator`?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T21:46:18Z
+
+@mtarld could you have a look at this one? You know this part of the Serializer best.
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-06T09:46:12Z
+
+@mtarld, thanks for the review. I'd like to make the external discriminator work in both directions so that normalizing a `Record` produces `{"type":"text","payload":{…}}` without adding `payload.kind`.
+
+Before I update the PR, which behavior would you prefer if `Record::$type` disagrees with the discriminator for the actual `payload` class? Should the Serializer derive the outgoing `type` from the `DiscriminatorMap`, or use the value of `Record::$type` and throw if it doesn't match?
+
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-06T09:57:35Z
+
+I'd derive it from the `DiscriminatorMap`, to stay consistent with the in-object discriminator: when the type property is also a real property, we already write `getTypeForMappedObject()` and ignore the property value. Plus, it means `Record` doesn't even need a `$type` property.
+
+**Collections need some thought though**: on denormalization, the sibling value applies to every item, but on normalization a `Payload[]` mixing several classes can't be represented by a single sibling key. I think we should throw in that case, WDYT?
+
+Note that the option will then have to be declared in `context` instead of `denormalizationContext`.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T11:00:18Z
+
+Thanks for the update. I pushed a squash on top of 8.3. I removed `withExternalDiscriminator()` again, as @mtarld asked. A context builder sets the option at the root, and there it throws on the first attribute without a mapping. I also fixed nested discriminator maps. When the leaf class declared the type property, it didn't get the sibling value. And I dropped the arrow function commit, since that line comes from 7.4.
+
+@mtarld one case still gets the sibling value. A custom `Payload` denormalizer can pass its context to a nested `Payload`. `OBJECT_TO_POPULATE` works the same way. Using only the context, I can't distinguish this case from a decorator. OK for you?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T17:55:36Z
+
+I removed the last commit, because `withExternalDiscriminator()` came back with it. @mtarld and I would rather not have this method. A context builder sets the option for the whole object, so `normalize()` throws as soon as the class has another property, like `string $name`. With `#[Context]`, the option is set on the right property only.
+
+@mtarld friendly up on the question above :) The rest is ready on my side.
+
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-29T10:10:12Z
+
+OK for me! Indeed, a decorator makes the exact same call, so I don't see how we could distinguish them either. Plus, it's consistent with `OBJECT_TO_POPULATE`, and a custom denormalizer can still avoid it by not forwarding the context as is.

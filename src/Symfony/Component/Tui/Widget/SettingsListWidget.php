@@ -210,7 +210,7 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
         // If submenu is active, render it through the Renderer pipeline
         // so its style (padding, border, background) is properly applied
         if (null !== $this->activeSubmenu && null !== ($widgetContext = $this->getContext())) {
-            return $widgetContext->renderWidget($this->activeSubmenu, $context);
+            return $widgetContext->renderWidgetAt($this->activeSubmenu, $context, 0, 0);
         }
 
         $lines = [];

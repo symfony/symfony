@@ -191,7 +191,7 @@ class CollapsibleWidget extends AbstractWidget implements FocusableInterface, Pa
 
         if ($this->expanded && null !== $widgetContext = $this->getContext()) {
             $contentContext = $context->withRows(max(0, $context->getRows() - \count($lines)));
-            array_push($lines, ...$widgetContext->renderWidget($this->content, $contentContext));
+            array_push($lines, ...$widgetContext->renderWidgetAt($this->content, $contentContext, \count($lines), 0));
         }
 
         return $lines;

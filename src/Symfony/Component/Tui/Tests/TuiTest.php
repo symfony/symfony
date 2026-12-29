@@ -28,17 +28,21 @@ use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Style\Direction;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
+use Symfony\Component\Tui\Style\TextAlign;
 use Symfony\Component\Tui\Terminal\ScreenBuffer;
 use Symfony\Component\Tui\Terminal\TerminalInterface;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
 use Symfony\Component\Tui\Widget\AbstractWidget;
+use Symfony\Component\Tui\Widget\CollapsibleWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\EditorWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
 use Symfony\Component\Tui\Widget\MarkdownWidget;
 use Symfony\Component\Tui\Widget\ParentInterface;
 use Symfony\Component\Tui\Widget\SelectListWidget;
+use Symfony\Component\Tui\Widget\TabPosition;
+use Symfony\Component\Tui\Widget\TabsWidget;
 use Symfony\Component\Tui\Widget\TextWidget;
 
 class TuiTest extends TestCase
@@ -639,6 +643,159 @@ class TuiTest extends TestCase
         }
 
         $this->assertSame([0, 1, 2, 3], $rows);
+    }
+
+    #[DataProvider('provideComposites')]
+    public function testPositionsOfTheContentOfComposites(\Closure $composite, int $row, int $col)
+    {
+        $content = new ContainerWidget();
+        $content->setStyle(new Style()->withPadding([0, 0, 0, 2]));
+        $content->add(new TextWidget('first'))->add($text = new TextWidget('second'));
+
+        $tui = new Tui(terminal: new VirtualTerminal(40, 20));
+        $tui->add($header = new TextWidget('header'));
+        $tui->add($widget = $composite($content)->setStyle(new Style()->withBorder([1])->withPadding([0, 1])));
+        $render = static function () use ($tui): void {
+            $tui->requestRender();
+            $tui->processRender();
+        };
+
+        $render();
+        $this->assertSame([$row, $col, 2], [$tui->getWidgetRect($content)?->row, $tui->getWidgetRect($content)?->col, $tui->getWidgetRect($content)?->rows]);
+        $this->assertSame([$row + 1, $col + 2], [$tui->getWidgetRect($text)?->row, $tui->getWidgetRect($text)?->col]);
+
+        // The composite is moved from its cache, then rendered again with its content in the cache
+        $header->setText("header\non two lines");
+        $render();
+        $this->assertSame($row + 2, $tui->getWidgetRect($text)?->row);
+        $header->setText('header');
+        $widget->invalidate();
+        $render();
+        $this->assertSame($row, $tui->getWidgetRect($content)?->row);
+        $this->assertSame($row + 1, $tui->getWidgetRect($text)?->row);
+
+        $content->setStyle(new Style()->withHidden());
+        $render();
+        $this->assertNull($tui->getWidgetRect($content));
+        $this->assertNull($tui->getWidgetRect($text));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(AbstractWidget): AbstractWidget, int, int}>
+     */
+    public static function provideComposites(): iterable
+    {
+        $tabs = static fn (TabPosition $position) => static fn (AbstractWidget $content) => new TabsWidget()->setPosition($position)->add($content, 'Tab');
+
+        yield 'tabs at the top' => [$tabs(TabPosition::Top), 5, 2];
+        yield 'tabs at the bottom' => [$tabs(TabPosition::Bottom), 2, 2];
+        yield 'tabs on the left' => [$tabs(TabPosition::Left), 3, 11];
+        yield 'tabs on the right' => [$tabs(TabPosition::Right), 3, 2];
+        yield 'collapsible' => [static fn (AbstractWidget $content) => new CollapsibleWidget('Summary', $content, true), 3, 2];
+    }
+
+    public function testPositionOfATextAlignedComposite()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(20, 5));
+        $tui->add(new CollapsibleWidget('Summary', $text = new TextWidget('text'), true)->setStyle(new Style()->withTextAlign(TextAlign::Right)));
+        $tui->requestRender();
+        $tui->processRender();
+
+        // The widest line, "▼ Summary", takes 9 of the 20 columns
+        $this->assertSame([1, 11], [$tui->getWidgetRect($text)?->row, $tui->getWidgetRect($text)?->col]);
+    }
+
+    public function testPositionsInAMeasuredComposite()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(40, 10));
+        $tui->add($row = new ContainerWidget()->setStyle(new Style()->withDirection(Direction::Horizontal)));
+        $row->add($sibling = new TextWidget('left'));
+        $row->add($box = new ContainerWidget()->setStyle(new Style()->withFlex(0)));
+        $box->add(new CollapsibleWidget('Summary', $text = new TextWidget('text'), true));
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame([1, 31], [$tui->getWidgetRect($text)?->row, $tui->getWidgetRect($text)?->col]);
+
+        // The box is measured again, and drawn from its cache
+        $sibling->setText('other');
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame([1, 31], [$tui->getWidgetRect($text)?->row, $tui->getWidgetRect($text)?->col]);
+    }
+
+    public function testPositionsInACompositeThatDoesNotTellWhereItDrawsItsChild()
+    {
+        $composite = new class(new CollapsibleWidget('Summary', $text = new TextWidget('text'), true)) extends AbstractWidget implements ParentInterface {
+            public function __construct(
+                private AbstractWidget $child,
+            ) {
+            }
+
+            public function all(): array
+            {
+                return [$this->child];
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return ['title', ...$this->getContext()->renderWidget($this->child, $context)];
+            }
+        };
+        $tui = new Tui(terminal: new VirtualTerminal(20, 5));
+        $tui->add($composite);
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertNotNull($tui->getWidgetRect($composite));
+        $this->assertNull($tui->getWidgetRect($text));
+    }
+
+    public function testExpandedContentOfACompositeKeepsItsRows()
+    {
+        $content = new ContainerWidget();
+        $content->add(new ContainerWidget()->expandVertically(true))->add($footer = new TextWidget('footer'));
+        $tui = new Tui(terminal: $terminal = new VirtualTerminal(20, 6));
+        $tui->add(new CollapsibleWidget('Summary', $content, true));
+        $tui->requestRender();
+        $tui->processRender();
+
+        $screen = new ScreenBuffer(20, 6);
+        $screen->write($terminal->getOutput());
+        $this->assertStringStartsWith('footer', $screen->getLines()[5]);
+        $this->assertSame(5, $tui->getWidgetRect($footer)?->row);
+    }
+
+    public function testPositionOfAChildThatACompositeStopsDrawing()
+    {
+        $composite = new class($text = new TextWidget('text')) extends AbstractWidget implements ParentInterface {
+            public bool $drawn = true;
+
+            public function __construct(
+                private AbstractWidget $child,
+            ) {
+            }
+
+            public function all(): array
+            {
+                return [$this->child];
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return ['title', ...($this->drawn ? $this->getContext()->renderWidgetAt($this->child, $context, 1, 0) : [])];
+            }
+        };
+        $tui = new Tui(terminal: new VirtualTerminal(20, 5));
+        $tui->add($composite);
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame(1, $tui->getWidgetRect($text)?->row);
+
+        $composite->drawn = false;
+        $composite->invalidate();
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertNull($tui->getWidgetRect($text));
     }
 
     #[DataProvider('provideSteadyCursorShapes')]

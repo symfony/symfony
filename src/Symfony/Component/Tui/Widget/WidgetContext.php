@@ -93,7 +93,20 @@ final class WidgetContext
      */
     public function renderWidget(AbstractWidget $widget, RenderContext $context): array
     {
-        return $this->renderer->renderWidgetLines($widget, $context)->toArray();
+        return $this->renderer->renderUnplacedWidgetLines($widget, $context)->toArray();
+    }
+
+    /**
+     * Render a child that the calling widget draws at the given row and column of its own lines.
+     *
+     * Contrary to renderWidget(), Tui::getWidgetRect() then knows where the child and its descendants are on the screen.
+     * The calling widget must implement ParentInterface and list the child.
+     *
+     * @return string[]
+     */
+    public function renderWidgetAt(AbstractWidget $widget, RenderContext $context, int $row, int $column): array
+    {
+        return $this->renderer->renderWidgetLinesAt($widget, $context, $row, $column)->toArray();
     }
 
     public function scheduleTick(callable $callback, float $intervalSeconds): string

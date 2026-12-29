@@ -457,7 +457,7 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
         }
 
         $contentRows = max(0, $rows - 3);
-        $contentLines = $contentRows > 0 ? $this->renderActiveContent($context->withRows($contentRows)) : [];
+        $contentLines = $contentRows > 0 ? $this->renderActiveContent($context->withRows($contentRows), TabPosition::Top === $this->position ? 3 : 0, 0) : [];
 
         $headerLines = [$top, $middle, $bottom];
         $contentLines = array_map(
@@ -516,7 +516,7 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
 
         // Reserve 2 rows for first/last full-width separators
         $innerRows = max(0, $rows - 2);
-        $contentLines = $contentColumns > 0 && $innerRows > 0 ? $this->renderActiveContent($context->withSize($contentColumns, $innerRows)) : [];
+        $contentLines = $contentColumns > 0 && $innerRows > 0 ? $this->renderActiveContent($context->withSize($contentColumns, $innerRows), 1, $headerAtRight ? 0 : $headerWidth) : [];
 
         if ($headerAtRight) {
             $firstLine = $this->padLineWithLeftFill($firstHeaderLine, $columns, '─');
@@ -605,11 +605,11 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
     /**
      * @return string[]
      */
-    private function renderActiveContent(RenderContext $context): array
+    private function renderActiveContent(RenderContext $context, int $row, int $column): array
     {
         $content = $this->tabs[$this->activeIndex]->getContent();
 
-        return $this->getContext()?->renderWidget($content, $context) ?? [];
+        return $this->getContext()?->renderWidgetAt($content, $context, $row, $column) ?? [];
     }
 
     /**

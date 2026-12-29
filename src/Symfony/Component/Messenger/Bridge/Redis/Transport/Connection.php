@@ -365,6 +365,9 @@ class Connection
                         throw new InvalidArgumentException(\sprintf('Invalid Redis DSN: query parameter "host[%s]" must be like "host[hostname:port]" or "host[/path/to/socket:]".', $host));
                     }
                 }
+                if (\is_string($params['host'] ?? null)) {
+                    array_unshift($hosts, ['scheme' => $tcpScheme, 'host' => $tls ? substr($params['host'], \strlen('tls://')) : $params['host'], 'port' => $params['port'] ?? $options['port']]);
+                }
                 $params['host'] = array_values($hosts);
             }
         }
@@ -378,7 +381,7 @@ class Connection
             $options['group'] = $pathParts[2] ?? $options['group'];
             $options['consumer'] = $pathParts[3] ?? $options['consumer'];
         } else {
-            $options['host'] = $params['path'];
+            $options['host'] = $params['path'] ?? throw new InvalidArgumentException('Invalid Redis DSN: missing host.');
             $options['port'] = 0;
         }
 
@@ -414,7 +417,8 @@ class Connection
             return 'file:'.($m[1] ?? '');
         }, $url);
 
-        if (false === $params = parse_url($url)) {
+        // parse_url() rejects "//" when no host nor path follows
+        if (false === $params = parse_url(preg_replace('#^file://\?#', 'file:?', $url))) {
             throw new InvalidArgumentException('The given Redis DSN is invalid.');
         }
 

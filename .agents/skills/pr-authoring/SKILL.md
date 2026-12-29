@@ -22,6 +22,7 @@ description: >
 - Look for an open pull request on the same bug or feature, by any author. A bug that only shows on a higher branch may already be fixed on a lower one, waiting for the next merge-up. Check the recent merges there.
 - Reproduce the current behavior with a probe or a failing test before changing anything. A fix for a problem you never saw happen cannot be verified.
 - Run the public-API challenge of `pr-review` against your own design before you build it, not after. Dropping a method that is not needed costs nothing at that point. Defending one that is not justified costs a whole discussion later.
+- When a change adds, renames, changes, deprecates or removes public API, read `.agents/skills/public-api/SKILL.md`. It explains what a minor version may change, how to make the other changes in two steps, and how to name things.
 
 ## While working
 

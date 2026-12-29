@@ -141,7 +141,8 @@ class MemcachedAdapter extends AbstractAdapter
                     }
                     if ($hosts && !isset($params['host']) && !isset($params['path'])) {
                         unset($servers[$i]);
-                        $servers = array_merge($servers, $hosts);
+                        array_push($servers, ...$hosts);
+                        $options = $query + $options;
                         continue;
                     }
                 }

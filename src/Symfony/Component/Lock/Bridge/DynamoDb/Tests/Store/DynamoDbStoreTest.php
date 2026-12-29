@@ -200,6 +200,48 @@ class DynamoDbStoreTest extends TestCase
         }
     }
 
+    public function testRefreshIsScopedToTheOwnerToken()
+    {
+        $requests = [];
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = json_decode($options['body'], true);
+
+            return new MockResponse('{}', ['response_headers' => ['content-type' => 'application/x-amz-json-1.0']]);
+        });
+
+        $store = new DynamoDbStore($this->createClient($httpClient), ['table_name' => 'table']);
+
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $store->putOffExpiration($key, 30);
+
+        $this->assertCount(2, $requests);
+        $this->assertSame('#token = :token', $requests[1]['ConditionExpression']);
+        $this->assertSame(['#token' => 'key_token'], $requests[1]['ExpressionAttributeNames']);
+        $this->assertSame([':token' => $requests[0]['Item']['key_token']], $requests[1]['ExpressionAttributeValues']);
+    }
+
+    public function testRefreshOfALockHeldBySomeoneElse()
+    {
+        $headers = ['content-type' => 'application/x-amz-json-1.0'];
+        $httpClient = new MockHttpClient([
+            new MockResponse('{}', ['response_headers' => $headers]),
+            new MockResponse(json_encode([
+                '__type' => 'com.amazonaws.dynamodb.v20120810#ConditionalCheckFailedException',
+                'message' => 'The conditional request failed',
+            ]), ['http_code' => 400, 'response_headers' => $headers]),
+        ]);
+
+        $store = new DynamoDbStore($this->createClient($httpClient), ['table_name' => 'table']);
+
+        $key = new Key(__METHOD__);
+        $store->save($key);
+
+        $this->expectException(LockConflictedException::class);
+
+        $store->putOffExpiration($key, 30);
+    }
+
     public function testDeleteIsScopedToTheOwnerToken()
     {
         $requests = [];

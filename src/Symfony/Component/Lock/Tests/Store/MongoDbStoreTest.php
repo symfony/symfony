@@ -11,9 +11,11 @@
 
 namespace Symfony\Component\Lock\Tests\Store;
 
+use MongoDB\BSON\UTCDateTime;
 use MongoDB\Client;
 use MongoDB\Collection;
 use MongoDB\Database;
+use MongoDB\Driver\BulkWrite;
 use MongoDB\Driver\Command;
 use MongoDB\Driver\Exception\ConnectionTimeoutException;
 use MongoDB\Driver\Manager;
@@ -21,6 +23,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Lock\Exception\InvalidArgumentException;
+use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\Store\MongoDbStore;
@@ -65,6 +68,41 @@ class MongoDbStoreTest extends AbstractStoreTestCase
             'database' => 'test',
             'collection' => 'lock',
         ]);
+    }
+
+    public function testRefreshDoesNotTakeOverTheExpiredLockOfAnotherOwner()
+    {
+        // this collection has no TTL index, so that MongoDB doesn't remove the expired locks
+        $store = new MongoDbStore(self::getMongoManager(), ['database' => 'test', 'collection' => 'lock_without_index', 'gcProbability' => 0.0]);
+        $key = new Key(__METHOD__);
+        $other = new Key(__METHOD__);
+        $store->save($key);
+        self::expireLocks('test.lock_without_index');
+        $store->save($other);
+        self::expireLocks('test.lock_without_index');
+
+        try {
+            $store->putOffExpiration($key, 30);
+            $this->fail('The lock of another owner should not be refreshed.');
+        } catch (LockConflictedException) {
+            $this->assertFalse($store->exists($key));
+        } finally {
+            $store->delete($other);
+        }
+    }
+
+    public function testRefreshAnExpiredLockThatNobodyElseAcquired()
+    {
+        $store = new MongoDbStore(self::getMongoManager(), ['database' => 'test', 'collection' => 'lock_without_index', 'gcProbability' => 0.0]);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        self::expireLocks('test.lock_without_index');
+        $this->assertFalse($store->exists($key));
+
+        $store->putOffExpiration($key, 30);
+
+        $this->assertTrue($store->exists($key));
+        $store->delete($key);
     }
 
     public function testCreateIndex()
@@ -222,5 +260,12 @@ class MongoDbStoreTest extends AbstractStoreTestCase
         yield ['mongodb://localhost?foo_collection=x&bar_collection=x&collection=lock#collection=x', ['database' => 'test'], 'mongodb://localhost?foo_collection=x&bar_collection=x#collection=x'];
         yield ['mongodb://user:?collection=a@localhost?collection=lock', ['database' => 'test'], 'mongodb://user:?collection=a@localhost'];
         yield ['mongodb://user:&collection=a@localhost/?collection=lock', ['database' => 'test'], 'mongodb://user:&collection=a@localhost/'];
+    }
+
+    private static function expireLocks(string $namespace): void
+    {
+        $write = new BulkWrite();
+        $write->update([], ['$set' => ['expires_at' => new UTCDateTime(0)]], ['multi' => true]);
+        self::getMongoManager()->executeBulkWrite($namespace, $write);
     }
 }

@@ -228,7 +228,7 @@ class MongoDbStore implements PersistingStoreInterface
         $key->reduceLifetime($this->initialTtl);
 
         try {
-            $this->upsert($key, $this->initialTtl);
+            $this->upsert($key, $this->initialTtl, true);
         } catch (BulkWriteException $e) {
             if ($this->isDuplicateKeyException($e)) {
                 throw new LockConflictedException('Lock was acquired by someone else.', 0, $e);
@@ -256,7 +256,7 @@ class MongoDbStore implements PersistingStoreInterface
         $key->reduceLifetime($ttl);
 
         try {
-            $this->upsert($key, $ttl);
+            $this->upsert($key, $ttl, false);
         } catch (BulkWriteException $e) {
             if ($this->isDuplicateKeyException($e)) {
                 throw new LockConflictedException('Failed to put off the expiration of the lock.', 0, $e);
@@ -319,25 +319,22 @@ class MongoDbStore implements PersistingStoreInterface
      *
      * @param float $ttl Expiry in seconds from now
      */
-    private function upsert(Key $key, float $ttl): void
+    private function upsert(Key $key, float $ttl, bool $acquiring): void
     {
         $now = microtime(true);
         $token = $this->getUniqueToken($key);
+        $conditions = [['token' => $token]];
+
+        if ($acquiring) {
+            // Refreshing must not take over the expired lock of another owner, only a new acquisition can
+            $conditions[] = ['expires_at' => ['$lte' => $this->createMongoDateTime($now)]];
+        }
 
         $write = new BulkWrite();
         $write->update(
             [
                 '_id' => (string) $key,
-                '$or' => [
-                    [
-                        'token' => $token,
-                    ],
-                    [
-                        'expires_at' => [
-                            '$lte' => $this->createMongoDateTime($now),
-                        ],
-                    ],
-                ],
+                '$or' => $conditions,
             ],
             [
                 '$set' => [

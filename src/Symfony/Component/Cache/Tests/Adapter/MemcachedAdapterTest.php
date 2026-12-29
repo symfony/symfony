@@ -302,6 +302,26 @@ class MemcachedAdapterTest extends AdapterTestCase
         $this->assertSame($expected, $client->getServerList());
     }
 
+    public function testMultiServerDsnWithOptions()
+    {
+        $client = MemcachedAdapter::createConnection('memcached:?host[localhost]&host[localhost:12345]&retry_timeout=10&prefix_key=app_', [
+            \Memcached::OPT_RETRY_TIMEOUT => 8,
+            \Memcached::OPT_CONNECT_TIMEOUT => 500,
+        ]);
+
+        $this->assertCount(2, $client->getServerList());
+        $this->assertSame(10, $client->getOption(\Memcached::OPT_RETRY_TIMEOUT));
+        $this->assertSame('app_', $client->getOption(\Memcached::OPT_PREFIX_KEY));
+        $this->assertSame(500, $client->getOption(\Memcached::OPT_CONNECT_TIMEOUT));
+    }
+
+    public function testMultiServerDsnFollowedByAnotherDsn()
+    {
+        $client = MemcachedAdapter::createConnection(['memcached:?host[localhost]&host[localhost:12345]', 'memcached://127.0.0.1']);
+
+        $this->assertSame(['127.0.0.1:11211', 'localhost:11211', 'localhost:12345'], \array_map(static fn ($server) => $server['host'].':'.$server['port'], $client->getServerList()));
+    }
+
     public function testKeyEncoding()
     {
         $reservedMemcachedCharacters = " \n\r\t\v\f\0";

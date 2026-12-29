@@ -279,6 +279,28 @@ class RedisTraitTest extends TestCase
         $this->assertSame(['verify_peer' => false], $relayClusterClass::$context['stream']);
     }
 
+    #[DataProvider('provideDsnWithCredentialsAndNoMainHost')]
+    public function testCredentialsWithoutMainHost(string $dsn, array $expectedParameters)
+    {
+        $predisClass = $this->createPredisCaptureClass();
+
+        $mock = new class {
+            use RedisTrait;
+        };
+
+        $mock::createConnection($dsn, ['class' => $predisClass, 'redis_sentinel' => 'mymaster']);
+
+        $this->assertSame([['scheme' => 'tcp', 'host' => 'h1', 'port' => 26379, 'password' => 'sentinel-pass']], $predisClass::$captured['parameters']);
+        $this->assertSame($expectedParameters, array_intersect_key($predisClass::$captured['options']['parameters'], ['username' => 0, 'password' => 0]));
+    }
+
+    public static function provideDsnWithCredentialsAndNoMainHost(): \Generator
+    {
+        yield 'password with slashes' => ['redis://pass@?host[h1:26379]&auth=sentinel-pass', ['password' => 'pass']];
+        yield 'user and password with slashes' => ['redis://user:pass@?host[h1:26379]&auth=sentinel-pass', ['username' => 'user', 'password' => 'pass']];
+        yield 'password without slashes' => ['redis:pass@?host[h1:26379]&auth=sentinel-pass', ['password' => 'pass']];
+    }
+
     #[DataProvider('providePredisMasterAuthResolution')]
     public function testPredisMasterAuthResolution(string $dsn, array $options, string|array|null $expectedMasterAuth)
     {

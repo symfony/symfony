@@ -34,6 +34,9 @@ class DateTimeToStringTransformerTest extends BaseDateTimeTransformerTestCase
             ['H:i', '16:05', '1970-01-01 16:05:00 UTC'],
             ['H', '16', '1970-01-01 16:00:00 UTC'],
             ['Y-z', '2010-33', '2010-02-03 00:00:00 UTC'],
+            ['Y-z', '2024-59', '2024-02-29 00:00:00 UTC'],
+            ['Y-z', '2023-59', '2023-03-01 00:00:00 UTC'],
+            ['Y-z', '2024-365', '2024-12-31 00:00:00 UTC'],
 
             // different day representations
             ['Y-m-j', '2010-02-3', '2010-02-03 00:00:00 UTC'],

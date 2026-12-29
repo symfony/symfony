@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Serializer\Tests\Normalizer;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Normalizer\UnwrappingDenormalizer;
 use Symfony\Component\Serializer\Serializer;
@@ -56,6 +57,24 @@ class UnwrappingDenormalizerTest extends TestCase
         $this->assertEquals('foo', $result->getFoo());
         $this->assertEquals('bar', $result->bar);
         $this->assertTrue($result->isBaz());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([0])]
+    #[TestWith([[]])]
+    public function testDenormalizeNestedValue(mixed $value)
+    {
+        $serializer = $this->createMock(Serializer::class);
+        $serializer->expects($this->once())
+            ->method('denormalize')
+            ->with($this->identicalTo($value), ObjectDummy::class, 'json')
+            ->willReturn(new ObjectDummy());
+
+        $denormalizer = new UnwrappingDenormalizer();
+        $denormalizer->setSerializer($serializer);
+        $denormalizer->denormalize(['items' => [['value' => $value]]], ObjectDummy::class, 'json', [
+            UnwrappingDenormalizer::UNWRAP_PATH => '[items][0][value]',
+        ]);
     }
 
     public function testDenormalizeInvalidPath()

@@ -47,6 +47,32 @@ class TransitionTest extends TestCase
         new Transition('name', [true], ['a']);
     }
 
+    public function testWeightedSourcesKeepTheirOrder()
+    {
+        $sources = [new Arc('a', 2), new Arc('b', 3)];
+        $transition = new Transition('join', $sources, 'c');
+
+        $this->assertSame($sources, $transition->getFroms(true));
+        $this->assertSame(['a', 'b'], $transition->getFroms());
+    }
+
+    public function testWeightedTargetsKeepTheirOrder()
+    {
+        $targets = [new Arc('b', 3), new Arc('c', 2)];
+        $transition = new Transition('split', 'a', $targets);
+
+        $this->assertSame($targets, $transition->getTos(true));
+        $this->assertSame(['b', 'c'], $transition->getTos());
+    }
+
+    public function testSamePlaceCanHaveDifferentWeightsOnEachSide()
+    {
+        $transition = new Transition('loop', [new Arc('a', 3)], [new Arc('a', 2)]);
+
+        $this->assertSame(3, $transition->getFroms(true)[0]->weight);
+        $this->assertSame(2, $transition->getTos(true)[0]->weight);
+    }
+
     public function testLegacyGetter()
     {
         $transition = new Transition('name', 'a', 'b');

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T10:12:31Z
+
+Thanks! I removed the `is_numeric()` call, because `ctype_digit()` already rejects these values.

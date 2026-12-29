@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T05:43:24Z
+
+Thanks! I pushed a small change. When all the next lines of an item are indented already, the item stays as it is. Some tools do this by hand to nest a list (Rector, for example), and their output would have moved to the right. Empty lines don't get trailing spaces either.

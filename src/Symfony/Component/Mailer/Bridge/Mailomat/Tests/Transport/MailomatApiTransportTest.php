@@ -225,4 +225,15 @@ class MailomatApiTransportTest extends TestCase
         $this->expectExceptionMessage('Unable to send an email: {"error":"Internal Server Error"} (code 500).');
         $transport->send($mail);
     }
+
+    public function testNamesEqualToZero()
+    {
+        $email = (new Email())->from(new Address('foo@example.com', '0'))->to(new Address('bar@example.com', '0'))->text('foo');
+
+        $method = new \ReflectionMethod(MailomatApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailomatApiTransport(self::KEY), $email, Envelope::create($email));
+
+        $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['from']);
+        $this->assertSame([['email' => 'bar@example.com', 'name' => '0']], $payload['to']);
+    }
 }

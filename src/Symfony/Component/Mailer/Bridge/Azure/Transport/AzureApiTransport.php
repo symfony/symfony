@@ -101,7 +101,7 @@ final class AzureApiTransport extends AbstractApiTransport
         $addressStringifier = static function (Address $address) {
             $stringified = ['address' => $address->getAddress()];
 
-            if ($address->getName()) {
+            if ('' !== $address->getName()) {
                 $stringified['displayName'] = $address->getName();
             }
 

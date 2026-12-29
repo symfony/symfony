@@ -196,7 +196,7 @@ final class AhaSendApiTransport extends AbstractApiTransport
     {
         $formattedAddress = ['email' => $address->getEncodedAddress()];
 
-        if ($address->getName()) {
+        if ('' !== $address->getName()) {
             $formattedAddress['name'] = $address->getName();
         }
 

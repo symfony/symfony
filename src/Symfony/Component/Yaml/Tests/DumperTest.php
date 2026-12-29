@@ -868,6 +868,15 @@ class DumperTest extends TestCase
         $this->assertSame($data, $this->parser->parse($yml));
     }
 
+    public function testLiteralBlockWithLeadingAndInternalEmptyLines()
+    {
+        $data = ['script' => "\n\n  first\n\n0\n"];
+        $yaml = $this->dumper->dump($data, 2, 0, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK);
+
+        $this->assertSame("script: |4\n\n\n      first\n\n    0\n", $yaml);
+        $this->assertSame($data, $this->parser->parse($yaml));
+    }
+
     public function testDumpMultiLineStringAsScalarBlockWhenFirstLineHasOnlySpaces()
     {
         $data = [

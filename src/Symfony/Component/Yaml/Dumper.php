@@ -159,13 +159,10 @@ class Dumper
     private function dumpBlockScalarLines(string $value, string $prefix): string
     {
         $output = '';
+        $indent = $prefix.str_repeat(' ', $this->indentation);
 
         foreach (explode("\n", $value) as $row) {
-            if ('' === $row) {
-                $output .= "\n";
-            } else {
-                $output .= \sprintf("\n%s%s%s", $prefix, str_repeat(' ', $this->indentation), $row);
-            }
+            $output .= '' === $row ? "\n" : "\n".$indent.$row;
         }
 
         return $output;
@@ -173,17 +170,9 @@ class Dumper
 
     private function getBlockIndentationIndicator(string $value): string
     {
-        $lines = explode("\n", $value);
-
         // The spec requires a block indentation indicator when the first line that is not empty starts with a space, even if that line holds only spaces
         // http://www.yaml.org/spec/1.2/spec.html#id2793979
-        foreach ($lines as $line) {
-            if ('' !== $line) {
-                return str_starts_with($line, ' ') ? (string) $this->indentation : '';
-            }
-        }
-
-        return '';
+        return ' ' === ($value[strspn($value, "\n")] ?? null) ? (string) $this->indentation : '';
     }
 
     private function canBeDumpedAsLiteralBlock(string $value): bool

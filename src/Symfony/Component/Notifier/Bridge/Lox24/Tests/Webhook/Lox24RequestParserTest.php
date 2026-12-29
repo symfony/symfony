@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\Lox24\Tests\Webhook;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Notifier\Bridge\Lox24\Webhook\Lox24RequestParser;
@@ -85,19 +86,28 @@ class Lox24RequestParserTest extends TestCase
         $this->assertSame($payload, $event->getPayload());
     }
 
-    public function testSmsDeliveryStatusCode0()
+    #[DataProvider('provideIgnoredDeliveryCode')]
+    public function testIgnoredDeliveryCode(string $field, int $code)
     {
         $request = $this->getRequest([
             'id' => 'webhook-id',
             'name' => 'sms.delivery',
             'data' => [
                 'id' => '123',
-                'status_code' => 0,
+                $field => $code,
             ],
         ]);
 
         $event = $this->parser->parse($request, '');
         $this->assertNull($event);
+    }
+
+    public static function provideIgnoredDeliveryCode(): iterable
+    {
+        yield 'zero status' => ['status_code', 0];
+        yield 'pending delivery' => ['dlr_code', 2];
+        yield 'zero delivery code' => ['dlr_code', 0];
+        yield 'delivery code four' => ['dlr_code', 4];
     }
 
     public function testSmsDeliveryWithDlrCodeDelivered()
@@ -138,21 +148,6 @@ class Lox24RequestParserTest extends TestCase
         $this->assertInstanceOf(SmsEvent::class, $event);
         $this->assertSame('123', $event->getId());
         $this->assertSame(SmsEvent::FAILED, $event->getName());
-    }
-
-    public function testSmsDeliveryWithDlrCodePending()
-    {
-        $request = $this->getRequest([
-            'id' => 'webhook-id',
-            'name' => 'sms.delivery',
-            'data' => [
-                'id' => '123',
-                'dlr_code' => 2,
-            ],
-        ]);
-
-        $event = $this->parser->parse($request, '');
-        $this->assertNull($event);
     }
 
     public function testSmsDeliveryDryrun()
@@ -258,36 +253,6 @@ class Lox24RequestParserTest extends TestCase
         $this->assertSame('123', $event->getId());
         $this->assertSame(SmsEvent::FAILED, $event->getName());
         $this->assertSame($payload, $event->getPayload());
-    }
-
-    public function testSmsDeliveryWithDlrCode0()
-    {
-        $request = $this->getRequest([
-            'id' => 'webhook-id',
-            'name' => 'sms.delivery',
-            'data' => [
-                'id' => '123',
-                'dlr_code' => 0,
-            ],
-        ]);
-
-        $event = $this->parser->parse($request, '');
-        $this->assertNull($event);
-    }
-
-    public function testSmsDeliveryWithDlrCode4()
-    {
-        $request = $this->getRequest([
-            'id' => 'webhook-id',
-            'name' => 'sms.delivery',
-            'data' => [
-                'id' => '123',
-                'dlr_code' => 4,
-            ],
-        ]);
-
-        $event = $this->parser->parse($request, '');
-        $this->assertNull($event);
     }
 
     public function testSmsDeliveryDlrCodePriorityOverStatusCode()

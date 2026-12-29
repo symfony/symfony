@@ -323,7 +323,17 @@ class Filesystem
             throw new IOException(\sprintf('Cannot rename because the target "%s" already exists.', $target), 0, null, $target);
         }
 
-        if (!self::box('rename', $origin, $target)) {
+        $renamed = self::box('rename', $origin, $target);
+
+        if (!$renamed && '\\' === \DIRECTORY_SEPARATOR && is_file($origin) && is_file($target) && is_writable($target)) {
+            // Windows refuses to replace a file while another process has it open: retry for at least 1s
+            for ($i = 0; !$renamed && $i < 100; ++$i) {
+                usleep(10_000);
+                $renamed = self::box('rename', $origin, $target);
+            }
+        }
+
+        if (!$renamed) {
             if (is_dir($origin) && !is_link($target)) {
                 // The fallback removes the origin after copying, including any target inside it.
                 $parent = $target;
@@ -718,8 +728,11 @@ class Filesystem
             self::box('chmod', $tmpFile, self::box('fileperms', $filename) ?: 0o666 & ~umask());
 
             $this->rename($tmpFile, $filename, true);
+
+            // On Windows, tempnam() can give this name to another process as soon as it is free
+            $tmpFile = null;
         } finally {
-            if (file_exists($tmpFile)) {
+            if (null !== $tmpFile && file_exists($tmpFile)) {
                 if ('\\' === \DIRECTORY_SEPARATOR && !is_writable($tmpFile)) {
                     self::box('chmod', $tmpFile, self::box('fileperms', $tmpFile) | 0o200);
                 }

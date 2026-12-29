@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:23:48Z
+
+Thanks! Skipping the class lookup for `int` and `string` is a nice find.
+
+I pushed a smaller version. I removed the two static caches, because they're empty at the start of each request with PHP-FPM. There, they made controllers without arguments a bit slower. They also changed the reflector and the error messages for invokable controllers.
+
+I added the same check to `UidValueResolver`, and a test. I measured with empty static caches, like in PHP-FPM. A controller with two arguments is now 22% faster, instead of 6% before my change. I updated the description.

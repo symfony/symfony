@@ -172,7 +172,7 @@ abstract class AbstractOperation implements OperationInterface
 
             $result = $this->getResult();
             $allIntlMessages = $result->all($intlDomain);
-            $currentMessages = array_diff_key($messages, $result->all($domain));
+            $currentMessages = array_diff_key($result->all($domain), $allIntlMessages, $messages);
             $result->replace($currentMessages, $domain);
             $result->replace($allIntlMessages + $messages, $intlDomain);
 

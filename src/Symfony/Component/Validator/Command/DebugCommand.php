@@ -29,6 +29,7 @@ use Symfony\Component\Validator\Mapping\CascadingStrategy;
 use Symfony\Component\Validator\Mapping\ClassMetadataInterface;
 use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
 use Symfony\Component\Validator\Mapping\GenericMetadata;
+use Symfony\Component\Validator\Mapping\MetadataInterface;
 use Symfony\Component\Validator\Mapping\TraversalStrategy;
 
 /**
@@ -49,11 +50,14 @@ class DebugCommand extends Command
     {
         $this
             ->addArgument('class', InputArgument::REQUIRED, 'A fully qualified class name or a path')
+            ->addOption('group', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only show the constraints that belong to the given validation group')
             ->addOption('show-all', null, InputOption::VALUE_NONE, 'Show all classes even if they have no validation constraints')
             ->setHelp(<<<'EOF'
                 The <info>%command.invocation% 'App\Entity\Dummy'</info> command dumps the validators for the dummy class.
 
                 The <info>%command.invocation% src/</info> command dumps the validators for the `src` directory.
+
+                The <info>%command.invocation% 'App\Entity\Dummy' --group=create --group=update</info> command only dumps the validators that belong to the "create" or "update" group.
                 EOF
             )
         ;
@@ -87,6 +91,7 @@ class DebugCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
         $title = \sprintf('<info>%s</info>', $class);
+        $groups = $input->getOption('group');
         $rows = [];
         $dumper = new Dumper($output);
         $dump = static fn (mixed $value) => OutputFormatter::escape($dumper($value));
@@ -94,7 +99,7 @@ class DebugCommand extends Command
         /** @var ClassMetadataInterface $classMetadata */
         $classMetadata = $this->validator->getMetadataFor($class);
 
-        foreach ($this->getClassConstraintsData($classMetadata) as $data) {
+        foreach ($this->getClassConstraintsData($classMetadata, $groups) as $data) {
             $rows[] = [
                 '-',
                 $data['class'],
@@ -103,7 +108,7 @@ class DebugCommand extends Command
             ];
         }
 
-        foreach ($this->getConstrainedPropertiesData($classMetadata) as $propertyName => $constraintsData) {
+        foreach ($this->getConstrainedPropertiesData($classMetadata, $groups) as $propertyName => $constraintsData) {
             foreach ($constraintsData as $data) {
                 $rows[] = [
                     $propertyName,
@@ -120,7 +125,7 @@ class DebugCommand extends Command
             }
 
             $io->section($title);
-            $io->text('No validators were found for this class.');
+            $io->text($groups ? \sprintf('No validators were found for this class in the groups "%s".', implode('", "', $groups)) : 'No validators were found for this class.');
 
             return;
         }
@@ -134,9 +139,12 @@ class DebugCommand extends Command
         $table->render();
     }
 
-    private function getClassConstraintsData(ClassMetadataInterface $classMetadata): iterable
+    /**
+     * @param string[] $groups
+     */
+    private function getClassConstraintsData(ClassMetadataInterface $classMetadata, array $groups): iterable
     {
-        foreach ($classMetadata->getConstraints() as $constraint) {
+        foreach ($this->getConstraints($classMetadata, $groups) as $constraint) {
             yield [
                 'class' => $constraint::class,
                 'groups' => $constraint->groups,
@@ -145,23 +153,42 @@ class DebugCommand extends Command
         }
     }
 
-    private function getConstrainedPropertiesData(ClassMetadataInterface $classMetadata): array
+    /**
+     * @param string[] $groups
+     */
+    private function getConstrainedPropertiesData(ClassMetadataInterface $classMetadata, array $groups): array
     {
         $data = [];
 
         foreach ($classMetadata->getConstrainedProperties() as $constrainedProperty) {
-            $data[$constrainedProperty] = $this->getPropertyData($classMetadata, $constrainedProperty);
+            $data[$constrainedProperty] = $this->getPropertyData($classMetadata, $constrainedProperty, $groups);
         }
 
         return $data;
     }
 
-    private function getPropertyData(ClassMetadataInterface $classMetadata, string $constrainedProperty): array
+    /**
+     * @param string[] $groups
+     */
+    private function getPropertyData(ClassMetadataInterface $classMetadata, string $constrainedProperty, array $groups): array
     {
         $data = [];
 
         $propertyMetadata = $classMetadata->getPropertyMetadata($constrainedProperty);
         foreach ($propertyMetadata as $metadata) {
+            $constraints = $this->getConstraints($metadata, $groups);
+            $cascade = CascadingStrategy::CASCADE === $metadata->getCascadingStrategy();
+
+            if ($groups) {
+                if ($cascade && $metadata instanceof GenericMetadata && null !== $cascadeGroups = $metadata->getCascadeGroups()) {
+                    $cascade = (bool) array_intersect($groups, $cascadeGroups);
+                }
+
+                if (!$constraints && !$cascade) {
+                    continue;
+                }
+            }
+
             $autoMapingStrategy = 'Not supported';
             if ($metadata instanceof GenericMetadata) {
                 $autoMapingStrategy = match ($metadata->getAutoMappingStrategy()) {
@@ -182,12 +209,12 @@ class DebugCommand extends Command
                 'class' => 'property options',
                 'groups' => [],
                 'options' => [
-                    'cascadeStrategy' => CascadingStrategy::CASCADE === $metadata->getCascadingStrategy() ? 'Cascade' : 'None',
+                    'cascadeStrategy' => $cascade ? 'Cascade' : 'None',
                     'autoMappingStrategy' => $autoMapingStrategy,
                     'traversalStrategy' => $traversalStrategy,
                 ],
             ];
-            foreach ($metadata->getConstraints() as $constraint) {
+            foreach ($constraints as $constraint) {
                 $data[] = [
                     'class' => $constraint::class,
                     'groups' => $constraint->groups,
@@ -197,6 +224,18 @@ class DebugCommand extends Command
         }
 
         return $data;
+    }
+
+    /**
+     * @param string[] $groups
+     *
+     * @return Constraint[]
+     */
+    private function getConstraints(MetadataInterface $metadata, array $groups): array
+    {
+        $constraints = $metadata->getConstraints();
+
+        return $groups ? array_filter($constraints, static fn (Constraint $constraint) => (bool) array_intersect($groups, $constraint->groups)) : $constraints;
     }
 
     private function getConstraintOptions(Constraint $constraint): array

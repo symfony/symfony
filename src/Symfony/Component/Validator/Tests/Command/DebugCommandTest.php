@@ -14,7 +14,9 @@ namespace Symfony\Component\Validator\Tests\Command;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Validator\Command\DebugCommand;
+use Symfony\Component\Validator\Constraints\Expression;
 use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Mapping\Factory\LazyLoadingMetadataFactory;
 use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
@@ -27,6 +29,40 @@ use Symfony\Component\Validator\Tests\Fixtures\DebugCommand\DocumentedClass;
  */
 class DebugCommandTest extends TestCase
 {
+    public function testFilterByGroup()
+    {
+        $metadata = new ClassMetadata(DummyClassOne::class);
+        $metadata->addConstraint(new Expression('true', 'Class check', null, ['create']));
+        $metadata->addPropertyConstraint('code', new NotNull(null, 'Code check', ['create', 'update']));
+        $metadata->addPropertyConstraint('email', new NotNull(null, 'Email check', ['update']));
+        $metadata->addPropertyConstraint('dummyClassTwo', new Valid(null, ['create'], null, null, false));
+        $factory = $this->createStub(MetadataFactoryInterface::class);
+        $factory->method('getMetadataFor')->willReturn($metadata);
+
+        $tester = new CommandTester(new DebugCommand($factory));
+        $tester->execute(['class' => DummyClassOne::class, '--group' => ['create']]);
+        $output = $tester->getDisplay();
+        $this->assertStringContainsString('Class check', $output);
+        $this->assertStringContainsString('Code check', $output);
+        $this->assertStringContainsString('dummyClassTwo', $output);
+        $this->assertStringNotContainsString('email', $output);
+
+        $tester->execute(['class' => DummyClassOne::class, '--group' => ['update']]);
+        $output = $tester->getDisplay();
+        $this->assertStringNotContainsString('Class check', $output);
+        $this->assertStringContainsString('Email check', $output);
+        $this->assertStringNotContainsString('dummyClassTwo', $output);
+
+        $tester->execute(['class' => DummyClassOne::class, '--group' => ['create', 'update']]);
+        $output = $tester->getDisplay();
+        $this->assertStringContainsString('Class check', $output);
+        $this->assertSame(1, substr_count($output, 'Code check'));
+        $this->assertStringContainsString('Email check', $output);
+
+        $tester->execute(['class' => DummyClassOne::class, '--group' => ['other', 'unknown'], '--show-all' => true]);
+        $this->assertStringContainsString('No validators were found for this class in the groups "other", "unknown".', $tester->getDisplay());
+    }
+
     public function testOutputWithClassArgument()
     {
         $command = new DebugCommand(new LazyLoadingMetadataFactory(new AttributeLoader()));

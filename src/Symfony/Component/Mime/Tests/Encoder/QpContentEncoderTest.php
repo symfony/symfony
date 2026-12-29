@@ -94,6 +94,9 @@ class QpContentEncoderTest extends TestCase
         yield ["a=20\r\nb", "a \r\nb"];
         yield ["a=09\r\nb", "a\t\nb"];
         yield ["a=09\r\nb", "a\t\r\nb"];
+        yield ["a=09\r\nb", "a\t\rb"];
+        yield ["a=09\r\n\r\nb", "a\t\r\rb"];
+        yield ["a=09\r\n", "a\t\r"];
         yield ["a\r\n\r\nb", "a\n\nb"];
         yield ["a\r\n\r\nb", "a\n\rb"];
         yield ["a\r\n\r\nb", "a\r\r\nb"];

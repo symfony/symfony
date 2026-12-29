@@ -181,20 +181,26 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
             return self::$isWritableCache[$cacheKey];
         }
 
+        // asking PropertyInfo about attributes that the class doesn't have would fill its cache with each unknown key
+        if (null !== ($name = $this->getWritableAttributeName($class, $attribute)) && $this->propertyInfoExtractor->isWritable($class, $name, $context)) {
+            $isWritable = true;
+        } else {
+            $writeType = $this->writeInfoExtractor->getWriteInfo($class, $attribute, $context)?->getType();
+            $isWritable = !\in_array($writeType, [null, PropertyWriteInfo::TYPE_NONE], true)
+                && (PropertyWriteInfo::TYPE_PROPERTY !== $writeType || !property_exists($class, $attribute));
+        }
+
+        // Avoid retaining arbitrarily long keys from the input.
+        if (256 < \strlen($attribute)) {
+            return $isWritable;
+        }
+
         if (1000 < \count(self::$isWritableCache)) {
             // stop memory leak if there are many keys
             self::$isWritableCache = \array_slice(self::$isWritableCache, 500, null, true);
         }
 
-        // asking PropertyInfo about attributes that the class doesn't have would fill its cache with each unknown key
-        if (null !== ($name = $this->getWritableAttributeName($class, $attribute)) && $this->propertyInfoExtractor->isWritable($class, $name, $context)) {
-            return self::$isWritableCache[$cacheKey] = true;
-        }
-
-        $writeType = $this->writeInfoExtractor->getWriteInfo($class, $attribute, $context)?->getType();
-
-        return self::$isWritableCache[$cacheKey] = !\in_array($writeType, [null, PropertyWriteInfo::TYPE_NONE], true)
-            && (PropertyWriteInfo::TYPE_PROPERTY !== $writeType || !property_exists($class, $attribute));
+        return self::$isWritableCache[$cacheKey] = $isWritable;
     }
 
     /**

@@ -46,6 +46,9 @@ class TextWrapperTest extends TestCase
         yield 'empty string' => ['', 20, ['']];
         yield 'long line wraps at word boundary' => ['Hello World', 5, ['Hello', 'World']];
         yield 'ASCII word runs stop at spaces and before Unicode' => ['ab._9 cd/EF áZ', 5, ['ab._9', 'cd/EF', 'áZ']];
+        yield 'long word fills the last line' => ['abcdefgh x', 4, ['abcd', 'efgh', 'x']];
+        yield 'next word fits on the last line' => ['abcdef x', 4, ['abcd', 'ef x']];
+        yield 'long word inherits underline' => ["\x1b[4ma abcdefgh", 4, ["\x1b[4ma\x1b[24m", "\x1b[4mabcd\x1b[24m", "\x1b[4mefgh"]];
         yield 'newlines preserved' => ["Hello\nWorld", 20, ['Hello', 'World']];
         yield 'CRLF line endings' => ["Hello\r\nWorld", 20, ['Hello', 'World']];
         yield 'CR line endings' => ["Hello\rWorld\r", 20, ['Hello', 'World', '']];

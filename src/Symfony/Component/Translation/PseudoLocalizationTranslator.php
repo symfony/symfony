@@ -151,6 +151,10 @@ final class PseudoLocalizationTranslator implements TranslatorInterface, Transla
 
         $html = mb_encode_numericentity($originalTrans, [0x80, 0x10FFFF, 0, 0x1FFFFF], mb_detect_encoding($originalTrans, null, true) ?: 'UTF-8');
 
+        if (!preg_match('/[<&\x00-\x1F]/', $html)) {
+            return [[true, true, $html]];
+        }
+
         $useInternalErrors = libxml_use_internal_errors(true);
 
         $dom = new \DOMDocument();

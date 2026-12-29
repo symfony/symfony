@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\ArrayToPartsTransformer;
@@ -95,6 +96,14 @@ class ArrayToPartsTransformerTest extends TestCase
         ];
 
         $this->assertSame($output, $this->transformer->reverseTransform($input));
+    }
+
+    #[TestWith([['b' => 'B'], ['f' => 'F'], ['b' => 'B', 'f' => 'F']])]
+    #[TestWith([['a' => 'A', 'd' => 'wrong'], ['e' => 'E', 'b' => 'wrong'], ['a' => 'A', 'e' => 'E']])]
+    #[TestWith([['a' => 0, 'c' => false], ['d' => ''], ['a' => 0, 'c' => false, 'd' => '']])]
+    public function testReverseTransformOnlyUsesMappedKeys(array $first, array $second, array $expected)
+    {
+        $this->assertSame($expected, $this->transformer->reverseTransform(['first' => $first, 'second' => $second]));
     }
 
     public function testReverseTransformCompletelyEmpty()

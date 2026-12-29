@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T07:15:34Z
+
+Thanks! I squashed the two commits and changed two details, so that the merge into 8.x has no conflicts. The new private method is now before `createBlock()`. The memory test only covers negative values, because 8.3 already has a `testFormatMemory()`.
+
+I also added the backslash to `\array_map()`. Fabbot will complain about this until the next release of PHP-CS-Fixer, you can ignore it.

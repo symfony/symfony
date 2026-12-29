@@ -141,9 +141,21 @@ class Psr4DirectoryLoaderTest extends TestCase
                 'namespace' => 'App\Application/Controllers',
                 'expectedExceptionMessage' => 'Namespace "App\Application/Controllers" is not a valid PSR-4 prefix.',
             ],
+            'leading digit' => [
+                'namespace' => 'App\2Controllers',
+                'expectedExceptionMessage' => 'Namespace "App\2Controllers" is not a valid PSR-4 prefix.',
+            ],
+            'hyphen' => [
+                'namespace' => 'App\Admin-Controllers',
+                'expectedExceptionMessage' => 'Namespace "App\Admin-Controllers" is not a valid PSR-4 prefix.',
+            ],
+            'empty segment' => [
+                'namespace' => 'App\\\\Controllers',
+                'expectedExceptionMessage' => 'Namespace "App\\\\Controllers" is not a valid PSR-4 prefix.',
+            ],
             'invalid namespace' => [
-                'namespace' => 'App\Contro llers',
-                'expectedExceptionMessage' => 'Namespace "App\Contro llers" is not a valid PSR-4 prefix.',
+                'namespace' => 'App\Some Controllers',
+                'expectedExceptionMessage' => 'Namespace "App\Some Controllers" is not a valid PSR-4 prefix.',
             ],
         ];
     }

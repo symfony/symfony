@@ -94,6 +94,8 @@ class DepthRangeFilterIteratorTest extends RealIteratorTestCase
         ];
 
         return [
+            [0, -1, []],
+            [0, -2, []],
             [0, 0, self::toAbsolute($lessThan1)],
             [0, 1, self::toAbsolute($lessThanOrEqualTo1)],
             [2, \PHP_INT_MAX, []],

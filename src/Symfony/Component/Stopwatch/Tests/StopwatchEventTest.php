@@ -117,6 +117,34 @@ class StopwatchEventTest extends TestCase
         $this->assertEqualsWithDelta(200, $event->getDuration(), self::DELTA);
     }
 
+    public function testDurationBetweenLapsOnlyCountsCompletedPeriodsOnce()
+    {
+        $event = new class(0, null, true) extends StopwatchEvent {
+            public float $time = 0;
+
+            protected function getNow(): float
+            {
+                return $this->time;
+            }
+        };
+
+        $event->start();
+        $event->time = 2.5;
+        $event->lap();
+        $this->assertSame(2.5, $event->getDuration());
+
+        $event->time = 4;
+        $event->start();
+        $event->time = 5;
+        $this->assertSame(6.0, $event->getDuration());
+        $event->stop();
+        $this->assertSame(6.0, $event->getDuration());
+
+        $event->time = 8;
+        $event->stop();
+        $this->assertSame(9.0, $event->getDuration());
+    }
+
     public function testDurationBeforeStop()
     {
         $event = new StopwatchEvent(microtime(true) * 1000);

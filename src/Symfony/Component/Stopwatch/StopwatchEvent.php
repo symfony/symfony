@@ -23,6 +23,7 @@ class StopwatchEvent
      */
     private array $periods = [];
 
+    private int|float|null $completedDuration = null;
     private float $origin;
     private string $category;
 
@@ -91,7 +92,10 @@ class StopwatchEvent
             throw new \LogicException('stop() called but start() has not been called before.');
         }
 
-        $this->periods[] = new StopwatchPeriod(array_pop($this->started), $this->getNow(), $this->morePrecision);
+        $this->periods[] = $period = new StopwatchPeriod(array_pop($this->started), $this->getNow(), $this->morePrecision);
+        if (null !== $this->completedDuration) {
+            $this->completedDuration += $period->getDuration();
+        }
 
         return $this;
     }
@@ -179,16 +183,17 @@ class StopwatchEvent
      */
     public function getDuration(): int|float
     {
-        $periods = $this->periods;
-        $left = \count($this->started);
-
-        for ($i = $left - 1; $i >= 0; --$i) {
-            $periods[] = new StopwatchPeriod($this->started[$i], $this->getNow(), $this->morePrecision);
+        $total = $this->completedDuration;
+        if (null === $total) {
+            $total = 0;
+            foreach ($this->periods as $period) {
+                $total += $period->getDuration();
+            }
+            $this->completedDuration = $total;
         }
 
-        $total = 0;
-        foreach ($periods as $period) {
-            $total += $period->getDuration();
+        for ($i = \count($this->started) - 1; $i >= 0; --$i) {
+            $total += (new StopwatchPeriod($this->started[$i], $this->getNow(), $this->morePrecision))->getDuration();
         }
 
         return $total;

@@ -2160,6 +2160,31 @@ class ViolationMapperTest extends TestCase
         $this->mapper->mapViolation($violation, $parent);
     }
 
+    public function testLabelIsTranslatedInTheErrorTranslationLocale()
+    {
+        // the locale of the translator stands for the locale of the request
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['First name' => 'Vorname', 'Last name' => 'Nachname'], 'de', 'messages');
+        $this->mapper = new ViolationMapper(null, $translator);
+
+        $parent = $this->getForm('parent', null, null, [], false, true, ['error_translation_locale' => 'de']);
+        $firstName = $this->getForm('firstName', 'firstName', null, [], false, true, ['label' => 'First name']);
+        $lastName = $this->getForm('lastName', 'lastName', null, [], false, true, ['label' => new TranslatableMessage('Last name')]);
+        $parent->add($firstName);
+        $parent->add($lastName);
+
+        $parent->submit([]);
+
+        // the validator translated the message in the locale it was given
+        $this->mapper->mapViolation(new ConstraintViolation('Das Eingabefeld {{ label }} ist erforderlich.', 'The field {{ label }} is required.', [], null, 'data.firstName', null), $parent);
+        $this->mapper->mapViolation(new ConstraintViolation('Das Eingabefeld {{ label }} ist erforderlich.', 'The field {{ label }} is required.', [], null, 'data.lastName', null), $parent);
+
+        $this->assertSame('Das Eingabefeld Vorname ist erforderlich.', $firstName->getErrors()[0]->getMessage());
+        $this->assertSame('Das Eingabefeld Nachname ist erforderlich.', $lastName->getErrors()[0]->getMessage());
+        $this->assertSame('en', $translator->getLocale());
+    }
+
     public function testFileUploadErrorIsNotRemovedIfNoFileSizeConstraintViolationWasRaised()
     {
         $form = $this->getForm('form');

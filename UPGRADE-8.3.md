@@ -291,3 +291,4 @@ Validator
    ```php
    #[Assert\Cascade(exclude: ['comments'])]
    ```
+ * Deprecate not implementing `inLocale()` in classes implementing `ContextualValidatorInterface`; the method will be added to the interface in 9.0

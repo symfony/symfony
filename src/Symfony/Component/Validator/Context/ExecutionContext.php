@@ -87,6 +87,11 @@ class ExecutionContext implements ExecutionContextInterface
     private array $validatedObjects = [];
 
     /**
+     * The locale the violation messages are translated in, the one of the translator when null.
+     */
+    private ?string $locale = null;
+
+    /**
      * Stores which class constraint has been validated for which object.
      *
      * @var bool[]
@@ -120,6 +125,14 @@ class ExecutionContext implements ExecutionContextInterface
         $this->cachedObjectsRefs = new \SplObjectStorage();
     }
 
+    /**
+     * @internal Called by {@link RecursiveContextualValidator}. Should not be used in user code.
+     */
+    public function setLocale(?string $locale): void
+    {
+        $this->locale = $locale;
+    }
+
     public function setNode(mixed $value, ?object $object, ?MetadataInterface $metadata, string $propertyPath): void
     {
         $this->value = $value;
@@ -151,7 +164,7 @@ class ExecutionContext implements ExecutionContextInterface
         $this->violations->add(new ConstraintViolation(
             false === $this->translationDomain ?
                 strtr($message, $parameters) :
-                $this->translator->trans($message, $parameters, $this->translationDomain),
+                $this->translator->trans($message, $parameters, $this->translationDomain, $this->locale),
             $message,
             $parameters,
             $this->root,
@@ -174,7 +187,8 @@ class ExecutionContext implements ExecutionContextInterface
             $this->propertyPath,
             $this->getValue(),
             $this->translator,
-            $this->translationDomain
+            $this->translationDomain,
+            $this->locale
         );
     }
 

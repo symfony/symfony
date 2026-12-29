@@ -103,7 +103,7 @@ class BoundsType extends AbstractType
                     return;
                 }
 
-                $message = $translator?->trans($messageTemplate, [], 'validators') ?? $messageTemplate;
+                $message = $translator?->trans($messageTemplate, [], 'validators', $event->getForm()->getRoot()->getConfig()->getOption('error_translation_locale')) ?? $messageTemplate;
 
                 // report it on the lower bound, the one that has to move to make the range valid
                 $from->addError(new FormError($message, $messageTemplate));

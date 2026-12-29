@@ -20,6 +20,7 @@ Symfony\Component\Form\Extension\Core\Type\FormType (Block prefix: "form")
   disabled                      
   empty_data                    
   error_bubbling                
+  error_translation_locale      
   form_attr                     
   getter                        
   help                          

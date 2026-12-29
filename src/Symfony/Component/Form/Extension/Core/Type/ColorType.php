@@ -53,7 +53,7 @@ class ColorType extends AbstractType
             $messageParameters = [
                 '{{ value }}' => \is_scalar($value) ? (string) $value : \gettype($value),
             ];
-            $message = $translator?->trans($messageTemplate, $messageParameters, 'validators') ?? $messageTemplate;
+            $message = $translator?->trans($messageTemplate, $messageParameters, 'validators', $event->getForm()->getRoot()->getConfig()->getOption('error_translation_locale')) ?? $messageTemplate;
 
             $event->getForm()->addError(new FormError($message, $messageTemplate, $messageParameters));
         });

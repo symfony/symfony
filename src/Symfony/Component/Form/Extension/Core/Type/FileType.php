@@ -61,7 +61,7 @@ class FileType extends AbstractType
                         $data[] = $file;
 
                         if (method_exists($requestHandler, 'getUploadFileError') && null !== $errorCode = $requestHandler->getUploadFileError($file)) {
-                            $form->addError($this->getFileUploadError($errorCode));
+                            $form->addError($this->getFileUploadError($errorCode, $form->getRoot()->getConfig()->getOption('error_translation_locale')));
                         }
                     }
                 }
@@ -75,7 +75,7 @@ class FileType extends AbstractType
 
                 $event->setData($data);
             } elseif ($requestHandler->isFileUpload($event->getData()) && method_exists($requestHandler, 'getUploadFileError') && null !== $errorCode = $requestHandler->getUploadFileError($event->getData())) {
-                $form->addError($this->getFileUploadError($errorCode));
+                $form->addError($this->getFileUploadError($errorCode, $form->getRoot()->getConfig()->getOption('error_translation_locale')));
             } elseif (!($options['allow_array_submission'] && \is_array($event->getData())) && !$requestHandler->isFileUpload($event->getData())) {
                 $event->setData(null);
             }
@@ -124,7 +124,7 @@ class FileType extends AbstractType
         return 'file';
     }
 
-    private function getFileUploadError(int $errorCode): FileUploadError
+    private function getFileUploadError(int $errorCode, ?string $locale): FileUploadError
     {
         $messageParameters = [];
 
@@ -142,7 +142,7 @@ class FileType extends AbstractType
         }
 
         if (null !== $this->translator) {
-            $message = $this->translator->trans($messageTemplate, $messageParameters, 'validators');
+            $message = $this->translator->trans($messageTemplate, $messageParameters, 'validators', $locale);
         } else {
             $message = strtr($messageTemplate, $messageParameters);
         }

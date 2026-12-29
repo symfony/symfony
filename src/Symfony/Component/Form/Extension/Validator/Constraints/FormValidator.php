@@ -50,6 +50,11 @@ class FormValidator extends ConstraintValidator
 
         $validator = $this->context->getValidator()->inContext($this->context);
 
+        // inLocale() is not part of the interface before Symfony 9.0
+        if ($form->isRoot() && null !== ($locale = $config->getOption('error_translation_locale')) && method_exists($validator, 'inLocale')) {
+            $validator->inLocale($locale);
+        }
+
         if ($form->isSubmitted() && $form->isSynchronized()) {
             // Validate the form data only if transformation succeeded
             $groups = $this->getValidationGroups($form);

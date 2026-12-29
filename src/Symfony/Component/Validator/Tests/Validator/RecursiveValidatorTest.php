@@ -17,8 +17,11 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Translation\IdentityTranslator;
+use Symfony\Component\Translation\Loader\ArrayLoader;
+use Symfony\Component\Translation\Translator;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\All;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\Cascade;
 use Symfony\Component\Validator\Constraints\Collection;
@@ -42,6 +45,7 @@ use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Exception\ConstraintDefinitionException;
 use Symfony\Component\Validator\Exception\InvalidArgumentException;
+use Symfony\Component\Validator\Exception\LogicException;
 use Symfony\Component\Validator\Exception\NoSuchMetadataException;
 use Symfony\Component\Validator\Exception\RuntimeException;
 use Symfony\Component\Validator\Exception\ValidatorException;
@@ -2888,5 +2892,73 @@ final class TestConstraintHashesDoNotCollideValidator extends ConstraintValidato
             ->inContext($this->context)
             ->validate($value, null, new GroupSequence(['should_pass']))
             ->validate($value, null, new GroupSequence(['should_fail']));
+    }
+
+    public function testViolationsAreTranslatedInTheGivenLocale()
+    {
+        $translator = $this->createGermanTranslator();
+        $validator = new RecursiveValidator(new ExecutionContextFactory($translator, 'validators'), $this->metadataFactory, new ConstraintValidatorFactory());
+
+        $constraints = [
+            new NotBlank(),
+            new Length(min: 3),
+            new All([new NotNull()]),
+            new AtLeastOneOf([new IsNull(), new IsTrue()]),
+            new Callback(static function ($value, ExecutionContextInterface $context): void {
+                $context->addViolation('This value is not valid.');
+            }),
+        ];
+
+        $violations = $validator->startContext()
+            ->inLocale('de')
+            ->validate('', [$constraints[0], $constraints[1], $constraints[3], $constraints[4]])
+            ->validate([null], $constraints[2])
+            ->getViolations();
+
+        $this->assertSame([
+            'Dieser Wert sollte nicht leer sein.',
+            'Diese Zeichenkette ist zu kurz. Sie sollte mindestens 3 Zeichen haben.',
+            'Dieser Wert sollte mindestens eine der folgenden Einschränkungen erfüllen: [1] Dieser Wert sollte null sein. [2] Dieser Wert sollte true sein.',
+            'Dieser Wert ist nicht gültig.',
+            'Dieser Wert sollte nicht null sein.',
+        ], array_map(static fn (ConstraintViolationInterface $violation) => $violation->getMessage(), iterator_to_array($violations)));
+        $this->assertSame('en', $translator->getLocale());
+    }
+
+    public function testViolationsAreTranslatedInTheLocaleOfTheTranslatorByDefault()
+    {
+        $translator = $this->createGermanTranslator();
+        $validator = new RecursiveValidator(new ExecutionContextFactory($translator, 'validators'), $this->metadataFactory, new ConstraintValidatorFactory());
+
+        $violations = $validator->validate('', new NotBlank());
+
+        $this->assertSame('This value should not be blank.', $violations[0]->getMessage());
+    }
+
+    public function testInLocaleRequiresAContextThatSupportsIt()
+    {
+        $context = $this->createStub(ExecutionContextInterface::class);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The violations cannot be translated in the "de" locale');
+
+        $this->validator->inContext($context)->inLocale('de');
+    }
+
+    private function createGermanTranslator(): Translator
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', [
+            'This value should not be blank.' => 'Dieser Wert sollte nicht leer sein.',
+            'This value is too short. It should have {{ limit }} character or more.|This value is too short. It should have {{ limit }} characters or more.' => 'Diese Zeichenkette ist zu kurz. Sie sollte mindestens {{ limit }} Zeichen haben.|Diese Zeichenkette ist zu kurz. Sie sollte mindestens {{ limit }} Zeichen haben.',
+            'This value should not be null.' => 'Dieser Wert sollte nicht null sein.',
+            'This value should be null.' => 'Dieser Wert sollte null sein.',
+            'This value should be true.' => 'Dieser Wert sollte true sein.',
+            'This value should satisfy at least one of the following constraints:' => 'Dieser Wert sollte mindestens eine der folgenden Einschränkungen erfüllen:',
+            'This value is not valid.' => 'Dieser Wert ist nicht gültig.',
+        ], 'de', 'validators');
+
+        return $translator;
     }
 }

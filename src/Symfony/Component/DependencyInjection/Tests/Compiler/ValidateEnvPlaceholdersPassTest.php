@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\DependencyInjection\Tests\Compiler;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
@@ -233,17 +234,25 @@ class ValidateEnvPlaceholdersPassTest extends TestCase
         $this->assertSame($expected, $container->resolveEnvPlaceholders($ext->getConfig()));
     }
 
-    public function testEmptyEnvWhichCannotBeEmptyForScalarNode()
+    #[DataProvider('providePreservedEnvPlaceholders')]
+    public function testPreservedEnvPlaceholders(string $node, string $value)
     {
         $container = new ContainerBuilder();
         $container->registerExtension($ext = new EnvExtension());
         $container->prependExtensionConfig('env_extension', $expected = [
-            'scalar_node_not_empty' => '%env(SOME)%',
+            $node => $value,
         ]);
 
         $this->doProcess($container);
 
         $this->assertSame($expected, $container->resolveEnvPlaceholders($ext->getConfig()));
+    }
+
+    public static function providePreservedEnvPlaceholders(): iterable
+    {
+        yield ['scalar_node_not_empty', '%env(SOME)%'];
+        yield ['scalar_node_not_empty_validated', 'foo %env(SOME)% bar'];
+        yield ['variable_node', '%env(SOME)%'];
     }
 
     public function testEmptyEnvWhichCannotBeEmptyForScalarNodeWithValidation()
@@ -258,32 +267,6 @@ class ValidateEnvPlaceholdersPassTest extends TestCase
         ]);
 
         $this->doProcess($container);
-    }
-
-    public function testPartialEnvWhichCannotBeEmptyForScalarNode()
-    {
-        $container = new ContainerBuilder();
-        $container->registerExtension($ext = new EnvExtension());
-        $container->prependExtensionConfig('env_extension', $expected = [
-            'scalar_node_not_empty_validated' => 'foo %env(SOME)% bar',
-        ]);
-
-        $this->doProcess($container);
-
-        $this->assertSame($expected, $container->resolveEnvPlaceholders($ext->getConfig()));
-    }
-
-    public function testEnvWithVariableNode()
-    {
-        $container = new ContainerBuilder();
-        $container->registerExtension($ext = new EnvExtension());
-        $container->prependExtensionConfig('env_extension', $expected = [
-            'variable_node' => '%env(SOME)%',
-        ]);
-
-        $this->doProcess($container);
-
-        $this->assertSame($expected, $container->resolveEnvPlaceholders($ext->getConfig()));
     }
 
     public function testEmptyConfigFromMoreThanOneSource()

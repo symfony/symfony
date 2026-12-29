@@ -10,6 +10,7 @@ CHANGELOG
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
  * Add a `--group` option to `debug:serializer`
  * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
+ * Add support for `AbstractNormalizer::IGNORED_ATTRIBUTES` in `ConstraintViolationListNormalizer`
 
 8.2
 ---

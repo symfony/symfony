@@ -35,7 +35,7 @@ final class MicrosoftTeamsOptions implements MessageOptionsInterface
             $this->validateThemeColor($options['themeColor']);
         }
 
-        $this->validateNumberOfActions();
+        $this->validateNumberOfActions(\count($options['potentialAction'] ?? []));
     }
 
     public static function fromNotification(Notification $notification): self
@@ -140,7 +140,7 @@ final class MicrosoftTeamsOptions implements MessageOptionsInterface
      */
     public function action(ActionInterface $action): static
     {
-        $this->validateNumberOfActions();
+        $this->validateNumberOfActions(\count($this->options['potentialAction'] ?? []) + 1);
 
         $this->options['potentialAction'][] = $action->toArray();
 
@@ -157,9 +157,9 @@ final class MicrosoftTeamsOptions implements MessageOptionsInterface
         return $this;
     }
 
-    private function validateNumberOfActions(): void
+    private function validateNumberOfActions(int $number): void
     {
-        if (\count($this->options['potentialAction'] ?? []) >= self::MAX_ACTIONS) {
+        if ($number > self::MAX_ACTIONS) {
             throw new InvalidArgumentException(\sprintf('MessageCard maximum number of "potentialAction" has been reached (%d).', self::MAX_ACTIONS));
         }
     }

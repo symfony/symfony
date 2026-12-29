@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T05:53:27Z
+
+Good catch! `secrets:list`, `debug:serializer` and `debug:validator` have the same bug, so I added them to this PR. `secrets:reveal` too: it printed a wrong secret when the value contains something like `<info>` or `\<`.

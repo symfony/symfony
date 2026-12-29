@@ -2042,6 +2042,8 @@ b'])]
         yield '"zh_Hans" is selected over "zh_TW" as the script as a greater priority over the region' => ['zh_Hans', 'zh-hans-tw, zh-hant-tw', ['zh_Hans', 'zh_tw']];
         yield '"en" is selected as "fil" is another language than "fi"' => ['en', 'fi', ['en', 'fil']];
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
+        yield '"es_419" is selected as an exact match is found' => ['es_419', 'es-419,es;q=0.9,en;q=0.8', ['en', 'es', 'es-419']];
+        yield '"es" is selected as "es_419" is a similar dialect' => ['es', 'es-419,en;q=0.8', ['en', 'es']];
         yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
         yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
         yield '"en" selected as first choice when no header is present and locales are not a list' => ['en', null, [1 => 'en', 2 => 'fr']];
@@ -2150,6 +2152,8 @@ b'])]
         yield 'Test irregular locale' => [['zh', 'cherokee'], 'zh, i-cherokee; q=0.6'];
         yield 'Test with variants, unicode extensions and private information' => [['pt_BR', 'hy_Latn_IT', 'zh_Hans_TW'], 'pt-BR-u-ca-gregory-nu-latn, hy-Latn-IT-arevela, zh-Hans-TW-fonapi-u-islamcal-x-AZE-derbend; q=0.6'];
         yield 'Test multiple regions' => [['en_US', 'en_CA', 'en_GB', 'en'], 'en-us, en-ca, en-gb, en'];
+        yield 'Test numeric regions' => [['es_419', 'en_001', 'ar_Arab_001'], 'es-419, en-001-u-ca-gregory, ar-arab-001'];
+        yield 'Test variants that start with a digit are not regions' => [['de', 'de_DE'], 'de-1996, de-de-1996'];
         yield 'Test quality zero is not acceptable' => [['en'], 'fr;q=0, en'];
         yield 'Test duplicates are removed' => [['en', 'fr'], 'EN, en, fr'];
     }

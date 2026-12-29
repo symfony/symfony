@@ -64,7 +64,7 @@ class ConsoleSectionOutput extends StreamOutput
      */
     public function clear(?int $lines = null): void
     {
-        if (!$this->content || !$this->isDecorated()) {
+        if (!$this->content || !$this->isDecorated() || (null !== $lines && $lines <= 0)) {
             return;
         }
 

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpFoundation\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
@@ -66,33 +67,26 @@ class RedirectResponseTest extends TestCase
         $this->assertEquals('baz.beep', $response->getTargetUrl());
     }
 
-    public function testCacheHeaders()
+    #[TestWith([301])]
+    #[TestWith([308])]
+    public function testPermanentRedirectCacheControl(int $status)
     {
-        $response = new RedirectResponse('foo.bar', 301);
-        $this->assertFalse($response->headers->hasCacheControlDirective('no-cache'));
-
-        $response = new RedirectResponse('foo.bar', 301, ['cache-control' => 'max-age=86400']);
-        $this->assertFalse($response->headers->hasCacheControlDirective('no-cache'));
-        $this->assertTrue($response->headers->hasCacheControlDirective('max-age'));
-
-        $response = new RedirectResponse('foo.bar', 301, ['Cache-Control' => 'max-age=86400']);
-        $this->assertFalse($response->headers->hasCacheControlDirective('no-cache'));
-        $this->assertTrue($response->headers->hasCacheControlDirective('max-age'));
-
-        $response = new RedirectResponse('foo.bar', 302);
-        $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'));
-    }
-
-    public function testPermanentRedirectKeepingTheMethodHasNoDefaultCacheHeaders()
-    {
-        $response = new RedirectResponse('foo.bar', 308);
+        $response = new RedirectResponse('foo.bar', $status);
         $this->assertFalse($response->headers->has('Cache-Control'));
 
-        $response = new RedirectResponse('foo.bar', 308, ['Cache-Control' => 'max-age=86400']);
-        $this->assertTrue($response->headers->hasCacheControlDirective('max-age'));
-        $this->assertFalse($response->headers->hasCacheControlDirective('no-cache'));
+        foreach (['Cache-Control', 'cache-control'] as $header) {
+            $response = new RedirectResponse('foo.bar', $status, [$header => 'max-age=86400']);
+            $this->assertFalse($response->headers->hasCacheControlDirective('no-cache'));
+            $this->assertSame('86400', $response->headers->getCacheControlDirective('max-age'));
+        }
+    }
 
-        $response = new RedirectResponse('foo.bar', 307);
+    #[TestWith([302])]
+    #[TestWith([303])]
+    #[TestWith([307])]
+    public function testTemporaryRedirectSetsNoCache(int $status)
+    {
+        $response = new RedirectResponse('foo.bar', $status);
         $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'));
     }
 }

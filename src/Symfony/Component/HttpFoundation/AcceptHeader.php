@@ -97,19 +97,34 @@ class AcceptHeader
             return $this->items[$canonicalKey];
         }
 
-        // Collect and filter matching candidates
-        if (!$candidates = array_filter($this->items, fn (AcceptHeaderItem $item) => $this->matches($item, $queryItem))) {
-            return null;
+        $best = null;
+        $bestSpecificity = null;
+        $bestQuality = null;
+
+        foreach ($this->items as $item) {
+            if (!$this->matches($item, $queryItem)) {
+                continue;
+            }
+
+            if (null === $best) {
+                $best = $item;
+
+                continue;
+            }
+
+            $bestSpecificity ??= $this->getSpecificity($best, $queryItem);
+            $bestQuality ??= $best->getQuality();
+            $specificity = $this->getSpecificity($item, $queryItem);
+            $quality = $item->getQuality();
+
+            if (0 < ($specificity <=> $bestSpecificity ?: $quality <=> $bestQuality ?: $best->getIndex() <=> $item->getIndex())) {
+                $best = $item;
+                $bestSpecificity = $specificity;
+                $bestQuality = $quality;
+            }
         }
 
-        usort(
-            $candidates,
-            fn ($a, $b) => $this->getSpecificity($b, $queryItem) <=> $this->getSpecificity($a, $queryItem) // Descending specificity
-                ?: $b->getQuality() <=> $a->getQuality() // Descending quality
-                ?: $a->getIndex() <=> $b->getIndex() // Ascending index (stability)
-        );
-
-        return reset($candidates);
+        return $best;
     }
 
     /**

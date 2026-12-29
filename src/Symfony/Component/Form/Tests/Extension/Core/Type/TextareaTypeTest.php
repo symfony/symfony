@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 
@@ -23,44 +24,22 @@ class TextareaTypeTest extends BaseTypeTestCase
         parent::testSubmitNull($expected, $norm, '');
     }
 
-    public function testSubmitNormalizeCrlf()
+    #[DataProvider('provideSubmittedLineBreaks')]
+    public function testSubmittedLineBreaks(string $submitted, string $expected)
     {
         $form = $this->factory->create(static::TESTED_TYPE);
-        $form->submit("Line 1\r\nLine 2\r\nLine 3");
+        $form->submit($submitted);
 
-        $this->assertSame("Line 1\nLine 2\nLine 3", $form->getData());
+        $this->assertSame($expected, $form->getData());
     }
 
-    public function testSubmitNormalizeCr()
+    public static function provideSubmittedLineBreaks(): iterable
     {
-        $form = $this->factory->create(static::TESTED_TYPE);
-        $form->submit("Line 1\rLine 2\rLine 3");
-
-        $this->assertSame("Line 1\nLine 2\nLine 3", $form->getData());
-    }
-
-    public function testSubmitNormalizeMixedNewlines()
-    {
-        $form = $this->factory->create(static::TESTED_TYPE);
-        $form->submit("Line 1\r\nLine 2\rLine 3\nLine 4");
-
-        $this->assertSame("Line 1\nLine 2\nLine 3\nLine 4", $form->getData());
-    }
-
-    public function testSubmitPreserveLf()
-    {
-        $form = $this->factory->create(static::TESTED_TYPE);
-        $form->submit("Line 1\nLine 2\nLine 3");
-
-        $this->assertSame("Line 1\nLine 2\nLine 3", $form->getData());
-    }
-
-    public function testSubmitSingleLine()
-    {
-        $form = $this->factory->create(static::TESTED_TYPE);
-        $form->submit('Single line text');
-
-        $this->assertSame('Single line text', $form->getData());
+        yield 'CRLF' => ["Line 1\r\nLine 2\r\nLine 3", "Line 1\nLine 2\nLine 3"];
+        yield 'CR' => ["Line 1\rLine 2\rLine 3", "Line 1\nLine 2\nLine 3"];
+        yield 'mixed' => ["Line 1\r\nLine 2\rLine 3\nLine 4", "Line 1\nLine 2\nLine 3\nLine 4"];
+        yield 'LF' => ["Line 1\nLine 2\nLine 3", "Line 1\nLine 2\nLine 3"];
+        yield 'single line' => ['Single line text', 'Single line text'];
     }
 
     public function testBuildViewDoesNotHavePattern()

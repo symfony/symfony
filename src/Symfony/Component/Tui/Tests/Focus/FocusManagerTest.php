@@ -15,13 +15,17 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Event\FocusEvent;
 use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
+use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tests\KeySequenceParser;
 use Symfony\Component\Tui\Tui;
+use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
+use Symfony\Component\Tui\Widget\TabsWidget;
+use Symfony\Component\Tui\Widget\WidgetContext;
 
 class FocusManagerTest extends TestCase
 {
@@ -286,6 +290,100 @@ class FocusManagerTest extends TestCase
 
         $this->renderFrame($tui);
         $this->assertSame($keys, $tui->getFocus());
+    }
+
+    public function testFocusFollowsTheOrderOfTheScreen()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$a1, $a2, $b1, $b2] = $inputs = $this->createInputs(4);
+        $tui->add($a = new ContainerWidget())->add($b = new ContainerWidget());
+        $b->add($b1);
+        $a->add($a1);
+        $b->add(new ContainerWidget()->add($b2));
+        $a->add($a2);
+
+        $this->assertSame($b1, $tui->getFocus());
+        $this->assertSame([$b1, $a1, $b2, $a2], $tui->getFocusManager()->all());
+        $this->assertFocusOrder($inputs, $tui);
+    }
+
+    public function testFocusFollowsAMovedWidget()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$first, $second, $third] = $this->createInputs(3);
+        $tui->add($first)->add($container = new ContainerWidget())->add($second)->add($third);
+        $tui->remove($third);
+        $container->add($third);
+
+        $this->assertFocusOrder([$first, $third, $second], $tui);
+    }
+
+    public function testFocusGoesToAFocusableParentBeforeItsContent()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$inside, $after] = $this->createInputs(2);
+        $tabs = new TabsWidget()->add($content = new ContainerWidget());
+        $tui->add($tabs)->add($after);
+        $content->add($inside);
+
+        $this->assertFocusOrder([$tabs, $inside, $after], $tui);
+    }
+
+    public function testFocusReachesTheChildrenThatTheirParentDoesNotList()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$before, $first, $second, $after, $last] = $inputs = $this->createInputs(5);
+        $composite = new class([$first, $second]) extends AbstractWidget {
+            public function __construct(
+                private array $widgets,
+            ) {
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return [];
+            }
+
+            protected function onAttach(WidgetContext $context): void
+            {
+                foreach ($this->widgets as $widget) {
+                    $context->attachChild($this, $widget);
+                }
+            }
+        };
+        $tui->add($top = new ContainerWidget())->add($composite)->add($bottom = new ContainerWidget())->add($last);
+        $top->add($before);
+        $bottom->add($after);
+
+        $this->assertFocusOrder($inputs, $tui);
+    }
+
+    public function testFocusMovesInTheOrderOfTheScreenWhenTheFocusedWidgetIsHidden()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$first, $second, $third] = $this->createInputs(3);
+        $tui->add($top = new ContainerWidget()->add($first))->add($third);
+        $top->add($second);
+        $this->renderFrame($tui);
+
+        $first->setStyle(new Style()->withHidden());
+        $this->renderFrame($tui);
+
+        $this->assertSame($second, $tui->getFocus());
+    }
+
+    /**
+     * @param list<AbstractWidget> $expected
+     */
+    private function assertFocusOrder(array $expected, Tui $tui): void
+    {
+        foreach (['<F6>' => [...$expected, $expected[0]], '<Shift+F6>' => [$expected[0], ...array_reverse($expected)]] as $key => $widgets) {
+            $tui->setFocus(array_shift($widgets));
+            foreach ($widgets as $i => $widget) {
+                $tui->handleInput(KeySequenceParser::parseKeys($key));
+                $this->assertSame($widget, $tui->getFocus(), \sprintf('%s number %d', $key, $i + 1));
+            }
+        }
     }
 
     private function renderFrame(Tui $tui): void

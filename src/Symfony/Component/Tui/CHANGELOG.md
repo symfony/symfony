@@ -19,6 +19,7 @@ CHANGELOG
  * Make `EditorWidget` scroll by rows instead of whole lines, so a line that wraps can be shown in part
  * Apply the color of the `::cursor` element to the cursor of the terminal
  * Add `AbstractWidget::setState()` and `AbstractWidget::hasState()` to define custom states matched by `:state()` selectors
+ * Move the focus in the order of the widgets on the screen instead of the order they were added in
 
 8.2
 ---

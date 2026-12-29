@@ -878,7 +878,6 @@ class PhpDumper extends Dumper
         $this->definitionVariables = new \SplObjectStorage();
         $this->referenceVariables = [];
         $this->variableCount = 0;
-        $this->referenceVariables[$id] = new Variable('instance');
 
         $return = [];
 
@@ -977,6 +976,11 @@ class PhpDumper extends Dumper
                 }
                 $lazyLoad = $asGhostObject ? '$proxy' : 'false';
 
+                if ($asGhostObject) {
+                    // $lazyLoad is the ghost object when its constructor is called
+                    $this->referenceVariables[$id] = new Variable('lazyLoad');
+                }
+
                 $factoryCode = $asFile ? \sprintf('self::do($container, %s)', $lazyLoad) : \sprintf('self::%s($container, %s)', $methodName, $lazyLoad);
                 $code .= $this->getProxyDumper()->getProxyFactoryCode($definition, $id, $factoryCode);
             }
@@ -1047,6 +1051,11 @@ class PhpDumper extends Dumper
         [$callCount, $behavior] = $this->serviceCalls[$targetId];
 
         if ($id === $targetId) {
+            if ($forConstructor && !isset($this->definitionVariables[$definition])) {
+                // $instance is created after the arguments of its own constructor
+                return '';
+            }
+
             return $this->addInlineService($id, $definition, $definition);
         }
 
@@ -1132,6 +1141,7 @@ class PhpDumper extends Dumper
 
             if ('instance' === $name) {
                 $code .= $this->addServiceInstance($id, $definition, $isSimpleInstance);
+                $this->referenceVariables[$id] = new Variable('instance');
             } else {
                 $code .= $this->addNewInstance($inlineDef, '        $'.$name.' = ', $id);
             }

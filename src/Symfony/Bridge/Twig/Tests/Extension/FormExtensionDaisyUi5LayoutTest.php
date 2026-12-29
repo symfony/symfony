@@ -11,9 +11,12 @@
 
 namespace Symfony\Bridge\Twig\Tests\Extension;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bridge\Twig\Extension\FormExtension;
 use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Symfony\Bridge\Twig\Tests\Extension\Fixtures\StubTranslator;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -108,11 +111,11 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
             '/div
     [@class="bar&baz"]
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
@@ -131,13 +134,13 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
             [contains(., "[trans]Choice&A[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
             [contains(., "[trans]Choice&B[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
@@ -158,13 +161,13 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
             [contains(., "Choice&A")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
             [contains(., "Choice&B")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
@@ -184,13 +187,13 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
             [contains(., "[trans]Choice&A[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
             [contains(., "[trans]Choice&B[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
@@ -211,16 +214,16 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_placeholder"][not(@checked)]]
             [contains(., "[trans]Test&Me[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@checked]]
             [contains(., "[trans]Choice&A[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_1"][not(@checked)]]
             [contains(., "[trans]Choice&B[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=4]
@@ -242,16 +245,16 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_placeholder"][not(@checked)]]
             [contains(., "Placeholder&Not&Translated")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@checked]]
             [contains(., "Choice&A")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_1"][not(@checked)]]
             [contains(., "Choice&B")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=4]
@@ -270,13 +273,13 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@checked]]
             [contains(., "[trans]Choice&A[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_1"][not(@checked)]]
             [contains(., "[trans]Choice&B[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
@@ -296,16 +299,16 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_0"][@checked][not(@required)]]
             [contains(., "[trans]Choice&A[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_1"][not(@checked)][not(@required)]]
             [contains(., "[trans]Choice&B[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_2"][@checked][not(@required)]]
             [contains(., "[trans]Choice&C[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=4]
@@ -326,16 +329,16 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_0"][@checked][not(@required)]]
             [contains(., "Choice&A")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_1"][not(@checked)][not(@required)]]
             [contains(., "Choice&B")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_2"][@checked][not(@required)]]
             [contains(., "Choice&C")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=4]
@@ -356,16 +359,16 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_0"][@checked][not(@required)]]
             [contains(., "[trans]Choice&A[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_1"][not(@checked)][not(@required)]]
             [contains(., "[trans]Choice&B[/trans]")]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_2"][@checked][not(@required)]]
             [contains(., "[trans]Choice&C[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=4]
@@ -472,8 +475,8 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(., "[trans]ChoiceA[/trans]")]
-        /following-sibling::label[contains(., "[trans]ChoiceB[/trans]")]
+        ./div[contains(., "[trans]ChoiceA[/trans]")]
+        /following-sibling::div[contains(., "[trans]ChoiceB[/trans]")]
     ]
 '
         );
@@ -491,9 +494,9 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
-        /following-sibling::label[./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
-        /following-sibling::label[./input[@type="hidden"][@id="name__token"]]
+        ./div[./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
+        /following-sibling::div[./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
+        /following-sibling::div[./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
 '
@@ -518,15 +521,15 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
             [contains(., "[trans]label.&a[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="radio"][@name="name"][@id="name_2"][@value="&c"][not(@checked)]]
             [contains(., "[trans]label.&c[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=4]
@@ -546,9 +549,9 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
-        /following-sibling::label[./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
-        /following-sibling::label[./input[@type="hidden"][@id="name__token"]]
+        ./div[./input[@type="radio"][@name="name"][@id="name_0"][@value="&a"][@checked]]
+        /following-sibling::div[./input[@type="radio"][@name="name"][@id="name_1"][@value="&b"][not(@checked)]]
+        /following-sibling::div[./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
 '
@@ -567,9 +570,9 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[./input[@type="checkbox"][@name="name[]"][@id="name_0"][@value="&a"][@checked]]
-        /following-sibling::label[./input[@type="checkbox"][@name="name[]"][@id="name_1"][@value="&b"][not(@checked)]]
-        /following-sibling::label[./input[@type="hidden"][@id="name__token"]]
+        ./div[./input[@type="checkbox"][@name="name[]"][@id="name_0"][@value="&a"][@checked]]
+        /following-sibling::div[./input[@type="checkbox"][@name="name[]"][@id="name_1"][@value="&b"][not(@checked)]]
+        /following-sibling::div[./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
 '
@@ -594,15 +597,15 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[contains(@class, "flex")]
+        ./div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_0"][@value="&a"][@checked]]
             [contains(., "[trans]label.&a[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="checkbox"][@name="name[]"][@id="name_1"][@value="&b"][not(@checked)]]
-        /following-sibling::label[contains(@class, "flex")]
+        /following-sibling::div[contains(@class, "flex")]
             [./input[@type="checkbox"][@name="name[]"][@id="name_2"][@value="&c"][not(@checked)]]
             [contains(., "[trans]label.&c[/trans]")]
-        /following-sibling::label
+        /following-sibling::div
             [./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=4]
@@ -622,13 +625,48 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
         $this->assertWidgetMatchesXpath($form->createView(), [],
             '/div
     [
-        ./label[./input[@type="checkbox"][@name="name[]"][@id="name_0"][@value="&a"][@checked]]
-        /following-sibling::label[./input[@type="checkbox"][@name="name[]"][@id="name_1"][@value="&b"][not(@checked)]]
-        /following-sibling::label[./input[@type="hidden"][@id="name__token"]]
+        ./div[./input[@type="checkbox"][@name="name[]"][@id="name_0"][@value="&a"][@checked]]
+        /following-sibling::div[./input[@type="checkbox"][@name="name[]"][@id="name_1"][@value="&b"][not(@checked)]]
+        /following-sibling::div[./input[@type="hidden"][@id="name__token"]]
     ]
     [count(.//input)=3]
 '
         );
+    }
+
+    #[DataProvider('provideMultiple')]
+    public function testExpandedChoicesDoNotNestLabels(bool $multiple)
+    {
+        $form = $this->factory->createNamed('name', ChoiceType::class, null, [
+            'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b'],
+            'multiple' => $multiple,
+            'expanded' => true,
+        ]);
+
+        $html = $this->renderWidget($form->createView());
+
+        $this->assertMatchesXpath($html, '//label[@for="name_0"][@class="label"][.="[trans]Choice&A[/trans]"]');
+        $this->assertMatchesXpath($html, '//label//label', 0);
+        $this->assertMatchesXpath($html, '//*[contains(concat(" ", @class, " "), " label ")]//*[contains(concat(" ", @class, " "), " label ")]', 0);
+    }
+
+    public static function provideMultiple(): iterable
+    {
+        yield [false];
+        yield [true];
+    }
+
+    public function testCheckboxRowWithErrors()
+    {
+        $form = $this->factory->createNamed('name', CheckboxType::class);
+        $form->addError(new FormError('[trans]Error 1[/trans]'));
+        $form->addError(new FormError('[trans]Error 2[/trans]'));
+
+        $html = $this->renderRow($form->createView());
+        $this->assertMatchesXpath($html, '//input[@id="name"][@aria-invalid="true"][@aria-describedby="name_error1 name_error2"]');
+
+        $html = $this->renderRow($form->createView(), ['help' => 'really helpful text']);
+        $this->assertMatchesXpath($html, '//input[@id="name"][@aria-invalid="true"][@aria-describedby="name_help name_error1 name_error2"]');
     }
 
     public function testFormErrorsRenderIdPerError()

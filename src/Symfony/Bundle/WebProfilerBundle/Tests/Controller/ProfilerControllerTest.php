@@ -247,6 +247,18 @@ class ProfilerControllerTest extends WebTestCase
         $this->assertEquals(200, $response->getStatusCode());
     }
 
+    public function testToolbarHasNoJavascriptUrl()
+    {
+        $kernel = new WebProfilerBundleKernel();
+        $client = new KernelBrowser($kernel);
+
+        $client->request('GET', '/');
+        $crawler = $client->request('GET', '/_wdt/'.$client->getResponse()->headers->get('X-Debug-Token'));
+
+        $this->assertCount(1, $crawler->filter('a.sf-toolbar-ajax-clear'));
+        $this->assertCount(0, $crawler->filter('a[href^="javascript:"]'));
+    }
+
     public function testToolbarStylesheetActionWithProfilerDisabled()
     {
         $urlGenerator = $this->createStub(UrlGeneratorInterface::class);
@@ -470,6 +482,24 @@ class ProfilerControllerTest extends WebTestCase
 
         $response = $controller->searchResultsAction($request, 'empty');
         $this->assertEquals(200, $response->getStatusCode());
+    }
+
+    #[DataProvider('provideProfileTypes')]
+    public function testSearchResultsLinkToTheOtherProfileType(string $type, string $currentLabel, string $otherLabel)
+    {
+        $kernel = new WebProfilerBundleKernel();
+        $client = new KernelBrowser($kernel);
+
+        $crawler = $client->request('GET', '/_profiler/empty/search/results?limit=10&type='.$type);
+
+        $this->assertSame([$currentLabel], $crawler->filter('nav.tab-navigation > a[aria-current="page"]')->extract(['_text']));
+        $this->assertSame([$otherLabel], $crawler->filter('nav.tab-navigation > a:not([aria-current])')->extract(['_text']));
+    }
+
+    public static function provideProfileTypes(): iterable
+    {
+        yield ['request', 'HTTP Requests', 'Console Commands'];
+        yield ['command', 'Console Commands', 'HTTP Requests'];
     }
 
     public function testSearchActionWithProfilerDisabled()

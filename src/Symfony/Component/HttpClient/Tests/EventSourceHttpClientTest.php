@@ -220,6 +220,34 @@ class EventSourceHttpClientTest extends TestCase
         $this->assertSame([], $expected);
     }
 
+    #[TestWith(["data: first\n\n", ['Last-Event-ID: 41']])]
+    #[TestWith(["id: 42\ndata: first\n\ndata: second\n\n", ['Last-Event-ID: 42']])]
+    #[TestWith(["id: 42\ndata: first\n\nid:\ndata: second\n\n", []])]
+    #[TestWith(["id: 42\ndata: first\n\nid\ndata: second\n\n", []])]
+    public function testLastEventIdOnReconnect(string $body, array $expected)
+    {
+        $actual = null;
+        $headers = ['response_headers' => ['content-type: text/event-stream']];
+        $client = new EventSourceHttpClient(new MockHttpClient([
+            new MockResponse((static function () use ($body): \Generator {
+                yield $body;
+
+                throw new TransportException('Connection dropped');
+            })(), $headers),
+            static function ($method, $url, $options) use (&$actual, $headers) {
+                $actual = $options['normalized_headers']['last-event-id'] ?? [];
+
+                return new MockResponse("data: done\n\n", $headers);
+            },
+        ]), 0);
+
+        $response = $client->connect('http://localhost/events', ['headers' => ['Last-Event-ID' => '41']]);
+        foreach ($client->stream($response) as $chunk) {
+            $chunk->getContent();
+        }
+        $this->assertSame($expected, $actual);
+    }
+
     public function testFirstChunkIsNotYieldedAgainAfterReconnect()
     {
         $es = new EventSourceHttpClient(new MockHttpClient([
@@ -338,6 +366,25 @@ class EventSourceHttpClientTest extends TestCase
         $es->connect('http://localhost:8080/events', ['headers' => ['Authorization' => [], 'Cookie' => []]])->getHeaders();
 
         $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $requestHeaders);
+    }
+
+    #[TestWith(["\n", "\r\n"])]
+    #[TestWith(["\r\n", "\r"])]
+    #[TestWith(["\n", "\r"])]
+    public function testMixedLineEndingsSeparateEvents(string $lineEnding, string $blankLine)
+    {
+        $client = new EventSourceHttpClient(new MockHttpClient(new MockResponse(['data: first'.$lineEnding, $blankLine."data: second\n\n"], [
+            'response_headers' => ['content-type: text/event-stream'],
+        ])));
+
+        $events = [];
+        foreach ($client->stream($client->connect('http://localhost/events')) as $chunk) {
+            if ($chunk instanceof ServerSentEvent) {
+                $events[] = $chunk->getData();
+            }
+        }
+
+        $this->assertSame(['first', 'second'], $events);
     }
 
     public function testEventReceivedInManyChunks()

@@ -184,6 +184,15 @@ final class EmojiTransliterator extends \Transliterator
             return $result.substr($string, $copied);
         }
 
+        // most maps leave out the variation selector (U+FE0F) that emoji often contain
+        if (str_contains($string, "\u{FE0F}")) {
+            $string = preg_replace_callback('/[^\x{200D}\x{FE0F}](?:\x{200D}[^\x{200D}\x{FE0F}]|[\x{FE0F}\x{20E3}\x{1F3FB}-\x{1F3FF}]){1,20}+/u', function ($m) {
+                $emoji = str_replace("\u{FE0F}", '', $m[0]);
+
+                return isset($this->map[$emoji]) && !isset($this->map[$m[0]]) ? $emoji : $m[0];
+            }, $string);
+        }
+
         // looking up emoji one by one is faster than strtr() only when there are not many of them
         if (self::MAX_LOOKUPS < substr_count($string, "\xF0") + substr_count($string, "\xE2") + substr_count($string, "\xE3") + substr_count($string, "\xC2")) {
             return strtr($string, $this->map);

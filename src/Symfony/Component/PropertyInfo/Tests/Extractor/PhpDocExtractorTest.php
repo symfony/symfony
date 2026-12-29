@@ -15,6 +15,8 @@ use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\PseudoTypes\Generic;
 use phpDocumentor\Reflection\PseudoTypes\IntMask;
 use phpDocumentor\Reflection\PseudoTypes\IntMaskOf;
+use phpDocumentor\Reflection\PseudoTypes\Numeric_;
+use phpDocumentor\Reflection\Types\CallableParameter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
@@ -530,7 +532,39 @@ class PhpDocExtractorTest extends TestCase
 
     public function testScalarPseudoType()
     {
-        $this->assertEquals(Type::object('scalar'), $this->extractor->getType(PseudoTypeDummy::class, 'scalarPseudoType'));
+        $scalar = Type::union(Type::int(), Type::float(), Type::string(), Type::bool());
+
+        $this->assertEquals($scalar, $this->extractor->getType(PseudoTypeDummy::class, 'scalarPseudoType'));
+        $this->assertEquals(Type::nullable($scalar), $this->extractor->getType(PseudoTypeDummy::class, 'nullableScalarPseudoType'));
+        $this->assertEquals(Type::array($scalar), $this->extractor->getType(PseudoTypeDummy::class, 'scalarPseudoTypeCollection'));
+    }
+
+    #[DataProvider('groupedAndCallableTypesProvider')]
+    public function testGroupedAndCallableTypes(string $property, ?Type $type)
+    {
+        $this->assertEquals($type, $this->extractor->getType(PseudoTypeDummy::class, $property));
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: ?Type}>
+     */
+    public static function groupedAndCallableTypesProvider(): iterable
+    {
+        yield ['intOrArrayShape', null];
+        yield ['nullableGroup', Type::nullable(Type::union(Type::int(), Type::string()))];
+        yield ['groupWithNull', Type::nullable(Type::union(Type::int(), Type::string()))];
+
+        // older versions of type-resolver read "numeric" as a class name
+        if (class_exists(Numeric_::class)) {
+            yield ['nullableNumericPseudoType', null];
+            yield ['intOrNumericPseudoType', null];
+        }
+
+        // older versions of type-resolver cannot read the signature of a callable
+        if (class_exists(CallableParameter::class)) {
+            yield ['callableWithSignature', Type::callable()];
+            yield ['nullableClosureWithSignature', Type::nullable(Type::callable())];
+        }
     }
 
     public function testDocBlocksCacheSizeLimit()

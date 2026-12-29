@@ -2328,6 +2328,30 @@ class TableTest extends TestCase
         $this->assertEquals($expected, $this->getOutputContent($output));
     }
 
+    public function testMixedLineEndingsInTableCell()
+    {
+        $cell = new TableCell("a\nb\r\nc", ['rowspan' => 3]);
+        $table = new Table($output = $this->getOutputStream());
+        $table->setRows([[$cell, 'x'], ['y'], ['z']])->render();
+        $table->setVertical()->setHeaders(['Name'])->setRows([[$cell]])->render();
+
+        $expected = <<<'TABLE'
+            +---+---+
+            | a | x |
+            | b | y |
+            | c | z |
+            +---+---+
+            +---------+
+            | Name: a |
+            |       b |
+            |       c |
+            +---------+
+
+            TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
     public function testColumnMaxWidthsWithWindowsLineEndings()
     {
         (new Table($output = $this->getOutputStream()))

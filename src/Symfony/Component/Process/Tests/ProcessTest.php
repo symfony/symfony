@@ -2010,6 +2010,17 @@ class ProcessTest extends TestCase
         yield 'null' => [static fn () => null];
     }
 
+    public function testReadingBothOutputsDoesNotConsumeTheIterator()
+    {
+        $process = $this->getProcessForCode('echo "result"; fwrite(STDERR, "warning");');
+        $process->run();
+
+        $this->assertSame('result', $process->getOutput());
+        $this->assertSame('warning', $process->getErrorOutput());
+        $this->assertSame([Process::OUT => 'result', Process::ERR => 'warning'], iterator_to_array($process));
+        $this->assertSame([], iterator_to_array($process));
+    }
+
     public function testIteratorOutput()
     {
         $input = new InputStream();

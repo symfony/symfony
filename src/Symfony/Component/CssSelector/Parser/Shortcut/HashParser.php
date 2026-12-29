@@ -39,7 +39,7 @@ class HashParser implements ParserInterface
         //     3 => string 'ab6bd_field' (length=11)
         if (preg_match('/^(?:([a-z]++)\|)?+([\w-]++|\*)?+#([\w-]++)$/i', trim($source), $matches)) {
             return [
-                new SelectorNode(new HashNode(new ElementNode($matches[1] ?: null, $matches[2] ?: null), $matches[3])),
+                new SelectorNode(new HashNode(new ElementNode($matches[1] ?: null, '' === $matches[2] || '*' === $matches[2] ? null : $matches[2]), $matches[3])),
             ];
         }
 

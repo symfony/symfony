@@ -308,6 +308,27 @@ class TranslatorTest extends TestCase
     }
 
     /**
+     * @dataProvider getPluralsEndingInOne
+     */
+    #[DataProvider('getPluralsEndingInOne')]
+    public function testPluralsEndingInOne(string $expected, float $number, string $locale)
+    {
+        $this->assertSame($expected, $this->getTranslator()->trans('one|other', ['%count%' => $number], null, $locale));
+    }
+
+    public static function getPluralsEndingInOne(): iterable
+    {
+        foreach (['is', 'mk', 'mk_MK'] as $locale) {
+            foreach ([1, 21, 101, 121] as $number) {
+                yield ['one', $number, $locale];
+            }
+            foreach ([0, 1.5, 2, 11, 12, 20, 111, 211] as $number) {
+                yield ['other', $number, $locale];
+            }
+        }
+    }
+
+    /**
      * @dataProvider failingLangcodes
      */
     #[DataProvider('failingLangcodes')]

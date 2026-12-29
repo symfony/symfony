@@ -619,7 +619,6 @@
                                     var icon = toolbarBlocks[i].querySelector('.sf-toolbar-icon');
                                     var trigger = (icon && icon.parentElement.tagName === 'A') ? icon.parentElement : icon;
                                     if (trigger) {
-                                        trigger.setAttribute('tabindex', triggers.length === 0 ? '0' : '-1');
                                         triggers.push(trigger);
                                     }
 
@@ -639,13 +638,11 @@
                                 }
                                 var toggleButton = document.getElementById('sfToolbarToggleButton-' + newToken);
                                 if (toggleButton) {
-                                    toggleButton.setAttribute('tabindex', triggers.length === 0 ? '0' : '-1');
                                     triggers.push(toggleButton);
                                 }
 
                                 var isTriggerVisible = function(trigger) {
-                                    var block = trigger.closest('.sf-toolbar-block');
-                                    return block && window.getComputedStyle(block).display !== 'none';
+                                    return trigger.getClientRects().length > 0;
                                 };
 
                                 var findVisibleIndex = function(fromIndex, direction) {
@@ -673,12 +670,24 @@
                                     return triggers.length - 1;
                                 };
 
-                                var setRovingFocus = function(newIndex) {
+                                var setRovingTabindex = function(newIndex) {
                                     for (var t = 0; t < triggers.length; t++) {
                                         triggers[t].setAttribute('tabindex', t === newIndex ? '0' : '-1');
                                     }
+                                };
+
+                                var setRovingFocus = function(newIndex) {
+                                    setRovingTabindex(newIndex);
                                     triggers[newIndex].focus();
                                 };
+
+                                /* The toggle button is the only visible trigger when the toolbar is closed */
+                                setRovingTabindex(findFirstVisible());
+                                if (toggleButton) {
+                                    addEventListener(toggleButton, 'click', function() {
+                                        setRovingTabindex(triggers.indexOf(toggleButton));
+                                    }, toolbarLoadSignal);
+                                }
 
                                 for (i = 0; i < triggers.length; ++i) {
                                     (function(index) {
@@ -738,7 +747,9 @@
                                 }
 
                                 renderAjaxRequests();
-                                addEventListener(document.querySelector('.sf-toolbar-ajax-clear'), 'click', function() {
+                                addEventListener(document.querySelector('.sf-toolbar-ajax-clear'), 'click', function(event) {
+                                    event.preventDefault();
+
                                     requestStack = [];
                                     renderAjaxRequests();
                                     successStreak = 4;

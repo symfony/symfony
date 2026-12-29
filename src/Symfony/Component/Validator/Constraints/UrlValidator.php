@@ -28,7 +28,7 @@ class UrlValidator extends ConstraintValidator
             (
                 (?:
                     (?:
-                        (?:[\pL\pN\pS\pM\-\_]++\.)+
+                        (?:(?:[\pL\pN\pM\-\_]|[^\PS<>^`|])++\.)+  # symbols are allowed, except the ones that are invalid in a host
                         (?:
                             (?:xn--[a-z0-9-]++)     # punycode in tld
                             |

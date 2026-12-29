@@ -208,6 +208,7 @@ class HtmlErrorRendererTest extends TestCase
             <!DOCTYPE html>
             <html lang="en">
             %A<title>An Error Occurred: Internal Server Error</title>
+            %A<meta name="viewport" content="width=device-width,initial-scale=1" />
             %A<h2>The server returned a "500 Internal Server Error".</h2>%A
             HTML;
 

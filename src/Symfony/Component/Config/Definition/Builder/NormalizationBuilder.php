@@ -59,6 +59,7 @@ class NormalizationBuilder
     {
         if ($closure) {
             $this->before[] = $closure;
+            $this->declaredTypes[] = ExprBuilder::TYPE_ANY;
 
             return $this;
         }

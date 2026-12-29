@@ -827,6 +827,29 @@ class CsvEncoderTest extends TestCase
         yield ['user.id,user'];
     }
 
+    #[DataProvider('provideNullAndNestedValues')]
+    public function testDecodeNullAndNestedValuesOfTheSameKey(array $data, string $csv, array $expected)
+    {
+        $this->assertSame($csv, $this->encoder->encode($data, 'csv'));
+        $this->assertSame($expected, $this->encoder->decode($csv, 'csv'));
+    }
+
+    public static function provideNullAndNestedValues(): iterable
+    {
+        $null = ['id' => 1, 'user' => null];
+        $nested = ['id' => 2, 'user' => ['name' => null, 'city' => 'Paris']];
+        $decodedNull = ['id' => '1', 'user' => ''];
+        $decodedNested = ['id' => '2', 'user' => ['name' => '', 'city' => 'Paris']];
+
+        yield 'null first' => [[$null, $nested], "id,user.name,user.city,user\n1,,,\n2,,Paris,\n", [$decodedNull, $decodedNested]];
+        yield 'nested first' => [[$nested, $null], "id,user,user.name,user.city\n2,,,Paris\n1,,,\n", [$decodedNested, $decodedNull]];
+        yield 'several levels' => [
+            [['a' => null], ['a' => ['b' => null, 'c' => 1]], ['a' => ['b' => ['d' => 2], 'c' => 3]]],
+            "a,a.b,a.c,a.b.d\n,,,\n,,1,\n,,3,2\n",
+            [['a' => ''], ['a' => ['b' => '', 'c' => '1']], ['a' => ['b' => ['d' => '2'], 'c' => '3']]],
+        ];
+    }
+
     public function testDecodeHeadersNestedUpToTheMaximumDepth()
     {
         $item = 'a';

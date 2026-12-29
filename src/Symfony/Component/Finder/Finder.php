@@ -880,16 +880,12 @@ class Finder implements \IteratorAggregate, \Countable
      */
     private function normalizeDir(string $dir): string
     {
-        if ('/' === $dir) {
-            return $dir;
+        if (preg_match('#^([a-zA-Z][a-zA-Z0-9.+-]*://)(.*)$#s', $dir, $matches)) {
+            return $matches[1].('' === $matches[2] ? '' : rtrim($matches[2], '/'.\DIRECTORY_SEPARATOR).'/');
         }
 
-        $dir = rtrim($dir, '/'.\DIRECTORY_SEPARATOR);
+        $trimmed = rtrim($dir, '/'.\DIRECTORY_SEPARATOR);
 
-        if (preg_match('#^[a-zA-Z][a-zA-Z0-9.+-]*://#', $dir)) {
-            $dir .= '/';
-        }
-
-        return $dir;
+        return '' === $trimmed && '' !== $dir ? $dir[0] : $trimmed;
     }
 }

@@ -282,4 +282,27 @@ class TreeBuilderTest extends TestCase
 
         $builder->buildTree();
     }
+
+    public function testRebuildTreePreservesNormalizedTypes()
+    {
+        $builder = new TreeBuilder('root');
+
+        $builder->getRootNode()
+            ->beforeNormalization()
+                ->ifString()
+                ->then(static fn (string $v): array => ['foo' => $v])
+            ->end()
+            ->children()
+                ->scalarNode('foo')->end()
+            ->end();
+
+        $first = $builder->buildTree();
+        $this->assertSame(['string', 'array'], $first->getNormalizedTypes());
+
+        $builder->setPathSeparator('/');
+        $second = $builder->buildTree();
+
+        $this->assertSame(['string', 'array'], $second->getNormalizedTypes());
+        $this->assertSame(['foo' => 'bar'], $second->normalize('bar'));
+    }
 }

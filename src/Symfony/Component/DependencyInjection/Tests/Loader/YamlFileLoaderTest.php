@@ -1036,6 +1036,18 @@ class YamlFileLoaderTest extends TestCase
         $this->assertCount(5, $container->getDefinitions());
     }
 
+    public function testAnonymousServicesInWhenEnvDoNotConflict()
+    {
+        $container = new ContainerBuilder();
+        $loader = new YamlFileLoader($container, new FileLocator(self::$fixturesPath.'/yaml'), 'some-env');
+        $loader->load('anonymous_services_when_env.yml');
+
+        foreach (['foo' => 'default', 'baz' => 'some-env'] as $id => $expected) {
+            $anonymous = $container->getDefinition((string) $container->getDefinition($id)->getArgument(0));
+            $this->assertSame([$expected], $anonymous->getArguments());
+        }
+    }
+
     public function testAnonymousServicesInInstanceof()
     {
         $container = new ContainerBuilder();

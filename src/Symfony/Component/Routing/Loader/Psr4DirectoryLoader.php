@@ -69,12 +69,9 @@ final class Psr4DirectoryLoader extends Loader implements DirectoryAwareLoaderIn
     {
         $collection = new RouteCollection();
         $collection->addResource(new DirectoryResource($directory, '/\.php$/'));
-        $files = iterator_to_array(new \RecursiveIteratorIterator(
-            new \RecursiveCallbackFilterIterator(
-                new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS),
-                static fn (\SplFileInfo $current) => !str_starts_with($current->getBasename(), '.')
-            ),
-            \RecursiveIteratorIterator::SELF_FIRST
+        $files = iterator_to_array(new \CallbackFilterIterator(
+            new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS),
+            static fn (\SplFileInfo $current) => !str_starts_with($current->getBasename(), '.')
         ));
         usort($files, static fn (\SplFileInfo $a, \SplFileInfo $b) => (string) $a > (string) $b ? 1 : -1);
 

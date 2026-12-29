@@ -107,10 +107,13 @@
     border: none;
     margin: 0;
     padding: 0;
-    outline: none;
 }
 .sf-toolbarreset .sf-toolbar-toggle-button:hover {
     background: var(--sf-toolbar-gray-700);
+}
+.sf-toolbarreset .sf-toolbar-toggle-button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
 }
 
 .sf-toolbar.sf-toolbar-closed .sf-toolbar-clearer {

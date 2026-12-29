@@ -295,7 +295,15 @@ class RetryableHttpClientTest extends TestCase
 
     public function testRetrySendsTheBodiesThatAreBuiltForEachRequestAgain()
     {
+        $parts = new \AppendIterator();
+        $parts->append(new \ArrayIterator(['pay']));
+        $parts->append(new \ArrayIterator(['load']));
+        $queue = new \SplQueue();
+        $queue->enqueue('payload');
+
         $bodies = [
+            'appended iterators' => $parts,
+            'queue' => $queue,
             'generator closure' => static function () {
                 yield 'pay';
                 yield 'load';
@@ -320,7 +328,22 @@ class RetryableHttpClientTest extends TestCase
     public function testNoRetryWhenTheBodyCannotBeSentAgain()
     {
         $chunks = ['pay', 'load'];
+        $parts = new \AppendIterator();
+        $parts->append(new \ArrayIterator(['pay']));
+        $parts->append(new \NoRewindIterator(new \ArrayIterator(['load'])));
+        $queue = new \SplQueue();
+        $queue->enqueue('payload');
+        $queue->setIteratorMode(\SplQueue::IT_MODE_DELETE);
+        $heap = new \SplMaxHeap();
+        $heap->insert('payload');
+        $priorityQueue = new \SplPriorityQueue();
+        $priorityQueue->insert('payload', 1);
+
         $bodies = [
+            'appended non-rewindable iterator' => $parts,
+            'queue in delete mode' => $queue,
+            'heap' => $heap,
+            'priority queue' => $priorityQueue,
             'non-rewindable iterator' => new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])),
             'filtered non-rewindable iterator' => new \CallbackFilterIterator(new \NoRewindIterator(new \ArrayIterator(['pay', 'load'])), static fn () => true),
             'filtered generator' => new \CallbackFilterIterator((static function () {

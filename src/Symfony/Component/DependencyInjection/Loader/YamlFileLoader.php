@@ -54,7 +54,7 @@ class YamlFileLoader extends FileLoader
                     throw new InvalidArgumentException(\sprintf('The "%s" key should contain an array in "%s".', $when, $path));
                 }
 
-                $this->loadContent($content[$when], $path);
+                $this->loadContent($content[$when], $path, $when);
             }
         } finally {
             --$this->importing;

@@ -19,7 +19,9 @@ use Symfony\Component\BrowserKit\Request;
 
 class HistoryTest extends TestCase
 {
-    public function testAddDiscardsAllForwardHistory()
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function testAddDiscardsAllForwardHistory(int $forwardPages)
     {
         $history = new History();
         $first = new Request('https://example.com/first', 'GET');
@@ -30,10 +32,12 @@ class HistoryTest extends TestCase
         $history->add($second);
         $this->assertEquals($second, $history->current());
 
-        $history->add(new Request('https://example.com/third', 'GET'));
-        $history->add(new Request('https://example.com/fourth', 'GET'));
-        $history->back();
-        $history->back();
+        for ($i = 0; $i < $forwardPages; ++$i) {
+            $history->add(new Request('https://example.com/forward-'.$i, 'GET'));
+        }
+        for ($i = 0; $i < $forwardPages; ++$i) {
+            $history->back();
+        }
 
         $newPage = new Request('https://example.com/new', 'GET');
         $history->add($newPage);

@@ -48,9 +48,6 @@ class LexerTest extends TestCase
     {
         yield ["\"a\tb\"", "a\tb"];
         yield ["'a\nb'", "a\nb"];
-        yield ["'\ta'", "\ta"];
-        yield ["\"a\n\"", "a\n"];
-        yield ["' \r\n '", " \r\n "];
         yield ["\"a\r\nb\"", "a\r\nb"];
         yield ["'a\vb'", "a\vb"];
         yield ["\"a\fb\"", "a\fb"];

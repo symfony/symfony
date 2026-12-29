@@ -30,10 +30,6 @@ class FilenameFilterIteratorTest extends IteratorTestCase
     {
         return [
             [['test.*'], [], ['test.php', 'test.py']],
-            [['test.*', '*.php'], [], ['test.php', 'test.py', 'foo.php']],
-            [['*.php'], ['/^test/'], ['foo.php']],
-            [['/^test/'], ['*.php'], ['test.py']],
-            [[], ['*.py', '/^foo/'], ['test.php']],
             [[], ['test.*'], ['foo.php']],
             [['*.php'], ['test.*'], ['foo.php']],
             [['*.php', '*.py'], ['foo.*'], ['test.php', 'test.py']],

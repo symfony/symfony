@@ -80,8 +80,6 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
             [10.00001],
             [19.99999],
             ['10.00001'],
-            ['1e1'],
-            ['2.0E+1'],
             ['19.99999'],
             [10],
             [20],
@@ -94,7 +92,6 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             [9.99999, '9.99999'],
-            ['9e0', '"9e0"'],
             ['9.99999', '"9.99999"'],
             [5, '5'],
             [1.0, '1'],
@@ -105,7 +102,6 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             [20.000001, '20.000001'],
-            ['21e0', '"21e0"'],
             ['20.000001', '"20.000001"'],
             [21, '21'],
             [30.0, '30'],

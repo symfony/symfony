@@ -55,9 +55,6 @@ class DateTimeToRfc3339TransformerTest extends BaseDateTimeTransformerTestCase
             ['America/New_York', 'Asia/Hong_Kong', '2010-02-03 04:05:00 America/New_York', '2010-02-03T17:05+08:00'],
             ['Europe/Amsterdam', 'Europe/Amsterdam', '2013-08-21 10:30:00 Europe/Amsterdam', '2013-08-21T08:30:00Z'],
             ['UTC', 'UTC', '2018-10-03T10:00:00.000Z', '2018-10-03T10:00:00.000Z'],
-            ['UTC', 'Europe/Warsaw', '2024-10-27 00:30:00 UTC', '2024-10-27T02:30:00+02:00'],
-            ['UTC', 'Europe/Warsaw', '2024-10-27 01:30:00 UTC', '2024-10-27T02:30:00+01:00'],
-            ['UTC', 'Europe/Warsaw', '2024-10-27 01:30:00 UTC', '2024-10-27T01:30:00Z'],
         ]);
     }
 

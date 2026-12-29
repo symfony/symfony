@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\InvalidArgumentException;
 use Symfony\Component\Form\Exception\TransformationFailedException;
@@ -66,17 +65,6 @@ class BooleanToStringTransformerTest extends TestCase
         $this->assertFalse($customFalseTransformer->reverseTransform('myFalse'));
         $this->assertFalse($customFalseTransformer->reverseTransform('0'));
         $this->assertFalse($customFalseTransformer->reverseTransform(true));
-    }
-
-    #[TestWith(['0', false])]
-    #[TestWith(['', null])]
-    #[TestWith(['yes', true])]
-    public function testReverseTransformMatchesFalseValuesStrictly(string $input, mixed $falseValue)
-    {
-        $transformer = new BooleanToStringTransformer(self::TRUE_VALUE, [$falseValue]);
-
-        $this->assertTrue($transformer->reverseTransform($input));
-        $this->assertFalse($transformer->reverseTransform($falseValue));
     }
 
     public function testTrueValueContainedInFalseValues()

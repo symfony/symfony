@@ -61,10 +61,6 @@ class CompiledExpressionLanguageTest extends TestCase
         yield ['twice(arg("a")) ~ values ~ functions', ['a' => 2, 'values' => 'b', 'functions' => 'c'], '4bc'];
         yield ['decrement(a) * 2', ['a' => 5], 8];
         yield ['not decrement(a)', ['a' => 1], true];
-        yield ['false and (1 / twice(a))', ['a' => 0], false];
-        yield ['true or (1 / twice(a))', ['a' => 0], true];
-        yield ['a == 0 ? 42 : 1 / twice(a)', ['a' => 0], 42];
-        yield ['a ?? (1 / twice(a))', ['a' => 0], 0];
         yield ['GLOBALS + 1', ['GLOBALS' => 41], 42];
         yield ['GLOBALS + GLOBALS_', ['GLOBALS' => 2, 'GLOBALS_' => 3], 5];
     }

@@ -46,20 +46,21 @@ final class GenerateUuidCommandTest extends TestCase
         $this->assertStringContainsString('Invalid node "foo"', $commandTester->getDisplay());
     }
 
-    public function testTimeBasedWithUnparsableTimestamp()
+    #[DataProvider('provideInvalidUuidOptions')]
+    public function testInvalidUuidOptions(string $option, string $value, string $message)
     {
         $commandTester = new CommandTester(new GenerateUuidCommand());
 
-        $this->assertSame(1, $commandTester->execute(['--time-based' => 'foo']));
-        $this->assertStringContainsString('Invalid timestamp "foo"', $commandTester->getDisplay());
+        $this->assertSame(1, $commandTester->execute([$option => $value]));
+        $this->assertStringContainsString($message, $commandTester->getDisplay());
     }
 
-    public function testTimeBasedWithTimestampBeforeUUIDEpoch()
+    public static function provideInvalidUuidOptions(): iterable
     {
-        $commandTester = new CommandTester(new GenerateUuidCommand());
-
-        $this->assertSame(1, $commandTester->execute(['--time-based' => '@-16807797990']));
-        $this->assertStringContainsString('The timestamp must be positive.', $commandTester->getDisplay());
+        yield 'invalid timestamp' => ['--time-based', 'foo', 'Invalid timestamp "foo"'];
+        yield 'before UUID epoch' => ['--time-based', '@-16807797990', 'The timestamp must be positive.'];
+        yield 'missing namespace' => ['--name-based', 'foo', 'Missing namespace'];
+        yield 'unknown format' => ['--format', 'foo', 'Invalid format "foo"'];
     }
 
     public function testTimeBased()
@@ -87,14 +88,6 @@ final class GenerateUuidCommandTest extends TestCase
 
         $this->assertSame(1, $commandTester->execute(['--name-based' => 'foo', '--namespace' => 'bar']));
         $this->assertStringContainsString('Invalid namespace "bar"', $commandTester->getDisplay());
-    }
-
-    public function testNameBasedWithoutNamespace()
-    {
-        $commandTester = new CommandTester(new GenerateUuidCommand());
-
-        $this->assertSame(1, $commandTester->execute(['--name-based' => 'foo']));
-        $this->assertStringContainsString('Missing namespace', $commandTester->getDisplay());
     }
 
     public function testNameBased()
@@ -188,14 +181,6 @@ final class GenerateUuidCommandTest extends TestCase
         foreach ($uuids as $uuid) {
             $this->assertTrue(Uuid::isValid($uuid));
         }
-    }
-
-    public function testInvalidFormat()
-    {
-        $commandTester = new CommandTester(new GenerateUuidCommand());
-
-        $this->assertSame(1, $commandTester->execute(['--format' => 'foo']));
-        $this->assertStringContainsString('Invalid format "foo"', $commandTester->getDisplay());
     }
 
     public function testFormat()

@@ -52,22 +52,11 @@ class RawMessageTest extends TestCase
         $message = new RawMessage($messageParameter);
         $this->assertEquals('some string', implode('', iterator_to_array($message->toIterable())));
 
-        if ($supportReuse) {
-            // calling methods more than once work
-            $this->assertEquals('some string', implode('', iterator_to_array($message->toIterable())));
-        }
-    }
-
-    #[DataProvider('provideMessages')]
-    public function testToIterableLegacy(mixed $messageParameter, bool $supportReuse)
-    {
-        $message = new RawMessage($messageParameter);
-        $this->assertEquals('some string', implode('', iterator_to_array($message->toIterable())));
-
         if (!$supportReuse) {
             $this->expectException(LogicException::class);
-            iterator_to_array($message->toIterable());
         }
+
+        $this->assertEquals('some string', implode('', iterator_to_array($message->toIterable())));
     }
 
     #[TestWith([false])]

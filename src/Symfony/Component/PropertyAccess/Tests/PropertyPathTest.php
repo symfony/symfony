@@ -25,21 +25,12 @@ class PropertyPathTest extends TestCase
         $this->assertEquals('reference.traversable[index].property', $path->__toString());
     }
 
-    public function testDotIsRequiredBeforeProperty()
-    {
-        $this->expectException(InvalidPropertyPathException::class);
-        new PropertyPath('[index]property');
-    }
-
-    public function testDotCannotBePresentAtTheBeginning()
-    {
-        $this->expectException(InvalidPropertyPathException::class);
-        new PropertyPath('.property');
-    }
-
-    public static function providePathsContainingUnexpectedCharacters()
+    public static function provideInvalidPaths()
     {
         return [
+            'missing dot after index' => ['[index]property'],
+            'leading dot' => ['.property'],
+            'empty path' => [''],
             ['property.'],
             ['property.['],
             ['property..'],
@@ -50,8 +41,8 @@ class PropertyPathTest extends TestCase
         ];
     }
 
-    #[DataProvider('providePathsContainingUnexpectedCharacters')]
-    public function testUnexpectedCharacters(string $path)
+    #[DataProvider('provideInvalidPaths')]
+    public function testInvalidPath(string $path)
     {
         $this->expectException(InvalidPropertyPathException::class);
         new PropertyPath($path);
@@ -70,12 +61,6 @@ class PropertyPathTest extends TestCase
         $propertyPath = new PropertyPath("foo.bar\nbaz[qux\nquux]");
 
         $this->assertSame(['foo', "bar\nbaz", "qux\nquux"], $propertyPath->getElements());
-    }
-
-    public function testPathCannotBeEmpty()
-    {
-        $this->expectException(InvalidPropertyPathException::class);
-        new PropertyPath('');
     }
 
     public function testZeroIsValidPropertyPath()

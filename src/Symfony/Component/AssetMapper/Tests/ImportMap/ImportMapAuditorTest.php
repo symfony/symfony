@@ -90,6 +90,71 @@ class ImportMapAuditorTest extends TestCase
         ], $audit);
     }
 
+    public function testAuditReadsAllThePages()
+    {
+        $nextUrl = 'https://api.github.com/advisories?affects=json5%401.0.0&per_page=100&after=cursor';
+        $urls = [];
+        $this->httpClient->setResponseFactory(static function (string $method, string $url) use (&$urls, $nextUrl): MockResponse {
+            $urls[] = $url;
+
+            return $url === $nextUrl
+                ? new JsonMockResponse([self::createAdvisory('GHSA-2', 'json5')], ['response_headers' => ['Link' => '<https://api.github.com/advisories?affects=json5%401.0.0&per_page=100&before=cursor>; rel="prev"']])
+                : new JsonMockResponse([self::createAdvisory('GHSA-1', 'json5')], ['response_headers' => ['Link' => '<https://api.github.com/advisories?per_page=100&before=cursor>; rel="prev", <'.$nextUrl.'>; rel="next"']]);
+        });
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('json5', '1.0.0'),
+        ]));
+
+        $audit = $this->importMapAuditor->audit();
+
+        $this->assertSame(['GHSA-1', 'GHSA-2'], array_column($audit[0]->vulnerabilities, 'ghsaId'));
+        $this->assertCount(2, $urls);
+        $this->assertStringContainsString('per_page=100', $urls[0]);
+    }
+
+    public function testAuditReportsAPackageWithSeveralEntriesOnce()
+    {
+        $this->httpClient->setResponseFactory(function (string $method, string $url): MockResponse {
+            $this->assertSame(1, substr_count(rawurldecode($url), 'bootstrap@3.0.0'));
+
+            return new JsonMockResponse([self::createAdvisory('GHSA-1', 'bootstrap')]);
+        });
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('bootstrap', '3.0.0'),
+            self::createRemoteEntry('bootstrap/dist/css/bootstrap.min.css', '3.0.0'),
+        ]));
+
+        $audit = $this->importMapAuditor->audit();
+
+        $this->assertCount(1, $audit);
+        $this->assertCount(1, $audit[0]->vulnerabilities);
+    }
+
+    public function testAuditSplitsLongListsOfPackages()
+    {
+        $entries = [];
+        for ($i = 0; $i < 250; ++$i) {
+            $entries[] = self::createRemoteEntry('@fortawesome/free-solid-svg-icons-'.$i, '1.0.0');
+        }
+
+        $affects = '';
+        $this->httpClient->setResponseFactory(function (string $method, string $url) use (&$affects): MockResponse {
+            $this->assertLessThan(8000, \strlen($url));
+            $affects .= rawurldecode($url);
+
+            // an advisory can be about packages that are not in the same request
+            return new JsonMockResponse([self::createAdvisory('GHSA-1', '@fortawesome/free-solid-svg-icons-249')]);
+        });
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries($entries));
+
+        $audit = $this->importMapAuditor->audit();
+
+        $this->assertCount(250, $audit);
+        $this->assertCount(1, $audit[249]->vulnerabilities);
+        $this->assertSame(3, $this->httpClient->getRequestsCount());
+        $this->assertSame(250, substr_count($affects, '@fortawesome/'));
+    }
+
     #[DataProvider('provideAuditWithVersionRange')]
     public function testAuditWithVersionRange(bool $expectMatch, string $version, ?string $versionRange)
     {
@@ -162,6 +227,24 @@ class ImportMapAuditorTest extends TestCase
         $this->expectExceptionMessage('Error 500 auditing packages. Response: Server error');
 
         $this->importMapAuditor->audit();
+    }
+
+    private static function createAdvisory(string $ghsaId, string $package): array
+    {
+        return [
+            'ghsa_id' => $ghsaId,
+            'cve_id' => null,
+            'url' => 'https://api.github.com/advisories/'.$ghsaId,
+            'summary' => 'A short summary of the advisory.',
+            'severity' => 'critical',
+            'vulnerabilities' => [
+                [
+                    'package' => ['ecosystem' => 'npm', 'name' => $package],
+                    'vulnerable_version_range' => '< 4.0.0',
+                    'first_patched_version' => '4.0.0',
+                ],
+            ],
+        ];
     }
 
     private static function createRemoteEntry(string $packageSpecifier, string $version): ImportMapEntry

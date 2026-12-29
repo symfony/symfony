@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T10:53:36Z
+
+Thanks! I put the backslash back on `\array_map()`. Fabbot is wrong about this until the next release of PHP-CS-Fixer.

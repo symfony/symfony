@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T17:54:31Z
+
+I pushed a small change: `delayed` and `oldest_ready_age` are now optional in the returned array. SQS, for example, can count the delayed messages, but it doesn't know the age.
+
+Do we need the `--detailed` option? Doctrine gets everything with a single query, so I'd show the new columns all the time. WDYT?
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-28T18:38:48Z
+
+Agreed. I removed `--detailed` in b58cd056033. The table always shows both columns, with `-` for missing figures. JSON only includes the fields provided by the transport, so count-only transports keep the same output. I kept your test for a transport that only knows the delayed count.

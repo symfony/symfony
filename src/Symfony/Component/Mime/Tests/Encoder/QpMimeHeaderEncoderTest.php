@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mime\Tests\Encoder;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Encoder\QpMimeHeaderEncoder;
 
@@ -108,6 +109,14 @@ class QpMimeHeaderEncoderTest extends TestCase
                 $this->assertEquals(\sprintf('=%02X', $byte), $encodedChar, 'Byte '.$byte.' should be encoded.');
             }
         }
+    }
+
+    #[TestWith(['a _ b', 'a_=5F_b'])]
+    #[TestWith(['a =20 b', 'a_=3D20_b'])]
+    #[TestWith(['é  x', '=C3=A9__x'])]
+    public function testSpacesNextToEncodedCharacters(string $input, string $expected)
+    {
+        $this->assertSame($expected, (new QpMimeHeaderEncoder())->encodeString($input));
     }
 
     public function testEqualsNeverAppearsAtEndOfLine()

@@ -726,6 +726,13 @@ class FormTest extends TestCase
         $this->assertSame(['first' => 'a', 'second' => 'b', 'items' => [2 => 'c'], 'last' => 'd'], $form->getPhpValues());
     }
 
+    public function testGetPhpValuesKeepsFlatFieldsBetweenNestedFieldsInOrder()
+    {
+        $form = $this->createForm('<form><input name="filter[id]" value="2"><input name="item.code" value="0"><input name="display name" value="A+B"><input name="tags[]" value="new"><input name="last" value=""><input type="submit"></form>');
+
+        $this->assertSame(['filter' => ['id' => '2'], 'item.code' => '0', 'display name' => 'A+B', 'tags' => ['new'], 'last' => ''], $form->getPhpValues());
+    }
+
     public function testGetFiles()
     {
         $form = $this->createForm('<form><input type="file" name="foo[bar]" /><input type="text" name="bar" value="bar" /><input type="submit" /></form>');

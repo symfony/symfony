@@ -130,16 +130,24 @@ class Form extends Link implements \ArrayAccess
         $fields = $this->getValues();
         $values = null;
         $offset = 0;
+        $flat = [];
         foreach ($fields as $name => $value) {
-            if (null === $values) {
-                // Simple string fields already have their submitted form. PHP treats leading spaces and null bytes specially.
-                if (\is_string($value) && \is_string($name) && '' !== $name && ' ' !== $name[0] && !str_contains($name, '[') && !str_contains($name, "\0")) {
+            // Simple string fields already have their submitted form. PHP treats leading spaces and null bytes specially.
+            if (\is_string($name) && !str_contains($name, '[') && \is_string($value) && '' !== $name && ' ' !== $name[0] && !str_contains($name, "\0")) {
+                if (null === $values) {
                     ++$offset;
-                    continue;
+                } else {
+                    $flat[$name] = $value;
                 }
+                continue;
+            }
 
-                // Keep the preceding fields in order and expand the rest as usual.
+            if (null === $values) {
                 $values = $offset ? [\array_slice($fields, 0, $offset, true)] : [];
+            } elseif ($flat) {
+                // Merge consecutive flat fields together without moving them past the next nested field.
+                $values[] = $flat;
+                $flat = [];
             }
 
             $qs = http_build_query([$name => $value], '', '&');
@@ -161,6 +169,9 @@ class Form extends Link implements \ArrayAccess
             return $fields;
         }
 
+        if ($flat) {
+            $values[] = $flat;
+        }
         unset($fields);
 
         return array_replace_recursive([], ...$values);

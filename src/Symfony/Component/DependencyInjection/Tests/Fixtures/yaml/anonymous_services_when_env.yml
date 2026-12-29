@@ -1,0 +1,10 @@
+services:
+    foo:
+        class: Foo
+        arguments: [!service { class: Bar, arguments: [default] }]
+
+when@some-env:
+    services:
+        baz:
+            class: Baz
+            arguments: [!service { class: Bar, arguments: [some-env] }]

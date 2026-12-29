@@ -143,7 +143,7 @@ class YamlFileLoader extends FileLoader
                     throw new InvalidArgumentException(\sprintf('The "%s" key should contain an array in "%s".', $when, $path));
                 }
 
-                $this->loadContent($content[$when], $path);
+                $this->loadContent($content[$when], $path, $when);
             }
         } finally {
             --$this->importing;
@@ -153,7 +153,7 @@ class YamlFileLoader extends FileLoader
         return null;
     }
 
-    private function loadContent(array $content, string $path): void
+    private function loadContent(array $content, string $path, string $when = ''): void
     {
         // imports
         $this->parseImports($content, $path);
@@ -176,7 +176,7 @@ class YamlFileLoader extends FileLoader
         $this->anonymousServicesCount = 0;
         $projectDir = $this->container->hasParameter('kernel.project_dir') ? $this->container->getParameter('kernel.project_dir') : null;
         // hashing the path relative to the project keeps the ids independent from where the project is
-        $this->anonymousServicesSuffix = '~'.ContainerBuilder::hash(\is_string($projectDir) && str_starts_with($path, $projectDir) ? substr($path, \strlen($projectDir)) : $path);
+        $this->anonymousServicesSuffix = '~'.ContainerBuilder::hash((\is_string($projectDir) && str_starts_with($path, $projectDir) ? substr($path, \strlen($projectDir)) : $path).$when);
         $this->setCurrentDir(\dirname($path));
         try {
             $this->parseDefinitions($content, $path);

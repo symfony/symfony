@@ -87,15 +87,23 @@ class CheckboxTypeTest extends BaseTypeTestCase
         $this->assertEquals('foobar', $form->getViewData());
     }
 
-    public function testSubmitWithValueUnchecked()
+    #[DataProvider('provideUncheckedSubmission')]
+    public function testUncheckedSubmission(string $value, ?bool $submitted)
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'value' => 'foobar',
+            'value' => $value,
         ]);
-        $form->submit(null);
+        $form->submit($submitted);
 
         $this->assertFalse($form->getData());
         $this->assertNull($form->getViewData());
+    }
+
+    public static function provideUncheckedSubmission(): iterable
+    {
+        yield 'custom value' => ['foobar', null];
+        yield 'null with empty value' => ['', null];
+        yield 'false with empty value' => ['', false];
     }
 
     public function testSubmitWithEmptyValueChecked()
@@ -107,28 +115,6 @@ class CheckboxTypeTest extends BaseTypeTestCase
 
         $this->assertTrue($form->getData());
         $this->assertSame('', $form->getViewData());
-    }
-
-    public function testSubmitWithEmptyValueUnchecked()
-    {
-        $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'value' => '',
-        ]);
-        $form->submit(null);
-
-        $this->assertFalse($form->getData());
-        $this->assertNull($form->getViewData());
-    }
-
-    public function testSubmitWithEmptyValueAndFalseUnchecked()
-    {
-        $form = $this->factory->create(static::TESTED_TYPE, null, [
-            'value' => '',
-        ]);
-        $form->submit(false);
-
-        $this->assertFalse($form->getData());
-        $this->assertNull($form->getViewData());
     }
 
     public function testSubmitWithEmptyValueAndTrueChecked()

@@ -35,6 +35,7 @@ class ViolationMapper implements ViolationMapperInterface
     private bool $allowNonSynchronized = false;
     private ?FormInterface $root = null;
     private array $children = [];
+    private array $camelizedChildren = [];
 
     public function __construct(?FormRendererInterface $formRenderer = null, ?TranslatorInterface $translator = null)
     {
@@ -51,7 +52,7 @@ class ViolationMapper implements ViolationMapperInterface
 
         if ($form !== $this->root || !$form->isSubmitted()) {
             $this->root = $form;
-            $this->children = [];
+            $this->children = $this->camelizedChildren = [];
         }
 
         // The scope is the currently found most specific form that
@@ -269,7 +270,7 @@ class ViolationMapper implements ViolationMapperInterface
             $this->children[$id] = [$allChildren, $children];
         }
 
-        [$allChildren, $children] = $this->children[$id];
+        [, $children] = $this->children[$id];
         $startIndex = $it->valid() ? $it->key() : null;
         $origin = null !== $startIndex ? ($originForms[$startIndex] ?? null) : null;
 
@@ -305,7 +306,7 @@ class ViolationMapper implements ViolationMapperInterface
 
         // No child matched the violation path verbatim: retry with camelized paths.
         if (null === $foundAtIndex) {
-            return null !== $startIndex ? $this->matchCamelizedChild($allChildren, $it, $startIndex, $originForms) : null;
+            return null !== $startIndex ? $this->matchCamelizedChild($id, $it, $startIndex, $originForms) : null;
         }
 
         if (\in_array($origin, $candidates, true)) {
@@ -323,18 +324,20 @@ class ViolationMapper implements ViolationMapperInterface
      * setters, which makes a child named "discount_price" read and write the
      * "discountPrice" property the violation points at.
      *
-     * @param list<FormInterface>       $children
      * @param array<int, FormInterface> $originForms
      */
-    private function matchCamelizedChild(array $children, PropertyPathIteratorInterface $it, int $startIndex, array $originForms): ?FormInterface
+    private function matchCamelizedChild(int $id, PropertyPathIteratorInterface $it, int $startIndex, array $originForms): ?FormInterface
     {
         $candidates = [];
         $chunk = '';
         $foundAtIndex = null;
-        $childPaths = [];
 
-        foreach ($children as $i => $child) {
-            $childPaths[$i] = self::camelizePath($child->getPropertyPath());
+        if (!isset($this->camelizedChildren[$id])) {
+            $this->camelizedChildren[$id] = [];
+
+            foreach ($this->children[$id][0] as $child) {
+                $this->camelizedChildren[$id][self::camelizePath($child->getPropertyPath())][] = $child;
+            }
         }
 
         for ($it->seek($startIndex); $it->valid(); $it->next()) {
@@ -344,18 +347,9 @@ class ViolationMapper implements ViolationMapperInterface
                 $chunk .= ('' === $chunk ? '' : '.').self::camelize($it->current());
             }
 
-            foreach ($childPaths as $i => $childPath) {
-                if ($childPath === $chunk) {
-                    if ($foundAtIndex !== $index = $it->key()) {
-                        $candidates = [];
-                        $foundAtIndex = $index;
-                    }
-                    $candidates[] = $children[$i];
-                } elseif (str_starts_with($childPath, $chunk)) {
-                    continue;
-                }
-
-                unset($childPaths[$i]);
+            if (isset($this->camelizedChildren[$id][$chunk])) {
+                $candidates = $this->camelizedChildren[$id][$chunk];
+                $foundAtIndex = $it->key();
             }
         }
 

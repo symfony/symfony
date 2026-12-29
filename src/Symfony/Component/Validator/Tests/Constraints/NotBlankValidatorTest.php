@@ -39,6 +39,9 @@ class NotBlankValidatorTest extends ConstraintValidatorTestCase
             [0.0],
             ['0'],
             [1234],
+            [[null]],
+            [[false]],
+            [[[]]],
         ];
     }
 

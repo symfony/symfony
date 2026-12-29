@@ -143,6 +143,13 @@ abstract class AbstractAsciiTestCase extends TestCase
                 true,
             ],
             [
+                "hello\r\nworld\nagain\n",
+                "hello\r\nworld again\n",
+                5,
+                "\n",
+                true,
+            ],
+            [
                 "ab cd\n",
                 "ab cd\n",
                 5,

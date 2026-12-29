@@ -319,6 +319,17 @@ class CsvEncoderTest extends TestCase
         $this->assertEquals($csv, $this->encoder->encode($value, 'csv'));
     }
 
+    public function testEncodeRealignsRowsWhenOnlyTheLastRowChangesColumnOrder()
+    {
+        $rows = [
+            ['id' => 1, 'total' => 10],
+            ['id' => 2, 'total' => 20],
+            ['total' => 30, 'id' => 3],
+        ];
+
+        $this->assertSame("id,total\n1,10\n2,20\n3,30\n", $this->encoder->encode($rows, 'csv'));
+    }
+
     public function testEncodeInsertsNewColumnsAfterThePrecedingColumnOfTheirRow()
     {
         $value = [

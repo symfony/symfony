@@ -126,6 +126,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         }
 
         $paths = null;
+        $aligned = false;
         if ($headers && !array_is_list($headers)) {
             // Associative HEADERS_KEY: keys are the CSV column labels, values are the paths into the
             // flattened row. Only the listed columns are emitted, in the listed order, and no extra
@@ -139,7 +140,8 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                 $data[$i] = $flattened;
             }
 
-            $headers = array_unique(array_merge(array_values($headers), $this->extractHeaders($data)));
+            $aligned = !$headers && $data;
+            $headers = array_unique(array_merge(array_values($headers), $this->extractHeaders($data, $aligned)));
         }
         $endOfLine = $context[self::END_OF_LINE] ?? $this->defaultContext[self::END_OF_LINE];
 
@@ -174,6 +176,10 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                         $values[] = $row[$path] ?? '';
                     }
                     fputcsv($handle, $values, $delimiter, $enclosure, '', $endOfLine);
+                }
+            } elseif ($aligned) {
+                foreach ($data as $row) {
+                    fputcsv($handle, $row, $delimiter, $enclosure, '', $endOfLine);
                 }
             } else {
                 $headers = array_fill_keys($headers, '');
@@ -398,14 +404,24 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
     /**
      * @return string[]
      */
-    private function extractHeaders(iterable $data): array
+    private function extractHeaders(array $data, bool &$aligned): array
     {
         // Maps each header to the one that follows it, or to false for the last one
         $next = [];
         $last = null;
         $inserted = false;
 
-        foreach ($data as $row) {
+        // Rows with the same keys in the same order are ready to write as-is.
+        $first = $aligned ? array_keys($data[0]) : null;
+        foreach ($data as $i => $row) {
+            if ($aligned && $i) {
+                if ($first === array_keys($row)) {
+                    continue;
+                }
+                $aligned = false;
+                unset($first);
+            }
+
             $previous = null;
 
             foreach ($row as $header => $_) {

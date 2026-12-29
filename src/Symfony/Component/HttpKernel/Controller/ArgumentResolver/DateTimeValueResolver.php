@@ -33,7 +33,8 @@ final class DateTimeValueResolver implements ValueResolverInterface
 
     public function resolve(Request $request, ArgumentMetadata $argument): array
     {
-        if (!is_a($argument->getType(), \DateTimeInterface::class, true) || !$request->attributes->has($argument->getName())) {
+        // is_a() would try to autoload a class named like the built-in type
+        if (\in_array($argument->getType(), ['int', 'float', 'string', 'bool', 'array'], true) || !is_a($argument->getType(), \DateTimeInterface::class, true) || !$request->attributes->has($argument->getName())) {
             return [];
         }
 

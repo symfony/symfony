@@ -54,6 +54,9 @@ final class RequestAttributeValueResolver implements ValueResolverInterface
             }
 
             $value = (string) $value;
+        } elseif ('int' === $type && \is_string($value) && false !== $int = filter_var($value, \FILTER_VALIDATE_INT)) {
+            // the most common case, other values are coerced below
+            $value = $int;
         } elseif ('bool' === $type) {
             if (null === $value = filter_var($value, \FILTER_VALIDATE_BOOL, ['flags' => \FILTER_NULL_ON_FAILURE | \FILTER_REQUIRE_SCALAR])) {
                 throw new NotFoundHttpException(\sprintf('The value for the "%s" route parameter is invalid.', $name));

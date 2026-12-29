@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T20:03:32Z
+
+Thanks @jomylak! I made the same change in the PagerDuty and Zendesk bridges, which ignored the port too.

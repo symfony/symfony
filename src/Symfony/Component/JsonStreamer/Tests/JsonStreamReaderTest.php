@@ -22,11 +22,13 @@ use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadata;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
+use Symfony\Component\JsonStreamer\NameConverter\SnakeCaseNameConverter;
 use Symfony\Component\JsonStreamer\StreamerDumper;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnumWithInterface;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyOtherBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Mapping\SyntheticPropertyMetadataLoader;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\CamelCaseDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBackedEnumValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBcMathNumber;
@@ -114,6 +116,25 @@ class JsonStreamReaderTest extends TestCase
             $this->assertNotEmpty(glob($dir.'/*.php'));
         } finally {
             $filesystem->remove($dir);
+        }
+    }
+
+    public function testCreateWithNameConverterUsesItsOwnDirectoryByDefault()
+    {
+        $dirs = array_map(static fn (string $class): string => sys_get_temp_dir().'/json_streamer_'.hash('xxh128', \dirname(__DIR__).$class).'/read', ['', SnakeCaseNameConverter::class]);
+        $filesystem = new Filesystem();
+        $filesystem->remove($dirs);
+
+        try {
+            $type = Type::object(CamelCaseDummy::class);
+
+            $this->assertSame('Jane', JsonStreamReader::create()->read('{"firstName":"Jane","ownerId":1}', $type)->firstName);
+            $this->assertSame('Jane', JsonStreamReader::create(nameConverter: new SnakeCaseNameConverter())->read('{"first_name":"Jane","ownerId":1}', $type)->firstName);
+
+            $this->assertNotEmpty(glob($dirs[0].'/*.php'));
+            $this->assertNotEmpty(glob($dirs[1].'/*.php'));
+        } finally {
+            $filesystem->remove($dirs);
         }
     }
 

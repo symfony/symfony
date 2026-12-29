@@ -18,6 +18,7 @@ use Symfony\Component\JsonStreamer\Mapping\GenericTypePropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Mapping\Read\AttributePropertyMetadataLoader as ReadAttributePropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Mapping\Write\AttributePropertyMetadataLoader as WriteAttributePropertyMetadataLoader;
+use Symfony\Component\JsonStreamer\NameConverter\SnakeCaseNameConverter;
 use Symfony\Component\JsonStreamer\StreamReaderInterface;
 use Symfony\Component\JsonStreamer\StreamWriterInterface;
 use Symfony\Component\JsonStreamer\Transformer\BcMathNumberValueObjectTransformer;
@@ -92,6 +93,9 @@ return static function (ContainerConfigurator $container) {
                 tagged_locator('json_streamer.property_value_transformer'),
                 service('type_info.resolver'),
             ])
+
+        // name converters
+        ->set('json_streamer.name_converter.snake_case', SnakeCaseNameConverter::class)
 
         // transformers
         ->set('json_streamer.value_transformer.date_time_to_string', DateTimeToStringValueTransformer::class)

@@ -11,11 +11,16 @@
 
 namespace Symfony\Component\JsonStreamer\Tests\Mapping\Write;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\JsonStreamer\Attribute\StreamedName;
 use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadata;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoader;
+use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\Mapping\Write\AttributePropertyMetadataLoader;
+use Symfony\Component\JsonStreamer\NameConverter\NameConverterInterface;
+use Symfony\Component\JsonStreamer\NameConverter\SnakeCaseNameConverter;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithStreamedNameCollision;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueObjectTransformerAttributes;
@@ -26,6 +31,8 @@ use Symfony\Component\JsonStreamer\Tests\ServiceContainer;
 use Symfony\Component\JsonStreamer\Transformer\DateTimeValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\PropertyValueTransformerInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface as SerializerNameConverterInterface;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 
@@ -105,5 +112,54 @@ class AttributePropertyMetadataLoaderTest extends TestCase
         $this->expectExceptionMessage(\sprintf('The "%s" property value transformer service does not implement "%s".', DoubleIntAndCastToStringValueTransformer::class, PropertyValueTransformerInterface::class));
 
         $loader->load(DummyWithValueTransformerAttributes::class);
+    }
+
+    #[DataProvider('provideNameConverters')]
+    public function testNameConverterDoesNotOverrideStreamedName(NameConverterInterface|SerializerNameConverterInterface $nameConverter)
+    {
+        $loader = new AttributePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new ServiceContainer(), TypeResolver::create(), $nameConverter);
+
+        $object = new class {
+            public string $firstName;
+            #[StreamedName('ownerId')]
+            public int $ownerIdentifier;
+        };
+
+        $this->assertSame(['first_name', 'ownerId'], array_keys($loader->load($object::class)));
+    }
+
+    public static function provideNameConverters(): iterable
+    {
+        yield 'JsonStreamer' => [new SnakeCaseNameConverter()];
+        yield 'Serializer' => [new CamelCaseToSnakeCaseNameConverter()];
+    }
+
+    public function testNameConverterDoesNotOverrideNameOfDecoratedLoader()
+    {
+        $object = new class {
+            public string $firstName;
+        };
+
+        $decorated = $this->createStub(PropertyMetadataLoaderInterface::class);
+        $decorated->method('load')->willReturn(['givenName' => new PropertyMetadata('firstName', Type::string())]);
+
+        $loader = new AttributePropertyMetadataLoader($decorated, new ServiceContainer(), TypeResolver::create(), new SnakeCaseNameConverter());
+
+        $this->assertSame(['givenName'], array_keys($loader->load($object::class)));
+    }
+
+    public function testThrowWhenConvertedNamesCollide()
+    {
+        $loader = new AttributePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new ServiceContainer(), TypeResolver::create(), new SnakeCaseNameConverter());
+
+        $object = new class {
+            public string $fooBar;
+            public string $foo_bar;
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('have the same "foo_bar" streamed name.');
+
+        $loader->load($object::class);
     }
 }

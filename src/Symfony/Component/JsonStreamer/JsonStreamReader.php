@@ -18,6 +18,7 @@ use Symfony\Component\JsonStreamer\Mapping\GenericTypePropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\Mapping\Read\AttributePropertyMetadataLoader;
+use Symfony\Component\JsonStreamer\NameConverter\NameConverterInterface;
 use Symfony\Component\JsonStreamer\Read\LazyInstantiator;
 use Symfony\Component\JsonStreamer\Read\StreamReaderGenerator;
 use Symfony\Component\JsonStreamer\Transformer\BcMathNumberValueObjectTransformer;
@@ -29,6 +30,7 @@ use Symfony\Component\JsonStreamer\Transformer\PropertyValueTransformerInterface
 use Symfony\Component\JsonStreamer\Transformer\UlidValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\UuidValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface as SerializerNameConverterInterface;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
@@ -93,9 +95,9 @@ final class JsonStreamReader implements StreamReaderInterface
     /**
      * @param array<string, PropertyValueTransformerInterface|ValueObjectTransformerInterface> $transformers
      */
-    public static function create(array $transformers = [], ?string $streamReadersDir = null): self
+    public static function create(array $transformers = [], ?string $streamReadersDir = null, NameConverterInterface|SerializerNameConverterInterface|null $nameConverter = null): self
     {
-        $streamReadersDir ??= sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__).'/read';
+        $streamReadersDir ??= sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__.($nameConverter ? $nameConverter::class : '')).'/read';
         $transformers += [
             \DateTimeInterface::class => new DateTimeValueObjectTransformer(),
             \DateInterval::class => new DateIntervalValueObjectTransformer(),
@@ -130,6 +132,7 @@ final class JsonStreamReader implements StreamReaderInterface
                 new PropertyMetadataLoader(TypeResolver::create()),
                 $transformersContainer,
                 TypeResolver::create(),
+                $nameConverter,
             ),
             $typeContextFactory,
         );

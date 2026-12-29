@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `NameConverterInterface` and `SnakeCaseNameConverter`
+ * Add a `$nameConverter` argument to `JsonStreamWriter::create()` and `JsonStreamReader::create()`
+ * Add a `name_converter` configuration option to convert the streamed names of the properties, with a converter of this component or of the Serializer
+
 8.2
 ---
 

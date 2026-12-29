@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-28T17:52:13Z
+
+Good idea, done: custom states are now written `:state(error)`, in every selector that accepts `:focus`, including elements (`::cursor:state(error)`) and breakpoints.
+
+- `root` and `focus` are no longer reserved: `setState('focus')` matches `:state(focus)` and never `:focus`. A new test covers this.
+- `hasState()` now only tells about custom states, since a name can exist on both sides.
+- `getStateFlags()` returns the states as selectors write them, like `['focus', 'state(error)']`.
+
+I also rebased on 8.3 to fix the changelog conflict, and updated the description.

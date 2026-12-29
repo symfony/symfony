@@ -499,11 +499,12 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
-    public function testNonNumeric()
+    #[DataProvider('provideNonNumericInput')]
+    public function testNonNumericInput(int|string $min, int|string $max)
     {
         $constraint = new Range(
-            min: 10,
-            max: 20,
+            min: $min,
+            max: $max,
         );
 
         $this->validate('abcd', $constraint);
@@ -512,6 +513,14 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
             ->setParameter('{{ value }}', '"abcd"')
             ->setCode(Range::INVALID_CHARACTERS_ERROR)
             ->assertRaised();
+    }
+
+    public static function provideNonNumericInput(): iterable
+    {
+        yield 'numeric bounds' => [10, 20];
+        yield 'invalid minimum date' => ['March 40, 2014', 'March 20, 2014'];
+        yield 'invalid maximum date' => ['March 10, 2014', 'March 50, 2014'];
+        yield 'both dates invalid' => ['March 40, 2014', 'March 50, 2014'];
     }
 
     #[DataProvider('provideRangesForNan')]
@@ -574,51 +583,6 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
         $this->validate('abcd', $constraint);
 
         $this->buildViolation($constraint->invalidDateTimeMessage)
-            ->setParameter('{{ value }}', '"abcd"')
-            ->setCode(Range::INVALID_CHARACTERS_ERROR)
-            ->assertRaised();
-    }
-
-    public function testNonNumericWithNonParsableDatetimeMin()
-    {
-        $constraint = new Range(
-            min: 'March 40, 2014',
-            max: 'March 20, 2014',
-        );
-
-        $this->validate('abcd', $constraint);
-
-        $this->buildViolation($constraint->invalidMessage)
-            ->setParameter('{{ value }}', '"abcd"')
-            ->setCode(Range::INVALID_CHARACTERS_ERROR)
-            ->assertRaised();
-    }
-
-    public function testNonNumericWithNonParsableDatetimeMax()
-    {
-        $constraint = new Range(
-            min: 'March 10, 2014',
-            max: 'March 50, 2014',
-        );
-
-        $this->validate('abcd', $constraint);
-
-        $this->buildViolation($constraint->invalidMessage)
-            ->setParameter('{{ value }}', '"abcd"')
-            ->setCode(Range::INVALID_CHARACTERS_ERROR)
-            ->assertRaised();
-    }
-
-    public function testNonNumericWithNonParsableDatetimeMinAndMax()
-    {
-        $constraint = new Range(
-            min: 'March 40, 2014',
-            max: 'March 50, 2014',
-        );
-
-        $this->validate('abcd', $constraint);
-
-        $this->buildViolation($constraint->invalidMessage)
             ->setParameter('{{ value }}', '"abcd"')
             ->setCode(Range::INVALID_CHARACTERS_ERROR)
             ->assertRaised();

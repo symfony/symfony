@@ -613,6 +613,11 @@ abstract class AbstractUnicodeString extends AbstractString
         }
 
         foreach (explode("\n", $s) as $s) {
+            if (!preg_match('/[^\x20-\x7E]/', $s)) {
+                $width = max($width, \strlen($s));
+                continue;
+            }
+
             if ($ignoreAnsiDecoration) {
                 $s = preg_replace('/(?:\x1B(?:
                     \[ [\x30-\x3F]*+ [\x20-\x2F]*+ [\x40-\x7E]

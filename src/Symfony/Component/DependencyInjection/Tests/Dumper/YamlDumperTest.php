@@ -223,6 +223,33 @@ class YamlDumperTest extends TestCase
         yield [FooClassWithDefaultEnumAttribute::class, 'services_with_default_enumeration.yml'];
     }
 
+    public function testDumpAliasOfAliasKeepsItsOwnFlags()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo', 'stdClass');
+        $container->setAlias('private_alias', 'foo');
+        $container->setAlias('public_alias', 'private_alias')->setPublic(true);
+        $container->setAlias('deprecated_alias', 'public_alias')->setDeprecated('vendor/package', '1.1', 'The "%alias_id%" alias is deprecated.');
+        $container->setAlias('alias_of_deprecated', 'deprecated_alias');
+
+        $this->assertStringContainsString(<<<'EOYAML'
+                private_alias: '@foo'
+                public_alias:
+                    alias: foo
+                    public: true
+                deprecated_alias:
+                    alias: foo
+                    deprecated:
+                        package: vendor/package
+                        version: '1.1'
+                        message: 'The "%alias_id%" alias is deprecated.'
+                alias_of_deprecated: '@foo'
+
+            EOYAML,
+            (new YamlDumper($container))->dump()
+        );
+    }
+
     public function testDumpServiceWithAbstractArgument()
     {
         $container = new ContainerBuilder();

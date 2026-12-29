@@ -1,9 +1,16 @@
 {
   "skills": {
     "pr-review": {
-      "commit": "1105a9725f97f236c5915def7a36dbf2c206c9db",
-      "computedHash": "9a1b2127c291fe63ffa408621881b9e13bbeaaeb3e1544ac335859ed887660e0",
+      "commit": "a5a2ffe952a1e0731463cc689799592dbb717237",
+      "computedHash": "e35b373f0a7d79bc17302e93acb32ab7081a7122dc4a1ca35278315747d1e095",
       "skillPath": "skills/pr-review/SKILL.md",
+      "source": "symfony/skills",
+      "sourceType": "github"
+    },
+    "public-api": {
+      "commit": "a5a2ffe952a1e0731463cc689799592dbb717237",
+      "computedHash": "ebc6d1a102f1295791fdd6358a48495c8fc03a325ca701d65a0d6311d967d3c7",
+      "skillPath": "skills/public-api/SKILL.md",
       "source": "symfony/skills",
       "sourceType": "github"
     }

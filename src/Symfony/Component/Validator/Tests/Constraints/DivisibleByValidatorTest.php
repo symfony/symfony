@@ -49,6 +49,8 @@ class DivisibleByValidatorTest extends AbstractComparisonValidatorTestCase
     {
         return [
             [-7, 1],
+            [12, -3],
+            [-1.5, -0.5],
             [0, 3.1415],
             [42, 42],
             [42, 21],
@@ -83,6 +85,8 @@ class DivisibleByValidatorTest extends AbstractComparisonValidatorTestCase
         return [
             [1, '1', 2, '2', 'int'],
             [10, '10', 3, '3', 'int'],
+            [10, '10', -3, '-3', 'int'],
+            [-1.25, '-1.25', -0.5, '-0.5', 'float'],
             [10, '10', 0, '0', 'int'],
             [42, '42', \INF, 'INF', 'float'],
             [4.15, '4.15', 0.1, '0.1', 'float'],

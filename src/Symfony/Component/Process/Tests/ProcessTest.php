@@ -2405,6 +2405,15 @@ class ProcessTest extends TestCase
         $this->assertSame('C:\\Windows\\system32\\where.EXE', $process->getCommandLine());
     }
 
+    public function testDestructUnstartedProcessWithCreateNewConsole()
+    {
+        $process = new Process([self::$phpBin, '-r', 'echo "ok";']);
+        $process->setOptions(['create_new_console' => true]);
+        unset($process);
+
+        $this->addToAssertionCount(1);
+    }
+
     private function getProcess(string|array $commandline, ?string $cwd = null, ?array $env = null, mixed $input = null, ?int $timeout = 60): Process
     {
         if (\is_string($commandline)) {

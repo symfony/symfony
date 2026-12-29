@@ -60,6 +60,9 @@ class EnumRequirementTest extends TestCase
             ['10|20|30|40', TestIntBackedEnum::class],
             ['diamonds|spades', [TestStringBackedEnum::Diamonds, TestStringBackedEnum::Spades]],
             ['diamonds', [TestStringBackedEnum::Diamonds]],
+            ['20', [TestIntBackedEnum::Diamonds]],
+            ['40|10', [TestIntBackedEnum::Spades, TestIntBackedEnum::Hearts]],
+            ['spa\|des', [TestStringBackedEnum2::Spades]],
             ['hearts|diamonds|clubs|spa\|des', TestStringBackedEnum2::class],
         ];
     }

@@ -56,6 +56,9 @@ class ObjectLoaderTest extends TestCase
         return [
             ['Foo:Bar:baz'],
             ['Foo::Bar::baz'],
+            ['Foo:bar'],
+            ['Foo:::bar'],
+            ['Foo::bar:baz'],
             ['Foo:'],
             ['Foo::'],
             [':Foo'],

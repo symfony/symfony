@@ -544,6 +544,10 @@ class RouteCompilerTest extends TestCase
         yield ['{^/(?P<foo>a(?:b)(?:c)(?:d))$}sD', "a(?P<x>b)(?<y>c)(?'z'd)"];
         yield ['{^/(?P<foo>(?:(?:b)))$}sD', '(?<x>(b))'];
         yield ['{^/(?P<foo>(?<=a)b(?<!c))$}sD', '(?<=a)b(?<!c)'];
+        yield ['{^/(?P<foo>(?=a)(?:ab))$}sD', '(?=a)(ab)'];
+        yield ['{^/(?P<foo>(?!a(?:b))a.)$}sD', '(?!a(b))a.'];
+        yield ['{^/(?P<foo>(?:a)(?<=a)b)$}sD', '(a)(?<=a)b'];
+        yield ['{^/(?P<foo>(?<=/)(?:a))$}sD', '(?<=/)(?<x>a)'];
     }
 }
 

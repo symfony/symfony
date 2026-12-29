@@ -1222,8 +1222,13 @@ class OptionsResolver implements Options
         if (\is_array($value) && str_ends_with($type, '[]')) {
             $type = substr($type, 0, -2);
             $valid = true;
+            $validator = 'callable' !== $type ? (self::VALIDATION_FUNCTIONS[$type] ?? null) : null;
 
             foreach ($value as $val) {
+                if ($validator && $validator($val)) {
+                    continue;
+                }
+
                 if (!$this->verifyTypes($type, $val, $invalidTypes, $level + 1)) {
                     $valid = false;
                 }

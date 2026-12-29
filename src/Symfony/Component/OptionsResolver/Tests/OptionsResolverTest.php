@@ -928,6 +928,15 @@ class OptionsResolverTest extends TestCase
         $this->assertSame(['foo' => ['bar', 'baz']], $options);
     }
 
+    public function testResolveNestedArraysOfNumericValues()
+    {
+        $this->resolver->setDefined('prices');
+        $this->resolver->setAllowedTypes('prices', 'numeric[][]');
+        $options = ['prices' => [['10.50', 12], [], [4.5]]];
+
+        $this->assertSame($options, $this->resolver->resolve($options));
+    }
+
     public function testResolveTypedArrayWithUnion()
     {
         $this->resolver->setDefined('foo');

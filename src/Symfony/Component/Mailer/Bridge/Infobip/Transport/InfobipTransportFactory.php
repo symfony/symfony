@@ -32,6 +32,7 @@ final class InfobipTransportFactory extends AbstractTransportFactory
 
             return (new InfobipApiTransport($apiKey, $this->client, $this->dispatcher, $this->logger))
                 ->setHost($host)
+                ->setPort($dsn->getPort())
             ;
         }
 

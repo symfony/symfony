@@ -40,6 +40,14 @@ class AzureApiTransportTest extends TestCase
                 new AzureApiTransport('KEY', 'ACS_RESOURCE_NAME'),
                 'azure+api://ACS_RESOURCE_NAME.communication.azure.com',
             ],
+            [
+                (new AzureApiTransport('KEY', 'ACS_RESOURCE_NAME'))->setHost('example.com')->setPort(99),
+                'azure+api://example.com:99',
+            ],
+            [
+                (new AzureApiTransport('KEY', 'ACS_RESOURCE_NAME'))->setHost('example.com')->setPort(443),
+                'azure+api://example.com',
+            ],
         ];
     }
 

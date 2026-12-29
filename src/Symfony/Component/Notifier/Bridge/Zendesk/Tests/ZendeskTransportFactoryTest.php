@@ -30,6 +30,10 @@ final class ZendeskTransportFactoryTest extends AbstractTransportFactoryTestCase
             'zendesk://subdomain.zendesk.com',
             'zendesk://email:token@subdomain.zendesk.com',
         ];
+        yield [
+            'zendesk://subdomain.zendesk.com:8080',
+            'zendesk://email:token@subdomain.zendesk.com:8080',
+        ];
     }
 
     public static function supportsProvider(): iterable

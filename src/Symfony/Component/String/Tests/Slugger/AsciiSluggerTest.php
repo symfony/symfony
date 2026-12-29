@@ -85,18 +85,19 @@ class AsciiSluggerTest extends TestCase
         $this->assertSame((string) $slugger->slug('ғ', '-', 'uz_fr'), (string) $slugger->slug('ғ', '-', 'uz-FR'));
     }
 
-    public function testParentSymbolsMapPreservesHyphens()
+    #[DataProvider('provideParentSymbolsMap')]
+    public function testParentSymbolsMap(string $parent, string $replacement, string $locale, string $expected)
     {
-        $slugger = new AsciiSlugger(null, ['en-US' => ['@' => 'custom']]);
+        $slugger = new AsciiSlugger(null, [$parent => ['@' => $replacement]]);
 
-        $this->assertSame('foo-custom-bar', (string) $slugger->slug('foo@bar', '-', 'en-US_POSIX'));
+        $this->assertSame($expected, (string) $slugger->slug('foo@bar', '-', $locale));
     }
 
-    public function testHyphenatedParentSymbolsMap()
+    public static function provideParentSymbolsMap(): iterable
     {
-        $slugger = new AsciiSlugger(null, ['en-US' => ['@' => 'custom']]);
-
-        $this->assertSame('foo-custom-bar', (string) $slugger->slug('foo@bar', '-', 'en-US-POSIX'));
+        yield ['en-US', 'custom', 'en-US_POSIX', 'foo-custom-bar'];
+        yield ['en-US', 'custom', 'en-US-POSIX', 'foo-custom-bar'];
+        yield ['ar', 'at', 'ar-TN', 'foo-at-bar'];
     }
 
     public function testHyphenatedLocaleUsesScriptTransliterator()
@@ -114,13 +115,6 @@ class AsciiSluggerTest extends TestCase
         $slugger = (new AsciiSlugger())->withEmoji();
 
         $this->assertSame((string) $slugger->slug('😺', '-', 'zh_Hant_HK'), (string) $slugger->slug('😺', '-', 'zh-Hant-HK'));
-    }
-
-    public function testHyphenatedArabicLocaleUsesParentSymbolsMap()
-    {
-        $slugger = new AsciiSlugger(null, ['ar' => ['@' => 'at']]);
-
-        $this->assertSame('foo-at-bar', (string) $slugger->slug('foo@bar', '-', 'ar-TN'));
     }
 
     #[RequiresPhpExtension('intl')]

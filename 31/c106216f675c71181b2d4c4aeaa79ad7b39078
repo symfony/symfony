@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T09:05:06Z
+
+Thanks for the fix, and welcome! I pushed a smaller version. `wordwrap()` now calls itself for each line, so the existing code doesn't move. This also avoids the conflict on 8.3, so I removed the note about it from the description.
+
+The results are the same as with your version for any positive width.

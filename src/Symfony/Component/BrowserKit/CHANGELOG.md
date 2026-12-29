@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Make `AbstractBrowser::setMaxRedirects()` allow the given number of redirects instead of one more
+
 8.2
 ---
 

@@ -17,6 +17,12 @@ AssetMapper
    Use `--target=patch` to stay within the installed minor version, or `--target=minor` to stay within the installed major version.
    The configured minimum release age applies to every target.
 
+BrowserKit
+----------
+
+ * `AbstractBrowser::setMaxRedirects()` now allows the given number of redirects. Before, `setMaxRedirects(1)` followed two redirects.
+   If a test fails with "The maximum number (1) of redirections was reached.", increase the limit by one.
+
 Cache
 -----
 

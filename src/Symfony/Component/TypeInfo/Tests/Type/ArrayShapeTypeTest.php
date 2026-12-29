@@ -12,6 +12,7 @@
 namespace Symfony\Component\TypeInfo\Tests\Type;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Type;
@@ -103,6 +104,20 @@ class ArrayShapeTypeTest extends TestCase
 
         $this->assertSame($extraKeyType, $type->getExtraKeyType());
         $this->assertSame($extraValueType, $type->getExtraValueType());
+    }
+
+    #[TestWith([['id' => null], true])]
+    #[TestWith([['name' => 'Ada'], false])]
+    #[TestWith([['id' => 1, 'name' => null], false])]
+    #[TestWith([['id' => null, 'name' => 'Ada'], true])]
+    public function testNullableAndOptionalKeys(array $value, bool $expected)
+    {
+        $type = new ArrayShapeType([
+            'id' => ['type' => Type::nullable(Type::int()), 'optional' => false],
+            'name' => ['type' => Type::string(), 'optional' => true],
+        ]);
+
+        $this->assertSame($expected, $type->accepts($value));
     }
 
     public function testAccepts()

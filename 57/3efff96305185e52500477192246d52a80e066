@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T06:27:50Z
+
+I removed the `DateTimeImmutable` pair. `addPhp5Dot5Comparisons()` already repeats all the `DateTime` cases with `DateTimeImmutable`.

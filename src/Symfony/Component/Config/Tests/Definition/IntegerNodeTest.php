@@ -12,8 +12,10 @@
 namespace Symfony\Component\Config\Tests\Definition;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Builder\IntegerNodeDefinition;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Exception\InvalidTypeException;
 use Symfony\Component\Config\Definition\IntegerNode;
 use Symfony\Component\Config\Definition\NumericNode;
@@ -97,6 +99,25 @@ class IntegerNodeTest extends TestCase
             [['foo' => 'bar']],
             [new \stdClass()],
         ];
+    }
+
+    public function testFinalizeAcceptsZeroAtBothBounds()
+    {
+        $node = new IntegerNode('limit', null, 0, 0);
+
+        $this->assertSame(0, $node->finalize(0));
+    }
+
+    #[TestWith([-1, 'too small'])]
+    #[TestWith([1, 'too big'])]
+    public function testFinalizeRejectsValuesOutsideZeroBounds(int $value, string $message)
+    {
+        $node = new IntegerNode('limit', null, 0, 0);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($message);
+
+        $node->finalize($value);
     }
 
     public function testFinalizeAcceptsEnvPlaceholderBelowMin()

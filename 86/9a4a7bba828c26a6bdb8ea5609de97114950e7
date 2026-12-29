@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T08:18:34Z
+
+Good catch! I removed the assertion on the raw output from the progress bar test. Since 8.1, progress bars also send their state to the terminal, so this assertion would fail there. The assertion on `getContent()` already covers the fix.

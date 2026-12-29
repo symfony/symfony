@@ -72,6 +72,37 @@ class InMemoryMetadataStoreTest extends TestCase
         $this->assertSame('transition_1 title', $metadataBag['title']);
     }
 
+    public function testEquivalentTransitionHasNoMetadata()
+    {
+        $transition = new Transition('transition_1', [], []);
+
+        $this->assertSame([], $this->store->getTransitionMetadata($transition));
+    }
+
+    public function testPlaceAndTransitionWithTheSameNameHaveIndependentMetadata()
+    {
+        $transition = new Transition('review', 'draft', 'review');
+        $metadata = new \SplObjectStorage();
+        $metadata[$transition] = ['title' => 'Submit'];
+        $store = new InMemoryMetadataStore([], ['review' => ['title' => 'In review']], $metadata);
+
+        $this->assertSame('In review', $store->getMetadata('title', 'review'));
+        $this->assertSame('Submit', $store->getMetadata('title', $transition));
+    }
+
+    public function testTransitionsWithTheSameNameHaveIndependentMetadata()
+    {
+        $first = new Transition('publish', 'draft', 'published');
+        $second = new Transition('publish', 'review', 'published');
+        $metadata = new \SplObjectStorage();
+        $metadata[$first] = ['title' => 'Draft'];
+        $metadata[$second] = ['title' => 'Review'];
+        $store = new InMemoryMetadataStore([], [], $metadata);
+
+        $this->assertSame('Draft', $store->getMetadata('title', $first));
+        $this->assertSame('Review', $store->getMetadata('title', $second));
+    }
+
     public function testGetMetadata()
     {
         $this->assertSame('workflow title', $this->store->getMetadata('title'));

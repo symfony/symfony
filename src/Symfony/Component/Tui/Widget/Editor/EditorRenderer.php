@@ -45,15 +45,19 @@ final class EditorRenderer
      * @param CursorShape                                                                                             $cursorShape        Cursor shape
      * @param Style                                                                                                   $frameStyle         Style for borders
      * @param Color|null                                                                                              $cursorColor        Cursor color, or null for the one of the terminal
+     * @param int|null                                                                                                $scrollLeft         Columns scrolled past on the left, each line on one row; null to wrap the lines
+     * @param bool                                                                                                    $framed             Whether to draw the borders
      *
      * @return string[]
      */
-    public function render(array $lines, array $viewport, int $cursorLine, int $cursorCol, int $columns, int $maxDisplayRows, bool $verticallyExpanded, bool $focused, CursorShape $cursorShape, Style $frameStyle, ?Color $cursorColor = null): array
+    public function render(array $lines, array $viewport, int $cursorLine, int $cursorCol, int $columns, int $maxDisplayRows, bool $verticallyExpanded, bool $focused, CursorShape $cursorShape, Style $frameStyle, ?Color $cursorColor = null, ?int $scrollLeft = null, bool $framed = true): array
     {
         $result = [];
 
         // Top border (with scroll indicator if scrolled down)
-        $result[] = $this->renderFrameRow($viewport['lines_above'], '↑', $columns, $frameStyle);
+        if ($framed) {
+            $result[] = $this->renderFrameRow($viewport['lines_above'], '↑', $columns, $frameStyle);
+        }
 
         // Render visible lines
         $contentRows = [];
@@ -62,7 +66,7 @@ final class EditorRenderer
             $line = $lines[$lineIndex] ?? '';
             $isCursorLine = $lineIndex === $cursorLine;
 
-            foreach ($this->renderLine($line, $isCursorLine, $cursorCol, $columns, $cursorShape, $cursorColor, $focused) as $renderedLine) {
+            foreach ($this->renderLine($line, $isCursorLine, $cursorCol, $columns, $cursorShape, $cursorColor, $focused, $scrollLeft) as $renderedLine) {
                 $contentRows[] = $renderedLine;
             }
         }
@@ -84,7 +88,9 @@ final class EditorRenderer
         }
 
         // Bottom border (with scroll indicator if more content below)
-        $result[] = $this->renderFrameRow($viewport['lines_below'], '↓', $columns, $frameStyle);
+        if ($framed) {
+            $result[] = $this->renderFrameRow($viewport['lines_below'], '↓', $columns, $frameStyle);
+        }
 
         return $result;
     }
@@ -118,9 +124,9 @@ final class EditorRenderer
      *
      * @return string[] The display lines (one or more if wrapped)
      */
-    private function renderLine(string $line, bool $isCursorLine, int $cursorCol, int $columns, CursorShape $cursorShape, ?Color $cursorColor, bool $focused): array
+    private function renderLine(string $line, bool $isCursorLine, int $cursorCol, int $columns, CursorShape $cursorShape, ?Color $cursorColor, bool $focused, ?int $scrollLeft): array
     {
-        $chunks = TextWrapper::wrapLineIntoChunks($line, $columns);
+        $chunks = null === $scrollLeft ? TextWrapper::wrapLineIntoChunks($line, $columns) : [self::sliceLine($line, $scrollLeft, $columns)];
 
         $result = [];
         $chunkCount = \count($chunks);
@@ -136,9 +142,10 @@ final class EditorRenderer
 
             if ($isCursorLine) {
                 if ($isLastChunk) {
-                    if ($cursorCol >= $chunk['start_index']) {
+                    // Scrolling sideways follows the cursor, which can be inside a character cut on the left
+                    if ($cursorCol >= $chunk['start_index'] || null !== $scrollLeft) {
                         $hasCursor = true;
-                        $cursorPosInChunk = $cursorCol - $chunk['start_index'];
+                        $cursorPosInChunk = max(0, $cursorCol - $chunk['start_index']);
                     }
                 } elseif ($cursorCol >= $chunk['start_index'] && $cursorCol < $chunk['end_index']) {
                     $hasCursor = true;
@@ -167,6 +174,44 @@ final class EditorRenderer
         }
 
         return $result;
+    }
+
+    /**
+     * Get the columns in view of a line scrolled sideways, as a chunk.
+     *
+     * A wide character cut on the left leaves spaces, counted in the start index for byte offsets in the line to match.
+     *
+     * @return array{text: string, start_index: int, end_index: int}
+     */
+    private static function sliceLine(string $line, int $scrollLeft, int $columns): array
+    {
+        if (!preg_match('/[^\x20-\x7E]/', $line)) {
+            $start = min($scrollLeft, \strlen($line));
+            $text = substr($line, $start, $columns);
+
+            return ['text' => $text, 'start_index' => $start, 'end_index' => $start + \strlen($text)];
+        }
+
+        $text = '';
+        $start = null;
+        $byte = 0;
+        $column = 0;
+        foreach (grapheme_str_split($line) ?: [] as $grapheme) {
+            $width = AnsiUtils::visibleWidth($grapheme);
+            if ($column + $width > $scrollLeft + $columns) {
+                break;
+            }
+            if ($column >= $scrollLeft) {
+                $start ??= $byte - \strlen($text);
+                $text .= $grapheme;
+            } elseif ($column + $width > $scrollLeft) {
+                $text = str_repeat(' ', $column + $width - $scrollLeft);
+            }
+            $column += $width;
+            $byte += \strlen($grapheme);
+        }
+
+        return ['text' => $text, 'start_index' => $start ?? $byte - \strlen($text), 'end_index' => $byte];
     }
 
     /**

@@ -1983,6 +1983,108 @@ class EditorTest extends TestCase
         $this->assertSame("\n", $editor->getText());
     }
 
+    public function testLinesWithoutWrappingScrollSidewaysToTheCursor()
+    {
+        $editor = new EditorWidget()->setLineWrapping(false);
+        $editor->setText('0123456789abcdefghij');
+        $editor->handleInput("\x1b[F"); // End
+        $lines = array_map(static fn (string $line) => rtrim(AnsiUtils::stripAnsiCodes($line)), $editor->render(new RenderContext(10, 24)));
+        $this->assertCount(3, $lines, 'One row, between the borders.');
+        $this->assertSame('bcdefghij', $lines[1], 'Scrolled to the end, a column left for the cursor.');
+        $this->assertFalse($editor->isLineWrapping());
+
+        $editor->handleInput("\x1b[H"); // Home
+        $this->assertSame('0123456789', rtrim(AnsiUtils::stripAnsiCodes($editor->render(new RenderContext(10, 24))[1])));
+
+        $editor->setLineWrapping(true);
+        $this->assertCount(4, $editor->render(new RenderContext(10, 24)), 'Wrapped on two rows.');
+    }
+
+    public function testAllLinesWithoutWrappingTakeOneRowEach()
+    {
+        $editor = new EditorWidget()->setLineWrapping(false);
+        $editor->setText(implode("\n", array_fill(0, 5, str_repeat('x', 30))));
+
+        // Wrapped, each would take 3 rows of 10 columns
+        $this->assertCount(7, $editor->render(new RenderContext(10, 24)), 'The 5 lines between the borders.');
+    }
+
+    public function testWideCharacterCutOnTheLeftIsDrawnAsASpace()
+    {
+        $editor = new EditorWidget()->setLineWrapping(false)->setFramed(false);
+        $editor->setText('日本語テキストです');
+        // End: 18 columns, scrolled by 11, ス (columns 10 and 11) cut
+        $editor->handleInput("\x1b[F");
+        $line = $editor->render(new RenderContext(8, 24))[0];
+        $this->assertSame(8, AnsiUtils::visibleWidth($line));
+        $this->assertSame(' トです', rtrim(AnsiUtils::stripAnsiCodes($line)));
+    }
+
+    public function testWideCharacterUnderTheCursorIsScrolledIntoView()
+    {
+        $editor = new EditorWidget()->setLineWrapping(false)->setFramed(false);
+        $editor->setText('abcd中ef');
+        $editor->handleInput("\x1b[H"); // Home
+        foreach (range(1, 4) as $i) {
+            $editor->handleInput("\x1b[C"); // Right, onto 中
+        }
+        $this->assertStringContainsString('中', AnsiUtils::stripAnsiCodes($editor->render(new RenderContext(5, 24))[0]));
+    }
+
+    public function testEditorWithoutItsFrame()
+    {
+        $editor = new EditorWidget()->setFramed(false)->setText("a\nb");
+        $this->assertSame(['a', 'b'], array_map(static fn (string $line) => rtrim(AnsiUtils::stripAnsiCodes($line)), $editor->render(new RenderContext(10, 24))));
+        $this->assertFalse($editor->isFramed());
+        $editor->expandVertically(true);
+        $this->assertCount(6, $editor->render(new RenderContext(10, 6)), 'The rows of the borders to the text.');
+    }
+
+    public function testDownWithoutWrappingGoesToTheNextLine()
+    {
+        $editor = new EditorWidget()->setLineWrapping(false)->setText(str_repeat('x', 30)."\nabc");
+        $editor->render(new RenderContext(10, 24));
+        $editor->handleInput("\x1b[B");
+        $editor->handleInput('!');
+
+        $this->assertSame(str_repeat('x', 30)."\n!abc", $editor->getText());
+    }
+
+    public function testCursorStaysOnAWideCharacterThatDoesNotFit()
+    {
+        $editor = new EditorWidget()->setFocused(true)->setLineWrapping(false)->setFramed(false)->setText('a日');
+        $editor->handleInput("\x1b[C");
+
+        $this->assertSame([AnsiUtils::cursorMarker(CursorShape::Block).' '], $editor->render(new RenderContext(1, 24)));
+    }
+
+    public function testCursorIsDrawnWhenTheNextTextCombinesWithTheCharacterBeforeIt()
+    {
+        $editor = new EditorWidget()->setFocused(true)->setLineWrapping(false)->setFramed(false)->setText("\u{301}");
+        $editor->handleInput('日');
+
+        $this->assertStringContainsString(AnsiUtils::cursorMarker(CursorShape::Block), $editor->render(new RenderContext(2, 24))[0]);
+    }
+
+    public function testScrollingBackShowsTheTextBeforeTheCursor()
+    {
+        $editor = new EditorWidget()->setLineWrapping(false)->setFramed(false)->setText('0123456789abcdefghij');
+        $editor->handleInput("\x1b[F"); // End
+        $this->assertSame(['bcdefghij '], array_map(AnsiUtils::stripAnsiCodes(...), $editor->render(new RenderContext(10, 24))));
+        foreach (range(1, 8) as $i) {
+            $editor->handleInput("\x7f");
+        }
+        $this->assertSame(['3456789ab '], array_map(AnsiUtils::stripAnsiCodes(...), $editor->render(new RenderContext(10, 24))));
+        $this->assertSame(['0123456789ab   '], array_map(AnsiUtils::stripAnsiCodes(...), $editor->render(new RenderContext(15, 24))));
+    }
+
+    public function testPlaceholderOfAnEditorWithoutItsFrame()
+    {
+        $editor = new EditorWidget()->setFramed(false)->setPlaceholder('Hint');
+
+        $this->assertSame(['Hint      '], array_map(AnsiUtils::stripAnsiCodes(...), $editor->render(new RenderContext(10, 24))));
+    }
+
     private function assertValidUtf8(string $value, string $message = ''): void
     {
         $this->assertTrue(mb_check_encoding($value, 'UTF-8'), $message ?: 'Value should be valid UTF-8');

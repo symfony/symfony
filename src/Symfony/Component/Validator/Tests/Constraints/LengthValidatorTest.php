@@ -67,6 +67,7 @@ class LengthValidatorTest extends ConstraintValidatorTestCase
             ['123', 3],
             ['üüü', 3],
             ['ééé', 3],
+            ['a😀b', 3],
         ];
     }
 
@@ -77,6 +78,7 @@ class LengthValidatorTest extends ConstraintValidatorTestCase
             ['1234'],
             ['üüüü'],
             ['éééé'],
+            ['a😀bc'],
         ];
     }
 
@@ -87,6 +89,7 @@ class LengthValidatorTest extends ConstraintValidatorTestCase
             ['12345', 5],
             ['üüüüü', 5],
             ['ééééé', 5],
+            ['a😀bcd', 5],
             [123456, 6],
             ['123456', 6],
             ['üüüüüü', 6],

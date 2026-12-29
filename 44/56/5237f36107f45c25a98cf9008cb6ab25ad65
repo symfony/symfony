@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:25:12Z
+
+I removed the two fallbacks and getBySorting(). NaN can only come from setQuality(NAN), and there the current result depends on how usort walks the array anyway. A subclass that returns stable values gets the same answer from the loop.

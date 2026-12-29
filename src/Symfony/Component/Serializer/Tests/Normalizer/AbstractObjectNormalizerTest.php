@@ -15,6 +15,7 @@ use Doctrine\Persistence\Proxy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
@@ -1865,6 +1866,24 @@ class AbstractObjectNormalizerTest extends TestCase
         yield 'xml' => ['xml', '5', $xml, 'xml'];
     }
 
+    #[TestWith(['nullable'])]
+    #[TestWith(['nullableDocBlock'])]
+    #[TestWith(['nullableXml'])]
+    public function testDenormalizeEmptyXmlElementIntoNullableObject(string $attribute)
+    {
+        $actual = $this->getDenormalizerForUnionsWithObjectType()->denormalize([$attribute => ''], DummyWithObjectOrScalarUnion::class, 'xml');
+
+        $this->assertNull($actual->$attribute);
+    }
+
+    public function testDenormalizeEmptyXmlElementIntoObject()
+    {
+        $actual = $this->getDenormalizerForUnionsWithObjectType()->denormalize(['int' => '', 'nullableXml' => '5'], DummyWithObjectOrScalarUnion::class, 'xml');
+
+        $this->assertEquals(new DummyChild(), $actual->int);
+        $this->assertSame('5', $actual->nullableXml->value);
+    }
+
     #[DataProvider('provideScalarsMatchingNoTypeOfUnionWithObjectType')]
     public function testDenormalizeScalarMatchingNoTypeOfUnionWithObjectType(string $attribute, mixed $data, string $expectedMessage)
     {
@@ -3126,6 +3145,7 @@ class DummyWithObjectOrScalarUnion
     public IntegerBackedEnumDummy|string $enumOrString;
     public DummyString|int $denormalizable;
     public XmlScalarDummy|int $xml;
+    public ?XmlScalarDummy $nullableXml;
 }
 
 class FalsePropertyDummy

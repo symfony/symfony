@@ -380,7 +380,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return null;
         }
 
-        if (XmlEncoder::FORMAT === $format && !\is_array($data)) {
+        // an empty element can stand for null, other scalars go to the "#" key
+        if (XmlEncoder::FORMAT === $format && !\is_array($data) && ('' !== $data || !($context['_union_member'] ?? false))) {
             $data = ['#' => $data];
         } elseif (isset($context['_union_member']) && !\is_array($data) && !\is_object($data)) {
             throw new UnsupportedException(\sprintf('Data expected to be an array or an object to denormalize "%s" as a member of a union type, "%s" given.', $type, get_debug_type($data)));
@@ -778,7 +779,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     $childContext = $this->createChildContext($context, $attribute, $format);
                     if (($isUnionType || $type->isNullable()) && !\is_array($data) && !\is_object($data)) {
                         // object normalizers leave a scalar to the other types of the union instead of building an empty object from it
-                        $childContext['_union_member'] = true;
+                        $childContext['_union_member'] = $type->isNullable();
                     }
                     if ($skip) {
                         ++$work[3];
@@ -1195,7 +1196,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     $childContext = $this->createChildContext($context, $attribute, $format);
                     if ($type instanceof UnionType && !\is_array($data) && !\is_object($data)) {
                         // object normalizers leave a scalar to the other types of the union instead of building an empty object from it
-                        $childContext['_union_member'] = true;
+                        $childContext['_union_member'] = $type->isNullable();
                     }
                     if ($skip) {
                         ++$work[3];

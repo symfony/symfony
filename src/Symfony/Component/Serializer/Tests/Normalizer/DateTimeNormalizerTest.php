@@ -197,12 +197,9 @@ class DateTimeNormalizerTest extends TestCase
             20231220,
         ];
 
-        yield [
-            \DateTimeImmutable::createFromTimestamp(1703071202),
-            'Y',
-            'int',
-            2023,
-        ];
+        yield [new \DateTimeImmutable('@-1'), 'U', 'int', -1];
+        yield [new \DateTimeImmutable('@0'), 'U', 'int', 0];
+        yield [new \DateTimeImmutable('@1'), 'U', 'int', 1];
 
         yield [
             new \DateTimeImmutable('@-0.123456'),

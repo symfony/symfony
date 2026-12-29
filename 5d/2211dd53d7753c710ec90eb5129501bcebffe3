@@ -1,0 +1,79 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T20:18:52Z
+
+About point 3 of #68933, I'm not convinced by (a). Comparing strings to guess how the validator built a message is fragile. With this branch, `AtLeastOneOf` messages and violations that use their own translation domain stay in the request locale.
+
+Did you consider `$localeSwitcher->runWithLocale($survey->getLocale(), fn () => $form->handleRequest($request))`? Unlike a PRE_SUBMIT/POST_SUBMIT pair, it's exception-safe, and it translates every message. If switching `\Locale` during the submit is a problem, I'd rather go with (c) and let the validator translate in the locale we ask for.
+
+Also, next to `translation_domain`, `translation_locale` reads as if labels used it too. WDYT?
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-23T08:50:18Z
+
+Thanks for the review! Agreed on (a), the string comparison only covers the simple cases and I'd rather drop it.
+
+`runWithLocale()` around `handleRequest()` works for the errors, but it switches everything for the duration of the submit: `\Locale`, the router context and the translator, so the number and date transformers parse the submitted values with the other locale too. In the survey example the page stays in the request locale and only the form is in German, so that's a behavior change I'd like to avoid.
+
+So what about (c), with the locale carried by the execution context:
+
+```php
+$violations = $validator->startContext()
+    ->inLocale('de')
+    ->validate($form)
+    ->getViolations();
+```
+
+* `ExecutionContext` gets a nullable locale and passes it as 4th argument to `trans()`, in `addViolation()` and in `ConstraintViolationBuilder`. With `null`, nothing changes.
+* `ContextualValidatorInterface::inLocale(string $locale): static` sets it, added as `@method` in 8.3 and as a real method in 9.0.
+* `ExecutionContextInterface::getLocale(): ?string`, same way, for validators that call the translator themselves.
+* Messages are translated once, in the right locale: custom translation domains work, and so does `AtLeastOneOf`, since it clones the context.
+* In Form, `ValidationListener` calls `inLocale()` when the root form has the option. No listener pair, no re-translation, no new dependency.
+
+Not covered: values that a validator formats with `\Locale::getDefault()` (dates and numbers in `{{ value }}`), they stay in the default locale. I'd document that.
+
+About the name, you're right. Since the option only covers the errors, I'd rename it to `error_translation_locale`.
+
+If that direction works for you, I'll rework this PR (Validator part first, then Form on top).
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-26T19:21:14Z
+
+(c) works for me, and so does `error_translation_locale`.
+
+Do we need `ExecutionContextInterface::getLocale()`? None of our validators call the translator themselves, so I'd leave it out until somebody asks for it.
+
+(form errors that don't come from the validator, like CSRF or upload size, still need the option as you do today)
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-28T08:36:52Z
+
+Thanks! Reworked to (c) and rebased on 8.3:
+
+* Validator: `ContextualValidatorInterface::inLocale()` (as `@method` for now), the execution context passes the locale to `trans()`. No `ExecutionContextInterface::getLocale()`, as you suggested.
+* Form: the option is now `error_translation_locale`. `ValidationListener` calls `inLocale()`, and `ViolationMapper` doesn't translate messages again anymore, so its `$translationDomain` argument is gone. It only passes the locale for the `{{ label }}` placeholder.
+* CSRF, upload size and the other messages of the Form component still use the option as before.
+
+One thing to note: for the messages of the Form component, a child can still override the option of its parent. The validator validates the whole form at once, so its messages use the option of the root form. I documented that in the option's info, tell me if you'd rather read the root form everywhere.
+
+I updated the description of the PR.
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-28T10:28:13Z
+
+One addition after the first CI run: `ValidationListener` has to call `startContext($form)` to keep the form as the root of the validation, and `ValidatorInterface::startContext()` didn't declare the argument that `RecursiveValidator` accepts. I added it to the interface as a commented argument and `TraceableValidator` now passes it on.
+
+Side effect to be aware of: `TraceableValidator` only collects the calls to `validate()`, so a form with the option doesn't show up in the validator panel of the profiler. I can make it collect what goes through `startContext()` too, here or in a follow-up, as you prefer.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:26:03Z
+
+Thanks, the new approach works well! I pushed two changes:
+
+- `FormValidator` now calls `inLocale()`, and `ValidationListener` is back as it was. So we don't need the new argument of `startContext()`, and forms with the option still show up in the profiler.
+- About your question: yes, I'd read the root form everywhere. All the errors of a form are then in the same language, and we don't need the new method on `FormUtil`.

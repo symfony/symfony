@@ -85,34 +85,25 @@ class AddressTest extends TestCase
         new Address('em@il@example.test');
     }
 
-    public function testConstructorWithQuotedAtSignInLocalPart()
+    #[DataProvider('provideAddressWithAdditionalAtSigns')]
+    public function testAddressWithAdditionalAtSigns(string $address)
     {
-        $a = new Address('"em@il"@example.test');
-        $this->assertSame('"em@il"@example.test', $a->getAddress());
+        $a = new Address($address);
+        $this->assertSame($address, $a->getAddress());
     }
 
-    public function testConstructorWithAtSignInDomainLiteral()
+    public static function provideAddressWithAdditionalAtSigns(): iterable
     {
-        $a = new Address('user@[em@il]');
-        $this->assertSame('user@[em@il]', $a->getAddress());
+        yield 'quoted local part' => ['"em@il"@example.test'];
+        yield 'domain literal' => ['user@[em@il]'];
+        yield 'both parts' => ['"em@il"@[em@il]'];
+        yield 'domain comment' => ['user@example(c@mment).test'];
     }
 
     public function testConstructorWithUnquotedAtSignInLocalPartAndDomainLiteral()
     {
         $this->expectException(RfcComplianceException::class);
         new Address('em@il@[example]');
-    }
-
-    public function testConstructorWithQuotedAtSignInLocalPartAndDomainLiteral()
-    {
-        $a = new Address('"em@il"@[em@il]');
-        $this->assertSame('"em@il"@[em@il]', $a->getAddress());
-    }
-
-    public function testConstructorWithAnAtSignInACommentInTheDomain()
-    {
-        $a = new Address('user@example(c@mment).test');
-        $this->assertSame('user@example(c@mment).test', $a->getAddress());
     }
 
     #[DataProvider('provideAddrSpecsWithSpecials')]

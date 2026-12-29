@@ -24,6 +24,7 @@ namespace Symfony\Component\Finder\Iterator;
 class DepthRangeFilterIterator extends \FilterIterator
 {
     private int $minDepth = 0;
+    private int $maxDepth = \PHP_INT_MAX;
 
     /**
      * @param \RecursiveIteratorIterator<\RecursiveIterator<TKey, TValue>> $iterator The Iterator to filter
@@ -33,7 +34,8 @@ class DepthRangeFilterIterator extends \FilterIterator
     public function __construct(\RecursiveIteratorIterator $iterator, int $minDepth = 0, int $maxDepth = \PHP_INT_MAX)
     {
         $this->minDepth = $minDepth;
-        $iterator->setMaxDepth(\PHP_INT_MAX === $maxDepth ? -1 : $maxDepth);
+        $this->maxDepth = $maxDepth;
+        $iterator->setMaxDepth(\PHP_INT_MAX === $maxDepth ? -1 : max(0, $maxDepth));
 
         parent::__construct($iterator);
     }
@@ -43,6 +45,8 @@ class DepthRangeFilterIterator extends \FilterIterator
      */
     public function accept(): bool
     {
-        return $this->getInnerIterator()->getDepth() >= $this->minDepth;
+        $depth = $this->getInnerIterator()->getDepth();
+
+        return $depth >= $this->minDepth && $depth <= $this->maxDepth;
     }
 }

@@ -1911,6 +1911,21 @@ class ViolationMapperTest extends TestCase
         $this->assertCount(1, $field->getErrors());
     }
 
+    public function testMapViolationToCamelizedChildAddedAfterPreviousViolation()
+    {
+        $parent = $this->getForm('parent');
+        $parent->add($this->getForm('street', 'street_name'));
+
+        $this->mapper->mapViolation($this->getConstraintViolation('data.streetName'), $parent);
+
+        $parent->add($child = $this->getForm('city', 'city_name'));
+        $violation = $this->getConstraintViolation('data.cityName');
+        $this->mapper->mapViolation($violation, $parent);
+
+        $this->assertCount(0, $parent->getErrors());
+        $this->assertEquals([$this->getFormError($violation, $child)], iterator_to_array($child->getErrors()));
+    }
+
     public function testMessageWithLabel1()
     {
         $this->mapper = new ViolationMapper(new FormRenderer(new DummyFormRendererEngine()), new FixedTranslator(['Name' => 'Custom Name']));

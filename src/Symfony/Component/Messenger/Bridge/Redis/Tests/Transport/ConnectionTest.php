@@ -482,6 +482,60 @@ class ConnectionTest extends TestCase
         $this->assertSame('mymaster', $staticVariables['sentinelMaster']);
     }
 
+    #[DataProvider('provideDsnWithMainHostAndHostList')]
+    public function testMainHostIsKeptWhenDsnAlsoListsHosts(string $dsn, array $expectedHosts, string $expectedStream = 'messages')
+    {
+        $connection = Connection::fromDsn($dsn, ['lazy' => true]);
+
+        $this->assertSame($expectedHosts, $this->getInitializerStaticVariables($connection)['host']);
+        $this->assertSame($expectedStream, (new \ReflectionProperty(Connection::class, 'stream'))->getValue($connection));
+    }
+
+    public static function provideDsnWithMainHostAndHostList(): \Generator
+    {
+        $s2 = ['scheme' => 'tcp', 'host' => 's2', 'port' => 26380];
+
+        yield 'main host with a port' => ['redis://s1:26379?host[s2:26380]&sentinel=db', [['scheme' => 'tcp', 'host' => 's1', 'port' => 26379], $s2]];
+        yield 'main host without a port' => ['redis://s1/queue?host[s2:26380]&sentinel=db', [['scheme' => 'tcp', 'host' => 's1', 'port' => 6379], $s2], 'queue'];
+        yield 'TLS' => ['rediss://s1:26379?host[s2:26380]&sentinel=db', [['scheme' => 'tls', 'host' => 's1', 'port' => 26379], ['scheme' => 'tls'] + $s2]];
+        yield 'no main host' => ['redis:?host[s2:26380]&sentinel=db', [$s2]];
+        yield 'path without a main host' => ['redis:///queue?host[s2:26380]&sentinel=db', [$s2], 'queue'];
+        yield 'password without a main host' => ['redis://pass@?host[s2:26380]&sentinel=db', [$s2]];
+    }
+
+    #[DataProvider('provideDsnWithCredentialsAndNoMainHost')]
+    public function testCredentialsWithoutMainHost(string $dsn, string|array $expectedAuth)
+    {
+        $initializer = $this->getInitializerStaticVariables(Connection::fromDsn($dsn, ['lazy' => true]));
+
+        $this->assertSame([['scheme' => 'tcp', 'host' => 's1', 'port' => 26379]], $initializer['host']);
+        $this->assertSame($expectedAuth, $initializer['auth']);
+        $this->assertSame('sentinel-pass', $initializer['sentinelAuth']);
+    }
+
+    public static function provideDsnWithCredentialsAndNoMainHost(): \Generator
+    {
+        yield 'password with slashes' => ['redis://pass@?host[s1:26379]&sentinel=db&auth=sentinel-pass', 'pass'];
+        yield 'user and password with slashes' => ['redis://user:pass@?host[s1:26379]&sentinel=db&auth=sentinel-pass', ['user', 'pass']];
+        yield 'password without slashes' => ['redis:pass@?host[s1:26379]&sentinel=db&auth=sentinel-pass', 'pass'];
+    }
+
+    #[DataProvider('provideDsnWithoutAnyHost')]
+    public function testFromDsnWithoutAnyHost(string $dsn)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid Redis DSN: missing host.');
+
+        Connection::fromDsn($dsn, ['lazy' => true]);
+    }
+
+    public static function provideDsnWithoutAnyHost(): \Generator
+    {
+        yield 'no slashes' => ['redis:?dbindex=1'];
+        yield 'slashes' => ['redis://?dbindex=1'];
+        yield 'password' => ['redis://pass@?dbindex=1'];
+    }
+
     public function testRedisClusterInstanceIsSupported()
     {
         $redis = $this->createRedisMock();

@@ -15,6 +15,7 @@ use Doctrine\Persistence\Proxy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyAccess\PropertyPath;
@@ -2086,19 +2087,19 @@ class AbstractObjectNormalizerTest extends TestCase
             #[SerializedPath('[empty_data?][nothing]')]
             public ?string $nothing;
 
-            #[SerializedPath('[not_set?][other?]')]
-            public ?string $bothNullSafe;
-
             #[SerializedPath('[not_set?][nothing]')]
             public ?string $notSet;
+
+            #[SerializedPath('[not_set?][other?]')]
+            public ?string $other = 'default';
         };
 
         $test = $normalizer->denormalize($data, $obj::class);
         $this->assertSame('test', $test->foo);
         $this->assertFalse((new \ReflectionProperty($obj, 'bar'))->isInitialized($obj));
         $this->assertNull($test->nothing);
-        $this->assertNull($test->bothNullSafe);
         $this->assertFalse((new \ReflectionProperty($obj, 'notSet'))->isInitialized($test));
+        $this->assertNull($test->other);
     }
 
     public function testSerializedPathsOfSeveralObjectsWithTheSameNormalizer()
@@ -2311,6 +2312,24 @@ class AbstractObjectNormalizerTest extends TestCase
         $xml = new XmlScalarDummy();
         $xml->value = '5';
         yield 'xml' => ['xml', '5', $xml, 'xml'];
+    }
+
+    #[TestWith(['nullable'])]
+    #[TestWith(['nullableDocBlock'])]
+    #[TestWith(['nullableXml'])]
+    public function testDenormalizeEmptyXmlElementIntoNullableObject(string $attribute)
+    {
+        $actual = $this->getDenormalizerForUnionsWithObjectType()->denormalize([$attribute => ''], DummyWithObjectOrScalarUnion::class, 'xml');
+
+        $this->assertNull($actual->$attribute);
+    }
+
+    public function testDenormalizeEmptyXmlElementIntoObject()
+    {
+        $actual = $this->getDenormalizerForUnionsWithObjectType()->denormalize(['int' => '', 'nullableXml' => '5'], DummyWithObjectOrScalarUnion::class, 'xml');
+
+        $this->assertEquals(new DummyChild(), $actual->int);
+        $this->assertSame('5', $actual->nullableXml->value);
     }
 
     #[DataProvider('provideScalarsMatchingNoTypeOfUnionWithObjectType')]
@@ -4149,6 +4168,7 @@ class DummyWithObjectOrScalarUnion
     public IntegerBackedEnumDummy|string $enumOrString;
     public DummyString|int $denormalizable;
     public XmlScalarDummy|int $xml;
+    public ?XmlScalarDummy $nullableXml;
 }
 
 class FalsePropertyDummy

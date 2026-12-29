@@ -165,7 +165,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
     private function saveExisting(Key $key, bool $inTransaction): void
     {
         try {
-            $this->putOffExpiration($key, $this->initialTtl);
+            $this->updateExpiration($key, $this->initialTtl, true);
         } catch (DeadlockException $e) {
             // The deadlock comes from other processes competing for the key. If it rolled back a transaction of the caller, the caller has to know.
             if ($inTransaction) {
@@ -228,28 +228,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             throw new LockConflictedException();
         }
 
-        $key->reduceLifetime($ttl);
-
-        $ttl = (float) $ttl;
-        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement($ttl)}, $this->tokenCol = ? WHERE $this->idCol = ? AND ($this->tokenCol = ? OR $this->expirationCol <= {$this->getCurrentTimestampStatement()})";
-        $uniqueToken = $this->getUniqueToken($key);
-
-        $result = $this->retryOnLostConnection(fn () => $this->conn->executeQuery($sql, [
-            $uniqueToken,
-            $this->getKeyName($key),
-            $uniqueToken,
-        ], [
-            ParameterType::STRING,
-            ParameterType::STRING,
-            ParameterType::STRING,
-        ]));
-
-        // If this method is called twice in the same second, the row wouldn't be updated. We have to call exists to know if we are the owner
-        if (!$result->rowCount() && !$this->exists($key)) {
-            throw new LockConflictedException();
-        }
-
-        $this->checkNotExpired($key);
+        $this->updateExpiration($key, (float) $ttl, false);
     }
 
     public function delete(Key $key): void
@@ -488,5 +467,32 @@ class DoctrineDbalStore implements PersistingStoreInterface
         $this->conn->releaseSavepoint('lock_save');
 
         return $rows;
+    }
+
+    private function updateExpiration(Key $key, float $ttl, bool $acquiring): void
+    {
+        $key->reduceLifetime($ttl);
+
+        // Refreshing must not take over the expired row of another owner, only a new acquisition can
+        $condition = $acquiring ? " OR $this->expirationCol <= {$this->getCurrentTimestampStatement()}" : '';
+        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement($ttl)}, $this->tokenCol = ? WHERE $this->idCol = ? AND ($this->tokenCol = ?$condition)";
+        $uniqueToken = $this->getUniqueToken($key);
+
+        $result = $this->retryOnLostConnection(fn () => $this->conn->executeQuery($sql, [
+            $uniqueToken,
+            $this->getKeyName($key),
+            $uniqueToken,
+        ], [
+            ParameterType::STRING,
+            ParameterType::STRING,
+            ParameterType::STRING,
+        ]));
+
+        // If this method is called twice in the same second, the row wouldn't be updated. We have to call exists to know if we are the owner
+        if (!$result->rowCount() && !$this->exists($key)) {
+            throw new LockConflictedException();
+        }
+
+        $this->checkNotExpired($key);
     }
 }

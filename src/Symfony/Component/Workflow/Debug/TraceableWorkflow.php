@@ -120,7 +120,7 @@ class TraceableWorkflow implements WorkflowInterface
 
             $this->calls[] = [
                 'method' => $method,
-                'duration' => $this->stopwatch->stop($sMethod)->getDuration(),
+                'duration' => $this->stopwatch->stop($sMethod)->getLastPeriod()->getDuration(),
                 'args' => $args,
                 'previousMarking' => $previousMarking ?? null,
                 'return' => $return,
@@ -130,7 +130,7 @@ class TraceableWorkflow implements WorkflowInterface
         } catch (\Throwable $exception) {
             $this->calls[] = [
                 'method' => $method,
-                'duration' => $this->stopwatch->stop($sMethod)->getDuration(),
+                'duration' => $this->stopwatch->stop($sMethod)->getLastPeriod()->getDuration(),
                 'args' => $args,
                 'previousMarking' => $previousMarking ?? null,
                 'exception' => $exception,

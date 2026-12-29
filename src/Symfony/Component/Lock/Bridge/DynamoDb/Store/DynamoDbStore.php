@@ -237,14 +237,11 @@ class DynamoDbStore implements PersistingStoreInterface
                     $this->tokenAttr => new AttributeValue(['S' => $uniqueToken]),
                     $this->expirationAttr => new AttributeValue(['N' => (string) (microtime(true) + $ttl)]),
                 ],
-                'ConditionExpression' => 'attribute_exists(#key) AND (#token = :token OR #expires_at <= :now)',
+                'ConditionExpression' => '#token = :token',
                 'ExpressionAttributeNames' => [
-                    '#key' => $this->idAttr,
-                    '#expires_at' => $this->expirationAttr,
                     '#token' => $this->tokenAttr,
                 ],
                 'ExpressionAttributeValues' => [
-                    ':now' => new AttributeValue(['N' => (string) microtime(true)]),
                     ':token' => new AttributeValue(['S' => $uniqueToken]),
                 ],
             ]));

@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by baimocn at 2026-12-29T03:11:27Z
+
+Pushed 1fe9e1c applying the php-cs-fixer patch Fabbot reported for `AbstractUnicodeString` (dropping the leading `\` on two `array_map` calls in the touched file). No behavior change.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T03:56:54Z
+
+Good catch, thanks! I changed the rule to follow the standard: `mb_convert_case()`, ICU and our own `localeTitle()` never titlecase after an apostrophe inside a word. With this, "i'm" and "i'll" are right too.
+
+The downside is that "o'brien" now gives "O'brien". Since 8.2, a pattern can be passed to `title()` when an app needs another rule.
+
+I also put the backslash of `\array_map()` back. Fabbot is wrong about it until the next release of PHP-CS-Fixer.

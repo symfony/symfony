@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Serializer\Tests\Normalizer;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -60,9 +61,13 @@ class DateTimeZoneNormalizerTest extends TestCase
         $this->assertEquals(new \DateTimeZone('Asia/Tokyo'), $this->normalizer->denormalize('Asia/Tokyo', \DateTimeZone::class, null));
     }
 
-    public function testDenormalizeIntegerOffset()
+    #[TestWith([-5, '-05:00'])]
+    #[TestWith(['+00', '+00:00'])]
+    #[TestWith(['+09', '+09:00'])]
+    #[TestWith(['+05:45', '+05:45'])]
+    public function testDenormalizeOffset(int|string $offset, string $expected)
     {
-        $this->assertSame('-05:00', $this->normalizer->denormalize(-5, \DateTimeZone::class)->getName());
+        $this->assertSame($expected, $this->normalizer->denormalize($offset, \DateTimeZone::class)->getName());
     }
 
     public function testDenormalizeNullTimeZoneThrowsException()

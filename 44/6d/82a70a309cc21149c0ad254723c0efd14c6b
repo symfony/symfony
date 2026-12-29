@@ -1,0 +1,63 @@
+---------------------------------------------------------------------------
+
+by Kocal at 2026-12-28T16:27:45Z
+
+What happens in worker mode?
+
+---------------------------------------------------------------------------
+
+by AurelienPillevesse at 2026-12-28T16:50:47Z
+
+@Kocal In worker mode, nothing leaks between requests with the default services.
+
+`security.helper` is not reset, so the cached `$services` array lives as long as the worker kernel, but it only holds references to services, not request data. Those instances are reset in place by `services_resetter` between requests, for example the token storage, rather than being replaced.
+
+With the same `Security` instance and a services reset between each simulated request:
+
+| Request | `getUser()` before login | after login |
+|---|---|---|
+| 1 (alice logs in) | `null` | `alice` |
+| 2 (anonymous) | `null` | `null` |
+| 3 (bob logs in) | `null` | `bob` |
+
+There is one behavior change: if one of these services is decorated as non-shared, the helper now keeps the first instance.
+
+```php
+class OnceDecorator implements AuthorizationCheckerInterface
+{
+    private int $calls = 0;
+
+    public function __construct(private AuthorizationCheckerInterface $inner)
+    {
+    }
+
+    public function isGranted(mixed $attribute, mixed $subject = null, ?AccessDecision $accessDecision = null): bool
+    {
+        // Stateful on purpose: only grants on the first call of each instance
+        return 1 === ++$this->calls;
+    }
+}
+
+$container->register('once_decorator', OnceDecorator::class)
+    ->setDecoratedService('security.authorization_checker')
+    ->setShared(false)
+    ->setArguments([new Reference('once_decorator.inner')]);
+```
+
+```php
+$security->isGranted('X'); // before: true    after: true
+$security->isGranted('X'); // before: true    after: false
+$security->isGranted('X'); // before: true    after: false
+```
+
+Before this PR, three decorator instances are created; after it, only one. This is a contrived case, so I see it as an edge case rather than a blocker.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:24:03Z
+
+Thanks! Your four PRs (#70617 to #70620) show that the service locators are the slow part, so I'd rather fix them there. A locator can remember the shared services that it already returned.
+
+I pushed this here, with tests. The gain is about the same as with the four PRs, and every class that uses a locator gets it. I updated the title and the description.
+
+Services that aren't shared are still created on each call, so your `OnceDecorator` example works as before. The synthetic services can be replaced at any time, so the locator doesn't remember them either.

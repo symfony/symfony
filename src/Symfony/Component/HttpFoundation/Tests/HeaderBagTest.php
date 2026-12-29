@@ -126,6 +126,8 @@ class HeaderBagTest extends TestCase
         yield 'mismatching weekday in asctime' => ['Mon Nov  6 08:49:37 1994'];
         yield 'out of range day' => ['Thu, 31 Nov 1994 08:49:37 GMT'];
         yield 'out of range hour' => ['Sun, 06 Nov 1994 24:49:37 GMT'];
+        yield 'out of range minute' => ['Sun, 06 Nov 1994 08:60:37 GMT'];
+        yield 'out of range second' => ['Sun, 06 Nov 1994 08:49:61 GMT'];
         yield 'two-digit year' => ['Sun, 06 Nov 94 08:49:37 GMT'];
         yield 'timestamp' => ['784111777'];
         yield 'negative number' => ['-1'];

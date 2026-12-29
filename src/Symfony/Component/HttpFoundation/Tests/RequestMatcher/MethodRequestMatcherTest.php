@@ -44,6 +44,9 @@ class MethodRequestMatcherTest extends TestCase
             ['get', 'post', false],
             ['get', 'GET', true],
             ['get', ['GET', 'POST'], true],
+            ['patch', ['get, post', 'put, PATCH'], true],
+            ['head', ['post', 'put, get'], true],
+            ['delete', ['get, post', 'put, patch'], false],
             ['get', 'POST', false],
             // HEAD requests are served by the GET handler
             ['head', 'get', true],

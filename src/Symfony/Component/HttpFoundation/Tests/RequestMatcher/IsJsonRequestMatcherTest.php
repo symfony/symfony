@@ -32,6 +32,11 @@ class IsJsonRequestMatcherTest extends TestCase
             ['not json', false],
             ['"json_string"', true],
             ['11', true],
+            ['null', true],
+            ['false', true],
+            ['0', true],
+            ['""', true],
+            ['', false],
             ['["json", "array"]', true],
         ];
     }

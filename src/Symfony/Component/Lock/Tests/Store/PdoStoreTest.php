@@ -50,6 +50,35 @@ class PdoStoreTest extends AbstractStoreTestCase
         return 1000000;
     }
 
+    public function testRefreshDoesNotTakeOverTheExpiredLockOfAnotherOwner()
+    {
+        $connection = new \PDO('sqlite::memory:');
+        $store = new PdoStore($connection);
+        $key = new Key(__METHOD__);
+        $other = new Key(__METHOD__);
+        $store->save($key);
+        $connection->exec('UPDATE lock_keys SET key_expiration = 0');
+        $store->save($other);
+        $connection->exec('UPDATE lock_keys SET key_expiration = 0');
+
+        $this->expectException(LockConflictedException::class);
+        $store->putOffExpiration($key, 30);
+    }
+
+    public function testRefreshAnExpiredLockThatNobodyElseAcquired()
+    {
+        $connection = new \PDO('sqlite::memory:');
+        $store = new PdoStore($connection);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $connection->exec('UPDATE lock_keys SET key_expiration = 0');
+        $this->assertFalse($store->exists($key));
+
+        $store->putOffExpiration($key, 30);
+
+        $this->assertTrue($store->exists($key));
+    }
+
     public function getStore(): PersistingStoreInterface
     {
         $pdo = new \PDO('sqlite:'.self::$dbFile);

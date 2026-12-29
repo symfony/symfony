@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T18:39:50Z
+
+Thanks @andreybolonin! I made the `--group` option repeatable, like in `debug:serializer`. When no constraint matches, `--show-all` now displays the groups in its message.

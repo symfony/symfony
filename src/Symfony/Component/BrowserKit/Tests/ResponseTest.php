@@ -12,6 +12,7 @@
 namespace Symfony\Component\BrowserKit\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\BrowserKit\Exception\JsonException;
 use Symfony\Component\BrowserKit\Response;
@@ -126,9 +127,13 @@ class ResponseTest extends TestCase
         yield 'Malformed json' => ['{"foo", "bar", "baz"}'];
     }
 
-    public function testToArrayThrowsErrorOnNonArray()
+    #[TestWith(['"foo"'])]
+    #[TestWith(['null'])]
+    #[TestWith(['false'])]
+    #[TestWith(['0'])]
+    public function testToArrayThrowsErrorOnNonArray(string $json)
     {
-        $response = new Response('"foo"');
+        $response = new Response($json);
 
         $this->expectException(JsonException::class);
         $this->expectExceptionMessage('JSON content was expected to decode to an array');

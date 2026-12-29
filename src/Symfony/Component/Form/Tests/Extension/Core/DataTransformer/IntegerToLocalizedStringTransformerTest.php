@@ -205,35 +205,20 @@ class IntegerToLocalizedStringTransformerTest extends TestCase
         $this->assertSame(1, $transformer->formatterCalls);
     }
 
-    public function testReverseTransformDisallowsNaN()
+    #[DataProvider('provideNonFiniteNumbers')]
+    public function testReverseTransformDisallowsNonFiniteNumbers(string $number)
     {
         $this->expectException(TransformationFailedException::class);
         $transformer = new IntegerToLocalizedStringTransformer();
 
-        $transformer->reverseTransform('NaN');
+        $transformer->reverseTransform($number);
     }
 
-    public function testReverseTransformDisallowsNaN2()
+    public static function provideNonFiniteNumbers(): iterable
     {
-        $this->expectException(TransformationFailedException::class);
-        $transformer = new IntegerToLocalizedStringTransformer();
-
-        $transformer->reverseTransform('nan');
-    }
-
-    public function testReverseTransformDisallowsInfinity()
-    {
-        $this->expectException(TransformationFailedException::class);
-        $transformer = new IntegerToLocalizedStringTransformer();
-
-        $transformer->reverseTransform('∞');
-    }
-
-    public function testReverseTransformDisallowsNegativeInfinity()
-    {
-        $this->expectException(TransformationFailedException::class);
-        $transformer = new IntegerToLocalizedStringTransformer();
-
-        $transformer->reverseTransform('-∞');
+        yield ['NaN'];
+        yield ['nan'];
+        yield ['∞'];
+        yield ['-∞'];
     }
 }

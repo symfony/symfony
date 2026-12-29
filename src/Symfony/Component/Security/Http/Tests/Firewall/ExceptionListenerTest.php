@@ -443,6 +443,19 @@ class ExceptionListenerTest extends TestCase
         $this->assertFalse($response->headers->hasCacheControlDirective('public'));
     }
 
+    public function testAnExceptionOfTheReAuthenticationEntryPointIsHandled()
+    {
+        $exception = new AuthenticationException('The provider cannot be reached.');
+        $entryPoint = $this->createMock(ReAuthenticationEntryPointInterface::class);
+        $entryPoint->expects($this->once())->method('startReAuthentication')->willThrowException($exception);
+
+        $event = $this->createEvent($this->decide([AuthenticatedVoter::IS_AUTHENTICATED_RECENTLY]));
+        $this->createExceptionListener($this->createTokenStorageWithAToken(), $this->createFullFledgedTrustResolver(), null, null, null, null, $entryPoint)->onKernelException($event);
+
+        $this->assertFalse($event->hasResponse());
+        $this->assertSame($exception, $event->getThrowable());
+    }
+
     public function testReAuthenticationEntryPointStartsWhenAVeryRecentAuthenticationIsRequired()
     {
         $exception = $this->decide([AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY]);

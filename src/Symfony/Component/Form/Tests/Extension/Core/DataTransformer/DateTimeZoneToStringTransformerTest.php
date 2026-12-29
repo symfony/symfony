@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\DateTimeZoneToStringTransformer;
@@ -37,6 +38,18 @@ class DateTimeZoneToStringTransformerTest extends TestCase
 
         $this->assertSame(['Europe/Amsterdam'], $transformer->transform([new \DateTimeZone('Europe/Amsterdam')]));
         $this->assertEquals([new \DateTimeZone('Europe/Amsterdam')], $transformer->reverseTransform(['Europe/Amsterdam']));
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([[2 => 'UTC', 7 => 'Asia/Tokyo']])]
+    #[TestWith([['from' => 'Europe/Paris', 'to' => 'Europe/Paris']])]
+    public function testMultiplePreservesKeys(array $names)
+    {
+        $transformer = new DateTimeZoneToStringTransformer(true);
+        $zones = array_map(static fn (string $name) => new \DateTimeZone($name), $names);
+
+        $this->assertSame($names, $transformer->transform($zones));
+        $this->assertEquals($zones, $transformer->reverseTransform($names));
     }
 
     public function testInvalidTimezone()

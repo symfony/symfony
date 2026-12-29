@@ -789,6 +789,9 @@ class NumberToLocalizedStringTransformerTest extends TestCase
             [1000.0, '1e3'],
             [1000.0, '1.0e3'],
             [1232.0, '1.232e3'],
+            [-1232.0, '-1.232e3'],
+            [1000.0, '1E+3'],
+            [-0.001, '-1e-3'],
         ];
     }
 

@@ -351,4 +351,21 @@ class UnstructuredHeaderTest extends TestCase
         $this->assertTrue($duration < 1 || $duration < 25 * $shortDuration);
         $this->assertSame('Subject: '.$value, $string);
     }
+
+    public function testCustomSubclassToTokensAndGenerateTokenLinesAreStillCalled()
+    {
+        $header = new class('X-Custom', 'short') extends UnstructuredHeader {
+            public bool $generateTokenLinesCalled = false;
+
+            protected function generateTokenLines(string $token): array
+            {
+                $this->generateTokenLinesCalled = true;
+
+                return parent::generateTokenLines($token);
+            }
+        };
+
+        $this->assertSame('X-Custom: short', $header->toString());
+        $this->assertTrue($header->generateTokenLinesCalled);
+    }
 }

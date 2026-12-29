@@ -32,6 +32,16 @@ abstract class AbstractHeader implements HeaderInterface
         .'(?<word>(?&cfws)(?:[a-zA-Z0-9!#$%&\'*+\-\/=?^_`{}|~]++|"(?:(?&fws)?+[\x01-\x08\x0B\x0C\x0E-\x19\x21\x23-\x5B\x5D-\x7F])*+(?&fws)?+")(?&cfws))'
         .')^(?&word)++$/D';
 
+    private const STANDARD_HEADERS = [
+        DateHeader::class => true,
+        IdentificationHeader::class => true,
+        MailboxHeader::class => true,
+        MailboxListHeader::class => true,
+        ParameterizedHeader::class => true,
+        PathHeader::class => true,
+        UnstructuredHeader::class => true,
+    ];
+
     private static QpMimeHeaderEncoder $encoder;
 
     private string $name;
@@ -90,6 +100,15 @@ abstract class AbstractHeader implements HeaderInterface
 
     public function toString(): string
     {
+        if (isset(self::STANDARD_HEADERS[static::class]) && ParameterizedHeader::class !== static::class) {
+            $body = $this->getBodyAsString();
+            if (\strlen($this->name) + 2 + \strlen($body) <= $this->lineLength && !str_contains($body, "\r\n")) {
+                return $this->name.': '.$body;
+            }
+
+            return $this->tokensToString($this->toTokens($body));
+        }
+
         return $this->tokensToString($this->toTokens());
     }
 
@@ -184,7 +203,9 @@ abstract class AbstractHeader implements HeaderInterface
     protected function getEncodableWordTokens(string $string): array
     {
         $tokens = [];
+        $isEncoded = [];
         $encodedToken = '';
+        $encodedCount = 0;
         // Split at all whitespace boundaries
         foreach (preg_split('~(?=[\t ])~', $string) as $token) {
             if ($this->tokenNeedsEncoding($token)) {
@@ -192,15 +213,25 @@ abstract class AbstractHeader implements HeaderInterface
             } else {
                 if ('' !== $encodedToken) {
                     $tokens[] = $encodedToken;
+                    $isEncoded[] = true;
+                    ++$encodedCount;
                     $encodedToken = '';
                 }
                 $tokens[] = $token;
+                $isEncoded[] = false;
             }
         }
         if ('' !== $encodedToken) {
             $tokens[] = $encodedToken;
+            $isEncoded[] = true;
+            ++$encodedCount;
         }
 
+        if ($encodedCount < 2) {
+            return $tokens;
+        }
+
+        $isStandardHeader = isset(self::STANDARD_HEADERS[static::class]);
         $mergedTokens = [$tokens[0]];
         $i = $j = 1;
         $runEndsEncoded = false;
@@ -208,13 +239,13 @@ abstract class AbstractHeader implements HeaderInterface
             if ($j <= $i) {
                 // whitespace-only token(s) between 2 encoded tokens; a gap of N spaces yields N - 1 of them
                 $j = $i;
-                while (preg_match('~^[\t ]+$~', $tokens[$j] ?? '')) {
+                while (isset($tokens[$j]) && '' !== $tokens[$j] && '' === ltrim($tokens[$j], " \t")) {
                     ++$j;
                 }
-                $runEndsEncoded = $j > $i && isset($tokens[$j]) && $this->tokenNeedsEncoding($tokens[$j]);
+                $runEndsEncoded = $j > $i && ($isEncoded[$j] ?? false) && ($isStandardHeader || $this->tokenNeedsEncoding($tokens[$j]));
             }
 
-            if ($runEndsEncoded && $this->tokenNeedsEncoding($tokens[$i - 1])) {
+            if ($runEndsEncoded && $isEncoded[$i - 1] && ($isStandardHeader || $this->tokenNeedsEncoding($tokens[$i - 1]))) {
                 $mergedTokens[array_key_last($mergedTokens)] .= implode('', \array_slice($tokens, $i, 1 + $j - $i));
                 $i = $j + 1;
             } else {
@@ -265,6 +296,10 @@ abstract class AbstractHeader implements HeaderInterface
      */
     protected function generateTokenLines(string $token): array
     {
+        if (!str_contains($token, "\r\n")) {
+            return [$token];
+        }
+
         return preg_split('~(\r\n)~', $token, -1, \PREG_SPLIT_DELIM_CAPTURE);
     }
 
@@ -274,6 +309,10 @@ abstract class AbstractHeader implements HeaderInterface
     protected function toTokens(?string $string = null): array
     {
         $string ??= $this->getBodyAsString();
+
+        if (isset(self::STANDARD_HEADERS[static::class]) && !str_contains($string, "\r\n")) {
+            return strpbrk($string, " \t") ? (preg_split('~(?=[ \t])~', $string) ?: []) : [$string];
+        }
 
         $tokens = [];
         // Generate atoms; split at all invisible boundaries followed by WSP

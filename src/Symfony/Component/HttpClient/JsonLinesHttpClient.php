@@ -30,7 +30,6 @@ use Symfony\Contracts\Service\ResetInterface;
 final class JsonLinesHttpClient implements HttpClientInterface, ResetInterface
 {
     use AsyncDecoratorTrait;
-    use HttpClientTrait;
 
     private bool $sendAccept = true;
 
@@ -44,7 +43,7 @@ final class JsonLinesHttpClient implements HttpClientInterface, ResetInterface
         $options += ['buffer' => false];
         $options['extra'] = ($options['extra'] ?? []) + ['trace_content' => false];
 
-        if ($this->sendAccept && !isset(self::normalizeHeaders($options['headers'] ?? [])['accept'])) {
+        if ($this->sendAccept && !self::hasAcceptHeader($options['headers'] ?? [])) {
             $options['headers']['Accept'] = 'application/jsonl, application/x-ndjson';
         }
 
@@ -99,8 +98,23 @@ final class JsonLinesHttpClient implements HttpClientInterface, ResetInterface
     {
         $clone = clone $this;
         $clone->client = $this->client->withOptions($options);
-        $clone->sendAccept = $this->sendAccept && !isset(self::normalizeHeaders($options['headers'] ?? [])['accept']);
+        $clone->sendAccept = $this->sendAccept && !self::hasAcceptHeader($options['headers'] ?? []);
 
         return $clone;
+    }
+
+    private static function hasAcceptHeader(array $headers): bool
+    {
+        foreach ($headers as $name => $value) {
+            if (\is_int($name) && (\is_string($value) || $value instanceof \Stringable)) {
+                $name = explode(':', (string) $value, 2)[0];
+            }
+
+            if (0 === strcasecmp((string) $name, 'Accept')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

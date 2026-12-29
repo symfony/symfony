@@ -124,12 +124,14 @@ class JsonLinesHttpClientTest extends TestCase
 
         $this->assertSame(2, $mockClient->getRequestsCount());
 
+        $client->request('GET', 'https://example.com/', ['headers' => ['aCcEpT: text/plain']]);
         $client->withOptions(['headers' => ['Accept' => 'application/json']])->withOptions(['timeout' => 5])->request('GET', 'https://example.com/');
         $client->withOptions(['timeout' => 5])->request('GET', 'https://example.com/');
 
         $this->assertSame([
             [['Accept: application/jsonl, application/x-ndjson'], ['trace_content' => false]],
             [['accept: text/plain'], ['foo' => 'bar', 'trace_content' => true]],
+            [['aCcEpT: text/plain'], ['trace_content' => false]],
             [['Accept: application/json'], ['trace_content' => false]],
             [['Accept: application/jsonl, application/x-ndjson'], ['trace_content' => false]],
         ], $requests);

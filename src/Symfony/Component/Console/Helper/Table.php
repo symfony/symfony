@@ -398,9 +398,7 @@ class Table
                 for ($i = 0; $i < $maxRows; ++$i) {
                     $cell = (string) $this->closeStyles($row[$i] ?? '');
 
-                    $eol = str_contains($cell, "\r\n") ? "\r\n" : "\n";
-                    $parts = explode($eol, $this->closeStyles($cell, $eol));
-                    foreach ($parts as $idx => $part) {
+                    foreach ($this->splitCellLines($cell) as $idx => $part) {
                         if ($headers && !$containsColspan) {
                             if (0 === $idx) {
                                 $rows[] = [\sprintf(
@@ -829,12 +827,12 @@ class Table
                 $value = '';
                 if (str_contains($cell, "\n")) {
                     $eol = str_contains($cell, "\r\n") ? "\r\n" : "\n";
-                    $lines = explode($eol, $this->closeStyles($cell, $eol));
-                    $nbLines = \count($lines) > $nbLines ? substr_count($cell, $eol) : $nbLines;
+                    $lines = $this->splitCellLines($cell);
 
                     $rows[$line][$cellKey] = new TableCell($lines[0], ['colspan' => $cell->getColspan(), 'style' => $cell->getStyle()]);
                     $this->cellLines[$rows[$line][$cellKey]] = true;
                     unset($lines[0]);
+                    $nbLines = max($nbLines, \count($lines));
                     $value = implode($eol, $lines);
                 }
 
@@ -900,6 +898,11 @@ class Table
         }
 
         return $row;
+    }
+
+    private function splitCellLines(string $cell): array
+    {
+        return explode("\n", $this->closeStyles(str_replace("\r\n", "\n", $cell), "\n"));
     }
 
     /**

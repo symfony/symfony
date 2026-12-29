@@ -303,6 +303,11 @@ final class StringTypeResolver implements TypeResolverInterface
             }
 
             if ($typeIsCollectionObject($type)) {
+                if ($type->isIdentifiedBy(\Generator::class)) {
+                    // the types after the key and the value are the ones that are sent and returned
+                    $variableTypes = \array_slice($variableTypes, 0, 2);
+                }
+
                 return match (\count($variableTypes)) {
                     1 => Type::collection($type, $variableTypes[0]),
                     2 => Type::collection($type, $variableTypes[1], $variableTypes[0]),

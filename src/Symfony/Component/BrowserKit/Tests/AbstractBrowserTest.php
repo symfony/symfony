@@ -226,6 +226,8 @@ class AbstractBrowserTest extends TestCase
     {
         yield ['file:name', 'http://www.example.com/foo/bar/file:name'];
         yield ['../qux', 'http://www.example.com/foo/qux'];
+        yield ['a%2Fb/../qux', 'http://www.example.com/foo/bar/qux'];
+        yield ['qux%3Fx%23y?z=1', 'http://www.example.com/foo/bar/qux%3Fx%23y?z=1'];
         yield ['../../qux?c=2#d', 'http://www.example.com/qux?c=2#d'];
         yield ['../../../../qux', 'http://www.example.com/qux'];
         yield ['./qux', 'http://www.example.com/foo/bar/qux'];

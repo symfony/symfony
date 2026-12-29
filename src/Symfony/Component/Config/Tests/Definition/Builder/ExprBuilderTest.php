@@ -208,6 +208,9 @@ class ExprBuilderTest extends TestCase
         yield ['value', ['value']];
         yield [-3.14, [-3.14]];
         yield [null, [null]];
+        yield [false, [false]];
+        yield [0, [0]];
+        yield ['', ['']];
         yield [['value'], ['value']];
     }
 

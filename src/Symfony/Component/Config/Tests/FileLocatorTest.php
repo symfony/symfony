@@ -94,6 +94,9 @@ class FileLocatorTest extends TestCase
         yield 'current path already first' => [[$first, $second], $first];
         yield 'current path already last' => [[$second, $first], $first];
         yield 'current path outside the configured paths' => [[$second], $first];
+        yield 'repeated first directory' => [[$first, $first, $second], __DIR__];
+        yield 'repeated last directory' => [[$first, $second, $second], __DIR__];
+        yield 'non-adjacent duplicates' => [[$first, $second, $first], __DIR__];
     }
 
     #[DataProvider('provideMissingFiles')]

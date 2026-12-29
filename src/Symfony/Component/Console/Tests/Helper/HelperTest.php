@@ -12,6 +12,7 @@
 namespace Symfony\Component\Console\Tests\Helper;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -97,6 +98,15 @@ class HelperTest extends TestCase
     public function testFormatTime(int|float $secs, string $expectedFormat, int $precision)
     {
         $this->assertEquals($expectedFormat, Helper::formatTime($secs, $precision));
+    }
+
+    #[TestWith([1023, '1023 B'])]
+    #[TestWith([1024, '1 KiB'])]
+    #[TestWith([1572864, '1.5 MiB'])]
+    #[TestWith([1073741824, '1.0 GiB'])]
+    public function testFormatMemory(int $bytes, string $expected)
+    {
+        $this->assertSame($expected, Helper::formatMemory($bytes));
     }
 
     public function testRemoveDecorationRestoresStateOnException()

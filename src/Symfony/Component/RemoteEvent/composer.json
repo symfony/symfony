@@ -21,10 +21,14 @@
     },
     "require-dev": {
         "symfony/config": "^7.4|^8.0",
-        "symfony/dependency-injection": "^8.1"
+        "symfony/dependency-injection": "^8.1",
+        "symfony/property-access": "^7.4|^8.0",
+        "symfony/property-info": "^7.4|^8.0",
+        "symfony/serializer": "^7.4|^8.0"
     },
     "conflict": {
-        "symfony/dependency-injection": "<8.1"
+        "symfony/dependency-injection": "<8.1",
+        "symfony/serializer": "<7.4"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\RemoteEvent\\": "" },

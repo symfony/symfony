@@ -552,6 +552,25 @@ class ProgressBarTest extends TestCase
         );
     }
 
+    public function testClearAndDisplayWithSectionOutputPreservesSurroundingLines()
+    {
+        $sections = [];
+        $stream = $this->getOutputStream(true);
+        $output = new ConsoleSectionOutput($stream->getStream(), $sections, $stream->getVerbosity(), $stream->isDecorated(), new OutputFormatter());
+
+        $output->writeln('Header line');
+        $bar = new ProgressBar($output, 10, 0);
+        $bar->start();
+        $bar->clear();
+        $output->writeln('Log line');
+        $bar->display();
+
+        $this->assertSame(
+            'Header line'.\PHP_EOL.'Log line'.\PHP_EOL.'  0/10 [>---------------------------]   0%',
+            $output->getContent()
+        );
+    }
+
     public function testOverwriteWithSectionOutputAndEol()
     {
         $sections = [];

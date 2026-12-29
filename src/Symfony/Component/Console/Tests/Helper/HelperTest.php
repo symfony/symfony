@@ -111,6 +111,20 @@ class HelperTest extends TestCase
         }
     }
 
+    #[DataProvider('negativeMemoryProvider')]
+    public function testFormatNegativeMemory(int $memory, string $expected)
+    {
+        $this->assertSame($expected, Helper::formatMemory($memory));
+    }
+
+    public static function negativeMemoryProvider(): iterable
+    {
+        yield [-500, '-500 B'];
+        yield [-1536, '-1 KiB'];
+        yield [-5 * 1024 * 1024, '-5.0 MiB'];
+        yield [\PHP_INT_MIN, \PHP_INT_MIN.' B'];
+    }
+
     #[DataProvider('decoratedTextProvider')]
     public function testRemoveDecoration(string $decoratedText, string $undecoratedText)
     {

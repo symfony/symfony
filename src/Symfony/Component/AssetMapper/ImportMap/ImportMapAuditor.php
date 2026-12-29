@@ -40,7 +40,6 @@ class ImportMapAuditor
 
         /** @var array<string, list<string>> $installed */
         $installed = [];
-        $affectsQuery = [];
         foreach ($entries as $entry) {
             if (!$entry->isRemotePackage()) {
                 continue;
@@ -48,28 +47,41 @@ class ImportMapAuditor
             $version = $entry->version;
 
             $packageName = $entry->getPackageName();
-            $installed[$packageName] ??= [];
-            $installed[$packageName][] = $version;
-
             $packageVersion = $packageName.'@'.$version;
-            $packageAudits[$packageVersion] ??= new ImportMapPackageAudit($packageName, $version);
-            $affectsQuery[] = $packageVersion;
+
+            // a package can have several entries, e.g. for its JavaScript and for its CSS
+            if (!isset($packageAudits[$packageVersion])) {
+                $packageAudits[$packageVersion] = new ImportMapPackageAudit($packageName, $version);
+                $installed[$packageName][] = $version;
+            }
         }
 
-        if (!$affectsQuery) {
-            return [];
+        $advisories = [];
+
+        // GitHub rejects the URLs that are longer than 8 KB
+        foreach (array_chunk(array_keys($packageAudits), 100) as $affects) {
+            $url = self::AUDIT_URL;
+            // @see https://docs.github.com/en/rest/security-advisories/global-advisories?apiVersion=2022-11-28#list-global-security-advisories
+            $options = ['query' => ['affects' => implode(',', $affects), 'per_page' => 100]];
+
+            do {
+                $response = $this->httpClient->request('GET', $url, $options);
+
+                if (200 !== $response->getStatusCode()) {
+                    throw new RuntimeException(\sprintf('Error %d auditing packages. Response: %s', $response->getStatusCode(), $response->getContent(false)));
+                }
+
+                foreach ($response->toArray() as $advisory) {
+                    $advisories[$advisory['ghsa_id']] = $advisory;
+                }
+
+                // the URL of the next page has the query already
+                $url = preg_match('/<([^>]++)>; rel="next"/', implode(', ', $response->getHeaders()['link'] ?? []), $matches) ? $matches[1] : null;
+                unset($options['query']);
+            } while ($url);
         }
 
-        // @see https://docs.github.com/en/rest/security-advisories/global-advisories?apiVersion=2022-11-28#list-global-security-advisories
-        $response = $this->httpClient->request('GET', self::AUDIT_URL, [
-            'query' => ['affects' => implode(',', $affectsQuery)],
-        ]);
-
-        if (200 !== $response->getStatusCode()) {
-            throw new RuntimeException(\sprintf('Error %d auditing packages. Response: %s', $response->getStatusCode(), $response->getContent(false)));
-        }
-
-        foreach ($response->toArray() as $advisory) {
+        foreach ($advisories as $advisory) {
             foreach ($advisory['vulnerabilities'] ?? [] as $vulnerability) {
                 if (
                     null === $vulnerability['package']

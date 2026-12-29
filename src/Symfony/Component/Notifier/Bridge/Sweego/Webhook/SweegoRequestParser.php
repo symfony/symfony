@@ -62,6 +62,7 @@ final class SweegoRequestParser extends AbstractRequestParser
 
         $name = match ($payload['event_type']) {
             'sms_sent' => SmsEvent::DELIVERED,
+            'sms_undelivered' => SmsEvent::FAILED,
             'sms_clicked' => SmsEvent::CLICKED,
             'sms_stop' => SmsEvent::UNSUBSCRIBED,
             default => throw new RejectWebhookException(406, \sprintf('Unsupported event "%s".', $payload['event_type'])),

@@ -12,6 +12,7 @@
 namespace Symfony\Component\AssetMapper\Tests\ImportMap\Resolver;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\AssetMapper\Exception\RuntimeException;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapEntry;
@@ -722,6 +723,25 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
         ];
 
+        yield 'lazy imports are made bare' => [
+            [
+                'jspdf' => self::createRemoteEntry('jspdf', version: '4.2.1'),
+            ],
+            [
+                [
+                    'url' => '/jspdf@4.2.1/+esm',
+                    'body' => 'import{deflate as t}from"/npm/fflate@0.8.2/+esm";const e=()=>import("/npm/html2canvas/+esm").catch(t)',
+                ],
+            ],
+            [
+                'jspdf' => [
+                    'content' => 'import{deflate as t}from"fflate";const e=()=>import("html2canvas").catch(t)',
+                    'dependencies' => ['fflate', 'html2canvas'],
+                    'extraFiles' => [],
+                ],
+            ],
+        ];
+
         yield 'js sourcemap is removed' => [
             [
                 '@chart.js/auto' => self::createRemoteEntry('chart.js/auto', version: '1.2.3'),
@@ -934,6 +954,90 @@ class JsDelivrEsmResolverTest extends TestCase
         ], $actualReturn['some-css-package']['extraFiles']);
     }
 
+    public function testResolvePackagesSkipsTheLazyImportsThatFail()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match (true) {
+            str_contains($url, '/unknown/resolved') => new MockResponse('Not found', ['http_code' => 404]),
+            str_contains($url, '/resolved') => new MockResponse(json_encode(['version' => '1.0.0'])),
+            str_contains($url, '/entrypoints') => new MockResponse(json_encode(['entrypoints' => []])),
+            str_ends_with($url, '/editor@1.0.0/+esm') => new MockResponse('const l=[()=>import("/npm/editor@1.0.0/css.js/+esm"),()=>import("/npm/editor@1.0.0/php.js/+esm"),()=>import("/npm/unknown/+esm"),()=>import("/npm/huge@1.0.0/+esm"),()=>import("/npm/sharp@1.0.0/+esm")]'),
+            str_ends_with($url, '/huge@1.0.0/+esm') => new MockResponse('Package size exceeded the configured limit of 150 MB.', ['http_code' => 403]),
+            str_ends_with($url, '/sharp@1.0.0/+esm') => new MockResponse('Failed to bundle sharp@1.0.0 as ESM.', ['http_code' => 500]),
+            str_ends_with($url, '/editor@1.0.0/css.js/+esm') => new MockResponse('import"/npm/css-parser@1.0.0/+esm"'),
+            default => new MockResponse('Couldn\'t find the requested file.', ['http_code' => 404]),
+        });
+
+        $provider = new JsDelivrEsmResolver($httpClient);
+        $packages = $provider->resolvePackages([new PackageRequireOptions('editor')]);
+
+        $this->assertSame(['editor', 'editor/css.js'], array_map(static fn ($package) => $package->requireOptions->packageModuleSpecifier, $packages));
+    }
+
+    #[DataProvider('provideFailingUrls')]
+    public function testResolvePackagesFailsWhenALazyImportFailsWithAnotherError(string $failingUrl, string $expectedMessage)
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match (true) {
+            str_contains($url, $failingUrl) => new MockResponse('Service unavailable', ['http_code' => 503]),
+            str_contains($url, '/resolved') => new MockResponse(json_encode(['version' => '1.0.0'])),
+            str_contains($url, '/entrypoints') => new MockResponse(json_encode(['entrypoints' => []])),
+            default => new MockResponse('const l=()=>import("/npm/highlighter/+esm")'),
+        });
+
+        $provider = new JsDelivrEsmResolver($httpClient);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $provider->resolvePackages([new PackageRequireOptions('editor')]);
+    }
+
+    public static function provideFailingUrls(): iterable
+    {
+        yield ['/highlighter/resolved', 'Error 503 finding version from jsDelivr for the following packages: "highlighter".'];
+        yield ['/highlighter@1.0.0/+esm', 'Error 503 requiring packages from jsDelivr for "highlighter".'];
+    }
+
+    public function testResolvePackagesRequestsAModuleImportedSeveralTimesOnce()
+    {
+        $urls = [];
+        $httpClient = new MockHttpClient(static function ($method, $url) use (&$urls) {
+            $urls[] = $url;
+
+            return match (true) {
+                str_contains($url, '/resolved') => new MockResponse(json_encode(['version' => '1.0.0'])),
+                str_contains($url, '/entrypoints') => new MockResponse(json_encode(['entrypoints' => []])),
+                str_ends_with($url, '/charts@1.0.0/+esm') => new MockResponse('import"/npm/colors@1.0.0/+esm";const l=[()=>import("/npm/bar@1.0.0/+esm"),()=>import("/npm/pie@1.0.0/+esm")]'),
+                str_ends_with($url, '/shapes@1.0.0/+esm') => new MockResponse('shapes'),
+                default => new MockResponse('import"/npm/shapes@1.0.0/+esm"'),
+            };
+        });
+
+        $provider = new JsDelivrEsmResolver($httpClient);
+        $packages = $provider->resolvePackages([new PackageRequireOptions('charts')]);
+
+        $this->assertSame(['charts', 'colors', 'bar', 'pie', 'shapes'], array_map(static fn ($package) => $package->requireOptions->packageModuleSpecifier, $packages));
+        $this->assertSame(array_unique($urls), $urls);
+    }
+
+    #[TestWith(['import"/npm/css-parser@1.0.0/+esm";const l=()=>import("/npm/css-parser@1.0.0/+esm")'])]
+    #[TestWith(['const l=()=>import("/npm/css-parser@1.0.0/+esm");import"/npm/css-parser@1.0.0/+esm"'])]
+    public function testResolvePackagesFailsWhenAnImportThatIsNotLazyFails(string $content)
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match (true) {
+            str_contains($url, '/resolved') => new MockResponse(json_encode(['version' => '1.0.0'])),
+            str_contains($url, '/entrypoints') => new MockResponse(json_encode(['entrypoints' => []])),
+            str_ends_with($url, '/editor@1.0.0/+esm') => new MockResponse($content),
+            default => new MockResponse('Couldn\'t find the requested file.', ['http_code' => 404]),
+        });
+
+        $provider = new JsDelivrEsmResolver($httpClient);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 404 requiring packages from jsDelivr for "css-parser".');
+
+        $provider->resolvePackages([new PackageRequireOptions('editor')]);
+    }
+
     public function testResolvePackagesRejectsDotSegmentsInImports()
     {
         $httpClient = new MockHttpClient(static fn ($method, $url) => match (true) {
@@ -1122,6 +1226,15 @@ class JsDelivrEsmResolverTest extends TestCase
             'return(await import("/npm/@datadog/browser-rum@6.3.0/esm/boot/startRecording.js/+esm")).startRecording',
             [
                 ['@datadog/browser-rum/esm/boot/startRecording.js', '6.3.0'],
+            ],
+        ];
+
+        yield 'dynamic imports without await' => [
+            'return(e.canvg?Promise.resolve(e.canvg):import("/npm/canvg/+esm")).catch(t);const a=[{id:"flowchart",load:()=>import("/npm/@mermaid-js/diagram-flowchart@13.0.0/+esm").then((t=>t.default))},{id:"abap",import:(()=>import("/npm/@shikijs/langs@4.8.2/abap/+esm"))}];',
+            [
+                ['canvg', ''],
+                ['@mermaid-js/diagram-flowchart', '13.0.0'],
+                ['@shikijs/langs/abap', '4.8.2'],
             ],
         ];
     }

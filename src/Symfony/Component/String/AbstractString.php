@@ -705,6 +705,19 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             return $lines[0];
         }
 
+        if ("\n" === $break && str_contains($this->string, "\r\n")) {
+            // "\r\n" is a single line break
+            $str = clone $this;
+            $lines = explode("\r\n", $this->string);
+            foreach ($lines as $i => $line) {
+                $str->string = $line;
+                $lines[$i] = $str->wordwrap($width, $break, $cut)->string;
+            }
+            $str->string = implode("\r\n", $lines);
+
+            return $str;
+        }
+
         foreach ($lines as $i => $line) {
             if ($i) {
                 $chars[] = $break;

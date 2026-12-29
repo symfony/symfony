@@ -257,6 +257,11 @@ class DotenvTest extends TestCase
                 ['FOO=$(echo "$(echo "$(echo "$(echo foo)")")")', ['FOO' => 'foo']],
                 ["FOO=$(echo \"Quotes won't be a problem\")", ['FOO' => 'Quotes won\'t be a problem']],
                 ["FOO=bar\nBAR=$(echo \"FOO is \$FOO\")", ['FOO' => 'bar', 'BAR' => 'FOO is bar']],
+                ['FOO="\\\\$(echo hi)"', ['FOO' => '\hi']],
+                ['FOO="\\\\\\\\$(echo hi)"', ['FOO' => '\\\\hi']],
+                ['FOO="\\\\\\$(echo hi)"', ['FOO' => '\$(echo hi)']],
+                ['FOO=\\\\$(echo hi)', ['FOO' => '\hi']],
+                ['FOO="\\\\$((1+2))"', ['FOO' => '\3']],
             ]);
         }
 

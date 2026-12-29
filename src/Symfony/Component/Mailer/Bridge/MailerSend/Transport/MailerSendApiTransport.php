@@ -98,7 +98,7 @@ final class MailerSendApiTransport extends AbstractApiTransport implements Remot
             'from' => array_filter([
                 'email' => $sender->getAddress(),
                 'name' => $sender->getName(),
-            ]),
+            ], static fn (string $value) => '' !== $value),
             'to' => $this->prepareAddresses($recipients),
         ];
         if (null === $template || null !== $email->getSubject()) {

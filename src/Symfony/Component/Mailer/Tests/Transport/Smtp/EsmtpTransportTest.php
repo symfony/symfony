@@ -295,6 +295,38 @@ class EsmtpTransportTest extends TestCase
         $transport->start();
     }
 
+    public function testXOAuth2AnswersTheErrorChallengeWithAnEmptyResponse()
+    {
+        $stream = new XOAuth2ErrorChallengeStream();
+        $transport = new EsmtpTransport('localhost', 0, null, null, null, $stream);
+        $transport->setUsername('testuser');
+        $transport->setPassword('p4ssw0rd');
+        $transport->setAuthenticators([new XOAuth2Authenticator()]);
+
+        $message = new Email();
+        $message->from('sender@example.org');
+        $message->addTo('recipient@example.org');
+        $message->text('.');
+
+        try {
+            $transport->send($message);
+            $this->fail('Symfony\Component\Mailer\Exception\TransportException to be thrown');
+        } catch (TransportException $e) {
+            $this->assertStringContainsString('Authenticator "XOAUTH2" returned "Expected response code "235" but got code "535", with message "535 5.7.8 Username and Password not accepted."', $e->getMessage());
+            $this->assertSame(535, $e->getCode());
+        }
+
+        $this->assertSame(
+            [
+                "EHLO [127.0.0.1]\r\n",
+                "AUTH XOAUTH2 dXNlcj10ZXN0dXNlcgFhdXRoPUJlYXJlciBwNHNzdzByZAEB\r\n",
+                "\r\n",
+                "RSET\r\n",
+            ],
+            $stream->getCommands()
+        );
+    }
+
     public function testConstructorWithEmptyAuthenticator()
     {
         $stream = new DummyStream();
@@ -508,5 +540,29 @@ class SmtpUtf8EsmtpTransport extends EsmtpTransport
         }
 
         return $response;
+    }
+}
+
+class XOAuth2ErrorChallengeStream extends DummyStream
+{
+    private ?string $response = null;
+    private bool $challenged = false;
+
+    public function write(string $bytes, $debug = true): void
+    {
+        parent::write($bytes, $debug);
+
+        $this->response = match (true) {
+            str_starts_with($bytes, 'AUTH XOAUTH2') => '334 eyJzdGF0dXMiOiI0MDEiLCJzY2hlbWVzIjoiYmVhcmVyIiwic2NvcGUiOiJodHRwczovL21haWwuZ29vZ2xlLmNvbS8ifQ==',
+            $this->challenged && "\r\n" === $bytes => '535 5.7.8 Username and Password not accepted.',
+            $this->challenged => '501 5.5.2 Cannot Decode response',
+            default => null,
+        };
+        $this->challenged = str_starts_with($bytes, 'AUTH XOAUTH2');
+    }
+
+    public function readLine(): string
+    {
+        return null !== $this->response ? $this->response."\r\n" : parent::readLine();
     }
 }

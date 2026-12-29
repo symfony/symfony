@@ -22,11 +22,15 @@ use Symfony\Component\Console\Helper\FormatterHelper;
 use Symfony\Component\Console\Helper\HelperSet;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\Console\Question\ChoiceQuestion;
 use Symfony\Component\Console\Question\ConfirmationQuestion;
 use Symfony\Component\Console\Question\Question;
+use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Terminal;
 use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -556,6 +560,62 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
         $question->setTrimmable(false);
 
         $this->assertEquals(' 8AM'.\PHP_EOL, $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream(' 8AM'.\PHP_EOL)), $this->createOutputInterface(), $question));
+    }
+
+    public function testAskHiddenResponseTruncationWarning()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test is not supported on Windows');
+        }
+
+        $secret = str_repeat('a', 4094);
+        $question = (new Question('Secret: '))->setHidden(true);
+
+        // ConsoleOutputInterface writes the warning to error output without requiring warning()
+        $errOutput = new BufferedOutput();
+        $consoleOutput = new class($errOutput) extends BufferedOutput implements ConsoleOutputInterface {
+            public function __construct(private OutputInterface $errOutput)
+            {
+                parent::__construct();
+            }
+
+            public function getErrorOutput(): OutputInterface
+            {
+                return $this->errOutput;
+            }
+
+            public function setErrorOutput(OutputInterface $error): void
+            {
+                $this->errOutput = $error;
+            }
+
+            public function section(): ConsoleSectionOutput
+            {
+                throw new \LogicException('Not implemented.');
+            }
+        };
+        $dialog = new QuestionHelper();
+
+        $this->assertSame($secret, $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream($secret."\n")), $consoleOutput, $question));
+        $this->assertStringContainsString('The value was possibly truncated by your shell or terminal emulator', $errOutput->fetch());
+        $this->assertStringNotContainsString('The value was possibly truncated by your shell or terminal emulator', $consoleOutput->fetch());
+
+        // Plain OutputInterface with FormatterHelper formats the warning block
+        $bufferedOutput = new BufferedOutput();
+        $dialog->setHelperSet(new HelperSet([new FormatterHelper()]));
+
+        $this->assertSame($secret, $dialog->ask($this->createStreamableInputInterfaceMock($this->getInputStream($secret."\n")), $bufferedOutput, $question));
+        $this->assertStringContainsString('The value was possibly truncated by your shell or terminal emulator', $bufferedOutput->fetch());
+
+        // StyleInterface keeps calling warning()
+        $styleBuffer = new BufferedOutput();
+        $input = $this->createStreamableInputInterfaceMock($this->getInputStream($secret."\n"));
+        $style = new SymfonyStyle($input, $styleBuffer);
+
+        $this->assertSame($secret, $dialog->ask($input, $style, $question));
+        $styleOut = $styleBuffer->fetch();
+        $this->assertStringContainsString('[WARNING]', $styleOut);
+        $this->assertStringContainsString('The value was possibly truncated by your shell or terminal emulator', $styleOut);
     }
 
     public function testAskMultilineResponseWithEOF()

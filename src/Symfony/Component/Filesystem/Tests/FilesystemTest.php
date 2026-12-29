@@ -2404,6 +2404,65 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertStringEqualsFile($filename, 'bar');
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testDumpFileReplacesAFileThatIsBeingRead()
+    {
+        require __DIR__.'/Fixtures/usleep.php';
+
+        $filename = $this->workspace.'/foo.txt';
+        file_put_contents($filename, 'FOO BAR');
+        $reader = fopen($filename, 'r');
+        $GLOBALS['filesystemUsleep'] = static fn () => \is_resource($reader) && fclose($reader);
+
+        $this->filesystem->dumpFile($filename, 'bar');
+
+        $this->assertStringEqualsFile($filename, 'bar');
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testRenameDoesNotWaitWhenTheTargetIsNotInUse()
+    {
+        require __DIR__.'/Fixtures/usleep.php';
+
+        $waited = [];
+        mkdir($this->workspace.'/dir');
+        touch($this->workspace.'/file');
+        touch($this->workspace.'/readonly');
+        chmod($this->workspace.'/readonly', 0o444);
+
+        foreach ([['missing', 'file'], ['file', 'dir'], ['file', 'readonly']] as [$origin, $target]) {
+            $GLOBALS['filesystemUsleep'] = static function () use (&$waited, $origin, $target) { $waited[$origin.' to '.$target] = true; };
+
+            try {
+                $this->filesystem->rename($this->workspace.'/'.$origin, $this->workspace.'/'.$target, true);
+            } catch (IOException) {
+            }
+        }
+
+        chmod($this->workspace.'/readonly', 0o666);
+        $this->assertSame([], $waited);
+    }
+
+    public function testDumpFileKeepsATemporaryFileThatAnotherProcessCreatedWithTheSameName()
+    {
+        $filesystem = new class extends \Symfony\Component\Filesystem\Filesystem {
+            public string $tmpFile;
+
+            public function rename(string $origin, string $target, bool $overwrite = false): void
+            {
+                parent::rename($origin, $target, $overwrite);
+
+                file_put_contents($this->tmpFile = $origin, 'other');
+            }
+        };
+
+        $filesystem->dumpFile($this->workspace.'/foo.txt', 'bar');
+
+        $this->assertStringEqualsFile($filesystem->tmpFile, 'other');
+    }
+
     public function testDumpFileFollowsRelativeSymlinkWithRelativePath()
     {
         $this->markAsSkippedIfSymlinkIsMissing(true);

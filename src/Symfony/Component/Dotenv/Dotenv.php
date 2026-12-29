@@ -574,7 +574,8 @@ final class Dotenv
         }
 
         $regex = '/
-            (\\\\)?               # escaped with a backslash?
+            (?<!\\\\)
+            (?P<backslashes>\\\\*) # escaped with a backslash?
             \$
             (?<cmd>
                 \(                # require opening parenthesis
@@ -584,7 +585,7 @@ final class Dotenv
         /x';
 
         return preg_replace_callback($regex, function ($matches) use ($loadedVars) {
-            if ('\\' === $matches[1]) {
+            if (1 === \strlen($matches['backslashes']) % 2) {
                 return substr($matches[0], 1);
             }
 
@@ -596,7 +597,7 @@ final class Dotenv
                 throw new \LogicException('Resolving commands requires the Symfony Process component. Try running "composer require symfony/process".');
             }
 
-            $process = Process::fromShellCommandline('echo '.$matches[0]);
+            $process = Process::fromShellCommandline('echo $'.$matches['cmd']);
 
             $env = [];
             foreach ($this->values as $name => $value) {
@@ -612,7 +613,7 @@ final class Dotenv
                 throw $this->createFormatException(\sprintf('Issue expanding a command (%s)', $process->getErrorOutput()));
             }
 
-            return rtrim($process->getOutput(), "\n\r");
+            return $matches['backslashes'].rtrim($process->getOutput(), "\n\r");
         }, $value);
     }
 

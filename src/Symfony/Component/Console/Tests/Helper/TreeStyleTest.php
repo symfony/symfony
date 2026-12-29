@@ -32,9 +32,9 @@ class TreeStyleTest extends TestCase
             ├── A
             │   ├── A1
             │   └── A2
-            │      └── A2.1
-            │         ├── A2.1.1
-            │         └── A2.1.2
+            │       └── A2.1
+            │           ├── A2.1.1
+            │           └── A2.1.2
             ├── B
             │   ├── B1
             │   │   ├── B11
@@ -80,9 +80,9 @@ class TreeStyleTest extends TestCase
             ╠═ A
             ║  ╠═ A1
             ║  ╚═ A2
-            ║    ╚═ A2.1
-            ║      ╠═ A2.1.1
-            ║      ╚═ A2.1.2
+            ║     ╚═ A2.1
+            ║        ╠═ A2.1.1
+            ║        ╚═ A2.1.2
             ╠═ B
             ║  ╠═ B1
             ║  ║  ╠═ B11

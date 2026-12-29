@@ -21,11 +21,11 @@ final class SweegoPayloadConverter implements PayloadConverterInterface
 {
     public function convert(array $payload): AbstractMailerEvent
     {
-        if (\in_array($payload['event_type'], ['email_sent', 'delivered', 'soft-bounce', 'hard_bounce'], true)) {
+        if (\in_array($payload['event_type'], ['email_sent', 'delivered', 'soft-bounce', 'soft_bounce', 'hard_bounce'], true)) {
             $name = match ($payload['event_type']) {
                 'email_sent' => MailerDeliveryEvent::RECEIVED,
                 'delivered' => MailerDeliveryEvent::DELIVERED,
-                'soft-bounce', 'hard_bounce' => MailerDeliveryEvent::BOUNCE,
+                'soft-bounce', 'soft_bounce', 'hard_bounce' => MailerDeliveryEvent::BOUNCE,
             };
 
             $event = new MailerDeliveryEvent($name, $payload['headers']['x-transaction-id'], $payload);

@@ -12,10 +12,14 @@
 namespace Symfony\Component\Serializer\Normalizer;
 
 use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Header\DateHeader;
 use Symfony\Component\Mime\Header\HeaderInterface;
 use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\Header\UnstructuredHeader;
+use Symfony\Component\Mime\Part\AbstractMultipartPart;
 use Symfony\Component\Mime\Part\AbstractPart;
+use Symfony\Component\Mime\Part\File;
+use Symfony\Component\Mime\Part\TextPart;
 use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\Serializer\Exception\LogicException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -32,6 +36,8 @@ use Symfony\Component\Serializer\SerializerInterface;
  */
 final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerInterface, SerializerAwareInterface
 {
+    private const CONTENT_ATTRIBUTES = ['text', 'html', 'body', 'message'];
+
     private NormalizerInterface&DenormalizerInterface $serializer;
     private array $headerClassMap;
     private \ReflectionProperty $headersProperty;
@@ -49,7 +55,7 @@ final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerIn
             Headers::class => true,
             HeaderInterface::class => true,
             Address::class => true,
-            AbstractPart::class => true,
+            AbstractPart::class => false, // depends on the "class" key of the data
         ];
     }
 
@@ -77,7 +83,15 @@ final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerIn
 
         if ($data instanceof AbstractPart) {
             $ret['class'] = $data::class;
-            unset($ret['seekable'], $ret['cid'], $ret['handle']);
+            unset($ret['seekable'], $ret['handle']);
+
+            if (!isset($ret['cid'])) {
+                unset($ret['cid']);
+            }
+        }
+
+        if ($data instanceof HeaderInterface && $data::class !== $this->getHeaderClass($data->getName())) {
+            $ret['class'] = $data::class;
         }
 
         if ($data instanceof RawMessage) {
@@ -85,6 +99,13 @@ final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerIn
 
             if (\array_key_exists('message', $ret) && null === $ret['message']) {
                 unset($ret['message']);
+            }
+        }
+
+        // contents that aren't valid UTF-8 can't be encoded to JSON
+        foreach (self::CONTENT_ATTRIBUTES as $attribute) {
+            if (\is_string($ret[$attribute] ?? null) && !preg_match('//u', $ret[$attribute])) {
+                $ret[$attribute] = ['base64' => base64_encode($ret[$attribute])];
             }
         }
 
@@ -97,17 +118,54 @@ final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerIn
             $ret = [];
             foreach ($data as $headers) {
                 foreach ($headers as $header) {
-                    $ret[] = $this->serializer->denormalize($header, $this->headerClassMap[strtolower($header['name'])] ?? UnstructuredHeader::class, $format, $context);
+                    $class = isset($header['class']) ? $this->resolveClass($header, HeaderInterface::class, $context) : $this->getHeaderClass($header['name']);
+                    unset($header['class']);
+
+                    if (is_a($class, DateHeader::class, true) && isset($header['dateTime'])) {
+                        $header['date'] = $header['dateTime'];
+                    }
+
+                    $ret[] = $this->serializer->denormalize($header, $class, $format, $context);
                 }
             }
 
             return new Headers(...$ret);
         }
 
-        if (AbstractPart::class === $type) {
-            $type = $this->resolveClass($data, AbstractPart::class, $context);
+        if (\is_array($data)) {
+            foreach (self::CONTENT_ATTRIBUTES as $attribute) {
+                if (\is_string($data[$attribute]['base64'] ?? null)) {
+                    $data[$attribute] = base64_decode($data[$attribute]['base64']);
+                }
+            }
+        }
+
+        if (is_a($type, AbstractPart::class, true)) {
+            $type = $this->resolveClass($data, $type, $context);
             unset($data['class']);
             $data['headers'] = $this->serializer->denormalize($data['headers'], Headers::class, $format, $context);
+
+            foreach (['name', 'disposition'] as $attribute) {
+                if (!isset($data[$attribute])) {
+                    unset($data[$attribute]);
+                }
+            }
+
+            // constructors don't take the properties as arguments, e.g. DataPart splits its content type into a media type and a subtype
+            $part = (new \ReflectionClass($type))->newInstanceWithoutConstructor();
+
+            // the types of these private properties cannot be read from the child classes
+            if ($part instanceof AbstractMultipartPart) {
+                $parts = array_map(fn ($part) => $this->serializer->denormalize($part, AbstractPart::class, $format, $context), $data['parts'] ?? []);
+                (new \ReflectionProperty(AbstractMultipartPart::class, 'parts'))->setValue($part, $parts);
+                unset($data['parts']);
+            } elseif ($part instanceof TextPart && \is_array($data['body'] ?? null)) {
+                $body = $this->serializer->denormalize($data['body'], File::class, $format, $context);
+                (new \ReflectionProperty(TextPart::class, 'body'))->setValue($part, $body);
+                unset($data['body']);
+            }
+
+            $context[AbstractNormalizer::OBJECT_TO_POPULATE] = $part;
         } elseif (RawMessage::class === $type && !\is_array($data)) {
             // a raw message is a string, an iterable of strings or a resource
             return new RawMessage($data);
@@ -129,7 +187,15 @@ final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerIn
 
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return is_a($type, RawMessage::class, true) || Headers::class === $type || AbstractPart::class === $type;
+        return is_a($type, RawMessage::class, true) || Headers::class === $type || AbstractPart::class === $type
+            || (\is_array($data) && isset($data['class']) && is_a($type, AbstractPart::class, true));
+    }
+
+    private function getHeaderClass(string $name): string
+    {
+        $class = $this->headerClassMap[strtolower($name)] ?? UnstructuredHeader::class;
+
+        return \is_array($class) ? $class[0] : $class;
     }
 
     private function resolveClass(mixed $data, string $baseClass, array $context): string

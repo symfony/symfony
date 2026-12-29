@@ -529,4 +529,19 @@ class ConsoleSectionOutputTest extends TestCase
         rewind($output->getStream());
         $this->assertSame('One'.\PHP_EOL, stream_get_contents($output->getStream()));
     }
+
+    public function testClearZeroOrNegativeLinesDoesNothing()
+    {
+        $sections = [];
+        $output = new ConsoleSectionOutput($this->stream, $sections, OutputInterface::VERBOSITY_NORMAL, true, new OutputFormatter());
+
+        $output->writeln('First');
+        $output->writeln('Second');
+        $output->clear(0);
+        $output->clear(-2);
+
+        $this->assertSame('First'.\PHP_EOL.'Second'.\PHP_EOL, $output->getContent());
+        rewind($output->getStream());
+        $this->assertSame('First'.\PHP_EOL.'Second'.\PHP_EOL, stream_get_contents($output->getStream()));
+    }
 }

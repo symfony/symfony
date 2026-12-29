@@ -115,7 +115,7 @@ final class MailomatApiTransport extends AbstractApiTransport
             'email' => $address->getAddress(),
         ];
 
-        if ($address->getName()) {
+        if ('' !== $address->getName()) {
             $payload['name'] = $address->getName();
         }
 

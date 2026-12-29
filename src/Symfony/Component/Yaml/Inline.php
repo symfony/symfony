@@ -712,7 +712,7 @@ class Inline
                         $state->anchorNodeCounts[$anchorRef] = 0;
                         if (!$isMergeKey) {
                             if ($allowOverwrite || !isset($output[$key])) {
-                                $output[$key] = null !== $tag ? new TaggedValue($tag, $value) : $value;
+                                $output[$key] = null !== $tag && '' !== $tag ? new TaggedValue($tag, $value) : $value;
                             } elseif (isset($output[$key])) {
                                 throw new ParseException(\sprintf('Duplicate key "%s" detected.', $key), self::$parsedLineNumber + 1, $mapping);
                             }
@@ -751,7 +751,7 @@ class Inline
                                     $output += $parsedValue;
                                 }
                             } elseif ($allowOverwrite || !isset($output[$key])) {
-                                if (null !== $tag) {
+                                if (null !== $tag && '' !== $tag) {
                                     $output[$key] = new TaggedValue($tag, $value);
                                 } else {
                                     $output[$key] = $value;
@@ -774,7 +774,7 @@ class Inline
                             if ($isMergeKey) {
                                 $output += (array) $value;
                             } elseif ($allowOverwrite || !isset($output[$key])) {
-                                if (null !== $tag) {
+                                if (null !== $tag && '' !== $tag) {
                                     $output[$key] = new TaggedValue($tag, $value);
                                 } else {
                                     $output[$key] = $value;
@@ -805,7 +805,7 @@ class Inline
 
                                 $output += $value;
                             } elseif ($allowOverwrite || !isset($output[$key])) {
-                                if (null !== $tag) {
+                                if (null !== $tag && '' !== $tag) {
                                     $output[$key] = new TaggedValue($tag, $value);
                                 } else {
                                     $output[$key] = $value;

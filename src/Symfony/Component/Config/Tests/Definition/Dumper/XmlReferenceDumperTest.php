@@ -15,6 +15,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Dumper\XmlReferenceDumper;
 use Symfony\Component\Config\Tests\Fixtures\Configuration\ExampleConfiguration;
+use Symfony\Component\Config\Tests\Fixtures\StringBackedTestEnum;
+use Symfony\Component\Config\Tests\Fixtures\TestEnum;
 
 class XmlReferenceDumperTest extends TestCase
 {
@@ -32,6 +34,46 @@ class XmlReferenceDumperTest extends TestCase
 
         $dumper = new XmlReferenceDumper();
         $this->assertEquals(str_replace('http://example.org/schema/dic/acme_root', 'http://symfony.com/schema/dic/symfony', $this->getConfigurationAsString()), $dumper->dump($configuration, 'http://symfony.com/schema/dic/symfony'));
+    }
+
+    public function testDumpDefaultValues()
+    {
+        $treeBuilder = new TreeBuilder('acme_root');
+        $treeBuilder->getRootNode()
+            ->children()
+                ->enumNode('backed_enum')->enumFqcn(StringBackedTestEnum::class)->defaultValue(StringBackedTestEnum::Foo)->end()
+                ->enumNode('unit_enum')->values(TestEnum::cases())->defaultValue(TestEnum::Bar)->end()
+                ->variableNode('options')->defaultValue(['debug' => true, 'proxies' => ['a', 'b']])->example(['proxies' => ['c', 'd']])->end()
+                ->arrayNode('features')
+                    ->useAttributeAsKey('name')
+                    ->booleanPrototype()->defaultTrue()->end()
+                ->end()
+            ->end()
+        ;
+
+        $reference = (new XmlReferenceDumper())->dumpNode($treeBuilder->buildTree());
+
+        $this->assertStringContainsString(' backed-enum="foo"', $reference);
+        $this->assertStringContainsString(' unit-enum="Symfony\Component\Config\Tests\Fixtures\TestEnum::Bar"', $reference);
+        $this->assertStringContainsString(' options="true,a,b"', $reference);
+        $this->assertStringContainsString('<!-- options: Example: c,d -->', $reference);
+        $this->assertStringContainsString('<features name="features name">true</features>', $reference);
+    }
+
+    public function testDumpExamplesThatAreFalsy()
+    {
+        $treeBuilder = new TreeBuilder('acme_root');
+        $treeBuilder->getRootNode()
+            ->children()
+                ->scalarNode('zero')->example('0')->end()
+                ->scalarNode('empty')->example('')->end()
+            ->end()
+        ;
+
+        $reference = (new XmlReferenceDumper())->dumpNode($treeBuilder->buildTree());
+
+        $this->assertStringContainsString('<!-- zero: Example: 0 -->', $reference);
+        $this->assertStringContainsString('<!-- empty: Example:  -->', $reference);
     }
 
     public function testDumpPrototypedArrayOfArraysWithoutKeyAttribute()

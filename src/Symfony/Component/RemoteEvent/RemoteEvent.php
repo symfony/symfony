@@ -11,9 +11,20 @@
 
 namespace Symfony\Component\RemoteEvent;
 
+use Symfony\Component\RemoteEvent\Event\Mailer\MailerDeliveryEvent;
+use Symfony\Component\RemoteEvent\Event\Mailer\MailerEngagementEvent;
+use Symfony\Component\RemoteEvent\Event\Sms\SmsEvent;
+use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
+
 /**
  * @author Fabien Potencier <fabien@symfony.com>
  */
+#[DiscriminatorMap('type', [
+    'event' => self::class,
+    'mailer_delivery' => MailerDeliveryEvent::class,
+    'mailer_engagement' => MailerEngagementEvent::class,
+    'sms' => SmsEvent::class,
+], defaultType: 'event')]
 class RemoteEvent
 {
     public function __construct(

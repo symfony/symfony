@@ -149,6 +149,19 @@ error',
         $this->assertEquals($expected, $normalizer->normalize($list));
     }
 
+    public function testNormalizeWithMetadataAwareNameConverterAndIndexedPath()
+    {
+        $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()), new CamelCaseToSnakeCaseNameConverter());
+        $normalizer = new ConstraintViolationListNormalizer([], $nameConverter);
+
+        $list = new ConstraintViolationList([
+            new ConstraintViolation('too long', 'a', [], new DummyClassOne(), 'code[0]', ''),
+            new ConstraintViolation('too short', 'b', [], new DummyClassTwo(), 'child[fooBar][0]', ''),
+        ]);
+
+        $this->assertSame(['identifier[0]', 'nested[fooBar][0]'], array_column($normalizer->normalize($list)['violations'], 'propertyPath'));
+    }
+
     public function testNormalizeWithMetadataAwareNameConverterAndNestedPath()
     {
         $attributeLoader = new AttributeLoader();

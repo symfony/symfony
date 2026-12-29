@@ -100,6 +100,20 @@ class SweegoRequestParserTest extends AbstractRequestParserTestCase
         ], $payload);
     }
 
+    public function testRejectUnsupportedEvent()
+    {
+        $payload = json_encode([
+            'event_type' => 'sms_unknown',
+            'swg_uid' => '03-f237cd16-a013-4e35-a279-c9eaa994e82b',
+            'phone_number' => '0033612345678',
+        ], \JSON_THROW_ON_ERROR);
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Unsupported event "sms_unknown".');
+
+        $this->createRequestParser()->parse($this->createRequest($payload), $this->getSecret());
+    }
+
     protected function getSecret(): string
     {
         return self::SECRET;

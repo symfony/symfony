@@ -313,4 +313,15 @@ class BrevoApiTransportTest extends TestCase
         $this->assertSame('0', $payload['textContent'] ?? null);
         $this->assertSame('0', $payload['htmlContent'] ?? null);
     }
+
+    public function testNamesEqualToZero()
+    {
+        $email = (new Email())->from(new Address('foo@example.com', '0'))->to(new Address('bar@example.com', '0'))->text('foo');
+
+        $method = new \ReflectionMethod(BrevoApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new BrevoApiTransport('ACCESS_KEY'), $email, Envelope::create($email));
+
+        $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['sender']);
+        $this->assertSame([['email' => 'bar@example.com', 'name' => '0']], $payload['to']);
+    }
 }

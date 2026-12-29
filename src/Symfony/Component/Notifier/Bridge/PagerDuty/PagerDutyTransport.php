@@ -71,11 +71,11 @@ final class PagerDutyTransport extends AbstractTransport
             throw new TransportException('Could not reach the remote PagerDuty server.', $response, 0, $e);
         }
 
-        $result = $response->toArray(false);
-
         if (202 !== $statusCode) {
-            throw new TransportException(\sprintf('Unable to post the PagerDuty message: "%s".', $result['error']['message']), $response);
+            throw new TransportException(\sprintf('Unable to post the PagerDuty message: "%s".', $response->getContent(false)), $response);
         }
+
+        $result = $response->toArray(false);
 
         $sentMessage = new SentMessage($message, (string) $this);
         $sentMessage->setMessageId($result['dedup_key'] ?? $message->getRecipientId());

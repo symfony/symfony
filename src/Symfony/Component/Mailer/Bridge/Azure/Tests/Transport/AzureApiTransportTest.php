@@ -231,6 +231,16 @@ class AzureApiTransportTest extends TestCase
         $this->assertSame('12345', $payload['headers']['X-Metadata-Client-ID']);
     }
 
+    public function testNamesEqualToZero()
+    {
+        $email = (new Email())->from(new Address('foo@example.com', '0'))->to(new Address('bar@example.com', '0'))->text('foo');
+
+        $method = new \ReflectionMethod(AzureApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new AzureApiTransport('KEY', 'ACS_RESOURCE_NAME'), $email, Envelope::create($email));
+
+        $this->assertSame([['address' => 'bar@example.com', 'displayName' => '0']], $payload['recipients']['to']);
+    }
+
     public function testItDoesNotAllowToAddResourceNameWithDot()
     {
         $this->expectException(\Exception::class);

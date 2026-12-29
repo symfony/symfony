@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definition class="definition_with_iterator" public="false" synthetic="false" lazy="false" shared="true" abstract="false" autowired="false" autoconfigured="false" deprecated="false" file="">
+  <argument type="iterator">
+    <argument type="service" id="service_1"/>
+    <argument type="service" id="service_2"/>
+    <argument>
+      <definition class="inlined_service" public="false" synthetic="false" lazy="false" shared="true" abstract="false" autowired="false" autoconfigured="false" deprecated="false" file=""/>
+    </argument>
+    <argument>foo</argument>
+    <argument type="collection">
+      <argument>foo</argument>
+      <argument>bar</argument>
+    </argument>
+    <argument type="iterator">
+      <argument type="service" id="service_3"/>
+    </argument>
+  </argument>
+</definition>

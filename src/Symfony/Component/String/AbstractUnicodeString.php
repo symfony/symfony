@@ -424,7 +424,8 @@ abstract class AbstractUnicodeString extends AbstractString
 
         $limit = $allWords ? -1 : 1;
 
-        $str->string = preg_replace_callback('/\b./u', static fn (array $m): string => mb_convert_case($m[0], \MB_CASE_TITLE, 'UTF-8'), $str->string, $limit);
+        // As with MB_CASE_TITLE, an apostrophe inside a word doesn't start a new one: "don't" gives "Don't"
+        $str->string = preg_replace_callback('/(?<![\p{L}\p{M}][\'\x{2019}])\b./u', static fn (array $m): string => mb_convert_case($m[0], \MB_CASE_TITLE, 'UTF-8'), $str->string, $limit);
 
         return $str;
     }

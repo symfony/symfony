@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpFoundation\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
@@ -35,19 +36,37 @@ class StreamedResponseTest extends TestCase
         $this->assertSame($headers, $response->headers);
     }
 
-    public function testConstructorWithChunks()
+    #[DataProvider('provideChunks')]
+    public function testConstructorWithChunks(iterable $chunks, array $expected)
     {
-        $chunks = ['foo', 'bar', 'baz'];
         $callback = (new StreamedResponse($chunks))->getCallback();
+        $flushed = [];
+        ob_start(static function (string $chunk, int $phase) use (&$flushed) {
+            if ($phase & \PHP_OUTPUT_HANDLER_FLUSH) {
+                $flushed[] = $chunk;
+            }
 
-        $buffer = '';
-        ob_start(static function (string $chunk) use (&$buffer) {
-            return $buffer .= $chunk;
+            return '';
         });
-        $callback();
 
-        ob_get_clean();
-        $this->assertSame('foobarbaz', $buffer);
+        try {
+            $callback();
+        } finally {
+            ob_end_clean();
+        }
+
+        $this->assertSame($expected, $flushed);
+    }
+
+    public static function provideChunks(): iterable
+    {
+        yield [['foo', 'bar', 'baz'], ['foo', 'bar', 'baz']];
+        yield [new \ArrayIterator(), []];
+        yield [['0'], ['0']];
+        yield [(static function () {
+            yield 'foo';
+            yield 'foo';
+        })(), ['foo', 'foo']];
     }
 
     public function testPrepareWith11Protocol()

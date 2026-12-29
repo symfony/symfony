@@ -16,6 +16,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\TraceableCommand;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Console\Tests\Fixtures\InvokableTestCommand;
 use Symfony\Component\Console\Tests\Fixtures\InvokableWithAskCommand;
@@ -121,6 +125,43 @@ class TraceableCommandTest extends TestCase
         self::assertSame('Robin', $traceableCommand->arguments['name']);
         self::assertTrue($traceableCommand->isInteractive);
         self::assertSame(['name' => 'Robin'], $traceableCommand->interactiveInputs);
+    }
+
+    public function testDurationsDontContainThePreviousCalls()
+    {
+        $command = new class('foo') extends Command {
+            public function getSubscribedSignals(): array
+            {
+                return [2, 15];
+            }
+
+            public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+            {
+                usleep(2000);
+
+                return false;
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                usleep(2000);
+
+                return self::SUCCESS;
+            }
+        };
+        $stopwatch = new Stopwatch();
+        $traceableCommand = new TraceableCommand($command, $stopwatch);
+
+        foreach ([2, 15, 2] as $signal) {
+            $traceableCommand->handleSignal($signal);
+        }
+
+        $this->assertSame($stopwatch->getEvent('foo.handle_signal')->getDuration(), array_sum(array_column($traceableCommand->handledSignals, 'duration')));
+
+        $traceableCommand->run(new ArrayInput([]), new NullOutput());
+        $traceableCommand->run(new ArrayInput([]), new NullOutput());
+
+        $this->assertSame($stopwatch->getEvent('foo')->getPeriods()[1]->getDuration().' ms', $traceableCommand->duration);
     }
 
     public function assertLoopOutputCorrectness(string $output)

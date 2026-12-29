@@ -120,7 +120,7 @@ class TraceableWorkflow implements WorkflowInterface
 
             $this->calls[] = [
                 'method' => $method,
-                'duration' => $this->stopwatch->stop($sMethod)->getDuration(),
+                'duration' => $this->stop($sMethod),
                 'args' => $args,
                 'previousMarking' => $previousMarking ?? null,
                 'return' => $return,
@@ -130,7 +130,7 @@ class TraceableWorkflow implements WorkflowInterface
         } catch (\Throwable $exception) {
             $this->calls[] = [
                 'method' => $method,
-                'duration' => $this->stopwatch->stop($sMethod)->getDuration(),
+                'duration' => $this->stop($sMethod),
                 'args' => $args,
                 'previousMarking' => $previousMarking ?? null,
                 'exception' => $exception,
@@ -138,5 +138,13 @@ class TraceableWorkflow implements WorkflowInterface
 
             throw $exception;
         }
+    }
+
+    private function stop(string $name): int|float
+    {
+        // the duration of the event also contains the previous calls
+        $periods = $this->stopwatch->stop($name)->getPeriods();
+
+        return $periods[array_key_last($periods)]->getDuration();
     }
 }

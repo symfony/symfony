@@ -21,6 +21,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Stopwatch\Stopwatch;
+use Symfony\Component\Stopwatch\StopwatchEvent;
 
 /**
  * @internal
@@ -107,7 +108,7 @@ final class TraceableCommand extends Command
         }
 
         ++$this->handledSignals[$signal]['handled'];
-        $this->handledSignals[$signal]['duration'] += $event->getDuration();
+        $this->handledSignals[$signal]['duration'] += $this->getLastDuration($event);
         $this->handledSignals[$signal]['memory'] = max(
             $this->handledSignals[$signal]['memory'],
             $event->getMemory() >> 20
@@ -299,7 +300,7 @@ final class TraceableCommand extends Command
                 $output->getErrorOutput()->writeln((string) $event);
             }
 
-            $this->duration = $event->getDuration().' ms';
+            $this->duration = $this->getLastDuration($event).' ms';
             $this->maxMemoryUsage = ($event->getMemory() >> 20).' MiB';
 
             $this->arguments = $input->getArguments();
@@ -364,5 +365,13 @@ final class TraceableCommand extends Command
 
             $this->interactiveInputs['--'.$optName] = $this->options[$optName];
         }
+    }
+
+    private function getLastDuration(StopwatchEvent $event): int|float
+    {
+        // the duration of the event also contains the previous calls
+        $periods = $event->getPeriods();
+
+        return $periods[array_key_last($periods)]->getDuration();
     }
 }

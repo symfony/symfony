@@ -98,6 +98,22 @@ class TraceableWorkflowTest extends TestCase
         }
     }
 
+    public function testEachCallHasItsOwnDuration()
+    {
+        $this->innerWorkflow->expects($this->exactly(3))->method('can')->willReturnCallback(static function () {
+            usleep(2000);
+
+            return true;
+        });
+
+        for ($i = 0; $i < 3; ++$i) {
+            $this->traceableWorkflow->can(new \stdClass(), 'foo');
+        }
+
+        $event = $this->stopwatch->getEvent($this->innerWorkflow::class.'::can');
+        $this->assertSame($event->getDuration(), array_sum(array_column($this->traceableWorkflow->getCalls(), 'duration')));
+    }
+
     public static function provideFunctionNames(): \Generator
     {
         $subject = new \stdClass();

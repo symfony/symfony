@@ -490,6 +490,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $nestedData = $originalNestedData = [];
         $propertyAccessor = $nestedAttributes ? $this->nestedAttributesReader ??= PropertyAccess::createPropertyAccessorBuilder()->enableExceptionOnInvalidIndex()->getPropertyAccessor() : null;
         foreach ($nestedAttributes as $property => $serializedPath) {
+            if ($this->isNestedValueMissing($serializedPath, $normalizedData)) {
+                continue;
+            }
+
             try {
                 $value = $propertyAccessor->getValue($normalizedData, $serializedPath);
                 $convertedProperty = $this->nameConverter ? $this->nameConverter->normalize($property, $mappedClass, $format, $context) : $property;
@@ -1858,10 +1862,28 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         return $properties;
     }
 
+    /**
+     * A missing index is read as an empty array when it's null-safe, so that "[foo?][bar]" is missing without "foo".
+     */
+    private function isNestedValueMissing(PropertyPath $path, mixed $data): bool
+    {
+        foreach ($path->getElements() as $i => $element) {
+            if (!\is_array($data)) {
+                return false;
+            }
+            if (!\array_key_exists($element, $data) && !$path->isNullSafe($i)) {
+                return true;
+            }
+            $data = \array_key_exists($element, $data) ? $data[$element] : [];
+        }
+
+        return false;
+    }
+
     private function removeNestedValue(array $path, array $data): array
     {
         $element = array_shift($path);
-        if (!$path || !$data[$element] || !$data[$element] = $this->removeNestedValue($path, $data[$element])) {
+        if (!$path || !($data[$element] ?? null) || !$data[$element] = $this->removeNestedValue($path, $data[$element])) {
             unset($data[$element]);
         }
 

@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\PropertyAccess\Exception\InvalidArgumentException;
@@ -680,10 +681,26 @@ class PropertyAccessorTest extends TestCase
         yield from self::getNullSafeIndexPaths();
     }
 
+    #[TestWith([[]])]
+    #[TestWith([new \ArrayObject()])]
+    public function testWritingCreatesTheArrayOfAMissingNullSafeIndex(array|\ArrayObject $objectOrArray)
+    {
+        $this->assertTrue($this->propertyAccessor->isWritable($objectOrArray, '[foo?][bar]'));
+
+        $this->propertyAccessor->setValue($objectOrArray, '[foo?][bar]', 'baz');
+
+        $this->assertSame(['bar' => 'baz'], $objectOrArray['foo']);
+    }
+
     public static function getNullSafeIndexPaths(): iterable
     {
         yield [(object) ['foo' => ['bar' => null]], 'foo[bar?].baz', null];
+        yield [(object) ['foo' => []], 'foo[bar?].baz', null];
         yield [[], '[foo?]', null];
+        yield [[], '[foo?].bar', null];
+        yield [[], '[foo?][bar]', null];
+        yield [new \ArrayObject(), '[foo?].bar', null];
+        yield [new \ArrayObject(), '[foo?][bar]', null];
         yield [['foo' => ['firstName' => 'Bernhard']], '[foo][bar?]', null];
         yield [['foo' => ['firstName' => 'Bernhard']], '[foo][bar?][baz?]', null];
     }

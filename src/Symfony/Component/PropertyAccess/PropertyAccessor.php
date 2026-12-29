@@ -374,7 +374,8 @@ class PropertyAccessor implements PropertyAccessorInterface
                             throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s". Available indices are "%s".', $property, (string) $propertyPath, print_r(array_keys($zval[self::VALUE]), true)));
                         }
 
-                        if ($i + 1 < $propertyPath->getLength()) {
+                        // Reading stops at a missing null-safe index, but writing creates the nested array
+                        if ($i + 1 < $propertyPath->getLength() && (!$isNullSafe || $lastIndex < $propertyPath->getLength())) {
                             if (isset($zval[self::REF])) {
                                 $zval[self::VALUE][$property] = [];
                                 $zval[self::REF] = $zval[self::VALUE];

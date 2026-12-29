@@ -217,6 +217,32 @@ class SignatureHasherTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testAcceptSignatureHashWithParameters()
+    {
+        $user = new TestSignatureUser('john', 'my-password');
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 'secret');
+
+        $expires = time() + 3600;
+        $hash = $hasher->computeSignatureHash($user, $expires, ['foo' => 'bar']);
+
+        $hasher->acceptSignatureHash('john', $expires, $hash, ['foo' => 'bar']);
+
+        $this->expectException(InvalidSignatureException::class);
+        $hasher->acceptSignatureHash('john:'.base64_encode('foo').'_'.base64_encode('bar'), $expires, $hash);
+    }
+
+    public function testAcceptSignatureHashRejectsParametersReadFromTheIdentifier()
+    {
+        $user = new TestSignatureUser('john:'.base64_encode('foo').'_'.base64_encode('bar'), 'my-password');
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 'secret');
+
+        $expires = time() + 3600;
+        $hash = $hasher->computeSignatureHash($user, $expires);
+
+        $this->expectException(InvalidSignatureException::class);
+        $hasher->acceptSignatureHash('john', $expires, $hash, ['foo' => 'bar']);
+    }
+
     public function testAcceptSignatureHashExpired()
     {
         $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), [], 'secret');

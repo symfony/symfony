@@ -122,7 +122,7 @@ class SignatureHasher
         $parameters = 2 < \func_num_args() ? func_get_arg(2) : [];
         $fieldsHash = $this->computeFieldsHash($user, $parameters, $this->secrets[0]);
 
-        return $this->generateHash($this->secrets[0], $fieldsHash.':'.$expires.':'.$user->getUserIdentifier().self::squashParameters($parameters)).$fieldsHash;
+        return $this->generateHash($this->secrets[0], $fieldsHash.self::squashParameters($parameters).':'.$expires.':'.$user->getUserIdentifier()).$fieldsHash;
     }
 
     /**
@@ -162,7 +162,8 @@ class SignatureHasher
         }
 
         $hmac = substr($hash, 0, 44);
-        $payload = substr($hash, 44).':'.$expires.':'.$userIdentifier.self::squashParameters($parameters);
+        // the parameters come before the identifier, so that no identifier can be read as parameters
+        $payload = substr($hash, 44).self::squashParameters($parameters).':'.$expires.':'.$userIdentifier;
 
         return array_any($this->secrets, fn ($secret) => hash_equals($this->generateHash($secret, $payload), $hmac));
     }

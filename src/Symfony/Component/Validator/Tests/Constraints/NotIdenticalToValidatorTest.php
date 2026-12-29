@@ -56,7 +56,8 @@ class NotIdenticalToValidatorTest extends AbstractComparisonValidatorTestCase
             [new \DateTime('2000-01-01'), new \DateTime('2000-01-01')],
             [new \DateTime('2001-01-01'), '2000-01-01'],
             [new \DateTime('2000-01-01'), '2000-01-01'],
-            [new \DateTime('2001-01-01'), '2000-01-01'],
+            [new \DateTime('2000-01-01'), new \DateTimeImmutable('2000-01-01')],
+            [new \DateTime('2000-01-01 UTC'), new \DateTime('2000-01-01 01:00:00 +01:00')],
             [new \DateTime('2000-01-01 UTC'), '2000-01-01 UTC'],
             [null, 1],
         ];

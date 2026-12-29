@@ -2509,6 +2509,34 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertSame(1.5, $normalizer->denormalize(['foo' => 1.5], UnionIntFloatPropertyDummy::class, XmlEncoder::FORMAT)->foo);
     }
 
+    #[DataProvider('provideOutOfRangeIntegers')]
+    public function testRejectOutOfRangeInteger(string $format, string $value)
+    {
+        $normalizer = new AbstractObjectNormalizerWithMetadataAndPropertyTypeExtractors();
+
+        $this->expectException(NotNormalizableValueException::class);
+        $normalizer->denormalize(['foo' => $value], IntPropertyDummy::class, $format);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    #[DataProvider('provideOutOfRangeIntegers')]
+    public function testRejectOutOfRangeIntegerWithLegacyTypes(string $format, string $value)
+    {
+        $normalizer = new AbstractObjectNormalizerWithMetadataAndLegacyUnionPropertyTypeExtractor([new LegacyType(LegacyType::BUILTIN_TYPE_INT)]);
+
+        $this->expectException(NotNormalizableValueException::class);
+        $normalizer->denormalize(['foo' => $value], IntPropertyDummy::class, $format);
+    }
+
+    public static function provideOutOfRangeIntegers(): iterable
+    {
+        foreach ([XmlEncoder::FORMAT, CsvEncoder::FORMAT] as $format) {
+            yield [$format, \PHP_INT_MAX.'0'];
+            yield [$format, \PHP_INT_MIN.'0'];
+        }
+    }
+
     public function testXmlFloatIsNotTruncatedToInt()
     {
         $normalizer = new AbstractObjectNormalizerWithMetadataAndPropertyTypeExtractors();

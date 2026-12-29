@@ -68,6 +68,23 @@ class ChoicesToValuesTransformerTest extends TestCase
         $this->assertSame($out, $this->transformerWithNull->reverseTransform($inWithNull));
     }
 
+    public function testReverseTransformPreservesSubmittedKeys()
+    {
+        $this->assertSame([5 => 'X', 2 => false], $this->transformer->reverseTransform([5 => 'X', 2 => '0']));
+    }
+
+    public function testReverseTransformPreservesRepeatedChoices()
+    {
+        $this->assertSame([null, 'X', null], $this->transformerWithNull->reverseTransform(['3', '2', '3']));
+    }
+
+    public function testReverseTransformRejectsPartiallyMatchedValues()
+    {
+        $this->expectException(TransformationFailedException::class);
+
+        $this->transformer->reverseTransform(['X', 'missing']);
+    }
+
     public function testReverseTransformNull()
     {
         $this->assertSame([], $this->transformer->reverseTransform(null));

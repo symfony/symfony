@@ -48,7 +48,7 @@ class ImportMapConfigReader
 
         $entries = new ImportMapEntries();
         foreach ($importMapConfig as $importName => $data) {
-            $validKeys = ['path', 'version', 'type', 'entrypoint', 'package_specifier', 'esm'];
+            $validKeys = ['path', 'version', 'type', 'entrypoint', 'package_specifier', 'esm', 'extra_files'];
             if ($invalidKeys = array_diff(array_keys($data), $validKeys)) {
                 throw new \InvalidArgumentException(\sprintf('The following keys are not valid for the importmap entry "%s": "%s". Valid keys are: "%s".', $importName, implode('", "', $invalidKeys), implode('", "', $validKeys)));
             }
@@ -63,6 +63,9 @@ class ImportMapConfigReader
                 if (isset($data['package_specifier'])) {
                     throw new RuntimeException(\sprintf('The importmap entry "%s" cannot have both a "path" and "package_specifier" option.', $importName));
                 }
+                if (isset($data['extra_files'])) {
+                    throw new RuntimeException(\sprintf('The importmap entry "%s" cannot have both a "path" and "extra_files" option.', $importName));
+                }
 
                 $entries->add(ImportMapEntry::createLocal($importName, $type, $data['path'], $isEntrypoint));
 
@@ -76,7 +79,7 @@ class ImportMapConfigReader
             }
 
             $packageModuleSpecifier = $data['package_specifier'] ?? $importName;
-            $entries->add($this->createRemoteEntry($importName, $type, $version, $packageModuleSpecifier, $isEntrypoint, $data['esm'] ?? true));
+            $entries->add($this->createRemoteEntry($importName, $type, $version, $packageModuleSpecifier, $isEntrypoint, $data['esm'] ?? true, $data['extra_files'] ?? []));
         }
 
         return $this->rootImportMapEntries = $entries;
@@ -96,6 +99,9 @@ class ImportMapConfigReader
                 }
                 if (!$entry->useEsm) {
                     $config['esm'] = false;
+                }
+                if ($entry->extraFiles) {
+                    $config['extra_files'] = $entry->extraFiles;
                 }
             } else {
                 $config['path'] = $entry->path;
@@ -136,6 +142,7 @@ class ImportMapConfigReader
              *     type?: 'js'|'css'|'json',
              *     entrypoint?: bool,
              *     esm?: bool,                 // Whether jsDelivr's ESM build is used, defaults to true
+             *     extra_files?: string[],     // Other files of the package to download, e.g. WebAssembly modules
              * }>
              */
             return $map;
@@ -153,12 +160,13 @@ class ImportMapConfigReader
     /**
      * @param bool $useEsm Whether jsDelivr's ESM build is used instead of the raw package files
      */
-    public function createRemoteEntry(string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint /* , bool $useEsm = true */): ImportMapEntry
+    public function createRemoteEntry(string $importName, ImportMapType $type, string $version, string $packageModuleSpecifier, bool $isEntrypoint /* , bool $useEsm = true, array $extraFiles = [] */): ImportMapEntry
     {
         $useEsm = 5 < \func_num_args() ? func_get_arg(5) : true;
+        $extraFiles = 6 < \func_num_args() ? func_get_arg(6) : [];
         $path = $this->remotePackageStorage->getDownloadPath($packageModuleSpecifier, $type);
 
-        return ImportMapEntry::createRemote($importName, $type, $path, $version, $packageModuleSpecifier, $isEntrypoint, $useEsm);
+        return ImportMapEntry::createRemote($importName, $type, $path, $version, $packageModuleSpecifier, $isEntrypoint, $useEsm, $extraFiles);
     }
 
     /**

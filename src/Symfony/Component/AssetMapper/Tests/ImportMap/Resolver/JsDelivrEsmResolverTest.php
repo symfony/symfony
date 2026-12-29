@@ -492,6 +492,34 @@ class JsDelivrEsmResolverTest extends TestCase
         $resolver->downloadPackages(['package' => self::createRemoteEntry('package', '1.0.0')]);
     }
 
+    public function testUnavailableWebAssemblyModuleIsSkipped()
+    {
+        $content = 'fetch(new URL("kernel.wasm",new URL("/npm/kernel@1.2.3/web.js",import.meta.url).href)),fetch(new URL("simd.wasm",new URL("/npm/kernel@1.2.3/web.js",import.meta.url).href))';
+        $httpClient = new MockHttpClient(static fn (string $method, string $url) => match ($url) {
+            'https://cdn.jsdelivr.net/npm/kernel@1.2.3/+esm' => new MockResponse($content),
+            'https://cdn.jsdelivr.net/npm/kernel@1.2.3/kernel.wasm' => new MockResponse('File size exceeded the configured limit of 50 MB.', ['http_code' => 403]),
+            'https://cdn.jsdelivr.net/npm/kernel@1.2.3/simd.wasm' => new MockResponse("\0asm"),
+        });
+
+        $contents = (new JsDelivrEsmResolver($httpClient))->downloadPackages(['kernel' => self::createRemoteEntry('kernel', '1.2.3')]);
+
+        $this->assertSame('fetch(new URL("kernel.wasm",new URL("/npm/kernel@1.2.3/web.js",import.meta.url).href)),fetch(new URL(import.meta.resolve("./simd.wasm")))', $contents['kernel']['content']);
+        $this->assertSame(['/simd.wasm' => "\0asm"], $contents['kernel']['extraFiles']);
+    }
+
+    public function testUnavailableExtraFile()
+    {
+        $httpClient = new MockHttpClient([
+            new MockResponse('fetch(new URL("kernel.wasm",new URL("/npm/kernel@1.2.3/web.js",import.meta.url).href))'),
+            new MockResponse('Not found', ['http_code' => 404]),
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 404 downloading extra imported files from jsDelivr for "kernel".');
+
+        (new JsDelivrEsmResolver($httpClient))->downloadPackages(['kernel' => self::createRemoteEntry('kernel', '1.2.3', ImportMapType::JS, null, true, ['kernel.wasm'])]);
+    }
+
     public static function provideDownloadPackagesTests()
     {
         yield 'single package' => [
@@ -834,6 +862,107 @@ class JsDelivrEsmResolverTest extends TestCase
                     'extraFiles' => [
                         '/dist/icons.svg' => "<svg></svg>\n//# sourceMappingURL=icons.svg.map\n",
                     ],
+                ],
+            ],
+        ];
+
+        yield 'extra files of the importmap entry are downloaded' => [
+            ['kernel' => self::createRemoteEntry('kernel', version: '1.2.3', extraFiles: ['dist/kernel.wasm', '/dist/worker.js'])],
+            [
+                [
+                    'url' => '/kernel@1.2.3/+esm',
+                    'body' => 'console.log()',
+                ],
+                [
+                    'url' => '/kernel@1.2.3/dist/kernel.wasm',
+                    'body' => "\0asm\x01\0\0\0",
+                ],
+                [
+                    'url' => '/kernel@1.2.3/dist/worker.js',
+                    'body' => 'import "./tasks.js";',
+                ],
+                [
+                    'url' => '/kernel@1.2.3/dist/tasks.js',
+                    'body' => 'console.log()',
+                ],
+            ],
+            [
+                'kernel' => [
+                    'content' => 'console.log()',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/dist/kernel.wasm' => "\0asm\x01\0\0\0",
+                        '/dist/worker.js' => 'import "./tasks.js";',
+                        '/dist/tasks.js' => 'console.log()',
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'WebAssembly modules loaded with import.meta.url are downloaded' => [
+            ['@kernel/web' => self::createRemoteEntry('@kernel/web', version: '1.2.3', extraFiles: ['dist/esm/kernel.wasm'])],
+            [
+                [
+                    'url' => '/@kernel/web@1.2.3/+esm',
+                    'body' => 'const a=new URL("/npm/@kernel/web@1.2.3/dist/esm/kernel.js",import.meta.url).href,b=new URL("kernel.wasm",new URL("/npm/@kernel/web@1.2.3/dist/esm/kernel.js",import.meta.url).href).href,c=new URL("../simd.wasm",new URL("/npm/@kernel/web@1.2.3/dist/esm/kernel.js",import.meta.url).href)',
+                ],
+                [
+                    'url' => '/@kernel/web@1.2.3/dist/esm/kernel.wasm',
+                    'body' => "\0asm\x01\0\0\0",
+                ],
+                [
+                    'url' => '/@kernel/web@1.2.3/dist/simd.wasm',
+                    'body' => "\0asm\x01\0\0\0",
+                ],
+            ],
+            [
+                '@kernel/web' => [
+                    'content' => 'const a=new URL("/npm/@kernel/web@1.2.3/dist/esm/kernel.js",import.meta.url).href,b=new URL(import.meta.resolve("./dist/esm/kernel.wasm")).href,c=new URL(import.meta.resolve("./dist/simd.wasm"))',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/dist/esm/kernel.wasm' => "\0asm\x01\0\0\0",
+                        '/dist/simd.wasm' => "\0asm\x01\0\0\0",
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'WebAssembly modules are relative to the path of the importmap entry' => [
+            ['kernel/dist/web' => self::createRemoteEntry('kernel/dist/web', version: '1.2.3')],
+            [
+                [
+                    'url' => '/kernel@1.2.3/dist/web/+esm',
+                    'body' => 'fetch(new URL("kernel.wasm",new URL("/npm/kernel@1.2.3/lib/web.js",import.meta.url).href))',
+                ],
+                [
+                    'url' => '/kernel@1.2.3/lib/kernel.wasm',
+                    'body' => "\0asm\x01\0\0\0",
+                ],
+            ],
+            [
+                'kernel/dist/web' => [
+                    'content' => 'fetch(new URL(import.meta.resolve("../lib/kernel.wasm")))',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/lib/kernel.wasm' => "\0asm\x01\0\0\0",
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'URLs that are not WebAssembly modules of the package are kept' => [
+            ['kernel' => self::createRemoteEntry('kernel', version: '1.2.3')],
+            [
+                [
+                    'url' => '/kernel@1.2.3/+esm',
+                    'body' => $content = 'new Worker(new URL("worker.js",new URL("/npm/kernel@1.2.3/web.js",import.meta.url).href)),fetch(new URL("https://example.com/kernel.wasm",new URL("/npm/kernel@1.2.3/web.js",import.meta.url).href)),fetch(new URL("other.wasm",new URL("/npm/other@1.2.3/web.js",import.meta.url).href))',
+                ],
+            ],
+            [
+                'kernel' => [
+                    'content' => $content,
+                    'dependencies' => [],
+                    'extraFiles' => [],
                 ],
             ],
         ];
@@ -1373,10 +1502,10 @@ class JsDelivrEsmResolverTest extends TestCase
         ];
     }
 
-    private static function createRemoteEntry(string $importName, string $version, ImportMapType $type = ImportMapType::JS, ?string $packageSpecifier = null, bool $useEsm = true): ImportMapEntry
+    private static function createRemoteEntry(string $importName, string $version, ImportMapType $type = ImportMapType::JS, ?string $packageSpecifier = null, bool $useEsm = true, array $extraFiles = []): ImportMapEntry
     {
         $packageSpecifier ??= $importName;
 
-        return ImportMapEntry::createRemote($importName, $type, 'does not matter', $version, $packageSpecifier, false, $useEsm);
+        return ImportMapEntry::createRemote($importName, $type, 'does not matter', $version, $packageSpecifier, false, $useEsm, $extraFiles);
     }
 }

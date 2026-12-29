@@ -57,7 +57,7 @@ class RemotePackageDownloader
                 isset($installed[$entry->importName])
                 && $installed[$entry->importName]['version'] === $entry->version
                 && $this->remotePackageStorage->isDownloaded($entry)
-                && $this->areAllExtraFilesDownloaded($entry, $installed[$entry->importName]['extraFiles'])
+                && $this->areAllExtraFilesDownloaded($entry, [...$installed[$entry->importName]['extraFiles'], ...$entry->extraFiles])
             ) {
                 $newInstalled[$entry->importName] = $installed[$entry->importName];
                 continue;

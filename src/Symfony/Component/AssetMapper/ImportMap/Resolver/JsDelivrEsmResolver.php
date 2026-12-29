@@ -210,6 +210,7 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
         $contents = [];
         $extraFileResponses = [];
         $requestedExtraFiles = [];
+        $wasmUrls = [];
         foreach ($importMapEntries as $package => $entry) {
             // don't keep the content of all the responses in memory
             $response = $responses[$package];
@@ -226,8 +227,16 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
 
             $dependencies = [];
             $extraFiles = [];
+            foreach ($entry->extraFiles as $file) {
+                $extraFiles[Path::canonicalize('/'.$file)] = false;
+            }
+            $content = $this->makeImportsBare($response->getContent(), $dependencies, $extraFiles, $entry->type, $entry->getPackagePathString(), $entry->useEsm);
+            if (ImportMapType::JS === $entry->type && $entry->useEsm) {
+                $wasmUrls[$package] = $this->findWasmUrls($content, $entry);
+                $extraFiles += array_fill_keys($wasmUrls[$package], true);
+            }
             $contents[$package] = [
-                'content' => $this->makeImportsBare($response->getContent(), $dependencies, $extraFiles, $entry->type, $entry->getPackagePathString(), $entry->useEsm),
+                'content' => $content,
                 'dependencies' => $dependencies,
                 'extraFiles' => [],
             ];
@@ -268,8 +277,8 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
         foreach ($packageFileResponses as $package => $responses) {
             foreach ($responses as [$response, $extraFile, $packageName, $version, $isLazy]) {
                 if (200 !== $response->getStatusCode()) {
-                    // the package works without the missing files that it imports lazily
-                    if (!$isLazy || 404 !== $response->getStatusCode()) {
+                    // the package works without the missing files that it imports lazily, and it may work without its WebAssembly modules
+                    if (!$isLazy || (404 !== $response->getStatusCode() && !\in_array($extraFile, $wasmUrls[$package] ?? [], true))) {
                         $extraFileErrors[] = [$package, $response];
                     }
                     continue;
@@ -311,6 +320,18 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
             $packages = implode('", "', array_column($extraFileErrors, 0));
 
             throw new RuntimeException(\sprintf('Error %d downloading extra imported files from jsDelivr for "%s". Response: ', $response->getStatusCode(), $packages).$response->getContent(false), 0, $e);
+        }
+
+        foreach ($wasmUrls as $package => $urls) {
+            $directory = Path::canonicalize(\dirname('/'.$importMapEntries[$package]->getPackagePathString()));
+
+            foreach ($urls as $url => $file) {
+                // the package may work without the file, so keep the URL when the file can't be downloaded
+                if (isset($contents[$package]['extraFiles'][$file])) {
+                    $path = Path::makeRelative($file, $directory);
+                    $contents[$package]['content'] = str_replace($url, \sprintf('new URL(import.meta.resolve("%s"))', str_starts_with($path, '../') ? $path : './'.$path), $contents[$package]['content']);
+                }
+            }
         }
 
         if (!$this->downloadLicenses) {
@@ -446,6 +467,28 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
         }
 
         return preg_replace('{/\*# sourceMappingURL=[^ ]*+ \*/}', '', $content);
+    }
+
+    /**
+     * Finds the WebAssembly modules that the package loads.
+     *
+     * jsDelivr turns "new URL('file.wasm', import.meta.url)" into
+     * "new URL('file.wasm',new URL("/npm/package@version/path/to/source.js",import.meta.url).href)".
+     *
+     * @return array<string, string> The paths of the files in the package, indexed by the code that creates their URL
+     */
+    private function findWasmUrls(string $content, ImportMapEntry $entry): array
+    {
+        $pattern = \sprintf('#new URL\((["\'`])((?![a-z][a-z\d+.-]*:|/)[^"\'`\\\\$?\#]+\.wasm)\1,new URL\("/npm/%s@[^/"]+(/[^"]+)",import\.meta\.url\)\.href\)#i', preg_quote($entry->getPackageName(), '#'));
+
+        preg_match_all($pattern, $content, $matches, \PREG_SET_ORDER);
+
+        $urls = [];
+        foreach ($matches as [$url, , $path, $sourcePath]) {
+            $urls[$url] = $this->resolveRelativePackagePath($sourcePath, $path);
+        }
+
+        return $urls;
     }
 
     private function resolveRelativePackagePath(string $sourceFilePath, string $path): string

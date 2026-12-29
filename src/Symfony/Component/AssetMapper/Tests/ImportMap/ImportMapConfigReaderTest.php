@@ -61,6 +61,7 @@ class ImportMapConfigReaderTest extends TestCase
                 ],
                 'remote_package' => [
                     'version' => '3.2.1',
+                    'extra_files' => ['dist/module.wasm'],
                 ],
                 'type_css' => [
                     'path' => 'styles/app.css',
@@ -101,6 +102,7 @@ class ImportMapConfigReaderTest extends TestCase
         $this->assertSame('js', $remotePackageEntry->type->value);
         $this->assertFalse($remotePackageEntry->isEntrypoint);
         $this->assertSame('remote_package', $remotePackageEntry->packageModuleSpecifier);
+        $this->assertSame(['dist/module.wasm'], $remotePackageEntry->extraFiles);
 
         $typeCssEntry = $allEntries[5];
         $this->assertSame('css', $typeCssEntry->type->value);
@@ -235,6 +237,27 @@ class ImportMapConfigReaderTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('The importmap entry "app" has an invalid "type" value "wat". Valid values are: "js", "css", "json".');
+
+        $reader->getEntries();
+    }
+
+    public function testGetEntriesThrowsOnExtraFilesOfLocalEntry()
+    {
+        $configPath = $this->writableRoot.'/importmap.php';
+        file_put_contents($configPath, <<<'EOF'
+            <?php
+            return [
+                'app' => [
+                    'path' => 'app.js',
+                    'extra_files' => ['module.wasm'],
+                ],
+            ];
+            EOF);
+
+        $reader = new ImportMapConfigReader($configPath, $this->createStub(RemotePackageStorage::class));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The importmap entry "app" cannot have both a "path" and "extra_files" option.');
 
         $reader->getEntries();
     }

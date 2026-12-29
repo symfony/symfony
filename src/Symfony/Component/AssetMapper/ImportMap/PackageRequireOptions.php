@@ -20,6 +20,9 @@ final class PackageRequireOptions
 {
     public readonly string $importName;
 
+    /**
+     * @param string[] $extraFiles
+     */
     public function __construct(
         /**
          * The "package-name/path" of the remote package.
@@ -30,6 +33,7 @@ final class PackageRequireOptions
         public readonly ?string $path = null,
         public readonly bool $entrypoint = false,
         public readonly bool $useEsm = true,
+        public readonly array $extraFiles = [],
     ) {
         $this->importName = $importName ?: $packageModuleSpecifier;
     }

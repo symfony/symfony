@@ -417,6 +417,18 @@ class SymfonyStyleTest extends TestCase
         $this->assertSame("\n\nNext\n----\n\n", self::normalizeLineBreaks($output->fetch()));
     }
 
+    public function testTitleAndSectionUnderlineTheLongestLine()
+    {
+        $output = new BufferedOutput();
+        $style = new SymfonyStyle(new ArrayInput([]), $output);
+
+        $style->title("Long title\nend");
+        $style->section("<info>ab</info>\nabcd");
+        $style->section('Åland');
+
+        $this->assertSame("\nLong title\nend\n==========\n\nab\nabcd\n----\n\nÅland\n-----\n\n", self::normalizeLineBreaks($output->fetch()));
+    }
+
     public function testMemoryConsumption()
     {
         $io = new SymfonyStyle(new ArrayInput([]), new NullOutput());

@@ -109,6 +109,24 @@ class TextDescriptorTest extends AbstractDescriptorTestCase
         $this->assertStringContainsString('attribute: <info>attribute</info>', $output);
     }
 
+    public function testDescribeContainerEnvVarsKeepsTextThatLooksLikeStyleTags()
+    {
+        $dump = tempnam(sys_get_temp_dir(), 'container_dump');
+        file_put_contents($dump, '%env(FOO)%');
+
+        try {
+            $builder = new ContainerBuilder();
+            $builder->setParameter('debug.container.dump', $dump);
+            $builder->setParameter('env(FOO)', '<info>foo</info>');
+
+            foreach ([['env-vars' => true], ['env-vars' => true, 'name' => 'FOO']] as $options) {
+                $this->assertStringContainsString('<info>foo</info>', $this->describeAsText($builder, $options));
+            }
+        } finally {
+            unlink($dump);
+        }
+    }
+
     private function describeAsText(object $object, array $options = []): string
     {
         $output = new BufferedOutput(BufferedOutput::VERBOSITY_NORMAL, false);

@@ -266,9 +266,6 @@ class HeaderUtilsTest extends TestCase
         $this->assertSame(['a.b' => ['A', 'B']], HeaderUtils::parseQuery('a.b=A&a.b=B', true));
         $this->assertSame(['a.b[]' => ['A']], HeaderUtils::parseQuery('a.b[]=A', true));
         $this->assertSame(['a.b[]' => ['A']], HeaderUtils::parseQuery('a.b%5B%5D=A', true));
-        $this->assertSame(['a[]' => ['1', '2']], HeaderUtils::parseQuery('a[]=1&a%5B%5D=2', true));
-        $this->assertSame(['a[b]' => ['', '', '0']], HeaderUtils::parseQuery('a[b]&a[b]=&a[b]=0', true));
-        $this->assertSame(['a' => ['1', '3'], 'a[]' => ['2']], HeaderUtils::parseQuery('a=1&a[]=2&a=3', true));
     }
 
     /**

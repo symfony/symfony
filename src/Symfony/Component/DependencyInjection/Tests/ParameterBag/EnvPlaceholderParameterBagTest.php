@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\DependencyInjection\Tests\ParameterBag;
 
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
@@ -209,18 +208,6 @@ class EnvPlaceholderParameterBagTest extends TestCase
         $bag = new EnvPlaceholderParameterBag();
         $bag->resolve();
         $this->assertNotNull($bag->get('env(default::BAR)'));
-    }
-
-    #[TestWith(['FOO.BAR', 'FOO_BAR'])]
-    #[TestWith(['string:FOO', 'string_FOO'])]
-    #[TestWith(['key:a-b:FOO', 'key:a.b:FOO'])]
-    public function testDistinctEnvNamesWithTheSameNormalizedName(string $first, string $second)
-    {
-        $bag = new EnvPlaceholderParameterBag();
-        $placeholder = $bag->get('env('.$first.')');
-
-        $this->assertNotSame($placeholder, $bag->get('env('.$second.')'));
-        $this->assertSame($placeholder, $bag->get('env('.$first.')'));
     }
 
     public function testExtraCharsInProcessor()

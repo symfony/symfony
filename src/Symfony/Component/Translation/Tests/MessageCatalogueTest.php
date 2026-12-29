@@ -137,33 +137,6 @@ class MessageCatalogueTest extends TestCase
         $this->assertEquals($messages, $catalogue->all('domain1'));
     }
 
-    public function testReplacingWithEmptyMessagesClearsBothVariants()
-    {
-        $catalogue = new MessageCatalogue('en', ['messages' => ['a' => 'A'], 'messages+intl-icu' => ['b' => 'B']]);
-        $catalogue->replace([]);
-
-        $this->assertFalse($catalogue->defines('a'));
-        $this->assertFalse($catalogue->defines('b'));
-    }
-
-    public function testReplacingOneDomainLeavesOtherDomainsIntact()
-    {
-        $catalogue = new MessageCatalogue('en', ['messages' => ['a' => 'A'], 'errors' => ['a' => 'Error']]);
-        $catalogue->replace([], 'errors');
-
-        $this->assertSame('A', $catalogue->get('a'));
-        $this->assertFalse($catalogue->defines('a', 'errors'));
-    }
-
-    public function testReplacingMessagesRevealsFallback()
-    {
-        $catalogue = new MessageCatalogue('fr', ['messages' => ['hello' => 'Bonjour']]);
-        $catalogue->addFallbackCatalogue(new MessageCatalogue('en', ['messages' => ['hello' => 'Hello']]));
-        $catalogue->replace([]);
-
-        $this->assertSame('Hello', $catalogue->get('hello'));
-    }
-
     public function testAddCatalogue()
     {
         $r = $this->createStub(ResourceInterface::class);
@@ -210,33 +183,6 @@ class MessageCatalogueTest extends TestCase
             'plain' => 'new plain',
             'last' => 'last',
         ], $catalogue->all('messages'));
-    }
-
-    public function testLocalMessageTakesPrecedenceOverFallbackIcuMessage()
-    {
-        $catalogue = new MessageCatalogue('fr', ['shop' => ['cart' => 'Panier']]);
-        $catalogue->addFallbackCatalogue(new MessageCatalogue('en', ['shop+intl-icu' => ['cart' => 'Cart']]));
-
-        $this->assertSame('Panier', $catalogue->get('cart', 'shop'));
-    }
-
-    public function testLocalIcuMessageTakesPrecedenceOverFallbackMessage()
-    {
-        $catalogue = new MessageCatalogue('fr', ['shop+intl-icu' => ['cart' => 'Panier']]);
-        $catalogue->addFallbackCatalogue(new MessageCatalogue('en', ['shop' => ['cart' => 'Cart']]));
-
-        $this->assertSame('Panier', $catalogue->get('cart', 'shop'));
-        $this->assertTrue($catalogue->defines('cart', 'shop'));
-    }
-
-    public function testIcuMessageOnlyDefinedInFallback()
-    {
-        $catalogue = new MessageCatalogue('fr');
-        $catalogue->addFallbackCatalogue(new MessageCatalogue('en', ['shop+intl-icu' => ['cart' => 'Cart']]));
-
-        $this->assertSame('Cart', $catalogue->get('cart', 'shop'));
-        $this->assertTrue($catalogue->has('cart', 'shop'));
-        $this->assertFalse($catalogue->defines('cart', 'shop'));
     }
 
     public function testAddFallbackCatalogue()

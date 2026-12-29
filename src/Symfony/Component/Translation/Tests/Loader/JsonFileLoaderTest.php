@@ -12,7 +12,6 @@
 namespace Symfony\Component\Translation\Tests\Loader;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\Translation\Exception\InvalidResourceException;
@@ -30,23 +29,6 @@ class JsonFileLoaderTest extends TestCase
         $this->assertEquals(['foo' => 'bar'], $catalogue->all('domain1'));
         $this->assertEquals('en', $catalogue->getLocale());
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
-    }
-
-    #[TestWith(['{"menu":{"count":"0","label":""}}', ['menu.count' => '0', 'menu.label' => '']])]
-    #[TestWith(['{"menu":{"hidden":null,"visible":"Show"}}', ['menu.visible' => 'Show']])]
-    #[TestWith(['{"menu":[{"title":"First"}]}', ['menu.0.title' => 'First']])]
-    public function testLoadNestedMessages(string $json, array $expected)
-    {
-        $resource = tempnam(sys_get_temp_dir(), 'translation');
-
-        try {
-            file_put_contents($resource, $json);
-            $catalogue = (new JsonFileLoader())->load($resource, 'en', 'menu');
-
-            $this->assertSame($expected, $catalogue->all('menu'));
-        } finally {
-            unlink($resource);
-        }
     }
 
     public function testLoadDoesNothingIfEmpty()

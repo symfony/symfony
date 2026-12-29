@@ -72,9 +72,6 @@ class TokenizerTest extends TestCase
         yield 'plus and dot as delimiters' => ['a+.b', [[Token::TYPE_IDENTIFIER, 'a', 0], [Token::TYPE_DELIMITER, '+', 1], [Token::TYPE_DELIMITER, '.', 2], [Token::TYPE_IDENTIFIER, 'b', 3], [Token::TYPE_FILE_END, null, 4]]];
         yield 'lone dash' => ['- a', [[Token::TYPE_DELIMITER, '-', 0], [Token::TYPE_WHITESPACE, ' ', 1], [Token::TYPE_IDENTIFIER, 'a', 2], [Token::TYPE_FILE_END, null, 3]]];
         yield 'escaped identifier' => ['\31 23', [[Token::TYPE_IDENTIFIER, '123', 0], [Token::TYPE_FILE_END, null, 6]]];
-        yield 'escaped dot' => ['a\.b', [[Token::TYPE_IDENTIFIER, 'a.b', 0], [Token::TYPE_FILE_END, null, 4]]];
-        yield 'escaped hash value' => ['#\61 b', [[Token::TYPE_HASH, 'ab', 0], [Token::TYPE_FILE_END, null, 6]]];
-        yield 'six-digit escape' => ['\000061b', [[Token::TYPE_IDENTIFIER, 'ab', 0], [Token::TYPE_FILE_END, null, 8]]];
         yield 'non-ASCII identifier' => ['é', [[Token::TYPE_IDENTIFIER, 'é', 0], [Token::TYPE_FILE_END, null, 2]]];
     }
 

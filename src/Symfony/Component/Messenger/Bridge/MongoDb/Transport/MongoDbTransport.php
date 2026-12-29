@@ -14,8 +14,8 @@ namespace Symfony\Component\Messenger\Bridge\MongoDb\Transport;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
-use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
@@ -25,7 +25,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
 /**
  * @author Alessandro Lai <alessandro.lai85@gmail.com>
  */
-class MongoDbTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, MessageCountAwareInterface, ListableReceiverInterface, QueueReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
+class MongoDbTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, QueueStatsAwareInterface, ListableReceiverInterface, QueueReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
 {
     private MongoDbReceiver $receiver;
     private MongoDbSender $sender;
@@ -92,6 +92,11 @@ class MongoDbTransport implements TransportInterface, BatchSenderInterface, Setu
     public function getMessageCount(): int
     {
         return $this->getReceiver()->getMessageCount();
+    }
+
+    public function getQueueStats(): array
+    {
+        return $this->getReceiver()->getQueueStats();
     }
 
     public function setup(): void

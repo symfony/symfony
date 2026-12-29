@@ -340,6 +340,40 @@ class Connection
     }
 
     /**
+     * @return array{count: int, delayed: int, oldest_ready_age: int|null}
+     *
+     * @throws TransportException
+     */
+    public function getQueueStats(): array
+    {
+        $query = $this->createAvailableMessagesQuery();
+        $now = $query['availableAt']['$lte'];
+        $query['availableAt'] = ['$type' => 'date'];
+
+        try {
+            $result = $this->collection->aggregate([
+                ['$match' => $query],
+                ['$group' => [
+                    '_id' => null,
+                    'total' => ['$sum' => 1],
+                    'ready' => ['$sum' => ['$cond' => [['$lte' => ['$availableAt', $now]], 1, 0]]],
+                    'age' => ['$max' => ['$subtract' => [$now, '$availableAt']]],
+                ]],
+            ], $this->setTypeMapOption())->toArray()[0] ?? null;
+        } catch (MongoDriverException $exception) {
+            throw new TransportException($exception->getMessage(), 0, $exception);
+        }
+
+        $ready = $result['ready'] ?? 0;
+
+        return [
+            'count' => $ready,
+            'delayed' => ($result['total'] ?? 0) - $ready,
+            'oldest_ready_age' => $ready ? intdiv($result['age'], 1000) : null,
+        ];
+    }
+
+    /**
      * @throws TransportException
      */
     public function getMessageCount(): int

@@ -80,6 +80,27 @@ class MongoDbTransportIntegrationTest extends TestCase
         }
     }
 
+    public function testQueueStats()
+    {
+        $clock = new MockClock();
+        $transport = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->assertSame(['count' => 0, 'delayed' => 0, 'oldest_ready_age' => null], $transport->getQueueStats());
+
+        $transport->send(new Envelope(new DummyMessage('Later'), [new DelayStamp(60000)]));
+        $transport->send(new Envelope(new DummyMessage('Now')));
+        $clock->sleep(15);
+        $this->assertSame(['count' => 1, 'delayed' => 1, 'oldest_ready_age' => 15], $transport->getQueueStats());
+
+        $this->assertCount(1, iterator_to_array($transport->get()));
+        $this->assertSame(['count' => 0, 'delayed' => 1, 'oldest_ready_age' => null], $transport->getQueueStats());
+
+        $clock->sleep(6);
+        $this->assertSame(['count' => 1, 'delayed' => 1, 'oldest_ready_age' => 21], $transport->getQueueStats());
+
+        $clock->sleep(39);
+        $this->assertSame(['count' => 2, 'delayed' => 0, 'oldest_ready_age' => 60], $transport->getQueueStats());
+    }
+
     public function testSendGetAckRoundtrip()
     {
         $sentEnvelope = $this->transport->send(new Envelope(new DummyMessage('Hi')));

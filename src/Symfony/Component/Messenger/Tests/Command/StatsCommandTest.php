@@ -16,6 +16,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Command\StatsCommand;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
 
 /**
@@ -54,6 +55,34 @@ class StatsCommandTest extends TestCase
             'another_message_countable',
             'unexisting',
         ]);
+    }
+
+    public function testQueueStats()
+    {
+        $transport = $this->createMock(QueueStatsAwareInterface::class);
+        $transport->expects($this->never())->method('getMessageCount');
+        $transport->method('getQueueStats')->willReturn(['count' => 3, 'delayed' => 2, 'oldest_ready_age' => 75]);
+        $command = new StatsCommand(new ServiceLocator(['orders' => static fn () => $transport]), ['orders']);
+        $tester = new CommandTester($command);
+        $tester->execute([]);
+
+        $this->assertMatchesRegularExpression('/orders\s+3\s+75 s\s+2/', $tester->getDisplay());
+
+        $tester->execute(['--format' => 'json']);
+        $this->assertJsonStringEqualsJsonString('{"transports":{"orders":{"count":3,"delayed":2,"oldest_ready_age":75}}}', $tester->getDisplay());
+    }
+
+    public function testQueueStatsWithAFigureTheTransportCannotProvide()
+    {
+        $transport = $this->createStub(QueueStatsAwareInterface::class);
+        $transport->method('getQueueStats')->willReturn(['count' => 3, 'delayed' => 2]);
+        $tester = new CommandTester(new StatsCommand(new ServiceLocator(['orders' => static fn () => $transport]), ['orders']));
+        $tester->execute([]);
+
+        $this->assertMatchesRegularExpression('/orders\s+3\s+-\s+2/', $tester->getDisplay());
+
+        $tester->execute(['--format' => 'json']);
+        $this->assertJsonStringEqualsJsonString('{"transports":{"orders":{"count":3,"delayed":2}}}', $tester->getDisplay());
     }
 
     public function testWithoutArgument()

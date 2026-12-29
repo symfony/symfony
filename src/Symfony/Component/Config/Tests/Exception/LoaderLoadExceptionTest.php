@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Config\Tests\Exception;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Exception\LoaderLoadException;
 
@@ -22,22 +23,18 @@ class LoaderLoadExceptionTest extends TestCase
         $this->assertEquals('Cannot load resource "resource".', $exception->getMessage());
     }
 
-    public function testMessageCannotLoadResourceWithType()
+    #[DataProvider('provideMissingLoaderForType')]
+    public function testMissingLoaderForType(string $type, string $expected)
     {
-        $exception = new LoaderLoadException('resource', null, 0, null, 'foobar');
-        $this->assertEquals('Cannot load resource "resource". Make sure there is a loader supporting the "foobar" type.', $exception->getMessage());
+        $exception = new LoaderLoadException('resource', null, 0, null, $type);
+        $this->assertEquals($expected, $exception->getMessage());
     }
 
-    public function testMessageCannotLoadResourceWithAnnotationType()
+    public static function provideMissingLoaderForType(): iterable
     {
-        $exception = new LoaderLoadException('resource', null, 0, null, 'annotation');
-        $this->assertEquals('Cannot load resource "resource". Make sure there is a loader supporting the "annotation" type.', $exception->getMessage());
-    }
-
-    public function testMessageCannotLoadResourceWithAttributeType()
-    {
-        $exception = new LoaderLoadException('resource', null, 0, null, 'attribute');
-        $this->assertEquals('Cannot load resource "resource". Make sure there is a loader supporting the "attribute" type.', $exception->getMessage());
+        yield ['foobar', 'Cannot load resource "resource". Make sure there is a loader supporting the "foobar" type.'];
+        yield ['annotation', 'Cannot load resource "resource". Make sure there is a loader supporting the "annotation" type.'];
+        yield ['attribute', 'Cannot load resource "resource". Make sure there is a loader supporting the "attribute" type.'];
     }
 
     public function testMessageCannotImportResourceFromSource()

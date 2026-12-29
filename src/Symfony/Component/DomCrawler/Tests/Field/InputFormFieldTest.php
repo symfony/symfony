@@ -16,11 +16,15 @@ use Symfony\Component\DomCrawler\Field\InputFormField;
 
 class InputFormFieldTest extends FormFieldTestCase
 {
-    public function testButtonUsesValueAttribute()
+    #[TestWith([['value' => 'save'], 'save'])]
+    #[TestWith([[], ''])]
+    #[TestWith([['value' => ''], ''])]
+    #[TestWith([['value' => '0'], '0'])]
+    public function testButtonUsesValueAttribute(array $attributes, string $expected)
     {
-        $node = $this->createNode('button', 'Submit', ['value' => 'save']);
+        $node = $this->createNode('button', 'Submit', $attributes);
 
-        $this->assertSame('save', (new InputFormField($node))->getValue());
+        $this->assertSame($expected, (new InputFormField($node))->getValue());
     }
 
     #[TestWith(['textarea', []])]

@@ -457,20 +457,24 @@ class CliDumper extends AbstractDumper
             goto href;
         }
 
-        $map = static::$controlCharsMap;
+        $cchrCount = 0;
         $startCchr = $this->colors ? "\033[m\033[{$this->styles['default']}m" : '';
         $endCchr = $this->colors ? "\033[m\033[{$this->styles[$style]}m" : '';
-        $value = preg_replace_callback(static::$controlCharsRx, static function ($c) use ($map, $startCchr, $endCchr) {
-            $s = $startCchr;
-            $c = $c[$i = 0];
-            do {
-                $s .= $map[$c[$i]] ?? \sprintf('\x%02X', \ord($c[$i]));
-            } while (isset($c[++$i]));
 
-            return $s.$endCchr;
-        }, $value, -1, $cchrCount);
+        if (preg_match(static::$controlCharsRx, $value)) {
+            $map = static::$controlCharsMap;
+            $value = preg_replace_callback(static::$controlCharsRx, static function ($c) use ($map, $startCchr, $endCchr) {
+                $s = $startCchr;
+                $c = $c[$i = 0];
+                do {
+                    $s .= $map[$c[$i]] ?? \sprintf('\x%02X', \ord($c[$i]));
+                } while (isset($c[++$i]));
 
-        if (!($attr['binary'] ?? false)) {
+                return $s.$endCchr;
+            }, $value, -1, $cchrCount);
+        }
+
+        if (!($attr['binary'] ?? false) && preg_match('/[\x80-\xFF]/', $value)) {
             $value = preg_replace_callback(static::$unicodeCharsRx, static function ($c) use (&$cchrCount, $startCchr, $endCchr) {
                 ++$cchrCount;
 

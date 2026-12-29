@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-29T08:08:34Z
+
+Thanks for taking the time to check these, Nicolas, and for catching the missing History case in #70649. I’m sorry for the extra review work. I checked that the tests passed, but I didn’t verify what regressions they caught beyond the existing suite.
+
+I’ll slow down and group related changes. Before proposing new tests, I’ll check that a specific change to the implementation passes the existing tests and fails the new ones, and include that example in the PR description. I’ll also go through the open test PRs with that in mind.

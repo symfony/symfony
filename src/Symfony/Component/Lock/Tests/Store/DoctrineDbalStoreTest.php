@@ -70,6 +70,35 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         return 1000000;
     }
 
+    public function testRefreshDoesNotTakeOverTheExpiredLockOfAnotherOwner()
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $store = new DoctrineDbalStore($connection);
+        $key = new Key(__METHOD__);
+        $other = new Key(__METHOD__);
+        $store->save($key);
+        $connection->executeStatement('UPDATE lock_keys SET key_expiration = 0');
+        $store->save($other);
+        $connection->executeStatement('UPDATE lock_keys SET key_expiration = 0');
+
+        $this->expectException(LockConflictedException::class);
+        $store->putOffExpiration($key, 30);
+    }
+
+    public function testRefreshAnExpiredLockThatNobodyElseAcquired()
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $store = new DoctrineDbalStore($connection);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $connection->executeStatement('UPDATE lock_keys SET key_expiration = 0');
+        $this->assertFalse($store->exists($key));
+
+        $store->putOffExpiration($key, 30);
+
+        $this->assertTrue($store->exists($key));
+    }
+
     public function getStore(): PersistingStoreInterface
     {
         $config = new Configuration();

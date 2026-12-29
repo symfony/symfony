@@ -107,7 +107,7 @@ final class TraceableCommand extends Command
         }
 
         ++$this->handledSignals[$signal]['handled'];
-        $this->handledSignals[$signal]['duration'] += $event->getDuration();
+        $this->handledSignals[$signal]['duration'] += $event->getLastPeriod()->getDuration();
         $this->handledSignals[$signal]['memory'] = max(
             $this->handledSignals[$signal]['memory'],
             $event->getMemory() >> 20
@@ -299,7 +299,7 @@ final class TraceableCommand extends Command
                 $output->getErrorOutput()->writeln((string) $event);
             }
 
-            $this->duration = $event->getDuration().' ms';
+            $this->duration = $event->getLastPeriod()->getDuration().' ms';
             $this->maxMemoryUsage = ($event->getMemory() >> 20).' MiB';
 
             $this->arguments = $input->getArguments();

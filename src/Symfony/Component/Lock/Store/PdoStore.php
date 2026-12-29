@@ -142,7 +142,7 @@ class PdoStore implements PersistingStoreInterface
     private function saveExisting(Key $key, bool $inTransaction): void
     {
         try {
-            $this->putOffExpiration($key, $this->initialTtl);
+            $this->updateExpiration($key, $this->initialTtl, true);
         } catch (\PDOException $e) {
             // The deadlock comes from other processes competing for the key. If it rolled back a transaction of the caller, the caller has to know.
             if ($inTransaction || '40001' !== ($e->errorInfo[0] ?? null)) {
@@ -196,23 +196,7 @@ class PdoStore implements PersistingStoreInterface
             throw new InvalidTtlException(\sprintf('"%s()" expects a TTL greater or equals to 1 second. Got "%s".', __METHOD__, $ttl));
         }
 
-        $key->reduceLifetime($ttl);
-
-        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement($ttl)}, $this->tokenCol = :token1 WHERE $this->idCol = :id AND ($this->tokenCol = :token2 OR $this->expirationCol <= {$this->getCurrentTimestampStatement()})";
-        $stmt = $this->getConnection()->prepare($sql);
-
-        $uniqueToken = $this->getUniqueToken($key);
-        $stmt->bindValue(':id', $this->getKeyName($key));
-        $stmt->bindValue(':token1', $uniqueToken);
-        $stmt->bindValue(':token2', $uniqueToken);
-        $result = $stmt->execute();
-
-        // If this method is called twice in the same second, the row wouldn't be updated. We have to call exists to know if we are the owner
-        if (!(\is_object($result) ? $result : $stmt)->rowCount() && !$this->exists($key)) {
-            throw new LockConflictedException();
-        }
-
-        $this->checkNotExpired($key);
+        $this->updateExpiration($key, $ttl, false);
     }
 
     public function delete(Key $key): void
@@ -399,5 +383,28 @@ class PdoStore implements PersistingStoreInterface
         }
 
         return $stmt;
+    }
+
+    private function updateExpiration(Key $key, float $ttl, bool $acquiring): void
+    {
+        $key->reduceLifetime($ttl);
+
+        // Refreshing must not take over the expired row of another owner, only a new acquisition can
+        $condition = $acquiring ? " OR $this->expirationCol <= {$this->getCurrentTimestampStatement()}" : '';
+        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement($ttl)}, $this->tokenCol = :token1 WHERE $this->idCol = :id AND ($this->tokenCol = :token2$condition)";
+        $stmt = $this->getConnection()->prepare($sql);
+
+        $uniqueToken = $this->getUniqueToken($key);
+        $stmt->bindValue(':id', $this->getKeyName($key));
+        $stmt->bindValue(':token1', $uniqueToken);
+        $stmt->bindValue(':token2', $uniqueToken);
+        $result = $stmt->execute();
+
+        // If this method is called twice in the same second, the row wouldn't be updated. We have to call exists to know if we are the owner
+        if (!(\is_object($result) ? $result : $stmt)->rowCount() && !$this->exists($key)) {
+            throw new LockConflictedException();
+        }
+
+        $this->checkNotExpired($key);
     }
 }

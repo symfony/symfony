@@ -444,25 +444,19 @@ class DateTimeNormalizerTest extends TestCase
         $this->normalizer->denormalize(['date' => '2023-03-03 00:00:00.000000', 'timezone_type' => 1, 'timezone' => '+01:00'], \DateTimeInterface::class);
     }
 
-    public function testDenormalizeNullThrowsException()
+    #[DataProvider('provideDenormalizeEmptyDate')]
+    public function testDenormalizeEmptyDate(?string $value)
     {
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage('The data is either not an string, an empty string, or null; you should pass a string that can be parsed with the passed format or a valid DateTime string.');
-        $this->normalizer->denormalize(null, \DateTimeInterface::class);
+        $this->normalizer->denormalize($value, \DateTimeInterface::class);
     }
 
-    public function testDenormalizeEmptyStringThrowsException()
+    public static function provideDenormalizeEmptyDate(): iterable
     {
-        $this->expectException(UnexpectedValueException::class);
-        $this->expectExceptionMessage('The data is either not an string, an empty string, or null; you should pass a string that can be parsed with the passed format or a valid DateTime string.');
-        $this->normalizer->denormalize('', \DateTimeInterface::class);
-    }
-
-    public function testDenormalizeStringWithSpacesOnlyThrowsAnException()
-    {
-        $this->expectException(UnexpectedValueException::class);
-        $this->expectExceptionMessage('The data is either not an string, an empty string, or null; you should pass a string that can be parsed with the passed format or a valid DateTime string.');
-        $this->normalizer->denormalize('  ', \DateTimeInterface::class);
+        yield 'null' => [null];
+        yield 'empty string' => [''];
+        yield 'spaces' => ['  '];
     }
 
     public function testDenormalizeDateTimeStringWithSpacesUsingFormatPassedInContextThrowsAnException()

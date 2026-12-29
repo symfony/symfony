@@ -155,10 +155,11 @@ abstract class AbstractFailedMessagesCommand extends Command
             $this->getDateOption($input, 'failed-after'),
             $this->getDateOption($input, 'failed-before'),
             $input->getOption('exception-filter'),
+            $input->getOption('receiver-filter'),
         );
 
         if ($hasIds && !$filter->isEmpty()) {
-            throw new RuntimeException('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
+            throw new RuntimeException('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--receiver-filter", "--failed-after" or "--failed-before" options.');
         }
 
         return $filter;

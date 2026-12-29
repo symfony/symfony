@@ -238,6 +238,15 @@ class HtmlDumperTest extends TestCase
         $this->assertStringContainsString('&lt;b&gt;', $out);
     }
 
+    public function testSearchControlsHaveAccessibleNames()
+    {
+        $out = (new HtmlDumper())->dump((new VarCloner())->cloneVar('foo'), true);
+
+        $this->assertStringContainsString('<input type="text" class="sf-dump-search-input" aria-label="Search">', $out);
+        $this->assertStringContainsString('<button type="button" class="sf-dump-search-input-previous" tabindex="-1" aria-label="Previous match">', $out);
+        $this->assertStringContainsString('<button type="button" class="sf-dump-search-input-next" tabindex="-1" aria-label="Next match">', $out);
+    }
+
     #[DataProvider('varToDumpProvider')]
     public function testDumpString($var, $needle)
     {

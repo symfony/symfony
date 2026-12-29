@@ -151,6 +151,22 @@ class SymfonyStyleTest extends TestCase
         $this->assertSame([120], array_values(array_unique(\array_map(Helper::width(...), $lines))), 'Every line of the block uses the line length.');
     }
 
+    public function testListingIndentsTheLinesOfAnItem()
+    {
+        $output = new BufferedOutput();
+        (new SymfonyStyle(new ArrayInput([]), $output))->listing(["first\n  nested\n\nsecond", 'third']);
+
+        $this->assertSame(" * first\n     nested\n\n   second\n * third\n\n", str_replace(\PHP_EOL, "\n", $output->fetch()));
+    }
+
+    public function testListingKeepsTheItemsThatAreIndentedAlready()
+    {
+        $output = new BufferedOutput();
+        (new SymfonyStyle(new ArrayInput([]), $output))->listing(["first\n     * nested\n", 'second']);
+
+        $this->assertSame(" * first\n     * nested\n\n * second\n\n", str_replace(\PHP_EOL, "\n", $output->fetch()));
+    }
+
     public function testErrorKeepsAnEscapedTagThatIsWrappedAsText()
     {
         // the escaped "<" falls right where the block wraps the message

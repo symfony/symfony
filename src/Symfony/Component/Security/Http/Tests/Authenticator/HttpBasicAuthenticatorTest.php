@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authentication\AuthenticationMethod;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\InMemoryUserProvider;
 use Symfony\Component\Security\Http\Authenticator\Debug\UnsupportedReasons;
@@ -50,6 +51,44 @@ class HttpBasicAuthenticatorTest extends TestCase
         $this->assertSame([AuthenticationMethod::PASSWORD], $passport->getBadge(AuthenticationMethodBadge::class)->methods);
 
         $this->assertTrue($user->isEqualTo($passport->getUser()));
+    }
+
+    public function testEmptyUsernameUsesDefaultUserIdentifier()
+    {
+        $request = new Request([], [], [], [], [], [
+            'PHP_AUTH_USER' => '',
+            'PHP_AUTH_PW' => 'ThePassword',
+        ]);
+
+        $this->userProvider->createUser($user = new InMemoryUser('generic', 'ThePassword'));
+        $authenticator = new HttpBasicAuthenticator('test', $this->userProvider, null, 'generic');
+
+        $this->assertTrue($user->isEqualTo($authenticator->authenticate($request)->getUser()));
+    }
+
+    public function testDefaultUserIdentifierDoesNotOverrideProvidedUsername()
+    {
+        $request = new Request([], [], [], [], [], [
+            'PHP_AUTH_USER' => 'TheUsername',
+            'PHP_AUTH_PW' => 'ThePassword',
+        ]);
+
+        $this->userProvider->createUser($user = new InMemoryUser('TheUsername', 'ThePassword'));
+        $authenticator = new HttpBasicAuthenticator('test', $this->userProvider, null, 'generic');
+
+        $this->assertTrue($user->isEqualTo($authenticator->authenticate($request)->getUser()));
+    }
+
+    public function testEmptyUsernameWithoutDefaultUserIdentifierIsRejected()
+    {
+        $request = new Request([], [], [], [], [], [
+            'PHP_AUTH_USER' => '',
+            'PHP_AUTH_PW' => 'ThePassword',
+        ]);
+
+        $this->expectException(AuthenticationException::class);
+
+        $this->authenticator->authenticate($request);
     }
 
     #[DataProvider('provideMissingHttpBasicServerParameters')]

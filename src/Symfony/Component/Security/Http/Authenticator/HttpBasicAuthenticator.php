@@ -40,6 +40,7 @@ class HttpBasicAuthenticator implements AuthenticatorInterface, AuthenticationEn
         private string $realmName,
         private UserProviderInterface $userProvider,
         private ?LoggerInterface $logger = null,
+        private ?string $defaultUserIdentifier = null,
     ) {
     }
 
@@ -67,6 +68,10 @@ class HttpBasicAuthenticator implements AuthenticatorInterface, AuthenticationEn
     {
         $username = $request->headers->get('PHP_AUTH_USER');
         $password = $request->headers->get('PHP_AUTH_PW', '');
+
+        if ('' === $username && null !== $this->defaultUserIdentifier) {
+            $username = $this->defaultUserIdentifier;
+        }
 
         $userBadge = new UserBadge($username, $this->userProvider->loadUserByIdentifier(...));
         $passport = new Passport($userBadge, new PasswordCredentials($password), [new AuthenticationMethodBadge(AuthenticationMethod::PASSWORD)]);

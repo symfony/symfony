@@ -1454,40 +1454,22 @@ class ReflectionExtractorTest extends TestCase
         $this->assertSame('setNetwork', $writeInfo->getName());
     }
 
-    public function testGetWriteInfoKeepsTheAdderAndRemoverForThePluralProperty()
+    #[DataProvider('provideAdderAndRemoverSelection')]
+    public function testAdderAndRemoverSelection(string $property, string $adder, string $remover)
     {
-        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'networks');
+        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, $property);
 
         $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
-        $this->assertSame('addNetwork', $writeInfo->getAdderInfo()->getName());
-        $this->assertSame('removeNetwork', $writeInfo->getRemoverInfo()->getName());
+        $this->assertSame($adder, $writeInfo->getAdderInfo()->getName());
+        $this->assertSame($remover, $writeInfo->getRemoverInfo()->getName());
     }
 
-    public function testGetWriteInfoKeepsTheAdderAndRemoverWhenASingularPropertyHasNoSetter()
+    public static function provideAdderAndRemoverSelection(): iterable
     {
-        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'tag');
-
-        $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
-        $this->assertSame('addTag', $writeInfo->getAdderInfo()->getName());
-        $this->assertSame('removeTag', $writeInfo->getRemoverInfo()->getName());
-    }
-
-    public function testGetWriteInfoKeepsTheAdderAndRemoverWhenTheSingularAndPluralAreTheSame()
-    {
-        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'aircraft');
-
-        $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
-        $this->assertSame('addAircraft', $writeInfo->getAdderInfo()->getName());
-        $this->assertSame('removeAircraft', $writeInfo->getRemoverInfo()->getName());
-    }
-
-    public function testGetWriteInfoKeepsTheAdderAndRemoverWhenNoDistinctPluralPropertyExists()
-    {
-        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'staff');
-
-        $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
-        $this->assertSame('addStaff', $writeInfo->getAdderInfo()->getName());
-        $this->assertSame('removeStaff', $writeInfo->getRemoverInfo()->getName());
+        yield 'plural property' => ['networks', 'addNetwork', 'removeNetwork'];
+        yield 'singular without setter' => ['tag', 'addTag', 'removeTag'];
+        yield 'same singular and plural' => ['aircraft', 'addAircraft', 'removeAircraft'];
+        yield 'no separate plural property' => ['staff', 'addStaff', 'removeStaff'];
     }
 
     public function testCachesSizeLimit()

@@ -49,6 +49,9 @@ class TextareaFormFieldTest extends FormFieldTestCase
         yield 'text' => ['foo bar', 'foo bar'];
         yield 'empty' => ['', ''];
         yield 'entity' => ['a&amp;b', 'a&b'];
+        yield 'escaped entity' => ['&amp;lt;', '&lt;'];
+        yield 'numeric zero' => ['&#48;', '0'];
+        yield 'entities around a comment' => ['&lt;<!--c-->&gt;', '<>'];
         yield 'escaped markup' => ['foo bar &lt;h1&gt;Baz&lt;/h1&gt;', 'foo bar <h1>Baz</h1>'];
         yield 'comment' => ['a<!--c-->b', 'ab'];
         yield 'element' => ['foo bar <h1>Baz</h1>', 'foo bar Baz'];

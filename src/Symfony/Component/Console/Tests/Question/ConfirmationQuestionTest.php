@@ -12,6 +12,7 @@
 namespace Symfony\Component\Console\Tests\Question;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Question\ConfirmationQuestion;
 
@@ -78,6 +79,17 @@ class ConfirmationQuestionTest extends TestCase
         $question = new ConfirmationQuestion('Continue?', false, null, 'y/es');
         $this->assertTrue(($question->getNormalizer())('y/es'));
         $this->assertTrue(($question->getNormalizer())('yes'));
+    }
+
+    #[TestWith(['ok/yes', 'ok'])]
+    #[TestWith(['ok?', 'ok'])]
+    #[TestWith(['o.k', 'oak'])]
+    public function testCustomTrueLabelIsMatchedLiterally(string $label, string $other)
+    {
+        $normalize = (new ConfirmationQuestion('Continue?', false, null, $label))->getNormalizer();
+
+        $this->assertTrue($normalize($label));
+        $this->assertFalse($normalize($other));
     }
 
     public function testExplicitRegexTakesPrecedenceOverTrueLabel()

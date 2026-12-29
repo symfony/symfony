@@ -747,24 +747,22 @@ class PropertyAccessorTest extends TestCase
         $this->assertEquals($value, $this->propertyAccessor->isWritable($object, $path));
     }
 
-    public function testThrowTypeError()
+    #[DataProvider('provideInvalidTypedPropertyValue')]
+    public function testInvalidTypedPropertyValue(string $property, ?string $value, string $message)
     {
         $object = new TypeHinted();
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Expected argument of type "DateTimeImmutable", "string" given at property path "date"');
+        $this->expectExceptionMessage($message);
 
-        $this->propertyAccessor->setValue($object, 'date', 'This is a string, \DateTimeImmutable expected.');
+        $this->propertyAccessor->setValue($object, $property, $value);
     }
 
-    public function testThrowTypeErrorWithNullArgument()
+    public static function provideInvalidTypedPropertyValue(): iterable
     {
-        $object = new TypeHinted();
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Expected argument of type "DateTimeImmutable", "null" given');
-
-        $this->propertyAccessor->setValue($object, 'date', null);
+        yield 'class type' => ['date', 'This is a string, \DateTimeImmutable expected.', 'Expected argument of type "DateTimeImmutable", "string" given at property path "date"'];
+        yield 'null' => ['date', null, 'Expected argument of type "DateTimeImmutable", "null" given'];
+        yield 'interface type' => ['countable', 'This is a string, \Countable expected.', 'Expected argument of type "Countable", "string" given'];
     }
 
     public function testSetTypeHint()
@@ -950,16 +948,6 @@ class PropertyAccessorTest extends TestCase
         $this->assertSame('bar', $propertyAccessor->getValue($obj, '@foo'));
         $this->assertSame('1', $propertyAccessor->getValue($obj, 'a/b'));
         $this->assertSame('2', $propertyAccessor->getValue($obj, 'a%2Fb'));
-    }
-
-    public function testThrowTypeErrorWithInterface()
-    {
-        $object = new TypeHinted();
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Expected argument of type "Countable", "string" given');
-
-        $this->propertyAccessor->setValue($object, 'countable', 'This is a string, \Countable expected.');
     }
 
     public function testThrowTypeErrorOnSetterOfAnonymousClass()

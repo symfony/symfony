@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Serializer\Tests\Mapping\Loader;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Serializer\Exception\MappingException;
@@ -157,28 +158,20 @@ class YamlFileLoaderTest extends TestCase
         (new YamlFileLoader(__DIR__.'/../../Fixtures/invalid-ignore.yml'))->loadClassMetadata(new ClassMetadata(IgnoreDummy::class));
     }
 
-    public function testLoadInvalidSerializedShape()
+    #[DataProvider('provideInvalidSerializedMapping')]
+    public function testInvalidSerializedMapping(string $file, string $message)
     {
         $this->expectException(MappingException::class);
-        $this->expectExceptionMessage('The "serialized" value must be a list');
+        $this->expectExceptionMessage($message);
 
-        (new YamlFileLoader(__DIR__.'/../../Fixtures/invalid-serialized-shape.yml'))->loadClassMetadata(new ClassMetadata(SerializedNameDummy::class));
+        (new YamlFileLoader(__DIR__.'/../../Fixtures/'.$file))->loadClassMetadata(new ClassMetadata(SerializedNameDummy::class));
     }
 
-    public function testLoadInvalidSerializedGroups()
+    public static function provideInvalidSerializedMapping(): iterable
     {
-        $this->expectException(MappingException::class);
-        $this->expectExceptionMessage('The "groups" value must be a list');
-
-        (new YamlFileLoader(__DIR__.'/../../Fixtures/invalid-serialized-groups.yml'))->loadClassMetadata(new ClassMetadata(SerializedNameDummy::class));
-    }
-
-    public function testLoadInvalidSerializedGroupName()
-    {
-        $this->expectException(MappingException::class);
-        $this->expectExceptionMessage('Group names must be non-empty strings');
-
-        (new YamlFileLoader(__DIR__.'/../../Fixtures/invalid-serialized-group-name.yml'))->loadClassMetadata(new ClassMetadata(SerializedNameDummy::class));
+        yield ['invalid-serialized-shape.yml', 'The "serialized" value must be a list'];
+        yield ['invalid-serialized-groups.yml', 'The "groups" value must be a list'];
+        yield ['invalid-serialized-group-name.yml', 'Group names must be non-empty strings'];
     }
 
     protected function getLoaderForContextMapping(): LoaderInterface

@@ -422,6 +422,9 @@ final class EnglishInflector implements InflectorInterface
         // nexuses (nexus)
         ['suxen', 5, false, false, 'nexuses'],
 
+        // genera, genuses (genus)
+        ['suneg', 5, true, true, ['genera', 'genuses']],
+
         // fungi (fungus), alumni (alumnus), syllabi (syllabus), radii (radius)
         ['su', 2, true, true, 'i'],
 

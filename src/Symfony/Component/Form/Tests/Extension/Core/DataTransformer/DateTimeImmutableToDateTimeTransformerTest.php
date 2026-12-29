@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\DateTimeImmutableToDateTimeTransformer;
@@ -43,6 +44,20 @@ class DateTimeImmutableToDateTimeTransformerTest extends TestCase
                     ->setTime(14, 27, 11, 10042),
             ],
         ];
+    }
+
+    #[TestWith(['2024-10-27 00:30:00.123456 UTC'])]
+    #[TestWith(['2024-10-27 01:30:00.123456 UTC'])]
+    #[TestWith(['2024-03-31 01:00:00 UTC'])]
+    public function testConversionPreservesInstantAcrossClockChange(string $time)
+    {
+        $transformer = new DateTimeImmutableToDateTimeTransformer();
+        $date = (new \DateTimeImmutable($time))->setTimezone(new \DateTimeZone('Europe/Paris'));
+
+        $mutable = $transformer->transform($date);
+
+        $this->assertSame($date->format('U.u e'), $mutable->format('U.u e'));
+        $this->assertSame($date->format('U.u e'), $transformer->reverseTransform($mutable)->format('U.u e'));
     }
 
     public function testTransformEmpty()

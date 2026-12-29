@@ -114,20 +114,21 @@ class BackedEnumNormalizerTest extends TestCase
         $this->assertSame(NumericStringBackedEnumDummy::V1_5, $this->normalizer->denormalize('1.5', NumericStringBackedEnumDummy::class));
     }
 
-    public function testDenormalizeNullValueThrowsException()
+    #[DataProvider('provideInvalidStringBackedEnumInput')]
+    public function testInvalidStringBackedEnumInput(mixed $value, string $message)
     {
         $this->expectException(NotNormalizableValueException::class);
-        $this->expectExceptionMessage('The data is neither an integer nor a string, you should pass an integer or a string');
+        $this->expectExceptionMessage($message);
 
-        $this->normalizer->denormalize(null, StringBackedEnumDummy::class);
+        $this->normalizer->denormalize($value, StringBackedEnumDummy::class);
     }
 
-    public function testDenormalizeBooleanValueThrowsException()
+    public static function provideInvalidStringBackedEnumInput(): iterable
     {
-        $this->expectException(NotNormalizableValueException::class);
-        $this->expectExceptionMessage('The data is neither an integer nor a string, you should pass an integer or a string');
-
-        $this->normalizer->denormalize(true, StringBackedEnumDummy::class);
+        yield 'null' => [null, 'The data is neither an integer nor a string, you should pass an integer or a string'];
+        yield 'boolean' => [true, 'The data is neither an integer nor a string, you should pass an integer or a string'];
+        yield 'wrong backing type' => [8, 'The data must be of type string'];
+        yield 'unknown case' => ['POST', 'The data must be one of the following values: "GET", "OPTIONS"'];
     }
 
     public function testDenormalizeObjectThrowsException()
@@ -138,28 +139,12 @@ class BackedEnumNormalizerTest extends TestCase
         $this->normalizer->denormalize(new \stdClass(), StringBackedEnumDummy::class);
     }
 
-    public function testDenormalizeInvalidBackedTypeThrowsException()
-    {
-        $this->expectException(NotNormalizableValueException::class);
-        $this->expectExceptionMessage('The data must be of type string');
-
-        $this->normalizer->denormalize(8, StringBackedEnumDummy::class);
-    }
-
     public function testDenormalizeInvalidIntegerBackedValueThrowsException()
     {
         $this->expectException(NotNormalizableValueException::class);
         $this->expectExceptionMessage('The data must be one of the following values: 200, 404');
 
         $this->normalizer->denormalize(300, IntegerBackedEnumDummy::class);
-    }
-
-    public function testDenormalizeInvalidStringBackedValueThrowsException()
-    {
-        $this->expectException(NotNormalizableValueException::class);
-        $this->expectExceptionMessage('The data must be one of the following values: "GET", "OPTIONS"');
-
-        $this->normalizer->denormalize('POST', StringBackedEnumDummy::class);
     }
 
     public function testNormalizeShouldThrowExceptionForNonEnumObjects()

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:25:28Z
+
+Thanks! I pushed a shorter version: caching the parsed tags and calling `wordwrap()` directly for ASCII text bring all the gain. I removed the test that reads the size of the cache. It also made `TerminalTest` fail, because hex colors change the static color mode.

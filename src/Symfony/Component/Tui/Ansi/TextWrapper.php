@@ -528,6 +528,12 @@ final class TextWrapper
     {
         $lines = [];
         $currentLine = $tracker->getActiveCodes();
+        if ('' === $currentLine && !preg_match('/[^\x20-\x7E]/', $word)) {
+            $lines = str_split($word, $width);
+
+            return ['lines' => $lines, 'last_width' => \strlen($lines[array_key_last($lines)])];
+        }
+
         $currentWidth = 0;
 
         $i = 0;

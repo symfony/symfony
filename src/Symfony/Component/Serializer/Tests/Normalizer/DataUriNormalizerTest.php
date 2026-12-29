@@ -183,6 +183,9 @@ class DataUriNormalizerTest extends TestCase
         yield [self::TEST_TXT_DATA, File::class, self::TEST_TXT_DATA];
         yield ['data:application/octet-stream;base64,YWJj////', File::class, 'data:application/octet-stream;base64,YWJj////'];
         yield ['data:,Hello%2C%20World!', \SplFileObject::class, 'data:text/plain,Hello%2C%20World%21'];
+        yield ['data:,a%2520b', \SplFileObject::class, 'data:text/plain,a%2520b'];
+        yield ['data:,a%3Bb%2Cc', \SplFileObject::class, 'data:text/plain,a%3Bb%2Cc'];
+        yield ['data:,caf%C3%A9', \SplFileObject::class, 'data:text/plain,caf%C3%A9'];
         yield ['data:;charset=utf-8,Bonjour', \SplFileObject::class, 'data:text/plain;charset=utf-8,Bonjour'];
         yield ['data:;charset=utf-8;base64,SGVsbG8=', \SplFileObject::class, 'data:text/plain;charset=utf-8,Hello'];
         yield ['data:;base64,SGVsbG8gV29ybGQh', \SplFileObject::class, 'data:text/plain,Hello%20World%21'];

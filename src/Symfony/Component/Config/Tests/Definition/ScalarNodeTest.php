@@ -30,17 +30,7 @@ class ScalarNodeTest extends TestCase
 
     public static function getValidValues(): array
     {
-        return [
-            [false],
-            [true],
-            [null],
-            [''],
-            ['foo'],
-            [0],
-            [1],
-            [0.0],
-            [0.1],
-        ];
+        return array_merge(self::getValidNonEmptyValues(), self::getEmptyValues());
     }
 
     public function testSetDeprecated()
@@ -149,6 +139,9 @@ class ScalarNodeTest extends TestCase
             [false],
             [true],
             ['foo'],
+            ['0'],
+            [' '],
+            ["\t"],
             [0],
             [1],
             [0.0],

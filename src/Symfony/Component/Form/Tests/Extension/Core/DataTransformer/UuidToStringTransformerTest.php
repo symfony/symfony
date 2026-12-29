@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\UuidToStringTransformer;
@@ -47,6 +48,16 @@ class UuidToStringTransformerTest extends TestCase
         $transformer = new UuidToStringTransformer();
 
         $this->assertEquals(new UuidV1('123e4567-e89b-12d3-a456-426655440000'), $transformer->reverseTransform('123e4567-e89b-12d3-a456-426655440000'));
+    }
+
+    #[TestWith(['123E4567-E89B-42D3-A456-426655440000'])]
+    #[TestWith(['00000000-0000-0000-0000-000000000000'])]
+    #[TestWith(['ffffffff-ffff-ffff-ffff-ffffffffffff'])]
+    public function testRoundTripUsesCanonicalUuid(string $input)
+    {
+        $transformer = new UuidToStringTransformer();
+
+        $this->assertSame(strtolower($input), $transformer->transform($transformer->reverseTransform($input)));
     }
 
     public function testReverseTransformEmpty()

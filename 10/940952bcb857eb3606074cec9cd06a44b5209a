@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:23:34Z
+
+Good idea, thanks!
+
+I pushed one change: `Retry-After` can also contain a date in HTTP, and `RetryableHttpClient` already reads both forms, so the handler now does too. A date in the past is ignored, and the retry strategy applies as usual. I updated the description.

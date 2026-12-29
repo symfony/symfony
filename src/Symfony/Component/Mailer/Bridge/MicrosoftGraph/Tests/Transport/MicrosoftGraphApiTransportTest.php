@@ -464,4 +464,15 @@ class MicrosoftGraphApiTransportTest extends TestCase
 
         $this->assertSame('0', $payload['message']['body']['content'] ?? null);
     }
+
+    public function testNamesEqualToZero()
+    {
+        $email = (new Email())->from(new Address('foo@example.com', '0'))->to(new Address('bar@example.com', '0'))->text('foo');
+
+        $method = new \ReflectionMethod(MicrosoftGraphApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MicrosoftGraphApiTransport('graph', new TokenManagerMock(), false), $email, Envelope::create($email));
+
+        $this->assertSame(['emailAddress' => ['address' => 'foo@example.com', 'name' => '0']], $payload['message']['sender']);
+        $this->assertSame([['emailAddress' => ['address' => 'bar@example.com', 'name' => '0']]], $payload['message']['toRecipients']);
+    }
 }

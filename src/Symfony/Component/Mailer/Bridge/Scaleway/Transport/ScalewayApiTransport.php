@@ -144,7 +144,7 @@ final class ScalewayApiTransport extends AbstractApiTransport
     {
         $array = ['email' => $address->getAddress()];
 
-        if ($address->getName()) {
+        if ('' !== $address->getName()) {
             $array['name'] = $address->getName();
         }
 

@@ -32,10 +32,14 @@ final class Rfc2231Encoder implements EncoderInterface
             $maxLineLength = 75;
         }
 
-        $charStream = new CharacterStream($string, $charset);
+        if ('utf-8' === $charset && false !== preg_match_all('/.{1,4}/us', $string, $matches)) {
+            $chunks = $matches[0];
+        } else {
+            $chunks = $this->getChunks($string, $charset);
+        }
         $thisLineLength = $maxLineLength - $firstLineOffset;
 
-        while (null !== $char = $charStream->read(4)) {
+        foreach ($chunks as $char) {
             $encodedChar = rawurlencode($char);
             if ('' !== $currentLine && \strlen($currentLine) + \strlen($encodedChar) > $thisLineLength) {
                 $lines[] = '';
@@ -46,5 +50,16 @@ final class Rfc2231Encoder implements EncoderInterface
         }
 
         return implode("\r\n", $lines);
+    }
+
+    /**
+     * @return \Generator<string>
+     */
+    private function getChunks(string $string, ?string $charset): \Generator
+    {
+        $charStream = new CharacterStream($string, $charset);
+        while (null !== $char = $charStream->read(4)) {
+            yield $char;
+        }
     }
 }

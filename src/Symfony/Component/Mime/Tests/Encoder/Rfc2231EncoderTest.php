@@ -61,6 +61,9 @@ class Rfc2231EncoderTest extends TestCase
     #[TestWith(['abcd ef', 9, 'abcd%20ef'])]
     #[TestWith(['abcd ef', 8, "abcd\r\n%20ef"])]
     #[TestWith(['abcdé', 8, "abcd\r\n%C3%A9"])]
+    #[TestWith(['ab😀éx', 6, "ab%F0%9F%98%80%C3%A9\r\nx"])]
+    #[TestWith(["a\nbċx", 6, "a%0Ab%C4%8B\r\nx"])]
+    #[TestWith(["ab\xffcx", 6, "ab%3Fc\r\nx"])]
     public function testWrappingUsesEncodedLength(string $input, int $limit, string $expected)
     {
         $this->assertSame($expected, (new Rfc2231Encoder())->encodeString($input, 'utf-8', 0, $limit));

@@ -109,5 +109,24 @@ abstract class AbstractOperationTestCase extends TestCase
         $this->assertSame([], $result->all('messages+intl-icu+intl-icu'));
     }
 
+    #[RequiresPhpExtension('intl')]
+    public function testMovingNewMessagesToIntlDomainsKeepsExistingNonIntlMessages()
+    {
+        $source = new MessageCatalogue('en', [
+            'messages' => ['existing_plain' => 'Existing Plain'],
+            'messages+intl-icu' => ['existing_intl' => 'Existing ICU'],
+        ]);
+        $target = new MessageCatalogue('en', [
+            'messages' => ['existing_plain' => 'Existing Plain', 'existing_intl' => 'Existing ICU', 'new_msg' => 'New Message'],
+        ]);
+
+        $operation = $this->createOperation($source, $target);
+        $operation->moveMessagesToIntlDomainsIfPossible(AbstractOperation::NEW_BATCH);
+        $result = $operation->getResult();
+
+        $this->assertSame(['existing_intl' => 'Existing ICU', 'new_msg' => 'New Message'], $result->all('messages+intl-icu'));
+        $this->assertSame(['existing_intl' => 'Existing ICU', 'new_msg' => 'New Message', 'existing_plain' => 'Existing Plain'], $result->all('messages'));
+    }
+
     abstract protected function createOperation(MessageCatalogueInterface $source, MessageCatalogueInterface $target): AbstractOperation;
 }

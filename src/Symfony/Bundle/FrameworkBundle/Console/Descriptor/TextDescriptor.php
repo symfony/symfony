@@ -67,6 +67,7 @@ class TextDescriptor extends Descriptor
         $tableRows = [];
         $shouldShowScheme = false;
         $shouldShowHost = false;
+        $shouldShowFirewall = false;
         foreach ($routes->all() as $name => $route) {
             $controller = $route->getDefault('_controller');
 
@@ -76,12 +77,16 @@ class TextDescriptor extends Descriptor
             $host = '' !== $route->getHost() ? $route->getHost() : 'ANY';
             $shouldShowHost = $shouldShowHost || 'ANY' !== $host;
 
+            $firewall = $route->getDefault('_firewall') ?? '';
+            $shouldShowFirewall = $shouldShowFirewall || '' !== $firewall;
+
             $row = [
                 'Name' => $name,
                 'Methods' => $this->formatMethods($route->getMethods()),
                 'Scheme' => $scheme,
                 'Host' => $host,
                 'Path' => $route->getPath(),
+                'Firewall' => $firewall,
             ];
 
             if ($showControllers) {
@@ -111,6 +116,12 @@ class TextDescriptor extends Descriptor
         }
 
         $tableHeaders[] = 'Path';
+
+        if ($shouldShowFirewall) {
+            $tableHeaders[] = 'Firewall';
+        } else {
+            array_walk($tableRows, static function (&$row) { unset($row['Firewall']); });
+        }
 
         if ($showControllers) {
             $tableHeaders[] = 'Controller';

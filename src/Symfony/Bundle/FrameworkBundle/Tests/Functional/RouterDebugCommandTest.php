@@ -34,6 +34,25 @@ class RouterDebugCommandTest extends AbstractWebTestCase
         $this->application = new Application($kernel);
     }
 
+    public function testFirewallColumnIsShownOnlyWhenAListedRouteSpecifiesAFirewall()
+    {
+        $routes = new RouteCollection();
+        $routes->add('cart', new Route('/cart', ['_stateless' => true]));
+        $routes->add('item', new Route('/items/{id}', ['_firewall' => 'inventory']));
+        $router = $this->createStub(RouterInterface::class);
+        $router->method('getRouteCollection')->willReturn($routes);
+
+        $tester = new CommandTester(new RouterDebugCommand($router));
+        $tester->execute([]);
+        $output = $tester->getDisplay(true);
+        $this->assertStringContainsString('Firewall', $output);
+        $this->assertMatchesRegularExpression('#/cart\h*$#m', $output);
+        $this->assertMatchesRegularExpression('#/items/\{id\}\h+inventory#', $output);
+
+        $tester->execute(['--path-prefix' => '/cart']);
+        $this->assertStringNotContainsString('Firewall', $tester->getDisplay());
+    }
+
     public function testPathPrefixMatchesWholeSegments()
     {
         $tester = $this->createCommandTester();

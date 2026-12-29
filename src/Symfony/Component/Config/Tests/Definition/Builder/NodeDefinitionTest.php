@@ -114,4 +114,53 @@ class NodeDefinitionTest extends TestCase
         yield [StringNodeDefinition::class, 'default'];
         yield [VariableNodeDefinition::class, 'default'];
     }
+
+    public function testGetNodeWithRawNormalizationClosure()
+    {
+        $definition = new class('foo') extends ArrayNodeDefinition {
+            public function addRawNormalization(\Closure $closure): static
+            {
+                $this->normalization()->before($closure);
+
+                return $this;
+            }
+        };
+
+        $definition
+            ->addRawNormalization(static fn (mixed $v): array => \is_array($v) ? $v : ['bar' => $v])
+            ->children()
+                ->scalarNode('bar')->end()
+            ->end();
+
+        $node = $definition->getNode();
+
+        $this->assertSame(['any', 'array'], $node->getNormalizedTypes());
+        $this->assertSame(['bar' => 'baz'], $node->normalize('baz'));
+    }
+
+    public function testGetNodeCalledMultipleTimesWithAdditionalNormalization()
+    {
+        $definition = new ArrayNodeDefinition('foo');
+        $definition
+            ->beforeNormalization()
+                ->ifString()
+                ->then(static fn (string $v): array => ['bar' => $v])
+            ->end()
+            ->children()
+                ->scalarNode('bar')->end()
+            ->end();
+
+        $first = $definition->getNode();
+        $this->assertSame(['string', 'array'], $first->getNormalizedTypes());
+
+        $definition
+            ->beforeNormalization()
+                ->ifTrue()
+                ->then(static fn (): array => ['bar' => 'enabled'])
+            ->end();
+
+        $second = $definition->getNode();
+        $this->assertSame(['string', 'bool', 'array'], $second->getNormalizedTypes());
+        $this->assertSame(['bar' => 'enabled'], $second->normalize(true));
+    }
 }

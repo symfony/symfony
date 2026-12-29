@@ -150,13 +150,14 @@ abstract class NodeDefinition implements NodeParentInterface
         }
 
         if (isset($this->normalization)) {
-            $allowedTypes = [];
+            $allowedTypes = $this->normalization->declaredTypes;
             foreach ($this->normalization->before as $expr) {
-                $allowedTypes[] = $expr->allowedTypes;
+                if ($expr instanceof ExprBuilder) {
+                    $allowedTypes[] = $expr->allowedTypes;
+                }
             }
-            $allowedTypes = array_unique($allowedTypes);
             $this->normalization->before = ExprBuilder::buildExpressions($this->normalization->before);
-            $this->normalization->declaredTypes = $allowedTypes;
+            $this->normalization->declaredTypes = array_values(array_unique($allowedTypes));
         }
 
         if (isset($this->validation)) {

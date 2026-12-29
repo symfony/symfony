@@ -1,0 +1,29 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-27T22:31:19Z
+
+Thanks, nice and simple! Could we also detect some of these files? Many packages load them with `new URL('file.wasm', import.meta.url)`, for example `@ffmpeg/core` and `web-tree-sitter`. jsDelivr keeps the original path in this code, so we'd know which file to download.
+
+We'd also need to rewrite this URL, because it points to `/npm/...` in the app. `extra_files` would remain useful for packages like `occt-wasm`, which don't mention their file. WDYT?
+
+---------------------------------------------------------------------------
+
+by AdzerKI at 2026-12-28T17:12:31Z
+
+Good idea, done in the second commit. `importmap:install` now downloads the `.wasm` files that the package loads with `new URL('file.wasm', import.meta.url)`.
+
+The URL becomes `new URL(import.meta.resolve("./dist/esm/ffmpeg-core.wasm"))`, so the compiler from #68172 turns it into the versioned asset URL.
+
+I tried it with `@ffmpeg/core`, `web-tree-sitter`, `@jsquash/webp`, `harfbuzzjs` and `@sqlite.org/sqlite-wasm`: each one gets its file and nothing is listed in `importmap.php`.
+
+I left out workers such as `new URL('worker.js', import.meta.url)`. They can pull in a large part of the package (`monaco-editor` does), so they still need `extra_files`.
+
+Also rebased, the changelog had a conflict.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:39:42Z
+
+Thanks, this works well! I tried it with about 60 packages, and the modules load in Chromium after `asset-map:compile`.
+
+I pushed one change: when a detected file can't be downloaded, `importmap:install` keeps the URL instead of failing. That's the case of `@biomejs/wasm-web`, whose module is over jsDelivr's limit of 50 MB. The files listed in `extra_files` still have to exist.

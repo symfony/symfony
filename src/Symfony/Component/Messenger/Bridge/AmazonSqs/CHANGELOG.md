@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Show the approximate number of delayed Amazon SQS messages in `messenger:stats`
  * Make `AmazonSqsReceiver` and `AmazonSqsTransport` implement `ReleasableReceiverInterface` to release the messages of FIFO queues
 
 8.2

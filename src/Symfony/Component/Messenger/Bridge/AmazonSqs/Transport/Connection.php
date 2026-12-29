@@ -435,6 +435,22 @@ class Connection
         ]));
     }
 
+    /** @return array{count: int, delayed?: int} */
+    public function getQueueStats(): array
+    {
+        $attributes = $this->holdSignals(fn () => $this->client->getQueueAttributes([
+            'QueueUrl' => $this->getQueueUrl(),
+            'AttributeNames' => [QueueAttributeName::APPROXIMATE_NUMBER_OF_MESSAGES, QueueAttributeName::APPROXIMATE_NUMBER_OF_MESSAGES_DELAYED],
+        ])->getAttributes());
+
+        $stats = ['count' => (int) ($attributes[QueueAttributeName::APPROXIMATE_NUMBER_OF_MESSAGES] ?? 0)];
+        if (isset($attributes[QueueAttributeName::APPROXIMATE_NUMBER_OF_MESSAGES_DELAYED])) {
+            $stats['delayed'] = (int) $attributes[QueueAttributeName::APPROXIMATE_NUMBER_OF_MESSAGES_DELAYED];
+        }
+
+        return $stats;
+    }
+
     public function getMessageCount(): int
     {
         $attributes = $this->holdSignals(fn () => $this->client->getQueueAttributes([

@@ -19,6 +19,7 @@ use AsyncAws\Core\Sts\StsClient;
 use AsyncAws\Core\Test\ResultMockFactory;
 use AsyncAws\Sqs\Enum\MessageSystemAttributeName;
 use AsyncAws\Sqs\Enum\QueueAttributeName;
+use AsyncAws\Sqs\Result\GetQueueAttributesResult;
 use AsyncAws\Sqs\Result\GetQueueUrlResult;
 use AsyncAws\Sqs\Result\QueueExistsWaiter;
 use AsyncAws\Sqs\Result\ReceiveMessageResult;
@@ -49,6 +50,26 @@ use Symfony\Contracts\HttpClient\ResponseStreamInterface;
 
 class ConnectionTest extends TestCase
 {
+    #[TestWith([[], ['count' => 3]])]
+    #[TestWith([['ApproximateNumberOfMessagesDelayed' => '0'], ['count' => 3, 'delayed' => 0]])]
+    #[TestWith([['ApproximateNumberOfMessagesDelayed' => '2'], ['count' => 3, 'delayed' => 2]])]
+    public function testQueueStats(array $attributes, array $expected)
+    {
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->once())->method('getQueueAttributes')
+            ->with([
+                'QueueUrl' => 'https://sqs.us-east-2.amazonaws.com/123456789012/orders',
+                'AttributeNames' => [QueueAttributeName::APPROXIMATE_NUMBER_OF_MESSAGES, QueueAttributeName::APPROXIMATE_NUMBER_OF_MESSAGES_DELAYED],
+            ])
+            ->willReturn(ResultMockFactory::create(GetQueueAttributesResult::class, [
+                'Attributes' => ['ApproximateNumberOfMessages' => '3'] + $attributes,
+            ]))
+        ;
+
+        $connection = new Connection([], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/orders');
+        $this->assertSame($expected, $connection->getQueueStats());
+    }
+
     public function testExtraOptions()
     {
         $this->expectException(\InvalidArgumentException::class);

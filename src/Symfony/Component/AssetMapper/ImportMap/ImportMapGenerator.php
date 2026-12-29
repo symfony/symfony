@@ -331,7 +331,9 @@ class ImportMapGenerator
         $dependencies = [];
         $queue = [$asset];
 
-        while ($asset = array_shift($queue)) {
+        for ($i = 0; isset($queue[$i]); ++$i) {
+            $asset = $queue[$i];
+            unset($queue[$i]);
             foreach ($asset->getJavaScriptImports() as $javaScriptImport) {
                 if (!$includeLazy && $javaScriptImport->isLazy) {
                     continue;

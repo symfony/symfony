@@ -1017,6 +1017,20 @@ class ImportMapGeneratorTest extends TestCase
             [],
         ];
 
+        $entry = new MappedAsset('app.js');
+        $first = new MappedAsset('first.js');
+        $second = new MappedAsset('second.js');
+        $entry->addJavaScriptImport(new JavaScriptImport('first', 'first.js', '/first.js'));
+        $entry->addJavaScriptImport(new JavaScriptImport('second', 'second.js', '/second.js'));
+        $first->addJavaScriptImport(new JavaScriptImport('a', 'a.js', '/a.js'));
+        $second->addJavaScriptImport(new JavaScriptImport('b', 'b.js', '/b.js'));
+
+        yield 'sibling imports are visited in discovery order' => [
+            $entry,
+            ['first', 'second', 'a', 'b'],
+            [$first, $second, new MappedAsset('a.js'), new MappedAsset('b.js')],
+        ];
+
         $simpleAsset = new MappedAsset(
             'simple.js',
             '/path/to/simple.js',

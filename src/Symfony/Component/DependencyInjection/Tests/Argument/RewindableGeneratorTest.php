@@ -23,6 +23,45 @@ class RewindableGeneratorTest extends TestCase
         }, 1));
     }
 
+    public function testSecondIterationStartsFromTheBeginning()
+    {
+        $generator = new RewindableGenerator(static function () {
+            yield 'first' => 1;
+            yield 'second' => 2;
+        }, 2);
+
+        $this->assertSame(['first' => 1, 'second' => 2], iterator_to_array($generator));
+        $this->assertSame(['first' => 1, 'second' => 2], iterator_to_array($generator));
+    }
+
+    public function testIteratorsHaveIndependentPositions()
+    {
+        $generator = new RewindableGenerator(static function () {
+            yield 1;
+            yield 2;
+        }, 2);
+
+        $pairs = [];
+        foreach ($generator as $outer) {
+            foreach ($generator as $inner) {
+                $pairs[] = [$outer, $inner];
+            }
+        }
+
+        $this->assertSame([[1, 1], [1, 2], [2, 1], [2, 2]], $pairs);
+    }
+
+    public function testIterationDoesNotInvokeCountCallback()
+    {
+        $generator = new RewindableGenerator(static function () {
+            yield 'item';
+        }, static function () {
+            self::fail('Unexpected count call.');
+        });
+
+        $this->assertSame(['item'], iterator_to_array($generator));
+    }
+
     public function testCountUsesProvidedValue()
     {
         $generator = new RewindableGenerator(static function () {

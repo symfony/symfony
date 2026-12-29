@@ -12,11 +12,32 @@
 namespace Symfony\Component\String\Tests;
 
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\String\LazyString;
 
 class LazyStringTest extends TestCase
 {
+    #[TestWith([''])]
+    #[TestWith(['0'])]
+    #[TestWith(['café'])]
+    public function testSerializationResolvesValueOnce(string $value)
+    {
+        $calls = 0;
+        $string = LazyString::fromCallable(static function () use (&$calls, $value) {
+            ++$calls;
+
+            return $value;
+        });
+
+        $copy = unserialize(serialize($string));
+
+        $this->assertSame($value, (string) $copy);
+        $this->assertSame(json_encode($value), json_encode($string));
+        $this->assertSame($value, (string) $string);
+        $this->assertSame(1, $calls);
+    }
+
     public function testLazyString()
     {
         $count = 0;

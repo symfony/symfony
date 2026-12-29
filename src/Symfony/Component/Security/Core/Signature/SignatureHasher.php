@@ -64,10 +64,8 @@ class SignatureHasher
         if ($expires < time()) {
             throw new ExpiredSignatureException('Signature has expired.');
         }
-        $hmac = substr($hash, 0, 44);
-        $payload = substr($hash, 44).':'.$expires.':'.$userIdentifier;
 
-        if (!hash_equals($hmac, $this->generateHash($payload))) {
+        if (!$this->hasValidHmac($hash, $expires, $userIdentifier)) {
             throw new InvalidSignatureException('Invalid or expired signature.');
         }
     }
@@ -87,7 +85,10 @@ class SignatureHasher
             throw new ExpiredSignatureException('Signature has expired.');
         }
 
-        if (!hash_equals($hash, $this->computeSignatureHash($user, $expires))) {
+        $fieldsHash = substr($hash, 44);
+
+        // hashes made before the second half was keyed with the secret stay valid until they expire
+        if ((!hash_equals($this->computeFieldsHash($user, true), $fieldsHash) && !hash_equals($this->computeFieldsHash($user, false), $fieldsHash)) || !$this->hasValidHmac($hash, $expires, $user->getUserIdentifier())) {
             throw new InvalidSignatureException('Invalid or expired signature.');
         }
 
@@ -104,8 +105,19 @@ class SignatureHasher
      */
     public function computeSignatureHash(UserInterface $user, int $expires): string
     {
-        $userIdentifier = $user->getUserIdentifier();
-        $fieldsHash = hash_init('sha256');
+        $fieldsHash = $this->computeFieldsHash($user, true);
+
+        return $this->generateHash($fieldsHash.':'.$expires.':'.$user->getUserIdentifier()).$fieldsHash;
+    }
+
+    private function generateHash(string $tokenValue): string
+    {
+        return strtr(base64_encode(hash_hmac('sha256', $tokenValue, $this->secret, true)), '+/=', '-_~');
+    }
+
+    private function computeFieldsHash(UserInterface $user, bool $keyed): string
+    {
+        $fields = '';
 
         foreach ($this->signatureProperties as $property) {
             $value = $this->propertyAccessor->getValue($user, $property) ?? '';
@@ -116,16 +128,15 @@ class SignatureHasher
             if (!\is_scalar($value) && !$value instanceof \Stringable) {
                 throw new \InvalidArgumentException(\sprintf('The property path "%s" on the user object "%s" must return a value that can be cast to a string, but "%s" was returned.', $property, $user::class, get_debug_type($value)));
             }
-            hash_update($fieldsHash, ':'.base64_encode($value));
+            $fields .= ':'.base64_encode($value);
         }
 
-        $fieldsHash = strtr(base64_encode(hash_final($fieldsHash, true)), '+/=', '-_~');
-
-        return $this->generateHash($fieldsHash.':'.$expires.':'.$userIdentifier).$fieldsHash;
+        return strtr(base64_encode($keyed ? hash_hmac('sha256', $fields, $this->secret, true) : hash('sha256', $fields, true)), '+/=', '-_~');
     }
 
-    private function generateHash(string $tokenValue): string
+    private function hasValidHmac(string $hash, int $expires, string $userIdentifier): bool
     {
-        return strtr(base64_encode(hash_hmac('sha256', $tokenValue, $this->secret, true)), '+/=', '-_~');
+        // the expiry time and the identifier must not be able to move into the second half of the hash
+        return 88 === \strlen($hash) && hash_equals(substr($hash, 0, 44), $this->generateHash(substr($hash, 44).':'.$expires.':'.$userIdentifier));
     }
 }

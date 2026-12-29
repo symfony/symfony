@@ -52,32 +52,20 @@ class ParameterizedHeaderTest extends TestCase
         $this->assertEquals('text/plain; charset=utf-8', $header->getBodyAsString());
     }
 
-    public function testSpaceInParamResultsInQuotedString()
+    #[DataProvider('provideFilenameParameter')]
+    public function testFilenameParameter(string $headerName, string $disposition, string $filename, string $expected)
     {
-        $header = new ParameterizedHeader('Content-Type', 'attachment');
-        $header->setParameters(['filename' => 'my file.txt']);
-        $this->assertEquals('attachment; filename="my file.txt"', $header->getBodyAsString());
+        $header = new ParameterizedHeader($headerName, $disposition);
+        $header->setParameters(['filename' => $filename]);
+        $this->assertEquals($expected, $header->getBodyAsString());
     }
 
-    public function testQuotesAndBackslashesAreEscapedInQuotedString()
+    public static function provideFilenameParameter(): iterable
     {
-        $header = new ParameterizedHeader('Content-Disposition', 'attachment');
-        $header->setParameters(['filename' => 'my "file" \\ 1.txt']);
-        $this->assertEquals('attachment; filename="my \\"file\\" \\\\ 1.txt"', $header->getBodyAsString());
-    }
-
-    public function testFormDataResultsInQuotedString()
-    {
-        $header = new ParameterizedHeader('Content-Disposition', 'form-data');
-        $header->setParameters(['filename' => 'file.txt']);
-        $this->assertEquals('form-data; filename="file.txt"', $header->getBodyAsString());
-    }
-
-    public function testFormDataUtf8()
-    {
-        $header = new ParameterizedHeader('Content-Disposition', 'form-data');
-        $header->setParameters(['filename' => "déjà%\"\n\r.txt"]);
-        $this->assertEquals('form-data; filename="déjà%%22%0A%0D.txt"', $header->getBodyAsString());
+        yield 'spaces' => ['Content-Type', 'attachment', 'my file.txt', 'attachment; filename="my file.txt"'];
+        yield 'quotes and backslashes' => ['Content-Disposition', 'attachment', 'my "file" \\ 1.txt', 'attachment; filename="my \\"file\\" \\\\ 1.txt"'];
+        yield 'form data' => ['Content-Disposition', 'form-data', 'file.txt', 'form-data; filename="file.txt"'];
+        yield 'UTF-8 form data' => ['Content-Disposition', 'form-data', "déjà%\"\n\r.txt", 'form-data; filename="déjà%%22%0A%0D.txt"'];
     }
 
     public function testLongParamsAreBrokenIntoMultipleAttributeStrings()

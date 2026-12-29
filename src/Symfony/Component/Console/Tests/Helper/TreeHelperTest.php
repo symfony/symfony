@@ -349,7 +349,7 @@ class TreeHelperTest extends TestCase
             ├── child2
             │   ├── child2.1
             │   └── child2.2
-            │      └── child2.2.1
+            │       └── child2.2.1
             └── child3
             TREE,
             self::normalizeLineBreaks(trim($output->fetch()))

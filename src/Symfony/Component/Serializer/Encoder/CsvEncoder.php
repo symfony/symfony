@@ -400,32 +400,43 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
      */
     private function extractHeaders(iterable $data): array
     {
-        $headers = [];
-        $flippedHeaders = [];
+        // Maps each header to the one that follows it, or to false for the last one
+        $next = [];
+        $last = null;
+        $inserted = false;
 
         foreach ($data as $row) {
-            $previousHeader = null;
+            $previous = null;
 
             foreach ($row as $header => $_) {
-                if (isset($flippedHeaders[$header])) {
-                    $previousHeader = $header;
+                if (isset($next[$header])) {
+                    $previous = $header;
                     continue;
                 }
 
-                if (null === $previousHeader) {
-                    $n = \count($headers);
-                } else {
-                    $n = $flippedHeaders[$previousHeader] + 1;
-
-                    for ($j = \count($headers); $j > $n; --$j) {
-                        ++$flippedHeaders[$headers[$j] = $headers[$j - 1]];
+                if (null === $previous || $previous === $last) {
+                    if (null !== $last) {
+                        $next[$last] = $header;
                     }
+                    $next[$header] = false;
+                    $last = $header;
+                } else {
+                    $next[$header] = $next[$previous];
+                    $next[$previous] = $header;
+                    $inserted = true;
                 }
 
-                $headers[$n] = $header;
-                $flippedHeaders[$header] = $n;
-                $previousHeader = $header;
+                $previous = $header;
             }
+        }
+
+        if (!$inserted) {
+            return array_keys($next);
+        }
+
+        $headers = [];
+        for ($header = array_key_first($next); false !== $header; $header = $next[$header]) {
+            $headers[] = $header;
         }
 
         return $headers;

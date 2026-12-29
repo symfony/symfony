@@ -137,6 +137,9 @@ class LanguageValidatorTest extends ConstraintValidatorTestCase
             ['foobar'],
             ['en'],
             ['ZZZ'],
+            ['ENG'],
+            ['Fra'],
+            ['dEu'],
             ['zzz'],
         ];
     }

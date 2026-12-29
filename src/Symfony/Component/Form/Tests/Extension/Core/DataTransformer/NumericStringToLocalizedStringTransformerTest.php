@@ -73,6 +73,10 @@ class NumericStringToLocalizedStringTransformerTest extends TestCase
         yield [\NumberFormatter::ROUND_HALFDOWN, '1234567890123456.251', '1234567890123456.3'];
         yield [\NumberFormatter::ROUND_HALFEVEN, '1234567890123456.25', '1234567890123456.2'];
         yield [\NumberFormatter::ROUND_HALFEVEN, '1234567890123456.35', '1234567890123456.4'];
+        yield [\NumberFormatter::ROUND_HALFEVEN, '-1234567890123456.25', '-1234567890123456.2'];
+        yield [\NumberFormatter::ROUND_HALFEVEN, '-1234567890123456.35', '-1234567890123456.4'];
+        yield [\NumberFormatter::ROUND_HALFDOWN, '-1234567890123456.25', '-1234567890123456.2'];
+        yield [\NumberFormatter::ROUND_HALFDOWN, '-1234567890123456.251', '-1234567890123456.3'];
         yield [\NumberFormatter::ROUND_CEILING, '1234567890123456.21', '1234567890123456.3'];
         yield [\NumberFormatter::ROUND_CEILING, '-1234567890123456.29', '-1234567890123456.2'];
         yield [\NumberFormatter::ROUND_FLOOR, '1234567890123456.29', '1234567890123456.2'];

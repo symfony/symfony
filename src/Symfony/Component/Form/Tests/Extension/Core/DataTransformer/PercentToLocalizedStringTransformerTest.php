@@ -175,6 +175,8 @@ class PercentToLocalizedStringTransformerTest extends TestCase
             [null, 0, '34.4', 0.35, \NumberFormatter::ROUND_CEILING],
             [null, 1, '3.45', 0.035, \NumberFormatter::ROUND_CEILING],
             [null, 1, '3.44', 0.035, \NumberFormatter::ROUND_CEILING],
+            [PercentToLocalizedStringTransformer::INTEGER, 0, '-34.5', -34, \NumberFormatter::ROUND_CEILING],
+            [null, 0, '-34.5', -0.34, \NumberFormatter::ROUND_CEILING],
             // towards negative infinity (1.6 -> 1, -1.6 -> -2)
             [PercentToLocalizedStringTransformer::INTEGER, 0, '34.5', 34, \NumberFormatter::ROUND_FLOOR],
             [PercentToLocalizedStringTransformer::INTEGER, 0, '34.4', 34, \NumberFormatter::ROUND_FLOOR],
@@ -184,6 +186,8 @@ class PercentToLocalizedStringTransformerTest extends TestCase
             [null, 0, '34.4', 0.34, \NumberFormatter::ROUND_FLOOR],
             [null, 1, '3.45', 0.034, \NumberFormatter::ROUND_FLOOR],
             [null, 1, '3.44', 0.034, \NumberFormatter::ROUND_FLOOR],
+            [PercentToLocalizedStringTransformer::INTEGER, 0, '-34.5', -35, \NumberFormatter::ROUND_FLOOR],
+            [null, 0, '-34.5', -0.35, \NumberFormatter::ROUND_FLOOR],
             // away from zero (1.6 -> 2, -1.6 -> 2)
             [PercentToLocalizedStringTransformer::INTEGER, 0, '34.5', 35, \NumberFormatter::ROUND_UP],
             [PercentToLocalizedStringTransformer::INTEGER, 0, '34.4', 35, \NumberFormatter::ROUND_UP],

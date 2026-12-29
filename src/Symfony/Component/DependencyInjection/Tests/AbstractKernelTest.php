@@ -693,6 +693,17 @@ class AbstractKernelTest extends TestCase
         $this->assertFileDoesNotExist($cachePath);
     }
 
+    public function testRegisterBundlesCanCallGetBundlesOnReboot()
+    {
+        $kernel = new BundleReadingKernel('test', true, $this->varDir);
+        $kernel->boot();
+        $kernel->shutdown();
+        $kernel->boot();
+
+        $this->assertSame([[], []], $kernel->registeredBundles);
+        $this->assertSame(['TestAbstractBundle'], array_keys($kernel->getBundles()));
+    }
+
     public function testConfigureContainerHook()
     {
         $kernel = new ConfigureContainerKernel('test', true);
@@ -1057,6 +1068,18 @@ class OptionalArgumentBundle extends AbstractBundle
 {
     public function __construct(public readonly string $argument = 'default')
     {
+    }
+}
+
+class BundleReadingKernel extends TestKernel
+{
+    public array $registeredBundles = [];
+
+    public function registerBundles(): iterable
+    {
+        $this->registeredBundles[] = $this->getBundles();
+
+        yield new TestAbstractBundle();
     }
 }
 

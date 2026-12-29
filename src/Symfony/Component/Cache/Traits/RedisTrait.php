@@ -120,7 +120,8 @@ trait RedisTrait
             return 'file:'.($m[1] ?? '');
         }, $dsn);
 
-        if (false === $params = parse_url($params)) {
+        // parse_url() rejects "//" when no host nor path follows
+        if (false === $params = parse_url(preg_replace('#^file://\?#', 'file:?', $params))) {
             throw new InvalidArgumentException('Invalid Redis DSN.');
         }
 

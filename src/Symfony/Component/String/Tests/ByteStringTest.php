@@ -85,6 +85,9 @@ class ByteStringTest extends AbstractAsciiTestCase
                 [[0x61], "Spa\u{0308}ßchen", 2],
                 [[0xCC], "Spa\u{0308}ßchen", 3],
                 [[0xE0], 'नमस्ते', 6],
+                [[0x00], "\xFFa\0", -1],
+                [[0xFF], "\xFFa\0", -3],
+                [[], "\xFFa\0", -4],
             ]
         );
     }

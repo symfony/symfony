@@ -291,6 +291,9 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
                 [[0xE4], "Spa\u{0308}ßchen", 2],
                 [[0x61, 0x0308], "Spa\u{0308}ßchen", 2, UnicodeString::NFD],
                 [[0x0938, 0x094D], 'नमस्ते', 2],
+                [[0x1F1EB, 0x1F1F7], "a\u{1F1EB}\u{1F1F7}b", 1],
+                [[0x1F44D, 0x1F3FD], "a\u{1F44D}\u{1F3FD}b", 1],
+                [[0x1F469, 0x200D, 0x1F4BB], "a\u{1F469}\u{200D}\u{1F4BB}b", 1],
             ]
         );
     }

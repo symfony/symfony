@@ -176,7 +176,7 @@ class YamlDumper extends Dumper
 
             foreach ($id->getDeprecation('%alias_id%') as $key => $value) {
                 if ('' !== $value) {
-                    $deprecated .= \sprintf("            %s: %s\n", $key, $value);
+                    $deprecated .= \sprintf("            %s: %s\n", $key, $this->dumper->dump($value));
                 }
             }
         }
@@ -234,7 +234,7 @@ class YamlDumper extends Dumper
             if ($callable[0] instanceof Reference) {
                 $callable = [$this->getServiceCall((string) $callable[0], $callable[0]), $callable[1]];
             } else {
-                $callable = [$callable[0], $callable[1]];
+                $callable = [$callable[0] instanceof Definition ? $this->dumpValue($callable[0]) : $callable[0], $callable[1]];
             }
         }
 
@@ -257,32 +257,25 @@ class YamlDumper extends Dumper
             $tag = $value;
 
             if ($value instanceof TaggedIteratorArgument || ($value instanceof ServiceLocatorArgument && $tag = $value->getTaggedIteratorArgument())) {
-                if (null === $tag->getIndexAttribute()) {
-                    $content = $tag->getTag();
-                } else {
-                    $content = [
-                        'tag' => $tag->getTag(),
-                        'index_by' => $tag->getIndexAttribute(),
-                    ];
+                $content = ['tag' => $tag->getTag()];
 
-                    if (null !== $tag->getDefaultIndexMethod()) {
-                        $content['default_index_method'] = $tag->getDefaultIndexMethod();
-                    }
-                    if (null !== $tag->getDefaultPriorityMethod()) {
-                        $content['default_priority_method'] = $tag->getDefaultPriorityMethod();
-                    }
+                if (null !== $tag->getIndexAttribute()) {
+                    $content['index_by'] = $tag->getIndexAttribute();
+                }
+                if (null !== $tag->getDefaultIndexMethod()) {
+                    $content['default_index_method'] = $tag->getDefaultIndexMethod();
+                }
+                if (null !== $tag->getDefaultPriorityMethod()) {
+                    $content['default_priority_method'] = $tag->getDefaultPriorityMethod();
                 }
                 if ($excludes = $tag->getExclude()) {
-                    if (!\is_array($content)) {
-                        $content = ['tag' => $content];
-                    }
                     $content['exclude'] = 1 === \count($excludes) ? $excludes[0] : $excludes;
                 }
                 if (!$tag->excludeSelf()) {
                     $content['exclude_self'] = false;
                 }
 
-                return new TaggedValue($value instanceof TaggedIteratorArgument ? 'tagged_iterator' : 'tagged_locator', $content);
+                return new TaggedValue($value instanceof TaggedIteratorArgument ? 'tagged_iterator' : 'tagged_locator', 1 === \count($content) ? $tag->getTag() : $content);
             }
 
             if ($value instanceof IteratorArgument) {
@@ -317,6 +310,10 @@ class YamlDumper extends Dumper
             return new TaggedValue('abstract', $value->getText());
         } elseif (\is_object($value) || \is_resource($value)) {
             throw new RuntimeException(\sprintf('Unable to dump a service container if a parameter is an object or a resource, got "%s".', get_debug_type($value)));
+        }
+
+        if (\is_string($value) && str_starts_with($value, '@')) {
+            $value = '@'.$value;
         }
 
         return $this->container->resolveEnvPlaceholders($value);

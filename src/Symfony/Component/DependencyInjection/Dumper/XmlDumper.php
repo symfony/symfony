@@ -307,13 +307,12 @@ class XmlDumper extends Dumper
 
                 if (null !== $tag->getIndexAttribute()) {
                     $xmlAttr .= \sprintf(' index-by="%s"', $this->encode($tag->getIndexAttribute()));
-
-                    if (null !== $tag->getDefaultIndexMethod()) {
-                        $xmlAttr .= \sprintf(' default-index-method="%s"', $this->encode($tag->getDefaultIndexMethod()));
-                    }
-                    if (null !== $tag->getDefaultPriorityMethod()) {
-                        $xmlAttr .= \sprintf(' default-priority-method="%s"', $this->encode($tag->getDefaultPriorityMethod()));
-                    }
+                }
+                if (null !== $tag->getDefaultIndexMethod()) {
+                    $xmlAttr .= \sprintf(' default-index-method="%s"', $this->encode($tag->getDefaultIndexMethod()));
+                }
+                if (null !== $tag->getDefaultPriorityMethod()) {
+                    $xmlAttr .= \sprintf(' default-priority-method="%s"', $this->encode($tag->getDefaultPriorityMethod()));
                 }
                 if (1 === \count($excludes = $tag->getExclude())) {
                     $xmlAttr .= \sprintf(' exclude="%s"', $this->encode($excludes[0]));

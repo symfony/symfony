@@ -12,6 +12,7 @@
 namespace Symfony\Component\DependencyInjection\Tests\Dumper;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\Argument\AbstractArgument;
@@ -100,6 +101,17 @@ class YamlDumperTest extends TestCase
         $this->assertStringEqualsGeneratedFile('services_dump_load.yml', $dumper->dump());
     }
 
+    #[TestWith(['services_dump_load_at_strings.yml'])]
+    #[TestWith(['services_dump_load_deprecated_alias.yml'])]
+    public function testDumpIsEqualToTheLoadedFile(string $file)
+    {
+        $container = new ContainerBuilder();
+        $loader = new YamlFileLoader($container, new FileLocator(self::$fixturesPath.'/yaml'));
+        $loader->load($file);
+
+        $this->assertStringEqualsGeneratedFile($file, (new YamlDumper($container))->dump());
+    }
+
     public function testInlineServices()
     {
         $container = new ContainerBuilder();
@@ -114,11 +126,25 @@ class YamlDumperTest extends TestCase
         $this->assertStringEqualsGeneratedFile('services_inline.yml', $dumper->dump());
     }
 
+    public function testInlineServicesInCallables()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo', 'Class1')
+            ->setFactory([(new Definition('Class2'))->addArgument('bar'), 'create'])
+            ->setConfigurator([new Definition('Class3'), 'configure'])
+        ;
+
+        $dumper = new YamlDumper($container);
+        $this->assertStringEqualsGeneratedFile('services_inline_callables.yml', $dumper->dump());
+    }
+
     public function testTaggedArguments()
     {
         $taggedIterator = new TaggedIteratorArgument('foo', 'barfoo', 'foobar', false, 'getPriority');
         $taggedIterator2 = new TaggedIteratorArgument('foo', null, null, false, null, ['baz']);
         $taggedIterator3 = new TaggedIteratorArgument('foo', null, null, false, null, ['baz', 'qux'], false);
+        $taggedIterator4 = new TaggedIteratorArgument('foo', null, 'foobar', false, 'getPriority');
+        $taggedIterator5 = new TaggedIteratorArgument('foo', null, null, false, null, [], false);
 
         $container = new ContainerBuilder();
 
@@ -129,6 +155,8 @@ class YamlDumperTest extends TestCase
         $container->register('foo_service_tagged_iterator', 'Bar')->addArgument($taggedIterator);
         $container->register('foo2_service_tagged_iterator', 'Bar')->addArgument($taggedIterator2);
         $container->register('foo3_service_tagged_iterator', 'Bar')->addArgument($taggedIterator3);
+        $container->register('foo4_service_tagged_iterator', 'Bar')->addArgument($taggedIterator4);
+        $container->register('foo5_service_tagged_iterator', 'Bar')->addArgument($taggedIterator5);
 
         $container->register('foo_service_tagged_locator', 'Bar')->addArgument(new ServiceLocatorArgument($taggedIterator));
         $container->register('foo2_service_tagged_locator', 'Bar')->addArgument(new ServiceLocatorArgument($taggedIterator2));

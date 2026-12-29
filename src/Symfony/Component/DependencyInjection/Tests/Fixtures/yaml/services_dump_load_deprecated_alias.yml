@@ -1,0 +1,15 @@
+
+services:
+    service_container:
+        class: Symfony\Component\DependencyInjection\ContainerInterface
+        public: true
+        synthetic: true
+    foo:
+        class: Foo
+    bar:
+        alias: foo
+        public: true
+        deprecated:
+            package: vendor/package
+            version: '2.0'
+            message: '%alias_id% is deprecated: use "foo" instead.'

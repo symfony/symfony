@@ -54,6 +54,7 @@ class JsonValidatorTest extends ConstraintValidatorTestCase
             ['"null"'],
             ['null'],
             ['"string"'],
+            ['"\uD83D\uDE00"'],
             ['1'],
             ['-1.25e+3'],
             ['-0'],
@@ -71,6 +72,9 @@ class JsonValidatorTest extends ConstraintValidatorTestCase
             ['01'],
             ['+1'],
             ['1e'],
+            ['"\uD83D"'],
+            ['"\uDE00"'],
+            ['"\u123"'],
             ['foo'],
         ];
     }

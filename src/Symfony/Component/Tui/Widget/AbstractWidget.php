@@ -12,6 +12,7 @@
 namespace Symfony\Component\Tui\Widget;
 
 use Symfony\Component\Tui\Event\AbstractEvent;
+use Symfony\Component\Tui\Exception\InvalidArgumentException;
 use Symfony\Component\Tui\Exception\RenderException;
 use Symfony\Component\Tui\Render\LineBufferInterface;
 use Symfony\Component\Tui\Render\RenderContext;
@@ -41,6 +42,9 @@ abstract class AbstractWidget
 
     /** @var string[] */
     private array $styleClasses = [];
+
+    /** @var array<string, true> */
+    private array $states = [];
 
     /** @var array<class-string<AbstractEvent>, list<callable>> */
     private array $listeners = [];
@@ -237,6 +241,51 @@ abstract class AbstractWidget
     }
 
     /**
+     * Set or remove a custom state, matched by state selectors.
+     *
+     * A widget with the "error" state matches ":state(error)", ".field:state(error)"
+     * and InputWidget::class.":state(error)". When several states match, the rules
+     * of the last one set win.
+     *
+     * @param string $state A letter followed by letters, digits, "-" or "_"
+     *
+     * @return $this
+     *
+     * @throws InvalidArgumentException When the state is not valid
+     */
+    final public function setState(string $state, bool $active = true): static
+    {
+        if (!preg_match('/^[a-z][a-z0-9_-]*$/iD', $state)) {
+            throw new InvalidArgumentException(\sprintf('The state "%s" is not valid: it must be a letter followed by letters, digits, "-" or "_".', $state));
+        }
+
+        if ($active === isset($this->states[$state])) {
+            return $this;
+        }
+
+        if ($active) {
+            $this->states[$state] = true;
+        } else {
+            unset($this->states[$state]);
+        }
+
+        $this->invalidate();
+
+        return $this;
+    }
+
+    /**
+     * Check if the widget has a custom state.
+     */
+    final public function hasState(string $state): bool
+    {
+        return isset($this->states[$state]);
+    }
+
+    /**
+     * Get the active states as written in selectors: the built-in ones, then
+     * the custom ones, e.g. ["focus", "state(error)"].
+     *
      * @return string[]
      */
     final public function getStateFlags(): array
@@ -249,6 +298,10 @@ abstract class AbstractWidget
 
         if ($this instanceof FocusableInterface && $this->isFocused()) {
             $flags[] = 'focus';
+        }
+
+        foreach ($this->states as $state => $_) {
+            $flags[] = 'state('.$state.')';
         }
 
         return $flags;

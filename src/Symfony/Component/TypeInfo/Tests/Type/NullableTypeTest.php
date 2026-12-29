@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\TypeInfo\Tests\Type;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Type;
@@ -54,6 +55,16 @@ class NullableTypeTest extends TestCase
 
         $type = new NullableType(Type::string());
         $this->assertFalse($type->wrappedTypeIsSatisfiedBy(static fn (Type $t): bool => 'int' === (string) $t));
+    }
+
+    #[TestWith([null, true, false])]
+    #[TestWith([[], true, true])]
+    #[TestWith([[1, null], false, true])]
+    #[TestWith([['1'], false, false])]
+    public function testNullabilityOfListAndItems(?array $value, bool $nullableList, bool $nullableItems)
+    {
+        $this->assertSame($nullableList, Type::nullable(Type::list(Type::int()))->accepts($value));
+        $this->assertSame($nullableItems, Type::list(Type::nullable(Type::int()))->accepts($value));
     }
 
     public function testAccepts()

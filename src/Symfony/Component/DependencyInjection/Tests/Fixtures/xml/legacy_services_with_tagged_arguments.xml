@@ -23,6 +23,9 @@
         <exclude>qux</exclude>
       </argument>
     </service>
+    <service id="foo4_tagged_iterator" class="Bar" public="true">
+      <argument type="tagged_iterator" tag="foo_tag" default-index-method="foobar" default-priority-method="getPriority"/>
+    </service>
     <service id="foo_tagged_locator" class="Bar" public="true">
       <argument type="tagged_locator" tag="foo_tag" index-by="barfoo" default-index-method="foobar" default-priority-method="getPriority"/>
     </service>

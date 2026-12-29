@@ -34,6 +34,10 @@ final class PagerDutyTransportFactoryTest extends AbstractTransportFactoryTestCa
             'pagerduty://subdomain.eu.pagerduty.com',
             'pagerduty://token@subdomain.eu.pagerduty.com',
         ];
+        yield [
+            'pagerduty://subdomain.pagerduty.com:8080',
+            'pagerduty://token@subdomain.pagerduty.com:8080',
+        ];
     }
 
     public static function supportsProvider(): iterable

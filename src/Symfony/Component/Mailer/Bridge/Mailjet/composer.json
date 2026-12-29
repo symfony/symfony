@@ -25,7 +25,8 @@
         "symfony/webhook": "^7.4|^8.0"
     },
     "conflict": {
-      "symfony/mime": "<7.4"
+        "symfony/mime": "<7.4",
+        "symfony/webhook": "<7.4"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Mailer\\Bridge\\Mailjet\\": "" },

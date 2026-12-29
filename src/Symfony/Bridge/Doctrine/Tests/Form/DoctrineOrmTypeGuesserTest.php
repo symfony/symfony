@@ -20,6 +20,9 @@ use Doctrine\Persistence\ObjectManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Form\DoctrineOrmTypeGuesser;
+use Symfony\Bridge\Doctrine\Types\DatePointType;
+use Symfony\Bridge\Doctrine\Types\DayPointType;
+use Symfony\Bridge\Doctrine\Types\TimePointType;
 use Symfony\Component\Form\Guess\Guess;
 use Symfony\Component\Form\Guess\TypeGuess;
 use Symfony\Component\Form\Guess\ValueGuess;
@@ -48,6 +51,10 @@ class DoctrineOrmTypeGuesserTest extends TestCase
         yield [Types::DATETIMETZ_IMMUTABLE, new TypeGuess('Symfony\Component\Form\Extension\Core\Type\DateTimeType', ['input' => 'datetime_immutable'], Guess::HIGH_CONFIDENCE)];
         yield [Types::DATETIME_MUTABLE, new TypeGuess('Symfony\Component\Form\Extension\Core\Type\DateTimeType', [], Guess::HIGH_CONFIDENCE)];
         yield [Types::DATETIMETZ_MUTABLE, new TypeGuess('Symfony\Component\Form\Extension\Core\Type\DateTimeType', [], Guess::HIGH_CONFIDENCE)];
+
+        yield [DatePointType::NAME, new TypeGuess('Symfony\Component\Form\Extension\Core\Type\DateTimeType', ['input' => 'date_point'], Guess::HIGH_CONFIDENCE)];
+        yield [DayPointType::NAME, new TypeGuess('Symfony\Component\Form\Extension\Core\Type\DateType', ['input' => 'date_point'], Guess::HIGH_CONFIDENCE)];
+        yield [TimePointType::NAME, new TypeGuess('Symfony\Component\Form\Extension\Core\Type\TimeType', ['input' => 'date_point'], Guess::HIGH_CONFIDENCE)];
     }
 
     public function testRequiredGuesserSimpleFieldNotNullable()

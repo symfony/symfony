@@ -73,6 +73,11 @@ class MailjetTransportFactoryTest extends AbstractTransportFactoryTestCase
         ];
 
         yield [
+            new Dsn('mailjet+api', 'example.com', self::USER, self::PASSWORD, 8080),
+            (new MailjetApiTransport(self::USER, self::PASSWORD, new MockHttpClient(), null, $logger))->setHost('example.com')->setPort(8080),
+        ];
+
+        yield [
             new Dsn('mailjet', 'default', self::USER, self::PASSWORD),
             new MailjetSmtpTransport(self::USER, self::PASSWORD, null, $logger),
         ];

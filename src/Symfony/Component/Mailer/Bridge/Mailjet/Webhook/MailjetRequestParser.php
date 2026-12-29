@@ -46,16 +46,37 @@ final class MailjetRequestParser extends AbstractRequestParser
         ]);
     }
 
-    protected function doParse(Request $request, #[\SensitiveParameter] string $secret): ?AbstractMailerEvent
+    /**
+     * @return AbstractMailerEvent|AbstractMailerEvent[]
+     */
+    protected function doParse(Request $request, #[\SensitiveParameter] string $secret): AbstractMailerEvent|array
     {
         if ($secret && !hash_equals('Basic '.base64_encode($secret), $request->headers->get('Authorization', ''))) {
             throw new RejectWebhookException(403, 'Invalid credentials.');
         }
 
-        try {
-            return $this->converter->convert($request->toArray());
-        } catch (ParseException $e) {
-            throw new RejectWebhookException(406, $e->getMessage(), $e);
+        $payload = $request->toArray();
+        // Mailjet sends a list when the "Group events" option is enabled
+        $isGroup = array_is_list($payload);
+        $events = [];
+        $exception = null;
+
+        foreach ($isGroup ? $payload : [$payload] as $event) {
+            if (!isset($event['event'])) {
+                throw new RejectWebhookException(406, 'Payload is malformed.');
+            }
+
+            try {
+                $events[] = $this->converter->convert($event);
+            } catch (ParseException $e) {
+                $exception ??= $e;
+            }
         }
+
+        if (!$events) {
+            throw new RejectWebhookException(406, $exception?->getMessage() ?? 'Payload is malformed.', $exception);
+        }
+
+        return $isGroup ? $events : $events[0];
     }
 }

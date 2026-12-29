@@ -452,11 +452,20 @@ final class EnglishInflector implements InflectorInterface
         // boxes (box)
         ['xo', 2, false, true, 'oxes'],
 
-        // indexes (index), matrixes (matrix), appendices (appendix)
-        ['x', 1, true, false, ['ces', 'xes']],
+        // vertices (vertex), vortices (vortex)
+        ['xetr', 4, true, true, ['rtices', 'rtexes']],
 
-        // lynxes (lynx), sphinxes (sphinx)
-        ['x', 1, false, true, 'xes'],
+        // prefixes (prefix), suffixes (suffix)
+        ['xif', 3, true, true, 'fixes'],
+
+        // mixes (mix)
+        ['xim', 3, true, true, 'mixes'],
+
+        // matrices (matrix), appendices (appendix)
+        ['xi', 2, true, true, ['ices', 'ixes']],
+
+        // taxes (tax), complexes (complex), lynxes (lynx), sphinxes (sphinx)
+        ['x', 1, true, true, 'xes'],
 
         // colloquies (colloquy), soliloquies (soliloquy)
         ['yuq', 3, true, true, 'quies'],

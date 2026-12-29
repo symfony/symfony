@@ -260,6 +260,7 @@ class EnglishInflectorTest extends TestCase
             ['circus', 'circuses'],
             ['cliff', 'cliffs'],
             ['committee', 'committees'],
+            ['complex', 'complexes'],
             ['colloquy', 'colloquies'],
             ['cookie', 'cookies'],
             ['coupon', 'coupons'],
@@ -282,6 +283,7 @@ class EnglishInflectorTest extends TestCase
             ['emphasis', 'emphases'],
             ['fax', ['faxes', 'faxxes']],
             ['feedback', 'feedback'],
+            ['flux', 'fluxes'],
             ['focus', 'focuses'],
             ['foot', 'feet'],
             ['formula', 'formulas'], // formulae
@@ -319,6 +321,7 @@ class EnglishInflectorTest extends TestCase
             ['matrix', ['matrices', 'matrixes']],
             ['medium', 'media'],
             ['memorandum', 'memoranda'],
+            ['mix', 'mixes'],
             ['mouse', 'mice'],
             ['move', 'moves'],
             ['movie', 'movies'],
@@ -341,6 +344,7 @@ class EnglishInflectorTest extends TestCase
             ['poison', 'poisons'],
             ['poppy', 'poppies'],
             ['potato', 'potatoes'],
+            ['prefix', 'prefixes'],
             ['price', 'prices'],
             ['quiz', 'quizzes'],
             ['quorum', ['quora', 'quorums']],
@@ -371,6 +375,7 @@ class EnglishInflectorTest extends TestCase
             ['syllabus', 'syllabi'],
             ['tag', 'tags'],
             ['talisman', 'talismans'],
+            ['tax', 'taxes'],
             ['thief', ['thiefs', 'thieves']],
             ['tomato', 'tomatoes'],
             ['tooth', 'teeth'],
@@ -378,6 +383,7 @@ class EnglishInflectorTest extends TestCase
             ['trace', 'traces'],
             ['treason', 'treasons'],
             ['tree', 'trees'],
+            ['vertex', ['vertices', 'vertexes']],
             ['veto', 'vetoes'],
             ['waltz', 'waltzes'],
             ['wife', 'wives'],
@@ -393,6 +399,7 @@ class EnglishInflectorTest extends TestCase
             ['Roman', 'Romans'],
             ['GrandChild', 'GrandChildren'],
             ['SubTree', 'SubTrees'],
+            ['SalesTax', 'SalesTaxes'],
         ];
     }
 

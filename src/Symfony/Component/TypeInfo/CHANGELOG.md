@@ -8,6 +8,7 @@ CHANGELOG
  * Add the `StringRefinement` enum
  * Add the `$refinements` argument to `StringTypeResolver` and `TypeResolver::create()`
  * Make `BuiltinType` non-final, and its `getTypeIdentifier()`, `isIdentifiedBy()` and `isNullable()` methods final
+ * Make `PhpDocAwareReflectionTypeResolver` read the `@phpstan-` and `@psalm-` variants of the `@param`, `@var` and `@return` tags, and prefer them
 
 8.2
 ---

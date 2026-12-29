@@ -1651,13 +1651,17 @@ class AbstractObjectNormalizerTest extends TestCase
 
             #[SerializedPath('[not_set?][nothing]')]
             public ?string $notSet;
+
+            #[SerializedPath('[not_set?][other?]')]
+            public ?string $other = 'default';
         };
 
         $test = $normalizer->denormalize($data, $obj::class);
         $this->assertSame('test', $test->foo);
         $this->assertFalse((new \ReflectionProperty($obj, 'bar'))->isInitialized($obj));
         $this->assertNull($test->nothing);
-        $this->assertFalse((new \ReflectionProperty($obj, 'notSet'))->isInitialized($obj));
+        $this->assertFalse((new \ReflectionProperty($obj, 'notSet'))->isInitialized($test));
+        $this->assertNull($test->other);
     }
 
     public function testNormalizeBasedOnAllowedAttributes()

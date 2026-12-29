@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\WebLink\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\WebLink\Exception\InvalidArgumentException;
 use Symfony\Component\WebLink\Link;
@@ -45,11 +46,21 @@ class LinkTemplateHeaderSerializerTest extends TestCase
         self::assertSame('"/{username}"; rel="item", "/{username}{?format}"; rel="alternate next"', $this->serializer->serialize($links));
     }
 
-    public function testSerializeTemplatedAnchor()
+    #[DataProvider('provideSerializeTemplateAttribute')]
+    public function testSerializeTemplateAttribute(string $rel, string $href, string $name, string $value, string $expected)
     {
-        $links = [(new Link('author', '/books/{book_id}/author'))->withAttribute('anchor', '#{book_id}')];
+        $links = [(new Link($rel, $href))->withAttribute($name, $value)];
 
-        self::assertSame('"/books/{book_id}/author"; rel="author"; anchor="#{book_id}"', $this->serializer->serialize($links));
+        self::assertSame($expected, $this->serializer->serialize($links));
+    }
+
+    public static function provideSerializeTemplateAttribute(): iterable
+    {
+        yield 'templated anchor' => ['author', '/books/{book_id}/author', 'anchor', '#{book_id}', '"/books/{book_id}/author"; rel="author"; anchor="#{book_id}"'];
+        yield 'non-ASCII text' => ['author', '/authors/{id}', 'title', 'Björn Järnsida', '"/authors/{id}"; rel="author"; title=%"Bj%c3%b6rn J%c3%a4rnsida"'];
+        yield 'quotes and backslashes' => ['item', '/{id}', 'title', 'a "quoted" \\ value', '"/{id}"; rel="item"; title="a \"quoted\" \\\\ value"'];
+        yield 'non-printable text' => ['item', '/{id}', 'title', "Hello\n", '"/{id}"; rel="item"; title=%"Hello%0a"'];
+        yield 'mixed-case name' => ['item', '/{id}', 'Title', 'Hello', '"/{id}"; rel="item"; title="Hello"'];
     }
 
     public function testSerializeVarBase()
@@ -60,27 +71,6 @@ class LinkTemplateHeaderSerializerTest extends TestCase
         ];
 
         self::assertSame('"/widgets/{widget_id}"; rel="https://example.org/rel/widget"; var-base="https://example.org/vars/"', $this->serializer->serialize($links));
-    }
-
-    public function testSerializeNonAsciiAttributeAsADisplayString()
-    {
-        $links = [(new Link('author', '/authors/{id}'))->withAttribute('title', 'Björn Järnsida')];
-
-        self::assertSame('"/authors/{id}"; rel="author"; title=%"Bj%c3%b6rn J%c3%a4rnsida"', $this->serializer->serialize($links));
-    }
-
-    public function testSerializeEscapesStrings()
-    {
-        $links = [(new Link('item', '/{id}'))->withAttribute('title', 'a "quoted" \\ value')];
-
-        self::assertSame('"/{id}"; rel="item"; title="a \"quoted\" \\\\ value"', $this->serializer->serialize($links));
-    }
-
-    public function testSerializeNonPrintableAttributeAsADisplayString()
-    {
-        $links = [(new Link('item', '/{id}'))->withAttribute('title', "Hello\n")];
-
-        self::assertSame('"/{id}"; rel="item"; title=%"Hello%0a"', $this->serializer->serialize($links));
     }
 
     public function testSerializeBooleanAttributes()
@@ -99,13 +89,6 @@ class LinkTemplateHeaderSerializerTest extends TestCase
         $links = [(new Link('item', '/{id}'))->withAttribute('hreflang', ['fr', 'de'])];
 
         self::assertSame('"/{id}"; rel="item"; hreflang="fr"; hreflang="de"', $this->serializer->serialize($links));
-    }
-
-    public function testSerializeLowercasesAttributeNames()
-    {
-        $links = [(new Link('item', '/{id}'))->withAttribute('Title', 'Hello')];
-
-        self::assertSame('"/{id}"; rel="item"; title="Hello"', $this->serializer->serialize($links));
     }
 
     public function testSerializeWithoutRel()

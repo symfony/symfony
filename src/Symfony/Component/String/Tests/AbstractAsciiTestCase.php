@@ -1890,6 +1890,8 @@ abstract class AbstractAsciiTestCase extends TestCase
             [6, "foo\u{001b}[0mbar"],
             [6, "foo\u{0001}bar"],
             [6, "foo\u{0001}bar", false],
+            [6, "a\nstatus\n\u{001b}[32mOK\u{001b}[0m"],
+            [7, "short\r\n\nlongest\n⭐"],
             [2, "ab\ncd", false],
             [2, "ab\r\ncd", false],
             [4, "a\rabc\u{0001}d\re", false],

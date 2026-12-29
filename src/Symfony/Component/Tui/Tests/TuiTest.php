@@ -691,6 +691,9 @@ class TuiTest extends TestCase
         $this->assertStringContainsString("\x1b]112\x07", $render($plain));
         $this->assertStringContainsString("\x1b]12;".$expected."\x07", $render($editor));
 
+        $editor->setPlaceholder('Message');
+        $this->assertStringNotContainsString("\x1b]112\x07", $render($editor), 'The color also applies on a placeholder.');
+
         $terminal->clearOutput();
         $tui->stop();
         $this->assertStringContainsString("\x1b]112\x07", $terminal->getOutput());

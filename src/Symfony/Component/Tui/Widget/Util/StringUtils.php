@@ -96,4 +96,31 @@ final class StringUtils
             };
         }, $value) ?? $value;
     }
+
+    /**
+     * Clean untrusted text to draw it on one line, with its line breaks as spaces.
+     */
+    public static function singleLine(string $text): string
+    {
+        return self::stripControlBytes(self::sanitizeUtf8(str_replace(["\r\n", "\r", "\n"], ' ', $text)));
+    }
+
+    /**
+     * Cut a text to insert between two others so that the whole has at most the given number of grapheme clusters.
+     *
+     * When there are already more, only a text that adds none is kept.
+     */
+    public static function cutToLength(string $text, string $before, string $after, int $maxLength): string
+    {
+        $length = (int) grapheme_strlen($before.$after);
+        $maxLength = max($maxLength, $length);
+
+        // The ends of the text can combine with the characters around it, like an accent typed after its letter
+        $text = (string) grapheme_substr($text, 0, min($maxLength - $length, \strlen($text)) + 2);
+        while ('' !== $text && grapheme_strlen($before.$text.$after) > $maxLength) {
+            $text = (string) grapheme_substr($text, 0, -1);
+        }
+
+        return $text;
+    }
 }

@@ -79,12 +79,30 @@ class SweegoRequestParserTest extends AbstractRequestParserTestCase
     {
         ClockMock::withClockMock(1725290740);
 
+        $webhookId = 'a5ccc627-6e43-4012-bb29-f1bfe3a3d13e';
+        $timestamp = '1725290740';
+        $contentToSign = \sprintf('%s.%s.%s', $webhookId, $timestamp, $payload);
+
         return Request::create('/', 'POST', [], [], [], [
             'Content-Type' => 'application/json',
-            'HTTP_webhook-id' => 'a5ccc627-6e43-4012-bb29-f1bfe3a3d13e',
-            'HTTP_webhook-timestamp' => '1725290740',
-            'HTTP_webhook-signature' => 'qL7CgyWXWDvo031SgV1IH0IdwgiL9mh3jVKNxjqsLkI=',
+            'HTTP_webhook-id' => $webhookId,
+            'HTTP_webhook-timestamp' => $timestamp,
+            'HTTP_webhook-signature' => base64_encode(hash_hmac('sha256', $contentToSign, base64_decode(self::SECRET), true)),
         ], $payload);
+    }
+
+    public function testRejectUnsupportedEvent()
+    {
+        $payload = json_encode([
+            'event_type' => 'sms_unknown',
+            'swg_uid' => '03-f237cd16-a013-4e35-a279-c9eaa994e82b',
+            'phone_number' => '0033612345678',
+        ], \JSON_THROW_ON_ERROR);
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Unsupported event "sms_unknown".');
+
+        $this->createRequestParser()->parse($this->createRequest($payload), $this->getSecret());
     }
 
     protected function getSecret(): string

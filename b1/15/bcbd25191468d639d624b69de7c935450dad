@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T03:55:45Z
+
+This works with the real packages, thanks! I pushed two changes.
+
+When several modules import the same module, `importmap:require` now requests it once. With mermaid, the command sent 2109 requests. Now it sends 383, with the same result.
+
+jsDelivr answers 500 when it can't build a module (`sharp` for example), and 403 when a package is too large. These lazy imports are skipped too, like the 404 ones.

@@ -166,7 +166,7 @@ final class MailtrapApiTransport extends AbstractApiTransport implements RemoteT
 
     private static function encodeEmail(Address $address): array
     {
-        return array_filter(['email' => $address->getEncodedAddress(), 'name' => $address->getName()]);
+        return array_filter(['email' => $address->getEncodedAddress(), 'name' => $address->getName()], static fn (string $value) => '' !== $value);
     }
 
     private function getEndpoint(): string

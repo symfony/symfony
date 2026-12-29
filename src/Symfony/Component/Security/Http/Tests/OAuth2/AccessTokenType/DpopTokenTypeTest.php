@@ -230,4 +230,20 @@ class DpopTokenTypeTest extends TestCase
     {
         return json_decode(base64_decode(strtr(explode('.', $proof)[1], '-_', '+/')), true, flags: \JSON_THROW_ON_ERROR);
     }
+
+    public function testTheOptionsOfATokenRequestAreASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(DpopTokenType::class, 'prepareTokenRequest');
+
+        $this->assertNotEmpty($method->getParameters()[1]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[1]->getAttributes(\SensitiveParameter::class));
+    }
+
+    public function testTheTokenResponseIsASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(DpopTokenType::class, 'checkTokenResponse');
+
+        $this->assertNotEmpty($method->getParameters()[0]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[0]->getAttributes(\SensitiveParameter::class));
+    }
 }

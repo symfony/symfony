@@ -50,4 +50,12 @@ class ClientSecretBasicTest extends TestCase
 
         new ClientSecretBasic('');
     }
+
+    public function testTheOptionsAreASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(ClientSecretBasic::class, 'authenticate');
+
+        $this->assertNotEmpty($method->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+    }
 }

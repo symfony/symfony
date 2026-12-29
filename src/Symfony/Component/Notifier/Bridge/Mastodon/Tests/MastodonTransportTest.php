@@ -204,4 +204,27 @@ class MastodonTransportTest extends TransportTestCase
 
         $this->assertSame('123', $result->getMessageId());
     }
+
+    #[TestWith(['{"error":"The access token is invalid"}', 'Unable to post the Mastodon message: "The access token is invalid".'])]
+    #[TestWith(['{"error":"invalid_token","error_description":"The access token is invalid"}', 'Unable to post the Mastodon message: "The access token is invalid" (invalid_token).'])]
+    #[TestWith(['{"message":"Unauthenticated."}', 'Unable to post the Mastodon message: "{"message":"Unauthenticated."}".'])]
+    public function testStatusWithErrorResponseThrows(string $body, string $expectedMessage)
+    {
+        $transport = $this->createTransport(new MockHttpClient(new MockResponse($body, ['http_code' => 401])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $transport->send(new ChatMessage('Hello World!'));
+    }
+
+    public function testMediaUploadWithErrorResponseThrows()
+    {
+        $transport = $this->createTransport(new MockHttpClient(new MockResponse('{"error":"Validation failed: File content type is invalid"}', ['http_code' => 422])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to upload media as attachment: "Validation failed: File content type is invalid".');
+
+        $transport->send(new ChatMessage('Hello World!', (new MastodonOptions())->attachMedia(new File(__DIR__.'/fixtures.gif'))));
+    }
 }

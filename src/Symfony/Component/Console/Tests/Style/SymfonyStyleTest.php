@@ -243,6 +243,22 @@ class SymfonyStyleTest extends TestCase
         $this->assertSame([120], array_values(array_unique(\array_map(Helper::width(...), $lines))), 'Every line of the block uses the line length.');
     }
 
+    public function testListingIndentsTheLinesOfAnItem()
+    {
+        $output = new BufferedOutput();
+        (new SymfonyStyle(new ArrayInput([]), $output))->listing(["first\n  nested\n\nsecond", 'third']);
+
+        $this->assertSame(" * first\n     nested\n\n   second\n * third\n\n", str_replace(\PHP_EOL, "\n", $output->fetch()));
+    }
+
+    public function testListingKeepsTheItemsThatAreIndentedAlready()
+    {
+        $output = new BufferedOutput();
+        (new SymfonyStyle(new ArrayInput([]), $output))->listing(["first\n     * nested\n", 'second']);
+
+        $this->assertSame(" * first\n     * nested\n\n * second\n\n", str_replace(\PHP_EOL, "\n", $output->fetch()));
+    }
+
     public function testErrorKeepsAnEscapedTagThatIsWrappedAsText()
     {
         // the escaped "<" falls right where the block wraps the message
@@ -513,6 +529,18 @@ class SymfonyStyleTest extends TestCase
         $style->section('Next');
 
         $this->assertSame("\n\nNext\n----\n\n", self::normalizeLineBreaks($output->fetch()));
+    }
+
+    public function testTitleAndSectionUnderlineTheLongestLine()
+    {
+        $output = new BufferedOutput();
+        $style = new SymfonyStyle(new ArrayInput([]), $output);
+
+        $style->title("Long title\nend");
+        $style->section("<info>ab</info>\nabcd");
+        $style->section('Åland');
+
+        $this->assertSame("\nLong title\nend\n==========\n\nab\nabcd\n----\n\nÅland\n-----\n\n", self::normalizeLineBreaks($output->fetch()));
     }
 
     public function testMemoryConsumption()

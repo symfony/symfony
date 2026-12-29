@@ -1272,6 +1272,9 @@ class JsonCrawlerTest extends TestCase
             'leading zero in an absolute existence test' => ['[?$[01]]', 'invalid index selector'],
             'non-singular comparison in a nested filter' => ['[?count(@[?$.*==1])==1]', 'non-singular query is not comparable'],
             'unknown function as an argument' => ['[?length(foo(@))==1]', 'invalid function "foo"'],
+            'blank space around an index in a comparison' => ['[?@[ 0 ]==1]', 'non-singular query is not comparable'],
+            'blank space around a name in a comparison' => ['[?@["a" ]==1]', 'non-singular query is not comparable'],
+            'line feed after an index in a comparison' => ["[?1==@[0\n]]", 'non-singular query is not comparable'],
             'filter in an absolute comparison operand' => ['[?$[?@.a]==1]', 'non-singular query is not comparable'],
         ] as $name => [$selector, $message]) {
             yield $name.', scalar root' => ['$'.$selector, '1', $message];
@@ -1395,6 +1398,27 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame(['a/b'], $crawler->find("$[?search(@, '/')]"));
     }
 
+    #[DataProvider('provideCaretsAndDollars')]
+    public function testMatchAndSearchFunctionsHaveNoAnchors(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('["abc", "^abc", "abc$", "a^b", "$100", "100"]');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideCaretsAndDollars(): iterable
+    {
+        yield 'match() with a caret' => ['$[?match(@, "^ab.*")]', ['^abc']];
+        yield 'match() with a dollar' => ['$[?match(@, ".*bc$")]', ['abc$']];
+        yield 'match() with a price' => ['$[?match(@, "$[0-9]+")]', ['$100']];
+        yield 'match() with a caret in the middle' => ['$[?match(@, "a^b")]', ['a^b']];
+        yield 'search() with a caret' => ['$[?search(@, "^a")]', ['^abc']];
+        yield 'search() with a dollar' => ['$[?search(@, "c$")]', ['abc$']];
+        yield 'escaped' => ['$[?search(@, "\\\\^a|c\\\\$")]', ['^abc', 'abc$']];
+        yield 'negated character class' => ['$[?match(@, "[^a^]+")]', ['$100', '100']];
+        yield 'character class' => ['$[?search(@, "[$^]b")]', ['a^b']];
+    }
+
     public function testValueFunction()
     {
         $result = self::getBookstoreCrawler()->find('$.store.book[?value(@.price) == 8.95]');
@@ -1427,9 +1451,9 @@ class JsonCrawlerTest extends TestCase
         $crawler = new JsonCrawler(json_encode(['items' => [str_repeat('a', 40).'!']]));
 
         $this->expectException(JsonCrawlerException::class);
-        $this->expectExceptionMessage('Error while crawling JSON with JSON path "(a+)+$": the regular expression needs more backtracking than allowed.');
+        $this->expectExceptionMessage('Error while crawling JSON with JSON path "(a+)+[^a!]": the regular expression needs more backtracking than allowed.');
 
-        $crawler->find('$.items[?search(@, "(a+)+$")]');
+        $crawler->find('$.items[?search(@, "(a+)+[^a!]")]');
     }
 
     public function testSearchFunctionIsBoundedOnLongStrings()
@@ -1469,7 +1493,7 @@ class JsonCrawlerTest extends TestCase
         $this->expectException(JsonCrawlerException::class);
         $this->expectExceptionMessage('the regular expression needs more backtracking than allowed');
 
-        $crawler->find('$.items[?$.data[?search(@, "(a+)+$")]]');
+        $crawler->find('$.items[?$.data[?search(@, "(a+)+[^a!]")]]');
     }
 
     public function testDeeplyNestedFilterExpressionIsRejected()

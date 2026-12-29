@@ -98,4 +98,12 @@ class NoClientAuthenticationTest extends TestCase
     {
         $this->assertSame('none', (new NoClientAuthentication())->getMethod());
     }
+
+    public function testTheOptionsAreASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(NoClientAuthentication::class, 'authenticate');
+
+        $this->assertNotEmpty($method->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+    }
 }

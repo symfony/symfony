@@ -216,6 +216,25 @@ class MailtrapApiTransportTest extends TestCase
         $transport->send($mail, $envelope);
     }
 
+    public function testNameEqualToZero()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $body = json_decode($options['body'], true);
+            $this->assertSame(['email' => 'from@example.com', 'name' => '0'], $body['from']);
+            $this->assertSame([['email' => 'to@example.com', 'name' => '0']], $body['to']);
+
+            return new JsonMockResponse(['success' => true], ['http_code' => 200]);
+        });
+        $transport = new MailtrapApiTransport('KEY', $client);
+
+        $mail = (new Email())
+            ->from(new Address('from@example.com', '0'))
+            ->to(new Address('to@example.com', '0'))
+            ->text('Hello There!');
+
+        $transport->send($mail);
+    }
+
     public function testSendThrowsForErrorResponse()
     {
         $client = new MockHttpClient(static fn (string $method, string $url, array $options): ResponseInterface => new JsonMockResponse(['errors' => ['i\'m a teapot']], [

@@ -24,11 +24,13 @@ final class MailerSendPayloadConverter implements PayloadConverterInterface
 {
     public function convert(array $payload): AbstractMailerEvent
     {
-        if (\in_array($payload['type'], ['activity.sent', 'activity.delivered', 'activity.soft_bounced', 'activity.hard_bounced'], true)) {
+        if (\in_array($payload['type'], ['activity.sent', 'activity.delivered', 'activity.soft_bounced', 'activity.hard_bounced', 'activity.deferred', 'activity.suppressed'], true)) {
             $name = match ($payload['type']) {
                 'activity.sent' => MailerDeliveryEvent::RECEIVED,
                 'activity.delivered' => MailerDeliveryEvent::DELIVERED,
                 'activity.soft_bounced', 'activity.hard_bounced' => MailerDeliveryEvent::BOUNCE,
+                'activity.deferred' => MailerDeliveryEvent::DEFERRED,
+                'activity.suppressed' => MailerDeliveryEvent::DROPPED,
             };
             $event = new MailerDeliveryEvent($name, $this->getMessageId($payload), $payload);
             $event->setReason($this->getReason($payload));
@@ -70,6 +72,7 @@ final class MailerSendPayloadConverter implements PayloadConverterInterface
         return $payload['data']['morph']['readable_reason']
             ?? $payload['data']['morph']['reason']
             ?? $payload['data']['meta']['bounce_reason']
+            ?? $payload['data']['meta']['suppression_reason']
             ?? '';
     }
 

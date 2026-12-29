@@ -13,6 +13,7 @@ namespace Symfony\Component\Serializer\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Dumper;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputArgument;
@@ -72,7 +73,8 @@ class DebugCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $title = \sprintf('<info>%s</info>', $class);
         $rows = [];
-        $dump = new Dumper($output);
+        $dumper = new Dumper($output);
+        $dump = static fn (mixed $value) => OutputFormatter::escape($dumper($value));
 
         $classMetadata = $this->serializer->getMetadataFor($class);
         $groups = $input->getOption('group');

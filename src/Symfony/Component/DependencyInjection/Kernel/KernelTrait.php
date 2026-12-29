@@ -111,7 +111,7 @@ trait KernelTrait
             }
         }
 
-        $this->bundles = [];
+        $this->bundles = $this->bundleClasses = [];
         $registered = [];
         foreach ($this->registerBundles() as $bundle) {
             $this->registerBundle($bundle, $registered);

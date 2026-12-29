@@ -910,4 +910,17 @@ class OAuth2TokenHandlerTest extends TestCase
             'd' => '4G7bRIiKih0qrFxc0dtvkHUll19tTyctoCR3eIbOrO0',
         ]);
     }
+
+    #[DataProvider('provideSensitiveParameters')]
+    public function testTheAccessTokenIsASensitiveParameter(string $method)
+    {
+        $this->assertNotEmpty((new \ReflectionParameter([Oauth2TokenHandler::class, $method], 'accessToken'))->getAttributes(\SensitiveParameter::class));
+    }
+
+    public static function provideSensitiveParameters(): iterable
+    {
+        yield 'getUserBadgeFrom()' => ['getUserBadgeFrom'];
+        yield 'introspect()' => ['introspect'];
+        yield 'requestIntrospection()' => ['requestIntrospection'];
+    }
 }

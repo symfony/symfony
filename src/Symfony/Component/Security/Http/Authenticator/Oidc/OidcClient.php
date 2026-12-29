@@ -77,7 +77,7 @@ final class OidcClient implements OidcClientInterface
      * The client is authenticated again on each attempt: a client assertion carries a "jti" a
      * provider remembers (RFC 7523, Section 3), so sending the same one twice is a replay.
      */
-    public function request(string $endpoint, array $body = [], array $options = []): ResponseInterface
+    public function request(string $endpoint, #[\SensitiveParameter] array $body = [], array $options = []): ResponseInterface
     {
         $url = $this->endpoint($endpoint);
         // the client authentication is told the token endpoint whatever is requested: an
@@ -97,7 +97,7 @@ final class OidcClient implements OidcClientInterface
         });
     }
 
-    public function exchangeCode(string $code, string $redirectUri, ?string $codeVerifier = null): array
+    public function exchangeCode(#[\SensitiveParameter] string $code, string $redirectUri, #[\SensitiveParameter] ?string $codeVerifier = null): array
     {
         $body = [
             'grant_type' => 'authorization_code',
@@ -153,7 +153,7 @@ final class OidcClient implements OidcClientInterface
         return $tokenResponse;
     }
 
-    public function fetchUserInfo(string $accessToken): array
+    public function fetchUserInfo(#[\SensitiveParameter] string $accessToken): array
     {
         $userInfoEndpoint = $this->endpoint('userinfo_endpoint');
 

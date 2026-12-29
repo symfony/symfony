@@ -56,4 +56,15 @@ class SecretsListCommandTest extends TestCase
         $this->assertStringContainsString('// Local values override secret values.', $display);
         $this->assertStringContainsString('// Use symfony console secrets:set --local to define them.', $display);
     }
+
+    public function testExecuteKeepsTextThatLooksLikeStyleTags()
+    {
+        $vault = $this->createStub(AbstractVault::class);
+        $vault->method('list')->willReturn(['A' => '<info>a</info>']);
+
+        $tester = new CommandTester(new SecretsListCommand($vault));
+        $this->assertSame(0, $tester->execute(['--reveal' => true]));
+
+        $this->assertStringContainsString('"<info>a</info>"', $tester->getDisplay(true));
+    }
 }

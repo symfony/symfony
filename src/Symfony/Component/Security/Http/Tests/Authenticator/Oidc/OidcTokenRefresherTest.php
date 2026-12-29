@@ -254,6 +254,31 @@ class OidcTokenRefresherTest extends TestCase
         $this->assertSame('refresh-123', $token->getAttribute('oauth2_refresh_token'));
     }
 
+    public function testRefreshStoresARotatedRefreshTokenWhenTheKeysOfTheProviderCannotBeFetched()
+    {
+        $refresher = $this->createRefresher(
+            new JsonMockResponse([
+                'access_token' => 'access-456',
+                'refresh_token' => 'refresh-456',
+                'id_token' => $this->buildSignedIdToken(),
+            ]),
+            signatureVerifier: $this->createSignatureVerifier(new MockResponse('', ['error' => 'Network unreachable'])),
+        );
+        $token = $this->createToken();
+        $idToken = $token->getAttribute('oidc_id_token');
+
+        try {
+            $refresher->refresh($token);
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException $e) {
+            $this->assertStringContainsString('Network unreachable', $e->getMessage());
+        }
+
+        $this->assertSame('refresh-456', $token->getAttribute('oauth2_refresh_token'));
+        $this->assertSame('access-123', $token->getAttribute('oauth2_access_token'));
+        $this->assertSame($idToken, $token->getAttribute('oidc_id_token'));
+    }
+
     public function testRefreshVerifiesTheSignatureOfARefreshedIdToken()
     {
         $refresher = $this->createRefresher(
@@ -434,12 +459,12 @@ class OidcTokenRefresherTest extends TestCase
         return $header.'.'.$payload.'.'.rtrim(strtr(base64_encode('forged-signature'), '+/', '-_'), '=');
     }
 
-    private function createSignatureVerifier(): OidcSignatureVerifier
+    private function createSignatureVerifier(?MockResponse $jwksResponse = null): OidcSignatureVerifier
     {
         return new OidcSignatureVerifier(
             $this->discovery,
             new ArrayAdapter(),
-            new MockHttpClient(new JsonMockResponse(['keys' => [[
+            new MockHttpClient($jwksResponse ?? new JsonMockResponse(['keys' => [[
                 'kid' => 'signing-key',
                 'kty' => 'EC',
                 'crv' => 'P-256',

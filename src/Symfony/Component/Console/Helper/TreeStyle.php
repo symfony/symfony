@@ -35,7 +35,7 @@ final class TreeStyle
 
     public static function boxDouble(): self
     {
-        return new self('╠═ ', '╚═ ', '', '║  ', '  ', '');
+        return new self('╠═ ', '╚═ ', '', '║  ', '   ', '');
     }
 
     public static function compact(): self
@@ -45,7 +45,7 @@ final class TreeStyle
 
     public static function default(): self
     {
-        return new self('├── ', '└── ', '', '│   ', '   ', '');
+        return new self('├── ', '└── ', '', '│   ', '    ', '');
     }
 
     public static function light(): self

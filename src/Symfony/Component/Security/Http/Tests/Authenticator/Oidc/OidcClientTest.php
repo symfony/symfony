@@ -24,6 +24,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClient;
+use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClientInterface;
 use Symfony\Component\Security\Http\Exception\OidcInvalidGrantException;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientAuthenticationInterface;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
@@ -1032,5 +1033,54 @@ class OidcClientTest extends TestCase
             new ArrayAdapter(),
             'https://provider.example.com/.well-known/openid-configuration',
         );
+    }
+
+    #[DataProvider('provideSensitiveParameters')]
+    public function testTheTokensItHandlesAreSensitiveParameters(string $class, string $method, string $parameter)
+    {
+        $this->assertNotEmpty((new \ReflectionParameter([$class, $method], $parameter))->getAttributes(\SensitiveParameter::class));
+    }
+
+    public static function provideSensitiveParameters(): iterable
+    {
+        foreach ([OidcClientInterface::class, OidcClient::class] as $class) {
+            yield $class.'::request() $body' => [$class, 'request', 'body'];
+            yield $class.'::exchangeCode() $code' => [$class, 'exchangeCode', 'code'];
+            yield $class.'::exchangeCode() $codeVerifier' => [$class, 'exchangeCode', 'codeVerifier'];
+            yield $class.'::refreshToken() $refreshToken' => [$class, 'refreshToken', 'refreshToken'];
+            yield $class.'::fetchUserInfo() $accessToken' => [$class, 'fetchUserInfo', 'accessToken'];
+        }
+    }
+
+    public function testTheCodeIsNotExposedInTheTrace()
+    {
+        $client = $this->createClient(discovery: $this->createDiscovery(['token_endpoint' => 'http://provider.example.com/token']));
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $client->exchangeCode('s3cr3t-code', 'https://app.example.com/callback', 's3cr3t-verifier');
+            $this->fail('An exception should have been thrown.');
+        } catch (AuthenticationException $e) {
+            $this->assertStringNotContainsString('s3cr3t', json_encode($e->getTrace(), \JSON_THROW_ON_ERROR));
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous);
+        }
+    }
+
+    public function testTheTokensAreNotExposedInTheTraceWhenTheirTypeIsRefused()
+    {
+        $this->httpClient = new MockHttpClient(new JsonMockResponse(['access_token' => 's3cr3t-access', 'refresh_token' => 's3cr3t-refresh', 'token_type' => 'mac']));
+        $client = $this->createClient();
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $client->refreshToken('s3cr3t-refresh');
+            $this->fail('An exception should have been thrown.');
+        } catch (AuthenticationException $e) {
+            $this->assertStringContainsString('"mac" type', $e->getMessage());
+            $this->assertStringNotContainsString('s3cr3t', json_encode($e->getTrace(), \JSON_THROW_ON_ERROR));
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous);
+        }
     }
 }

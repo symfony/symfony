@@ -218,7 +218,7 @@ final class BrevoApiTransport extends AbstractApiTransport implements RemoteTemp
     {
         $formattedAddress = ['email' => $address->getEncodedAddress()];
 
-        if ($address->getName()) {
+        if ('' !== $address->getName()) {
             $formattedAddress['name'] = $address->getName();
         }
 

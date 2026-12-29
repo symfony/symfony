@@ -14,7 +14,10 @@ namespace Symfony\Component\Serializer\Tests\Command;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Serializer\Command\DebugCommand;
+use Symfony\Component\Serializer\Mapping\AttributeMetadata;
+use Symfony\Component\Serializer\Mapping\ClassMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassOne;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassWithDiscriminatorMap;
@@ -156,6 +159,22 @@ class DebugCommandTest extends TestCase
             TXT,
             $tester->getDisplay(true),
         );
+    }
+
+    public function testOutputKeepsTextThatLooksLikeStyleTags()
+    {
+        $attributeMetadata = new AttributeMetadata('foo');
+        $attributeMetadata->setSerializedName('<info>foo</info>');
+        $classMetadata = new ClassMetadata(\stdClass::class);
+        $classMetadata->addAttributeMetadata($attributeMetadata);
+
+        $factory = $this->createStub(ClassMetadataFactoryInterface::class);
+        $factory->method('getMetadataFor')->willReturn($classMetadata);
+
+        $tester = new CommandTester(new DebugCommand($factory));
+        $tester->execute(['class' => \stdClass::class], ['decorated' => false]);
+
+        $this->assertStringContainsString('"<info>foo</info>"', $tester->getDisplay(true));
     }
 
     public function testOutputWithInvalidClassArgument()

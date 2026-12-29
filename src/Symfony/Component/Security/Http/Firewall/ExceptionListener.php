@@ -157,7 +157,11 @@ class ExceptionListener
 
             $event->getRequest()->attributes->set(SecurityRequestAttributes::RE_AUTHENTICATION_ATTRIBUTE, $attribute);
 
-            $event->setResponse($this->makePrivate($reAuthenticationEntryPoint->startReAuthentication($event->getRequest(), $token)));
+            try {
+                $event->setResponse($this->makePrivate($reAuthenticationEntryPoint->startReAuthentication($event->getRequest(), $token)));
+            } catch (\Exception $e) {
+                $event->setThrowable($e);
+            }
 
             return;
         }

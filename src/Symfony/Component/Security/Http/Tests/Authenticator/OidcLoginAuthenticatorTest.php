@@ -2207,4 +2207,18 @@ class OidcLoginAuthenticatorTest extends TestCase
             $dpopProofFactory,
         );
     }
+
+    #[DataProvider('provideSensitiveParameters')]
+    public function testTheTokensItHandlesAreSensitiveParameters(string $method, string $parameter)
+    {
+        $this->assertNotEmpty((new \ReflectionParameter([OidcLoginAuthenticator::class, $method], $parameter))->getAttributes(\SensitiveParameter::class));
+    }
+
+    public static function provideSensitiveParameters(): iterable
+    {
+        yield 'exchangeAuthorizationCode() $code' => ['exchangeAuthorizationCode', 'code'];
+        yield 'exchangeAuthorizationCode() $codeVerifier' => ['exchangeAuthorizationCode', 'codeVerifier'];
+        yield 'fetchUserClaims() $accessToken' => ['fetchUserClaims', 'accessToken'];
+        yield 'deriveCodeChallenge() $codeVerifier' => ['deriveCodeChallenge', 'codeVerifier'];
+    }
 }

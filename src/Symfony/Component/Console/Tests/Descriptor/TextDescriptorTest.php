@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Console\Tests\Descriptor;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Descriptor\TextDescriptor;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -46,6 +47,26 @@ class TextDescriptorTest extends AbstractDescriptorTestCase
         (new TextDescriptor())->describe($output, new InputArgument('路径', InputArgument::REQUIRED), ['raw_output' => true]);
 
         $this->assertStringContainsString('路径', $output->fetch());
+    }
+
+    #[DataProvider('provideDefaultValuesWithSpecialCharacters')]
+    public function testDescribeDefaultValueWithSpecialCharacters(string|array $default, string $expectedDefault)
+    {
+        $mode = \is_array($default) ? InputOption::VALUE_IS_ARRAY | InputOption::VALUE_REQUIRED : InputOption::VALUE_REQUIRED;
+
+        $output = new BufferedOutput();
+        (new TextDescriptor())->describe($output, new InputOption('option_name', null, $mode, '', $default));
+
+        $this->assertStringContainsString('[default: '.$expectedDefault.']', $output->fetch());
+    }
+
+    public static function provideDefaultValuesWithSpecialCharacters(): iterable
+    {
+        yield 'trailing backslash' => ['App\\Entity\\', '"App\\Entity\\"'];
+        yield 'several trailing backslashes' => ['\\\\', '"\\\\"'];
+        yield 'trailing backslashes in an array' => [['App\\Entity\\', 'C:\\'], '["App\\Entity\\","C:\\"]'];
+        yield 'style tag and trailing backslash' => ['<info>\\', '"<info>\\"'];
+        yield 'backslash before a style tag' => ['foo\\<info>', '"foo\\<info>"'];
     }
 
     public function testDescribeApplicationWithFilteredNamespace()

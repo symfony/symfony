@@ -216,6 +216,22 @@ class YamlReferenceDumperTest extends TestCase
         $this->assertSame(['acme_root' => ['options' => []]], Yaml::parse($reference));
     }
 
+    public function testDumpExamplesThatAreFalsy()
+    {
+        $treeBuilder = new TreeBuilder('acme_root');
+        $treeBuilder->getRootNode()
+            ->children()
+                ->scalarNode('zero')->example('0')->end()
+                ->scalarNode('empty')->example('')->end()
+            ->end()
+        ;
+
+        $reference = (new YamlReferenceDumper())->dumpNode($treeBuilder->buildTree());
+
+        $this->assertStringContainsString("zero:                 ~ # Example: '0'\n", $reference);
+        $this->assertStringContainsString("empty:                ~ # Example: ''\n", $reference);
+    }
+
     private function getConfigurationAsString(): string
     {
         return file_get_contents(__DIR__.'/../../Fixtures/Configuration/ExampleConfiguration.yaml');

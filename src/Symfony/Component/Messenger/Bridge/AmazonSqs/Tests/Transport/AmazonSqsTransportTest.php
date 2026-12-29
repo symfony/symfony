@@ -111,6 +111,22 @@ class AmazonSqsTransportTest extends TestCase
         $transport->reject($envelope);
     }
 
+    public function testQueueStatsWithCountOnlyReceiver()
+    {
+        $receiver = $this->createMockForIntersectionOfInterfaces([ReceiverInterface::class, MessageCountAwareInterface::class]);
+        $receiver->expects($this->once())->method('getMessageCount')->willReturn(3);
+
+        $this->assertSame(['count' => 3], $this->getTransport(null, null, $receiver)->getQueueStats());
+    }
+
+    public function testQueueStatsViaTheDefaultReceiver()
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getQueueStats')->willReturn(['count' => 3, 'delayed' => 2]);
+
+        $this->assertSame(['count' => 3, 'delayed' => 2], $this->getTransport(null, $connection)->getQueueStats());
+    }
+
     public function testItCanGetMessageCountViaTheReceiver()
     {
         $receiver = $this->createMock(AmazonSqsReceiver::class);

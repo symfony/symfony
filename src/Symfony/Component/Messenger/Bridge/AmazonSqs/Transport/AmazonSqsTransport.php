@@ -21,6 +21,7 @@ use Symfony\Component\Messenger\Stamp\SentForRetryStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
@@ -34,7 +35,7 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * @author Jérémy Derussé <jeremy@derusse.com>
  */
-class AmazonSqsTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, MessageCountAwareInterface, ResetInterface
+class AmazonSqsTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, QueueStatsAwareInterface, ResetInterface
 {
     private SerializerInterface $serializer;
 
@@ -89,6 +90,13 @@ class AmazonSqsTransport implements TransportInterface, BatchSenderInterface, Ke
         if ($receiver instanceof ReleasableReceiverInterface) {
             $receiver->release($envelope);
         }
+    }
+
+    public function getQueueStats(): array
+    {
+        $receiver = $this->getReceiver();
+
+        return $receiver instanceof QueueStatsAwareInterface ? $receiver->getQueueStats() : ['count' => $receiver->getMessageCount()];
     }
 
     public function getMessageCount(): int

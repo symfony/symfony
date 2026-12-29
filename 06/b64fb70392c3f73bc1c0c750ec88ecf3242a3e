@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T12:35:01Z
+
+Thanks! I changed one detail. The path of an empty parent is now built once per column, not once per row.

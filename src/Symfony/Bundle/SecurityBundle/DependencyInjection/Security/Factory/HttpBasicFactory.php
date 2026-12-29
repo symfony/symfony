@@ -33,7 +33,8 @@ class HttpBasicFactory implements AuthenticatorFactoryInterface
         $container
             ->setDefinition($authenticatorId, new ChildDefinition('security.authenticator.http_basic'))
             ->replaceArgument(0, $config['realm'])
-            ->replaceArgument(1, new Reference($userProviderId));
+            ->replaceArgument(1, new Reference($userProviderId))
+            ->replaceArgument(3, $config['default_user']);
 
         return $authenticatorId;
     }
@@ -54,6 +55,7 @@ class HttpBasicFactory implements AuthenticatorFactoryInterface
             ->children()
                 ->scalarNode('provider')->resolvesAtCompileTime()->end()
                 ->scalarNode('realm')->defaultValue('Secured Area')->end()
+                ->scalarNode('default_user')->defaultNull()->end()
             ->end()
         ;
     }

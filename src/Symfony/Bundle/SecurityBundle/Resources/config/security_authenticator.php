@@ -141,6 +141,7 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('realm name'),
                 abstract_arg('user provider'),
                 service('logger')->nullOnInvalid(),
+                abstract_arg('default user identifier'),
             ])
             ->tag('monolog.logger', ['channel' => 'security'])
 

@@ -97,10 +97,10 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
         $noProxy = $options['no_proxy'] ?? $_SERVER['no_proxy'] ?? $_SERVER['NO_PROXY'] ?? '';
         self::checkHttpsProxySupport($proxy, $url, $noProxy);
 
-        if ($preConnect = $options['extra']['pre_connect'] ?? null) {
-            // CURLOPT_CONNECT_TO, added in curl 7.49, pins each connection to the IP that "pre_connect" accepted
-            $connectTo = \defined('CURLOPT_CONNECT_TO') && 0x073100 <= CurlClientState::$curlVersion['version_number'];
+        // CURLOPT_CONNECT_TO, added in curl 7.49, pins each connection to the IP that "resolve" gives or that "pre_connect" accepted
+        $connectTo = \defined('CURLOPT_CONNECT_TO') && 0x073100 <= CurlClientState::$curlVersion['version_number'];
 
+        if ($preConnect = $options['extra']['pre_connect'] ?? null) {
             if (!$connectTo) {
                 // The IPs of redirect targets cannot be pinned, so redirects are returned instead of being followed
                 $options['max_redirects'] = 0;
@@ -212,6 +212,8 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             $options['resolve'] += [$host => $this->multi->dnsCache->hostnames[$host]];
         }
 
+        $resolvedConnectTo = [];
+
         if ($options['resolve'] || $this->multi->dnsCache->evictions) {
             // First reset any old DNS cache entries then add the new ones
             $resolve = $this->multi->dnsCache->evictions;
@@ -230,6 +232,11 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
                 $resolve[] = null === $ip ? "-$resolveHost:$port" : "$resolveHost:$port:$ip";
                 $this->multi->dnsCache->hostnames[$resolveHost] = $ip;
                 $this->multi->dnsCache->removals["-$resolveHost:$port"] = "-$resolveHost:$port";
+
+                // curl reuses connections by host name, whatever their IP, unless CURLOPT_CONNECT_TO is set; with a proxy, that option would force a CONNECT tunnel
+                if ($connectTo && filter_var($ip, \FILTER_VALIDATE_IP) && ('' === $proxy || !self::willUseProxy($proxy, $noProxy, $resolveHost))) {
+                    $resolvedConnectTo[] = "$resolveHost:$port:".(str_contains($ip, ':') ? "[$ip]" : $ip).":$port";
+                }
             }
 
             $curlopts[\CURLOPT_RESOLVE] = $resolve;
@@ -355,6 +362,10 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
         if (!empty($options['extra']['curl']) && \is_array($options['extra']['curl'])) {
             $this->validateExtraCurlOptions($options['extra']['curl']);
             $curlopts += $options['extra']['curl'];
+        }
+
+        if ($resolvedConnectTo) {
+            $curlopts += [\CURLOPT_CONNECT_TO => $resolvedConnectTo];
         }
 
         if ($pushedResponse = $this->multi->pushedResponses[$url] ?? null) {

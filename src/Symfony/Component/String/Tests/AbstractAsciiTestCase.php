@@ -1666,9 +1666,18 @@ abstract class AbstractAsciiTestCase extends TestCase
         $this->assertEquals(static::createFromString($expected), $instance);
     }
 
-    public function testJoinWithLastGlue()
+    #[DataProvider('provideJoinWithLastGlue')]
+    public function testJoinWithLastGlue(array $values, string $expected)
     {
-        $this->assertSame('foo, bar and baz', (string) static::createFromString(', ')->join(['foo', 'bar', 'baz'], ' and '));
+        $this->assertSame($expected, (string) static::createFromString(', ')->join($values, ' and '));
+    }
+
+    public static function provideJoinWithLastGlue(): iterable
+    {
+        yield [[], ''];
+        yield [['foo'], 'foo'];
+        yield [['foo', 'bar'], 'foo and bar'];
+        yield [['foo', 'bar', 'baz'], 'foo, bar and baz'];
     }
 
     public static function provideJoin()

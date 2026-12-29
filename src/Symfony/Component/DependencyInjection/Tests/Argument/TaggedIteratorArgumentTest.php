@@ -30,34 +30,22 @@ class TaggedIteratorArgumentTest extends TestCase
         $this->assertNull($taggedIteratorArgument->getDefaultPriorityMethod(false));
     }
 
-    public function testOnlyTagWithNeedsIndexes()
+    #[DataProvider('provideDefaultIndexFromTag')]
+    public function testDefaultIndexFromTag(string $tag, string $index, string $indexMethod, string $priorityMethod)
     {
-        $taggedIteratorArgument = new TaggedIteratorArgument('foo', null, true);
+        $taggedIteratorArgument = new TaggedIteratorArgument($tag, null, true);
 
-        $this->assertSame('foo', $taggedIteratorArgument->getTag());
-        $this->assertSame('foo', $taggedIteratorArgument->getIndexAttribute());
-        $this->assertSame('getDefaultFooName', $taggedIteratorArgument->getDefaultIndexMethod(false));
-        $this->assertSame('getDefaultFooPriority', $taggedIteratorArgument->getDefaultPriorityMethod(false));
+        $this->assertSame($tag, $taggedIteratorArgument->getTag());
+        $this->assertSame($index, $taggedIteratorArgument->getIndexAttribute());
+        $this->assertSame($indexMethod, $taggedIteratorArgument->getDefaultIndexMethod(false));
+        $this->assertSame($priorityMethod, $taggedIteratorArgument->getDefaultPriorityMethod(false));
     }
 
-    public function testOnlyTagWithNeedsIndexesAndDotTag()
+    public static function provideDefaultIndexFromTag(): iterable
     {
-        $taggedIteratorArgument = new TaggedIteratorArgument('foo.bar', null, true);
-
-        $this->assertSame('foo.bar', $taggedIteratorArgument->getTag());
-        $this->assertSame('bar', $taggedIteratorArgument->getIndexAttribute());
-        $this->assertSame('getDefaultBarName', $taggedIteratorArgument->getDefaultIndexMethod(false));
-        $this->assertSame('getDefaultBarPriority', $taggedIteratorArgument->getDefaultPriorityMethod(false));
-    }
-
-    public function testOnlyTagWithNeedsIndexesAndDotsTag()
-    {
-        $taggedIteratorArgument = new TaggedIteratorArgument('foo.bar.baz.qux', null, true);
-
-        $this->assertSame('foo.bar.baz.qux', $taggedIteratorArgument->getTag());
-        $this->assertSame('qux', $taggedIteratorArgument->getIndexAttribute());
-        $this->assertSame('getDefaultQuxName', $taggedIteratorArgument->getDefaultIndexMethod(false));
-        $this->assertSame('getDefaultQuxPriority', $taggedIteratorArgument->getDefaultPriorityMethod(false));
+        yield ['foo', 'foo', 'getDefaultFooName', 'getDefaultFooPriority'];
+        yield ['foo.bar', 'bar', 'getDefaultBarName', 'getDefaultBarPriority'];
+        yield ['foo.bar.baz.qux', 'qux', 'getDefaultQuxName', 'getDefaultQuxPriority'];
     }
 
     #[DataProvider('defaultIndexMethodProvider')]

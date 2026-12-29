@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:14:42Z
+
+Thanks for the PR. I kept a part of the current behavior: `refresh()` still renews an expired lock when nobody else acquired this lock in the meantime. Long tasks can rely on this. It's also safe, because the row still contains our own token.
+
+But you're right that `refresh()` must not take over the expired lock of another owner. This case now throws `LockConflictedException`. The MongoDB and DynamoDB stores had the same problem, so I fixed them too. I updated the tests and the description.

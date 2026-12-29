@@ -765,22 +765,23 @@ class Finder implements \IteratorAggregate, \Countable
         foreach ($this->depths as $comparator) {
             switch ($comparator->getOperator()) {
                 case '>':
-                    $minDepth = $comparator->getTarget() + 1;
+                    $minDepth = max($minDepth, $comparator->getTarget() + 1);
                     break;
                 case '>=':
-                    $minDepth = $comparator->getTarget();
+                    $minDepth = max($minDepth, $comparator->getTarget());
                     break;
                 case '<':
-                    $maxDepth = $comparator->getTarget() - 1;
+                    $maxDepth = min($maxDepth, $comparator->getTarget() - 1);
                     break;
                 case '<=':
-                    $maxDepth = $comparator->getTarget();
+                    $maxDepth = min($maxDepth, $comparator->getTarget());
                     break;
                 case '!=':
                     $excludedDepths[] = $comparator;
                     break;
                 default:
-                    $minDepth = $maxDepth = $comparator->getTarget();
+                    $minDepth = max($minDepth, $comparator->getTarget());
+                    $maxDepth = min($maxDepth, $comparator->getTarget());
             }
         }
 

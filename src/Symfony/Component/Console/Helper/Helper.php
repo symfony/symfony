@@ -163,6 +163,10 @@ abstract class Helper implements HelperInterface
 
     public static function formatMemory(int $memory): string
     {
+        if ($memory < 0 && \PHP_INT_MIN !== $memory) {
+            return '-'.self::formatMemory(-$memory);
+        }
+
         if ($memory >= 1024 * 1024 * 1024) {
             return \sprintf('%.1f GiB', $memory / 1024 / 1024 / 1024);
         }

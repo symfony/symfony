@@ -77,7 +77,7 @@ class SymfonyStyle extends OutputStyle
         $this->autoPrependBlock();
         $this->writeln([
             \sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
-            \sprintf('<comment>%s</>', str_repeat('=', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
+            \sprintf('<comment>%s</>', str_repeat('=', $this->getLongestLineWidth($message))),
         ]);
         $this->newLine();
     }
@@ -87,7 +87,7 @@ class SymfonyStyle extends OutputStyle
         $this->autoPrependBlock();
         $this->writeln([
             \sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
-            \sprintf('<comment>%s</>', str_repeat('-', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
+            \sprintf('<comment>%s</>', str_repeat('-', $this->getLongestLineWidth($message))),
         ]);
         $this->newLine();
     }
@@ -424,6 +424,11 @@ class SymfonyStyle extends OutputStyle
     {
         $this->bufferedOutput->setVerbosity($this->output->getVerbosity());
         $this->bufferedOutput->write($message, $newLine, $type);
+    }
+
+    private function getLongestLineWidth(string $message): int
+    {
+        return max(\array_map(Helper::width(...), preg_split('/\r\n|\r|\n/', Helper::removeDecoration($this->getFormatter(), $message))));
     }
 
     private function createBlock(iterable $messages, ?string $type = null, ?string $style = null, string $prefix = ' ', bool $padding = false, bool $escape = false): array

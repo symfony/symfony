@@ -112,7 +112,8 @@ final class ConstraintViolationListNormalizer implements NormalizerInterface
 
     private function normalizePropertyPath(string $propertyPath, ?string $class, ?string $format, array $context): string
     {
-        if (!str_contains($propertyPath, '.')) {
+        // "[key]" is a path in an array, but the brackets of "property[key]" are not part of the property name
+        if (!str_contains($propertyPath, '.') && !strpos($propertyPath, '[')) {
             return $this->nameConverter->normalize($propertyPath, $class, $format, $context);
         }
 

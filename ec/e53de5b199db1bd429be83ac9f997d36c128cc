@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T00:19:19Z
+
+I removed the case with `%2E%2E/qux`, for the same reason as in #70736: browsers resolve `%2E%2E/` like `../`. The two others are fine, thanks!

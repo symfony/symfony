@@ -1,0 +1,19 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:10:30Z
+
+What about keeping a single memo, in the streamers? If the file is removed between the generation and the `require`, the next call would then generate it again. With the memo in the generators, the process keeps failing for that type until it restarts. Same speed in my bench:
+
+```php
+$path = $this->streamReaderGenerator->getPath($type, $isStream, $options);
+$streamReader = $this->streamReaders[$path] ??= require $this->streamReaderGenerator->generate($type, $isStream, $options);
+```
+
+WDYT?
+
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-14T15:53:53Z
+
+Agreed! The generators now expose `getPath()`, and the streamers only call `generate()` when they haven't loaded the file yet. Same speed here as well.
+Note that it only helps when an error handler turns the `require` warning into an exception, otherwise the failed `require` is fatal anyway.

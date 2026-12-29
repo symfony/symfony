@@ -313,4 +313,42 @@ class DOMCasterTest extends TestCase
             $e
         );
     }
+
+    public function testCastDomSubclassAndDynamicProperties()
+    {
+        $el = new #[\AllowDynamicProperties] class('div') extends \DOMElement {
+            public int $count = 1;
+            public string $uninitialized;
+            protected string $protectedProp = 'prot';
+            private string $privateProp = 'priv';
+        };
+        $el->dynamicProp = 'dyn';
+
+        $this->assertDumpMatchesFormat(<<<'EODUMP'
+            DOMElement@anonymous {%A
+              +nodeName: "div"%A
+              +count: 1
+              +uninitialized: ? string
+              #protectedProp: "prot"
+              -privateProp: "priv"
+              +"dynamicProp": "dyn"
+            }
+            EODUMP,
+            $el
+        );
+
+        $xpath = new class(new \DOMDocument()) extends \DOMXPath {
+            private string $ns = 'a';
+        };
+
+        $this->assertDumpMatchesFormat(<<<'EODUMP'
+            DOMXPath@anonymous {
+              +document: DOMDocument { …}
+              +registerNodeNamespaces: true
+              -ns: "a"
+            }
+            EODUMP,
+            $xpath
+        );
+    }
 }

@@ -284,6 +284,33 @@ final class Connection
         }
     }
 
+    /** @return array{count: int, delayed: int, oldest_ready_age: int|null} */
+    public function getQueueStats(): array
+    {
+        $this->ensureSetup();
+
+        try {
+            $row = $this->getConnection()->execute(
+                \sprintf(
+                    'SELECT COUNT(*) AS total, COUNT(CASE WHEN available_at <= %1$s THEN 1 END) AS ready, %1$s - MIN(available_at) AS age'
+                    .' FROM %2$s WHERE queue_name = ? AND (delivered_at IS NULL OR delivered_at < %1$s - ?)',
+                    $this->backend->getNowExpression(),
+                    $this->tableName,
+                ),
+                [$this->queueName, $this->redeliverTimeout * 1000],
+            )->fetchRow();
+            $ready = (int) $row['ready'];
+
+            return [
+                'count' => $ready,
+                'delayed' => (int) $row['total'] - $ready,
+                'oldest_ready_age' => $ready ? intdiv((int) $row['age'], 1000) : null,
+            ];
+        } catch (\Throwable $e) {
+            throw $this->createTransportException('Could not get queue statistics in AMPHP SQL.', $e);
+        }
+    }
+
     public function getMessageCount(): int
     {
         $this->ensureSetup();

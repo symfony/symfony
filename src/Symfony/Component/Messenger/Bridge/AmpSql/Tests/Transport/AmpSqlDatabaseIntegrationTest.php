@@ -20,6 +20,7 @@ use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransport;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransportFactory;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\Backend\PostgresBackend;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 
@@ -67,6 +68,26 @@ final class AmpSqlDatabaseIntegrationTest extends TestCase
             $sender->close();
             $firstConsumer->close();
             $secondConsumer->close();
+        }
+    }
+
+    #[DataProvider('provideServerDsn')]
+    public function testQueueStats(string $dsnEnvironmentVariable, string $defaultDsn)
+    {
+        $dsn = self::getAvailableDsn($dsnEnvironmentVariable, $defaultDsn);
+        $transport = (new AmpSqlTransportFactory())->createTransport($dsn, ['queue_name' => 'test_'.bin2hex(random_bytes(6)), 'table_name' => 'messenger_amp_test'], new PhpSerializer());
+        self::assertInstanceOf(AmpSqlTransport::class, $transport);
+
+        try {
+            $transport->send(new Envelope(new DummyMessage('later'), [new DelayStamp(60_000)]));
+            $transport->send(new Envelope(new DummyMessage('now')));
+
+            $stats = $transport->getQueueStats();
+            self::assertSame(1, $stats['count']);
+            self::assertSame(1, $stats['delayed']);
+            self::assertIsInt($stats['oldest_ready_age']);
+        } finally {
+            $transport->close();
         }
     }
 

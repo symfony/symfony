@@ -113,31 +113,21 @@ class RepeatedTypeTest extends BaseTypeTestCase
         ];
     }
 
-    public function testSetInvalidOptions()
+    #[DataProvider('provideInvalidChildOptions')]
+    public function testInvalidChildOptions(string $option)
     {
         $this->expectException(InvalidOptionsException::class);
         $this->factory->create(static::TESTED_TYPE, null, [
             'type' => TextTypeTest::TESTED_TYPE,
-            'options' => 'bad value',
+            $option => 'bad value',
         ]);
     }
 
-    public function testSetInvalidFirstOptions()
+    public static function provideInvalidChildOptions(): iterable
     {
-        $this->expectException(InvalidOptionsException::class);
-        $this->factory->create(static::TESTED_TYPE, null, [
-            'type' => TextTypeTest::TESTED_TYPE,
-            'first_options' => 'bad value',
-        ]);
-    }
-
-    public function testSetInvalidSecondOptions()
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->factory->create(static::TESTED_TYPE, null, [
-            'type' => TextTypeTest::TESTED_TYPE,
-            'second_options' => 'bad value',
-        ]);
+        yield ['options'];
+        yield ['first_options'];
+        yield ['second_options'];
     }
 
     public function testSetErrorBubblingToTrue()

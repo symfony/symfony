@@ -291,6 +291,7 @@ class EnglishInflectorTest extends TestCase
             ['fungus', 'fungi'],
             ['garage', 'garages'],
             ['gas', 'gases'],
+            ['genus', ['genera', 'genuses']],
             ['goose', 'geese'],
             ['guy', 'guys'],
             ['half', ['halfs', 'halves']],
@@ -371,6 +372,7 @@ class EnglishInflectorTest extends TestCase
             ['staff', 'staves'],
             ['story', 'stories'],
             ['stratum', 'strata'],
+            ['subgenus', ['subgenera', 'subgenuses']],
             ['suitcase', 'suitcases'],
             ['syllabus', 'syllabi'],
             ['tag', 'tags'],
@@ -398,6 +400,7 @@ class EnglishInflectorTest extends TestCase
             ['German', 'Germans'],
             ['Roman', 'Romans'],
             ['GrandChild', 'GrandChildren'],
+            ['PlantGenus', ['PlantGenera', 'PlantGenuses']],
             ['SubTree', 'SubTrees'],
             ['SalesTax', 'SalesTaxes'],
         ];

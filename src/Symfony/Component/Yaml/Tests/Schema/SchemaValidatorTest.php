@@ -233,19 +233,19 @@ class SchemaValidatorTest extends TestCase
         $this->assertSame(1, $errors[0]['line']);
     }
 
-    public function testErrorLineFollowsSequenceIndices()
+    #[DataProvider('provideSequenceErrorLine')]
+    public function testSequenceErrorLine(string $property, string $content)
     {
         $schema = $this->createFile(json_encode([
             'type' => 'object',
             'properties' => [
-                'items' => [
+                $property => [
                     'type' => 'array',
                     'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'integer']]],
                 ],
             ],
         ]));
 
-        $content = "items:\n    - name: 1\n    - name: not-an-integer\n    - name: 3";
         $validator = new SchemaValidator();
 
         $errors = $validator->validate(Yaml::parse($content), $schema, $content);
@@ -254,46 +254,11 @@ class SchemaValidatorTest extends TestCase
         $this->assertSame(3, $errors[0]['line']);
     }
 
-    public function testErrorLineWithSequenceItemsAtTheKeyIndentation()
+    public static function provideSequenceErrorLine(): iterable
     {
-        $schema = $this->createFile(json_encode([
-            'type' => 'object',
-            'properties' => [
-                'list' => [
-                    'type' => 'array',
-                    'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'integer']]],
-                ],
-            ],
-        ]));
-
-        $content = "list:\n- name: 1\n- name: not-an-integer";
-        $validator = new SchemaValidator();
-
-        $errors = $validator->validate(Yaml::parse($content), $schema, $content);
-
-        $this->assertCount(1, $errors);
-        $this->assertSame(3, $errors[0]['line']);
-    }
-
-    public function testErrorLineWithSequenceItemOnItsOwnLine()
-    {
-        $schema = $this->createFile(json_encode([
-            'type' => 'object',
-            'properties' => [
-                'list' => [
-                    'type' => 'array',
-                    'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'integer']]],
-                ],
-            ],
-        ]));
-
-        $content = "list:\n    -\n        name: not-an-integer";
-        $validator = new SchemaValidator();
-
-        $errors = $validator->validate(Yaml::parse($content), $schema, $content);
-
-        $this->assertCount(1, $errors);
-        $this->assertSame(3, $errors[0]['line']);
+        yield 'indented items' => ['items', "items:\n    - name: 1\n    - name: not-an-integer\n    - name: 3"];
+        yield 'items aligned with key' => ['list', "list:\n- name: 1\n- name: not-an-integer"];
+        yield 'dash on its own line' => ['list', "list:\n    -\n        name: not-an-integer"];
     }
 
     public function testErrorLineFollowsNestedSequences()

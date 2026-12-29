@@ -1,0 +1,29 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T09:46:01Z
+
+Thanks! I pushed a small change. With the PR, `setValue([], '[foo?][bar]', 'v')` failed, but it creates the nested array today. `isWritable()` had the same problem.
+
+Now only reading stops at the missing index. Writing works as before, and I added a test for it.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-29T10:46:18Z
+
+Thanks for catching the write path and pushing that fix, @nicolas-grekas!
+
+I also pushed a small guard in `AbstractObjectNormalizer::removeNestedValue()` to fix the `Undefined array key "not_set"` warning in Serializer CI (`testDenormalizeNullCoalescingValues`). Now that `[not_set?][nothing]` returns `null` instead of throwing `NoSuchIndexException`, `removeNestedValue()` runs on that missing key.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-29T11:43:08Z
+
+Also added a `conflict` on `symfony/serializer` `<7.4.28|>=8,<8.1.16|>=8.2,<8.2.3` in `PropertyAccess/composer.json` because `Unit Tests (8.4, high-deps)` tested `symfony/serializer` 6.4 (`Serializer^`) against the patched `PropertyAccess` and hit the same `removeNestedValue()` warning. All test jobs are green now.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:26:31Z
+
+I pushed a version for 8.3. On 7.4, a property with a default value still changes in the Serializer. With `#[SerializedPath('[a?][b]')] public string $v = 'default';` and no `a` in the data, the property gets `null`, so we get an exception. Today, it keeps its default value.
+
+On 8.3, the Serializer now checks for missing indices itself, so the results of `#[SerializedPath]` don't change. Your guard in `removeNestedValue()` and your conflict rule are included. @mtarld can you have a look again?

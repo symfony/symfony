@@ -1853,6 +1853,9 @@ class AbstractObjectNormalizerTest extends TestCase
             #[SerializedPath('[empty_data?][nothing]')]
             public ?string $nothing;
 
+            #[SerializedPath('[not_set?][other?]')]
+            public ?string $bothNullSafe;
+
             #[SerializedPath('[not_set?][nothing]')]
             public ?string $notSet;
         };
@@ -1861,7 +1864,8 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertSame('test', $test->foo);
         $this->assertFalse((new \ReflectionProperty($obj, 'bar'))->isInitialized($obj));
         $this->assertNull($test->nothing);
-        $this->assertFalse((new \ReflectionProperty($obj, 'notSet'))->isInitialized($obj));
+        $this->assertNull($test->bothNullSafe);
+        $this->assertFalse((new \ReflectionProperty($obj, 'notSet'))->isInitialized($test));
     }
 
     public function testSerializedPathsOfSeveralObjectsWithTheSameNormalizer()

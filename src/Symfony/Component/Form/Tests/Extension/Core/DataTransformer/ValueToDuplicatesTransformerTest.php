@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\ValueToDuplicatesTransformer;
@@ -111,6 +112,16 @@ class ValueToDuplicatesTransformerTest extends TestCase
         ];
 
         $this->transformer->reverseTransform($input);
+    }
+
+    #[TestWith([0, '0'])]
+    #[TestWith([true, 1])]
+    #[TestWith([[1], ['1']])]
+    public function testReverseTransformRejectsLooselyEqualValues(mixed $first, mixed $second)
+    {
+        $this->expectException(TransformationFailedException::class);
+
+        $this->transformer->reverseTransform(['a' => $first, 'b' => $second, 'c' => $first]);
     }
 
     public function testReverseTransformDifferences()

@@ -434,6 +434,101 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([$second, $third], iterator_to_array($generator->getMessages(), false));
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testInterruptedStaticBatchResumesAtTheNextMessage(bool $restart)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $batch = [2 => new \stdClass(), 4 => new \stdClass(), 6 => new \stdClass()];
+        $schedule = (new Schedule())->stateful(new ArrayAdapter())->add(RecurringMessage::every(60, new StaticMessageProvider($batch, 'batch')));
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(60);
+
+        foreach ($batch as $message) {
+            $this->assertSame($message, $generator->getMessages()->current());
+            if ($restart) {
+                $generator = new MessageGenerator($schedule, 'dummy', $clock);
+            }
+        }
+
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(60);
+        $this->assertSame(array_values($batch), iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testRestartWithReorderedMessagesSkipsAllCompletedRuns()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $a = (object) ['id' => 1];
+        $b = (object) ['id' => 2];
+        $c = (object) ['id' => 3];
+
+        $generator = $this->createGenerator($clock, $cache, $a, $b, $c);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(60);
+        $this->assertSame($a, $generator->getMessages()->current());
+        $this->assertSame($b, $this->createGenerator($clock, $cache, $b, $a, $c)->getMessages()->current());
+        $this->assertSame([$c], iterator_to_array($this->createGenerator($clock, $cache, $c, $b, $a)->getMessages(), false));
+    }
+
+    public function testRestartWithNewMessagesDoesNotRepeatTheLastRuns()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $a = (object) ['id' => 1];
+        $b = (object) ['id' => 2];
+        $first = (object) ['id' => 3];
+        $last = (object) ['id' => 4];
+
+        $generator = $this->createGenerator($clock, $cache, $a, $b);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(60);
+        $this->assertSame([$a, $b], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(10);
+        $generator = $this->createGenerator($clock, $cache, $first, $a, $b, $last);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(50);
+        $this->assertSame([$first, $a, $b, $last], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testInterruptedRunResumesFromAnIndexOnlyCheckpoint()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $a = (object) ['id' => 1];
+        $b = (object) ['id' => 2];
+        $c = (object) ['id' => 3];
+        $checkpoint = new Checkpoint('scheduler_checkpoint_dummy', null, $cache);
+        $checkpoint->acquire($clock->now());
+        $clock->sleep(60);
+        $checkpoint->save($clock->now(), 0);
+
+        $this->assertSame($b, $this->createGenerator($clock, $cache, $a, $b, $c)->getMessages()->current());
+        $this->assertSame([$c], iterator_to_array($this->createGenerator($clock, $cache, $a, $b, $c)->getMessages(), false));
+    }
+
+    public function testWorkerTakingOverDoesTheRunsLeftAtTheCheckpoint()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $a = (object) ['id' => 1];
+        $b = (object) ['id' => 2];
+
+        $worker = $this->createGenerator($clock, $cache, $a, $b);
+        $otherWorker = $this->createGenerator($clock, $cache, $a, $b);
+        $this->assertSame([], iterator_to_array($worker->getMessages(), false));
+        $this->assertSame([], iterator_to_array($otherWorker->getMessages(), false));
+
+        $clock->sleep(60);
+        $this->assertSame([$a, $b], iterator_to_array($worker->getMessages(), false));
+        $clock->sleep(60);
+        $this->assertSame($a, $worker->getMessages()->current());
+        $this->assertSame([$b], iterator_to_array($otherWorker->getMessages(), false));
+    }
+
     public function testCheckpointWithMultipleRecurringMessagesAtSameTriggerTime()
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));
@@ -819,6 +914,16 @@ class MessageGeneratorTest extends TestCase
                 }, (object) []),
             ],
         ];
+    }
+
+    private function createGenerator(MockClock $clock, ArrayAdapter $cache, object ...$messages): MessageGenerator
+    {
+        $schedule = (new Schedule())->stateful($cache);
+        foreach ($messages as $message) {
+            $schedule->add(RecurringMessage::every(60, $message));
+        }
+
+        return new MessageGenerator($schedule, 'dummy', $clock);
     }
 
     private function createMessage(object $message, string ...$runs): RecurringMessage

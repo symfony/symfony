@@ -36,20 +36,20 @@ final class GenerateUlidCommandTest extends TestCase
         $this->assertEquals(\DateTimeImmutable::createFromTimestamp((float) $time), $ulid->getDateTime());
     }
 
-    public function testUnparsableTimestamp()
+    #[DataProvider('provideInvalidUlidOptions')]
+    public function testInvalidUlidOptions(string $option, string $value, string $message)
     {
         $commandTester = new CommandTester(new GenerateUlidCommand());
 
-        $this->assertSame(1, $commandTester->execute(['--time' => 'foo']));
-        $this->assertStringContainsString('Invalid timestamp "foo"', $commandTester->getDisplay());
+        $this->assertSame(1, $commandTester->execute([$option => $value]));
+        $this->assertStringContainsString($message, $commandTester->getDisplay());
     }
 
-    public function testTimestampBeforeUnixEpoch()
+    public static function provideInvalidUlidOptions(): iterable
     {
-        $commandTester = new CommandTester(new GenerateUlidCommand());
-
-        $this->assertSame(1, $commandTester->execute(['--time' => '@-42']));
-        $this->assertStringContainsString('The timestamp must be positive', $commandTester->getDisplay());
+        yield 'invalid timestamp' => ['--time', 'foo', 'Invalid timestamp "foo"'];
+        yield 'before Unix epoch' => ['--time', '@-42', 'The timestamp must be positive'];
+        yield 'unknown format' => ['--format', 'foo', 'Invalid format "foo"'];
     }
 
     public function testTimestamp()
@@ -73,14 +73,6 @@ final class GenerateUlidCommandTest extends TestCase
         foreach ($ulids as $ulid) {
             $this->assertTrue(Ulid::isValid($ulid));
         }
-    }
-
-    public function testInvalidFormat()
-    {
-        $commandTester = new CommandTester(new GenerateUlidCommand());
-
-        $this->assertSame(1, $commandTester->execute(['--format' => 'foo']));
-        $this->assertStringContainsString('Invalid format "foo"', $commandTester->getDisplay());
     }
 
     public function testFormat()

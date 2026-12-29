@@ -90,6 +90,9 @@ class IdenticalToValidatorTest extends AbstractComparisonValidatorTestCase
     {
         return [
             [1, '1', 2, '2', 'int'],
+            [0, '0', false, 'false', 'bool'],
+            [false, 'false', '', '""', 'string'],
+            [1, '1', 1.0, '1', 'float'],
             [2, '2', '2', '"2"', 'string'],
             ['22', '"22"', '333', '"333"', 'string'],
             [new \DateTime('2001-01-01'), self::normalizeIcuSpaces("Jan 1, 2001, 12:00\u{202F}AM"), new \DateTime('2001-01-01'), self::normalizeIcuSpaces("Jan 1, 2001, 12:00\u{202F}AM"), 'DateTime'],

@@ -122,6 +122,9 @@ class CurrencyValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             ['EN'],
+            ['eur'],
+            ['978'],
+            ['€'],
             ['foobar'],
         ];
     }

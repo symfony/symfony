@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Validator\Tests\Constraints;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Validator\Constraints\IsFalse;
 use Symfony\Component\Validator\Constraints\IsFalseValidator;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
@@ -29,19 +30,25 @@ class IsFalseValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
-    public function testFalseIsValid()
+    #[TestWith([false])]
+    #[TestWith([0])]
+    #[TestWith(['0'])]
+    public function testFalseIsValid(mixed $value)
     {
-        $this->validate(false, new IsFalse());
+        $this->validate($value, new IsFalse());
 
         $this->assertNoViolation();
     }
 
-    public function testTrueIsInvalid()
+    #[TestWith([true, 'true'])]
+    #[TestWith([0.0, '0'])]
+    #[TestWith(['', '""'])]
+    public function testInvalidValues(mixed $value, string $formatted)
     {
-        $this->validate(true, new IsFalse(message: 'myMessage'));
+        $this->validate($value, new IsFalse(message: 'myMessage'));
 
         $this->buildViolation('myMessage')
-            ->setParameter('{{ value }}', 'true')
+            ->setParameter('{{ value }}', $formatted)
             ->setCode(IsFalse::NOT_FALSE_ERROR)
             ->assertRaised();
     }

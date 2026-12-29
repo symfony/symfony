@@ -43,6 +43,9 @@ class DateTimeToHtml5LocalDateTimeTransformerTest extends BaseDateTimeTransforme
             ['UTC', 'Europe/Warsaw', '2026-03-29 00:59:00 UTC', '2026-03-29T01:59'],
             ['UTC', 'Europe/Warsaw', '2026-03-29 01:00:00 UTC', '2026-03-29T03:00'],
             ['UTC', 'Europe/Warsaw', '2026-03-29 01:30:00 UTC', '2026-03-29T02:30:00+01:00'],
+            ['UTC', 'Asia/Tokyo', '2023-12-31 15:15:00 UTC', '2024-01-01T00:15'],
+            ['UTC', 'America/New_York', '2024-01-01 04:15:00 UTC', '2023-12-31T23:15'],
+            ['UTC', 'Asia/Kolkata', '2024-02-29 18:45:00 UTC', '2024-03-01T00:15'],
             // format without seconds, as appears in some browsers
             ['UTC', 'UTC', '2010-02-03 04:05:06 UTC', '2010-02-03T04:05:06'],
             ['UTC', 'UTC', null, ''],

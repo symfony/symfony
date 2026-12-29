@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\Exception\LogicException;
 use Symfony\Component\Form\Extension\Core\Type\BoundsType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -213,25 +214,20 @@ class BoundsTypeTest extends BaseTypeTestCase
         $this->assertSame(['from' => 18, 'to' => null], $form->getData());
     }
 
-    public function testInvalidTypeOption()
+    #[DataProvider('provideInvalidBoundOption')]
+    public function testInvalidBoundOption(string $option, mixed $value)
     {
         $this->expectException(InvalidOptionsException::class);
 
-        $this->factory->create(static::TESTED_TYPE, null, ['type' => 123]);
+        $this->factory->create(static::TESTED_TYPE, null, [$option => $value]);
     }
 
-    public function testInvalidBoundOptions()
+    public static function provideInvalidBoundOption(): iterable
     {
-        $this->expectException(InvalidOptionsException::class);
-
-        $this->factory->create(static::TESTED_TYPE, null, ['from_options' => 'label.from']);
-    }
-
-    public function testTheTypeCannotBeMadeSimple()
-    {
-        $this->expectException(InvalidOptionsException::class);
-
-        $this->factory->create(static::TESTED_TYPE, null, ['compound' => false]);
+        yield 'invalid type' => ['type', 123];
+        yield 'invalid lower bound options' => ['from_options', 'label.from'];
+        yield 'simple field' => ['compound', false];
+        yield 'invalid comparison' => ['compare', 'yes'];
     }
 
     public function testSubmitNull($expected = null, $norm = null, $view = null)
@@ -557,13 +553,6 @@ class BoundsTypeTest extends BaseTypeTestCase
         $this->expectExceptionMessage('The "compare" option cannot order bounds of type "array", pass a callable comparing them instead.');
 
         $form->submit(['from' => ['a', 'b'], 'to' => ['a']]);
-    }
-
-    public function testInvalidCompareOption()
-    {
-        $this->expectException(InvalidOptionsException::class);
-
-        $this->factory->create(static::TESTED_TYPE, null, ['compare' => 'yes']);
     }
 }
 

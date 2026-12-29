@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:24:21Z
+
+Thanks! I tried this on whole denormalizations, and two other caches keep the long keys: `ObjectNormalizer::$isWritableCache` and `ReflectionExtractor::$accessorsAttributes`. With your version, 123 MB of the 184 MB were still in memory after 300 inputs with two keys of 100 KB.
+
+I pushed a version that covers them too. I also moved the checks after the lookup in `MetadataAwareNameConverter::normalize()`, because they made each call about 75 ns slower. And I added tests for each limit.

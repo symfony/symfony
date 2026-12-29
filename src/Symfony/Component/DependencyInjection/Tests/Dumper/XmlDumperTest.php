@@ -212,6 +212,7 @@ class XmlDumperTest extends TestCase
         $taggedIterator = new TaggedIteratorArgument('foo_tag', 'barfoo', 'foobar', false, 'getPriority');
         $taggedIterator2 = new TaggedIteratorArgument('foo_tag', null, null, false, null, ['baz']);
         $taggedIterator3 = new TaggedIteratorArgument('foo_tag', null, null, false, null, ['baz', 'qux'], false);
+        $taggedIterator4 = new TaggedIteratorArgument('foo_tag', null, 'foobar', false, 'getPriority');
 
         $container = new ContainerBuilder();
 
@@ -230,6 +231,10 @@ class XmlDumperTest extends TestCase
         $container->register('foo3_tagged_iterator', 'Bar')
             ->setPublic(true)
             ->addArgument($taggedIterator3)
+        ;
+        $container->register('foo4_tagged_iterator', 'Bar')
+            ->setPublic(true)
+            ->addArgument($taggedIterator4)
         ;
 
         $container->register('foo_tagged_locator', 'Bar')

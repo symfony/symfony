@@ -84,6 +84,10 @@ class BooleanNodeTest extends TestCase
         return [
             [''],
             ['foo'],
+            ['true'],
+            ['false'],
+            ['0'],
+            ['1'],
             [0],
             [1],
             [0.0],

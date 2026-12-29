@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:07:50Z
+
+Thanks! I pushed a version that also contains #70948, because both PRs change the same code. It covers two more cases. When a deployment adds a message before the others, the last runs were dispatched again. And a worker that takes over could skip the runs that are due exactly at the saved time. I kept your tests and added one for each case.
+
+`\array_map()` should keep its backslash. Fabbot is wrong about this until the next release of PHP-CS-Fixer.

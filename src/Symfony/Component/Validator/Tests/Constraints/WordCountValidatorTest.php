@@ -97,6 +97,9 @@ class WordCountValidatorTest extends ConstraintValidatorTestCase
         yield ['My String 0', 3];
         yield ['Hello, world!', 2];
         yield ["Bonjour\u{A0}!", 1];
+        yield ["first\u{00A0}second", 2];
+        yield ["first\u{2028}second", 2];
+        yield ["first\u{2029}second", 2];
         yield ['a well-known "quote"', 4];
         yield ["I don't have 1,000.50", 4];
         yield ['สวัสดีครับ', 2];

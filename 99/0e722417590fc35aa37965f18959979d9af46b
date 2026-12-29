@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T14:42:31Z
+
+Thanks @jomylak. I pushed a small change. The pattern doesn't use `\X` anymore, it only matches the sequences around the variation selector. With PCRE 10.42, `\X` reads two emoji in a row like ❤️❤️ as a single one, so they weren't found in the map. I added a test for this case.

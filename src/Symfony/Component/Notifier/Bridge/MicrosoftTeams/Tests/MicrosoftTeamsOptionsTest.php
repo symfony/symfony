@@ -219,6 +219,20 @@ final class MicrosoftTeamsOptionsTest extends TestCase
         $this->assertSame([$action->toArray()], $options->toArray()['potentialAction']);
     }
 
+    public function testMaxNumberOfActionsViaConstructor()
+    {
+        $options = new MicrosoftTeamsOptions([
+            'potentialAction' => $actions = array_fill(0, 4, (new OpenUriAction())->toArray()),
+        ]);
+
+        $this->assertSame($actions, $options->toArray()['potentialAction']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('MessageCard maximum number of "potentialAction" has been reached (4).');
+
+        $options->action(new OpenUriAction());
+    }
+
     public function testActionViaConstructorThrowsIfMaxNumberOfActionsIsReached()
     {
         $this->expectException(InvalidArgumentException::class);

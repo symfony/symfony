@@ -27,7 +27,7 @@ class MailjetTransportFactory extends AbstractTransportFactory
         $sandbox = $dsn->getBooleanOption('sandbox');
 
         if ('mailjet+api' === $scheme) {
-            return (new MailjetApiTransport($user, $password, $this->client, $this->dispatcher, $this->logger, $sandbox))->setHost($host);
+            return (new MailjetApiTransport($user, $password, $this->client, $this->dispatcher, $this->logger, $sandbox))->setHost($host)->setPort($dsn->getPort());
         }
 
         if (\in_array($scheme, ['mailjet+smtp', 'mailjet+smtps', 'mailjet'], true)) {

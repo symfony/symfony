@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\RedisSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\SessionHandlerFactory;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\StrictSessionHandler;
@@ -72,6 +73,37 @@ class SessionHandlerFactoryTest extends TestCase
         $handler = SessionHandlerFactory::createHandler('redis://localhost?prefix=foo&ttl=3600&ignored=bar', ['ttl' => static fn () => 123]);
 
         $this->assertInstanceOf(\Closure::class, $reflection->getProperty('ttl')->getValue($handler));
+    }
+
+    #[RequiresPhpExtension('redis')]
+    #[DataProvider('provideRedisDsnWithOptions')]
+    public function testOptionsOfRedisDsn(string $dsn, string $expectedPrefix, int $expectedTtl)
+    {
+        $handler = SessionHandlerFactory::createHandler($dsn, ['prefix' => 'default', 'ttl' => 60]);
+
+        $this->assertSame($expectedPrefix, (new \ReflectionProperty(RedisSessionHandler::class, 'prefix'))->getValue($handler));
+        $this->assertEquals($expectedTtl, (new \ReflectionProperty(RedisSessionHandler::class, 'ttl'))->getValue($handler));
+    }
+
+    public static function provideRedisDsnWithOptions(): iterable
+    {
+        yield 'host' => ['redis://localhost?prefix=foo&ttl=3600', 'foo', 3600];
+        yield 'host without options' => ['redis://localhost', 'default', 60];
+        yield 'host with a fragment' => ['redis://localhost?ttl=3600&prefix=foo#bar', 'foo', 3600];
+        yield 'socket' => ['redis:///var/run/redis.sock?prefix=foo&ttl=3600', 'foo', 3600];
+        yield 'socket without options' => ['redis:///var/run/redis.sock', 'default', 60];
+        yield 'socket with a password' => ['redis://pass@/var/run/redis.sock?prefix=foo&ttl=3600', 'foo', 3600];
+        yield 'list of hosts' => ['redis:?host[localhost]&prefix=foo&ttl=3600', 'foo', 3600];
+    }
+
+    #[RequiresPhpExtension('pdo')]
+    public function testOptionsOfSqliteDsn()
+    {
+        $handler = SessionHandlerFactory::createHandler('sqlite:///sessions.db?db_table=foo&ttl=3600', ['db_table' => 'default', 'ttl' => 60]);
+
+        $this->assertInstanceOf(PdoSessionHandler::class, $handler);
+        $this->assertSame('foo', (new \ReflectionProperty(PdoSessionHandler::class, 'table'))->getValue($handler));
+        $this->assertEquals(3600, (new \ReflectionProperty(PdoSessionHandler::class, 'ttl'))->getValue($handler));
     }
 
     public function testCredentialsAreNotExposedInTrace()

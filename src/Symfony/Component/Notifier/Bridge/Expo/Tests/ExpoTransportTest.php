@@ -70,4 +70,25 @@ final class ExpoTransportTest extends TransportTestCase
         $this->assertSame(0, $requestBody['badge']);
         $this->assertSame(0, $requestBody['ttl']);
     }
+
+    public function testSendKeepsTitleAndBodyOptions()
+    {
+        $requestBody = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestBody) {
+            $requestBody = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['data' => ['status' => 'ok', 'id' => 'abc']]);
+        });
+        $transport = self::createTransport($client);
+
+        $transport->send(new PushMessage('Hello!', 'Symfony Notifier', new ExpoOptions('ExponentPushToken[xxx]')));
+
+        $this->assertSame('Hello!', $requestBody['title']);
+        $this->assertSame('Symfony Notifier', $requestBody['body']);
+
+        $transport->send(new PushMessage('Hello!', 'Symfony Notifier', (new ExpoOptions('ExponentPushToken[xxx]'))->title('Title option')->body('Body option')));
+
+        $this->assertSame('Title option', $requestBody['title']);
+        $this->assertSame('Body option', $requestBody['body']);
+    }
 }

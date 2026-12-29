@@ -172,7 +172,10 @@ final class AzureApiTransport extends AbstractApiTransport
      */
     private function getAzureCSEndpoint(): string
     {
-        return $this->host ?: \sprintf(self::HOST, $this->resourceName);
+        // the endpoint is part of the signature and HTTP clients leave the default port out of the "Host" header
+        $port = $this->port && 443 !== $this->port ? ':'.$this->port : '';
+
+        return ($this->host ?: \sprintf(self::HOST, $this->resourceName)).$port;
     }
 
     private function generateContentHash(string $content): string

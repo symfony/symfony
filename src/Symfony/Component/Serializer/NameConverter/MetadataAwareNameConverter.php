@@ -49,6 +49,11 @@ final class MetadataAwareNameConverter implements NameConverterInterface
         }
 
         if (!\array_key_exists($class, $this->normalizeCache) || !\array_key_exists($propertyName, $this->normalizeCache[$class])) {
+            // Avoid retaining arbitrarily long keys from the input: denormalizing also calls this method with the keys of the input.
+            if (256 < \strlen($propertyName)) {
+                return $this->getCacheValueForNormalization($propertyName, $class) ?? $this->normalizeFallback($propertyName, $class, $format, $context);
+            }
+
             if (1000 < \count($this->normalizeCache[$class] ?? [])) {
                 // stop memory leak if there are many keys
                 $this->normalizeCache[$class] = \array_slice($this->normalizeCache[$class], 500, null, true);

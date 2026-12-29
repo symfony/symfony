@@ -45,6 +45,7 @@ final class PushoverOptions implements MessageOptionsInterface
         'climb',
         'persistent',
         'echo',
+        'updown',
         'vibrate',
         'none',
     ];

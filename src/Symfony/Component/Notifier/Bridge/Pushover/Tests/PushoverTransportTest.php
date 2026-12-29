@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\Pushover\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Notifier\Bridge\Pushover\PushoverOptions;
 use Symfony\Component\Notifier\Bridge\Pushover\PushoverTransport;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\PushMessage;
@@ -69,6 +70,19 @@ final class PushoverTransportTest extends TransportTestCase
         $sentMessage = $transport->send(new PushMessage($messageSubject, $messageContent));
 
         $this->assertSame('uuid', $sentMessage->getMessageId());
+    }
+
+    public function testSendKeepsTitleOption()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            parse_str($options['body'], $body);
+            $this->assertSame('Title option', $body['title']);
+            $this->assertSame('testMessageContent', $body['message']);
+
+            return new MockResponse(json_encode(['status' => 1, 'request' => 'uuid']));
+        });
+
+        self::createTransport($client)->send(new PushMessage('testMessageSubject', 'testMessageContent', (new PushoverOptions())->title('Title option')));
     }
 
     public function testSendWithNotification()

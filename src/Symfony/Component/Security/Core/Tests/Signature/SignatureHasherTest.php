@@ -320,6 +320,43 @@ class SignatureHasherTest extends TestCase
         $hasher->verifySignatureHash($user, $expires, $hash);
         $this->addToAssertionCount(1);
     }
+
+    public function testHashLongerThanTwoHalvesIsRejected()
+    {
+        $expires = time() + 500;
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret');
+        $hash = $hasher->computeSignatureHash(new InMemoryUser('2147483647:john', 'pa$$word'), $expires);
+
+        $this->expectException(InvalidSignatureException::class);
+        $hasher->acceptSignatureHash('john', 2147483647, $hash.':'.$expires);
+    }
+
+    public function testSecondHalfOfTheHashDependsOnTheSecret()
+    {
+        $user = new InMemoryUser('john', 'pa$$word');
+        $expires = time() + 500;
+        $hash = (new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret'))->computeSignatureHash($user, $expires);
+        $otherHash = (new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 'other'))->computeSignatureHash($user, $expires);
+
+        $this->assertNotSame(substr($hash, 44), substr($otherHash, 44));
+        $this->assertNotSame(strtr(base64_encode(hash('sha256', ':'.base64_encode('pa$$word'), true)), '+/=', '-_~'), substr($hash, 44));
+    }
+
+    public function testHashWithAnUnkeyedSecondHalfIsAccepted()
+    {
+        $user = new InMemoryUser('john', 'pa$$word');
+        $expires = time() + 500;
+        $fieldsHash = strtr(base64_encode(hash('sha256', ':'.base64_encode('pa$$word'), true)), '+/=', '-_~');
+        $hash = strtr(base64_encode(hash_hmac('sha256', $fieldsHash.':'.$expires.':john', 's3cret', true)), '+/=', '-_~').$fieldsHash;
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret');
+
+        $hasher->acceptSignatureHash('john', $expires, $hash);
+        $hasher->verifySignatureHash($user, $expires, $hash);
+        $this->addToAssertionCount(1);
+
+        $this->expectException(InvalidSignatureException::class);
+        $hasher->verifySignatureHash(new InMemoryUser('john', 'other'), $expires, $hash);
+    }
 }
 
 enum TestUserStatus

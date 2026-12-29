@@ -239,6 +239,7 @@ class XmlDumperTest extends TestCase
         $taggedIterator = new TaggedIteratorArgument('foo_tag', 'barfoo', 'foobar', false, 'getPriority');
         $taggedIterator2 = new TaggedIteratorArgument('foo_tag', null, null, false, null, ['baz']);
         $taggedIterator3 = new TaggedIteratorArgument('foo_tag', null, null, false, null, ['baz', 'qux'], false);
+        $taggedIterator4 = new TaggedIteratorArgument('foo_tag', null, 'foobar', false, 'getPriority');
 
         $container = new ContainerBuilder();
 
@@ -257,6 +258,10 @@ class XmlDumperTest extends TestCase
         $container->register('foo3_tagged_iterator', 'Bar')
             ->setPublic(true)
             ->addArgument($taggedIterator3)
+        ;
+        $container->register('foo4_tagged_iterator', 'Bar')
+            ->setPublic(true)
+            ->addArgument($taggedIterator4)
         ;
 
         $container->register('foo_tagged_locator', 'Bar')
@@ -348,6 +353,27 @@ class XmlDumperTest extends TestCase
         yield [FooClassWithDefaultArrayAttribute::class, 'services_with_default_array.xml'];
         yield [FooClassWithDefaultObjectAttribute::class, 'services_with_default_object.xml'];
         yield [FooClassWithDefaultEnumAttribute::class, 'services_with_default_enumeration.xml'];
+    }
+
+    public function testDumpAliasOfAliasKeepsItsOwnFlags()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo', 'stdClass');
+        $container->setAlias('private_alias', 'foo');
+        $container->setAlias('public_alias', 'private_alias')->setPublic(true);
+        $container->setAlias('deprecated_alias', 'public_alias')->setDeprecated('vendor/package', '1.1', 'The "%alias_id%" alias is deprecated.');
+        $container->setAlias('alias_of_deprecated', 'deprecated_alias');
+
+        $this->assertStringContainsString(<<<'EOXML'
+                <service id="private_alias" alias="foo"/>
+                <service id="public_alias" alias="foo" public="true"/>
+                <service id="deprecated_alias" alias="foo">
+                  <deprecated package="vendor/package" version="1.1">The "%alias_id%" alias is deprecated.</deprecated>
+                </service>
+                <service id="alias_of_deprecated" alias="foo"/>
+            EOXML,
+            (new XmlDumper($container))->dump()
+        );
     }
 
     public function testDumpServiceWithAbstractArgument()

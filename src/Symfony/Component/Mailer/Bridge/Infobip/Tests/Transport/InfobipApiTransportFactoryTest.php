@@ -68,6 +68,11 @@ class InfobipApiTransportFactoryTest extends AbstractTransportFactoryTestCase
         ];
 
         yield [
+            new Dsn('infobip+api', 'example.com', self::PASSWORD, null, 8080),
+            (new InfobipApiTransport(self::PASSWORD, new MockHttpClient(), null, $logger))->setHost('example.com')->setPort(8080),
+        ];
+
+        yield [
             new Dsn('infobip', 'default', self::PASSWORD),
             new InfobipSmtpTransport(self::PASSWORD, null, $logger),
         ];

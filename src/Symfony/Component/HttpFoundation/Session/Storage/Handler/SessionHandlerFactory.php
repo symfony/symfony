@@ -25,14 +25,16 @@ class SessionHandlerFactory
 {
     public static function createHandler(#[\SensitiveParameter] object|string $connection, #[\SensitiveParameter] array $options = []): AbstractSessionHandler
     {
-        if ($query = \is_string($connection) ? parse_url($connection) : false) {
-            parse_str($query['query'] ?? '', $query);
+        // parse_url() is not used because it rejects DSNs without a host, like the ones of Unix sockets and SQLite files
+        if (\is_string($connection) && preg_match('/\?([^#]*+)/', $connection, $query)) {
+            parse_str($query[1], $query);
 
             if (($options['ttl'] ?? null) instanceof \Closure) {
                 $query['ttl'] = $options['ttl'];
             }
+
+            $options = $query + $options;
         }
-        $options = ($query ?: []) + $options;
 
         switch (true) {
             case $connection instanceof \Redis:

@@ -36,6 +36,9 @@ class FrenchInflectorTest extends TestCase
             ['souris', 'souris'],
             ['tas', 'tas'],
             ['toux', 'toux'],
+            ['chaux', 'chaux'],
+            ['faux', 'faux'],
+            ['taux', 'taux'],
 
             // Les mots finissant en eau prennent tous un x au pluriel
             ['eau', 'eaux'],
@@ -43,6 +46,11 @@ class FrenchInflectorTest extends TestCase
 
             // Les mots finissant en au prennent tous un x au pluriel sauf landau
             ['noyau', 'noyaux'],
+            ['étau', 'étaux'],
+            ['fléau', 'fléaux'],
+            ['matériau', 'matériaux'],
+            ['préau', 'préaux'],
+            ['tuyau', 'tuyaux'],
             ['landau', 'landaus'],
 
             // Les mots finissant en eu prennent un x au pluriel sauf pneu, bleu et émeu
@@ -62,18 +70,24 @@ class FrenchInflectorTest extends TestCase
             ['cheval', 'chevaux'],
             ['cristal', 'cristaux'],
             ['général', 'généraux'],
+            ['global', 'globaux'],
             ['hopital', 'hopitaux'],
             ['hôpital', 'hôpitaux'],
             ['idéal', 'idéaux'],
             ['journal', 'journaux'],
             ['littoral', 'littoraux'],
             ['local', 'locaux'],
+            ['loyal', 'loyaux'],
             ['mal', 'maux'],
             ['métal', 'métaux'],
             ['minéral', 'minéraux'],
+            ['national', 'nationaux'],
             ['principal', 'principaux'],
             ['radical', 'radicaux'],
+            ['signal', 'signaux'],
             ['terminal', 'terminaux'],
+            ['tribunal', 'tribunaux'],
+            ['végétal', 'végétaux'],
 
             // sauf bal, carnaval, caracal, chacal, choral, corral, étal, festival, récital, régal et val
             ['bal', 'bals'],

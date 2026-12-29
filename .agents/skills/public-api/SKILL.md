@@ -78,7 +78,25 @@ Major: delete it.
 
 ### Move or rename a class
 
-The old name becomes an alias of the new class, not a subclass. With a subclass, the objects that the project creates would fail an `instanceof` check on the old name.
+The old name becomes an alias of the new class, not a subclass. With a subclass, the objects that the project creates would fail an `instanceof` check on the old name. Declare the alias at the end of the new file:
+
+```php
+// NewName.php
+namespace Symfony\Component\Bar;
+
+class NewName
+{
+    // ...
+}
+
+if (!class_exists(\Symfony\Component\Foo\OldName::class, false)) {
+    class_alias(NewName::class, \Symfony\Component\Foo\OldName::class);
+}
+```
+
+The check is needed when the old name comes from another package. An older version of that package can still have the real class, and PHP warns when that class is loaded first. For an interface, use `interface_exists()`.
+
+The old file triggers the deprecation and loads the new class:
 
 ```php
 // OldName.php
@@ -88,7 +106,7 @@ use Symfony\Component\Bar\NewName;
 
 trigger_deprecation('symfony/foo', '8.2', 'The "%s" class is deprecated, use "%s" instead.', OldName::class, NewName::class);
 
-class_alias(NewName::class, OldName::class);
+class_exists(NewName::class);
 
 if (false) {
     /**
@@ -100,18 +118,11 @@ if (false) {
 }
 ```
 
-The class in `if (false)` is for IDEs, static analysis and the Composer class map. It extends `NewName`. Without that, PHPStan would report undefined methods on code that still uses the old name.
+The class in `if (false)` is for IDEs, static analysis and the Composer class map. It extends `NewName`. Without that, PHPStan would report undefined methods on code that still uses the old name. When both classes have the same short name, write the full name of the new class instead of importing it.
 
-PHP doesn't autoload a class for `instanceof` or for a type check. With the code above, `$new instanceof OldName` is false, and passing the object to `function (OldName $foo)` throws a `TypeError`, until something else loads `OldName`. When users receive instances of the class and check them against the old name, declare the alias at the end of `NewName.php`, and replace the one of `OldName.php` with `class_exists(NewName::class);`. The cost is that the notice is lost when `NewName` loads first.
+When users receive objects of the class, never declare the alias in `OldName.php`. PHP doesn't autoload a class for `instanceof` or for a type check. `$new instanceof OldName` would be false, and passing the object to `function (OldName $foo)` would throw a `TypeError`, until something else loads `OldName`.
 
-In `NewName.php`, guard the alias when the old name comes from another package. An older version of that package can still have the real class, and PHP warns when that class is loaded first. For an interface, use `interface_exists()`.
-
-```php
-// end of NewName.php
-if (!class_exists(OldName::class, false)) {
-    class_alias(NewName::class, OldName::class);
-}
-```
+The alias in `NewName.php` has a cost: the notice is lost when `NewName` loads first. When users create all the objects themselves, call `class_alias()` in `OldName.php` instead, and the notice always triggers.
 
 Major: delete the old file and the alias.
 

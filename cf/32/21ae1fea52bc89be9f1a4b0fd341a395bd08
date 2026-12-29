@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T03:55:56Z
+
+Thanks! I also marked the token response passed to `checkTokenResponse()`. This method throws when the type of the token is wrong, so the access token and the refresh token were still in the trace. Same for the ID tokens, when they are decoded or verified.

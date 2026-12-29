@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:25:44Z
+
+Thanks! I pushed a shorter version that only changes `CliDumper`: two conditions bring most of the gain. The changes in `HtmlDumper` made the code harder to read for about 10%.

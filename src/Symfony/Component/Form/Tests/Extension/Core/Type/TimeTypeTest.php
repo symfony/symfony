@@ -1008,31 +1008,21 @@ class TimeTypeTest extends BaseTypeTestCase
         ]);
     }
 
-    public function testThrowExceptionIfHoursIsInvalid()
+    #[DataProvider('provideInvalidTimeChoices')]
+    public function testInvalidTimeChoices(string $option)
     {
         $this->expectException(InvalidOptionsException::class);
         $this->factory->create(static::TESTED_TYPE, null, [
-            'hours' => 'bad value',
+            $option => 'bad value',
             'widget' => 'choice',
         ]);
     }
 
-    public function testThrowExceptionIfMinutesIsInvalid()
+    public static function provideInvalidTimeChoices(): iterable
     {
-        $this->expectException(InvalidOptionsException::class);
-        $this->factory->create(static::TESTED_TYPE, null, [
-            'minutes' => 'bad value',
-            'widget' => 'choice',
-        ]);
-    }
-
-    public function testThrowExceptionIfSecondsIsInvalid()
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->factory->create(static::TESTED_TYPE, null, [
-            'seconds' => 'bad value',
-            'widget' => 'choice',
-        ]);
+        yield ['hours'];
+        yield ['minutes'];
+        yield ['seconds'];
     }
 
     public function testReferenceDateTimezoneMustMatchModelTimezone()

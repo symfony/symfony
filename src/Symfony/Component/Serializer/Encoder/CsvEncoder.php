@@ -178,6 +178,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         $headers = null;
         $nbHeaders = 0;
         $headerCount = [];
+        $parentPaths = [];
         $result = [];
         $levelBudget = self::MAX_LEVELS_PER_BYTE * \strlen($data);
         $arrayBudget = self::MAX_ARRAYS_PER_BYTE * \strlen($data);
@@ -216,7 +217,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                 }
             }
 
-            $item = [];
+            $item = $emptyParents = [];
             for ($i = 0; ($i < $nbCols) && ($i < $nbHeaders); ++$i) {
                 $depth = $headerCount[$i];
                 if (0 > $levelBudget -= $depth) {
@@ -233,7 +234,17 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
 
                     $isLeaf = $j === $depth - 1;
                     if (isset($arr[$headerName]) && $isLeaf === \is_array($arr[$headerName])) {
-                        throw new NotEncodableValueException(\sprintf('CSV header "%s" cannot be both a value and a nested array.', $headerName));
+                        if ('' !== ($isLeaf ? $cols[$i] : $arr[$headerName])) {
+                            throw new NotEncodableValueException(\sprintf('CSV header "%s" cannot be both a value and a nested array.', $headerName));
+                        }
+
+                        // the encoder writes both columns when the value is null in some rows and nested in others
+                        $parentPaths[$i] ??= implode($keySeparator, \array_slice($headers[$i], 0, $j + 1));
+                        $emptyParents[$parentPaths[$i]] = &$arr[$headerName];
+
+                        if ($isLeaf) {
+                            continue;
+                        }
                     }
 
                     if ($isLeaf) {
@@ -253,6 +264,16 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                     $arr = &$arr[$headerName];
                 }
             }
+
+            foreach ($emptyParents as &$parent) {
+                $isEmpty = true;
+                array_walk_recursive($parent, static function ($value) use (&$isEmpty) { $isEmpty = $isEmpty && '' === $value; });
+
+                if ($isEmpty) {
+                    $parent = '';
+                }
+            }
+            unset($parent);
 
             $result[] = $item;
         }

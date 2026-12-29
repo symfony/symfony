@@ -134,7 +134,7 @@ class MicrosoftGraphApiTransport extends AbstractApiTransport
     {
         $data = ['address' => $address->getAddress()];
 
-        if ($address->getName()) {
+        if ('' !== $address->getName()) {
             $data['name'] = $address->getName();
         }
 

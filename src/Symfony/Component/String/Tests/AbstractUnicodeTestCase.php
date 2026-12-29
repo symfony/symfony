@@ -524,6 +524,13 @@ END'],
 
                 ['Última Prueba', 'última prueba', true],
                 ['ÚLTIMA PRUEBA', 'úLTIMA pRUEBA', true],
+
+                // Apostrophes inside a word
+                ["I'm Sure They're Bill's Friends", "i'm sure they're bill's friends", true],
+                ['Don’t Stop', 'don’t stop', true],
+                ["L'homme Qui Rit Aujourd'hui", "l'homme qui rit aujourd'hui", true],
+                ["Mr O'brien", "mr o'brien", true],
+                ["Cafe\u{301}'s 'Quoted' Text", "cafe\u{301}'s 'quoted' text", true],
             ]
         );
     }

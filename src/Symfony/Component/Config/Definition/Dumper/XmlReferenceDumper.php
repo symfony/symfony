@@ -100,7 +100,7 @@ class XmlReferenceDumper
                     $children = $prototype->getChildren();
                 } else {
                     if ($prototype->hasDefaultValue()) {
-                        $prototypeValue = $prototype->getDefaultValue();
+                        $prototypeValue = $this->writeValue($prototype->getDefaultValue());
                     } else {
                         $prototypeValue = match ($prototype::class) {
                             ScalarNode::class => 'scalar value',
@@ -135,8 +135,8 @@ class XmlReferenceDumper
                     $comments[] = $info;
                 }
 
-                if ($child instanceof BaseNode && $example = $child->getExample()) {
-                    $comments[] = 'Example: '.(\is_array($example) ? implode(', ', $example) : $example);
+                if ($child instanceof BaseNode && null !== ($example = $child->getExample()) && [] !== $example) {
+                    $comments[] = 'Example: '.(\is_array($example) ? implode(', ', array_map($this->writeValue(...), $example)) : $example);
                 }
 
                 if ($child->isRequired()) {
@@ -279,12 +279,20 @@ class XmlReferenceDumper
             return 'null';
         }
 
+        if ($value instanceof \BackedEnum) {
+            return (string) $value->value;
+        }
+
+        if ($value instanceof \UnitEnum) {
+            return ltrim(var_export($value, true), '\\');
+        }
+
         if (!$value) {
             return '';
         }
 
         if (\is_array($value)) {
-            return implode(',', $value);
+            return implode(',', array_map($this->writeValue(...), $value));
         }
 
         return '';

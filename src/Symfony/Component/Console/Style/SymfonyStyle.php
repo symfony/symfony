@@ -81,7 +81,7 @@ class SymfonyStyle extends OutputStyle
         $this->autoPrependBlock();
         $this->writeln([
             \sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
-            \sprintf('<comment>%s</>', str_repeat('=', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
+            \sprintf('<comment>%s</>', str_repeat('=', $this->getLongestLineWidth($message))),
         ]);
         $this->newLine();
     }
@@ -91,7 +91,7 @@ class SymfonyStyle extends OutputStyle
         $this->autoPrependBlock();
         $this->writeln([
             \sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
-            \sprintf('<comment>%s</>', str_repeat('-', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
+            \sprintf('<comment>%s</>', str_repeat('-', $this->getLongestLineWidth($message))),
         ]);
         $this->newLine();
     }
@@ -99,7 +99,8 @@ class SymfonyStyle extends OutputStyle
     public function listing(array $elements): void
     {
         $this->autoPrependText();
-        $elements = \array_map(static fn ($element) => \sprintf(' * %s', $element), $elements);
+        // when the next lines of an item are all indented already, the item is kept as is
+        $elements = \array_map(static fn ($element) => ' * '.(preg_match('/\n\S/', $element = (string) $element) ? preg_replace('/\n(?=[^\r\n])/', "\n   ", $element) : $element), $elements);
 
         $this->writeln($elements);
         $this->newLine();
@@ -491,6 +492,11 @@ class SymfonyStyle extends OutputStyle
     {
         $this->bufferedOutput->setVerbosity($this->output->getVerbosity());
         $this->bufferedOutput->write($message, $newLine, $type);
+    }
+
+    private function getLongestLineWidth(string $message): int
+    {
+        return max(\array_map(Helper::width(...), preg_split('/\r\n|\r|\n/', Helper::removeDecoration($this->getFormatter(), $message))));
     }
 
     private function createBlock(iterable $messages, ?string $type = null, ?string $style = null, string $prefix = ' ', bool $padding = false, bool $escape = false): array

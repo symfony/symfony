@@ -91,7 +91,7 @@ final class MailerSendApiTransport extends AbstractApiTransport
             'from' => array_filter([
                 'email' => $sender->getAddress(),
                 'name' => $sender->getName(),
-            ]),
+            ], static fn (string $value) => '' !== $value),
             'to' => $this->prepareAddresses($this->getRecipients($email, $envelope)),
             'subject' => $email->getSubject(),
         ];

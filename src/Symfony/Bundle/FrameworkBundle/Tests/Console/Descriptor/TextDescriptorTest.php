@@ -13,7 +13,12 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Console\Descriptor;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Console\Descriptor\TextDescriptor;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\ErrorHandler\ErrorRenderer\FileLinkFormatter;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -77,6 +82,59 @@ class TextDescriptorTest extends AbstractDescriptorTestCase
         $builder->register('service_2', 'Full\\Qualified\\Class2')->addTag('tag1', ['string' => 'foo']);
 
         $this->assertDescription(file_get_contents(__DIR__.'/../../Fixtures/Descriptor/builder_scalar_attributes_tag1.txt'), $builder, ['tag' => 'tag1']);
+    }
+
+    public function testDescribeRouteKeepsTextThatLooksLikeStyleTags()
+    {
+        $route = new Route('/post/{comment}', ['title' => '<info>x</info>'], ['comment' => '\d+'], [], '{info}.example.com', [], [], 'request.getHost() matches "/(?<error>a)/"');
+
+        $output = $this->describeAsText($route, ['name' => 'post_comment']);
+
+        $this->assertStringContainsString('(?P<comment>\d+)', $output);
+        $this->assertStringContainsString('(?P<info>[^\.]++)', $output);
+        $this->assertStringContainsString('title: <info>x</info>', $output);
+        $this->assertStringContainsString('request.getHost() matches "/(?<error>a)/"', $output);
+    }
+
+    public function testDescribeContainerKeepsTextThatLooksLikeStyleTags()
+    {
+        $output = $this->describeAsText(new ParameterBag(['foo' => '<info>foo</info>']));
+        $this->assertStringContainsString('<info>foo</info>', $output);
+
+        $definition = (new Definition('Foo', ['<info>argument</info>', '</error>']))->addTag('tag', ['attribute' => '<info>attribute</info>']);
+        $output = $this->describeAsText($definition);
+
+        $this->assertStringContainsString('<info>argument</info>', $output);
+        $this->assertStringContainsString('</error>', $output);
+        $this->assertStringContainsString('attribute: <info>attribute</info>', $output);
+    }
+
+    public function testDescribeContainerEnvVarsKeepsTextThatLooksLikeStyleTags()
+    {
+        $dump = tempnam(sys_get_temp_dir(), 'container_dump');
+        file_put_contents($dump, '%env(FOO)%');
+
+        try {
+            $builder = new ContainerBuilder();
+            $builder->setParameter('debug.container.dump', $dump);
+            $builder->setParameter('env(FOO)', '<info>foo</info>');
+
+            foreach ([['env-vars' => true], ['env-vars' => true, 'name' => 'FOO']] as $options) {
+                $this->assertStringContainsString('<info>foo</info>', $this->describeAsText($builder, $options));
+            }
+        } finally {
+            unlink($dump);
+        }
+    }
+
+    private function describeAsText(object $object, array $options = []): string
+    {
+        $output = new BufferedOutput(BufferedOutput::VERBOSITY_NORMAL, false);
+        $options['output'] = new SymfonyStyle(new ArrayInput([]), $output);
+
+        (new TextDescriptor())->describe($output, $object, $options);
+
+        return $output->fetch();
     }
 
     protected function normalizeOutput(string $output): string

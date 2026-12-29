@@ -1242,6 +1242,21 @@ class InlineTest extends TestCase
         $this->assertSame('', $value['foo']->getValue());
     }
 
+    #[DataProvider('provideNonSpecificTagInMappingCases')]
+    public function testNonSpecificTagInMappingIsNotWrappedInTaggedValue(string $yaml, array $expected, int $flags = 0)
+    {
+        $this->assertSame($expected, Inline::parse($yaml, $flags));
+    }
+
+    public static function provideNonSpecificTagInMappingCases(): iterable
+    {
+        yield 'scalar' => ['{ a: ! 123 }', ['a' => '123']];
+        yield 'scalar with custom tags enabled' => ['{ a: ! 123 }', ['a' => '123'], Yaml::PARSE_CUSTOM_TAGS];
+        yield 'nested sequence' => ['{ a: ! [1, 2] }', ['a' => [1, 2]]];
+        yield 'nested mapping' => ['{ a: ! { b: 1 } }', ['a' => ['b' => 1]]];
+        yield 'anchored null' => ['{ a: ! &ref }', ['a' => null]];
+    }
+
     public function testTagWithEmptyValueInMapping()
     {
         $value = Inline::parse('{foo: !bar ""}', Yaml::PARSE_CUSTOM_TAGS);

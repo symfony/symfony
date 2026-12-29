@@ -291,4 +291,15 @@ class MailerSendApiTransportTest extends TestCase
         $this->assertSame('0', $payload['text'] ?? null);
         $this->assertSame('0', $payload['html'] ?? null);
     }
+
+    public function testSenderNameEqualToZero()
+    {
+        $email = (new Email())->from('foo@example.com')->to('bar@example.com')->text('Hello');
+        $envelope = new Envelope(new Address('foo@example.com', '0'), [new Address('bar@example.com')]);
+
+        $method = new \ReflectionMethod(MailerSendApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailerSendApiTransport('ACCESS_KEY'), $email, $envelope);
+
+        $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['from']);
+    }
 }

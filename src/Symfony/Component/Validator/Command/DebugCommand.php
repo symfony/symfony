@@ -13,6 +13,7 @@ namespace Symfony\Component\Validator\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Dumper;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputArgument;
@@ -87,7 +88,8 @@ class DebugCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $title = \sprintf('<info>%s</info>', $class);
         $rows = [];
-        $dump = new Dumper($output);
+        $dumper = new Dumper($output);
+        $dump = static fn (mixed $value) => OutputFormatter::escape($dumper($value));
 
         /** @var ClassMetadataInterface $classMetadata */
         $classMetadata = $this->validator->getMetadataFor($class);
@@ -222,13 +224,14 @@ class DebugCommand extends Command
         $classes = [];
 
         foreach ($finder as $file) {
-            $fileContent = file_get_contents($file->getRealPath());
+            // the words "namespace" and "class" can also be used in comments
+            $fileContent = php_strip_whitespace($file->getRealPath());
 
-            preg_match('/namespace (.+);/', $fileContent, $matches);
+            preg_match('/namespace ([^;]+);/', $fileContent, $matches);
 
             $namespace = $matches[1] ?? null;
 
-            if (!preg_match('/class +([^{ ]+)/', $fileContent, $matches)) {
+            if (!preg_match('/(?<!::)class +([^{ ]+)/', $fileContent, $matches)) {
                 // no class found
                 continue;
             }

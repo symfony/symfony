@@ -14,6 +14,7 @@ namespace Symfony\Bundle\FrameworkBundle\Command;
 use Symfony\Bundle\FrameworkBundle\Secrets\AbstractVault;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Dumper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -70,8 +71,8 @@ final class SecretsListCommand extends Command
 
         $rows = [];
 
-        $dump = new Dumper($output);
-        $dump = static fn ($v) => null === $v ? '******' : $dump($v);
+        $dumper = new Dumper($output);
+        $dump = static fn ($v) => null === $v ? '******' : OutputFormatter::escape($dumper($v));
 
         foreach ($secrets as $name => $value) {
             $rows[$name] = [$name, $dump($value)];

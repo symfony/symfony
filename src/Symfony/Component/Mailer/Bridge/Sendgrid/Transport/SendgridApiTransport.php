@@ -85,7 +85,7 @@ class SendgridApiTransport extends AbstractApiTransport
         $addressStringifier = static function (Address $address) {
             $stringified = ['email' => $address->getAddress()];
 
-            if ($address->getName()) {
+            if ('' !== $address->getName()) {
                 $stringified['name'] = $address->getName();
             }
 

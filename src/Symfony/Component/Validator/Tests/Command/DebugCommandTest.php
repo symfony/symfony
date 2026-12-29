@@ -14,9 +14,13 @@ namespace Symfony\Component\Validator\Tests\Command;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Validator\Command\DebugCommand;
+use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Mapping\Factory\LazyLoadingMetadataFactory;
+use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
 use Symfony\Component\Validator\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Validator\Tests\Dummy\DummyClassOne;
+use Symfony\Component\Validator\Tests\Fixtures\DebugCommand\DocumentedClass;
 
 /**
  * @author Loïc Frémont <lc.fremont@gmail.com>
@@ -175,6 +179,32 @@ class DebugCommandTest extends TestCase
             TXT,
             $tester->getDisplay(true)
         );
+    }
+
+    public function testOutputWithPathArgumentAndClassInComment()
+    {
+        $command = new DebugCommand(new LazyLoadingMetadataFactory(new AttributeLoader()));
+
+        $tester = new CommandTester($command);
+        $tester->execute(['class' => __DIR__.'/../Fixtures/DebugCommand'], ['decorated' => false]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertStringContainsString(DocumentedClass::class."\n", $tester->getDisplay(true));
+        $this->assertStringContainsString('| name     | Symfony\Component\Validator\Constraints\NotBlank   | Default, DocumentedClass |', $tester->getDisplay(true));
+    }
+
+    public function testOutputKeepsTextThatLooksLikeStyleTags()
+    {
+        $metadata = new ClassMetadata(DummyClassOne::class);
+        $metadata->addPropertyConstraint('code', new NotNull(null, '<info>foo</info>'));
+
+        $factory = $this->createStub(MetadataFactoryInterface::class);
+        $factory->method('getMetadataFor')->willReturn($metadata);
+
+        $tester = new CommandTester(new DebugCommand($factory));
+        $tester->execute(['class' => DummyClassOne::class], ['decorated' => false]);
+
+        $this->assertStringContainsString('"message" => "<info>foo</info>"', $tester->getDisplay(true));
     }
 
     public function testOutputWithInvalidClassArgument()

@@ -230,7 +230,9 @@ class Process implements \IteratorAggregate
     public function __destruct()
     {
         if ($this->options['create_new_console'] ?? false) {
-            $this->processPipes->close();
+            if (isset($this->processPipes)) {
+                $this->processPipes->close();
+            }
         } else {
             $this->stop(0);
         }

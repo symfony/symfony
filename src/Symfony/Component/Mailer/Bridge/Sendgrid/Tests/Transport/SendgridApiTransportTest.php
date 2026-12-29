@@ -316,6 +316,17 @@ class SendgridApiTransportTest extends TestCase
         $this->assertSame('text.txt', $payload['attachments'][0]['content_id']);
     }
 
+    public function testNamesEqualToZero()
+    {
+        $email = (new Email())->from(new Address('foo@example.com', '0'))->to(new Address('bar@example.com', '0'))->text('foo');
+
+        $method = new \ReflectionMethod(SendgridApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new SendgridApiTransport('KEY'), $email, Envelope::create($email));
+
+        $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['from']);
+        $this->assertSame([['email' => 'bar@example.com', 'name' => '0']], $payload['personalizations'][0]['to']);
+    }
+
     public function testWithSuppressionGroup()
     {
         $email = new Email();

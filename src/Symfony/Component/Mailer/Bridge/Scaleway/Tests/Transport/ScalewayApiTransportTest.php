@@ -139,4 +139,15 @@ class ScalewayApiTransportTest extends TestCase
         $this->assertSame('0', $payload['text'] ?? null);
         $this->assertSame('0', $payload['html'] ?? null);
     }
+
+    public function testNamesEqualToZero()
+    {
+        $email = (new Email())->from(new Address('foo@example.com', '0'))->to(new Address('bar@example.com', '0'))->text('foo');
+
+        $method = new \ReflectionMethod(ScalewayApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new ScalewayApiTransport('PROJECT_ID', 'TOKEN'), $email, Envelope::create($email));
+
+        $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['from']);
+        $this->assertSame([['email' => 'bar@example.com', 'name' => '0']], $payload['to']);
+    }
 }

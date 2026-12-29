@@ -181,13 +181,18 @@ class DOMCaster
     public static function castDom($dom, array $a, Stub $stub, bool $isNested, int $filter = 0): array
     {
         foreach ($a as $k => $v) {
-            if ('encoding' === $k && $dom instanceof \DOMEntity
+            if ("\0" === ($k[0] ?? '')
+                || 'encoding' === $k && $dom instanceof \DOMEntity
                 || \in_array($k, ['actualEncoding', 'config', 'standalone', 'version'], true)
             ) {
-                continue; // deprecated properties
+                continue;
             }
 
-            $v = $dom->$k;
+            try {
+                $v = $dom->$k;
+            } catch (\Error) {
+                continue;
+            }
 
             $a[$k] = match (true) {
                 $v instanceof \DOMNode || $v instanceof \Dom\Node => new CutStub($v),

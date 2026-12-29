@@ -95,7 +95,8 @@ class SymfonyStyle extends OutputStyle
     public function listing(array $elements): void
     {
         $this->autoPrependText();
-        $elements = \array_map(static fn ($element) => \sprintf(' * %s', $element), $elements);
+        // when the next lines of an item are all indented already, the item is kept as is
+        $elements = \array_map(static fn ($element) => ' * '.(preg_match('/\n\S/', $element = (string) $element) ? preg_replace('/\n(?=[^\r\n])/', "\n   ", $element) : $element), $elements);
 
         $this->writeln($elements);
         $this->newLine();

@@ -239,9 +239,9 @@ class XmlDumper extends Dumper
         }
     }
 
-    private function addServiceAlias(string $alias, Alias $id): iterable
+    private function addServiceAlias(string $alias, string $target, Alias $id): iterable
     {
-        $xmlAttr = \sprintf(' id="%s" alias="%s"%s', $this->encode($alias), $this->encode($id), $id->isPublic() ? ' public="true"' : '');
+        $xmlAttr = \sprintf(' id="%s" alias="%s"%s', $this->encode($alias), $this->encode($target), $id->isPublic() ? ' public="true"' : '');
 
         if ($id->isDeprecated()) {
             $deprecation = $id->getDeprecation('%alias_id%');
@@ -268,10 +268,11 @@ class XmlDumper extends Dumper
 
         $aliases = $this->container->getAliases();
         foreach ($aliases as $alias => $id) {
-            while (isset($aliases[(string) $id])) {
-                $id = $aliases[(string) $id];
+            $target = (string) $id;
+            while (isset($aliases[$target])) {
+                $target = (string) $aliases[$target];
             }
-            foreach ($this->addServiceAlias($alias, $id) as $line) {
+            foreach ($this->addServiceAlias($alias, $target, $id) as $line) {
                 yield '  '.$line;
             }
         }

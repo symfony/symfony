@@ -314,6 +314,27 @@ class XmlDumperTest extends TestCase
         yield [FooClassWithDefaultEnumAttribute::class, 'services_with_default_enumeration.xml'];
     }
 
+    public function testDumpAliasOfAliasKeepsItsOwnFlags()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo', 'stdClass');
+        $container->setAlias('private_alias', 'foo');
+        $container->setAlias('public_alias', 'private_alias')->setPublic(true);
+        $container->setAlias('deprecated_alias', 'public_alias')->setDeprecated('vendor/package', '1.1', 'The "%alias_id%" alias is deprecated.');
+        $container->setAlias('alias_of_deprecated', 'deprecated_alias');
+
+        $this->assertStringContainsString(<<<'EOXML'
+                <service id="private_alias" alias="foo"/>
+                <service id="public_alias" alias="foo" public="true"/>
+                <service id="deprecated_alias" alias="foo">
+                  <deprecated package="vendor/package" version="1.1">The "%alias_id%" alias is deprecated.</deprecated>
+                </service>
+                <service id="alias_of_deprecated" alias="foo"/>
+            EOXML,
+            (new XmlDumper($container))->dump()
+        );
+    }
+
     public function testDumpServiceWithAbstractArgument()
     {
         $container = new ContainerBuilder();

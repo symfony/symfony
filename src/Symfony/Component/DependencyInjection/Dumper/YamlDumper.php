@@ -167,7 +167,7 @@ class YamlDumper extends Dumper
         return $code;
     }
 
-    private function addServiceAlias(string $alias, Alias $id): string
+    private function addServiceAlias(string $alias, string $target, Alias $id): string
     {
         $deprecated = '';
 
@@ -182,14 +182,14 @@ class YamlDumper extends Dumper
         }
 
         if (!$id->isDeprecated() && $id->isPrivate()) {
-            return \sprintf("    %s: '@%s'\n", $alias, $id);
+            return \sprintf("    %s: '@%s'\n", $alias, $target);
         }
 
         if ($id->isPublic()) {
             $deprecated = "        public: true\n".$deprecated;
         }
 
-        return \sprintf("    %s:\n        alias: %s\n%s", $alias, $id, $deprecated);
+        return \sprintf("    %s:\n        alias: %s\n%s", $alias, $target, $deprecated);
     }
 
     private function addServices(): string
@@ -205,10 +205,11 @@ class YamlDumper extends Dumper
 
         $aliases = $this->container->getAliases();
         foreach ($aliases as $alias => $id) {
-            while (isset($aliases[(string) $id])) {
-                $id = $aliases[(string) $id];
+            $target = (string) $id;
+            while (isset($aliases[$target])) {
+                $target = (string) $aliases[$target];
             }
-            $code .= $this->addServiceAlias($alias, $id);
+            $code .= $this->addServiceAlias($alias, $target, $id);
         }
 
         return $code;

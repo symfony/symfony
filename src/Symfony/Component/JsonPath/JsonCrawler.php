@@ -1036,10 +1036,11 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     /**
      * A singular query is made of a leading "@" or "$" followed by name and index selectors only.
+     * As the operand of a comparison, it cannot have blank space inside its brackets.
      *
      * @see https://www.rfc-editor.org/rfc/rfc9535.html#name-comparisons
      */
-    private function isSingularQuery(string $expr): bool
+    private function isSingularQuery(string $expr, bool $isOperand = false): bool
     {
         $expr = trim($expr);
         $length = \strlen($expr);
@@ -1100,12 +1101,13 @@ final class JsonCrawler implements JsonCrawlerInterface
                 return false;
             }
 
-            $selector = trim(substr($expr, $start, $i - $start));
+            $selector = substr($expr, $start, $i - $start);
+            $isOperand || $selector = trim($selector);
             ++$i;
 
-            if (!preg_match('/^-?+\d++$/', $selector)
-                && !preg_match('/^\'(?:[^\'\\\\]|\\\\.)*+\'$/s', $selector)
-                && !preg_match('/^"(?:[^"\\\\]|\\\\.)*+"$/s', $selector)
+            if (!preg_match('/^-?+\d++$/D', $selector)
+                && !preg_match('/^\'(?:[^\'\\\\]|\\\\.)*+\'$/sD', $selector)
+                && !preg_match('/^"(?:[^"\\\\]|\\\\.)*+"$/sD', $selector)
             ) {
                 return false;
             }
@@ -1236,7 +1238,7 @@ final class JsonCrawler implements JsonCrawlerInterface
                 }
 
                 foreach ([$left, $right] as $operand) {
-                    if ((str_starts_with($operand, '@') || str_starts_with($operand, '$')) && !$this->isSingularQuery($operand)) {
+                    if ((str_starts_with($operand, '@') || str_starts_with($operand, '$')) && !$this->isSingularQuery($operand, true)) {
                         throw new JsonCrawlerException($operand, 'non-singular query is not comparable');
                     }
 
@@ -1411,6 +1413,9 @@ final class JsonCrawler implements JsonCrawlerInterface
                 case ']': $inCharClass = false;
                     break;
                 case '.': $inCharClass || $char = '[^\r\n]';
+                    break;
+                case '^':
+                case '$': $inCharClass || $char = '\\'.$char; // I-Regexp has no anchors
                     break;
                 case '/': $char = '\/';
                     break;

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T16:40:49Z
+
+Thanks for the fix! I pushed a small addition: an array of DSNs failed when a DSN with only `host[]` wasn't the last one. I updated the description too.

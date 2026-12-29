@@ -27,10 +27,20 @@ class MailboxListHeaderTest extends TestCase
         $this->assertEquals(['chris@swiftmailer.org'], $header->getAddressStrings());
     }
 
-    public function testMailboxIsRenderedForNameAddress()
+    #[DataProvider('provideAddressStrings')]
+    public function testAddressStrings(string $address, string $name, string $expected)
     {
-        $header = new MailboxListHeader('From', [new Address('chris@swiftmailer.org', 'Chris Corbyn')]);
-        $this->assertEquals(['Chris Corbyn <chris@swiftmailer.org>'], $header->getAddressStrings());
+        $header = new MailboxListHeader('From', [new Address($address, $name)]);
+        $this->assertEquals([$expected], $header->getAddressStrings());
+    }
+
+    public static function provideAddressStrings(): iterable
+    {
+        yield 'plain name' => ['chris@swiftmailer.org', 'Chris Corbyn', 'Chris Corbyn <chris@swiftmailer.org>'];
+        yield 'quotes' => ['chris@swiftmailer.org', 'Chris Corbyn, "DHE"', '"Chris Corbyn, \"DHE\"" <chris@swiftmailer.org>'];
+        yield 'backslashes' => ['chris@swiftmailer.org', 'Chris Corbyn, \\escaped\\', '"Chris Corbyn, \\\\escaped\\\\" <chris@swiftmailer.org>'];
+        yield 'parentheses' => ['j.doe@example.com', 'J Doe (ACME)', '"J Doe (ACME)" <j.doe@example.com>'];
+        yield 'international domain' => ['chris@swïftmailer.org', 'Chris Corbyn', 'Chris Corbyn <chris@xn--swftmailer-78a.org>'];
     }
 
     public function testZeroDisplayName()
@@ -44,12 +54,6 @@ class MailboxListHeaderTest extends TestCase
     {
         $header = new MailboxListHeader('From', $addresses = [new Address('chris@swiftmailer.org')]);
         $this->assertEquals($addresses, $header->getAddresses());
-    }
-
-    public function testQuotesInNameAreQuoted()
-    {
-        $header = new MailboxListHeader('From', [new Address('chris@swiftmailer.org', 'Chris Corbyn, "DHE"')]);
-        $this->assertEquals(['"Chris Corbyn, \"DHE\"" <chris@swiftmailer.org>'], $header->getAddressStrings());
     }
 
     #[DataProvider('provideNamesWithQuotedParts')]
@@ -71,24 +75,6 @@ class MailboxListHeaderTest extends TestCase
     {
         $header = new MailboxListHeader('From', [new Address('jane@example.com', '"Doe, Jane"')]);
         $this->assertSame(['"Doe, Jane" <jane@example.com>'], $header->getAddressStrings());
-    }
-
-    public function testEscapeCharsInNameAreQuoted()
-    {
-        $header = new MailboxListHeader('From', [new Address('chris@swiftmailer.org', 'Chris Corbyn, \\escaped\\')]);
-        $this->assertEquals(['"Chris Corbyn, \\\\escaped\\\\" <chris@swiftmailer.org>'], $header->getAddressStrings());
-    }
-
-    public function testParenthesesInNameAreQuoted()
-    {
-        $header = new MailboxListHeader('From', [new Address('j.doe@example.com', 'J Doe (ACME)')]);
-        $this->assertEquals(['"J Doe (ACME)" <j.doe@example.com>'], $header->getAddressStrings());
-    }
-
-    public function testUtf8CharsInDomainAreIdnEncoded()
-    {
-        $header = new MailboxListHeader('From', [new Address('chris@swïftmailer.org', 'Chris Corbyn')]);
-        $this->assertEquals(['Chris Corbyn <chris@xn--swftmailer-78a.org>'], $header->getAddressStrings());
     }
 
     public function testUtf8CharsInLocalPart()

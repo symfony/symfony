@@ -1,0 +1,141 @@
+---------------------------------------------------------------------------
+
+by michaljusiega at 2026-12-28T12:28:44Z
+
+@nicolas-grekas Can We push it forward as bugfix into 8.2 at least? thanks!
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T17:49:11Z
+
+@mtarld this is ready for a look when you have a minute.
+
+It is a bug fix, and the TypeInfo tests are green on this branch. The same change belongs on 7.4, but this fork cannot push that history because the token has no workflow scope. I can open the 7.4 version if that is easier to merge.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T18:04:17Z
+
+Thanks for the PR! I pushed another version. The prefixed tags can contain types that TypeInfo doesn't know, like `int-mask<1, 2>` or `properties-of<Foo>`, and `resolve()` would throw for classes that work today. Now such a tag is ignored, and we use the next one or the native type.
+
+@michaljusiega @Happiness-J I'd keep this on 8.3, as a new feature. The types of existing classes change, and that's too risky for a patch release. On older branches, you can use the plain `@param` tag, like in the first example of the issue.
+
+@mtarld when a class has both `@param` and `@phpstan-param`, PHPStan uses the second one. I kept the first one here, so that existing classes don't change. WDYT?
+
+---------------------------------------------------------------------------
+
+by michaljusiega at 2026-12-28T18:59:57Z
+
+> On older branches, you can use the plain `@param` tag
+
+It's impossible to use `@param` on Type Aliases. Sometime ago, I reported an issue related on https://github.com/symfony/symfony/issues/59227
+
+Anyway, good idea to keep it on 8.3!
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T20:25:55Z
+
+Rebased onto current `8.3` (`6a8cc323`) and removed the merge commits that Fabbot rejected.
+
+`89fdec3f` is two commits: the TypeInfo change, then the Faraz SMS `replace` line. That bridge is already on `8.3`, and its LICENSE makes the package verifier treat it as new unless root `composer.json` replaces `symfony/faraz-sms-notifier`. The line is indented with the other replace entries.
+
+`PhpDocAwareReflectionTypeResolverTest`: 131 tests, 134 assertions, OK.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T20:54:02Z
+
+Rebased onto current `8.3` (`96b2631d`). The 17 new commits do not change this fix; `composer.json` only needed the Faraz SMS `replace` line kept in order.
+
+`8e97b9a3` is the TypeInfo change plus that line. `PhpDocAwareReflectionTypeResolverTest`: 131 tests, 134 assertions, OK.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T20:59:49Z
+
+Rebased onto current `8.3` (`ff656f53d`). The branch was 10 commits behind; it is even with `8.3` again.
+
+`d786a61af` is the TypeInfo change plus the Faraz SMS `replace` line. That bridge is already on `8.3`, and its LICENSE makes the package verifier treat it as new unless root `composer.json` replaces `symfony/faraz-sms-notifier`. The line stays in alphabetical order.
+
+`PhpDocAwareReflectionTypeResolverTest`: 131 tests, 134 assertions, OK.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T21:16:30Z
+
+Rebased onto current `8.3` (`9fdb5cf20d`).
+
+The branch was 10 commits behind. Those commits do not touch TypeInfo or the Faraz SMS replace line, and the rebase had no conflicts.
+
+`PhpDocAwareReflectionTypeResolverTest` prefixed cases: 17 tests, 18 assertions, OK. Head is `357bd5901f`.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T21:43:37Z
+
+Rebased onto current `8.3` (`d9c9a1fcb72`).
+
+The branch was 2 commits behind. Both are Tui cursor color (`#70708`); they do not touch TypeInfo or the Faraz SMS replace line, and the rebase had no conflicts.
+
+`PhpDocAwareReflectionTypeResolverTest`: 131 tests, 134 assertions, OK. Head is `55fe95396e4`.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T21:54:33Z
+
+Rebased onto current `8.3` (`eed7c290dfe`).
+
+The branch was 12 commits behind. Those commits are test-only tidyups in Asset, BrowserKit, DomCrawler, EventDispatcher, Filesystem, Finder, and Workflow. None of them touch TypeInfo or the Faraz SMS replace line, and the rebase had no conflicts.
+
+`PhpDocAwareReflectionTypeResolverTest`: 131 tests, 134 assertions, OK. Head is `d22b16fdce4`.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T22:22:14Z
+
+Rebased onto current `8.3` (`fa41862f396`).
+
+The branch was 42 commits behind. Those commits are test-only tidyups and do not touch TypeInfo or the Faraz SMS replace line. The rebase had no conflicts.
+
+`PhpDocAwareReflectionTypeResolverTest`: 131 tests, 134 assertions, OK. Head is `6f6c1c9c1c7`.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-28T23:20:29Z
+
+Rebased onto current `8.3` (`2a4f8087973`).
+
+The branch was 32 commits behind. Those commits are test-only tidyups and do not touch TypeInfo or the Faraz SMS replace line. The rebase had no conflicts.
+
+`PhpDocAwareReflectionTypeResolverTest`: 131 tests, 134 assertions, OK. Head is `c035d7fa810`.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-29T16:40:48Z
+
+@mtarld the prefixed tags now come first, as in the latest review.
+
+`@phpstan-param`, `@phpstan-var` and `@phpstan-return` win over the same tag without a prefix, then `@psalm-`. A prefixed type that TypeInfo cannot read, such as `int-mask<1, 2>`, is still skipped, and the next tag or the native type is used. A plain tag that cannot be read still throws.
+
+The branch is rebased onto current `8.3` (`1f641d59ba2`). `PhpDocAwareReflectionTypeResolverTest`: 132 tests, 135 assertions, OK.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T16:44:34Z
+
+@mtarld I pushed the changes that were still missing. The next tag is used when a prefixed type doesn't fit, and the root `composer.json` isn't changed anymore. `PhpStanExtractor` can be updated in a follow-up PR.
+
+@Happiness-J thanks for the update! Bridges aren't listed in the root `composer.json`. You also don't need to rebase each time `8.3` moves. We only need a rebase when there's a conflict. Up for a PR on `PhpStanExtractor`?
+
+@michaljusiega on 7.4, `@param` works with aliases, both with TypeInfo and with `PropertyInfoExtractor::getType()`. I tried `@phpstan-type` and `@phpstan-import-type`. The issue you mention was about the old `getTypes()` method.
+
+---------------------------------------------------------------------------
+
+by Happiness-J at 2026-12-29T17:46:19Z
+
+Rebased onto current `8.3` (`6e9ad194eb1`).
+
+The branch was 32 commits behind. Those commits do not touch TypeInfo, and the rebase had no conflicts.
+
+`3166ef19cb9` is the same TypeInfo change as `e2789b233a0`.

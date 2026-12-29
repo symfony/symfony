@@ -55,7 +55,7 @@ final class PushoverTransport extends AbstractTransport
 
         $options = $message->getOptions()?->toArray() ?? [];
         $options['message'] = $message->getContent();
-        $options['title'] = $message->getSubject();
+        $options['title'] ??= $message->getSubject();
         $options['token'] = $this->appToken;
         $options['user'] = $this->userKey;
 

@@ -28,6 +28,7 @@ class OutputFormatter implements WrappableOutputFormatterInterface
     private const ANSI_REGEX = '/'.self::ANSI_PATTERN.'/';
 
     private array $styles = [];
+    private array $tagStyles = [];
     private OutputFormatterStyleStack $styleStack;
     private array $charWidths = [];
 
@@ -37,6 +38,7 @@ class OutputFormatter implements WrappableOutputFormatterInterface
         foreach ($this->styles as $key => $value) {
             $this->styles[$key] = clone $value;
         }
+        $this->tagStyles = [];
     }
 
     /**
@@ -100,6 +102,7 @@ class OutputFormatter implements WrappableOutputFormatterInterface
     public function setStyle(string $name, OutputFormatterStyleInterface $style): void
     {
         $this->styles[strtolower($name)] = $style;
+        $this->tagStyles = [];
     }
 
     public function hasStyle(string $name): bool
@@ -140,6 +143,9 @@ class OutputFormatter implements WrappableOutputFormatterInterface
         $closeTagRegex = '[a-z][^<>]*+';
         $currentLineLength = 0;
         $lineBreak = false;
+        if (256 < \count($this->tagStyles)) {
+            $this->tagStyles = [];
+        }
         // Use the same capture group for opening and closing tag names.
         preg_match_all("#(?<!\\\\)<(?|($openTagRegex) | /($closeTagRegex)?)>#ix", $message, $matches, \PREG_OFFSET_CAPTURE);
         foreach ($matches[0] as $i => $match) {
@@ -157,7 +163,7 @@ class OutputFormatter implements WrappableOutputFormatterInterface
             if (!$open && !$tag) {
                 // </>
                 $this->styleStack->pop();
-            } elseif (null === $style = $this->createStyleFromString($tag)) {
+            } elseif (null === $style = $this->tagStyles[$tag] ??= $this->createStyleFromString($tag)) {
                 $output .= $this->applyCurrentStyle($text, $width, $currentLineLength, $lineBreak);
             } elseif ($open) {
                 $this->styleStack->push($style);
@@ -339,6 +345,10 @@ class OutputFormatter implements WrappableOutputFormatterInterface
 
     private function addLineBreaks(string $text, int $width): string
     {
+        if (!preg_match('/[\r\n\e\x80-\xFF]/', $text)) {
+            return wordwrap($text, $width, "\n", true);
+        }
+
         $encoding = mb_detect_encoding($text, null, true) ?: 'UTF-8';
         $widths = $this->getWidths($text);
 

@@ -568,6 +568,18 @@ final class ConnectionTest extends TestCase
         $connection->reject($id);
     }
 
+    public function testQueueStats()
+    {
+        $tube = new TubeName('orders');
+        $client = $this->createMock(PheanstalkInterface::class);
+        $client->expects($this->once())->method('useTube')->with($tube);
+        $client->expects($this->once())->method('statsTube')->with($tube)->willReturn(new TubeStats($tube, 0, 3, 5, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0));
+
+        $connection = new Connection(['tube_name' => 'orders'], $client);
+
+        $this->assertSame(['count' => 3, 'delayed' => 2], $connection->getQueueStats());
+    }
+
     public function testMessageCount()
     {
         $tube = 'baz';

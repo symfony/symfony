@@ -239,11 +239,17 @@ class Connection
 
     public function getMessageCount(): int
     {
+        return $this->getQueueStats()['count'];
+    }
+
+    /** @return array{count: int, delayed: int} */
+    public function getQueueStats(): array
+    {
         return $this->withReconnect(function () {
             $this->useTube();
             $tubeStats = $this->client->statsTube($this->tube);
 
-            return $tubeStats->currentJobsReady;
+            return ['count' => $tubeStats->currentJobsReady, 'delayed' => $tubeStats->currentJobsDelayed];
         });
     }
 

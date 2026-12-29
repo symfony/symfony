@@ -23,18 +23,11 @@ class BaseNodeTest extends TestCase
     #[DataProvider('providePath')]
     public function testGetPathForChildNode(string $expected, array $params)
     {
-        $constructorArgs = [];
-        $constructorArgs[] = $params[0];
-
+        $constructorArgs = $params;
         if (isset($params[1])) {
             $parent = $this->createStub(NodeInterface::class);
             $parent->method('getPath')->willReturn($params[1]);
-
-            $constructorArgs[] = $parent;
-
-            if (isset($params[2])) {
-                $constructorArgs[] = $params[2];
-            }
+            $constructorArgs[1] = $parent;
         }
 
         $node = new class(...$constructorArgs) extends BaseNode {
@@ -76,7 +69,9 @@ class BaseNodeTest extends TestCase
         return [
             'name only' => ['root', ['root']],
             'name and parent' => ['foo.bar.baz.bim', ['bim', 'foo.bar.baz']],
-            'name and separator' => ['foo', ['foo', null, '/']],
+            'name and separator' => ['foo.bar', ['foo.bar', null, '/']],
+            'dotted child name' => ['root/foo.bar', ['foo.bar', 'root', '/']],
+            'multi-character separator' => ['root::child', ['child', 'root', '::']],
             'name, parent and separator' => ['foo.bar/baz/bim', ['bim', 'foo.bar/baz', '/']],
         ];
     }

@@ -46,7 +46,7 @@ final class BearerTokenType implements AccessTokenTypeInterface
      * both a failure and, for a bound token, the one thing RFC 9449, Section 7.2 has the
      * resource server reject.
      */
-    public function checkTokenResponse(array $tokenResponse): void
+    public function checkTokenResponse(#[\SensitiveParameter] array $tokenResponse): void
     {
         $tokenType = $tokenResponse['token_type'] ?? null;
 
@@ -59,7 +59,7 @@ final class BearerTokenType implements AccessTokenTypeInterface
         }
     }
 
-    public function prepareTokenRequest(string $url, array $options): array
+    public function prepareTokenRequest(string $url, #[\SensitiveParameter] array $options): array
     {
         return $options;
     }

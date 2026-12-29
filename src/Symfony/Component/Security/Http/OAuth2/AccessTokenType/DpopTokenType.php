@@ -76,7 +76,7 @@ final class DpopTokenType implements AccessTokenTypeInterface
      * key and signing for every request is what deems it important, so the response is
      * refused rather than used unbound.
      */
-    public function checkTokenResponse(array $tokenResponse): void
+    public function checkTokenResponse(#[\SensitiveParameter] array $tokenResponse): void
     {
         $tokenType = $tokenResponse['token_type'] ?? null;
 
@@ -85,7 +85,7 @@ final class DpopTokenType implements AccessTokenTypeInterface
         }
     }
 
-    public function prepareTokenRequest(string $url, array $options): array
+    public function prepareTokenRequest(string $url, #[\SensitiveParameter] array $options): array
     {
         $options['headers']['DPoP'] = $this->proofFactory->createProof('POST', $url, null, $this->nonces[self::origin($url)] ?? null);
 

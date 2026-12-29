@@ -103,4 +103,20 @@ class BearerTokenTypeTest extends TestCase
 
         $this->assertFalse((new BearerTokenType())->onResponse($response, 'https://provider.example.com/token'));
     }
+
+    public function testTheOptionsOfATokenRequestAreASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(BearerTokenType::class, 'prepareTokenRequest');
+
+        $this->assertNotEmpty($method->getParameters()[1]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[1]->getAttributes(\SensitiveParameter::class));
+    }
+
+    public function testTheTokenResponseIsASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(BearerTokenType::class, 'checkTokenResponse');
+
+        $this->assertNotEmpty($method->getParameters()[0]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[0]->getAttributes(\SensitiveParameter::class));
+    }
 }

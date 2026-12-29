@@ -162,7 +162,7 @@ final class OidcTokenRefresher
      *
      * @throws AuthenticationException If the refreshed ID token does not describe the same authentication
      */
-    private function verifyRefreshedIdToken(TokenInterface $token, mixed $idToken): array
+    private function verifyRefreshedIdToken(TokenInterface $token, #[\SensitiveParameter] mixed $idToken): array
     {
         if (!\is_string($idToken) || '' === $idToken) {
             throw new AuthenticationException('The token endpoint response does not contain a valid "id_token".');

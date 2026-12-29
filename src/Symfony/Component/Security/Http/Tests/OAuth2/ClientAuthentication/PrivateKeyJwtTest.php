@@ -291,4 +291,12 @@ class PrivateKeyJwtTest extends TestCase
     {
         return base64_decode(strtr($value, '-_', '+/'));
     }
+
+    public function testTheOptionsAreASensitiveParameter()
+    {
+        $method = new \ReflectionMethod(PrivateKeyJwt::class, 'authenticate');
+
+        $this->assertNotEmpty($method->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+        $this->assertNotEmpty($method->getPrototype()->getParameters()[2]->getAttributes(\SensitiveParameter::class));
+    }
 }

@@ -40,6 +40,15 @@ class BuiltinTypeTest extends TestCase
         $this->assertFalse((new BuiltinType(TypeIdentifier::INT))->isNullable());
     }
 
+    public function testCallableArrays()
+    {
+        $type = new BuiltinType(TypeIdentifier::CALLABLE);
+
+        $this->assertTrue($type->accepts([new \ArrayObject(), 'count']));
+        $this->assertFalse($type->accepts([\ArrayObject::class, 'count']));
+        $this->assertTrue($type->accepts([\DateTimeImmutable::class, 'createFromFormat']));
+    }
+
     public function testAccepts()
     {
         $this->assertFalse((new BuiltinType(TypeIdentifier::ARRAY))->accepts('string'));

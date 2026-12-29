@@ -80,28 +80,20 @@ class ChoiceTypeTest extends BaseTypeTestCase
         ];
     }
 
-    public function testChoicesOptionExpectsArrayOrTraversable()
+    #[DataProvider('provideUnsupportedOptionObject')]
+    public function testUnsupportedOptionObject(string $option)
     {
         $this->expectException(InvalidOptionsException::class);
         $this->factory->create(static::TESTED_TYPE, null, [
-            'choices' => new \stdClass(),
+            $option => new \stdClass(),
         ]);
     }
 
-    public function testChoiceLoaderOptionExpectsChoiceLoaderInterface()
+    public static function provideUnsupportedOptionObject(): iterable
     {
-        $this->expectException(InvalidOptionsException::class);
-        $this->factory->create(static::TESTED_TYPE, null, [
-            'choice_loader' => new \stdClass(),
-        ]);
-    }
-
-    public function testPlaceholderAttrOptionExpectsArray()
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->factory->create(static::TESTED_TYPE, null, [
-            'placeholder_attr' => new \stdClass(),
-        ]);
+        yield 'choices expects an array or Traversable' => ['choices'];
+        yield 'choice loader expects ChoiceLoaderInterface' => ['choice_loader'];
+        yield 'placeholder attributes expect an array' => ['placeholder_attr'];
     }
 
     public function testChoiceListAndChoicesCanBeEmpty()

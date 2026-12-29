@@ -300,6 +300,10 @@ abstract class AbstractWidget
             $flags[] = 'focus';
         }
 
+        if ($this instanceof FocusableInterface && $this->isDisabled()) {
+            $flags[] = 'disabled';
+        }
+
         foreach ($this->states as $state => $_) {
             $flags[] = 'state('.$state.')';
         }

@@ -12,9 +12,9 @@
 namespace Symfony\Component\Tui\Widget;
 
 /**
- * Default implementation of focus state for focusable widgets.
+ * Default implementation of the focus and disabled states for focusable widgets.
  *
- * Invalidates the widget when focus changes. Override setFocused()
+ * Invalidates the widget when one of them changes. Override setFocused()
  * for custom behavior (e.g. cursor blinker management).
  *
  * @experimental
@@ -24,10 +24,11 @@ namespace Symfony\Component\Tui\Widget;
 trait FocusableTrait
 {
     private bool $focused = false;
+    private bool $disabled = false;
 
     public function isFocused(): bool
     {
-        return $this->focused;
+        return $this->focused && !$this->disabled;
     }
 
     /**
@@ -38,6 +39,25 @@ trait FocusableTrait
         if ($this->focused !== $focused) {
             $this->focused = $focused;
             $this->invalidate();
+        }
+
+        return $this;
+    }
+
+    public function isDisabled(): bool
+    {
+        return $this->disabled;
+    }
+
+    /**
+     * @return $this
+     */
+    public function setDisabled(bool $disabled = true): static
+    {
+        if ($this->disabled !== $disabled) {
+            $this->disabled = $disabled;
+            $this->invalidate();
+            $this->getContext()?->requestRender();
         }
 
         return $this;

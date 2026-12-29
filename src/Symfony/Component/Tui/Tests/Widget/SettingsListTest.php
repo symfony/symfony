@@ -274,6 +274,26 @@ class SettingsListTest extends TestCase
         $this->assertSame([], $widget->all());
     }
 
+    public function testDisabledSubmenuGetsNoInput()
+    {
+        $submenu = new SelectListWidget([
+            ['value' => 'gpt-4', 'label' => 'GPT-4'],
+            ['value' => 'claude', 'label' => 'Claude'],
+        ], 5);
+        [$widget] = $this->createWithTui(new SettingsListWidget([
+            new SettingItem('model', 'Model', 'gpt-4', null, [], static fn () => $submenu),
+        ]));
+        $widget->handleInput("\r");
+
+        $submenu->setDisabled();
+        $widget->handleInput("\x1b[B");
+        $this->assertSame('gpt-4', $submenu->getSelectedItem()['value']);
+
+        $submenu->setDisabled(false);
+        $widget->handleInput("\x1b[B");
+        $this->assertSame('claude', $submenu->getSelectedItem()['value']);
+    }
+
     public function testDetachClearsActiveSubmenu()
     {
         $items = [

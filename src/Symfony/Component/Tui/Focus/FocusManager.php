@@ -67,7 +67,8 @@ class FocusManager
      * new one, and fires the onFocusChanged callback.
      *
      * A widget hidden by its style can be focused this way. Once shown, it
-     * loses the focus like any other when it is hidden again.
+     * loses the focus like any other when it is hidden again. A disabled one
+     * only keeps it until the next frame, unless there is nothing else to focus.
      */
     public function setFocus(?AbstractWidget $widget): void
     {
@@ -75,7 +76,7 @@ class FocusManager
     }
 
     /**
-     * Move the focus on when the focused widget is hidden by its style and another one is visible.
+     * Move the focus on when the focused widget is disabled, or hidden by its style, and another one can be focused.
      *
      * Called once per frame, as styles are only settled when rendering: widgets
      * are focused when added, often before their classes or stylesheet are set.
@@ -86,14 +87,15 @@ class FocusManager
      */
     public function refreshFocus(): bool
     {
-        if (null === $this->focused || !$this->isHidden($this->focused)) {
+        $disabled = $this->isDisabled($this->focused);
+        if (null === $this->focused || (!$disabled && !$this->isHidden($this->focused))) {
             $this->explicit = false;
 
             return false;
         }
 
-        // With nothing else to focus, the widget still gets the keys, like the ones to cancel
-        if ($this->explicit || null === $next = $this->findVisible(1)) {
+        // With nothing else to focus, a hidden widget still gets the keys, like the ones to cancel, and a disabled one gets them once enabled
+        if (($this->explicit && !$disabled) || null === $next = $this->findFocusable(1)) {
             return false;
         }
 
@@ -103,7 +105,7 @@ class FocusManager
     }
 
     /**
-     * Focus the first visible widget that can be among a widget and its descendants.
+     * Focus the first visible and enabled widget that can be among a widget and its descendants.
      *
      * @internal
      *
@@ -115,7 +117,7 @@ class FocusManager
             return false;
         }
 
-        if ($widget instanceof FocusableInterface) {
+        if ($widget instanceof FocusableInterface && !$widget->isDisabled()) {
             $this->changeFocus($widget, false);
 
             return true;
@@ -230,7 +232,7 @@ class FocusManager
 
     public function focusNext(): ?FocusableInterface
     {
-        if (null !== $next = $this->findVisible(1)) {
+        if (null !== $next = $this->findFocusable(1)) {
             $this->changeFocus($next, false);
         }
 
@@ -239,7 +241,7 @@ class FocusManager
 
     public function focusPrevious(): ?FocusableInterface
     {
-        if (null !== $previous = $this->findVisible(-1)) {
+        if (null !== $previous = $this->findFocusable(-1)) {
             $this->changeFocus($previous, false);
         }
 
@@ -271,11 +273,11 @@ class FocusManager
     }
 
     /**
-     * Go through the focusables once in the order of the screen, from the one next to the focused widget, up to the first visible one.
+     * Go through the focusables once in the order of the screen, from the one next to the focused widget, up to the first one that is visible and enabled.
      *
      * @param 1|-1 $step
      */
-    private function findVisible(int $step): (FocusableInterface&AbstractWidget)|null
+    private function findFocusable(int $step): (FocusableInterface&AbstractWidget)|null
     {
         $hidden = [];
         $focusables = $this->getScreenOrder();
@@ -287,7 +289,7 @@ class FocusManager
         for ($i = 0; $i < $count; ++$i) {
             $index = ($index + $step + $count) % $count;
             $widget = $focusables[$index];
-            if (!$this->isHidden($widget, $hidden)) {
+            if (!$widget->isDisabled() && !$this->isHidden($widget, $hidden)) {
                 return $widget;
             }
         }
@@ -368,6 +370,11 @@ class FocusManager
 
         return $hidden[spl_object_id($widget)] ??= (null !== $parent && $this->isHidden($parent, $hidden))
             || $this->renderer?->resolveStyle($widget)->getHidden();
+    }
+
+    private function isDisabled(?AbstractWidget $widget): bool
+    {
+        return $widget instanceof FocusableInterface && $widget->isDisabled();
     }
 
     private function notifyFocusChanged(?AbstractWidget $focused, ?AbstractWidget $previous): void

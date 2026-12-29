@@ -17,8 +17,11 @@ use Symfony\Component\Tui\Exception\InvalidArgumentException;
 use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
+use Symfony\Component\Tui\Terminal\VirtualTerminal;
+use Symfony\Component\Tui\Tui;
 use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
+use Symfony\Component\Tui\Widget\TabsWidget;
 use Symfony\Component\Tui\Widget\TextWidget;
 
 class WidgetStateTest extends TestCase
@@ -140,5 +143,45 @@ class WidgetStateTest extends TestCase
         $this->assertTrue($styleSheet->resolveElement($widget, 'cursor')->getBold());
         $this->assertTrue($styleSheet->resolve($widget, 100)->getItalic());
         $this->assertNull($styleSheet->resolve($widget, 99)->getItalic());
+    }
+
+    public function testDisabledSelectorsAreAppliedOnTheNextFrame()
+    {
+        $input = new InputWidget()->setValue('abc');
+        $renderer = new Renderer(new StyleSheet([
+            ':disabled' => new Style()->withColor('red'),
+            '.field:disabled' => new Style()->withUnderline(),
+        ]));
+        $root = new ContainerWidget()->add($input->addStyleClass('field'));
+
+        $this->assertStringNotContainsString("\x1b[31m", $this->renderText($renderer, $root));
+        $input->setDisabled();
+        $this->assertStringContainsString("\x1b[31m", $text = $this->renderText($renderer, $root));
+        $this->assertStringContainsString("\x1b[4m", $text);
+        $input->setDisabled(false);
+        $this->assertStringNotContainsString("\x1b[31m", $this->renderText($renderer, $root));
+    }
+
+    public function testDisabledWidgetsAreDimByDefaultButNotTheirContent()
+    {
+        $tabs = new TabsWidget()->add($content = new InputWidget()->setValue('content')->setLabel('One'));
+        $tui = new Tui(terminal: $terminal = new VirtualTerminal(40, 10));
+        $tui->add($tabs->setDisabled());
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertMatchesRegularExpression('/\x1b\[2m[^\n]*One/', $terminal->getOutput());
+        $this->assertStringContainsString('content', $terminal->getOutput());
+        $this->assertDoesNotMatchRegularExpression('/\x1b\[2m[^\n]*content/', $terminal->getOutput());
+
+        $terminal->clearOutput();
+        $content->setDisabled();
+        $tui->processRender();
+        $this->assertMatchesRegularExpression('/\x1b\[2m[^\n]*content/', $terminal->getOutput());
+    }
+
+    private function renderText(Renderer $renderer, ContainerWidget $root): string
+    {
+        return implode("\n", $renderer->renderFrame($root, 40, 10)->toArray());
     }
 }

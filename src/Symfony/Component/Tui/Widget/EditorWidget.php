@@ -579,7 +579,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
             $columns,
             $maxDisplayRows,
             $this->verticallyExpanded && $context->getRows() > 0,
-            $this->focused,
+            $this->isFocused(),
             $cursorStyle->getCursorShape() ?? CursorShape::Block,
             $this->resolveElement('frame'),
             $cursorStyle->getColor(),
@@ -587,7 +587,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
 
         if ('' !== $this->placeholder && [''] === $this->document->getLines()) {
             // On the row under the top border, with the cursor on the first character of the placeholder
-            $marker = $this->focused ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block, $cursorStyle->getColor()) : '';
+            $marker = $this->isFocused() ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block, $cursorStyle->getColor()) : '';
             $placeholder = AnsiUtils::truncateToWidth($this->placeholder, $columns, '');
             $result[1] = $marker.$this->applyElement('placeholder', $placeholder).str_repeat(' ', max(0, $columns - AnsiUtils::visibleWidth($placeholder)));
         }

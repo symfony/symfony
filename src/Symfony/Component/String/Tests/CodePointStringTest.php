@@ -62,6 +62,9 @@ class CodePointStringTest extends AbstractUnicodeTestCase
             parent::provideEndsWith(),
             [
                 [true, "a\r\n", "\n"],
+                [true, "xq\u{0301}", "\u{0301}"],
+                [true, "\u{1F469}\u{200D}\u{1F4BB}", "\u{1F4BB}"],
+                [true, "\u{1F1EB}\u{1F1F7}", "\u{1F1F7}"],
             ]
         );
     }

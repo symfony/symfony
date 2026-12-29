@@ -38,6 +38,9 @@ final class FunctionsTest extends TestCase
             [new UnicodeString('अनुच्छेद'), 'अनुच्छेद'],
             [new ByteString("b\x80ar"), "b\x80ar"],
             [new ByteString("\xfe\xff"), "\xfe\xff"],
+            [new ByteString("a\xc3"), "a\xc3"],
+            [new ByteString("a\xe2\x82"), "a\xe2\x82"],
+            [new ByteString("a\xf0\x9f\x98"), "a\xf0\x9f\x98"],
         ];
     }
 

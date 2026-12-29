@@ -138,6 +138,9 @@ class IntlFormatterTest extends TestCase
             ['Hello Fab', 'Hello {name}', ['name' => 'Fab']],
             ['Hello Fab', 'Hello {name}', ['%name%' => 'Fab']],
             ['Hello Fab', 'Hello {name}', ['{{ name }}' => 'Fab']],
+            ['Ada Lovelace', '{first} {last}', ['%first%' => 'Ada', '{{ last }}' => 'Lovelace']],
+            ['Ada / Ada', '{name} / {name}', ['{{name}}' => 'Ada']],
+            ['Ada (0)', '{name} ({count})', ['name' => 'Ada', '%count%' => 0]],
         ];
     }
 }

@@ -46,6 +46,9 @@ class Base64ContentEncoderTest extends TestCase
         yield 'empty' => ['', 0, 76];
         yield 'one byte' => ['a', 0, 76];
         yield 'one full line' => [str_repeat('a', 57), 0, 76];
+        yield 'one byte short' => [str_repeat('a', 56), 0, 76];
+        yield 'one byte on next line' => [str_repeat('a', 58), 0, 76];
+        yield 'two bytes on next line' => [str_repeat('a', 59), 0, 76];
         yield 'full lines only' => [str_repeat('a', 57 * 1000), 0, 76];
         yield 'several chunks' => [str_repeat('0123456789', 10000), 0, 76];
         yield 'negative line length' => [str_repeat('0123456789', 10000), -10, 76];

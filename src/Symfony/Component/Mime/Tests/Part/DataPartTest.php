@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mime\Tests\Part;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Exception\InvalidArgumentException;
 use Symfony\Component\Mime\Header\Headers;
@@ -189,9 +190,12 @@ class DataPartTest extends TestCase
         }
     }
 
-    public function testBinaryEncodingPreservesRawBytes()
+    #[TestWith(["\xFF\xFE\x80\x00\x7F\xC3\xA9raw\x01payload"])]
+    #[TestWith(["a\nb\n"])]
+    #[TestWith(["a\rb\r"])]
+    #[TestWith(["a\r\nb\nc\r"])]
+    public function testBinaryEncodingPreservesRawBytes(string $body)
     {
-        $body = "\xFF\xFE\x80\x00\x7F\xC3\xA9raw\x01payload";
         $p = new DataPart($body, 'blob.bin', 'application/octet-stream', 'binary');
         $this->assertSame($body, $p->bodyToString());
         $this->assertSame($body, implode('', iterator_to_array($p->bodyToIterable())));

@@ -388,6 +388,34 @@ class MessageTest extends TestCase
                 null,
             ],
 
+            'Cc only' => [
+                [
+                    'Cc' => ['dummy@symfony.com'],
+                    'From' => ['test@symfony.com'],
+                ],
+                null,
+                null,
+            ],
+
+            'Bcc only' => [
+                [
+                    'Bcc' => ['dummy@symfony.com'],
+                    'From' => ['test@symfony.com'],
+                ],
+                null,
+                null,
+            ],
+
+            'Empty To with Bcc' => [
+                [
+                    'To' => [],
+                    'Bcc' => ['dummy@symfony.com'],
+                    'From' => ['test@symfony.com'],
+                ],
+                null,
+                null,
+            ],
+
             'No destination address fields' => [
                 [
                     'From' => ['test@symfony.com'],

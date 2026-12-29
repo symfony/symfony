@@ -135,7 +135,7 @@ class XmlReferenceDumper
                     $comments[] = $info;
                 }
 
-                if ($child instanceof BaseNode && $example = $child->getExample()) {
+                if ($child instanceof BaseNode && null !== ($example = $child->getExample()) && [] !== $example) {
                     $comments[] = 'Example: '.(\is_array($example) ? implode(', ', array_map($this->writeValue(...), $example)) : $example);
                 }
 

@@ -60,6 +60,22 @@ class XmlReferenceDumperTest extends TestCase
         $this->assertStringContainsString('<features name="features name">true</features>', $reference);
     }
 
+    public function testDumpExamplesThatAreFalsy()
+    {
+        $treeBuilder = new TreeBuilder('acme_root');
+        $treeBuilder->getRootNode()
+            ->children()
+                ->scalarNode('zero')->example('0')->end()
+                ->scalarNode('empty')->example('')->end()
+            ->end()
+        ;
+
+        $reference = (new XmlReferenceDumper())->dumpNode($treeBuilder->buildTree());
+
+        $this->assertStringContainsString('<!-- zero: Example: 0 -->', $reference);
+        $this->assertStringContainsString('<!-- empty: Example:  -->', $reference);
+    }
+
     public function testDumpPrototypedArrayOfArraysWithoutKeyAttribute()
     {
         $treeBuilder = new TreeBuilder('acme_root');

@@ -124,7 +124,7 @@ class YamlReferenceDumper
         }
 
         // example
-        if ($example && !\is_array($example)) {
+        if (null !== $example && !\is_array($example)) {
             $comments[] = 'Example: '.Inline::dump($example);
         }
 

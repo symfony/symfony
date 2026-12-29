@@ -20,6 +20,9 @@ class UnaryNodeTest extends AbstractNodeTestCase
     {
         return [
             [-1, new UnaryNode('-', new ConstantNode(1))],
+            [3, new UnaryNode('-', new ConstantNode('-3'))],
+            [-1.5, new UnaryNode('-', new ConstantNode('1.5'))],
+            [-100.0, new UnaryNode('-', new ConstantNode('1e2'))],
             [3, new UnaryNode('+', new ConstantNode(3))],
             [3, new UnaryNode('+', new ConstantNode('3'))],
             [1.5, new UnaryNode('+', new ConstantNode('1.5'))],

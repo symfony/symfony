@@ -12,6 +12,7 @@
 namespace Symfony\Component\AssetMapper\ImportMap\Resolver;
 
 use Symfony\Component\AssetMapper\Compiler\CssAssetUrlCompiler;
+use Symfony\Component\AssetMapper\Compiler\Parser\JavaScriptImportScanner;
 use Symfony\Component\AssetMapper\Exception\RuntimeException;
 use Symfony\Component\AssetMapper\ImportMap\BatchHttpClient;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapEntry;
@@ -32,7 +33,6 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
 
     public const IMPORT_REGEX = '#(?:import\s*(?:[\w$]+,)?(?:(?:\{[^}]*\}|[\w$]+|\*\s*as\s+[\w$]+)\s*\bfrom\s*)?|export\s*(?:\{[^}]*\}|\*)\s*from\s*|await\simport\()("/npm/((?:@[^/]+/)?[^@]+?)(?:@([^/]+))?((?:/[^/]+)*?)/\+esm")(?:\)*)#';
 
-    private const RELATIVE_IMPORT_REGEX = '#(?:import\s*(?:[\w$]+,)?(?:(?:\{[^}]*\}|[\w$]+|\*\s*as\s+[\w$]+)\s*\bfrom\s*)?|export\s*(?:\{[^}]*\}|\*)\s*from\s*|await\simport\()([\'"](\.{1,2}/[^\'"]+)[\'"])(?:\)*)#';
     private const ES_MODULE_SHIMS = 'es-module-shims';
 
     private readonly HttpClientInterface $httpClient;
@@ -219,13 +219,13 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
             }
 
             if ($extraFiles) {
-                foreach ($extraFiles as $extraFile) {
+                foreach ($extraFiles as $extraFile => $isLazy) {
                     if (isset($requestedExtraFiles[$package][$extraFile])) {
                         continue;
                     }
 
                     $requestedExtraFiles[$package][$extraFile] = true;
-                    $extraFileResponses[$package][] = [$this->httpClient->request('GET', \sprintf(self::URL_PATTERN_DIST_CSS, $entry->getPackageName(), $entry->version, $extraFile)), $extraFile, $entry->getPackageName(), $entry->version];
+                    $extraFileResponses[$package][] = [$this->httpClient->request('GET', \sprintf(self::URL_PATTERN_DIST_CSS, $entry->getPackageName(), $entry->version, $extraFile)), $extraFile, $entry->getPackageName(), $entry->version, $isLazy];
                 }
             }
 
@@ -248,9 +248,12 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
         $packageFileResponses = $extraFileResponses;
         $extraFileResponses = [];
         foreach ($packageFileResponses as $package => $responses) {
-            foreach ($responses as [$response, $extraFile, $packageName, $version]) {
+            foreach ($responses as [$response, $extraFile, $packageName, $version, $isLazy]) {
                 if (200 !== $response->getStatusCode()) {
-                    $extraFileErrors[] = [$package, $response];
+                    // the package works without the missing files that it imports lazily
+                    if (!$isLazy || 404 !== $response->getStatusCode()) {
+                        $extraFileErrors[] = [$package, $response];
+                    }
                     continue;
                 }
 
@@ -267,13 +270,13 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
                 $contents[$package]['extraFiles'][$extraFile] = $content;
 
                 if ($extraFiles) {
-                    foreach ($extraFiles as $newExtraFile) {
+                    foreach ($extraFiles as $newExtraFile => $isNewLazy) {
                         if (isset($requestedExtraFiles[$package][$newExtraFile])) {
                             continue;
                         }
 
                         $requestedExtraFiles[$package][$newExtraFile] = true;
-                        $extraFileResponses[$package][] = [$this->httpClient->request('GET', \sprintf(self::URL_PATTERN_DIST_CSS, $packageName, $version, $newExtraFile)), $newExtraFile, $packageName, $version];
+                        $extraFileResponses[$package][] = [$this->httpClient->request('GET', \sprintf(self::URL_PATTERN_DIST_CSS, $packageName, $version, $newExtraFile)), $newExtraFile, $packageName, $version, $isLazy || $isNewLazy];
                     }
                 }
             }
@@ -338,9 +341,11 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
                     return str_replace($matches[1], \sprintf('"%s"', $packageName), $matches[0]);
                 }, $content);
             } else {
-                preg_match_all(self::RELATIVE_IMPORT_REGEX, $content, $matches);
-                foreach ($matches[2] as $path) {
-                    $extraFiles[] = $this->resolveRelativePackagePath($sourceFilePath, $path);
+                foreach (JavaScriptImportScanner::scan($content) as [, $path, $isLazy]) {
+                    if (preg_match('{^\.\.?/}', $path)) {
+                        $path = $this->resolveRelativePackagePath($sourceFilePath, $path);
+                        $extraFiles[$path] = $isLazy && ($extraFiles[$path] ?? true);
+                    }
                 }
             }
 
@@ -363,7 +368,7 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
                 continue;
             }
 
-            $extraFiles[] = Path::join(\dirname('/'.$sourceFilePath), $path);
+            $extraFiles[Path::join(\dirname('/'.$sourceFilePath), $path)] = false;
         }
 
         return preg_replace('{/\*# sourceMappingURL=[^ ]*+ \*/}', '', $content);

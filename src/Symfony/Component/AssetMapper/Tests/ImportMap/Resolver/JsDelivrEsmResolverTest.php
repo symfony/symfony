@@ -579,6 +579,41 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
         ];
 
+        yield 'raw ESM package that is not minified' => [
+            ['quill' => self::createRemoteEntry('quill', '2.0.3', ImportMapType::JS, 'quill/themes/snow.js', false)],
+            [
+                [
+                    'url' => '/quill@2.0.3/themes/snow.js',
+                    'body' => $quill = <<<'EOF'
+                        import BaseTheme, { BaseTooltip } from './base.js';
+                        import icons, * as ui from '../ui/icons.js';
+                        export * as formats from '../formats/index.js';
+                        /**
+                         * import { SnowTheme } from './snow/example';
+                         */
+                        console.warn("import './warning.js'");
+                        const syntax = () => import('../modules/syntax.js').then(m => m.default);
+                        EOF,
+                ],
+                ['url' => '/quill@2.0.3/themes/base.js', 'body' => 'base'],
+                ['url' => '/quill@2.0.3/ui/icons.js', 'body' => 'icons'],
+                ['url' => '/quill@2.0.3/formats/index.js', 'body' => 'formats'],
+                ['url' => '/quill@2.0.3/modules/syntax.js', 'body' => 'syntax'],
+            ],
+            [
+                'quill' => [
+                    'content' => $quill,
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/themes/base.js' => 'base',
+                        '/ui/icons.js' => 'icons',
+                        '/formats/index.js' => 'formats',
+                        '/modules/syntax.js' => 'syntax',
+                    ],
+                ],
+            ],
+        ];
+
         yield 'relative imports of every extra file are downloaded' => [
             ['fullcalendar' => self::createRemoteEntry('fullcalendar', '7.0.0', ImportMapType::JS, 'fullcalendar/index.js', false)],
             [
@@ -748,6 +783,52 @@ class JsDelivrEsmResolverTest extends TestCase
                 ],
             ],
         ];
+    }
+
+    public function testDownloadRawPackageSkipsTheLazyFilesThatAreMissing()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match (true) {
+            str_ends_with($url, '/editor@1.0.0/index.js') => new MockResponse('import "./core.js"; const css = () => import("./css.js"), node = () => import("./node.js");'),
+            str_ends_with($url, '/editor@1.0.0/core.js') => new MockResponse('core'),
+            str_ends_with($url, '/editor@1.0.0/css.js') => new MockResponse('css'),
+            default => new MockResponse('Couldn\'t find the requested file.', ['http_code' => 404]),
+        });
+
+        $packages = (new JsDelivrEsmResolver($httpClient))->downloadPackages([
+            'editor' => self::createRemoteEntry('editor', '1.0.0', ImportMapType::JS, 'editor/index.js', false),
+        ]);
+
+        $this->assertSame(['/core.js' => 'core', '/css.js' => 'css'], $packages['editor']['extraFiles']);
+    }
+
+    public function testDownloadRawPackageFailsWhenALazyFileCannotBeDownloaded()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => str_ends_with($url, '/editor@1.0.0/index.js')
+            ? new MockResponse('const css = () => import("./css.js");')
+            : new MockResponse('Service unavailable', ['http_code' => 503])
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 503 downloading extra imported files from jsDelivr for "editor".');
+
+        (new JsDelivrEsmResolver($httpClient))->downloadPackages([
+            'editor' => self::createRemoteEntry('editor', '1.0.0', ImportMapType::JS, 'editor/index.js', false),
+        ]);
+    }
+
+    public function testDownloadRawPackageFailsWhenAnImportedFileIsMissing()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => str_ends_with($url, '/editor@1.0.0/index.js')
+            ? new MockResponse('const lazy = () => import("./core.js"); import "./core.js";')
+            : new MockResponse('Couldn\'t find the requested file.', ['http_code' => 404])
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 404 downloading extra imported files from jsDelivr for "editor".');
+
+        (new JsDelivrEsmResolver($httpClient))->downloadPackages([
+            'editor' => self::createRemoteEntry('editor', '1.0.0', ImportMapType::JS, 'editor/index.js', false),
+        ]);
     }
 
     public function testDownloadCssFileWithUrlReferences()

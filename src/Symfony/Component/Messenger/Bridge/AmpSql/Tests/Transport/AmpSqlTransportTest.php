@@ -123,6 +123,28 @@ final class AmpSqlTransportTest extends TestCase
         }
     }
 
+    public function testQueueStatsExcludeMessagesBeingHandled()
+    {
+        $transport = $this->createTransport();
+
+        try {
+            self::assertSame(['count' => 0, 'delayed' => 0, 'oldest_ready_age' => null], $transport->getQueueStats());
+            $transport->send(new Envelope(new DummyMessage('later'), [new DelayStamp(60_000)]));
+            $transport->send(new Envelope(new DummyMessage('now')));
+
+            $stats = $transport->getQueueStats();
+            self::assertSame(1, $stats['count']);
+            self::assertSame(1, $stats['delayed']);
+            self::assertIsInt($stats['oldest_ready_age']);
+            self::assertGreaterThanOrEqual(0, $stats['oldest_ready_age']);
+
+            self::assertCount(1, iterator_to_array($transport->get()));
+            self::assertSame(['count' => 0, 'delayed' => 1, 'oldest_ready_age' => null], $transport->getQueueStats());
+        } finally {
+            $transport->close();
+        }
+    }
+
     public function testDelayedDelivery()
     {
         $transport = $this->createTransport();

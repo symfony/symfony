@@ -107,7 +107,9 @@ class CompleteCommandTest extends TestCase
         yield 'empty' => [['bin/console'], ['help', 'list', 'completion', 'hello', 'ahoy', 'h', 'ahah']];
         yield 'partial' => [['bin/console', 'he'], ['help', 'list', 'completion', 'hello', 'ahoy', 'h', 'ahah']];
         yield 'complete-shortcut-name' => [['bin/console', 'hell'], ['hello']];
-        yield 'complete-aliases' => [['bin/console', 'ah'], ['ahoy']];
+        yield 'first alias prefix' => [['bin/console', 'aho'], ['ahoy']];
+        yield 'second alias prefix' => [['bin/console', 'aha'], ['ahah']];
+        yield 'full alias' => [['bin/console', 'ahah'], ['ahah']];
         yield 'short-alias-completes-to-name' => [['bin/console', 'h'], ['hello']];
         yield 'ambiguous-of-same-command-completes-to-first-match' => [['bin/console', 'ah'], ['ahoy']];
     }

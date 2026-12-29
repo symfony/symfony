@@ -23,6 +23,9 @@ class ConditionalNodeTest extends AbstractNodeTestCase
             [1, new ConditionalNode(new ConstantNode(true), new ConstantNode(1), new ConstantNode(2))],
             [2, new ConditionalNode(new ConstantNode(false), new ConstantNode(1), new ConstantNode(2))],
             [3, new ConditionalNode($node = new ConstantNode(3), $node, new ConstantNode(2))],
+            [2, new ConditionalNode($node = new ConstantNode(0), $node, new ConstantNode(2))],
+            [2, new ConditionalNode($node = new ConstantNode('0'), $node, new ConstantNode(2))],
+            [2, new ConditionalNode($node = new ConstantNode([]), $node, new ConstantNode(2))],
         ];
     }
 

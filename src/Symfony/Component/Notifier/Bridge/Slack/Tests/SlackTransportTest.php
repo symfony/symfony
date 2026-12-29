@@ -243,4 +243,29 @@ final class SlackTransportTest extends TransportTestCase
 
         $this->assertSame('1503435956.000247', $sentMessage->getMessageId());
     }
+
+    public function testScheduleMessage()
+    {
+        $postAt = new \DateTime('+1 day');
+        $expectedBody = json_encode([
+            'post_at' => $postAt->getTimestamp(),
+            'channel' => 'testChannel',
+            'text' => 'testMessage',
+        ]);
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []) use ($expectedBody, $postAt): ResponseInterface {
+            $this->assertJsonStringEqualsJsonString($expectedBody, $options['body']);
+            $this->assertStringEndsWith('chat.scheduleMessage', $url);
+
+            return new MockResponse(json_encode(['ok' => true, 'channel' => 'C123456', 'scheduled_message_id' => 'Q1298393284', 'post_at' => $postAt->getTimestamp()]));
+        });
+
+        $transport = self::createTransport($client, 'testChannel');
+
+        $sentMessage = $transport->send(new ChatMessage('testMessage', (new SlackOptions())->postAt($postAt)));
+
+        $this->assertInstanceOf(SlackSentMessage::class, $sentMessage);
+        $this->assertSame('Q1298393284', $sentMessage->getMessageId());
+        $this->assertSame('C123456', $sentMessage->getChannelId());
+    }
 }

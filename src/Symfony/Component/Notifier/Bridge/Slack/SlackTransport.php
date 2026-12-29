@@ -102,6 +102,6 @@ final class SlackTransport extends AbstractTransport
             throw new TransportException(\sprintf('Unable to post the Slack message: "%s"%s.', $result['error'], $errors), $response);
         }
 
-        return new SlackSentMessage($message, (string) $this, $result['channel'], $result['ts']);
+        return new SlackSentMessage($message, (string) $this, $result['channel'], $result['ts'] ?? $result['scheduled_message_id']);
     }
 }

@@ -60,6 +60,9 @@ class ConstantNodeTest extends AbstractNodeTestCase
             // Strings
             ['"foo"', new ConstantNode('foo')],
             ['""', new ConstantNode('')],
+            ['"\$name"', new ConstantNode('$name')],
+            ['"a\\\\b"', new ConstantNode('a\\b')],
+            ['"a\tb"', new ConstantNode("a\tb")],
             ['"a\\"b"', new ConstantNode('a"b')],
 
             // Arrays

@@ -327,6 +327,10 @@ class RequirementTest extends TestCase
     #[TestWith(['foo'])]
     #[TestWith(['8ZZZZZZZZZZZZZZZZZZZZZZZZZ'])]
     #[TestWith(['01G0P4ZPM69QTD4MM4ENAEA4E'])]
+    #[TestWith(['01G0P4ZPM69QTD4MM4ENAEA4EI'])]
+    #[TestWith(['01G0P4ZPM69QTD4MM4ENAEA4EL'])]
+    #[TestWith(['01G0P4ZPM69QTD4MM4ENAEA4EO'])]
+    #[TestWith(['01G0P4ZPM69QTD4MM4ENAEA4EU'])]
     public function testUlidKO(string $ulid)
     {
         $this->assertDoesNotMatchRegularExpression(

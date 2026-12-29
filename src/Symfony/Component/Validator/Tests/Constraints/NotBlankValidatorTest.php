@@ -45,40 +45,24 @@ class NotBlankValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
-    public function testNullIsInvalid()
+    #[DataProvider('provideInvalidBlankValue')]
+    public function testInvalidBlankValue(mixed $value, string $expected)
     {
         $constraint = new NotBlank(message: 'myMessage');
 
-        $this->validate(null, $constraint);
+        $this->validate($value, $constraint);
 
         $this->buildViolation('myMessage')
-            ->setParameter('{{ value }}', 'null')
+            ->setParameter('{{ value }}', $expected)
             ->setCode(NotBlank::IS_BLANK_ERROR)
             ->assertRaised();
     }
 
-    public function testBlankIsInvalid()
+    public static function provideInvalidBlankValue(): iterable
     {
-        $constraint = new NotBlank(message: 'myMessage');
-
-        $this->validate('', $constraint);
-
-        $this->buildViolation('myMessage')
-            ->setParameter('{{ value }}', '""')
-            ->setCode(NotBlank::IS_BLANK_ERROR)
-            ->assertRaised();
-    }
-
-    public function testFalseIsInvalid()
-    {
-        $constraint = new NotBlank(message: 'myMessage');
-
-        $this->validate(false, $constraint);
-
-        $this->buildViolation('myMessage')
-            ->setParameter('{{ value }}', 'false')
-            ->setCode(NotBlank::IS_BLANK_ERROR)
-            ->assertRaised();
+        yield [null, 'null'];
+        yield ['', '""'];
+        yield [false, 'false'];
     }
 
     public function testEmptyArrayIsInvalid()

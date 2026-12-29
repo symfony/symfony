@@ -62,6 +62,16 @@ class TransportTest extends TestCase
             'roundrobin(dummy://a dummy://b)?retry_period=15',
             new RoundRobinTransport([$transportA, $transportB], 15),
         ];
+
+        yield 'nested transport with retry period, followed by another transport' => [
+            'failover(roundrobin(dummy://a dummy://b)?retry_period=5 dummy://a)',
+            new FailoverTransport([new RoundRobinTransport([$transportA, $transportB], 5), $transportA]),
+        ];
+
+        yield 'nested and outer transports with retry periods' => [
+            'failover(roundrobin(dummy://a dummy://b)?retry_period=5 dummy://b)?retry_period=15',
+            new FailoverTransport([new RoundRobinTransport([$transportA, $transportB], 5), $transportB], 15),
+        ];
     }
 
     #[DataProvider('fromDsnProvider')]

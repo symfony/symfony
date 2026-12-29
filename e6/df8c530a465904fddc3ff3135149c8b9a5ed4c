@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T09:55:19Z
+
+Thanks! I squashed the commits and changed one more thing. When a type of a union cannot be read, `getType()` now returns `null`, so that the next extractor is used. Before, `int|numeric` and `int|array{foo: string}` gave only `int`, and the Serializer refused the other values.

@@ -1175,6 +1175,17 @@ class ObjectNormalizerTest extends TestCase
         $this->assertLessThanOrEqual(1001, \count((new \ReflectionProperty(ObjectNormalizer::class, 'isWritableCache'))->getValue()));
     }
 
+    public function testIsWritableCacheSkipsLongKeys()
+    {
+        $isWritableCache = new \ReflectionProperty(ObjectNormalizer::class, 'isWritableCache');
+        $isWritableCache->setValue(null, []);
+
+        $dummy = $this->normalizer->denormalize([str_repeat('a', 100000) => 'value', 'foo' => 'bar'], ObjectDummy::class);
+
+        $this->assertSame('bar', $dummy->getFoo());
+        $this->assertSame([ObjectDummy::class.'::foo::'], array_keys($isWritableCache->getValue()));
+    }
+
     public function testThrowUnexpectedValueException()
     {
         $this->expectException(UnexpectedValueException::class);

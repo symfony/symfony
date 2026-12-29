@@ -1503,7 +1503,7 @@ class ReflectionExtractorTest extends TestCase
         [$readInfoCache, $accessorsAttributes] = \Closure::bind(fn () => [self::$readInfoCache, $this->accessorsAttributes], $extractor, ReflectionExtractor::class)();
 
         $this->assertLessThanOrEqual(1001, \count($readInfoCache));
-        $this->assertLessThanOrEqual(1001, \count($accessorsAttributes));
+        $this->assertSame([DummyWithSingularAndPlural::class.'::network'], array_keys($accessorsAttributes));
         $this->assertEquals($readInfo, $extractor->getReadInfo(DummyWithSingularAndPlural::class, 'network'));
     }
 }

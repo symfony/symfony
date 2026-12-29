@@ -64,18 +64,27 @@ final class MetadataAwareNameConverter implements NameConverterInterface
 
         $cacheKey = $this->getCacheKey($class, $context);
 
-        if (1000 < \count($this->normalizeCache[$cacheKey] ?? [])) {
-            // stop memory leak if there are many keys
-            $this->normalizeCache[$cacheKey] = \array_slice($this->normalizeCache[$cacheKey], 500, null, true);
+        if (null !== $name = $this->normalizeCache[$cacheKey][$propertyName] ?? null) {
+            return false !== $name ? $name : $this->normalizeFallback($propertyName, $class, $format, $context);
         }
 
-        if (null !== $this->sharedCacheKey && 1000 < \count(self::$sharedNormalizeCache[$this->sharedCacheKey][$cacheKey] ?? [])) {
-            self::$sharedNormalizeCache[$this->sharedCacheKey][$cacheKey] = \array_slice(self::$sharedNormalizeCache[$this->sharedCacheKey][$cacheKey], 500, null, true);
+        // Avoid retaining arbitrarily long keys from the input: denormalizing also calls this method with the keys of the input.
+        if (256 < \strlen($propertyName)) {
+            return $this->getCacheValueForNormalization($propertyName, $class, $context) ?? $this->normalizeFallback($propertyName, $class, $format, $context);
         }
 
-        $name = $this->normalizeCache[$cacheKey][$propertyName] ??= null === $this->sharedCacheKey
-            ? $this->getCacheValueForNormalization($propertyName, $class, $context) ?? false
-            : self::$sharedNormalizeCache[$this->sharedCacheKey][$cacheKey][$propertyName] ??= $this->getCacheValueForNormalization($propertyName, $class, $context) ?? false;
+        if (null === $this->sharedCacheKey) {
+            $name = $this->getCacheValueForNormalization($propertyName, $class, $context) ?? false;
+        } else {
+            self::$sharedNormalizeCache[$this->sharedCacheKey] = self::limitCache(self::$sharedNormalizeCache[$this->sharedCacheKey] ?? []);
+            self::$sharedNormalizeCache[$this->sharedCacheKey][$cacheKey] = self::limitCache(self::$sharedNormalizeCache[$this->sharedCacheKey][$cacheKey] ?? []);
+
+            $name = self::$sharedNormalizeCache[$this->sharedCacheKey][$cacheKey][$propertyName] ??= $this->getCacheValueForNormalization($propertyName, $class, $context) ?? false;
+        }
+
+        $this->normalizeCache = self::limitCache($this->normalizeCache);
+        $this->normalizeCache[$cacheKey] = self::limitCache($this->normalizeCache[$cacheKey] ?? []);
+        $this->normalizeCache[$cacheKey][$propertyName] = $name;
 
         return false !== $name ? $name : $this->normalizeFallback($propertyName, $class, $format, $context);
     }
@@ -88,6 +97,7 @@ final class MetadataAwareNameConverter implements NameConverterInterface
 
         $cacheKey = $this->getCacheKey($class, $context);
         if (!isset($this->denormalizeCache[$cacheKey][$propertyName]) && null !== $name = $this->getCacheValueForDenormalization($propertyName, $class, $context, $cacheKey)) {
+            $this->denormalizeCache = self::limitCache($this->denormalizeCache);
             $this->denormalizeCache[$cacheKey][$propertyName] = $name;
         }
 
@@ -129,6 +139,11 @@ final class MetadataAwareNameConverter implements NameConverterInterface
     private function getCacheValueForDenormalization(string $propertyName, string $class, array $context, string $cacheKey): ?string
     {
         if (!\array_key_exists($cacheKey, $this->attributesMetadataCache)) {
+            if (null !== $this->sharedCacheKey) {
+                self::$sharedAttributesMetadataCache[$this->sharedCacheKey] = self::limitCache(self::$sharedAttributesMetadataCache[$this->sharedCacheKey] ?? []);
+            }
+
+            $this->attributesMetadataCache = self::limitCache($this->attributesMetadataCache);
             $this->attributesMetadataCache[$cacheKey] = null === $this->sharedCacheKey
                 ? $this->getCacheValueForAttributesMetadata($class, $context)
                 : self::$sharedAttributesMetadataCache[$this->sharedCacheKey][$cacheKey] ??= $this->getCacheValueForAttributesMetadata($class, $context);
@@ -201,5 +216,13 @@ final class MetadataAwareNameConverter implements NameConverterInterface
         $groupHash = [] === $groups ? '' : hash('xxh128', serialize($groups), true);
 
         return $class.(($context[AbstractNormalizer::ENABLE_DEFAULT_GROUPS] ?? false) ? '+' : '-').$groupHash;
+    }
+
+    /**
+     * Stops memory leaks when there are many keys, classes or groups.
+     */
+    private static function limitCache(array $cache): array
+    {
+        return 1000 < \count($cache) ? \array_slice($cache, 500, null, true) : $cache;
     }
 }

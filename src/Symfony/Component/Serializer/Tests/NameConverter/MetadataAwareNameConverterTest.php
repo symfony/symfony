@@ -12,6 +12,7 @@
 namespace Symfony\Component\Serializer\Tests\NameConverter;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\SerializedName;
@@ -21,6 +22,7 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\SerializedNameDummy;
@@ -557,6 +559,43 @@ final class MetadataAwareNameConverterTest extends TestCase
         $normalizeCache = \Closure::bind(fn () => $this->normalizeCache, $nameConverter, MetadataAwareNameConverter::class)();
 
         $this->assertSame([], $normalizeCache);
+    }
+
+    public function testNormalizeDoesNotCacheLongNames()
+    {
+        $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()), new CamelCaseToSnakeCaseNameConverter(), __METHOD__);
+        $name = str_repeat('a', 100000);
+
+        $this->assertSame($name.'_foo', $nameConverter->normalize($name.'Foo', OtherSerializedNameDummy::class));
+
+        [$normalizeCache, $sharedNormalizeCache] = \Closure::bind(fn () => [$this->normalizeCache, self::$sharedNormalizeCache], $nameConverter, MetadataAwareNameConverter::class)();
+
+        $this->assertSame([], $normalizeCache);
+        $this->assertArrayNotHasKey(__METHOD__, $sharedNormalizeCache);
+    }
+
+    #[TestWith([null])]
+    #[TestWith(['many_groups'])]
+    public function testCachesSizeLimitWithManyGroups(?string $sharedCacheKey)
+    {
+        $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()), null, $sharedCacheKey);
+
+        for ($i = 0; $i < 2000; ++$i) {
+            $this->assertSame('duxa', $nameConverter->normalize('duux', OtherSerializedNameDummy::class, null, ['groups' => ['a', 'group'.$i]]));
+            $this->assertSame('duux', $nameConverter->denormalize('duxa', OtherSerializedNameDummy::class, null, ['groups' => ['a', 'group'.$i]]));
+        }
+
+        $caches = \Closure::bind(fn () => [
+            $this->normalizeCache,
+            $this->denormalizeCache,
+            $this->attributesMetadataCache,
+            self::$sharedNormalizeCache[$sharedCacheKey ?? ''] ?? [],
+            self::$sharedAttributesMetadataCache[$sharedCacheKey ?? ''] ?? [],
+        ], $nameConverter, MetadataAwareNameConverter::class)();
+
+        foreach ($caches as $cache) {
+            $this->assertLessThanOrEqual(1001, \count($cache));
+        }
     }
 
     private function createYamlMetadataFactory(): ClassMetadataFactory

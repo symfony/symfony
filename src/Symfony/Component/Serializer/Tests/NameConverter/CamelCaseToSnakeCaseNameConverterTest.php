@@ -120,12 +120,14 @@ class CamelCaseToSnakeCaseNameConverterTest extends TestCase
         $this->assertSame('name1Foo', $nameConverter->denormalize('name1_foo'));
     }
 
-    public function testDenormalizeDoesNotCacheLongNames()
+    public function testDoesNotCacheLongNames()
     {
         $nameConverter = new CamelCaseToSnakeCaseNameConverter();
         $name = str_repeat('a', 100000);
 
+        $this->assertSame($name.'_foo', $nameConverter->normalize($name.'Foo'));
         $this->assertSame($name.'Foo', $nameConverter->denormalize($name.'_foo'));
+        $this->assertSame([], (new \ReflectionProperty($nameConverter, 'normalizeCache'))->getValue($nameConverter));
         $this->assertSame([], (new \ReflectionProperty($nameConverter, 'denormalizeCache'))->getValue($nameConverter));
     }
 

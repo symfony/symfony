@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Exception\UnexpectedTypeException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\DateIntervalToStringTransformer;
@@ -61,6 +62,17 @@ class DateIntervalToStringTransformerTest extends DateIntervalTestCase
         $transformer = new DateIntervalToStringTransformer($format);
         $input = new \DateInterval($input);
         $this->assertEquals($output, $transformer->transform($input));
+    }
+
+    #[TestWith(['P6D', '0/00'])]
+    #[TestWith(['P7D', '1/01'])]
+    #[TestWith(['P69D', '9/09'])]
+    #[TestWith(['P70D', '10/10'])]
+    public function testTransformCompleteWeeks(string $interval, string $expected)
+    {
+        $transformer = new DateIntervalToStringTransformer('%w/%W');
+
+        $this->assertSame($expected, $transformer->transform(new \DateInterval($interval)));
     }
 
     public function testTransformWeeksWithEscapedPercent()

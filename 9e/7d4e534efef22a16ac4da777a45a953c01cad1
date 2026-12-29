@@ -1,0 +1,23 @@
+---------------------------------------------------------------------------
+
+by gagan-baghel at 2026-12-27T21:21:46Z
+
+@mtarld I like it, done in 42f5bae2de: `NameConverter\NameConverterInterface` with your `convert()` signature, and a `SnakeCaseNameConverter` registered as `json_streamer.name_converter.snake_case`. The Serializer's converters are still accepted, through `normalize()`. The names are open to change if you prefer others.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T16:38:06Z
+
+I removed the last commit. Fabbot is wrong about these two messages, so we can ignore its failure here. The rest looks good to me!
+
+---------------------------------------------------------------------------
+
+by gagan-baghel at 2026-12-29T07:21:08Z
+
+Thanks for the review, and for removing that last commit! Nothing left to change on my side.
+
+---------------------------------------------------------------------------
+
+by gagan-baghel at 2026-12-29T15:05:55Z
+
+@mtarld Thanks, good point! Done in 14bcc4c54b: `JsonStreamWriter::create()` and `JsonStreamReader::create()` take a `$nameConverter` as their last argument, and the default directory depends on its class, as you suggested. I added a test for each: it runs `create()` with and without the converter on the same class, and fails if both share a directory.

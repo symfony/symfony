@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T09:45:50Z
+
+Thanks! I compared this with the standard on random streams, and all the events match now. No need to split the PR.
+
+I only updated the comment about the search offset: `"\r\n\r"` is the end of an event now, so 2 bytes are enough.

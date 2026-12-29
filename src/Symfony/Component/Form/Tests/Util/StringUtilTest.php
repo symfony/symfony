@@ -100,6 +100,9 @@ class StringUtilTest extends TestCase
             ['', ''],
             ['Single line', 'Single line'],
             ["Line 1\r\n\r\n\r\nLine 2", "Line 1\n\n\nLine 2"],
+            ["\r\r\nLine", "\n\nLine"],
+            ["Line\r\n\r", "Line\n\n"],
+            ["Line 1\n\rLine 2", "Line 1\n\nLine 2"],
         ];
     }
 

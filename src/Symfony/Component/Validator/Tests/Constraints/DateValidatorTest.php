@@ -104,6 +104,9 @@ class DateValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             ['foobar', Date::INVALID_FORMAT_ERROR],
+            ['024-02-01', Date::INVALID_FORMAT_ERROR],
+            ['2024-2-01', Date::INVALID_FORMAT_ERROR],
+            ['2024-02-1', Date::INVALID_FORMAT_ERROR],
             ['foobar 2010-13-01', Date::INVALID_FORMAT_ERROR],
             ['2010-13-01 foobar', Date::INVALID_FORMAT_ERROR],
             ['2010-13-01', Date::INVALID_DATE_ERROR],

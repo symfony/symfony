@@ -392,38 +392,8 @@ class TextDescriptor extends Descriptor
             }
         }
 
-        $argumentsInformation = [];
         if ($arguments = $definition->getArguments()) {
-            foreach ($arguments as $argument) {
-                if ($argument instanceof ServiceClosureArgument) {
-                    $argument = $argument->getValues()[0];
-                }
-                if ($argument instanceof Reference) {
-                    $argumentsInformation[] = \sprintf('Service(%s)', (string) $argument);
-                } elseif ($argument instanceof IteratorArgument) {
-                    if ($argument instanceof TaggedIteratorArgument) {
-                        $argumentsInformation[] = \sprintf('Tagged Iterator for "%s"%s', $argument->getTag(), $options['is_debug'] ? '' : \sprintf(' (%d element(s))', \count($argument->getValues())));
-                    } else {
-                        $argumentsInformation[] = \sprintf('Iterator (%d element(s))', \count($argument->getValues()));
-                    }
-
-                    foreach ($argument->getValues() as $ref) {
-                        $argumentsInformation[] = \sprintf('- Service(%s)', $ref);
-                    }
-                } elseif ($argument instanceof ServiceLocatorArgument) {
-                    $argumentsInformation[] = \sprintf('Service locator (%d element(s))', \count($argument->getValues()));
-                } elseif ($argument instanceof Definition) {
-                    $argumentsInformation[] = 'Inlined Service';
-                } elseif ($argument instanceof \UnitEnum) {
-                    $argumentsInformation[] = ltrim(var_export($argument, true), '\\');
-                } elseif ($argument instanceof AbstractArgument) {
-                    $argumentsInformation[] = \sprintf('Abstract argument (%s)', $argument->getText());
-                } else {
-                    $argumentsInformation[] = \is_array($argument) ? \sprintf('Array (%d element(s))', \count($argument)) : $this->formatParameter($argument);
-                }
-            }
-
-            $tableRows[] = ['Arguments', implode("\n", $argumentsInformation)];
+            $tableRows[] = ['Arguments', implode("\n", $this->formatArguments($arguments, $options))];
         }
 
         $inEdges = null !== $container && isset($options['id']) ? $this->getServiceEdges($container, $options['id']) : [];
@@ -587,6 +557,44 @@ class TextDescriptor extends Descriptor
     protected function describeCallable(mixed $callable, array $options = []): void
     {
         $this->writeText($this->formatCallable($callable), $options);
+    }
+
+    /**
+     * @return string[]
+     */
+    private function formatArguments(array $arguments, array $options): array
+    {
+        $argumentsInformation = [];
+        foreach ($arguments as $argument) {
+            if ($argument instanceof ServiceClosureArgument) {
+                $argument = $argument->getValues()[0];
+            }
+            if ($argument instanceof Reference) {
+                $argumentsInformation[] = \sprintf('Service(%s)', (string) $argument);
+            } elseif ($argument instanceof IteratorArgument) {
+                if ($argument instanceof TaggedIteratorArgument) {
+                    $argumentsInformation[] = \sprintf('Tagged Iterator for "%s"%s', $argument->getTag(), $options['is_debug'] ? '' : \sprintf(' (%d element(s))', \count($argument->getValues())));
+                } else {
+                    $argumentsInformation[] = \sprintf('Iterator (%d element(s))', \count($argument->getValues()));
+                }
+
+                foreach ($this->formatArguments($argument->getValues(), $options) as $information) {
+                    $argumentsInformation[] = '- '.$information;
+                }
+            } elseif ($argument instanceof ServiceLocatorArgument) {
+                $argumentsInformation[] = \sprintf('Service locator (%d element(s))', \count($argument->getValues()));
+            } elseif ($argument instanceof Definition) {
+                $argumentsInformation[] = 'Inlined Service';
+            } elseif ($argument instanceof \UnitEnum) {
+                $argumentsInformation[] = ltrim(var_export($argument, true), '\\');
+            } elseif ($argument instanceof AbstractArgument) {
+                $argumentsInformation[] = \sprintf('Abstract argument (%s)', $argument->getText());
+            } else {
+                $argumentsInformation[] = \is_array($argument) ? \sprintf('Array (%d element(s))', \count($argument)) : $this->formatParameter($argument);
+            }
+        }
+
+        return $argumentsInformation;
     }
 
     private function renderEventListenerTable(EventDispatcherInterface $eventDispatcher, string $event, array $eventListeners, SymfonyStyle $io): void

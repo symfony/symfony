@@ -19,9 +19,12 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Alias;
+use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -140,6 +143,14 @@ abstract class AbstractDescriptorTestCase extends TestCase
         $definitionsWithArgs['definition_arguments_with_enum'] = (new Definition('definition_with_enum'))->setArgument(0, FooUnitEnum::FOO);
         $definitionsWithArgs['definition_arguments_with_scalars'] = (new Definition('definition_with_scalars', [true, false, null, '', 'foo', 0, [false, null]]))
             ->addTag('tag1', ['true' => true, 'false' => false, 'null' => null, 'empty' => '', 'string' => 'foo', 'int' => 0]);
+        $definitionsWithArgs['definition_arguments_with_iterator'] = new Definition('definition_with_iterator', [new IteratorArgument([
+            new Reference('service_1'),
+            new ServiceClosureArgument(new Reference('service_2')),
+            new Definition('inlined_service'),
+            'foo',
+            ['foo', 'bar'],
+            new IteratorArgument([new Reference('service_3')]),
+        ])]);
 
         return static::getDescriptionTestData($definitionsWithArgs);
     }

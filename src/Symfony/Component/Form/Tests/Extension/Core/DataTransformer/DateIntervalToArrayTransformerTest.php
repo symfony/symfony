@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\DataTransformer;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Exception\UnexpectedTypeException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\DateIntervalToArrayTransformer;
@@ -118,6 +119,19 @@ class DateIntervalToArrayTransformerTest extends DateIntervalTestCase
         ksort($input);
         ksort($output);
         $this->assertSame($output, $input);
+    }
+
+    #[TestWith(['P6D', '0', '6'])]
+    #[TestWith(['P7D', '1', '0'])]
+    #[TestWith(['P8D', '1', '1'])]
+    #[TestWith(['P17D', '2', '3'])]
+    public function testTransformWeeksAndRemainingDays(string $interval, string $weeks, string $days)
+    {
+        $transformer = new DateIntervalToArrayTransformer(['weeks', 'days']);
+        $result = $transformer->transform(new \DateInterval($interval));
+
+        $this->assertSame($weeks, $result['weeks']);
+        $this->assertSame($days, $result['days']);
     }
 
     public function testTransformDaysNotOverflowingToWeeks()

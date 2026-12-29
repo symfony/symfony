@@ -32,6 +32,9 @@ class AcceptHeaderItemTest extends TestCase
             ['', '', []],
             ['   ', '', []],
             [';;;', '', []],
+            ['text/plain; name=""', 'text/plain', ['name' => '']],
+            ['text/plain; name="a=b"', 'text/plain', ['name' => 'a=b']],
+            ['text/plain; name="a;b"; charset=utf-8', 'text/plain', ['name' => 'a;b', 'charset' => 'utf-8']],
             [
                 'text/html',
                 'text/html', [],

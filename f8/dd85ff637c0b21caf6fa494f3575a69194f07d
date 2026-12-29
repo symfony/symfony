@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-23T17:42:57Z
+
+Thanks for adding Bengali!
+
+I pushed a commit for 32 messages. For 31 of them, the English text has changed, but the key hasn't. For example, "Please enter a valid date." is now "This value is not a valid date.". The current texts are in the `<target>` tags of the `.en.xlf` files. I also added the message with id 167, which was missing.
+
+I reused your words and marked these messages with `state="needs-review-translation"`. Can you please check them, and remove the attribute from the ones that are right?

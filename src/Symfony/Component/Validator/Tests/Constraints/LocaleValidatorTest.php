@@ -185,6 +185,9 @@ class LocaleValidatorTest extends ConstraintValidatorTestCase
             ['en-u-<x>'],
             ['en@x;y=z'],
             ['.UTF-8'],
+            ['en_US.'],
+            ['en_US@'],
+            ['en_US.UTF-8.UTF-8'],
         ];
     }
 }

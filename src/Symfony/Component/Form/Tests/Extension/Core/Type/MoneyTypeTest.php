@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Intl\Util\IntlTestHelper;
@@ -39,14 +40,22 @@ class MoneyTypeTest extends BaseTypeTestCase
         }
     }
 
-    public function testPassMoneyPatternToView()
+    #[DataProvider('provideLocalizedMoneyPattern')]
+    public function testLocalizedMoneyPattern(string $locale, string $expected)
     {
-        \Locale::setDefault('de_DE');
+        \Locale::setDefault($locale);
 
         $view = $this->factory->create(static::TESTED_TYPE)
             ->createView();
 
-        $this->assertSame('{{ widget }} €', $view->vars['money_pattern']);
+        $this->assertSame($expected, $view->vars['money_pattern']);
+    }
+
+    public static function provideLocalizedMoneyPattern(): iterable
+    {
+        yield 'German' => ['de_DE', '{{ widget }} €'];
+        yield 'Persian digits' => ['fa_IR', '€ {{ widget }}'];
+        yield 'Hebrew directional marks' => ['he_IL', '{{ widget }} €'];
     }
 
     public function testMoneyPatternWorksForYen()
@@ -69,26 +78,6 @@ class MoneyTypeTest extends BaseTypeTestCase
 
         $this->assertSame('{{ widget }} £', $view1->vars['money_pattern']);
         $this->assertSame('{{ widget }} €', $view2->vars['money_pattern']);
-    }
-
-    public function testMoneyPatternWorksForLocalesWithNonAsciiDigits()
-    {
-        \Locale::setDefault('fa_IR');
-
-        $view = $this->factory->create(static::TESTED_TYPE)
-            ->createView();
-
-        $this->assertSame('€ {{ widget }}', $view->vars['money_pattern']);
-    }
-
-    public function testMoneyPatternIgnoresDirectionalMarks()
-    {
-        \Locale::setDefault('he_IL');
-
-        $view = $this->factory->create(static::TESTED_TYPE)
-            ->createView();
-
-        $this->assertSame('{{ widget }} €', $view->vars['money_pattern']);
     }
 
     public function testSubmitNull($expected = null, $norm = null, $view = null)

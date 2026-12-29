@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T02:01:11Z
+
+Good to merge for me. Can you please squash the two commits into one? I can't do it for you because edits from maintainers are disabled on this PR.
+
+---------------------------------------------------------------------------
+
+by DungNguyen2203 at 2026-12-29T04:38:47Z
+
+Done, the two commits are squashed into one. The code is unchanged.

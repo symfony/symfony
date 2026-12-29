@@ -23,6 +23,7 @@ use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Question\ChoiceQuestion;
 use Symfony\Component\Console\Question\Question;
+use Symfony\Component\Console\Style\StyleInterface;
 use Symfony\Component\Console\Terminal;
 
 use function Symfony\Component\String\s;
@@ -449,7 +450,14 @@ class QuestionHelper extends Helper
 
         if (4095 === \strlen($value)) {
             $errOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
-            $errOutput->warning('The value was possibly truncated by your shell or terminal emulator');
+            $message = 'The value was possibly truncated by your shell or terminal emulator';
+            if ($errOutput instanceof StyleInterface) {
+                $errOutput->warning($message);
+            } elseif (null !== $this->getHelperSet() && $this->getHelperSet()->has('formatter')) {
+                $errOutput->writeln($this->getHelperSet()->get('formatter')->formatBlock($message, 'comment'));
+            } else {
+                $errOutput->writeln('<comment>'.$message.'</comment>');
+            }
         }
 
         if ($trimmable) {

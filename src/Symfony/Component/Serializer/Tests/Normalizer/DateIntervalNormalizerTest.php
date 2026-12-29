@@ -12,6 +12,7 @@
 namespace Symfony\Component\Serializer\Tests\Normalizer;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -109,14 +110,17 @@ class DateIntervalNormalizerTest extends TestCase
         $this->assertDateIntervalEquals($this->getInterval('P0Y0M0DT12H34M0S'), $normalizer->denormalize('PT12H34M', \DateInterval::class));
     }
 
-    public function testDenormalizeIntervalWithBothWeeksAndDays()
+    #[TestWith(['P1W1D', 8])]
+    #[TestWith(['P2W', 14])]
+    #[TestWith(['P0W3D', 3])]
+    #[TestWith(['-P2W3D', 17])]
+    public function testDenormalizeIntervalWithWeeks(string $input, int $days)
     {
-        $input = 'P1W1D';
         $interval = $this->normalizer->denormalize($input, \DateInterval::class, null, [
             DateIntervalNormalizer::FORMAT_KEY => '%rP%yY%mM%wW%dDT%hH%iM%sS',
         ]);
         $this->assertDateIntervalEquals($this->getInterval($input), $interval);
-        $this->assertSame(8, $interval->d);
+        $this->assertSame($days, $interval->d);
     }
 
     public function testDenormalizeExpectsString()

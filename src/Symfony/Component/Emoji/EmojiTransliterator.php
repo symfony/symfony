@@ -125,7 +125,7 @@ final class EmojiTransliterator extends \Transliterator
         $this->quickCheck ??= str_starts_with(array_key_first($this->map), ':') ? ':' : self::QUICK_CHECK;
 
         if (0 === $start && -1 === $end && preg_match('//u', $string)) {
-            return \strlen($string) === strcspn($string, $this->quickCheck) ? $string : strtr($string, $this->map);
+            return \strlen($string) === strcspn($string, $this->quickCheck) ? $string : $this->replace($string);
         }
 
         // Here we rely on intl to validate the $string, $start and $end arguments
@@ -164,6 +164,20 @@ final class EmojiTransliterator extends \Transliterator
         $length = -\strlen($parts[1]) ?: null;
         $string = substr($string, $start, $length);
 
-        return $parts[0].(\strlen($string) === strcspn($string, $this->quickCheck) ? $string : strtr($string, $this->map)).$parts[1];
+        return $parts[0].(\strlen($string) === strcspn($string, $this->quickCheck) ? $string : $this->replace($string)).$parts[1];
+    }
+
+    private function replace(string $string): string
+    {
+        // most maps leave out the variation selector (U+FE0F) that emoji often contain
+        if (':' !== $this->quickCheck && str_contains($string, "\u{FE0F}")) {
+            $string = preg_replace_callback('/[^\x{200D}\x{FE0F}](?:\x{200D}[^\x{200D}\x{FE0F}]|[\x{FE0F}\x{20E3}\x{1F3FB}-\x{1F3FF}]){1,20}+/u', function ($m) {
+                $emoji = str_replace("\u{FE0F}", '', $m[0]);
+
+                return isset($this->map[$emoji]) && !isset($this->map[$m[0]]) ? $emoji : $m[0];
+            }, $string);
+        }
+
+        return strtr($string, $this->map);
     }
 }

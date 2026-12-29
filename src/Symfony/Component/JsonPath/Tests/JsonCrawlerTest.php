@@ -403,28 +403,20 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([3, 5, 1, 2], $result);
     }
 
-    public function testEverySecondElementSlice()
+    #[DataProvider('provideEverySecondElement')]
+    public function testEverySecondElement(string $path, array $expected)
     {
         $crawler = self::getSimpleCollectionCrawler();
 
-        $result = $crawler->find('$.a[::2]');
-        $this->assertSame([3, 1, 4], $result);
+        $result = $crawler->find($path);
+        $this->assertSame($expected, $result);
     }
 
-    public function testEverySecondElementReverseSlice()
+    public static function provideEverySecondElement(): iterable
     {
-        $crawler = self::getSimpleCollectionCrawler();
-
-        $result = $crawler->find('$.a[::-2]');
-        $this->assertSame([6, 2, 5], $result);
-    }
-
-    public function testEverySecondElementReverseSliceAndBrackets()
-    {
-        $crawler = self::getSimpleCollectionCrawler();
-
-        $result = $crawler->find('$["a"][::-2]');
-        $this->assertSame([6, 2, 5], $result);
+        yield ['$.a[::2]', [3, 1, 4]];
+        yield ['$.a[::-2]', [6, 2, 5]];
+        yield ['$["a"][::-2]', [6, 2, 5]];
     }
 
     #[DataProvider('provideSlicesInSelectorLists')]

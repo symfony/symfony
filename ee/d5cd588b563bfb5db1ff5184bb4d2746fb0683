@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:28:55Z
+
+Thanks for grouping these PRs, and for the proof! I kept only the case with the status 303. The rest regroups existing tests, and 7.4 gets bug fixes until November 2028. Each difference between the branches makes the merge-ups harder, so we prefer to leave such tests as they are.

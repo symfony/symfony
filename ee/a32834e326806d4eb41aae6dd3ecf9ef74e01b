@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T06:28:01Z
+
+The new cases could not fail. When the compiled code throws, the expression is evaluated again from its nodes. This isn't done when the expression calls a function, so I used `twice(a)` in the skipped branches.

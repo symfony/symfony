@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T16:22:50Z
+
+Thanks! I pushed a shorter version. One pattern for the canonical locales brings most of the gain, so the checks for each length aren't needed. I updated the numbers in the description.

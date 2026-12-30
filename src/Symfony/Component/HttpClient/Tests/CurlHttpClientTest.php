@@ -902,6 +902,55 @@ class CurlHttpClientTest extends HttpClientTestCase
         }
     }
 
+    public function testResolveDoesNotReuseAConnectionToAnotherIp()
+    {
+        $server = $this->startKeepAliveServer();
+        $port = $server->getOutput();
+        $client = $this->getHttpClient(__FUNCTION__);
+        $replies = [];
+
+        foreach (['127.0.0.1', '127.0.0.2', '127.0.0.2', '127.0.0.1'] as $ip) {
+            $replies[] = \array_slice($client->request('GET', "http://symfony.test:$port/", ['resolve' => ['symfony.test' => $ip]])->toArray(), 0, 2);
+        }
+
+        $this->assertSame([['127.0.0.1', 1], ['127.0.0.2', 2], ['127.0.0.2', 2], ['127.0.0.1', 1]], $replies);
+    }
+
+    public function testResolveDoesNotReuseAConnectionToAnotherIpOnRedirect()
+    {
+        $server = $this->startKeepAliveServer();
+        $port = $server->getOutput();
+        $client = $this->getHttpClient(__FUNCTION__);
+        $client->request('GET', "http://localhost:$port/")->getContent();
+
+        $response = $client->request('GET', "http://127.0.0.1:$port/?location=http://localhost:$port/", ['resolve' => ['localhost' => '127.0.0.2']]);
+
+        $this->assertSame('127.0.0.2', $response->toArray()[0]);
+    }
+
+    public function testResolveDoesNotTunnelRequestsThroughProxies()
+    {
+        $server = $this->startKeepAliveServer();
+        $port = $server->getOutput();
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $response = $client->request('GET', 'http://symfony.test/', [
+            'proxy' => "http://127.0.0.1:$port",
+            'resolve' => ['symfony.test' => '127.0.0.2'],
+        ]);
+
+        $this->assertSame(['127.0.0.1', 1, 'GET http://symfony.test/ HTTP/1.1'], $response->toArray());
+    }
+
+    private function startKeepAliveServer(): Process
+    {
+        $server = new Process([\PHP_BINARY, __DIR__.'/Fixtures/keep-alive-server.php']);
+        $server->start();
+        $server->waitUntil(static fn ($type) => Process::OUT === $type);
+
+        return $server;
+    }
+
     /**
      * Runs $test with a curl that pretends to be older than 7.49, which added CURLOPT_CONNECT_TO.
      */

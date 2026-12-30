@@ -111,6 +111,10 @@ class CardSchemeValidatorTest extends ConstraintValidatorTestCase
             ['DINERS', '38520000023237'],
             ['DISCOVER', '6011111111111117'],
             ['DISCOVER', '6011000990139424'],
+            ['DISCOVER', '6221260000000000'],
+            ['DISCOVER', '6229000000000002'],
+            ['DISCOVER', '6229090000000003'],
+            ['DISCOVER', '6229250000000003'],
             ['INSTAPAYMENT', '6372476031350068'],
             ['INSTAPAYMENT', '6385537775789749'],
             ['INSTAPAYMENT', '6393440808445746'],
@@ -167,6 +171,8 @@ class CardSchemeValidatorTest extends ConstraintValidatorTestCase
             ['AMEX', '000000000000', CardScheme::INVALID_FORMAT_ERROR], // a lone number
             ['DINERS', '3056930', CardScheme::INVALID_FORMAT_ERROR], // only first part of the number
             ['DISCOVER', '1117', CardScheme::INVALID_FORMAT_ERROR], // only last 4 digits
+            ['DISCOVER', '6221250000000001', CardScheme::INVALID_FORMAT_ERROR],
+            ['DISCOVER', '6229260000000002', CardScheme::INVALID_FORMAT_ERROR],
             ['MASTERCARD', '2721001234567890', CardScheme::INVALID_FORMAT_ERROR], // Not assigned yet
             ['MASTERCARD', '2220991234567890', CardScheme::INVALID_FORMAT_ERROR], // Not assigned yet
             ['UATP', '11016530969617', CardScheme::INVALID_FORMAT_ERROR], // invalid length

@@ -59,6 +59,22 @@ class UrlValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    #[DataProvider('getLongUrls')]
+    public function testValidLongUrls(string $url)
+    {
+        $this->validator->validate($url, new Url(requireTld: true));
+
+        $this->assertNoViolation();
+    }
+
+    public static function getLongUrls(): iterable
+    {
+        yield 'path' => ['https://example.com/'.str_repeat('a', 20000)];
+        yield 'path with many segments' => ['https://example.com/'.str_repeat('a/', 20000)];
+        yield 'query' => ['https://example.com/?q='.str_repeat('a%20', 20000)];
+        yield 'fragment' => ['https://example.com/#'.str_repeat('a%20', 20000)];
+    }
+
     #[DataProvider('getValidUrls')]
     public function testValidUrlsWithNewLine($url)
     {
@@ -299,6 +315,9 @@ class UrlValidatorTest extends ConstraintValidatorTestCase
             ['http://বিডিআইএ.বাংলা'],
             ['http://www.example.com/คนแซ่ลี้/'],
             ['http://www.example.com/か/'],
+            ['http://www.example.com/?q=คนแซ่ลี้'],
+            ['http://www.example.com/#คนแซ่ลี้'],
+            ['http://www.example.com/?q=हिन्दी#इतिहास'],
             ['https://l.o_g~i!n$u\'s(e)r*n+a,m;e=:p.a_s~s!w$o\'r(d)*+,;=secret@ftp.example.com/path/file.tar.gz'],
             ['https://l(o)g%40in:pa$$+word%20secret@ftp.example.com/path/file.tar.gz'],
         ];

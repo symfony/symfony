@@ -14,6 +14,9 @@ namespace Symfony\Bridge\Twig\Tests\Mime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Twig\Mime\NotificationEmail;
+use Symfony\Bridge\Twig\Mime\WrappedTemplatedEmail;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
 
 class NotificationEmailTest extends TestCase
 {
@@ -70,6 +73,21 @@ class NotificationEmailTest extends TestCase
         $email = (new NotificationEmail())->theme('mine');
         $this->assertSame('@email/mine/notification/body.html.twig', $email->getHtmlTemplate());
         $this->assertSame('@email/mine/notification/body.txt.twig', $email->getTextTemplate());
+    }
+
+    public function testTextTemplateWithException()
+    {
+        $loader = new FilesystemLoader();
+        $loader->addPath(\dirname(__DIR__, 2).'/Resources/views/Email', 'email');
+        $email = (new NotificationEmail())
+            ->content('Foo')
+            ->exception(new \Exception('Bar'))
+        ;
+
+        $twig = new Environment($loader);
+        $text = $twig->render($email->getTextTemplate(), ['email' => new WrappedTemplatedEmail($twig, $email)] + $email->getContext());
+
+        $this->assertSame(['Bar', 'Foo', 'Exception stack trace attached.'], preg_split('/\R+/', trim($text)));
     }
 
     public function testSubject()

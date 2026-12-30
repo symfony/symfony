@@ -65,7 +65,7 @@ class InMemoryTransport implements TransportInterface, ResetInterface
         $envelopes = [];
         $now = $this->clock?->now() ?? new \DateTimeImmutable();
         foreach ($this->queue as $id => $encodedEnvelope) {
-            if (!isset($this->availableAt[$id]) || $now > $this->availableAt[$id]) {
+            if (!isset($this->availableAt[$id]) || $now >= $this->availableAt[$id]) {
                 $envelopes[] = $this->decodeQueue([$id => $encodedEnvelope])[$id];
                 if (\count($envelopes) >= $fetchSize) {
                     break;

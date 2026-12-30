@@ -673,7 +673,7 @@ class ProfilerControllerTest extends WebTestCase
         $this->assertStringNotContainsString('private-billing-value', $client->getResponse()->getContent());
 
         $crawler = $client->submit($crawler->selectButton('Search services')->form(['q' => 'APP.PAYMENT']));
-        $this->assertSame(['app.billing', 'ArrayObject', 'app.payment'], $crawler->filter('tbody td')->each(static fn ($cell) => $cell->text()));
+        $this->assertSame(['app.billing', 'ArrayObject', 'Private', 'app.payment'], $crawler->filter('tbody td')->each(static fn ($cell) => $cell->text()));
     }
 
     public function testServicesSearch()
@@ -684,23 +684,72 @@ class ProfilerControllerTest extends WebTestCase
         $this->assertStringContainsString('app.billing', $crawler->filter('tbody')->text());
 
         $crawler = $client->request('GET', '/_profiler/services?q=app.checkout');
-        $this->assertSame('app.checkout Alias for app.billing', $crawler->filter('tbody')->text());
+        $this->assertSame('app.checkout Alias for app.billing Public', $crawler->filter('tbody')->text());
 
         $crawler = $client->request('GET', '/_profiler/services?q=private-billing-value');
         $this->assertStringContainsString('No services found', $crawler->filter('main')->text());
     }
 
+    public function testServiceDetails()
+    {
+        $client = new KernelBrowser(new WebProfilerBundleKernel(false, true));
+        $crawler = $client->request('GET', '/_profiler/services?q=app.payment&visibility=private');
+        $crawler = $client->click($crawler->selectLink('app.billing')->link());
+
+        $this->assertSame('app.billing', $crawler->filter('#collector-content h2')->text());
+        $this->assertStringContainsString('removed or inlined', $crawler->filter('#collector-content p')->text());
+        $this->assertSame('Private', $crawler->filterXPath('//tr[th="Visibility"]/td')->text());
+        $this->assertSame('No', $crawler->filterXPath('//tr[th="Shared"]/td')->text());
+        $this->assertSame('Yes', $crawler->filterXPath('//tr[th="Autowired"]/td')->text());
+        $this->assertStringNotContainsString('private-billing-value', $client->getResponse()->getContent());
+
+        $crawler = $client->click($crawler->selectLink('Back to results')->link());
+        $this->assertSame('app.payment', $crawler->filter('#service-search')->attr('value'));
+        $this->assertSame('private', $crawler->filter('select[name="visibility"] option[selected]')->attr('value'));
+    }
+
+    public function testAliasHasItsOwnVisibility()
+    {
+        $client = new KernelBrowser(new WebProfilerBundleKernel(false, true));
+        $crawler = $client->request('GET', '/_profiler/services?q=app.billing');
+        $this->assertCount(2, $crawler->filter('tbody tr'));
+
+        $crawler = $client->submit($crawler->selectButton('Search services')->form(['visibility' => 'public']));
+        $this->assertSame(['app.checkout'], $crawler->filter('tbody td:first-child')->extract(['_text']));
+
+        $crawler = $client->click($crawler->selectLink('app.checkout')->link());
+        $this->assertSame('Public', $crawler->filterXPath('//tr[th="Visibility"]/td')->text());
+        $this->assertCount(0, $crawler->filter('#collector-content p.help'));
+        $this->assertCount(0, $crawler->filterXPath('//tr[th="Shared"]'));
+
+        $crawler = $client->click($crawler->selectLink('app.billing')->link());
+        $this->assertSame('Private', $crawler->filterXPath('//tr[th="Visibility"]/td')->text());
+    }
+
+    public function testUnknownServiceReturnsNotFound()
+    {
+        $client = new KernelBrowser(new WebProfilerBundleKernel(false, true));
+        $client->request('GET', '/_profiler/services?service=app.missing');
+        $this->assertSame(404, $client->getResponse()->getStatusCode());
+    }
+
     public function testServicePaginationKeepsSearchQuery()
     {
         $client = new KernelBrowser(new WebProfilerBundleKernel(false, true));
-        $crawler = $client->request('GET', '/_profiler/services?q=Symfony');
+        $crawler = $client->request('GET', '/_profiler/services?q=Symfony&visibility=private');
         $this->assertCount(100, $crawler->filter('tbody tr'));
         $firstPage = $crawler->filter('tbody td:first-child')->extract(['_text']);
 
         $crawler = $client->click($crawler->selectLink('Next')->link());
         $this->assertSame('Symfony', $crawler->filter('#service-search')->attr('value'));
+        $this->assertSame('private', $crawler->filter('select[name="visibility"] option[selected]')->attr('value'));
         $this->assertCount(1, $crawler->selectLink('Previous'));
-        $this->assertSame([], array_intersect($firstPage, $crawler->filter('tbody td:first-child')->extract(['_text'])));
+        $secondPage = $crawler->filter('tbody td:first-child')->extract(['_text']);
+        $this->assertSame([], array_intersect($firstPage, $secondPage));
+
+        $crawler = $client->click($crawler->filter('tbody td:first-child a')->first()->link());
+        $crawler = $client->click($crawler->selectLink('Back to results')->link());
+        $this->assertSame($secondPage, $crawler->filter('tbody td:first-child')->extract(['_text']));
     }
 
     public function testServicesWithoutDebugContainer()

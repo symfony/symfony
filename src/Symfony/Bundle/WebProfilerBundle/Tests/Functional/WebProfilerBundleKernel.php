@@ -86,10 +86,12 @@ class WebProfilerBundleKernel extends Kernel
         $container->register('data_collector.dump', DumpDataCollector::class);
         $container->register('logger', NullLogger::class);
         $container->register('app.billing', \ArrayObject::class)
+            ->setShared(false)
+            ->setAutowired(true)
             ->addArgument(['private-billing-value'])
             ->addTag('app.payment', ['name' => 'card'])
             ->addTag('app.payment', ['name' => 'cash']);
-        $container->setAlias('app.checkout', 'app.billing');
+        $container->setAlias('app.checkout', 'app.billing')->setPublic(true);
     }
 
     public function homepageController(): Response

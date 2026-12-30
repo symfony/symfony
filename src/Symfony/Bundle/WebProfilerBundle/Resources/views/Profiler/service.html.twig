@@ -1,0 +1,49 @@
+{% extends '@WebProfiler/Profiler/services.html.twig' %}
+{% import '@WebProfiler/Profiler/services.html.twig' as services %}
+
+{% block title %}{{ id }} - Container services - Symfony Profiler{% endblock %}
+
+{% block panel %}
+    <a href="{{ path('_profiler_services', filters) }}">Back to results</a>
+    <h2 class="break-long-words">{{ id }}</h2>
+
+    {% if removed %}
+        <p class="help">This service or alias was removed or inlined when the container was compiled.</p>
+    {% endif %}
+
+    <table class="break-long-words">
+        <tbody>
+            <tr>
+                <th scope="row">Visibility</th>
+                <td>{{ service.visibility|capitalize }}</td>
+            </tr>
+            {% if service.alias != '' %}
+                <tr>
+                    <th scope="row">Alias for</th>
+                    <td>{{ services.alias(service.alias, filters) }}</td>
+                </tr>
+            {% else %}
+                <tr>
+                    <th scope="row">Class</th>
+                    <td>{{ service.class ?: '-' }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">Tags</th>
+                    <td>
+                        {% for tag in service.tags %}
+                            <a href="{{ path('_profiler_services', {q: tag}) }}">{{ tag }}</a>
+                        {% else %}
+                            -
+                        {% endfor %}
+                    </td>
+                </tr>
+                {% for option, enabled in service.options %}
+                    <tr>
+                        <th scope="row">{{ option }}</th>
+                        <td>{{ enabled ? 'Yes' : 'No' }}</td>
+                    </tr>
+                {% endfor %}
+            {% endif %}
+        </tbody>
+    </table>
+{% endblock %}

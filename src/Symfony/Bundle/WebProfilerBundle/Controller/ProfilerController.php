@@ -44,6 +44,7 @@ class ProfilerController
         private ?ContentSecurityPolicyHandler $cspHandler = null,
         private ?string $baseDir = null,
         private string|false $containerDump = false,
+        private ?\Closure $getRemovedIds = null,
     ) {
     }
 
@@ -196,18 +197,41 @@ class ProfilerController
         $this->cspHandler?->disableCsp();
 
         $query = trim($request->query->getString('q'));
-        $services = $this->findServices($this->containerDump, $query);
-        $limit = 100;
-        $pages = (int) ceil(\count($services) / $limit);
-        $page = max(1, min($pages, $request->query->getInt('page', 1)));
+        $visibility = $request->query->getString('visibility');
+        if (!\in_array($visibility, ['public', 'private'], true)) {
+            $visibility = '';
+        }
 
-        return $this->renderWithCspNonces($request, '@WebProfiler/Profiler/services.html.twig', [
+        $id = $request->query->getString('service');
+        $context = [
             'request' => $request,
             'profile_type' => 'request',
             'query' => $query,
+            'visibility' => $visibility,
+            'page' => max(1, $request->query->getInt('page', 1)),
+        ];
+
+        if ('' !== $id) {
+            $services = $this->findServices($this->containerDump, '', '', $id);
+            if (!isset($services[$id])) {
+                throw new NotFoundHttpException('Service not found.');
+            }
+
+            return $this->renderWithCspNonces($request, '@WebProfiler/Profiler/service.html.twig', $context + [
+                'id' => $id,
+                'service' => $services[$id],
+                'removed' => $this->getRemovedIds && isset(($this->getRemovedIds)()[$id]),
+            ]);
+        }
+
+        $services = $this->findServices($this->containerDump, $query, $visibility);
+        $limit = 100;
+        $pages = (int) ceil(\count($services) / $limit);
+        $context['page'] = min($context['page'], max(1, $pages));
+
+        return $this->renderWithCspNonces($request, '@WebProfiler/Profiler/services.html.twig', $context + [
             'total' => \count($services),
-            'services' => \array_slice($services, ($page - 1) * $limit, $limit, true),
-            'page' => $page,
+            'services' => \array_slice($services, ($context['page'] - 1) * $limit, $limit, true),
             'pages' => $pages,
         ]);
     }
@@ -436,15 +460,20 @@ class ProfilerController
     }
 
     /**
-     * @return array<string, array{class: string, alias: string, tags: array<string, string>}>
+     * @return array<string, array{class: string, alias: string, visibility: string, tags: array<string, string>, options?: array<string, bool>}>
      */
-    private function findServices(string $file, string $query): array
+    private function findServices(string $file, string $query, string $visibility, string $serviceId = ''): array
     {
         $services = [];
         $container = XmlUtils::loadFile($file);
         foreach ($container->getElementsByTagName('service') as $service) {
             $id = $service->getAttribute('id');
             if ('' === $id || str_starts_with($id, '.') || 'services' !== $service->parentNode->localName) {
+                continue;
+            }
+
+            $access = 'true' === $service->getAttribute('public') ? 'public' : 'private';
+            if (('' !== $serviceId && $serviceId !== $id) || ('' !== $visibility && $access !== $visibility)) {
                 continue;
             }
 
@@ -463,7 +492,21 @@ class ProfilerController
                 continue;
             }
 
-            $services[$id] = ['class' => $class, 'alias' => $alias, 'tags' => $tags];
+            $services[$id] = ['class' => $class, 'alias' => $alias, 'visibility' => $access, 'tags' => $tags];
+            if ('' !== $serviceId) {
+                if ('' === $alias) {
+                    $services[$id]['options'] = [
+                        'Shared' => 'false' !== $service->getAttribute('shared'),
+                        'Lazy' => 'true' === $service->getAttribute('lazy'),
+                        'Synthetic' => 'true' === $service->getAttribute('synthetic'),
+                        'Abstract' => 'true' === $service->getAttribute('abstract'),
+                        'Autowired' => 'true' === $service->getAttribute('autowire'),
+                        'Autoconfigured' => 'true' === $service->getAttribute('autoconfigure'),
+                    ];
+                }
+
+                break;
+            }
         }
 
         ksort($services, \SORT_NATURAL | \SORT_FLAG_CASE);

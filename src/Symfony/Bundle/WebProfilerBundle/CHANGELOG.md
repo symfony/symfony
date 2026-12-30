@@ -9,7 +9,7 @@ CHANGELOG
  * Add a Theme tab to the Form panel, listing the candidate blocks of each form part, the block rendered and the template defining it
  * Show the prototype of collections in the Form panel
  * Add an "Inbound Webhooks" panel
- * Add a page to search the current container by service ID, class or tag
+ * Add a page to search the current container by service ID, class or tag, filter by visibility and inspect service definitions
 
 8.2
 ---

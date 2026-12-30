@@ -1,5 +1,7 @@
 {% extends '@WebProfiler/Profiler/layout.html.twig' %}
 
+{% set filters = {q: query, visibility: visibility, page: page} %}
+
 {% block title %}Container services - Symfony Profiler{% endblock %}
 
 {% block summary %}
@@ -20,8 +22,16 @@
                 <input type="search" id="service-search" name="q" value="{{ query }}">
             </div>
             <div class="form-group">
+                <label for="service-visibility">Visibility</label>
+                <select id="service-visibility" name="visibility">
+                    <option value="">All</option>
+                    <option value="public" {{ visibility == 'public' ? 'selected' }}>Public</option>
+                    <option value="private" {{ visibility == 'private' ? 'selected' }}>Private</option>
+                </select>
+            </div>
+            <div class="form-group">
                 <button type="submit" class="btn btn-sm">Search services</button>
-                {% if query != '' %}<a href="{{ path('_profiler_services') }}">Reset</a>{% endif %}
+                {% if query != '' or visibility != '' %}<a href="{{ path('_profiler_services') }}">Reset</a>{% endif %}
             </div>
         </form>
     </div>
@@ -34,9 +44,9 @@
     {% if services %}
         {% if pages > 1 %}
             <nav aria-label="Service pages">
-                {% if page > 1 %}<a href="{{ path('_profiler_services', {q: query, page: page - 1}) }}" rel="prev">Previous</a>{% endif %}
+                {% if page > 1 %}<a href="{{ path('_profiler_services', filters|merge({page: page - 1})) }}" rel="prev">Previous</a>{% endif %}
                 Page {{ page }} of {{ pages }}
-                {% if page < pages %}<a href="{{ path('_profiler_services', {q: query, page: page + 1}) }}" rel="next">Next</a>{% endif %}
+                {% if page < pages %}<a href="{{ path('_profiler_services', filters|merge({page: page + 1})) }}" rel="next">Next</a>{% endif %}
             </nav>
         {% endif %}
 
@@ -45,23 +55,25 @@
                 <tr>
                     <th scope="col">Service ID</th>
                     <th scope="col">Class</th>
+                    <th scope="col">Visibility</th>
                     <th scope="col">Tags</th>
                 </tr>
             </thead>
             <tbody>
                 {% for id, service in services %}
                     <tr>
-                        <td>{{ id }}</td>
+                        <td><a href="{{ path('_profiler_services', filters|merge({service: id})) }}">{{ id }}</a></td>
                         <td>
                             {% if service.alias != '' %}
-                                Alias for <a href="{{ path('_profiler_services', {q: service.alias}) }}">{{ service.alias }}</a>
+                                Alias for {{ _self.alias(service.alias, filters) }}
                             {% else %}
                                 {{ service.class }}
                             {% endif %}
                         </td>
+                        <td>{{ service.visibility|capitalize }}</td>
                         <td>
                             {% for tag in service.tags %}
-                                <a href="{{ path('_profiler_services', {q: tag}) }}">{{ tag }}</a>
+                                <a href="{{ path('_profiler_services', {q: tag, visibility: visibility}) }}">{{ tag }}</a>
                             {% endfor %}
                         </td>
                     </tr>
@@ -70,3 +82,7 @@
         </table>
     {% endif %}
 {% endblock %}
+
+{% macro alias(target, filters) -%}
+    {% if target starts with '.' %}{{ target }}{% else %}<a href="{{ path('_profiler_services', filters|merge({service: target})) }}">{{ target }}</a>{% endif %}
+{%- endmacro %}

@@ -36,6 +36,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
                 service('web_profiler.csp.handler'),
                 param('kernel.project_dir'),
                 $builder->getParameter('kernel.debug') ? param('debug.container.dump') : false,
+                closure([service('service_container'), 'getRemovedIds']),
             ])
 
         ->set('web_profiler.controller.router', RouterController::class)

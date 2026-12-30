@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T06:43:41Z
+
+Thanks! While comparing your version with the old code, I found that it also fixes a bug. `replace()` with a longer path left the list of indices unsorted, so a later `remove()` could mix up properties and indices. That's why I moved the PR to 7.4 and added a test for this case.
+
+I also squashed the commits. `array_splice()` doesn't need a backslash.

@@ -218,6 +218,40 @@ class FormTest extends TestCase
         $this->assertSame(['b' => '2', 'c' => '3', 'd' => '4', 'f' => '6'], (new Form($formNode, 'http://example.com'))->getValues());
     }
 
+    #[DataProvider('provideFormsWithAnAmbiguousId')]
+    public function testFieldsBelongToOneFormOnly(string $html, array ...$expectedValues)
+    {
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<html><body>'.$html.'</body></html>');
+
+        foreach ($expectedValues as $i => $values) {
+            $this->assertSame($values, (new Form($dom->getElementsByTagName('form')->item($i), 'http://example.com'))->getValues());
+        }
+    }
+
+    public static function provideFormsWithAnAmbiguousId(): iterable
+    {
+        yield 'same id' => [
+            '<form id="foo"><input name="a" value="1"></form><form id="foo"><input name="b" value="2"><input form="foo" name="c" value="3"></form><input form="foo" name="d" value="4">',
+            ['a' => '1', 'c' => '3', 'd' => '4'],
+            ['b' => '2'],
+        ];
+        yield 'empty id' => [
+            '<form id=""><input name="a" value="1"></form><form id=""><input name="b" value="2"></form><input form="" name="c" value="3">',
+            ['a' => '1'],
+            ['b' => '2'],
+        ];
+        yield 'id of another element' => [
+            '<div id="foo"><form id="foo"><input name="a" value="1"></form></div><input form="foo" name="b" value="2">',
+            ['a' => '1'],
+        ];
+        yield 'id of a form in a template' => [
+            '<template><form id="foo"></form></template><form id="foo"><input name="a" value="1"></form><input form="foo" name="b" value="2">',
+            [],
+            ['a' => '1', 'b' => '2'],
+        ];
+    }
+
     public function testMultiValuedFields()
     {
         $form = $this->createForm('<form>

@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T15:38:48Z
+
+I talked to @ondrejmirtes during SymfonyCon and we agreed on the names and the approach I propose, which is the one that makes sense to me (unlike tagging all classes to change a default)
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T16:22:48Z
+
+Thanks @chalasr. They were not left out on purpose. I went through all the docs again and tagged every released method that they call with named arguments, so also `Dotenv::loadEnv()` or `new DatePoint(timezone: ...)` for example. The full list is in the description.
+
+I also added the tag to `#[RedirectFrom]` and `ZeroComparisonConstraintTrait`, and rebased the PR.

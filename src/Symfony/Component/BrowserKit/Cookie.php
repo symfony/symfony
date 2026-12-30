@@ -162,7 +162,7 @@ class Cookie
 
             if ('secure' === $attribute) {
                 // Ignore the secure flag if the original URI is not given or is not HTTPS
-                if (null === $url || !isset($urlParts['scheme']) || 'https' !== $urlParts['scheme']) {
+                if (null === $url || !isset($urlParts['scheme']) || 'https' !== strtolower($urlParts['scheme'])) {
                     continue;
                 }
 

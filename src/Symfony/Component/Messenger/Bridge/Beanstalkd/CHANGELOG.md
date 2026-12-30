@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Show the number of delayed jobs in `messenger:stats`
+
 8.2
 ---
 

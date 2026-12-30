@@ -30,6 +30,14 @@ final class BeanstalkdTransportTest extends TestCase
         $this->assertInstanceOf(TransportInterface::class, $transport);
     }
 
+    public function testQueueStats()
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getQueueStats')->willReturn(['count' => 3, 'delayed' => 0]);
+
+        $this->assertSame(['count' => 3, 'delayed' => 0], $this->getTransport(null, $connection)->getQueueStats());
+    }
+
     public function testReceivesMessages()
     {
         $transport = $this->getTransport(

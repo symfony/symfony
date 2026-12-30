@@ -17,14 +17,14 @@ use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\SentForRetryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
-use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
 /**
  * @author Antonio Pauletich <antonio.pauletich95@gmail.com>
  */
-class BeanstalkdReceiver implements KeepaliveReceiverInterface, MessageCountAwareInterface
+class BeanstalkdReceiver implements KeepaliveReceiverInterface, QueueStatsAwareInterface
 {
     private SerializerInterface $serializer;
 
@@ -82,6 +82,11 @@ class BeanstalkdReceiver implements KeepaliveReceiverInterface, MessageCountAwar
     public function getMessageCount(): int
     {
         return $this->connection->getMessageCount();
+    }
+
+    public function getQueueStats(): array
+    {
+        return $this->connection->getQueueStats();
     }
 
     private function findBeanstalkdReceivedStampId(Envelope $envelope): string

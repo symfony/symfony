@@ -339,6 +339,21 @@ CSV
             , $this->encoder->encode([[]], 'csv', [CsvEncoder::HEADERS_KEY => ['@c', 'd']]));
     }
 
+    /**
+     * @testWith ["\n=1+1"]
+     *           ["\u0000=1+1"]
+     *           ["\uFF1D1+1"]
+     *           ["\uFF0B1+1"]
+     *           ["\uFF0D1+1"]
+     *           ["\uFF20SUM(1,1)"]
+     */
+    public function testEncodeFormulasWithLessCommonStartCharacters(string $value)
+    {
+        $this->assertStringContainsString("'".$value, $this->encoder->encode([$value], 'csv', [CsvEncoder::ESCAPE_FORMULAS_KEY => true]));
+        $this->assertStringContainsString("'".$value, $this->encoder->encode([[$value => 1]], 'csv', [CsvEncoder::ESCAPE_FORMULAS_KEY => true]));
+        $this->assertStringNotContainsString("'", $this->encoder->encode([$value], 'csv'));
+    }
+
     public function testDoNotEncodeFormulas()
     {
         $this->assertSame(<<<'CSV'

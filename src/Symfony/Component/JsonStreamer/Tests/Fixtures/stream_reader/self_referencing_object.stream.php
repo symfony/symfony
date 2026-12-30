@@ -42,14 +42,10 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $valueT
             }
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "array" value for "Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy|null".');
         }
-        $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);
-        if (\is_array($data)) {
-            return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($stream, $offset, $length, []);
+        if (\Symfony\Component\JsonStreamer\Read\Decoder::isNull($stream, $offset)) {
+            return \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);
         }
-        if (null === $data) {
-            return null;
-        }
-        throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy|null'));
+        return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($stream, $offset, $length, []);
     };
     return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($stream, 0, null, []);
 };

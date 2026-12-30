@@ -13,10 +13,12 @@ namespace Symfony\Component\Mailer\Tests\Transport;
 
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
 use Symfony\Component\Mailer\Tests\Transport\Smtp\DummyStream;
 use Symfony\Component\Mailer\Transport\FailoverTransport;
 use Symfony\Component\Mailer\Transport\RoundRobinTransport;
@@ -365,5 +367,36 @@ class RoundRobinTransportTest extends TestCase
         $this->assertSame($deadTransports, iterator_to_array($p->getValue($transport)));
 
         return $cursor;
+    }
+
+    public function testUnconfirmedDeliveryIsNotRetriedWhenDisabled()
+    {
+        $e = new UnconfirmedDeliveryException('Reply lost.');
+        $calls = 0;
+        $transports = [];
+        for ($i = 0; $i < 2; ++$i) {
+            $transports[$i] = $this->createStub(TransportInterface::class);
+            $transports[$i]->method('send')->willReturnCallback(static function () use ($e, &$calls) {
+                if (1 === ++$calls) {
+                    throw $e;
+                }
+
+                return null;
+            });
+        }
+        $transport = new RoundRobinTransport($transports, 60, new NullLogger(), false);
+
+        try {
+            $transport->send(new RawMessage('test'));
+            $this->fail('An exception should have been thrown.');
+        } catch (UnconfirmedDeliveryException $thrown) {
+            $this->assertSame($e, $thrown);
+        }
+
+        $this->assertSame(1, $calls);
+
+        $transport->send(new RawMessage('next'));
+
+        $this->assertSame(2, $calls);
     }
 }

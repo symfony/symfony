@@ -14,6 +14,7 @@ namespace Symfony\Component\Mailer\Tests;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\Mailer\Bridge\SendPulse\Transport\SendPulseApiTransport;
 use Symfony\Component\Mailer\Envelope;
@@ -79,6 +80,21 @@ class TransportTest extends TestCase
             'failover(roundrobin(dummy://a dummy://b)?retry_period=5 dummy://b)?retry_period=15',
             new FailoverTransport([new RoundRobinTransport([$transportA, $transportB], 5), $transportB], 15),
         ];
+
+        yield 'failover transport without retrying unconfirmed deliveries' => [
+            'failover(dummy://a dummy://b)?retry_unconfirmed=0',
+            new FailoverTransport([$transportA, $transportB], 60, new NullLogger(), false),
+        ];
+
+        yield 'round robin transport with all options' => [
+            'roundrobin(dummy://a dummy://b)?retry_unconfirmed=false&retry_period=15',
+            new RoundRobinTransport([$transportA, $transportB], 15, new NullLogger(), false),
+        ];
+
+        yield 'nested transport with all options, followed by another transport' => [
+            'failover(roundrobin(dummy://a dummy://b)?retry_period=5&retry_unconfirmed=0 dummy://a)?retry_unconfirmed=1',
+            new FailoverTransport([new RoundRobinTransport([$transportA, $transportB], 5, new NullLogger(), false), $transportA]),
+        ];
     }
 
     #[DataProvider('fromDsnProvider')]
@@ -120,6 +136,10 @@ class TransportTest extends TestCase
         yield 'not a valid DSN' => ['something not a dsn', 'The mailer DSN must contain a scheme.'];
 
         yield 'failover not closed' => ['failover(dummy://a', 'The mailer DSN must contain a scheme.'];
+
+        yield 'unknown failover option' => ['failover(dummy://a dummy://b)?foo=1', 'The mailer DSN has some garbage at the end.'];
+
+        yield 'not a boolean' => ['failover(dummy://a dummy://b)?retry_unconfirmed=maybe', 'The "retry_unconfirmed" option of the "failover" mailer DSN must be a boolean.'];
 
         yield 'not a valid keyword' => ['foobar(dummy://a)', 'The "foobar" keyword is not valid (valid ones are "failover", "roundrobin")'];
     }

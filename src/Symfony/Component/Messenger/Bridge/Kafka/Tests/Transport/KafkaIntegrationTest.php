@@ -12,7 +12,9 @@
 namespace Symfony\Component\Messenger\Bridge\Kafka\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -39,6 +41,9 @@ use Symfony\Component\Messenger\Worker;
 
 #[RequiresPhpExtension('rdkafka')]
 #[Group('integration')]
+// Keep native Kafka clients out of the shared integration test process at shutdown.
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 class KafkaIntegrationTest extends TestCase
 {
     public function testBatchReportsWhichRecordsReachedKafka()

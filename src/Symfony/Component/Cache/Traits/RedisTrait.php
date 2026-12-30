@@ -12,6 +12,7 @@
 namespace Symfony\Component\Cache\Traits;
 
 use Predis\Command\Redis\UNLINK;
+use Predis\CommunicationException;
 use Predis\Connection\Aggregate\ClusterInterface;
 use Predis\Connection\Aggregate\RedisCluster;
 use Predis\Connection\Aggregate\ReplicationInterface;
@@ -19,6 +20,7 @@ use Predis\Connection\Cluster\ClusterInterface as Predis2ClusterInterface;
 use Predis\Connection\Cluster\RedisCluster as Predis2RedisCluster;
 use Predis\Connection\NodeConnectionInterface;
 use Predis\Connection\Replication\ReplicationInterface as Predis2ReplicationInterface;
+use Predis\Connection\Resource\Exception\StreamInitException;
 use Predis\Response\ErrorInterface;
 use Predis\Response\Status;
 use Relay\Cluster as RelayCluster;
@@ -594,8 +596,11 @@ trait RedisTrait
         }
 
         $result = [];
+        $connection = $this->redis instanceof \Predis\ClientInterface ? $this->redis->getConnection() : null;
 
-        if (($this->redis instanceof \Predis\ClientInterface && ($this->redis->getConnection() instanceof ClusterInterface || $this->redis->getConnection() instanceof Predis2ClusterInterface)) || $this->redis instanceof RelayCluster) {
+        if ($connection instanceof RedisCluster || $connection instanceof Predis2RedisCluster) {
+            $values = $this->fetchFromPredisCluster($connection, $ids);
+        } elseif ($connection instanceof ClusterInterface || $connection instanceof Predis2ClusterInterface || $this->redis instanceof RelayCluster) {
             $values = $this->pipeline(static function () use ($ids) {
                 foreach ($ids as $id) {
                     yield 'get' => [$id];
@@ -897,5 +902,75 @@ trait RedisTrait
         }
 
         return $options;
+    }
+
+    /**
+     * Reads items using one pipeline per node.
+     */
+    private function fetchFromPredisCluster(RedisCluster|Predis2RedisCluster $cluster, array $ids): array
+    {
+        $values = $commands = [];
+
+        foreach ($ids as $id) {
+            $values[$id] = null;
+            $commands[$id] = $this->redis->createCommand('get', [$id]);
+        }
+
+        // Predis guesses the nodes until the slot map is loaded: the second round is for the keys that Redis redirected
+        for ($round = 0; $round < 2 && 1 < \count($commands); ++$round) {
+            $nodes = $batches = $moved = [];
+
+            try {
+                foreach ($commands as $id => $command) {
+                    $node = $cluster instanceof Predis2RedisCluster ? $cluster->getConnectionByCommand($command) : $cluster->getConnection($command);
+                    $nodes[$nodeId = spl_object_id($node)] = $node;
+                    $batches[$nodeId][$id] = $command;
+                }
+
+                foreach ($batches as $nodeId => $batch) {
+                    $pipeline = (new \Predis\Client($nodes[$nodeId], $this->redis->getOptions()))->pipeline();
+                    foreach ($batch as $command) {
+                        $pipeline->executeCommand($command);
+                    }
+
+                    foreach (array_combine(array_keys($batch), $pipeline->execute()) as $id => $value) {
+                        $error = $value instanceof ErrorInterface ? $value->getErrorType() : null;
+
+                        if ('MOVED' === $error) {
+                            $moved[$nodeId] = $nodes[$nodeId];
+                        } elseif ('ASK' !== $error && 'CLUSTERDOWN' !== $error) {
+                            $values[$id] = $value;
+                            unset($commands[$id]);
+                        }
+                    }
+                }
+
+                if (!$moved) {
+                    break;
+                }
+
+                foreach ($moved as $node) {
+                    // Predis < 3 remembers the nodes it guessed even after loading the slot map
+                    $cluster->remove($node);
+                    $cluster->add($node);
+                }
+                $cluster instanceof Predis2RedisCluster ? $cluster->askSlotMap($node) : $cluster->askSlotsMap($node);
+            } catch (\Throwable $e) {
+                // Pending replies must not be read by the next commands
+                $this->redis->disconnect();
+
+                if (!$e instanceof CommunicationException && !$e instanceof StreamInitException) {
+                    throw $e;
+                }
+                break;
+            }
+        }
+
+        // The cluster connection follows redirections and recovers from failures
+        foreach ($commands as $id => $command) {
+            $values[$id] = $this->redis->executeCommand($command);
+        }
+
+        return $values;
     }
 }

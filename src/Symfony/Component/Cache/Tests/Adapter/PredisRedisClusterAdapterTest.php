@@ -25,4 +25,25 @@ class PredisRedisClusterAdapterTest extends AbstractRedisAdapterTestCase
 
         self::$redis = RedisAdapter::createConnection('redis:?host['.str_replace(' ', ']&host[', $hosts).']', ['class' => \Predis\Client::class, 'redis_cluster' => true, 'prefix' => 'prefix_']);
     }
+
+    public function testBulkReadsFollowRedirections()
+    {
+        $host = explode(' ', getenv('REDIS_CLUSTER_HOSTS'))[0];
+        $createCache = static fn () => new RedisAdapter(RedisAdapter::createConnection('redis:?host['.$host.']', ['class' => \Predis\Client::class, 'redis_cluster' => true, 'prefix' => 'prefix_']), 'redirections');
+        $values = [];
+        for ($i = 0; $i < 32; ++$i) {
+            $values['key_'.$i] = "value\0\xFF\r\n".$i;
+        }
+
+        $cache = $createCache();
+        foreach ($values as $key => $value) {
+            $cache->saveDeferred($cache->getItem($key)->set($value)->expiresAfter(60));
+        }
+        $this->assertTrue($cache->commit());
+
+        foreach ($createCache()->getItems(array_keys($values)) as $key => $item) {
+            $this->assertSame($values[$key], $item->get());
+        }
+        $this->assertTrue($cache->clear());
+    }
 }

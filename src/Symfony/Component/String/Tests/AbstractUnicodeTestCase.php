@@ -531,6 +531,10 @@ END'],
                 ["L'homme Qui Rit Aujourd'hui", "l'homme qui rit aujourd'hui", true],
                 ["Mr O'brien", "mr o'brien", true],
                 ["Cafe\u{301}'s 'Quoted' Text", "cafe\u{301}'s 'quoted' text", true],
+                ["За\u{301}мок Двери", "за\u{301}мок двери", true],
+                ["A\u{301}b\u{323}\u{302}c D", "a\u{301}b\u{323}\u{302}c d", true],
+                ["Те\u{488}ст Два", "те\u{488}ст два", true],
+                ["1\u{FE0F}\u{20E3}First 2\u{FE0F}\u{20E3}Second", "1\u{FE0F}\u{20E3}first 2\u{FE0F}\u{20E3}second", true],
             ]
         );
     }

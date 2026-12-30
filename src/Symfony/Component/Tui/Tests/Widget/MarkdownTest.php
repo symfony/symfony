@@ -92,6 +92,75 @@ class MarkdownTest extends TestCase
         yield 'bare domain' => ['See www.example.com', 'See www.example.com (http://www.example.com)'];
     }
 
+    /**
+     * @param list<string> $expected the rows without their styles, with the hyperlinks as {URL|text}
+     */
+    #[DataProvider('clickableLinkProvider')]
+    public function testLinkIsClickable(string $markdown, int $columns, array $expected)
+    {
+        $lines = $this->createMarkdown($markdown)->render(new RenderContext($columns, 24));
+
+        $this->assertSame($expected, self::showHyperlinks($lines));
+    }
+
+    /**
+     * @return iterable<string, array{string, int, list<string>}>
+     */
+    public static function clickableLinkProvider(): iterable
+    {
+        yield 'text and URL' => ['See [the docs](https://x.org/a), now', 60, ['See {https://x.org/a|the docs (https://x.org/a)}, now']];
+        yield 'bare URL' => ['See https://x.org/a now', 60, ['See {https://x.org/a|https://x.org/a} now']];
+        yield 'bare domain' => ['See www.x.org', 60, ['See {http://www.x.org|www.x.org (http://www.x.org)}']];
+        yield 'bare email' => ['Ask me@x.org now', 60, ['Ask {mailto:me@x.org|me@x.org} now']];
+        yield 'bold and code in the text' => ['[a **b** `c` d](https://x.org)', 60, ['{https://x.org|a b c d (https://x.org)}']];
+        yield 'same URL twice' => ['[a](https://x.org) [b](https://x.org)', 60, ['{https://x.org|a (https://x.org)} {https://x.org|b (https://x.org)}']];
+        yield 'over several rows' => ['See [the docs](https://x.org/some/path) now', 14, [
+            'See {https://x.org/some/path|the docs}',
+            '{https://x.org/some/path|(https://x.org}',
+            '{https://x.org/some/path|/some/path)}',
+            'now',
+        ]];
+        yield 'line break in the text' => ["[the\ndocs](https://x.org)", 60, ['{https://x.org|the}', '{https://x.org|docs (https://x.org)}']];
+        yield 'after a zero-width space' => ["ab\u{200B}[https://x.org/a](https://x.org/a)", 15, ['ab', '{https://x.org/a|https://x.org/a}']];
+        yield 'heading' => ['# [a **b** c](https://x.org)', 9, ['{https://x.org|a b c}', '{https://x.org|(https://}', '{https://x.org|x.org)}']];
+        yield 'list' => ['- [a](https://x.org/b)', 12, ['• {https://x.org/b|a}', '  {https://x.org/b|(https://x}', '  {https://x.org/b|.org/b)}']];
+        yield 'blockquote' => ['> [a](https://x.org/b)', 12, ['│ {https://x.org/b|a}', '│ {https://x.org/b|(https://x}', '│ {https://x.org/b|.org/b)}']];
+        yield 'table' => ["| a | b |\n|---|---|\n| https://x.org/b | c |", 18, [
+            '┌────────────┬───┐',
+            '│ a          │ b │',
+            '├────────────┼───┤',
+            '│ {https://x.org/b|https://x.} │ c │',
+            '│ {https://x.org/b|org/b}      │   │',
+            '└────────────┴───┘',
+        ]];
+        yield 'non-ASCII URL' => ['https://x.org/é', 60, ['{https://x.org/%C3%A9|https://x.org/é}']];
+        yield 'no URL' => ['[a]()', 60, ['a ()']];
+        yield 'fragment' => ['[a](#b)', 60, ['a (#b)']];
+        yield 'relative path' => ['[a](../b.md)', 60, ['a (../b.md)']];
+        yield 'absolute path' => ['[a](/b.md)', 60, ['a (/b.md)']];
+        yield 'line of a file' => ['[a](README.md:12)', 60, ['a (README.md:12)']];
+        yield 'host and port' => ['[a](localhost:80/b)', 60, ['a (localhost:80/b)']];
+        yield 'Windows path' => ['[a](C:/b.md)', 60, ['a (C:/b.md)']];
+    }
+
+    public function testLinkOverSeveralRowsHasOneId()
+    {
+        $markdown = 'See [the docs](https://x.org/some/path) or [this](https://x.org/other)';
+        $lines = $this->createMarkdown($markdown)->render(new RenderContext(14, 24));
+
+        preg_match_all('/\x1b\]8;id=([^;]+);([^\x07]+)\x07/', implode('', $lines), $matches, \PREG_SET_ORDER);
+        $ids = [];
+        foreach ($matches as [, $id, $url]) {
+            $ids[$url][] = $id;
+        }
+
+        $this->assertSame(['https://x.org/some/path', 'https://x.org/other'], array_keys($ids));
+        $this->assertGreaterThan(1, \count($ids['https://x.org/some/path']));
+        $this->assertCount(1, array_unique($ids['https://x.org/some/path']));
+        $this->assertNotContains($ids['https://x.org/some/path'][0], $ids['https://x.org/other']);
+        $this->assertSame($lines, $this->createMarkdown($markdown)->render(new RenderContext(14, 24)));
+    }
+
     public function testRenderUnattachedUsesDefaultElementStyles()
     {
         $md = new MarkdownWidget("# Hello\n\nsome **bold** and *italic* text");
@@ -177,6 +246,8 @@ class MarkdownTest extends TestCase
     public function testControlCharactersWrittenAsEntitiesAreStripped(string $markdown)
     {
         $content = implode("\n", $this->createMarkdown($markdown)->render(new RenderContext(60, 24)));
+        // The hyperlink of the link itself
+        $content = str_replace(["\x1b]8;id=ff295cdb;https://example.com\x07", "\x1b]8;;\x07"], '', $content);
 
         $this->assertStringContainsString(']0;title', $content);
         $this->assertDoesNotMatchRegularExpression("/\x1b\\]|\x07|\xc2[\x80-\x9f]/", $content);
@@ -528,6 +599,16 @@ class MarkdownTest extends TestCase
         yield 'unclosed comment in an attribute' => ["<div title=\"<!--\">\nhello\n</div>", ['<div title="<!--">', 'hello', '</div>']];
         yield 'script' => ["<script>\nif (a <!--b) x();\n</script>", ['<script>', 'if (a <!--b) x();', '</script>']];
         yield 'comment in a script' => ["<script>\nx = '<!-- c -->';\n</script>", ['<script>', "x = '<!-- c -->';", '</script>']];
+    }
+
+    /**
+     * @param string[] $lines
+     *
+     * @return string[]
+     */
+    private static function showHyperlinks(array $lines): array
+    {
+        return array_map(static fn (string $line): string => AnsiUtils::stripAnsiCodes(preg_replace('/\x1b\]8;id=[^;]+;([^\x07]+)\x07((?:(?!\x1b\]).)*)\x1b\]8;;\x07/u', '{$1|$2}', $line)), $lines);
     }
 
     /**

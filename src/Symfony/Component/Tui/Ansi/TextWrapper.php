@@ -32,8 +32,8 @@ final class TextWrapper
     private const SGR_OFF_PATTERN = '/^(?:\e\[(?:0|2[2-57-9]|[345]9|4:0)?(?:;(?:0|2[2-57-9]|[345]9|4:0)?)*m)+/';
     // Soft hyphens outside string sequences, like the target of a hyperlink
     private const SOFT_HYPHEN_PATTERN = '/\e[P\]_\^X][^\x07\e]*+(*SKIP)(*FAIL)|\xC2\xAD/';
-    // The same, and the positions after a zero-width space
-    private const BREAK_PATTERN = '/\e[P\]_\^X][^\x07\e]*+(*SKIP)(*FAIL)|\xC2\xAD|(?<=\xE2\x80\x8B)/';
+    // The same, and the positions after a zero-width space. After such a space, preg_split() goes on one character later, so past the ESC of a sequence that follows
+    private const BREAK_PATTERN = '/(?<=\xE2\x80\x8B)|(?:\e|(?<=\e))[P\]_\^X][^\x07\e]*+(*SKIP)(*FAIL)|\xC2\xAD/';
 
     /**
      * Wrap a single line into chunks with position tracking.

@@ -559,6 +559,7 @@ class TextWrapperTest extends TestCase
         yield 'soft hyphen before the end of a style' => ["first \e[1mab foo\u{AD}\e[22m", 6, ['first', "\e[1mab foo\e[22m"]];
         yield 'soft hyphen after the start of a style' => ["ab \e[1m\u{AD}foo\e[22m", 5, ["ab \e[1m", "\e[1mfoo\e[22m"]];
         yield 'zero-width space in a style' => ["\e[4mfoo\u{200B}bar\e[24m", 4, ["\e[4mfoo\e[24m", "\e[4mbar\e[24m"]];
+        yield 'zero-width space before a hyperlink' => ["foo\u{200B}\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07bar\e]8;;\x07", 4, ['foo', "\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07bar\e]8;;\x07"]];
         yield 'not in a hyperlink target' => ["\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07foo\u{AD}bar\e]8;;\x07", 4, ["\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07foo-\e]8;;\x07", "\e]8;;https://x.org/a\u{200B}b\u{AD}c\x07bar\e]8;;\x07"]];
         yield 'not in the hyperlink target of a line that fits' => ["\e]8;;https://x.org/a\u{AD}b\x07foo\u{AD}bar\e]8;;\x07", 6, ["\e]8;;https://x.org/a\u{AD}b\x07foobar\e]8;;\x07"]];
     }

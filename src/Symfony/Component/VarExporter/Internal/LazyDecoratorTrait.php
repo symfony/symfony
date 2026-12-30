@@ -136,7 +136,7 @@ trait LazyDecoratorTrait
 
     public function __unset($name): void
     {
-        if ($this->lazyObjectState->initializer) {
+        if ($this->lazyObjectState->initializer || isset($this->lazyObjectState->realInstance)) {
             unset($this->lazyObjectState->realInstance->$name);
         }
     }
@@ -149,6 +149,10 @@ trait LazyDecoratorTrait
     public function __unserialize($data): void
     {
         $this->lazyObjectState = new LazyObjectState();
+
+        foreach (Registry::$classResetters[$this::class] ??= Registry::getClassResetters($this::class) as $reset) {
+            $reset($this, ["\0".self::class."\0lazyObjectState" => true]);
+        }
         $this->lazyObjectState->realInstance = $data[0];
     }
 

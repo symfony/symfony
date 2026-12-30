@@ -475,6 +475,23 @@ class LazyProxyTraitTest extends TestCase
     }
 
     #[RequiresPhp('>=8.4.0')]
+    #[DataProvider('provideProxiedTypesWithInterfaceProperties')]
+    public function testPropertiesOfUnserializedProxy(string $class, array $interfaces)
+    {
+        $object = unserialize(serialize($this->createLazyProxy($class, static fn () => new Properties(), $interfaces)));
+
+        $this->assertSame(123, $object->number);
+        $this->assertSame(['real'], $object->list);
+
+        $object->list = ['written'];
+        $this->assertSame(['written'], $object->initializeLazyObject()->list);
+
+        unset($object->list);
+        $this->assertFalse(isset($object->list));
+        $this->assertFalse($object->resetLazyObject());
+    }
+
+    #[RequiresPhp('>=8.4.0')]
     public function testIndirectModificationInProtectedScope()
     {
         $real = new Properties();

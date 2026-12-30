@@ -44,6 +44,8 @@ final class PseudoLocalizationTranslatorTest extends TestCase
             ['<p>″≤″</p>', '<p>&quot;&lt;&quot;</p>', self::getIsolatedOptions(['parse_html' => true, 'accents' => true])],
             ['Symfony is an Open Source, community-driven project with thousands of contributors. ~~~~~~~ ~~ ~~~~ ~~~~~~~ ~~~~~~~ ~~ ~~~~ ~~~~~~~~~~~~~ ~~~~~~~~~~~~~ ~~~~~~~ ~~ ~~~', 'Symfony is an Open Source, community-driven project with thousands of contributors.', self::getIsolatedOptions(['expansion_factor' => 2.0])],
             ['<p>👇👇👇👇👇👇👇</p>', '<p>👇👇👇👇👇👇👇</p>', self::getIsolatedOptions(['parse_html' => true])],
+            ['ƒöö<br>ƀåŕ <img src="a.png" alt="ƀåŕ">', 'foo<br/>bar <img src="a.png" alt="bar">', self::getIsolatedOptions(['parse_html' => true, 'localizable_html_attributes' => ['alt'], 'accents' => true])],
+            ['ƒöö<wbr>ƀåŕ', 'foo<wbr>bar', self::getIsolatedOptions(['parse_html' => true, 'accents' => true])],
         ];
     }
 

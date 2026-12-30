@@ -60,7 +60,7 @@ use Symfony\Component\Tui\Widget\Figlet\FigletRenderer;
  * Sanitizing widgets (which call StringUtils::stripControlBytes on input):
  * InputWidget::setValue and pasted content, EditorWidget/EditorDocument,
  * MarkdownWidget, SettingItem::$currentValue,
- * ProgressBarWidget::setMessage, LoaderWidget::setMessage.
+ * ProgressBarWidget::setMessage, LoaderWidget::setMessage, ButtonWidget.
  *
  * @experimental
  *

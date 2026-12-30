@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Tui\Style;
 
+use Symfony\Component\Tui\Widget\ButtonWidget;
 use Symfony\Component\Tui\Widget\CancellableLoaderWidget;
 use Symfony\Component\Tui\Widget\CollapsibleWidget;
 use Symfony\Component\Tui\Widget\EditorWidget;
@@ -60,6 +61,10 @@ final class DefaultStyleSheet
             KeyBindingWidget::class.'::action' => new Style(color: 'gray'),
             KeyBindingWidget::class.'::global-key' => new Style(background: 'blue', bold: true),
             KeyBindingWidget::class.'::global-action' => new Style(color: 'gray'),
+
+            // ButtonWidget
+            ButtonWidget::class.'::text:focus' => new Style()->withReverse(),
+            ButtonWidget::class.'::text:disabled' => new Style()->withDim(),
 
             // CancellableLoaderWidget
             CancellableLoaderWidget::class.':focus' => new Style()->withBold(),

@@ -456,27 +456,33 @@ class Connection implements ResetInterface
     }
 
     /**
-     * @return array{count: int, delayed: int, oldest_ready_age: int|null}
+     * @return array{count: int, delayed: int, oldest_ready_age: int|null, in_flight: int}
      */
     public function getQueueStats(): array
     {
         $now = \DateTimeImmutable::createFromTimestamp(microtime(true));
+        $redeliverLimit = $now->modify(\sprintf('-%d seconds', $this->configuration['redeliver_timeout']));
         $query = $this->createQueryBuilder()
-            ->select('COUNT(m.id)', 'COUNT(CASE WHEN m.available_at <= ? THEN 1 END)', 'MIN(m.available_at)')
+            ->select('COUNT(m.id)')
+            ->addSelect('COUNT(CASE WHEN m.delivered_at >= ? THEN 1 END)')
+            ->addSelect('COUNT(CASE WHEN (m.delivered_at IS NULL OR m.delivered_at < ?) AND m.available_at <= ? THEN 1 END)')
+            ->addSelect('MIN(CASE WHEN m.delivered_at IS NULL OR m.delivered_at < ? THEN m.available_at END)')
             ->where('m.queue_name = ?')
-            ->andWhere('m.delivered_at is null OR m.delivered_at < ?')
         ;
 
-        [$total, $ready, $oldest] = $this->executeQuery($query->getSQL(), [
+        [$total, $inFlight, $ready, $oldest] = $this->executeQuery($query->getSQL(), [
+            $redeliverLimit,
+            $redeliverLimit,
             $now,
+            $redeliverLimit,
             $this->configuration['queue_name'],
-            $now->modify(\sprintf('-%d seconds', $this->configuration['redeliver_timeout'])),
-        ], [Types::DATETIME_IMMUTABLE, Types::STRING, Types::DATETIME_IMMUTABLE])->fetchNumeric();
+        ], [Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE, Types::STRING])->fetchNumeric();
 
         return [
             'count' => (int) $ready,
-            'delayed' => $total - $ready,
+            'delayed' => $total - $ready - $inFlight,
             'oldest_ready_age' => $ready ? $now->getTimestamp() - (new \DateTimeImmutable($oldest, $now->getTimezone()))->getTimestamp() : null,
+            'in_flight' => (int) $inFlight,
         ];
     }
 

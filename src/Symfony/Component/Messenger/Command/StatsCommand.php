@@ -54,7 +54,7 @@ class StatsCommand extends Command
                     <info>%command.invocation% <transportNames></info>
 
                 The command also shows the age in seconds of the oldest ready message
-                and the number of delayed messages for transports that provide them.
+                and the numbers of delayed and in-flight messages for transports that provide them.
 
                 The <info>--format</info> option specifies the format of the command output:
 
@@ -116,9 +116,10 @@ class StatsCommand extends Command
                 $stats['count'],
                 isset($stats['oldest_ready_age']) ? $stats['oldest_ready_age'].' s' : '-',
                 $stats['delayed'] ?? '-',
+                $stats['in_flight'] ?? '-',
             ];
         }
-        $io->table(['Transport', 'Count', 'Oldest ready', 'Delayed'], $rows);
+        $io->table(['Transport', 'Count', 'Oldest ready', 'Delayed', 'In flight'], $rows);
 
         if ($uncountableTransports) {
             $errorIo->note(\sprintf('Unable to get message count for the following transports: "%s".', implode('", "', $uncountableTransports)));

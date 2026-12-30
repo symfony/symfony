@@ -1,0 +1,154 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-10-15T15:20:55Z
+
+I'm not sure we need two new base classes for this. A voter can already grant or abstain, with the token and the `Vote` at hand, by implementing `CacheableVoterInterface` directly:
+
+```php
+final class ModeratorVoter implements CacheableVoterInterface
+{
+    public function supportsAttribute(string $attribute): bool { return 'POST_EDIT' === $attribute; }
+
+    public function supportsType(string $subjectType): bool { return is_a($subjectType, Post::class, true); }
+
+    public function vote(TokenInterface $token, mixed $subject, array $attributes, ?Vote $vote = null): int
+    {
+        return \in_array('ROLE_MODERATOR', $token->getRoleNames(), true) ? self::ACCESS_GRANTED : self::ACCESS_ABSTAIN;
+    }
+}
+```
+
+Once `decide()` takes a single attribute in 9.0, the classes don't add much more than this ternary.
+
+Switching a `Voter` to `GrantingVoter` also changes what "no" means. With `allow_if_all_abstain: true`, the access is granted where it was denied. The reason added in `grants()` doesn't show up in the 403 message anymore. And `requestReAuthentication()` is ignored, because the firewall only reads it on a denial.
+
+If the goal is to let `Voter` abstain from its rule, what about allowing `voteOnAttribute()` to return `null`? Existing voters that declare `: bool` keep working.
+
+WDYT? /cc @chalasr
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-10-15T15:40:29Z
+
+The goals are :
+* Getting rid of "Voter" since IMO it contains several debts (cannot abstain from the token nor justify the abstain in the supports method, weird behavior with multiple attributes)
+* Making it clearer that a voter should only rely on two of the three possible values
+* Rely on simpler types (bool) instead of integers and constants
+* I didn't dug enough but maybe it can even provide optimization because on "affirmative" DenyingVoters won't be very useful so they could be skipped entirely (depending on the deny if all abstain)
+
+---------------------------------------------------------------------------
+
+by chalasr at 2026-10-15T16:08:11Z
+
+I agree the special conditions required by each class make the migration cost too high and the result feels confusing overall.
+The null proposal would do the job and looks much cheaper to adopt
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-10-15T16:52:02Z
+
+Thanks both, fair points. Here is what I propose to change:
+- Drop GrantingVoter and DenyingVoter.
+- Let Voter::voteOnAttribute() return null to abstain: vote() then grants if one supported attribute is granted, denies if one is denied, and abstains otherwise.
+- Pass the token and the Vote to Voter::supports() too, as commented-out arguments in 8.x and real ones in 9.0, the way $vote reached voteOnAttribute().
+
+WDYT?
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-10-16T07:37:19Z
+
+One more thought on the practice itself. Authorization rules are usually stated as business rules, one sentence each: "authors can edit their posts", "moderators can edit any post", "a published post cannot be edited". Each sentence goes one way: it either opens access or closes it. None of them adds "and nobody else": that's what the strategy decides when every voter abstains.
+
+A voter that denies everything it doesn't grant writes that "nobody else" into its own rule, and every strategy but one hears it: under "unanimous" the denial wins, under "consensus" it counts against the grants, under "priority" it ends the decision before the voters below it get a say. Only "affirmative" ends the same whether the voter denies or abstains, as long as allow_if_all_abstain stays false, its default, which most projects keep.
+
+Mapping one sentence to one voter, which grants or denies when its rule applies and abstains otherwise, keeps the code reading like the rules, works the same under every strategy, and lets a new rule arrive as a new voter rather than as a change to an existing one, each rule with its own test.
+
+I'd suggest:
+- documenting this on the voters page;
+- beyond the docs, having make:voter ask which way the rule goes, and generate a voter that returns null when its rule doesn't apply, since that's where most voters start.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-10-16T08:09:05Z
+
+I'd leave supports() unchanged, since voteOnAttribute() already receives the token and the Vote.
+I'd document the split as a pattern, but keep make:voter's current default. Under affirmative, a grant still overrides the published-post denial.
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-10-16T11:34:28Z
+
+Agreed on `make:voter`.
+
+On `supports()`, I'd like to argue a bit more. `voteOnAttribute()` does receive the token, but it can only grant or deny: abstaining there is what `null` adds, and a voter then has two ways to abstain, `supports()` and `voteOnAttribute()`, only one of which sees the token. I'd rather give each method one job: `supports()` decides whether the rule applies, `voteOnAttribute()` applies it and keeps returning a `bool`.
+
+So instead of `null`, I'd propose:
+
+- passing the token and the `Vote` to `supports()`, as commented-out arguments in 8.x and real ones in 9.0, the way `$vote` reached `voteOnAttribute()`;
+- giving `supports()` a default implementation that delegates to `supportsAttribute()` and `supportsType()`. A voter can already write it that way today; as the default, a new voter declares its scope once, in the methods the access decision manager caches, and only overrides `supports()` when the scope depends on more.
+
+```php
+abstract class Voter implements VoterInterface, CacheableVoterInterface
+{
+    protected function supports(string $attribute, mixed $subject /* , TokenInterface $token, ?Vote $vote = null */): bool
+    {
+        return $this->supportsAttribute($attribute)
+            && $this->supportsType(\is_object($subject) ? $subject::class : get_debug_type($subject));
+    }
+
+    abstract protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool;
+}
+```
+
+The token in `supports()` also fixes a pattern I've seen in several projects: voters injecting the token storage to read the current user there. Under `isGrantedForUser()`, including the guest checks added in 8.2, the storage still holds the request's token, so such a voter decides for the wrong user.
+
+For existing voters, the migration is a signature change flagged by the debug class loader, with no change in behavior.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-06T19:52:32Z
+
+I'd still go with `voteOnAttribute(): ?bool`, as @chalasr also prefers.
+
+A default `supports()` would make a voter that forgets its scope vote on everything. If its `voteOnAttribute()` returns `null !== $token->getUser()`, a `ROLE_USER` is granted `ROLE_ADMIN` under the default strategy. Today, PHP refuses such a class. New arguments on `supports()` would also trigger a deprecation for every voter out there, while `?bool` needs no change to existing voters. And it's how #67129 abstains too.
+
+Would you rework this PR in that direction, or should we close it?
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-11T11:58:03Z
+
+Reworked. Is this what you had in mind?
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-11T16:23:27Z
+
+Thanks. I'll make sure to include these informations. I'll open the pr for docs and a small change to maker bundle too.
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-11T16:24:20Z
+
+You said allow if all abstain is true : just to make sure but by default it is false right ?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-11T16:43:10Z
+
+Yes, it's false by default. The docs should warn the apps that set it to true.
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-12T10:13:56Z
+
+@marilenaRM thanks! Both classes are gone with the rework. `Voter::vote()` sets `$vote->result` on the `null` path too, `VoterTest` covers direct `vote()` calls and the four strategies, and the docs will explain how attributes combine and how each strategy treats a denial.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:07:59Z
+
+I added the `[BC BREAK]` marker to the CHANGELOG and UPGRADE lines. `voteOnAttribute()` is a protected method of a non-final class, so a parent class that calls it can now get `null`.
+
+/cc @chalasr since you backed this approach, is it good for you?

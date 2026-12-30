@@ -284,6 +284,8 @@ Security
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`.
    Such requests are already granted without calling the voters on lazy firewalls; in 9.0 they will always be granted.
    Use a request listener to block them instead
+ * [BC BREAK] `Voter::voteOnAttribute()` can now return `null` to abstain.
+   Code that calls `voteOnAttribute()`, for example a voter that extends another one, must handle `null`
 
 Validator
 ---------

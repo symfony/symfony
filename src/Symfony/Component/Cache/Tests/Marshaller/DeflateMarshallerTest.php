@@ -161,7 +161,7 @@ class DeflateMarshallerTest extends TestCase
 
     public function testFailedValues()
     {
-        $marshaller = new DeflateMarshaller(new DefaultMarshaller());
+        $marshaller = new DeflateMarshaller(new DefaultMarshaller(false));
 
         $result = $marshaller->marshall([23 => 'cache value', 'failed' => static fn () => null], $failed);
 

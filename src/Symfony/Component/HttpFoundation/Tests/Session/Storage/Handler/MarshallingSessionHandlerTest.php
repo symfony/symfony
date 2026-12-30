@@ -12,6 +12,8 @@
 namespace Symfony\Component\HttpFoundation\Tests\Session\Storage\Handler;
 
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Marshaller\MarshallerInterface;
@@ -181,6 +183,20 @@ class MarshallingSessionHandlerTest extends TestCase
             ->willReturn(true);
 
         $this->assertTrue($marshallingSessionHandler->write('session_id', igbinary_serialize([])));
+    }
+
+    #[RequiresPhpExtension('phpser')]
+    #[TestWith(['write'])]
+    #[TestWith(['updateTimestamp'])]
+    public function testPhpSerEmptyDataIsNotMarshalled(string $method)
+    {
+        $marshaller = $this->createMock(MarshallerInterface::class);
+        $marshaller->expects($this->never())->method('marshall');
+        $this->handler->expects($this->once())->method($method)
+            ->with('session_id', phpser_serialize([]))
+            ->willReturn(true);
+
+        $this->assertTrue((new MarshallingSessionHandler($this->handler, $marshaller))->$method('session_id', phpser_serialize([])));
     }
 
     public function testValidateId()

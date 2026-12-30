@@ -308,6 +308,15 @@ class PropertyPathBuilderTest extends TestCase
         $this->assertEquals($expected, $builder->getPropertyPath());
     }
 
+    public function testRemoveAfterReplaceWithLongerPath()
+    {
+        $builder = new PropertyPathBuilder(new PropertyPath('old1.old2[old3]'));
+        $builder->replace(1, 1, new PropertyPath('new1.new2.new3.new4'));
+        $builder->remove(0);
+
+        $this->assertEquals(new PropertyPath('new1.new2.new3.new4[old3]'), $builder->getPropertyPath());
+    }
+
     public function testRemove()
     {
         $this->builder->remove(3);

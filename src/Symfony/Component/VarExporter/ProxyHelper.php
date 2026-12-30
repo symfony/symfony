@@ -183,6 +183,7 @@ final class ProxyHelper
             $hookedProperties[$name] = [$p, $p->getHooks()];
         }
 
+        $hasInterfaceProperties = false;
         $methodReflectors = [$class?->getMethods(\ReflectionMethod::IS_PUBLIC | \ReflectionMethod::IS_PROTECTED) ?? []];
         foreach ($interfaces as $interface) {
             if (!$interface->isInterface()) {
@@ -191,9 +192,12 @@ final class ProxyHelper
             $methodReflectors[] = $interface->getMethods();
 
             foreach ($interface->getProperties() as $p) {
-                $abstractProperties[$p->name] ??= $p;
-                $hookedProperties[$p->name] ??= [$p, []];
-                $hookedProperties[$p->name][1] += $p->getHooks();
+                if (!isset($abstractProperties[$p->name])) {
+                    $abstractProperties[$p->name] = $p;
+                    $hasInterfaceProperties = true;
+                } elseif (isset($hookedProperties[$p->name])) {
+                    $hookedProperties[$p->name][1] += $p->getHooks();
+                }
             }
         }
 
@@ -208,9 +212,6 @@ final class ProxyHelper
         }
 
         foreach ($hookedProperties as $name => [$p, $methods]) {
-            if ($abstractProperties[$p->name] ?? false) {
-                continue;
-            }
             $type = self::exportType($p);
             $hooks .= "\n    "
                 .($p->isProtected() ? 'protected' : 'public')
@@ -328,7 +329,8 @@ final class ProxyHelper
             $methods = ['initializeLazyObject' => implode('', $body).'    }'] + $methods;
         }
         $body = $methods ? "\n".implode("\n\n", $methods)."\n" : '';
-        $propertyScopes = $class ? self::exportPropertyScopes($class->name, $propertyScopes) : '[]';
+        // The proxy itself declares the properties of interfaces, so their scopes are read at runtime with reflection
+        $propertyScopes = $hasInterfaceProperties ? '' : \sprintf("\n\n    private const LAZY_OBJECT_PROPERTY_SCOPES = %s;", $class ? self::exportPropertyScopes($class->name, $propertyScopes) : '[]');
         $lazyProxyTraitStatement = [];
 
         if (
@@ -364,9 +366,7 @@ final class ProxyHelper
         return <<<EOPHP
             {$parent} implements \\{$interfaces}
             {
-                {$lazyProxyTraitStatement}
-
-                private const LAZY_OBJECT_PROPERTY_SCOPES = {$propertyScopes};
+                {$lazyProxyTraitStatement}{$propertyScopes}
             {$hooks}{$body}}
 
             // Help opcache.preload discover always-needed symbols

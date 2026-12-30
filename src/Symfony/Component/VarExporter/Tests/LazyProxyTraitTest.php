@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\VarExporter\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
@@ -21,9 +22,12 @@ use Symfony\Component\VarExporter\ProxyHelper;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyGhost\RegularClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AbstractHooked;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AsymmetricVisibility;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\BaseProperties;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\ConcreteReadOnlyClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\FinalPublicClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\Hooked;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\Properties;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\PropertiesInterface;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\ReadOnlyClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\StringMagicGetClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\TestClass;
@@ -426,6 +430,31 @@ class LazyProxyTraitTest extends TestCase
         $this->assertSame(123, $object->foo);
     }
 
+    #[RequiresPhp('>=8.4.0')]
+    #[DataProvider('provideProxiedTypesWithInterfaceProperties')]
+    public function testInterfaceProperties(string $class, array $interfaces)
+    {
+        $real = new Properties();
+        $object = $this->createLazyProxy($class, static fn () => $real, $interfaces);
+
+        $this->assertTrue(isset($object->number));
+        $this->assertSame(123, $object->number);
+        $this->assertSame(['real'], $object->list);
+
+        $object->list[] = 'appended';
+        $this->assertSame(['real', 'appended'], $real->list);
+
+        $object->list = ['written'];
+        $this->assertSame(['written'], $real->list);
+        $this->assertSame(['written'], $object->list);
+    }
+
+    public static function provideProxiedTypesWithInterfaceProperties(): iterable
+    {
+        yield 'interface' => [PropertiesInterface::class, []];
+        yield 'class and interface' => [BaseProperties::class, [PropertiesInterface::class]];
+    }
+
     public function testInternalClass()
     {
         $now = new \DateTimeImmutable();
@@ -443,19 +472,21 @@ class LazyProxyTraitTest extends TestCase
     /**
      * @template T
      *
-     * @param class-string<T> $class
+     * @param class-string<T>    $class
+     * @param list<class-string> $interfaces
      *
      * @return T
      */
-    protected function createLazyProxy(string $class, \Closure $initializer): object
+    protected function createLazyProxy(string $class, \Closure $initializer, array $interfaces = []): object
     {
         $r = new \ReflectionClass($class);
+        $interfaces = array_map(static fn ($interface) => new \ReflectionClass($interface), $interfaces);
 
         if (str_contains($class, "\0")) {
             $class = __CLASS__.'\\'.debug_backtrace(\DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'].'_L'.$r->getStartLine();
             class_alias($r->name, $class);
         }
-        $proxy = str_replace($r->name, $class, ProxyHelper::generateLazyProxy($r));
+        $proxy = str_replace($r->name, $class, $r->isInterface() ? ProxyHelper::generateLazyProxy(null, [$r, ...$interfaces]) : ProxyHelper::generateLazyProxy($r, $interfaces));
         $class = str_replace('\\', '_', $class).'_'.md5($proxy);
 
         if (!class_exists($class, false)) {

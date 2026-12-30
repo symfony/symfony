@@ -203,6 +203,14 @@ class FormTest extends TestCase
         $this->assertSame(['city' => 'Paris'], $form->getPhpValues());
     }
 
+    public function testSubmitButtonMustReferToAForm()
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The selected node has an invalid form attribute (foo).');
+
+        $this->createForm('<div id="foo"></div><form><button form="foo">Save</button></form>');
+    }
+
     public function testConstructorLoadsFieldsOfADetachedForm()
     {
         $dom = new \DOMDocument();

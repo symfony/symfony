@@ -384,8 +384,8 @@ class Form extends Link implements \ArrayAccess
             if ($node->hasAttribute('form')) {
                 // if the node has the HTML5-compliant 'form' attribute, use it
                 $formId = $node->getAttribute('form');
-                $form = $node->ownerDocument->getElementById($formId);
-                if (null === $form) {
+                $form = self::findElementById($node->ownerDocument, $formId);
+                if ('form' !== $form?->nodeName) {
                     throw new \LogicException(\sprintf('The selected node has an invalid form attribute (%s).', $formId));
                 }
                 $this->node = $form;

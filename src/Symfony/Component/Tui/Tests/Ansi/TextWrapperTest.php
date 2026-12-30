@@ -312,11 +312,33 @@ class TextWrapperTest extends TestCase
         yield 'word after CJK' => ['中文汉字ab', 9, ['中文汉字', 'ab']];
         yield 'kana' => ['ひらがなカタカナ', 10, ['ひらがなカ', 'タカナ']];
         yield 'CJK punctuation' => ['中文、汉字。测试', 8, ['中文、汉', '字。测试']];
+        yield 'closing punctuation at the end of a line' => ['これは日本語です。次の文', 16, ['これは日本語で', 'す。次の文']];
+        yield 'brackets' => ['「引用」は「これ」です', 8, ['「引用」', 'は「こ', 'れ」です']];
+        yield 'opening punctuation at the end of a line' => ['引用は「これ」', 8, ['引用は', '「これ」']];
+        yield 'quotes' => ['中文和“引用”', 7, ['中文和', '“引用”']];
+        yield 'ASCII punctuation' => ['中文(ab)字, 字', 9, ['中文(ab)', '字, 字']];
+        yield 'small kana and long vowels' => ['東京タワーとキャット', 9, ['東京タ', 'ワーと', 'キャット']];
+        yield 'word after punctuation' => ['世界。world', 10, ['世界。', 'world']];
+        yield 'word after full-width punctuation' => ['世界！world', 10, ['世界！', 'world']];
+        yield 'percent sign' => ['増加率は100％です', 12, ['増加率は', '100％です']];
+        yield 'currency sign' => ['価格は＄100です', 8, ['価格は', '＄100で', 'す']];
+        yield 'percent sign after CJK' => ['成長百％', 6, ['成長', '百％']];
+        yield 'currency sign before CJK' => ['価格￥百', 6, ['価格', '￥百']];
+        yield 'full-width digits' => ['価格は１００です', 8, ['価格は', '１００で', 'す']];
+        yield 'word joiner' => ["日本\u{2060}語日本", 5, ['日', "本\u{2060}語", '日本']];
+        yield 'no-break space' => ["日本\u{A0}語日本", 5, ['日', "本\u{A0}語", '日本']];
+        yield 'no other place to break' => ['日。」本', 2, ['日', '。', '」', '本']];
     }
 
     public function testCjkTextKeepsItsStyleAcrossBreaks()
     {
         $this->assertSame(["This is \x1b[31m中文", "\x1b[31m汉字\x1b[39m"], TextWrapper::wrapTextWithAnsi("This is \x1b[31m中文汉字\x1b[39m", 12));
+    }
+
+    public function testCjkPunctuationStaysWithItsCharacterAcrossStyles()
+    {
+        $this->assertSame(['中', "\x1b[31m文\x1b[39m。", '字'], TextWrapper::wrapTextWithAnsi("中\x1b[31m文\x1b[39m。字", 4));
+        $this->assertSame(['中文', "\x1b[31m「字\x1b[39m"], TextWrapper::wrapTextWithAnsi("中文\x1b[31m「字\x1b[39m", 6));
     }
 
     public function testStyleAtACjkBreakOnlyCoversItsCharacters()

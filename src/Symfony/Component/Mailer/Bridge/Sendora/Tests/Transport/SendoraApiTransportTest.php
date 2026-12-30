@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mailer\Bridge\Sendora\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
@@ -344,6 +345,82 @@ class SendoraApiTransportTest extends TestCase
         });
 
         (new SendoraApiTransport('KEY', $client))->send($this->createEmail());
+    }
+
+    public function testSendWithSendoraHeaders()
+    {
+        $email = $this->createEmail();
+        $email->getHeaders()
+            ->addTextHeader('X-Sendora-Stream', '8a0c2e4a-6c8e-4a0c-8e4a-6c8e0a2c4e6a')
+            ->addTextHeader('X-Sendora-Tag', 'invoice')
+            ->addTextHeader('X-Sendora-Metadata-Order-Id', '1042')
+            ->addTextHeader('X-Sendora-Track-Opens', 'false')
+            ->addTextHeader('X-Sendora-Track-Links', 'True')
+            ->addTextHeader('X-Sendora-Idempotency-Key', 'invoice-1042');
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $this->assertSame('Idempotency-Key: invoice-1042', $options['normalized_headers']['idempotency-key'][0]);
+
+            $body = json_decode($options['body'], true);
+
+            $this->assertSame('8a0c2e4a-6c8e-4a0c-8e4a-6c8e0a2c4e6a', $body['streamId']);
+            $this->assertSame('invoice', $body['tag']);
+            $this->assertSame(['Order-Id' => '1042'], $body['metadata']);
+            $this->assertFalse($body['trackOpens']);
+            $this->assertTrue($body['trackLinks']);
+            $this->assertArrayNotHasKey('headers', $body);
+
+            return new JsonMockResponse(['messageId' => self::MESSAGE_ID]);
+        });
+
+        (new SendoraApiTransport('KEY', $client))->send($email);
+    }
+
+    public function testSendoraHeadersWinOverTheGenericOnesAndTheTransportsStream()
+    {
+        $email = $this->createEmail();
+        $email->getHeaders()
+            ->addTextHeader('X-Sendora-Stream', '8a0c2e4a-6c8e-4a0c-8e4a-6c8e0a2c4e6a')
+            ->addTextHeader('X-Sendora-Tag', 'invoice')
+            ->addTextHeader('X-Sendora-Metadata-Order-Id', '1042')
+            ->addTextHeader('X-Sendora-Track-Opens', 'false')
+            ->add(new TagHeader('order'))
+            ->add(new TagHeader('customer'))
+            ->add(new MetadataHeader('Order-Id', '1041'))
+            ->add(new MetadataHeader('Customer', '4710'))
+            ->add(new TrackingHeader(true, true))
+            ->addTextHeader('X-Sendora-Metadata-Customer', '4711');
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $body = json_decode($options['body'], true);
+
+            $this->assertSame('8a0c2e4a-6c8e-4a0c-8e4a-6c8e0a2c4e6a', $body['streamId']);
+            $this->assertSame('invoice', $body['tag']);
+            $this->assertSame(['Order-Id' => '1042', 'Customer' => '4711'], $body['metadata']);
+            $this->assertFalse($body['trackOpens']);
+            $this->assertTrue($body['trackLinks']);
+
+            return new JsonMockResponse(['messageId' => self::MESSAGE_ID]);
+        });
+
+        (new SendoraApiTransport('KEY', $client))->setStream('3d1a2b4c-5e6f-4a7b-8c9d-0e1f2a3b4c5d')->send($email);
+    }
+
+    #[TestWith(['yes'])]
+    #[TestWith([''])]
+    public function testASendoraTrackingHeaderThatIsNeitherTrueNorFalseIsRefused(string $value)
+    {
+        $email = $this->createEmail();
+        $email->getHeaders()->addTextHeader('X-Sendora-Track-Opens', $value);
+
+        $client = new MockHttpClient(function (): ResponseInterface {
+            $this->fail('No request is sent.');
+        });
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage(\sprintf('The "X-Sendora-Track-Opens" header must be "true" or "false", "%s" given.', $value));
+
+        (new SendoraApiTransport('KEY', $client))->send($email);
     }
 
     public function testSendWithBodiesAsStreams()

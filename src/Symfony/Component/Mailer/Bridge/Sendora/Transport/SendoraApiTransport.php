@@ -34,6 +34,9 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 /**
  * Sends through the email API of Sendora.
  *
+ * The X-Sendora-* headers of an email set its stream, tag, metadata and tracking, as over SMTP, and the key of the request.
+ * They win over the generic headers and over the stream of the transport.
+ *
  * @see https://sendora.se/docs/sending
  */
 final class SendoraApiTransport extends AbstractApiTransport
@@ -81,7 +84,7 @@ final class SendoraApiTransport extends AbstractApiTransport
         $response = $this->client->request('POST', 'https://'.$this->getEndpoint().'/v1/email', [
             'auth_bearer' => $this->key,
             // Sendora answers a request again under the same key with its first answer, so a retrying HTTP client cannot send the email twice
-            'headers' => ['Idempotency-Key' => bin2hex(random_bytes(16))],
+            'headers' => ['Idempotency-Key' => $this->getSendoraHeader($email, 'X-Sendora-Idempotency-Key') ?? bin2hex(random_bytes(16))],
             'json' => $this->getPayload($email, $envelope),
         ]);
 
@@ -132,8 +135,8 @@ final class SendoraApiTransport extends AbstractApiTransport
             $payload['html'] = $html;
         }
 
-        if (null !== $this->stream) {
-            $payload['streamId'] = $this->stream;
+        if (null !== $stream = $this->getSendoraHeader($email, 'X-Sendora-Stream') ?? $this->stream) {
+            $payload['streamId'] = $stream;
         }
 
         foreach ($email->getAttachments() as $attachment) {
@@ -150,18 +153,22 @@ final class SendoraApiTransport extends AbstractApiTransport
             $payload['attachments'][] = $part;
         }
 
-        $tags = [];
+        $tags = $sendoraTags = [];
         foreach ($email->getHeaders()->all() as $name => $header) {
             if ('x-tag' === $name) {
                 $tags[] = $this->getHeaderValue($header);
+            } elseif ('x-sendora-tag' === $name) {
+                $sendoraTags[] = $this->getHeaderValue($header);
             } elseif (str_starts_with($name, 'x-metadata-')) {
-                $payload['metadata'][substr($header->getName(), \strlen('X-Metadata-'))] = $this->getHeaderValue($header);
-            } elseif (!\in_array($name, self::PAYLOAD_HEADERS, true)) {
+                $payload['metadata'][substr($header->getName(), \strlen('X-Metadata-'))] ??= $this->getHeaderValue($header);
+            } elseif (str_starts_with($name, 'x-sendora-metadata-')) {
+                $payload['metadata'][substr($header->getName(), \strlen('X-Sendora-Metadata-'))] = $this->getHeaderValue($header);
+            } elseif (!str_starts_with($name, 'x-sendora-') && !\in_array($name, self::PAYLOAD_HEADERS, true)) {
                 $payload['headers'][$header->getName()] = $this->getHeaderValue($header);
             }
         }
 
-        if (\count($tags = array_unique($tags)) > 1) {
+        if (\count($tags = array_unique($sendoraTags ?: $tags)) > 1) {
             throw new TransportException('Sendora allows a single tag per email.');
         }
 
@@ -169,13 +176,12 @@ final class SendoraApiTransport extends AbstractApiTransport
             $payload['tag'] = $tags[0];
         }
 
-        if ($tracking = TrackingHeader::fromHeaders($email->getHeaders())) {
-            if (null !== $tracking->getOpens()) {
-                $payload['trackOpens'] = $tracking->getOpens();
-            }
-            if (null !== $tracking->getClicks()) {
-                $payload['trackLinks'] = $tracking->getClicks();
-            }
+        $tracking = TrackingHeader::fromHeaders($email->getHeaders());
+        if (null !== $opens = $this->getSendoraFlag($email, 'X-Sendora-Track-Opens') ?? $tracking?->getOpens()) {
+            $payload['trackOpens'] = $opens;
+        }
+        if (null !== $links = $this->getSendoraFlag($email, 'X-Sendora-Track-Links') ?? $tracking?->getClicks()) {
+            $payload['trackLinks'] = $links;
         }
 
         return $payload;
@@ -215,6 +221,24 @@ final class SendoraApiTransport extends AbstractApiTransport
         }
 
         return $header->getBodyAsString();
+    }
+
+    private function getSendoraHeader(Email $email, string $name): ?string
+    {
+        return ($header = $email->getHeaders()->get($name)) ? $this->getHeaderValue($header) : null;
+    }
+
+    private function getSendoraFlag(Email $email, string $name): ?bool
+    {
+        if (null === $value = $this->getSendoraHeader($email, $name)) {
+            return null;
+        }
+
+        return match (strtolower($value)) {
+            'true' => true,
+            'false' => false,
+            default => throw new TransportException(\sprintf('The "%s" header must be "true" or "false", "%s" given.', $name, $value)),
+        };
     }
 
     /**

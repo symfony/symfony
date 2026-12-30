@@ -1149,6 +1149,11 @@ class CrawlerTest extends TestCase
         $crawler->filterXPath('//media:group[@title="a:b"]/z:aspectRatio');
     }
 
+    public function testFilterXPathWithAnInvalidExpression()
+    {
+        $this->assertCount(0, @$this->createTestCrawler()->filterXPath('//li['));
+    }
+
     public function testSelectLink()
     {
         $crawler = $this->createTestCrawler();

@@ -971,7 +971,7 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
-            $crawler->add($this->queryXPath($domxpath, $xpath, $node));
+            $crawler->add($this->queryXPath($domxpath, $xpath, $node) ?: null);
         }
 
         return $crawler;

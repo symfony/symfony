@@ -29,6 +29,7 @@ CHANGELOG
  * Go to the first and last items of `SelectListWidget` and `SettingsListWidget` with Home and End
  * Add undo and redo to `InputWidget`, with the `undo` and `redo` keybindings of `EditorWidget`
  * Show the focus of `TabsWidget` with reverse video on the active tab, readable on light and dark terminals
+ * Make `KeyParser::decodePrintable()`, `Keybindings::getParser()`, `StringUtils::hasControlChars()`, `StringUtils::sanitizeUtf8()` and `StringUtils::stripControlBytes()` part of the public API, for custom widgets that read typed text
 
 8.2
 ---

@@ -16,8 +16,6 @@ namespace Symfony\Component\Tui\Widget\Util;
  *
  * @experimental
  *
- * @internal
- *
  * @author Fabien Potencier <fabien@symfony.com>
  */
 final class StringUtils
@@ -29,6 +27,8 @@ final class StringUtils
      * Does NOT check for C1 control characters (U+0080-U+009F) at the byte
      * level, because bytes 0x80-0x9F are valid UTF-8 continuation bytes used
      * in multi-byte characters like emojis (e.g. 😀 = \xF0\x9F\x98\x80).
+     *
+     * A widget that reads typed text calls it to ignore the keys that type nothing, like the arrows.
      */
     public static function hasControlChars(string $data): bool
     {
@@ -44,6 +44,8 @@ final class StringUtils
 
     /**
      * Sanitize a string by removing invalid UTF-8 byte sequences.
+     *
+     * Call it on typed or pasted text before measuring, splitting or storing it, as a terminal can send any byte.
      */
     public static function sanitizeUtf8(string $value): string
     {
@@ -63,11 +65,13 @@ final class StringUtils
      * by removing the introducer bytes (ESC, BEL, 8-bit CSI); any payload
      * bytes that followed survive as visible literal text.
      *
+     * Call it on pasted text, and on any text from outside, before drawing it.
+     *
      * Pass well-formed UTF-8 (run it through {@see self::sanitizeUtf8()} first).
      * The replacement is single-pass, so on malformed input removing a control
      * byte between a lone 0xC2 and a following 0x80-0x9F byte would splice them
      * into a C1 introducer that then survives; sanitizeUtf8() drops such stray
-     * bytes, which is why every caller here sanitizes first.
+     * bytes, so call it first.
      */
     public static function stripControlBytes(string $value): string
     {
@@ -79,6 +83,8 @@ final class StringUtils
      *
      * A tmux popup whose program enabled modifyOtherKeys mode 2, like a nested tmux client, sends the control bytes of a paste as Ctrl+letter keys: a newline arrives as ESC [ 27 ; 5 ; 106 ~, or as ESC [ 106 ; 5 u with extended-keys-format=csi-u.
      * Stripping the ESC would otherwise leave the rest of the sequence, like "[106;5u", in the text.
+     *
+     * @internal
      */
     public static function decodeCtrlLetterKeys(string $value): string
     {
@@ -99,6 +105,8 @@ final class StringUtils
 
     /**
      * Clean untrusted text to draw it on one line, with its line breaks as spaces.
+     *
+     * @internal
      */
     public static function singleLine(string $text): string
     {
@@ -109,6 +117,8 @@ final class StringUtils
      * Cut a text to insert between two others so that the whole has at most the given number of grapheme clusters.
      *
      * When there are already more, only a text that adds none is kept.
+     *
+     * @internal
      */
     public static function cutToLength(string $text, string $before, string $after, int $maxLength): string
     {

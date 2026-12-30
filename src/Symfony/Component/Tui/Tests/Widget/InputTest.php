@@ -21,7 +21,13 @@ use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
+use Symfony\Component\Tui\Widget\AbstractWidget;
+use Symfony\Component\Tui\Widget\BracketedPasteTrait;
+use Symfony\Component\Tui\Widget\FocusableInterface;
+use Symfony\Component\Tui\Widget\FocusableTrait;
 use Symfony\Component\Tui\Widget\InputWidget;
+use Symfony\Component\Tui\Widget\KeybindingsTrait;
+use Symfony\Component\Tui\Widget\Util\StringUtils;
 
 class InputTest extends TestCase
 {
@@ -100,6 +106,64 @@ class InputTest extends TestCase
         }
 
         $this->assertSame('x42', $input->getValue());
+    }
+
+    /**
+     * @param list<string> $keys
+     */
+    #[DataProvider('typedTextProvider')]
+    public function testCustomWidgetReadsTheSameTextWithThePublicMethods(array $keys, string $expected)
+    {
+        $custom = new class extends AbstractWidget implements FocusableInterface {
+            use BracketedPasteTrait;
+            use FocusableTrait;
+            use KeybindingsTrait;
+
+            public string $text = '';
+
+            public function handleInput(string $data): void
+            {
+                if (null !== $paste = $this->processBracketedPaste($data)) {
+                    $this->text .= StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($paste));
+                }
+
+                $data = $this->getKeybindings()->getParser()->decodePrintable($data) ?? $data;
+                if (!StringUtils::hasControlChars($data)) {
+                    $this->text .= StringUtils::sanitizeUtf8($data);
+                }
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return [$this->text];
+            }
+        };
+        $input = new InputWidget();
+
+        foreach ($keys as $key) {
+            $custom->handleInput($key);
+            $input->handleInput($key);
+        }
+
+        $this->assertSame($expected, $input->getValue());
+        $this->assertSame($expected, $custom->text);
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function typedTextProvider(): iterable
+    {
+        yield 'plain letters' => [['a', 'B', ' ', '1'], 'aB 1'];
+        yield 'shifted letter in the Kitty format' => [["\x1b[97:65;2u"], 'A'];
+        yield 'keypad digit' => [["\x1b[57400u"], '1'];
+        yield 'shifted letter in the xterm format' => [["\x1b[27;2;65~"], 'A'];
+        yield 'key release' => [["\x1b[97;1:1u", "\x1b[97;1:3u"], 'a'];
+        yield 'control key' => [['a', "\x07", "\x1b[103;5u", "\x1b[27;5;103~", 'b'], 'ab'];
+        yield 'function key' => [['a', "\x1b[15~", 'b'], 'ab'];
+        yield 'multibyte text' => [['é', '日本', '👩‍💻', "\x1b[233:201;2u"], 'é日本👩‍💻É'];
+        yield 'invalid UTF-8' => [["a\xffb"], 'ab'];
+        yield 'paste' => [["\x1b[200~a\x1bb\xffc\x1b[201~d"], 'abcd'];
     }
 
     public function testTypeKeysInTheXtermFormat()

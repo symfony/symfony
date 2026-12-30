@@ -358,7 +358,8 @@ final class KeyParser
      *
      * Some terminals report keys that type text as escape sequences, like the digits and operators of the keypad or shifted letters.
      *
-     * @internal
+     * Returns null for any other input: the text is then the input itself, unless StringUtils::hasControlChars() finds control characters in it.
+     * Pastes are not handled here, see BracketedPasteTrait. Call StringUtils::sanitizeUtf8() on the text before using it.
      */
     public function decodePrintable(string $data): ?string
     {

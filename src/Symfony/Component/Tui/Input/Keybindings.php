@@ -83,7 +83,7 @@ final class Keybindings
     }
 
     /**
-     * @internal
+     * Get the parser that matches the keys, to read the text that a key types with {@see KeyParser::decodePrintable()}.
      */
     public function getParser(): KeyParser
     {

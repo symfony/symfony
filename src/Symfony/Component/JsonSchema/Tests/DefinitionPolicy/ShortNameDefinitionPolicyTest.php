@@ -58,10 +58,10 @@ class ShortNameDefinitionPolicyTest extends TestCase
     {
         $policy = new ShortNameDefinitionPolicy();
         $document = new SchemaDocument();
-        $policy->nameFor(Type::object(Author::class), new Configuration(null, [], null, ['id']), $document);
+        $policy->nameFor(Type::object(Author::class), new Configuration(ignoredAttributes: ['id']), $document);
 
         $this->assertSame('Author', $policy->nameFor(Type::object(Author::class), new Configuration(), $document));
-        $this->assertSame('Author-ignored.id', $policy->nameFor(Type::object(Author::class), new Configuration(null, [], null, ['id']), $document));
+        $this->assertSame('Author-ignored.id', $policy->nameFor(Type::object(Author::class), new Configuration(ignoredAttributes: ['id']), $document));
     }
 
     public function testShortNameCollisionUsesMoreNamespaceParts()
@@ -87,8 +87,8 @@ class ShortNameDefinitionPolicyTest extends TestCase
         $policy = new ShortNameDefinitionPolicy();
         $document = new SchemaDocument();
 
-        $this->assertSame('Product', $policy->nameFor(Type::object(CatalogProduct::class), new Configuration(null, [], null, [], true, null, null, 'Product'), $document));
-        $this->assertSame('Inventory.Product', $policy->nameFor(Type::object(InventoryProduct::class), new Configuration(null, [], null, [], true, null, null, 'Product'), $document));
+        $this->assertSame('Product', $policy->nameFor(Type::object(CatalogProduct::class), new Configuration(definitionPrefix: 'Product'), $document));
+        $this->assertSame('Inventory.Product', $policy->nameFor(Type::object(InventoryProduct::class), new Configuration(definitionPrefix: 'Product'), $document));
     }
 
     public function testDefinitionPrefixOnlyNamesTheRoot()
@@ -121,14 +121,14 @@ class ShortNameDefinitionPolicyTest extends TestCase
         yield 'empty nested generic' => [Type::generic(Type::object(Envelope::class), Type::generic(Type::object(Author::class))), new Configuration(), 'Envelope-of.Author'];
         yield 'generic array' => [Type::generic(Type::object(Envelope::class), Type::generic(Type::builtin(TypeIdentifier::ARRAY), Type::string(), Type::int())), new Configuration(), 'Envelope-of.array_string_int'];
         yield 'generic iterable' => [Type::generic(Type::object(Envelope::class), Type::generic(Type::builtin(TypeIdentifier::ITERABLE), Type::object(Author::class))), new Configuration(), 'Envelope-of.iterable_Author'];
-        yield 'nested generic with prefix and groups' => [Type::generic(Type::object(Envelope::class), $string), new Configuration(null, ['read'], null, [], true, null, null, 'Result'), 'Result-of.Envelope_string-read'];
+        yield 'nested generic with prefix and groups' => [Type::generic(Type::object(Envelope::class), $string), new Configuration(groups: ['read'], definitionPrefix: 'Result'), 'Result-of.Envelope_string-read'];
         yield 'maximum readable label' => [Type::generic(Type::object(Envelope::class), Type::generic(Type::object('Wrapper'), Type::object(str_repeat('A', 120)))), new Configuration(), 'Envelope-of.Wrapper_'.str_repeat('A', 120)];
-        yield 'custom' => [$string, new Configuration(null, [], null, [], true, null, 'Custom'), 'Envelope-of.string-Custom'];
-        yield 'empty custom' => [$string, new Configuration(null, [], null, [], true, null, ''), 'Envelope-of.string'];
-        yield 'prefix' => [$string, new Configuration(null, [], null, [], true, null, null, 'Result'), 'Result-of.string'];
-        yield 'groups' => [$string, new Configuration(null, ['read']), 'Envelope-of.string-read'];
-        yield 'attributes' => [$string, new Configuration(null, [], ['name']), 'Envelope-of.string-name'];
-        yield 'direction' => [$string, new Configuration(null, [], null, [], true, null, null, null, null, Direction::Output), 'Envelope-of.string-output'];
+        yield 'custom' => [$string, new Configuration(definitionName: 'Custom'), 'Envelope-of.string-Custom'];
+        yield 'empty custom' => [$string, new Configuration(definitionName: ''), 'Envelope-of.string'];
+        yield 'prefix' => [$string, new Configuration(definitionPrefix: 'Result'), 'Result-of.string'];
+        yield 'groups' => [$string, new Configuration(groups: ['read']), 'Envelope-of.string-read'];
+        yield 'attributes' => [$string, new Configuration(attributes: ['name']), 'Envelope-of.string-name'];
+        yield 'direction' => [$string, new Configuration(direction: Direction::Output), 'Envelope-of.string-output'];
         yield 'empty arguments' => [Type::generic(Type::object(Envelope::class)), new Configuration(), 'Envelope'];
     }
 
@@ -140,7 +140,7 @@ class ShortNameDefinitionPolicyTest extends TestCase
         $this->assertSame('Envelope-of.Status', $policy->nameFor($type, new Configuration(), $document));
         $this->assertSame('Status', $policy->nameFor(Type::object('App\\Dto\\Status'), new Configuration(), $document));
         $this->assertSame('Envelope-of.Status', $policy->nameFor($type, new Configuration(), $document));
-        $this->assertSame('Nested-of.Enum.Status', $policy->nameFor($type, new Configuration(null, [], null, [], true, null, null, 'Nested'), $document));
+        $this->assertSame('Nested-of.Enum.Status', $policy->nameFor($type, new Configuration(definitionPrefix: 'Nested'), $document));
         $otherDocument = new SchemaDocument();
         $policy->nameFor(Type::object('App\\Dto\\Status'), new Configuration(), $otherDocument);
         $this->assertSame('Envelope-of.Enum.Status', $policy->nameFor($type, new Configuration(), $otherDocument));
@@ -151,7 +151,7 @@ class ShortNameDefinitionPolicyTest extends TestCase
         $policy = new ShortNameDefinitionPolicy();
         $document = new SchemaDocument();
         $type = Type::generic(Type::object(Envelope::class), Type::string());
-        $config = new Configuration(null, [], null, [], true, null, null, 'Result');
+        $config = new Configuration(definitionPrefix: 'Result');
         $this->assertSame('Result-of.string', $policy->nameFor($type, $config, $document));
         $this->assertSame('Envelope-of.string', $policy->nameFor($type, $config, $document, new DefinitionParent(Author::class, 'result', $config)));
     }
@@ -166,7 +166,7 @@ class ShortNameDefinitionPolicyTest extends TestCase
         $this->assertSame('Wrapper', $policy->nameFor(Type::object('App\\Dto\\Wrapper'), new Configuration(), $document));
         $this->assertSame('Status', $policy->nameFor(Type::object('App\\Dto\\Status'), new Configuration(), $document));
         $this->assertSame('Envelope-of.Wrapper_list_Status', $policy->nameFor($type, new Configuration(), $document));
-        $this->assertSame('Result-of.Input.Wrapper_list_Enum.Status', $policy->nameFor($type, new Configuration(null, [], null, [], true, null, null, 'Result'), $document));
+        $this->assertSame('Result-of.Input.Wrapper_list_Enum.Status', $policy->nameFor($type, new Configuration(definitionPrefix: 'Result'), $document));
     }
 
     public function testRecursiveLabelCollisionsHaveStableDigestSuffixes()

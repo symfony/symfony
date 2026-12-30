@@ -24,6 +24,9 @@ use Symfony\Component\ObjectMapper\TransformCallableInterface;
  */
 class MapCollection implements TransformCallableInterface, ObjectMapperAwareInterface
 {
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(
         private ?ObjectMapperInterface $objectMapper = null,
         public readonly ?string $targetClass = null,

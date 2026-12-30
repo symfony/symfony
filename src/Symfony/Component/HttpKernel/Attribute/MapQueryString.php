@@ -35,6 +35,8 @@ class MapQueryString extends ValueResolver
      * @param class-string                                                     $resolver                   The class name of the resolver to use
      * @param int                                                              $validationFailedStatusCode The HTTP code to return if the validation fails
      * @param string|null                                                      $serializer                 The name of the serializer to use
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         public readonly array $serializationContext = [],

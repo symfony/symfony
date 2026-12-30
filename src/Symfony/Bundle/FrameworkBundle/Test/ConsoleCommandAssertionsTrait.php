@@ -57,6 +57,9 @@ trait ConsoleCommandAssertionsTrait
         $this->assertThat($result->statusCode, new CommandIsInvalid(), $message);
     }
 
+    /**
+     * @stable-parameter-names
+     */
     public function assertCommandResultEquals(ExecutionResult $result, ?int $expectedStatusCode = null, ?string $expectedOutput = null, ?string $expectedErrorOutput = null, ?string $expectedDisplay = null, string $message = ''): void
     {
         $expected = [];

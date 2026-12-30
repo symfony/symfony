@@ -20,6 +20,8 @@ final class DatePoint extends \DateTimeImmutable
 {
     /**
      * @throws \DateMalformedStringException When $datetime is invalid
+     *
+     * @stable-parameter-names
      */
     public function __construct(string $datetime = 'now', ?\DateTimeZone $timezone = null, ?parent $reference = null)
     {

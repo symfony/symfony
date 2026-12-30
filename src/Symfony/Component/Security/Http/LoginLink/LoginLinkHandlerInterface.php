@@ -26,6 +26,8 @@ interface LoginLinkHandlerInterface
      *
      * @param int|null                          $lifetime   When not null, the argument overrides any default lifetime previously set
      * @param array<string, \Stringable|scalar> $parameters A list of additional query string parameters that should be part of the login link URL
+     *
+     * @stable-parameter-names
      */
     public function createLoginLink(UserInterface $user, ?Request $request = null, ?int $lifetime = null/* , array $parameters = [] */): LoginLinkDetails;
 

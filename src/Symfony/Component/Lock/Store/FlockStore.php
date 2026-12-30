@@ -43,6 +43,8 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
      * @param bool        $removeOnRelease Whether releasing an exclusive lock removes its file, shared locks keep theirs
      *
      * @throws LockStorageException If the lock directory doesn’t exist or is not writable
+     *
+     * @stable-parameter-names
      */
     public function __construct(?string $lockPath = null, private readonly bool $removeOnRelease = false)
     {

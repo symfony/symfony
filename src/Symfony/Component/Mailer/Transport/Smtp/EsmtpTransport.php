@@ -35,6 +35,9 @@ class EsmtpTransport extends SmtpTransport
     private bool $autoTls = true;
     private bool $requireTls = false;
 
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(string $host = 'localhost', int $port = 0, ?bool $tls = null, ?EventDispatcherInterface $dispatcher = null, ?LoggerInterface $logger = null, ?AbstractStream $stream = null, ?array $authenticators = null)
     {
         parent::__construct($stream, $dispatcher, $logger);

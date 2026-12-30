@@ -37,6 +37,8 @@ class MapRequestPayload extends ValueResolver
      * @param int                                                              $validationFailedStatusCode The HTTP code to return if the validation fails
      * @param class-string|string|null                                         $type                       The element type for array deserialization
      * @param string|null                                                      $serializer                 The name of the serializer to use
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         public readonly array|string|null $acceptFormat = null,

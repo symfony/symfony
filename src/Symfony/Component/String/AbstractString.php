@@ -92,6 +92,8 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     /**
      * @param string|string[] $needle
+     *
+     * @stable-parameter-names
      */
     public function after(string|iterable $needle, bool $includeNeedle = false, int $offset = 0): static
     {
@@ -125,6 +127,8 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     /**
      * @param string|string[] $needle
+     *
+     * @stable-parameter-names
      */
     public function afterLast(string|iterable $needle, bool $includeNeedle = false, int $offset = 0): static
     {
@@ -160,6 +164,8 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     /**
      * @param string|string[] $needle
+     *
+     * @stable-parameter-names
      */
     public function before(string|iterable $needle, bool $includeNeedle = false, int $offset = 0): static
     {
@@ -193,6 +199,8 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     /**
      * @param string|string[] $needle
+     *
+     * @stable-parameter-names
      */
     public function beforeLast(string|iterable $needle, bool $includeNeedle = false, int $offset = 0): static
     {
@@ -534,6 +542,8 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
     /**
      * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string;
      *                            when set, every match is converted and $allWords is ignored
+     *
+     * @stable-parameter-names
      */
     abstract public function title(bool $allWords = false /* , ?string $regexp = null */): static;
 
@@ -647,6 +657,9 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
         return $str;
     }
 
+    /**
+     * @stable-parameter-names
+     */
     public function truncate(int $length, string $ellipsis = '', bool|TruncateMode $cut = TruncateMode::Char): static
     {
         if (\strlen($this->string) <= $length || $this->length() <= $length) {
@@ -693,6 +706,9 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
      */
     abstract public function width(bool $ignoreAnsiDecoration = true): int;
 
+    /**
+     * @stable-parameter-names
+     */
     public function wordwrap(int $width = 75, string $break = "\n", bool $cut = false): static
     {
         if ("\n" === $break && '' !== $this->string && !preg_match('/[\r\n\x80-\xFF]/', $this->string)) {

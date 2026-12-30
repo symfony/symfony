@@ -23,6 +23,9 @@ class DefaultMarshaller implements MarshallerInterface
     private bool $useIgbinarySerialize = false;
     private bool $throwOnSerializationFailure = false;
 
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(?bool $useIgbinarySerialize = null, bool $throwOnSerializationFailure = false)
     {
         if ($useIgbinarySerialize && (!\extension_loaded('igbinary') || version_compare('3.1.6', phpversion('igbinary'), '>'))) {

@@ -38,6 +38,9 @@ trait BrowserKitAssertionsTrait
         self::$defaultVerboseMode = $verbose;
     }
 
+    /**
+     * @stable-parameter-names
+     */
     public static function assertResponseIsSuccessful(string $message = '', ?bool $verbose = null): void
     {
         self::assertThatForResponse(new ResponseConstraint\ResponseIsSuccessful($verbose ?? self::$defaultVerboseMode), $message);

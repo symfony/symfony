@@ -55,6 +55,8 @@ interface DenormalizerInterface
      * @throws LogicException           Occurs when the normalizer is not supposed to denormalize
      * @throws RuntimeException         Occurs if the class cannot be instantiated
      * @throws ExceptionInterface       Occurs for all the other cases of errors
+     *
+     * @stable-parameter-names
      */
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed;
 

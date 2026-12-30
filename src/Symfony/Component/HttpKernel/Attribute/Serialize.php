@@ -26,6 +26,8 @@ final class Serialize
      * @param class-string|null    $map        The class that the object mapper maps the returned value to before serialization, item by item for iterables
      * @param bool                 $stream     Whether to stream the returned value as JSON with the stream writer instead of serializing it
      * @param string|null          $serializer The name of the serializer to use
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         public readonly int $code = 200,

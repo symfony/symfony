@@ -50,6 +50,8 @@ class ProgressIndicator
     /**
      * @param int        $indicatorChangeInterval Change interval in milliseconds
      * @param array|null $indicatorValues         Animated indicator characters
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         private OutputInterface $output,

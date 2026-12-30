@@ -88,7 +88,7 @@ class SchemaDocumentTest extends TestCase
         $argument = Type::arrayShape(['payload' => Type::nullable(Type::list(Type::object(Customer::class)))]);
         $type = Type::generic(Type::object(Phantom::class), $argument);
         $document = new SchemaDocument();
-        SchemaGenerator::create(new ConstantNameDefinitionPolicy('Custom'))->generate($type, new Configuration(), $document);
+        SchemaGenerator::create(definitionPolicy: new ConstantNameDefinitionPolicy('Custom'))->generate($type, new Configuration(), $document);
 
         $this->assertEquals(['Custom' => $type], $document->getDefinitionTypes());
         $this->assertSame($argument, $document->getDefinitionTypes()['Custom']->getVariableTypes()[0]);
@@ -114,7 +114,7 @@ class SchemaDocumentTest extends TestCase
         $type = Type::generic(Type::object(Envelope::class), Type::string());
 
         $generator->generate($type, new Configuration(), $document);
-        $generator->generate($type, new Configuration(null, ['read']), $document);
+        $generator->generate($type, new Configuration(groups: ['read']), $document);
         $before = $document->getDefinitionTypes();
         $generator->generate(Type::generic(Type::object(Envelope::class), Type::string()), new Configuration(), $document);
 
@@ -172,7 +172,7 @@ class SchemaDocumentTest extends TestCase
         };
         $type = Type::generic(Type::object(Node::class), Type::string());
         $document = new SchemaDocument();
-        SchemaGenerator::create(null, [], [], [], [$processor])->generate($type, new Configuration(), $document);
+        SchemaGenerator::create(definitionProcessors: [$processor])->generate($type, new Configuration(), $document);
 
         $this->assertEquals(['Node-of.string' => $type], $processor->types);
         $this->assertSame($processor->types, $document->getDefinitionTypes());
@@ -181,7 +181,7 @@ class SchemaDocumentTest extends TestCase
     #[RequiresMethod(Type::class, 'map')]
     public function testFailedGenerationRestoresDefinitionTypes()
     {
-        $generator = SchemaGenerator::create(null, [], [new FailingPropertySchemaProvider(Customer::class)]);
+        $generator = SchemaGenerator::create(propertySchemaProviders: [new FailingPropertySchemaProvider(Customer::class)]);
         $document = new SchemaDocument();
         $type = Type::generic(Type::object(Envelope::class), Type::string());
         $generator->generate($type, new Configuration(), $document);
@@ -206,7 +206,7 @@ class SchemaDocumentTest extends TestCase
     #[RequiresMethod(Type::class, 'map')]
     public function testNameCollisionsDoNotReplaceDefinitionTypes()
     {
-        $generator = SchemaGenerator::create(new ConstantNameDefinitionPolicy('Custom'));
+        $generator = SchemaGenerator::create(definitionPolicy: new ConstantNameDefinitionPolicy('Custom'));
         $document = new SchemaDocument();
         $type = Type::generic(Type::object(Envelope::class), Type::string());
         $generator->generate($type, new Configuration(), $document);
@@ -224,7 +224,10 @@ class SchemaDocumentTest extends TestCase
 
     public function testFailedNestedDescriptionsLeaveNoDefinitionTypeBehind()
     {
-        $generator = SchemaGenerator::create(null, [new FallbackClassSchemaResolver(Shelf::class, Author::class)], [new FailingPropertySchemaProvider(Author::class)]);
+        $generator = SchemaGenerator::create(
+            classSchemaResolvers: [new FallbackClassSchemaResolver(Shelf::class, Author::class)],
+            propertySchemaProviders: [new FailingPropertySchemaProvider(Author::class)],
+        );
         $document = new SchemaDocument();
         $type = Type::object(Library::class);
         $generator->generate($type, new Configuration(), $document);

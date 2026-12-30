@@ -16,6 +16,9 @@ namespace Symfony\Component\HttpClient\Messenger;
  */
 final class PingWebhookMessage implements \Stringable
 {
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(
         public readonly string $method,
         public readonly string $url,

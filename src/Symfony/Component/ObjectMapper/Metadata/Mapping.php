@@ -20,6 +20,9 @@ use Symfony\Component\ObjectMapper\Attribute\Map;
  */
 final class Mapping extends Map
 {
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(
         ?string $target = null,
         ?string $source = null,

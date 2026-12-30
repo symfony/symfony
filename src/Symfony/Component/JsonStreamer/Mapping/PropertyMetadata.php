@@ -32,6 +32,8 @@ final class PropertyMetadata
 
     /**
      * @param list<string|\Closure> $valueTransformers
+     *
+     * @stable-parameter-names
      */
     public static function createSynthetic(Type $type, array $valueTransformers = []): self
     {

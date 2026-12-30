@@ -50,6 +50,8 @@ class ImportConfigurator
      * @param string|array $prefix the prefix, or the localized prefixes
      *
      * @return $this
+     *
+     * @stable-parameter-names
      */
     final public function prefix(string|array $prefix, bool $trailingSlashOnRoot = true): static
     {

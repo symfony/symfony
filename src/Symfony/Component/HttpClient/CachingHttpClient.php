@@ -123,6 +123,8 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
      * @param positive-int $maxTtl      The maximum time-to-live (in seconds) for cached responses.
      *                                  If a server-provided TTL exceeds this value, it will be capped
      *                                  to this maximum.
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         private HttpClientInterface $client,

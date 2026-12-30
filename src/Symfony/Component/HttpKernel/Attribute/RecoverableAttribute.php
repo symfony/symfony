@@ -29,6 +29,8 @@ final class RecoverableAttribute
 
     /**
      * @param class-string<\Throwable> ...$exceptions
+     *
+     * @stable-parameter-names
      */
     public function __construct(string ...$exceptions)
     {

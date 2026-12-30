@@ -213,6 +213,9 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
             $response = $this->invalidate($request, $catch);
         } elseif ($request->headers->has('expect') || !$request->isMethodCacheable()) {
             $response = $this->pass($request, $catch);
+        } elseif ('QUERY' === $request->getMethod() && !$this->store instanceof Store) {
+            // the body must be part of the cache key, and StoreInterface doesn't require it from other stores
+            $response = $this->pass($request, $catch);
         } elseif ('QUERY' === $request->getMethod() && '' === $request->getContent() && ($request->request->count() || $request->files->count())) {
             // PHP parsed the body, like a multipart/form-data one, and left no raw content to build the cache key from
             $response = $this->pass($request, $catch);

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T19:01:20Z
+
+Good catch! I pushed a simpler version: lists now go through the loop of `AbstractString`, so the first item that matches wins.
+
+This also fixes another bug with lists. When ignoring case, `UnicodeString` didn't normalize the items to NFC, so `é` and `e` + U+0301 didn't match. `trimPrefix()` had the same problem, so I fixed it too.

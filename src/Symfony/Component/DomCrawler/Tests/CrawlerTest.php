@@ -1897,6 +1897,13 @@ class CrawlerTest extends TestCase
         ];
     }
 
+    public function testBaseTagsWithoutHrefAreIgnored()
+    {
+        $crawler = $this->createCrawler($this->getDoctype().'<html><head><base target="_top"><base href="/foo/"><base href="/bar/"></head></html>', 'http://example.com/');
+
+        $this->assertSame('http://example.com/foo/', $crawler->getBaseHref());
+    }
+
     #[DataProvider('getBaseTagWithFormData')]
     public function testBaseTagWithForm($baseValue, $actionValue, $expectedUri, $currentUri = null, $description = null)
     {

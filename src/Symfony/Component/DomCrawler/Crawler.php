@@ -189,7 +189,7 @@ class Crawler implements \Countable, \IteratorAggregate
         $dom = $this->parseHtmlString($content, $charset);
         $this->addDocument($dom);
 
-        $base = $this->filterRelativeXPath('descendant-or-self::base')->extract(['href']);
+        $base = $this->filterRelativeXPath('descendant-or-self::base[@href]')->extract(['href']);
 
         $baseHref = current($base);
         if ($base && $baseHref) {

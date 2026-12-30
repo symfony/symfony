@@ -92,7 +92,7 @@ class KafkaIntegrationTest extends TestCase
         $this->assertSame('1', $first->last(KafkaReceivedStamp::class)->headers['X-Symfony-Messenger-Claim-Check']);
         $this->assertSame(0, $first->last(KafkaReceivedStamp::class)->partition);
         $this->assertSame($sent['first']->last(TransportMessageIdStamp::class)->getId(), $first->last(TransportMessageIdStamp::class)->getId());
-        $this->assertSame([], $transport->get());
+        $this->assertSame([], $transport->get(10));
         $transport->close();
 
         $other = $create();
@@ -176,12 +176,16 @@ class KafkaIntegrationTest extends TestCase
     {
         $deadline = microtime(true) + 15;
         do {
-            foreach ($transport->get() as $envelope) {
-                if ($key === $envelope->last(KafkaReceivedStamp::class)->key) {
-                    return $envelope;
-                }
-                $transport->ack($envelope);
+            if (!$envelopes = iterator_to_array($transport->get(10), false)) {
+                continue;
             }
+
+            $this->assertCount(1, $envelopes);
+            $envelope = $envelopes[0];
+            if ($key === $envelope->last(KafkaReceivedStamp::class)->key) {
+                return $envelope;
+            }
+            $transport->ack($envelope);
         } while (microtime(true) < $deadline);
 
         $this->fail('Timed out waiting for a Kafka record.');

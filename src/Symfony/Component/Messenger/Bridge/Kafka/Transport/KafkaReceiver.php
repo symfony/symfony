@@ -43,13 +43,16 @@ final class KafkaReceiver implements ReceiverInterface, CloseableTransportInterf
     ) {
     }
 
-    public function get(int $fetchSize = 1): iterable
+    /**
+     * @param int $fetchSize
+     */
+    public function get(/* int $fetchSize = 1 */): iterable
     {
         if (null === $this->group) {
             throw new LogicException('Set the Kafka "group_id" option to consume messages.');
         }
 
-        // Committing a later offset also acknowledges every earlier record in that partition.
+        // Keep only one record in flight regardless of the fetch size, as committing an offset also acknowledges earlier records in the partition.
         if (null !== $this->pending) {
             return [];
         }

@@ -12,6 +12,8 @@
 namespace Symfony\Component\Cache\Tests\Adapter;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\PhpFilesAdapter;
 use Symfony\Component\Filesystem\Filesystem;
@@ -64,6 +66,87 @@ class PhpFilesAdapterTest extends AdapterTestCase
         $cache->save($cache->getItem($key1)->set('value 1'));
 
         $this->assertFalse($cache->getItem($key2)->isHit());
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testSaveDoesNotChangeAFileThatIsBeingRead()
+    {
+        require __DIR__.'/../Fixtures/usleep.php';
+
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem('foo')->set('old'));
+
+        $file = (new \ReflectionMethod($cache, 'getFile'))->invoke($cache, (new \ReflectionMethod($cache, 'getId'))->invoke($cache, 'foo'));
+        $old = file_get_contents($file);
+        $reader = fopen($file, 'r');
+        $read = null;
+        $GLOBALS['cacheUsleep'] = static function () use ($reader, &$read) {
+            $read ??= stream_get_contents($reader);
+            \is_resource($reader) && fclose($reader);
+        };
+
+        $this->assertTrue($cache->save($cache->getItem('foo')->set('new')));
+        $GLOBALS['cacheUsleep']();
+
+        $this->assertSame($old, $read);
+        $this->assertSame('new', $cache->getItem('foo')->get());
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testSaveDoesNotWaitWhenTheFileIsNotWritable()
+    {
+        require __DIR__.'/../Fixtures/usleep.php';
+
+        $waited = false;
+        $GLOBALS['cacheUsleep'] = static function () use (&$waited) { $waited = true; };
+
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem('foo')->set('old'));
+
+        $file = (new \ReflectionMethod($cache, 'getFile'))->invoke($cache, (new \ReflectionMethod($cache, 'getId'))->invoke($cache, 'foo'));
+        chmod($file, 0o444);
+
+        try {
+            $cache->save($cache->getItem('foo')->set('new'));
+        } finally {
+            chmod($file, 0o666);
+        }
+
+        $this->assertFalse($waited);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testSaveWhenTheFileIsDeletedWhileItIsBeingRead()
+    {
+        require __DIR__.'/../Fixtures/usleep.php';
+
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem('foo')->set('old'));
+
+        $file = (new \ReflectionMethod($cache, 'getFile'))->invoke($cache, (new \ReflectionMethod($cache, 'getId'))->invoke($cache, 'foo'));
+        $reader = fopen($file, 'r');
+        unlink($file);
+        $GLOBALS['cacheUsleep'] = static fn () => \is_resource($reader) && fclose($reader);
+
+        $this->assertTrue($cache->save($cache->getItem('foo')->set('new')));
+        $this->assertSame('new', $cache->getItem('foo')->get());
+    }
+
+    public function testSaveKeepsTheCurrentTimeOfTheFileOnWindows()
+    {
+        if ('\\' !== \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test is for Windows only.');
+        }
+
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem('foo')->set('bar'));
+
+        $file = (new \ReflectionMethod($cache, 'getFile'))->invoke($cache, (new \ReflectionMethod($cache, 'getId'))->invoke($cache, 'foo'));
+
+        $this->assertGreaterThan(time() - 5, filemtime($file));
     }
 
     protected function isPruned(CacheItemPoolInterface $cache, string $name): bool

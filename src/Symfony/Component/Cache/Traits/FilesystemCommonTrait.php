@@ -108,16 +108,26 @@ trait FilesystemCommonTrait
                 fclose($h);
             }
 
-            if (null !== $expiresAt) {
+            // On Windows, keep the current time: OPcache needs a new mtime to see the changes made by another process
+            if (null !== $expiresAt && '\\' !== \DIRECTORY_SEPARATOR) {
                 touch($tmp, $expiresAt ?: time() + 31556952); // 1 year in seconds
             }
 
-            if ('\\' === \DIRECTORY_SEPARATOR) {
-                $success = copy($tmp, $file);
-            } else {
-                $success = rename($tmp, $file);
-                $unlink = !$success;
+            $retryUntil = microtime(true) + 1;
+            while (true) {
+                try {
+                    $success = rename($tmp, $file);
+                    break;
+                } catch (\ErrorException $e) {
+                    if ('\\' !== \DIRECTORY_SEPARATOR || microtime(true) > $retryUntil || (!is_writable($file) && file_exists($file))) {
+                        throw $e;
+                    }
+
+                    // Windows refuses to replace a file while another process has it open: retry for 1s
+                    usleep(10_000);
+                }
             }
+            $unlink = !$success;
 
             return $success;
         } finally {

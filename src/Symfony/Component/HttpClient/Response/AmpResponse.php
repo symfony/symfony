@@ -68,6 +68,7 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
         $this->logger = $logger;
         $this->timeout = $options['timeout'];
         $this->shouldBuffer = $options['buffer'];
+        $this->maxResponseSize = $options['max_response_size'] ?? null;
 
         if ($this->inflate = \extension_loaded('zlib') && !$request->hasHeader('accept-encoding')) {
             $request->setHeader('Accept-Encoding', 'gzip');

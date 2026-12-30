@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\AmpHttpClient;
 use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpClient\Exception\ServerException;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\NativeHttpClient;
 use Symfony\Component\HttpClient\Tests\TestServerPortTrait;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -50,6 +51,31 @@ class TransportResponseTraitTest extends TestCase
         $response = $this->createClient($clientClass)->request('GET', $this->url('/matrix'));
 
         $this->assertSame(json_encode(array_fill(0, 1500, array_fill(0, 1500, 0))), $response->getContent());
+    }
+
+    #[DataProvider('provideClients')]
+    public function testMaxResponseSizeCountsDecodedBytes(string $clientClass)
+    {
+        $client = $this->createClient($clientClass)->withOptions(['max_response_size' => 65536]);
+        $response = $client->request('GET', $this->url('/matrix'));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Response body exceeds the limit of 65536 bytes.');
+        $response->getContent(false);
+    }
+
+    #[DataProvider('provideClients')]
+    public function testMaxResponseSizeAllowsStreamingAnExactMatch(string $clientClass)
+    {
+        $client = $this->createClient($clientClass);
+        $response = $client->request('GET', $this->url('/matrix'), ['max_response_size' => 4503001, 'buffer' => false]);
+        $size = 0;
+
+        foreach ($client->stream($response) as $chunk) {
+            $size += \strlen($chunk->getContent());
+        }
+
+        $this->assertSame(4503001, $size);
     }
 
     #[DataProvider('provideClients')]

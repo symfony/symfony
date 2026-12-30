@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T15:55:46Z
+
+Nice! I pushed two small changes. A disabled submenu of `SettingsListWidget` doesn't get the keys anymore, and `KeyBindingWidget` doesn't show the keys of a disabled widget. Both have a test.

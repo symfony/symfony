@@ -18,6 +18,7 @@ use Symfony\Component\DependencyInjection\Compiler\ResolveAutowireInlineAttribut
 use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveNamedArgumentsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
 require_once __DIR__.'/../Fixtures/includes/autowiring_classes.php';
@@ -82,5 +83,38 @@ class ResolveAutowireInlineAttributesPassTest extends TestCase
 
         $this->assertEquals([new Reference('.autowire_inline.nested_autowire_inline.2'), 'testString'], $container->getDefinition('.autowire_inline.nested_autowire_inline.1')->getArguments());
         $this->assertSame(Foo::class, $container->getDefinition('.autowire_inline.nested_autowire_inline.2')->getClass());
+    }
+
+    public function testNestedDefinitionDoesNotShareInlineServicesWithItsParent()
+    {
+        $container = new ContainerBuilder();
+
+        $container->register(Foo::class, Foo::class)
+            ->setAutowired(true);
+
+        $container->register('parent', AutowireInlineAttributes1::class)
+            ->setAutowired(true)
+            ->setProperty('nested', (new Definition(NestedAutowireInlineAttribute::class))->setAutowired(true));
+
+        (new ResolveAutowireInlineAttributesPass())->process($container);
+
+        $parent = $container->getDefinition('parent');
+        $nested = $parent->getProperties()['nested'];
+
+        $this->assertNotEquals($parent->getArguments(), $nested->getArguments());
+        $this->assertSame(['$someString', '$foo'], array_keys($container->getDefinition($parent->getArgument(0))->getArguments()));
+        $this->assertSame([0, 1], array_keys($container->getDefinition($nested->getArgument(0))->getArguments()));
+    }
+
+    public function testNestedDefinitionInNonAutowiredService()
+    {
+        $container = new ContainerBuilder();
+
+        $container->register('parent', \ArrayObject::class)
+            ->setArguments([[(new Definition(AutowireInlineAttributes1::class))->setAutowired(true)]]);
+
+        (new ResolveAutowireInlineAttributesPass())->process($container);
+
+        $this->assertEquals([new Reference('.autowire_inline.parent.1')], $container->getDefinition('parent')->getArgument(0)[0]->getArguments());
     }
 }

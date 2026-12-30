@@ -32,14 +32,14 @@ class ResolveAutowireInlineAttributesPass extends AbstractRecursivePass
 
     protected function processValue(mixed $value, bool $isRoot = false): mixed
     {
+        if ($isRoot) {
+            $this->counter = 0;
+        }
+
         $value = parent::processValue($value, $isRoot);
 
         if (!$value instanceof Definition || !$value->isAutowired() || !$value->getClass() || $value->hasTag('container.ignore_attributes')) {
             return $value;
-        }
-
-        if ($isRoot) {
-            $this->counter = 0;
         }
 
         $isChildDefinition = $value instanceof ChildDefinition;

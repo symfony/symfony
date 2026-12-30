@@ -173,7 +173,7 @@ class Exporter
                 if ("\x00Error\x00trace" === $name || "\x00Exception\x00trace" === $name) {
                     $properties[$c][$n] = $v;
                 } elseif (!\array_key_exists($name, $proto) || $proto[$name] !== $v) {
-                    $properties[match ($c) {
+                    $properties[$i ? $c : match ($c) {
                         'Error' => 'TypeError',
                         'Exception' => 'ErrorException',
                         default => $c,

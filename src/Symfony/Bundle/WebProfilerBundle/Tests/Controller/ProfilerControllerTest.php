@@ -480,6 +480,7 @@ class ProfilerControllerTest extends WebTestCase
                 'csp_script_nonce' => $withCsp ? 'dummy_nonce' : null,
                 'csp_style_nonce' => $withCsp ? 'dummy_nonce' : null,
                 'profile_type' => 'request',
+                'has_services' => false,
             ]));
 
         $response = $controller->searchResultsAction($request, 'empty');
@@ -659,6 +660,57 @@ class ProfilerControllerTest extends WebTestCase
         yield 'the query wins over the session' => [['method' => ['PUT']], 'GET,POST', ['PUT']];
         yield 'empty values are ignored' => [['method' => ['', 'GET']], null, ['GET']];
         yield 'nested values are ignored' => [['method' => [['GET'], 'POST']], null, ['POST']];
+    }
+
+    public function testServicesAction()
+    {
+        $client = new KernelBrowser(new WebProfilerBundleKernel(false, true));
+        $crawler = $client->request('GET', '/_profiler/empty/search/results');
+        $crawler = $client->click($crawler->selectLink('Container services')->link());
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertFalse($client->getResponse()->headers->has('X-Debug-Token'));
+        $this->assertStringNotContainsString('private-billing-value', $client->getResponse()->getContent());
+
+        $crawler = $client->submit($crawler->selectButton('Search services')->form(['q' => 'APP.PAYMENT']));
+        $this->assertSame(['app.billing', 'ArrayObject', 'app.payment'], $crawler->filter('tbody td')->each(static fn ($cell) => $cell->text()));
+    }
+
+    public function testServicesSearch()
+    {
+        $client = new KernelBrowser(new WebProfilerBundleKernel(false, true));
+
+        $crawler = $client->request('GET', '/_profiler/services?q=ArrayObject');
+        $this->assertStringContainsString('app.billing', $crawler->filter('tbody')->text());
+
+        $crawler = $client->request('GET', '/_profiler/services?q=app.checkout');
+        $this->assertSame('app.checkout Alias for app.billing', $crawler->filter('tbody')->text());
+
+        $crawler = $client->request('GET', '/_profiler/services?q=private-billing-value');
+        $this->assertStringContainsString('No services found', $crawler->filter('main')->text());
+    }
+
+    public function testServicePaginationKeepsSearchQuery()
+    {
+        $client = new KernelBrowser(new WebProfilerBundleKernel(false, true));
+        $crawler = $client->request('GET', '/_profiler/services?q=Symfony');
+        $this->assertCount(100, $crawler->filter('tbody tr'));
+        $firstPage = $crawler->filter('tbody td:first-child')->extract(['_text']);
+
+        $crawler = $client->click($crawler->selectLink('Next')->link());
+        $this->assertSame('Symfony', $crawler->filter('#service-search')->attr('value'));
+        $this->assertCount(1, $crawler->selectLink('Previous'));
+        $this->assertSame([], array_intersect($firstPage, $crawler->filter('tbody td:first-child')->extract(['_text'])));
+    }
+
+    public function testServicesWithoutDebugContainer()
+    {
+        $client = new KernelBrowser(new WebProfilerBundleKernel());
+        $crawler = $client->request('GET', '/_profiler/empty/search/results');
+        $this->assertCount(0, $crawler->selectLink('Container services'));
+
+        $client->request('GET', '/_profiler/services');
+        $this->assertSame(404, $client->getResponse()->getStatusCode());
     }
 
     public function testPhpinfoActionWithProfilerDisabled()

@@ -14,6 +14,7 @@ namespace Symfony\Bundle\WebProfilerBundle\Controller;
 use Symfony\Bundle\FullStack;
 use Symfony\Bundle\WebProfilerBundle\Csp\ContentSecurityPolicyHandler;
 use Symfony\Bundle\WebProfilerBundle\Profiler\TemplateManager;
+use Symfony\Component\Config\Util\XmlUtils;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,6 +43,7 @@ class ProfilerController
         private array $templates,
         private ?ContentSecurityPolicyHandler $cspHandler = null,
         private ?string $baseDir = null,
+        private string|false $containerDump = false,
     ) {
     }
 
@@ -181,6 +183,33 @@ class ProfilerController
                 'Cache-Control' => 'max-age=600, private',
             ],
         );
+    }
+
+    public function servicesAction(Request $request): Response
+    {
+        $this->denyAccessIfProfilerDisabled();
+
+        if (!$this->containerDump || !is_readable($this->containerDump)) {
+            throw new NotFoundHttpException('The debug container is not available.');
+        }
+
+        $this->cspHandler?->disableCsp();
+
+        $query = trim($request->query->getString('q'));
+        $services = $this->findServices($this->containerDump, $query);
+        $limit = 100;
+        $pages = (int) ceil(\count($services) / $limit);
+        $page = max(1, min($pages, $request->query->getInt('page', 1)));
+
+        return $this->renderWithCspNonces($request, '@WebProfiler/Profiler/services.html.twig', [
+            'request' => $request,
+            'profile_type' => 'request',
+            'query' => $query,
+            'total' => \count($services),
+            'services' => \array_slice($services, ($page - 1) * $limit, $limit, true),
+            'page' => $page,
+            'pages' => $pages,
+        ]);
     }
 
     /**
@@ -407,6 +436,42 @@ class ProfilerController
     }
 
     /**
+     * @return array<string, array{class: string, alias: string, tags: array<string, string>}>
+     */
+    private function findServices(string $file, string $query): array
+    {
+        $services = [];
+        $container = XmlUtils::loadFile($file);
+        foreach ($container->getElementsByTagName('service') as $service) {
+            $id = $service->getAttribute('id');
+            if ('' === $id || str_starts_with($id, '.') || 'services' !== $service->parentNode->localName) {
+                continue;
+            }
+
+            $class = $service->getAttribute('class');
+            $alias = $service->getAttribute('alias');
+            $tags = [];
+            foreach ($service->childNodes as $tag) {
+                if ($tag instanceof \DOMElement && 'tag' === $tag->localName) {
+                    // When a tag has a "name" attribute of its own, XmlDumper writes the tag name as text.
+                    $name = !$tag->childElementCount && '' !== $tag->textContent ? $tag->textContent : $tag->getAttribute('name');
+                    $tags[$name] = $name;
+                }
+            }
+
+            if (isset($tags['container.excluded']) || ('' !== $query && false === stripos(implode("\n", [$id, $class, $alias, ...$tags]), $query))) {
+                continue;
+            }
+
+            $services[$id] = ['class' => $class, 'alias' => $alias, 'tags' => $tags];
+        }
+
+        ksort($services, \SORT_NATURAL | \SORT_FLAG_CASE);
+
+        return $services;
+    }
+
+    /**
      * @return list<string>
      */
     private function getMethods(Request $request): array
@@ -435,6 +500,7 @@ class ProfilerController
 
         $nonces = $this->cspHandler ? $this->cspHandler->getNonces($request, $response) : [];
 
+        $variables['has_services'] = (bool) $this->containerDump;
         $variables['csp_script_nonce'] = $nonces['csp_script_nonce'] ?? null;
         $variables['csp_style_nonce'] = $nonces['csp_style_nonce'] ?? null;
 

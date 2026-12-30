@@ -13,6 +13,7 @@ namespace Symfony\Component\JsonStreamer\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\ConfigCacheFactory;
 use Symfony\Component\Config\ConfigCacheFactoryInterface;
@@ -374,6 +375,44 @@ class JsonStreamReaderTest extends TestCase
             $this->assertSame(10, $read->dummies[0]->id);
             $this->assertSame('dummy name', $read->dummies[0]->name);
         }, '{"extra":1,"dummies":[{"id":10,"name":"dummy name"}]}', Type::object(DummyWithConcreteInheritedGenerics::class));
+    }
+
+    public function testReadNullableStreamedValues()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $type = Type::nullable(Type::object(ClassicDummy::class));
+        $this->assertRead($reader, null, 'null', $type);
+        $this->assertRead($reader, null, ' null ', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, $read->id), '{"id": 1, "name": "one"}', $type);
+
+        $type = Type::nullable(Type::list(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, null, 'null', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, iterator_to_array($read)[0]->id), '[{"id": 1}]', $type);
+
+        $type = Type::nullable(Type::dict(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, null, 'null', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, iterator_to_array($read)['a']->id), '{"a": {"id": 1}}', $type);
+
+        $type = Type::union(Type::int(), Type::string());
+        $this->assertRead($reader, 1, '1', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame('a', $read), '"a"', $type);
+    }
+
+    #[TestWith(['"foo"'])]
+    #[TestWith(['nullx'])]
+    public function testReadNullableStreamedValueWithUnexpectedJson(string $json)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $json);
+        rewind($resource);
+
+        $this->expectException(UnexpectedValueException::class);
+
+        // an object is only read from the stream when it's used
+        $reader->read($resource, Type::nullable(Type::object(ClassicDummy::class)))?->id;
     }
 
     public function testReadObjectWithNestedGenerics()
@@ -1628,7 +1667,7 @@ class JsonStreamReaderTest extends TestCase
         yield 'duplicated key under a nullable root' => [InvalidStreamException::class, 'Got "@self" dict key twice.', '{"@self": {"@self": {"@self": null, "@self": {}}}}', Type::nullable(Type::object(SelfReferencingDummy::class))];
         yield 'empty object decoded as a list' => [UnexpectedValueException::class, 'Unexpected JSON object, expected a JSON array.', '{"value": {"value": {}}}', Type::object(SelfReferencingDummyWithUnion::class)];
         yield 'object with duplicated keys decoded as a list' => [UnexpectedValueException::class, 'Unexpected JSON object, expected a JSON array.', '{"value": {"value": {"0": null, "0": null}}}', Type::object(SelfReferencingDummyWithUnion::class)];
-        yield 'invalid value nested in a nullable property' => [InvalidStreamException::class, 'JSON is not valid: Syntax error', '{"@self": {"@self": {"@self": {"a" 1}}}}', Type::object(SelfReferencingDummy::class)];
+        yield 'invalid value nested in a nullable property' => [InvalidStreamException::class, 'Unexpected "1" token.', '{"@self": {"@self": {"@self": {"a" 1}}}}', Type::object(SelfReferencingDummy::class)];
         yield 'nested too deep' => [InvalidStreamException::class, 'Maximum stack depth of 512 exceeded.', str_repeat('{"@self":', 520).'{}'.str_repeat('}', 520), Type::object(SelfReferencingDummy::class)];
     }
 

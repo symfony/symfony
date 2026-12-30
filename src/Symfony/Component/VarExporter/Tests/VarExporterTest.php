@@ -360,6 +360,31 @@ class VarExporterTest extends TestCase
         yield ['private-fcc', (new \ReflectionClass(PrivateFCC::class))->getAttributes(PrivateFCC::class)[0]->getArguments()[0]];
     }
 
+    #[DataProvider('provideThrowablesWithPrivateState')]
+    public function testExportThrowablesWithPrivateState(\Throwable $value)
+    {
+        $exported = eval('return '.VarExporter::export($value).';');
+
+        $this->assertSame(serialize($value), serialize($exported));
+    }
+
+    public static function provideThrowablesWithPrivateState(): iterable
+    {
+        $ignoreArgs = ini_set('zend.exception_ignore_args', '1');
+
+        yield 'previous exception' => [new \Exception('outer', 3, new \LogicException('inner'))];
+        yield 'previous exception of a child class' => [new \LogicException('outer', 0, new \Exception('inner'))];
+        yield 'previous error' => [new \Error('outer', 0, new \TypeError('inner'))];
+        yield 'previous error of a child class' => [new \TypeError('outer', 0, new \Error('inner'))];
+
+        $value = new \RuntimeException('outer');
+        (string) $value;
+
+        yield 'exception that was cast to string' => [$value];
+
+        ini_set('zend.exception_ignore_args', $ignoreArgs);
+    }
+
     public function testUnicodeDirectionality()
     {
         $this->assertSame('"\0\r\u{202A}\u{202B}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{202C}\u{2069}\n"', VarExporter::export("\0\r\u{202A}\u{202B}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{202C}\u{2069}\n"));

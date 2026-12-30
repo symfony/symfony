@@ -129,7 +129,10 @@ final class Decoder
      */
     public static function isNull($stream, int $offset): bool
     {
-        // "n" can only start a JSON null
-        return 'n' === stream_get_contents($stream, 1, $offset);
+        // skip the insignificant whitespaces, then "n" can only start a JSON null
+        while (\in_array($char = stream_get_contents($stream, 1, $offset++), [' ', "\t", "\n", "\r"], true)) {
+        }
+
+        return 'n' === $char;
     }
 }

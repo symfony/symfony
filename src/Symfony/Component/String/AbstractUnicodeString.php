@@ -91,6 +91,7 @@ abstract class AbstractUnicodeString extends AbstractString
 
         $rules[] = 'nfkd';
         $rules[] = '[:nonspacing mark:] remove';
+        $rules[] = 'latin-ascii';
 
         while (\strlen($s) - 1 > $i = strspn($s, self::ASCII)) {
             if (0 < --$i) {

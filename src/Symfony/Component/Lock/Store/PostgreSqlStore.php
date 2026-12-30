@@ -82,7 +82,7 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
             $result = $stmt->execute();
 
             // Check if lock is acquired
-            if (true === $stmt->fetchColumn()) {
+            if ($stmt->fetchColumn()) {
                 $key->markUnserializable();
                 // release sharedLock in case of promotion
                 $this->unlockShared($key);
@@ -120,7 +120,7 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
             $result = $stmt->execute();
 
             // Check if lock is acquired
-            if (true === $stmt->fetchColumn()) {
+            if ($stmt->fetchColumn()) {
                 $key->markUnserializable();
                 // release lock in case of demotion
                 $this->unlock($key);
@@ -270,7 +270,7 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
             $stmt->bindValue(':key', $this->getHashedKey($key));
             $stmt->execute();
 
-            if (true !== $stmt->fetchColumn()) {
+            if (!$stmt->fetchColumn()) {
                 break;
             }
         }
@@ -284,7 +284,7 @@ class PostgreSqlStore implements BlockingSharedLockStoreInterface, BlockingStore
             $stmt->bindValue(':key', $this->getHashedKey($key));
             $stmt->execute();
 
-            if (true !== $stmt->fetchColumn()) {
+            if (!$stmt->fetchColumn()) {
                 break;
             }
         }

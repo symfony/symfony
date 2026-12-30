@@ -46,7 +46,8 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
 
     private const UTF8_BOM = "\xEF\xBB\xBF";
 
-    private const FORMULAS_START_CHARACTERS = ['=', '-', '+', '@', "\t", "\r", "\n"];
+    // spreadsheets can skip a leading NUL byte, and read the full-width variants of =, +, - and @ as formulas
+    private const FORMULAS_START_PATTERN = '/^(?:[=+\-@\t\r\n\0]|\xEF\xBC[\x9D\x8B\x8D\xA0])/';
 
     // PHP frees nested arrays recursively, so a deep enough header can overflow the C stack
     private const MAX_HEADER_DEPTH = 512;
@@ -147,7 +148,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             $headerRow = $headers;
             if ($escapeFormulas) {
                 foreach ($headerRow as $i => $header) {
-                    if (\in_array(substr((string) $header, 0, 1), self::FORMULAS_START_CHARACTERS, true)) {
+                    if (preg_match(self::FORMULAS_START_PATTERN, (string) $header)) {
                         $headerRow[$i] = "'".$header;
                     }
                 }
@@ -394,7 +395,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                     throw new NotEncodableValueException(\sprintf('Multiple values map to the CSV column "%s".', $column));
                 }
 
-                if ($escapeFormulas && \in_array(substr((string) $value, 0, 1), self::FORMULAS_START_CHARACTERS, true)) {
+                if ($escapeFormulas && preg_match(self::FORMULAS_START_PATTERN, (string) $value)) {
                     $result[$column] = "'".$value;
                 } else {
                     // Ensures an actual value is used when dealing with true and false

@@ -86,14 +86,10 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         });
     };
     $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy>|null'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers) {
-        $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);
-        if (\is_array($data) && \array_is_list($data)) {
-            return $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy>']($stream, $offset, $length);
+        if (\Symfony\Component\JsonStreamer\Read\Decoder::isNull($stream, $offset)) {
+            return \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);
         }
-        if (null === $data) {
-            return null;
-        }
-        throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy>|null'));
+        return $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy>']($stream, $offset, $length);
     };
     return $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy>|null']($stream, 0, null);
 };

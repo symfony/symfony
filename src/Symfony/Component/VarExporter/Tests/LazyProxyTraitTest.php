@@ -492,6 +492,27 @@ class LazyProxyTraitTest extends TestCase
     }
 
     #[RequiresPhp('>=8.4.0')]
+    public function testBackedPropertiesWithOnlyOneHook()
+    {
+        $real = new Properties();
+        $object = $this->createLazyProxy(BaseProperties::class, static fn () => $real);
+
+        $this->assertSame('base', $object->getHookOnly);
+        $this->assertSame('base', $object->setHookOnly);
+
+        $object->getHookOnly = 'written';
+        $object->setHookOnly = 'written';
+        $this->assertSame('written', $real->getHookOnly);
+        $this->assertSame('written', $real->setHookOnly);
+        $this->assertSame('written', $object->getHookOnly);
+        $this->assertSame('written', $object->setHookOnly);
+
+        $object->byRefHookOnly[] = 'appended';
+        $this->assertSame(['base', 'appended'], $real->byRefHookOnly);
+        $this->assertSame(['base', 'appended'], $object->byRefHookOnly);
+    }
+
+    #[RequiresPhp('>=8.4.0')]
     public function testIndirectModificationInProtectedScope()
     {
         $real = new Properties();

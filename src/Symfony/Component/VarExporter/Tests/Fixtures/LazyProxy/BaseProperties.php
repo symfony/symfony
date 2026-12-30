@@ -15,6 +15,9 @@ abstract class BaseProperties
 {
     public array $list = ['base'];
     public protected(set) array $protectedList = [];
+    public $getHookOnly = 'base' { get => $this->getHookOnly; }
+    public string $setHookOnly = 'base' { set => $value; }
+    public array $byRefHookOnly = ['base'] { &get => $this->byRefHookOnly; }
 
     public function appendTo(self $other): void
     {

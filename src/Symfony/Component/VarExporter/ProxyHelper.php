@@ -218,9 +218,14 @@ final class ProxyHelper
                 .($p->isProtectedSet() ? ' protected(set)' : '')
                 ." {$type} \${$name} {\n";
 
+            // Without both hooks, the proxy would read or write its own backing value; "&get" cannot be combined with "set"
+            if (!$p->isVirtual() && !($methods['get'] ?? null)?->returnsReference()) {
+                $methods += ['get' => null, 'set' => null];
+            }
+
             foreach ($methods as $hook => $method) {
                 if ('get' === $hook) {
-                    $ref = ($method->returnsReference() ? '&' : '');
+                    $ref = $method?->returnsReference() ? '&' : '';
                     $hooks .= <<<EOPHP
                                 {$ref}get {
                                     return \$this->lazyObjectState->realInstance->{$p->name};
@@ -228,10 +233,10 @@ final class ProxyHelper
 
                         EOPHP;
                 } elseif ('set' === $hook) {
-                    $parameters = self::exportParameters($method, true);
-                    $arg = '$'.$method->getParameters()[0]->name;
+                    $parameters = $method ? '('.self::exportParameters($method, true).')' : '';
+                    $arg = '$'.($method?->getParameters()[0]->name ?? 'value');
                     $hooks .= <<<EOPHP
-                                set({$parameters}) {
+                                set{$parameters} {
                                     \$this->lazyObjectState->realInstance->{$p->name} = {$arg};
                                 }
 

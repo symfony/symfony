@@ -286,6 +286,9 @@ final class EnglishInflector implements InflectorInterface
         // movies (movie)
         ['eivom', 5, true, true, 'movies'],
 
+        // blouses (blouse), but not lice (louse)
+        ['esuolb', 6, true, true, 'blouses'],
+
         // lice (louse)
         ['esuol', 5, false, true, 'lice'],
 
@@ -322,6 +325,12 @@ final class EnglishInflector implements InflectorInterface
         // hooves (hoof), dwarves (dwarf), elves (elf), leaves (leaf)
         ['f', 1, true, true, ['fs', 'ves']],
 
+        // epochs (epoch), stomachs (stomach), monarchs (monarch), matriarchs (matriarch), patriarchs (patriarch)
+        ['hcope', 5, true, true, 'epochs'],
+        ['hcamots', 7, true, true, 'stomachs'],
+        ['hcranom', 7, true, true, 'monarchs'],
+        ['hcrairt', 7, true, true, 'triarchs'],
+
         // arches (arch)
         ['hc', 2, true, true, 'ches'],
 
@@ -333,6 +342,9 @@ final class EnglishInflector implements InflectorInterface
 
         // albums (album)
         ['mubla', 5, true, true, 'albums'],
+
+        // museums (museum)
+        ['muesum', 6, true, true, 'museums'],
 
         // quorums (quorum)
         ['murouq', 6, true, true, ['quora', 'quorums']],
@@ -424,6 +436,17 @@ final class EnglishInflector implements InflectorInterface
 
         // genera, genuses (genus)
         ['suneg', 5, true, true, ['genera', 'genuses']],
+
+        // bonuses (bonus), viruses (virus), censuses (census), consensuses (consensus),
+        // choruses (chorus), pluses (plus), surpluses (surplus)
+        ['sunob', 5, true, true, 'bonuses'],
+        ['suriv', 5, true, true, 'viruses'],
+        ['susne', 5, true, true, 'ensuses'],
+        ['surohc', 6, true, true, 'choruses'],
+        ['sulp', 4, true, true, 'pluses'],
+
+        // minuses (minus), but not termini (terminus)
+        ['sunim', 5, false, false, 'minuses'],
 
         // fungi (fungus), alumni (alumnus), syllabi (syllabus), radii (radius)
         ['su', 2, true, true, 'i'],

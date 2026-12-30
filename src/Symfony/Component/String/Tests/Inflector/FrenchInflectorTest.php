@@ -58,6 +58,7 @@ class FrenchInflectorTest extends TestCase
             ['bleu', 'bleus'],
             ['émeu', 'émeus'],
             ['cheveu', 'cheveux'],
+            ['vœu', 'vœux'],
 
             // Les mots finissant en al se terminent en aux au pluriel
             ['amiral', 'amiraux'],

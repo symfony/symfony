@@ -26,6 +26,8 @@ class SpanishInflectorTest extends TestCase
             ['álcalis', 'álcali'],
             ['códigos', 'código'],
             ['espíritus', 'espíritu'],
+            ['manos', 'mano'],
+            ['teléfonos', 'teléfono'],
 
             // accented (RAE 3.2a, 3.2c)
             ['papás', 'papá'],
@@ -33,6 +35,7 @@ class SpanishInflectorTest extends TestCase
             ['isrealís', 'isrealí'],
             ['burós', 'buró'],
             ['tisús', 'tisú'],
+            ['carmesíes', 'carmesí'],
 
             // ending in -ión
             ['aviones', 'avión'],
@@ -74,6 +77,9 @@ class SpanishInflectorTest extends TestCase
             ['álcali', 'álcalis'],
             ['código', 'códigos'],
             ['espíritu', 'espíritus'],
+            ['mano', 'manos'],
+            ['teléfono', 'teléfonos'],
+            ['camino', 'caminos'],
 
             // accented (RAE 3.2a, 3.2c)
             ['papá', 'papás'],
@@ -81,6 +87,7 @@ class SpanishInflectorTest extends TestCase
             ['isrealí', 'isrealís'],
             ['buró', 'burós'],
             ['tisú', 'tisús'],
+            ['carmesí', 'carmesíes'],
 
             // ending in -ión
             ['avión', 'aviones'],

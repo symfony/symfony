@@ -23,7 +23,7 @@ final class SpanishInflector implements InflectorInterface
     // Second entry: replacement
     private const PLURALIZE_REGEXP = [
         // Specials sí, no
-        ['/(sí|no)$/i', '\1es'],
+        ['/(sí|^no)$/i', '\1es'],
 
         // Words ending with vowel must use -s (RAE 3.2a, 3.2c)
         ['/(a|e|i|o|u|á|é|í|ó|ú)$/i', '\1s'],

@@ -64,6 +64,10 @@ class HostnameValidator extends ConstraintValidator
 
     private function hasValidTld(string $domain): bool
     {
-        return str_contains($domain, '.') && !\in_array(substr($domain, strrpos($domain, '.') + 1), self::RESERVED_TLDS, true);
+        if (str_ends_with($domain, '.')) {
+            $domain = substr($domain, 0, -1);
+        }
+
+        return str_contains($domain, '.') && !\in_array(strtolower(substr($domain, strrpos($domain, '.') + 1)), self::RESERVED_TLDS, true);
     }
 }

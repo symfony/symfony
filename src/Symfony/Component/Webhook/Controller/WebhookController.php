@@ -42,11 +42,9 @@ final class WebhookController
         $parser = $this->parsers[$type]['parser'];
         $events = $parser->parse($request, $this->parsers[$type]['secret']);
 
-        if (!$events) {
-            return $parser->createRejectedResponse('Unable to parse the webhook payload.', $request);
+        if (!\is_array($events)) {
+            $events = $events ? [$events] : [];
         }
-
-        $events = \is_array($events) ? $events : [$events];
 
         foreach ($events as $event) {
             $this->bus->dispatch(new ConsumeRemoteEventMessage($type, $event));

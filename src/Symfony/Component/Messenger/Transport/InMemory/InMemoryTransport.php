@@ -69,7 +69,7 @@ class InMemoryTransport implements TransportInterface, ListableReceiverInterface
         $envelopes = [];
         $now = $this->clock?->now() ?? \DateTimeImmutable::createFromTimestamp(microtime(true));
         foreach ($this->queue as $id => $encodedEnvelope) {
-            if (!isset($this->availableAt[$id]) || $now > $this->availableAt[$id]) {
+            if (!isset($this->availableAt[$id]) || $now >= $this->availableAt[$id]) {
                 $envelopes[] = $this->decodeQueue([$id => $encodedEnvelope])[$id];
                 if (\count($envelopes) >= $fetchSize) {
                     break;

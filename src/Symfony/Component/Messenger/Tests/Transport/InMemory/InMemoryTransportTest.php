@@ -114,10 +114,10 @@ class InMemoryTransportTest extends TestCase
         $transport = new InMemoryTransport(clock: $clock);
         $envelope = $transport->send((new Envelope(new \stdClass()))->with(new DelayStamp(500)));
 
-        $clock->sleep(0.1);
+        $clock->sleep(0.499);
         $this->assertSame([], $transport->get());
 
-        $clock->sleep(0.5);
+        $clock->sleep(0.001);
         $this->assertSame([$envelope], $transport->get());
     }
 

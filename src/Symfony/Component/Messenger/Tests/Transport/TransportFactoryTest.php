@@ -78,6 +78,11 @@ class TransportFactoryTest extends TestCase
             'https://sqs.foobar.amazonaws.com',
             'No transport supports the given Messenger DSN.',
         ];
+        yield 'with package suggestion kafka://' => [
+            [false],
+            'kafka://localhost:9092/orders',
+            'No transport supports the given Messenger DSN. Run "composer require symfony/kafka-messenger" to install Kafka transport.',
+        ];
         yield 'with package suggestion amqp://' => [
             [false],
             'amqp://foo:barfoo@bar',

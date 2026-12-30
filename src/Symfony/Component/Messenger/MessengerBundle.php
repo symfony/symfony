@@ -448,6 +448,10 @@ class MessengerBundle extends AbstractBundle
             $container->getDefinition('messenger.transport.beanstalkd.factory')->addTag('messenger.transport_factory');
         }
 
+        if (ContainerBuilder::willBeAvailable('symfony/kafka-messenger', Bridge\Kafka\Transport\KafkaTransportFactory::class, ['symfony/messenger'])) {
+            $container->getDefinition('messenger.transport.kafka.factory')->addTag('messenger.transport_factory');
+        }
+
         if (ContainerBuilder::willBeAvailable('symfony/mongodb-messenger', Bridge\MongoDb\Transport\MongoDbTransportFactory::class, ['symfony/messenger'])) {
             $container->getDefinition('messenger.transport.mongodb.factory')->addTag('messenger.transport_factory');
         }
@@ -588,6 +592,7 @@ class MessengerBundle extends AbstractBundle
             $container->removeDefinition('messenger.transport.redis.factory');
             $container->removeDefinition('messenger.transport.sqs.factory');
             $container->removeDefinition('messenger.transport.beanstalkd.factory');
+            $container->removeDefinition('messenger.transport.kafka.factory');
             $container->removeDefinition('messenger.transport.mongodb.factory');
             $container->removeAlias(SerializerInterface::class);
         } else {

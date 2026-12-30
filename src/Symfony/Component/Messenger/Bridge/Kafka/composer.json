@@ -1,0 +1,29 @@
+{
+    "name": "symfony/kafka-messenger",
+    "type": "symfony-messenger-bridge",
+    "description": "Symfony Kafka Messenger Bridge",
+    "keywords": [],
+    "homepage": "https://symfony.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Symfony Community",
+            "homepage": "https://symfony.com/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.4.1",
+        "ext-rdkafka": "^6.0.5|^7.0",
+        "symfony/messenger": "^8.3"
+    },
+    "require-dev": {
+        "symfony/cache": "^7.4|^8.0"
+    },
+    "autoload": {
+        "psr-4": { "Symfony\\Component\\Messenger\\Bridge\\Kafka\\": "" },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "minimum-stability": "dev"
+}

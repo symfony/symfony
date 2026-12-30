@@ -37,6 +37,7 @@ use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransportFactory;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransportFactory;
 use Symfony\Component\Messenger\Bridge\Beanstalkd\Transport\BeanstalkdTransportFactory;
 use Symfony\Component\Messenger\Bridge\Doctrine\Inbox\DoctrineInbox;
+use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransportFactory;
 use Symfony\Component\Messenger\Bridge\MongoDb\Transport\MongoDbTransportFactory;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransportFactory;
 use Symfony\Component\Messenger\DependencyInjection\MessengerPass;
@@ -122,6 +123,10 @@ class MessengerBundleExtensionTest extends TestCase
 
         if (class_exists(BeanstalkdTransportFactory::class)) {
             $expectedFactories[] = 'messenger.transport.beanstalkd.factory';
+        }
+
+        if (class_exists(KafkaTransportFactory::class)) {
+            $expectedFactories[] = 'messenger.transport.kafka.factory';
         }
 
         if (class_exists(MongoDbTransportFactory::class)) {

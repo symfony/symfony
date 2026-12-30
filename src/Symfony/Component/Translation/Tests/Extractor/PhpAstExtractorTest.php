@@ -224,6 +224,26 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertSame(['message from the Symfony class' => 'message from the Symfony class'], $catalogue->all('messages'));
     }
 
+    #[DataProvider('provideAliasedHelperResources')]
+    public function testExtractionOfAliasedTranslationHelper(string|array $resource)
+    {
+        $extractor = new PhpAstExtractor([new TransMethodVisitor()]);
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract($resource, $catalogue);
+
+        $this->assertSame(['checkout.total' => 'checkout.total'], $catalogue->all('messages'));
+    }
+
+    public static function provideAliasedHelperResources(): iterable
+    {
+        $file = __DIR__.'/../Fixtures/extractor-ast-aliased-helper/translation.php';
+
+        yield 'file' => [$file];
+        yield 'file list' => [[$file]];
+        yield 'directory' => [\dirname($file)];
+    }
+
     public function testExtractionSkipsFilesWithSyntaxErrors()
     {
         $extractor = new PhpAstExtractor([new TransMethodVisitor()]);

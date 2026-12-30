@@ -34,6 +34,12 @@ class HtmlErrorRenderer implements ErrorRendererInterface
     private const GHOST_HEART = 'M125.91386369681868,8.305165958366445 C128.95033202169043,-0.40540639102854037 140.8469835342744,8.305165958366445 125.91386369681868,19.504526138305664 C110.98208663272044,8.305165958366445 122.87795231771452,-0.40540639102854037 125.91386369681868,8.305165958366445 z';
     private const GHOST_PLUS = 'M111.36824226379395,8.969108581542969 L118.69175148010254,8.969108581542969 L118.69175148010254,1.6455793380737305 L126.20429420471191,1.6455793380737305 L126.20429420471191,8.969108581542969 L133.52781105041504,8.969108581542969 L133.52781105041504,16.481630325317383 L126.20429420471191,16.481630325317383 L126.20429420471191,23.805158615112305 L118.69175148010254,23.805158615112305 L118.69175148010254,16.481630325317383 L111.36824226379395,16.481630325317383 z';
 
+    /**
+     * Longer traces are reduced to the frames at each end.
+     */
+    private const MAX_FRAMES = 1000;
+    private const MAX_EDGE_FRAMES = 100;
+
     private bool|\Closure $debug;
     private string $charset;
     private FileLinkFormatter $fileLinkFormat;
@@ -145,6 +151,18 @@ class HtmlErrorRenderer implements ErrorRendererInterface
             'logger' => null !== $this->logger && class_exists(DebugLoggerConfigurator::class) ? DebugLoggerConfigurator::getDebugLogger($this->logger) : null,
             'currentContent' => \is_string($this->outputBuffer) ? $this->outputBuffer : ($this->outputBuffer)(),
         ]);
+    }
+
+    /**
+     * Drops the middle of a long trace (e.g. an infinite recursion), keeping the original keys.
+     */
+    private function shortenTrace(array $trace): array
+    {
+        if (\count($trace) <= self::MAX_FRAMES) {
+            return $trace;
+        }
+
+        return \array_slice($trace, 0, self::MAX_EDGE_FRAMES, true) + \array_slice($trace, -self::MAX_EDGE_FRAMES, null, true);
     }
 
     private function dumpValue(Data $value): string

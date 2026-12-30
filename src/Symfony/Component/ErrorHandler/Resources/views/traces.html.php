@@ -38,7 +38,12 @@
         <div id="trace-html-<?= $index; ?>" class="sf-toggle-content">
         <?php
         $isFirstUserCode = true;
-        foreach ($exception['trace'] as $i => $trace) {
+        $nextFrame = 0;
+        foreach ($this->shortenTrace($exception['trace']) as $i => $trace) {
+            if ($omittedFrames = $i - $nextFrame) { ?>
+            <div class="trace-line trace-line-header text-muted"><?= $omittedFrames; ?> frames omitted</div>
+            <?php }
+            $nextFrame = $i + 1;
             $isVendorTrace = $trace['file'] && (str_contains($trace['file'], '/vendor/') || str_contains($trace['file'], '/var/cache/'));
             $displayCodeSnippet = $isFirstUserCode && !$isVendorTrace;
             if ($displayCodeSnippet) {

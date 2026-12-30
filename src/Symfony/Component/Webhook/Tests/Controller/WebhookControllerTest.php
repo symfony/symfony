@@ -34,8 +34,8 @@ class WebhookControllerTest extends TestCase
         $this->assertSame(404, $response->getStatusCode());
     }
 
-    #[DataProvider('rejectedParseProvider')]
-    public function testParserRejectsPayload($return)
+    #[DataProvider('ignoredParseProvider')]
+    public function testParserIgnoresPayload($return)
     {
         $secret = '1234';
         $request = new Request();
@@ -47,22 +47,26 @@ class WebhookControllerTest extends TestCase
             ->willReturn($return);
         $parser
             ->expects($this->once())
-            ->method('createRejectedResponse')
-            ->with('Unable to parse the webhook payload.', $request)
-            ->willReturn(new Response('Unable to parse the webhook payload.', 406));
+            ->method('createSuccessfulResponse')
+            ->with($request)
+            ->willReturn(new Response('', 202));
+        $parser
+            ->expects($this->never())
+            ->method('createRejectedResponse');
+        $bus = $this->createMock(MessageBusInterface::class);
+        $bus
+            ->expects($this->never())
+            ->method('dispatch');
 
-        $controller = new WebhookController(
-            ['foo' => ['parser' => $parser, 'secret' => $secret]],
-            new MessageBus()
-        );
+        $controller = new WebhookController(['foo' => ['parser' => $parser, 'secret' => $secret]], $bus);
 
         $response = $controller->handle('foo', $request);
 
-        $this->assertSame(406, $response->getStatusCode());
-        $this->assertSame('Unable to parse the webhook payload.', $response->getContent());
+        $this->assertSame(202, $response->getStatusCode());
+        $this->assertSame('', $response->getContent());
     }
 
-    public static function rejectedParseProvider(): iterable
+    public static function ignoredParseProvider(): iterable
     {
         yield 'null' => [null];
         yield 'empty array' => [[]];

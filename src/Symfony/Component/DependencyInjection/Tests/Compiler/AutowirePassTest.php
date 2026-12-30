@@ -1675,6 +1675,23 @@ class AutowirePassTest extends TestCase
         $this->assertSame('%env(default::OPTIONAL)%', $container->resolveEnvPlaceholders($definition->getArguments()[1]));
     }
 
+    public function testSameInlineServiceFailsForSeveralServices()
+    {
+        $container = new ContainerBuilder();
+
+        $container->register('foo', AutowireInlineMissingArguments::class)
+            ->setAutowired(true);
+
+        $container->register('bar', AutowireInlineMissingArguments::class)
+            ->setAutowired(true);
+
+        (new AutowirePass(false))->process($container);
+
+        $message = 'Cannot autowire service "%s": argument "$foo" of method "'.AutowireInlineAttributesBar::class.'::__construct()" references class "'.Foo::class.'" but no such service exists.';
+        $this->assertSame([\sprintf($message, 'foo')], $container->getDefinition('foo')->getErrors());
+        $this->assertSame([\sprintf($message, 'bar')], $container->getDefinition('bar')->getErrors());
+    }
+
     public function testLazyProxyForInterfaceWithFinalImplementation()
     {
         $container = new ContainerBuilder();

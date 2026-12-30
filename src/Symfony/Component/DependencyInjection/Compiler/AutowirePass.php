@@ -24,6 +24,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\AutowiringFailedException;
 use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
+use Symfony\Component\DependencyInjection\Exception\ServiceCircularReferenceException;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\TypedReference;
 use Symfony\Component\VarExporter\ProxyHelper;
@@ -47,6 +48,7 @@ class AutowirePass extends AbstractRecursivePass
     private object $defaultArgument;
     private ?\Closure $restorePreviousValue = null;
     private ?self $typesClone = null;
+    private array $currentPath = [];
 
     public function __construct(
         private bool $throwOnAutowiringException = true,
@@ -341,8 +343,20 @@ class AutowirePass extends AbstractRecursivePass
                     }
 
                     if ($attribute instanceof AutowireInline) {
+                        $path = ($reflectionMethod instanceof \ReflectionMethod ? $class.'::' : '').$method.'($'.$parameter->name.')';
+
+                        if (\in_array($path, $this->currentPath, true)) {
+                            throw new ServiceCircularReferenceException($this->currentId, [...$this->currentPath, $path]);
+                        }
+
                         $value = $attribute->buildDefinition($value, $type, $parameter);
-                        $value = $this->doProcessValue($value);
+                        $this->currentPath[] = $path;
+
+                        try {
+                            $value = $this->doProcessValue($value);
+                        } finally {
+                            array_pop($this->currentPath);
+                        }
                     } elseif ($lazy = $attribute->lazy) {
                         if (true === $lazy && !$type) {
                             throw new AutowiringFailedException($this->currentId, \sprintf('Cannot use #[Autowire] with option "lazy: true" on untyped argument "$%s" for service "%s"; set the option to the interface(s) that should be proxied instead.', $parameter->name, $this->currentId));

@@ -29,6 +29,7 @@ use Symfony\Component\Scheduler\Generator\MessageGenerator;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
+use Symfony\Component\Scheduler\Trigger\MessageProviderInterface;
 use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
 use Symfony\Component\Scheduler\Trigger\TriggerInterface;
 
@@ -533,6 +534,53 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([], iterator_to_array($generator->getMessages(), false));
         $clock->sleep(60);
         $this->assertSame(array_values($batch), iterator_to_array($generator->getMessages(), false));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testProviderFailureBeforeTheFirstMessageLeavesTheRunPending(bool $restart)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $first = (object) ['id' => 1];
+        $provider = new class implements MessageProviderInterface {
+            private bool $failed = false;
+
+            public function getId(): string
+            {
+                return 'provider';
+            }
+
+            public function getMessages(MessageContext $context): iterable
+            {
+                if (!$this->failed) {
+                    $this->failed = true;
+
+                    throw new \RuntimeException('Provider failed.');
+                }
+
+                yield $context->triggeredAt;
+            }
+        };
+        $generator = $this->createGenerator($clock, $cache, $first, $provider);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(60);
+        $due = $clock->now();
+        $this->assertSame($first, $generator->getMessages()->current());
+
+        try {
+            iterator_to_array($generator->getMessages(), false);
+            $this->fail('The provider should have failed.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Provider failed.', $e->getMessage());
+        }
+
+        if ($restart) {
+            $generator = $this->createGenerator($clock, $cache, $first, $provider);
+        }
+        $clock->sleep(1);
+        $this->assertEquals([$due], iterator_to_array($generator->getMessages(), false));
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
     }
 
     public function testRestartWithReorderedMessagesSkipsAllCompletedRuns()

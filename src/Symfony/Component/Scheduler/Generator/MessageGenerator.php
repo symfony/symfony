@@ -118,6 +118,7 @@ final class MessageGenerator implements MessageGeneratorInterface
                 $lockLost = false;
                 $sent = $done[$id] ?? 0;
                 $size = 0;
+                $completed = false;
                 try {
                     $messages = $recurringMessage->getMessages($context);
                     // other providers might not return the same messages after a restart
@@ -135,6 +136,7 @@ final class MessageGenerator implements MessageGeneratorInterface
                         ++$sent;
                         yield $context => $message;
                     }
+                    $completed = true;
                 } finally {
                     // when the lock expired during the run and another worker acquired it, that worker continues from the checkpoint
                     if (!$lockLost && $lock?->isExpired()) {
@@ -145,7 +147,8 @@ final class MessageGenerator implements MessageGeneratorInterface
                         }
                     }
 
-                    $done[$id] = $sent < $size ? $sent : true;
+                    // A provider that failed before yielding anything can be retried, unlike one that returned an empty list.
+                    $done[$id] = $sent < $size || (!$completed && 0 === $sent) ? $sent : true;
                     $isLast = $heap->isEmpty() || $heap->top()[0] > $time;
 
                     if ($lockLost || true !== $done[$id]) {

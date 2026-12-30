@@ -9,7 +9,12 @@ Use `producer` and `consumer` to override properties for each client.
 The transport supports batches and passes the serialized body and headers to Kafka. A `KafkaStamp` can select the key, partition and additional headers.
 Serializer headers take precedence.
 
-Each consumer processes one record at a time. Both acknowledgement and final rejection commit the next offset. Closing the consumer leaves an unsettled record available to the group. Set `max.poll.interval.ms` above the longest handling time.
+Each consumer processes one record at a time. Both acknowledgement and final rejection commit the next offset.
+Set `max.poll.interval.ms` above the longest handling time.
+
+When the group has no valid committed offset, the consumer starts at the earliest available record by default.
+This lets a new group receive its first record again if the consumer closes before acknowledgement.
+To start at the end, set `auto.offset.reset` to `latest` in the `consumer` options. This can skip unacknowledged records until the first commit.
 
 Retries
 -------
@@ -32,7 +37,8 @@ Messenger checks the built-in strategy when it creates a Kafka consumer transpor
 Producer-only transports and custom retry strategies skip this check.
 A positive delay requested by a custom strategy, a recoverable exception or a `DelayStamp` still fails at send time.
 
-When retrying on the same topic, Messenger keeps the record key and partition and commits the original offset only after Kafka confirms publication.
+When retrying on the same topic, Messenger keeps the record key, partition and application headers and commits the original offset only after Kafka confirms publication.
+The serializer supplies fresh message type, content type, stamp, signature and claim check headers. An explicit `KafkaStamp` overrides the received routing information and headers.
 If publishing the retry fails, the next consumer in the group can receive the original record again.
 A retry is appended to the partition, so later records can be processed before it.
 

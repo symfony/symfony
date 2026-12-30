@@ -59,13 +59,7 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
             }
 
             $encoded = $this->serializer->encode($envelope);
-            $stamp = $envelope->last(KafkaStamp::class);
-            if (null === $stamp && $envelope->last(RedeliveryStamp::class)) {
-                $received = $envelope->last(KafkaReceivedStamp::class);
-                if ($this->topicName === $received?->topic) {
-                    $stamp = new KafkaStamp($received->key, $received->partition);
-                }
-            }
+            $stamp = $envelope->last(KafkaStamp::class) ?? $this->getRetryStamp($envelope);
 
             $records[$key] = [$stamp->partition ?? \RD_KAFKA_PARTITION_UA, $encoded['body'], $stamp?->key, ($encoded['headers'] ?? []) + ($stamp->headers ?? [])];
         }
@@ -119,6 +113,29 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
         $this->reports = [];
     }
 
+    private function getRetryStamp(Envelope $envelope): ?KafkaStamp
+    {
+        if (!$envelope->last(RedeliveryStamp::class) || $this->topicName !== ($received = $envelope->last(KafkaReceivedStamp::class))?->topic) {
+            return null;
+        }
+
+        // A retry can switch between an inline message and a claim. Let the serializer rebuild its headers.
+        $headers = [];
+        foreach ($received->headers as $name => $value) {
+            if (null === $value
+                || \in_array($name, ['type', 'Content-Type', 'Body-Sign', 'Sign-Algo', 'Sign-Trust', 'Sign-Headers'], true)
+                || str_starts_with($name, 'X-Message-Stamp-')
+                || str_starts_with($name, 'X-Symfony-Messenger-Claim-Check')
+            ) {
+                continue;
+            }
+
+            $headers[$name] = $value;
+        }
+
+        return new KafkaStamp($received->key, $received->partition, $headers);
+    }
+
     private function connect(): void
     {
         if ($this->producer) {
@@ -129,8 +146,10 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
         foreach ($this->options as $name => $value) {
             $conf->set($name, $value);
         }
-        $conf->setDrMsgCb(function (Producer $producer, Message $message) {
-            $this->reports[$message->opaque] = $message->err
+        // The native producer retains the callback, so it must not capture the sender.
+        $reports = &$this->reports;
+        $conf->setDrMsgCb(static function (Producer $producer, Message $message) use (&$reports) {
+            $reports[$message->opaque] = $message->err
                 ? new TransportException($message->errstr(), $message->err)
                 : new TransportMessageIdStamp($message->topic_name.':'.$message->partition.':'.$message->offset);
         });

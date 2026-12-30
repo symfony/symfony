@@ -60,6 +60,8 @@ final class KafkaReceiver implements ReceiverInterface, CloseableTransportInterf
         try {
             if (!$this->consumer) {
                 $conf = new Conf();
+                // A group without a committed offset must see its first record again after a restart.
+                $conf->set('auto.offset.reset', 'earliest');
                 foreach ($this->options as $name => $value) {
                     $conf->set($name, $value);
                 }

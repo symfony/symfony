@@ -19,6 +19,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaReceivedStamp;
+use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaSender;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaStamp;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransport;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransportFactory;
@@ -67,6 +68,40 @@ class KafkaIntegrationTest extends TestCase
         $transport->close();
     }
 
+    public function testDeliveryCallbackDoesNotKeepTheSenderAlive()
+    {
+        if (!$broker = getenv('KAFKA_BROKER')) {
+            $this->markTestSkipped('Missing KAFKA_BROKER environment variable.');
+        }
+
+        $sender = new KafkaSender('test-topic', ['bootstrap.servers' => $broker], new PhpSerializer());
+        $reference = \WeakReference::create($sender);
+        $sender->send(new Envelope(new \stdClass()));
+        unset($sender);
+        gc_collect_cycles();
+
+        $this->assertNull($reference->get());
+    }
+
+    public function testFirstDeliveryIsNotSkippedWhenTheGroupHasNoCommittedOffset()
+    {
+        if (!$broker = getenv('KAFKA_BROKER')) {
+            $this->markTestSkipped('Missing KAFKA_BROKER environment variable.');
+        }
+
+        $transport = (new KafkaTransportFactory())->createTransport('kafka://'.$broker.'/test-topic', ['group_id' => 'messenger-'.bin2hex(random_bytes(8))], new PhpSerializer());
+        $transport->send(new Envelope(new \stdClass()));
+
+        // Do not commit any offsets in this group before closing the consumer.
+        $first = $this->receive($transport);
+        $transport->close();
+
+        $next = $this->receive($transport);
+        $this->assertSame($first->last(TransportMessageIdStamp::class)->getId(), $next->last(TransportMessageIdStamp::class)->getId());
+        $transport->ack($next);
+        $transport->close();
+    }
+
     public function testOnlySettledOffsetsSurviveAChangeOfConsumer()
     {
         if (!$broker = getenv('KAFKA_BROKER')) {
@@ -75,13 +110,13 @@ class KafkaIntegrationTest extends TestCase
 
         $group = 'messenger-'.bin2hex(random_bytes(8));
         $serializer = new ClaimCheckSerializer(new PhpSerializer(), new ArrayAdapter(), 512);
-        $create = static fn () => (new KafkaTransportFactory())->createTransport('kafka://'.$broker.'/test-topic', ['group_id' => $group, 'consumer' => ['auto.offset.reset' => 'earliest']], $serializer);
+        $create = static fn () => (new KafkaTransportFactory())->createTransport('kafka://'.$broker.'/test-topic', ['group_id' => $group], $serializer);
         $transport = $create();
         $stamp = new KafkaStamp($group, 0, ['source' => 'orders']);
         $large = (object) ['data' => str_repeat('x', 1024)];
         $sent = $transport->sendBatch([
             'first' => new Envelope($large, [$stamp]),
-            'second' => new Envelope((object) ['data' => 'second'], [$stamp]),
+            'second' => new Envelope((object) ['data' => 'second'], [new KafkaStamp($group, 0)]),
             'third' => new Envelope((object) ['data' => 'third'], [$stamp]),
         ]);
         $this->assertSame(['first', 'second', 'third'], array_keys($sent));
@@ -106,6 +141,7 @@ class KafkaIntegrationTest extends TestCase
         $other->ack($redelivered);
         $second = $this->receive($other, $group);
         $this->assertSame('second', $second->getMessage()->data);
+        $this->assertSame([], $second->last(KafkaReceivedStamp::class)->headers);
         $other->reject($second);
         $other->close();
 
@@ -126,13 +162,16 @@ class KafkaIntegrationTest extends TestCase
         $group = 'messenger-'.bin2hex(random_bytes(8));
         $factory = new KafkaTransportFactory();
         $dsn = 'kafka://'.$broker.'/test-topic';
-        $serializer = new PhpSerializer();
-        $producer = $factory->createTransport($dsn, [], $serializer);
+        $pool = new ArrayAdapter();
+        $serializer = new ClaimCheckSerializer(new PhpSerializer(), $pool, 65536);
+
+        // The retry fits inline, so it must not inherit the original claim reference headers.
+        $producer = $factory->createTransport($dsn, [], new ClaimCheckSerializer(new PhpSerializer(), $pool, 512));
         $message = (object) ['data' => str_repeat('x', 2048)];
-        $original = $producer->send(new Envelope($message, [new KafkaStamp($group, 0)]));
+        $original = $producer->send(new Envelope($message, [new KafkaStamp($group, 0, ['source' => 'orders'])]));
         $producer->close();
 
-        $options = ['group_id' => $group, 'consumer' => ['auto.offset.reset' => 'earliest']];
+        $options = ['group_id' => $group];
         if ($failToPublish) {
             $options['producer'] = ['message.max.bytes' => 1024];
         }
@@ -165,7 +204,13 @@ class KafkaIntegrationTest extends TestCase
         $other = $factory->createTransport($dsn, $options, $serializer);
         $next = $this->receive($other, $group);
         $this->assertEquals($message, $next->getMessage());
-        $this->assertSame([], $next->last(KafkaReceivedStamp::class)->headers);
+        $headers = $next->last(KafkaReceivedStamp::class)->headers;
+        $this->assertSame('orders', $headers['source'] ?? null);
+        if ($failToPublish) {
+            $this->assertSame('1', $headers['X-Symfony-Messenger-Claim-Check']);
+        } else {
+            $this->assertSame(['source' => 'orders'], $headers);
+        }
         $this->assertSame(0, $next->last(KafkaReceivedStamp::class)->partition);
         $this->assertSame($failToPublish ? 0 : 1, RedeliveryStamp::getRetryCountFromEnvelope($next));
         $this->assertSame($failToPublish, $original->last(TransportMessageIdStamp::class)->getId() === $next->last(TransportMessageIdStamp::class)->getId());
@@ -173,7 +218,7 @@ class KafkaIntegrationTest extends TestCase
         $other->close();
     }
 
-    private function receive(KafkaTransport $transport, string $key): Envelope
+    private function receive(KafkaTransport $transport, ?string $key = null): Envelope
     {
         $deadline = microtime(true) + 15;
         do {
@@ -183,7 +228,7 @@ class KafkaIntegrationTest extends TestCase
 
             $this->assertCount(1, $envelopes);
             $envelope = $envelopes[0];
-            if ($key === $envelope->last(KafkaReceivedStamp::class)->key) {
+            if (null === $key || $key === $envelope->last(KafkaReceivedStamp::class)->key) {
                 return $envelope;
             }
             $transport->ack($envelope);

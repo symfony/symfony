@@ -14,6 +14,7 @@ namespace Symfony\Component\Cache\Adapter;
 use Predis\Connection\Aggregate\ClusterInterface;
 use Predis\Connection\Aggregate\PredisCluster;
 use Predis\Connection\Aggregate\ReplicationInterface;
+use Predis\Connection\Cluster\PredisCluster as Predis2PredisCluster;
 use Predis\Connection\Replication\ReplicationInterface as Predis2ReplicationInterface;
 use Predis\Response\ErrorInterface;
 use Predis\Response\Status;
@@ -58,6 +59,8 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
      */
     private const DEFAULT_CACHE_TTL = 8640000;
 
+    private const PENDING_SUFFIX = "}\1pending";
+
     /**
      * detected eviction policy used on Redis server.
      */
@@ -89,7 +92,7 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
 
     /**
      * Removes references to expired or evicted items from all the tag Sets of the pool,
-     * and deletes the Sets that reference no existing item anymore.
+     * deletes the Sets that reference no existing item anymore, and finishes interrupted invalidations.
      */
     public function prune(): bool
     {
@@ -106,7 +109,7 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
         if ($this->redis instanceof \Relay\Cluster) {
             $prefix = Relay::SCAN_PREFIX & $this->redis->getOption(Relay::OPT_SCAN) ? '' : $this->redis->getOption(Relay::OPT_PREFIX);
             $prefixLen = \strlen($this->redis->getOption(Relay::OPT_PREFIX) ?? '');
-            $pattern = $prefix.$rootNamespace.'*'.static::TAGS_PREFIX.'*';
+            $pattern = $prefix.'*'.$rootNamespace.'*'.static::TAGS_PREFIX.'*';
 
             foreach ($this->redis->_masters() as $ipAndPort) {
                 $cursor = null;
@@ -149,7 +152,7 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
                 $prefix = \defined('Redis::SCAN_PREFIX') && (\Redis::SCAN_PREFIX & $host->getOption(\Redis::OPT_SCAN)) ? '' : $host->getOption(\Redis::OPT_PREFIX);
                 $prefixLen = \strlen($host->getOption(\Redis::OPT_PREFIX) ?? '');
             }
-            $pattern = $prefix.$rootNamespace.'*'.static::TAGS_PREFIX.'*';
+            $pattern = $prefix.'*'.$rootNamespace.'*'.static::TAGS_PREFIX.'*';
 
             $cursor = null;
             do {
@@ -282,104 +285,30 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
 
     protected function doInvalidate(array $tagIds): bool
     {
-        // This script scans the set of items linked to tag: it empties the set
-        // and removes the linked items. When the set is still not empty after
-        // the scan, it means we're in cluster mode and that the linked items
-        // are on other nodes: we move the links to a temporary set and we
-        // garbage collect that set from the client side.
-        // With Relay, the client deletes the linked items itself. When the script
-        // deletes them, Relay can keep serving them from memory for a short time.
+        // The tag Sets are renamed first, so that the items saved from now on are linked to new Sets.
+        // The items of the renamed Sets are then deleted in batches, because a long script blocks all the clients of the server.
+        // Another Set lists the renamed ones until they are empty, so that interrupted invalidations can be finished later.
 
         $lua = <<<'EOLUA'
-                        redis.replicate_commands()
-
-                        local id = KEYS[1]
-                        if '1' == ARGV[2] then
-                            local cursor = '0'
-                            repeat
-                                local result = redis.call('SSCAN', id, cursor, 'COUNT', 5000);
-                                cursor = result[1];
-                                local rems = {}
-
-                                for _, v in ipairs(result[2]) do
-                                    local ok, _ = pcall(redis.call, 'DEL', ARGV[1]..v)
-                                    if ok then
-                                        table.insert(rems, v)
-                                    end
-                                end
-                                if 0 < #rems then
-                                    redis.call('SREM', id, unpack(rems))
-                                end
-                            until '0' == cursor;
+                        if 1 == redis.call('EXISTS', KEYS[1]) then
+                            redis.call('RENAME', KEYS[1], KEYS[3])
+                            redis.call('SADD', KEYS[2], ARGV[3])
                         end
 
-                        -- the temporary set can hold the links of another invalidation that is running or was interrupted
-                        redis.call('SUNIONSTORE', KEYS[2], KEYS[2], id)
-                        redis.call('DEL', id)
-
-                        return redis.call('SSCAN', KEYS[2], '0', 'COUNT', 5000)
+                        if 100 < redis.call('SCARD', KEYS[3]) then
+                            return {{}, redis.call('SMEMBERS', KEYS[2])}
+                        end
             EOLUA;
 
-        $isRelay = $this->redis instanceof Relay || $this->redis instanceof \Relay\Cluster;
-
-        if ($this->redis instanceof \Predis\ClientInterface) {
-            $prefix = $this->redis->getOptions()->prefix ? $this->redis->getOptions()->prefix->getPrefix() : '';
-        } elseif (\is_array($prefix = $this->redis->getOption($isRelay ? Relay::OPT_PREFIX : \Redis::OPT_PREFIX) ?? '')) {
-            $prefix = current($prefix);
+        $sets = [];
+        foreach ($tagIds as $id) {
+            $sets[$id] = [bin2hex(random_bytes(8))];
         }
 
-        $results = $this->pipeline(function () use ($tagIds, $lua, $prefix, $isRelay) {
-            foreach ($tagIds as $id) {
-                // declared so that servers enforcing KEYS (e.g. Dragonfly) accept the script; same hash slot as $id
-                $tmpId = '{'.$prefix.$id.'}'.$id;
-                yield 'eval' => $this->redis instanceof \Predis\ClientInterface ? [$lua, 2, $id, $tmpId, $prefix, '1'] : [$lua, [$id, $tmpId, $prefix, $isRelay ? '0' : '1'], 2];
-            }
-        });
-
-        $lua = <<<'EOLUA'
-                        redis.replicate_commands()
-
-                        local id = KEYS[1]
-                        local cursor = table.remove(ARGV)
-                        -- the page is empty when another process already removed its links
-                        if 0 < #ARGV then
-                            redis.call('SREM', KEYS[2], unpack(ARGV))
-                        end
-
-                        return redis.call('SSCAN', KEYS[2], cursor, 'COUNT', 5000)
-            EOLUA;
-
         $success = true;
-        foreach ($results as $id => $values) {
-            if ($values instanceof \RedisException || $values instanceof \Relay\Exception || $values instanceof ErrorInterface) {
-                CacheItem::log($this->logger, 'Failed to invalidate key "{key}": '.$values->getMessage(), ['key' => substr($id, \strlen($this->namespace)), 'exception' => $values]);
-                $success = false;
-
-                continue;
-            }
-
-            [$cursor, $ids] = $values;
-
-            while ($ids || '0' !== $cursor) {
-                $this->doDelete($ids);
-
-                $evalArgs = [$id, '{'.$prefix.$id.'}'.$id, $cursor];
-                array_splice($evalArgs, 2, 0, $ids);
-
-                if ($this->redis instanceof \Predis\ClientInterface) {
-                    array_unshift($evalArgs, $lua, 2);
-                } else {
-                    $evalArgs = [$lua, $evalArgs, 2];
-                }
-
-                $results = $this->pipeline(static function () use ($evalArgs) {
-                    yield 'eval' => $evalArgs;
-                });
-
-                foreach ($results as [$cursor, $ids]) {
-                    // no-op
-                }
-            }
+        $results = $this->deleteTaggedItems($sets, $lua);
+        foreach ($sets as $id => [$set]) {
+            $success = $this->finishInvalidation($id, $results[$id] ?? null, $set) && $success;
         }
 
         return $success;
@@ -433,6 +362,23 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
 
     private function pruneTagSet(string $setId): bool
     {
+        $rootNamespace = '' === $this->namespace ? '' : $this->namespace.static::NS_SEPARATOR;
+
+        if (str_starts_with($setId, '{')) {
+            $prefix = '{'.$this->getRedisPrefix();
+            if (!str_starts_with($setId, $prefix.$rootNamespace) || !str_ends_with($setId, self::PENDING_SUFFIX)) {
+                return true;
+            }
+
+            $id = substr($setId, \strlen($prefix), -\strlen(self::PENDING_SUFFIX));
+
+            return $this->finishInvalidation($id, $this->deleteTaggedItems([$id => ['']])[$id] ?? null);
+        }
+
+        if (!str_starts_with($setId, $rootNamespace)) {
+            return true;
+        }
+
         // Skipping keys that are not Sets tells apart unrelated keys that happen to match the scanned pattern
         // The script returns 0 for them, not false, because pipeline() turns false into the last error of the connection, even an old one
 
@@ -508,5 +454,107 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
         } while ('0' !== $cursor);
 
         return true;
+    }
+
+    /**
+     * Deletes the items of all the renamed Sets of a tag, starting with the given one.
+     */
+    private function finishInvalidation(string $id, mixed $result, string $set = ''): bool
+    {
+        $sets = null;
+        while (\is_array($result)) {
+            [$ids, $pending] = $result;
+            // Sets that are renamed from now on belong to other invalidations
+            $sets = array_intersect($sets ?? $pending, $pending);
+
+            if (!$sets) {
+                return true;
+            }
+            if (!\in_array($set, $sets, true)) {
+                $set = reset($sets);
+            }
+
+            $keys = $ids;
+            if ($ids && $this->hasSerializer()) {
+                foreach ($ids as $i => $v) {
+                    $keys[$i] = $this->redis->_unserialize($v);
+                }
+            }
+
+            $result = $this->doDelete($keys) ? $this->deleteTaggedItems([$id => [$set, ...$ids]])[$id] ?? null : null;
+        }
+
+        $e = $result instanceof \Exception || $result instanceof ErrorInterface ? $result : null;
+        CacheItem::log($this->logger, 'Failed to invalidate key "{key}"'.($e ? ': '.$e->getMessage() : '.'), ['key' => substr($id, \strlen($this->namespace)), 'exception' => $e]);
+
+        return false;
+    }
+
+    /**
+     * Deletes a batch of items for each tag.
+     *
+     * The replies contain the ids that the client must delete, and the names of the renamed Sets that are not empty yet.
+     *
+     * @param array<string, list<string>> $sets The name of a renamed Set for each tag, followed by the ids that the client deleted
+     */
+    private function deleteTaggedItems(array $sets, string $lua = ''): array
+    {
+        $lua = "redis.replicate_commands()\n\n".$lua."\n\n".<<<'EOLUA'
+                        if 3 < #ARGV then
+                            redis.call('SREM', KEYS[3], unpack(ARGV, 4))
+                        end
+
+                        local ids = {}
+                        if '1' == ARGV[2] then
+                            for _, id in ipairs(redis.call('SPOP', KEYS[3], 1000)) do
+                                if not pcall(redis.call, 'DEL', ARGV[1]..id) then
+                                    table.insert(ids, id)
+                                end
+                            end
+                            if 0 < #ids then
+                                redis.call('SADD', KEYS[3], unpack(ids))
+                            end
+                        else
+                            ids = redis.call('SRANDMEMBER', KEYS[3], 1000)
+                        end
+
+                        if 0 == redis.call('EXISTS', KEYS[3]) then
+                            redis.call('SREM', KEYS[2], ARGV[3])
+                        end
+
+                        return {ids, redis.call('SMEMBERS', KEYS[2])}
+            EOLUA;
+
+        // The script can't delete the items that are on other nodes, and doesn't know their keys when phpredis serializes the ids.
+        // With Relay, the client deletes the linked items itself. When the script
+        // deletes them, Relay can keep serving them from memory for a short time.
+        $connection = $this->redis instanceof \Predis\ClientInterface ? $this->redis->getConnection() : $this->redis;
+        $isLocal = !$connection instanceof Relay && !$connection instanceof \Relay\Cluster && !$connection instanceof \RedisArray && !$connection instanceof PredisCluster && !$connection instanceof Predis2PredisCluster && !$this->hasSerializer();
+        $prefix = $this->getRedisPrefix();
+
+        return iterator_to_array($this->pipeline(function () use ($sets, $lua, $prefix, $isLocal) {
+            foreach ($sets as $id => $args) {
+                // All keys are declared so that servers enforcing KEYS (e.g. Dragonfly) accept the script; same hash slot as $id
+                $hashTag = '{'.$prefix.$id;
+                $args = [$id, $hashTag.self::PENDING_SUFFIX, $hashTag.'}'.$args[0], $prefix, $isLocal ? '1' : '0', ...$args];
+                yield 'eval' => $this->redis instanceof \Predis\ClientInterface ? [$lua, 3, ...$args] : [$lua, $args, 3];
+            }
+        }));
+    }
+
+    private function getRedisPrefix(): string
+    {
+        if ($this->redis instanceof \Predis\ClientInterface) {
+            return $this->redis->getOptions()->prefix ? $this->redis->getOptions()->prefix->getPrefix() : '';
+        }
+
+        $prefix = $this->redis->getOption($this->redis instanceof Relay || $this->redis instanceof \Relay\Cluster ? Relay::OPT_PREFIX : \Redis::OPT_PREFIX);
+
+        return (\is_array($prefix) ? current($prefix) : $prefix) ?? '';
+    }
+
+    private function hasSerializer(): bool
+    {
+        return !$this->redis instanceof \Predis\ClientInterface && array_filter((array) $this->redis->getOption($this->redis instanceof Relay || $this->redis instanceof \Relay\Cluster ? Relay::OPT_SERIALIZER : \Redis::OPT_SERIALIZER));
     }
 }

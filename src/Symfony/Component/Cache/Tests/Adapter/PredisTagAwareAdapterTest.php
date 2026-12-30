@@ -35,4 +35,19 @@ class PredisTagAwareAdapterTest extends PredisAdapterTest
 
         return $adapter;
     }
+
+    public function testInvalidateTagsWithSeveralNodes()
+    {
+        [$host, $port] = explode(':', getenv('REDIS_HOST')) + [1 => 6379];
+        if (!\in_array($host, ['localhost', '127.0.0.1'], true)) {
+            $this->markTestSkipped('A local Redis server is required.');
+        }
+
+        $redis = new \Predis\Client(['tcp://localhost:'.$port.'?database=1', 'tcp://127.0.0.1:'.$port.'?database=2'], ['cluster' => 'predis']);
+        $pool = new RedisTagAwareAdapter($redis, str_replace('\\', '.', __CLASS__));
+        $keys = $this->saveTaggedItems($pool, 'nodes', 20);
+
+        $this->assertTrue($pool->invalidateTags(['nodes']));
+        $this->assertSame([], $this->getHits($pool, $keys));
+    }
 }

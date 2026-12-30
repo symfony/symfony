@@ -115,7 +115,10 @@ class UnicodeString extends AbstractUnicodeString
             return false;
         }
 
-        if (false === $grapheme = grapheme_extract($this->string, \strlen($suffix), \GRAPHEME_EXTR_MAXBYTES, \strlen($this->string) - \strlen($suffix))) {
+        // Case variants can differ in byte length, e.g. "ß" and "ẞ"
+        $length = \strlen($this->ignoreCase ? mb_substr(ltrim(substr($this->string, -4 * \strlen($suffix)), "\x80..\xBF"), -mb_strlen($suffix, 'UTF-8'), null, 'UTF-8') : $suffix);
+
+        if (false === $grapheme = grapheme_extract($this->string, $length, \GRAPHEME_EXTR_MAXBYTES, \strlen($this->string) - $length)) {
             $grapheme = '';
         }
 
@@ -418,7 +421,7 @@ class UnicodeString extends AbstractUnicodeString
             return false;
         }
 
-        if (false === $grapheme = grapheme_extract($this->string, \strlen($prefix), \GRAPHEME_EXTR_MAXBYTES)) {
+        if (false === $grapheme = grapheme_extract($this->string, mb_strlen($prefix, 'UTF-8'), \GRAPHEME_EXTR_MAXCHARS)) {
             $grapheme = '';
         }
 

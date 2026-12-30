@@ -920,6 +920,33 @@ class PhpStanExtractorTest extends TestCase
         yield 'interface constructor' => [PhpDocInheritance\ImplementsConstructorInterface::class, 'items'];
     }
 
+    #[DataProvider('providePrefixedTags')]
+    public function testPrefixedTags(string $property, Type $expected)
+    {
+        $this->assertEquals($expected, $this->extractor->getType(PhpStanPrefixedTags::class, $property));
+    }
+
+    public static function providePrefixedTags(): iterable
+    {
+        yield 'PHPStan before Psalm and plain tags' => ['items', Type::list(Type::int())];
+        yield 'unsupported PHPStan type falls back to Psalm' => ['count', Type::int()];
+        yield 'getter' => ['names', Type::list(Type::string())];
+        yield 'ignore the optional argument of a setter' => ['options', Type::list(Type::int())];
+        yield 'setter' => ['values', Type::list(Type::bool())];
+        yield 'promoted parameter before plain inline tag' => ['ids', Type::list(Type::int())];
+        yield 'unsupported tag falls back to inherited type' => ['fallback', Type::list(Type::string())];
+        yield 'inherited tag must fit the native type' => ['narrowed', Type::list(Type::string())];
+        yield 'inherited getter' => ['inherited', Type::list(Type::string())];
+    }
+
+    public function testPrefixedConstructorTags()
+    {
+        $this->assertEquals(Type::list(Type::int()), $this->extractor->getTypeFromConstructor(PhpStanPrefixedTags::class, 'ids'));
+        $this->assertEquals(Type::list(Type::string()), $this->extractor->getTypeFromConstructor(PhpStanPrefixedTags::class, 'labels'));
+        $this->assertEquals(Type::int(), $this->extractor->getTypeFromConstructor(PhpStanPrefixedTags::class, 'flags'));
+        $this->assertEquals(Type::list(Type::string()), $this->extractor->getTypeFromConstructor(PhpStanPrefixedTags::class, 'defaults'));
+    }
+
     public function testExtraTypeAliases()
     {
         $extraTypeAliases = ['Email' => 'non-empty-string', 'Unresolvable' => 'NoSuchClass'];
@@ -939,5 +966,97 @@ class PhpStanOmittedParamTagTypeDocBlock
      */
     public function setOmittedType(array $omittedTagType)
     {
+    }
+}
+
+interface PhpStanPrefixedTagsInterface
+{
+    /** @param list<string> $defaults */
+    public function __construct(array $ids, array $labels, int $flags, array $defaults);
+
+    /** @return list<string> */
+    public function getFallback(): array;
+
+    /**
+     * @return list<string>
+     *
+     * @phpstan-return iterable<string>
+     */
+    public function getNarrowed();
+
+    /** @phpstan-return list<string> */
+    public function getInherited(): array;
+}
+
+class PhpStanPrefixedTags implements PhpStanPrefixedTagsInterface
+{
+    /**
+     * @var string[]
+     *
+     * @psalm-var list<string>
+     *
+     * @phpstan-var list<int>
+     */
+    public array $items;
+
+    /**
+     * @phpstan-var int-mask<1, 2>
+     *
+     * @psalm-var positive-int
+     */
+    public int $count;
+
+    /**
+     * @param positive-int $flags
+     *
+     * @phpstan-param list<int> $ids
+     * @phpstan-param int-mask<1, 2> $flags
+     * @phpstan-param properties-of<self> $defaults
+     *
+     * @psalm-param list<string> $labels
+     */
+    public function __construct(
+        /** @var array */
+        public array $ids,
+        array $labels,
+        int $flags,
+        public array $defaults,
+    ) {
+    }
+
+    /** @psalm-return list<string> */
+    public function getNames(): array
+    {
+        return [];
+    }
+
+    /**
+     * @param list<int> $options
+     *
+     * @phpstan-param list<string> $extra
+     */
+    public function setOptions(array $options, array $extra = []): void
+    {
+    }
+
+    /** @phpstan-param list<bool> $data */
+    public function setValues(array $data): void
+    {
+    }
+
+    /** @phpstan-return properties-of<self> */
+    public function getFallback(): array
+    {
+        return [];
+    }
+
+    public function getNarrowed(): array
+    {
+        return [];
+    }
+
+    public function getInherited(): array
+    {
+        return [];
     }
 }

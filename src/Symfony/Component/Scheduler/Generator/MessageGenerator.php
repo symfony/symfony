@@ -45,12 +45,8 @@ final class MessageGenerator implements MessageGeneratorInterface
     {
         $checkpoint = $this->checkpoint();
 
-        $previousHeap = null;
-        if ($this->schedule?->shouldRestart()) {
-            $previousHeap = $this->triggerHeap ?? null;
-            unset($this->triggerHeap);
+        if ($restart = $this->schedule?->shouldRestart()) {
             $this->waitUntil = new \DateTimeImmutable('@0');
-            $this->schedule->setRestart(false);
         }
 
         if (!$this->waitUntil
@@ -58,6 +54,13 @@ final class MessageGenerator implements MessageGeneratorInterface
             || !$checkpoint->acquire($now)
         ) {
             return;
+        }
+
+        $previousHeap = null;
+        if ($restart) {
+            $previousHeap = $this->triggerHeap ?? null;
+            unset($this->triggerHeap);
+            $this->schedule->setRestart(false);
         }
 
         $startTime = $checkpoint->from();
@@ -192,8 +195,9 @@ final class MessageGenerator implements MessageGeneratorInterface
             }
         }
 
-        // On startup, probe just before the checkpoint to recover unfinished runs.
-        $probeTime = !$this->heapInitialized && $lastIndex >= 0 ? $this->justBefore($time) : $time;
+        // On startup, or when another worker did the last runs, probe just before the checkpoint to recover unfinished runs.
+        $behind = !$this->heapInitialized || ($previousHeap && !$previousHeap->isEmpty() && $previousHeap->top()[0] < $time);
+        $probeTime = $behind && $lastIndex >= 0 ? $this->justBefore($time) : $time;
         $rebuilt = $this->heapInitialized;
         $this->heapInitialized = true;
         $addedAt = [];

@@ -84,10 +84,12 @@ class RemoveMissingDependenciesPassTest extends TestCase
     {
         $container = $this->createContainer();
         $container->register('test.service_container');
+        $container->register('profiler');
 
         new ContainerRemoveMissingDependenciesPass()->process($container);
         new RemoveMissingDependenciesPass()->process($container);
 
+        $this->assertFalse($container->hasDefinition('webhook.outbound_data_collector'));
         $this->assertFalse($container->hasDefinition('webhook.transport.traceable'));
         $this->assertTrue($container->getDefinition('webhook.transport')->hasErrors());
     }

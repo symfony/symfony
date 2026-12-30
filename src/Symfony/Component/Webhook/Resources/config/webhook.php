@@ -98,7 +98,7 @@ return static function (ContainerConfigurator $container) {
             ->args([service('.inner')])
             ->tag('kernel.reset', ['method' => 'reset'])
             ->tag('kernel.test_state', ['keep' => true])
-            ->tag('container.remove_if_missing', ['service' => 'test.service_container'])
+            ->tag('container.remove_if_missing', ['service' => ['test.service_container', 'profiler']])
 
         ->set('webhook.test.request_factory', RequestFactory::class)
             ->public()

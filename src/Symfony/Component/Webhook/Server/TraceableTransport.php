@@ -16,7 +16,7 @@ use Symfony\Component\Webhook\Messenger\SendWebhookMessage;
 use Symfony\Component\Webhook\Subscriber;
 
 /**
- * Records the webhooks sent through a transport, so that tests can check them.
+ * Records the webhooks sent through a transport, for tests and for the profiler.
  */
 final class TraceableTransport implements TransportInterface
 {

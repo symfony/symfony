@@ -187,6 +187,7 @@ class WebhookBundleTest extends TestCase
         new RemoveMissingDependenciesPass()->process($container);
 
         $this->assertFalse($container->hasDefinition('webhook.inbound_data_collector'));
+        $this->assertFalse($container->hasDefinition('webhook.outbound_data_collector'));
 
         $container = new ContainerBuilder();
         $container->register('profiler', \stdClass::class);
@@ -194,6 +195,7 @@ class WebhookBundleTest extends TestCase
         new RemoveMissingDependenciesPass()->process($container);
 
         $this->assertTrue($container->hasDefinition('webhook.inbound_data_collector'));
+        $this->assertSame([['template' => '@WebProfiler/Collector/outbound_webhook.html.twig', 'id' => 'outbound_webhook']], $container->getDefinition('webhook.outbound_data_collector')->getTag('data_collector'));
         $this->assertSame([['template' => '@WebProfiler/Collector/inbound_webhook.html.twig', 'id' => 'inbound_webhook']], $container->getDefinition('webhook.inbound_data_collector')->getTag('data_collector'));
         $this->assertSame([
             ['event' => WebhookReceivedEvent::class, 'method' => 'onReceived'],
@@ -219,6 +221,26 @@ class WebhookBundleTest extends TestCase
 
         $this->assertFalse($container->initialized('profiler'));
         $this->assertSame([], $collector->getDeliveries());
+    }
+
+    public function testTheProfilerRecordsOutboundAttemptsWithoutThePayloadOrCredentials()
+    {
+        $kernel = new TestWebhookKernel('profiler', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+
+        $subscriber = new Subscriber('https://user:password@example.org/private-path?token=private-token', 'private-secret');
+        $container->get('test.webhook.transport')->send($subscriber, new RemoteEvent('order.paid', 'evt-1', ['data' => 'private-data']));
+
+        $collector = $container->get('test.webhook.outbound_data_collector');
+        $collector->lateCollect();
+        $this->assertSame('outbound_webhook', $collector->getName());
+        $this->assertSame([['name' => 'order.paid', 'id' => 'evt-1', 'host' => 'example.org']], $collector->getAttempts());
+        $this->assertStringNotContainsString('private-', serialize($collector));
+
+        $container->get('services_resetter')->reset();
+        $collector->lateCollect();
+        $this->assertSame([], $collector->getAttempts());
     }
 
     public function testTheRequestParserIsAutowiredByTarget()
@@ -278,6 +300,7 @@ class TestWebhookKernel extends AbstractKernel
         if ('profiler' === $this->environment) {
             $container->services()
                 ->set('profiler', \stdClass::class)->public()
+                ->alias('test.webhook.outbound_data_collector', 'webhook.outbound_data_collector')->public()
                 ->alias('test.webhook.inbound_data_collector', 'webhook.inbound_data_collector')->public()
             ;
         }

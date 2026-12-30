@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T06:39:14Z
+
+Thanks! I squashed the commits and added two cases to your test: an object that is removed twice, and a collection that also contains a string.
+
+I also put the backslash back on `\array_map()`. Fabbot is wrong about this until the next release of PHP-CS-Fixer, you can ignore it.

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T17:15:23Z
+
+Good catch. I pushed a fix for one more case, with a test. The other worker can move the checkpoint, then stop in the middle of a run. The messages it left were still lost after a schedule change.
+
+I found it by running random scenarios with two workers and a lock that expires. No message is lost anymore.

@@ -249,7 +249,7 @@ class Worker
         } elseif ($noAutoAckStamp) {
             $this->unacks ??= new DeferredBatchMessageQueue();
             foreach ($envelope->all(NoAutoAckStamp::class) as $stamp) {
-                $this->batchReceipts[$stamp->getHandlerDescriptor()->getBatchHandler()] = $receipt;
+                $this->batchReceipts[$stamp] = $receipt;
                 $this->unacks->add($stamp->getHandlerDescriptor()->getBatchHandler(), $transportName, $envelope, $acked, (float) $this->clock->now()->format('U.u'));
             }
         }
@@ -368,14 +368,9 @@ class Worker
 
         foreach ($unacks as $handler) {
             $deferredMessage = $unacks[$handler];
-            $receipt = $this->batchReceipts[$handler];
-            unset($this->batchReceipts[$handler]);
-
-            if ($deferredMessage->acked) {
-                continue;
-            }
             $transportName = $deferredMessage->transportName;
             $envelope = $deferredMessage->envelope;
+            $receipt = $this->batchReceipts[$envelope->last(NoAutoAckStamp::class)];
             $heldAcks = \count($this->acks);
             try {
                 $e = null;
@@ -412,8 +407,8 @@ class Worker
                 $this->acks[] = [$transportName, $envelope, $e, null, $receipt];
             } elseif ($noAutoAckStamp) {
                 $this->unacks ??= new DeferredBatchMessageQueue();
-                $this->batchReceipts[$handler] = $receipt;
-                $this->unacks->add($handler, $transportName, $envelope, $deferredMessage->acked, (float) $this->clock->now()->format('U.u'));
+                // skipping an idle flush must not delay the forced one
+                $this->unacks->add($handler, $transportName, $envelope, $deferredMessage->acked, $force ? (float) $this->clock->now()->format('U.u') : $deferredMessage->queuedAt);
             }
         }
 

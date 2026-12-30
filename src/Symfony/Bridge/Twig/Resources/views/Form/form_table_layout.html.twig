@@ -44,3 +44,19 @@
         {{- form_rest(form) -}}
     </table>
 {%- endblock form_widget_compound -%}
+
+{# Flow #}
+
+{%- block navigator_flow_widget -%}
+    <div {{ block('widget_container_attributes') }}>
+        {%- for child in form|filter(child => not child.rendered) -%}
+            {{- loop.first ? '' : ' ' -}}
+            {%- if 'button' in child.vars.block_prefixes -%}
+                {{- form_widget(child) -}}
+            {%- else -%}
+                {#- a row is a "<tr>", which is only valid in a table -#}
+                <table>{{- form_row(child) -}}</table>
+            {%- endif -%}
+        {%- endfor -%}
+    </div>
+{%- endblock navigator_flow_widget -%}

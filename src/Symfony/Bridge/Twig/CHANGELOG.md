@@ -8,6 +8,8 @@ CHANGELOG
  * Add `TraceableTwigRendererEngine` to record the form theme blocks rendered for each form view
  * Add a `gitlab` output format to the `lint:twig` command
  * Add the `field_attributes()` function to get the attributes rendered by a form theme block (`widget_attributes` by default) as an array
+ * Add default blocks for the `FormFlow` navigator and buttons to all form themes
+ * Add the `form_flow_stepper()` function to render the steps of a `FormFlow`
 
 8.2
 ---

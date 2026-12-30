@@ -75,10 +75,22 @@ final class PostgreSqlConnection extends Connection
         // https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS
         $this->executeStatement(\sprintf('LISTEN "%s"', $this->configuration['table_name']));
 
-        $this->listening = true;
-
         /** @var \PDO|\PgSql\Connection $nativeConnection */
         $nativeConnection = $this->driverConnection->getNativeConnection();
+
+        if (!$this->listening) {
+            $this->listening = true;
+
+            // Let libpq detect a disconnect before starting another transaction.
+            if ($nativeConnection instanceof \PgSql\Connection && !pg_consume_input($nativeConnection)) {
+                return null;
+            }
+
+            // A message sent between the empty poll and LISTEN has no notification for this connection.
+            if (null !== $message = parent::get()) {
+                return $message;
+            }
+        }
 
         $notification = match (true) {
             $nativeConnection instanceof \PgSql\Connection => $this->getPgSqlNotification($nativeConnection, $this->configuration['get_notify_timeout']),

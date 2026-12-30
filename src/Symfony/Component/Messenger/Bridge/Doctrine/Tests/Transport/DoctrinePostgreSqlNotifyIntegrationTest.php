@@ -62,6 +62,17 @@ class DoctrinePostgreSqlNotifyIntegrationTest extends TestCase
         $this->driverConnection->close();
     }
 
+    public function testGetPicksUpMessageSentBeforeListen()
+    {
+        $connection = $this->createPostgreSqlConnection(0);
+        $this->assertNull($connection->get());
+
+        $sender = new PostgreSqlConnection(['table_name' => 'queue_table'], $this->senderConnection);
+        $sender->send(self::MESSAGE_BODY, []);
+
+        $this->assertSame(self::MESSAGE_BODY, $connection->get()['body'] ?? null);
+    }
+
     public function testGetWakesUpOnNotify()
     {
         $connection = $this->createPostgreSqlConnection(self::LONG_TIMEOUT_IN_MS);

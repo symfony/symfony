@@ -1,0 +1,23 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-28T16:45:43Z
+
+What about a label for variables that are set outside of the dotenv files? They show as `Defined` with no `Active` file, so the output doesn't explain where the current value comes from.
+
+Also: may I ask how you spotted this need?
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-28T18:36:14Z
+
+I added `(External)` next to the variable name in 150fbe985e2. It also covers the case where the external value happens to match a file.
+
+The use case I had in mind was sharing `debug:dotenv` output in a support ticket or a CI log. When debugging precedence, I want to see which file won or whether the environment took precedence, without having to redact each value by hand.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T18:11:06Z
+
+Thanks, that makes sense.
+
+What about naming the option `--sources`? The table shows where each variable comes from, and I'd like a name without a negation. Can you also describe the option in the help of the command, with what `Active` and `(External)` mean?

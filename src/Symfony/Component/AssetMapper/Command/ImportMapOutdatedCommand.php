@@ -54,6 +54,7 @@ final class ImportMapOutdatedCommand extends Command
             )
             ->setHelp(<<<'EOT'
                 The <info>%command.name%</info> command will list the latest updates available for the 3rd party packages in <comment>importmap.php</comment>.
+                The Wanted column shows the version that <info>importmap:update --target=compatible</info> would install.
                 Versions showing in <fg=red>red</> are semver compatible versions and you should upgrading.
                 Versions showing in <fg=yellow>yellow</> are major updates that include backward compatibility breaks according to semver.
 
@@ -93,6 +94,7 @@ final class ImportMapOutdatedCommand extends Command
             $datum = [
                 'name' => $importName,
                 'current' => $packageUpdateInfo->currentVersion,
+                'wanted' => $packageUpdateInfo->compatibleVersion ?? $packageUpdateInfo->currentVersion,
                 'latest' => $packageUpdateInfo->latestVersion,
             ];
 
@@ -113,12 +115,13 @@ final class ImportMapOutdatedCommand extends Command
             $io->writeln(json_encode($displayData, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
         } else {
             $table = $io->createTable();
-            $table->setHeaders($withheldColumn ? ['Package', 'Current', 'Latest', 'Withheld'] : ['Package', 'Current', 'Latest']);
+            $table->setHeaders($withheldColumn ? ['Package', 'Current', 'Wanted', 'Latest', 'Withheld'] : ['Package', 'Current', 'Wanted', 'Latest']);
             foreach ($displayData as $datum) {
                 $color = self::COLOR_MAPPING[$datum['latest-status']] ?? 'default';
                 $row = [
                     \sprintf('<fg=%s>%s</>', $color, OutputFormatter::escape($datum['name'])),
                     $datum['current'],
+                    OutputFormatter::escape($datum['wanted']),
                     \sprintf('<fg=%s>%s</>', $color, OutputFormatter::escape($datum['latest'])),
                 ];
 

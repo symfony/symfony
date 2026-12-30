@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Show the version selected by `importmap:update --target=compatible` in the `Wanted` column of `importmap:outdated`
  * Add `--format=json` to `debug:asset-map`
  * Resolve static relative `import.meta.resolve()` references to versioned asset URLs
  * Add the `--target` option to `importmap:update` with `patch`, `minor`, `latest` and `compatible` targets

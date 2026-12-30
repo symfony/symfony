@@ -1475,6 +1475,50 @@ class TuiTest extends TestCase
         $this->assertSame(['', 'T1', '', 'T2', '', 'T3', '', 'T4', '', 'T5'], array_map('rtrim', [...$screen->getScrollback(), ...$screen->getLines()]));
     }
 
+    public static function styleSheetAddedBeforeTheFirstFrameProvider(): iterable
+    {
+        yield 'before start' => [static function (Tui $tui, StyleSheet $styleSheet): void {
+            $tui->addStyleSheet($styleSheet);
+            $tui->start();
+        }];
+
+        yield 'after start' => [static function (Tui $tui, StyleSheet $styleSheet): void {
+            $tui->start();
+            $tui->addStyleSheet($styleSheet);
+        }];
+    }
+
+    #[DataProvider('styleSheetAddedBeforeTheFirstFrameProvider')]
+    public function testAddingAStyleSheetBeforeTheFirstFrameKeepsTheUserScrollback(\Closure $addStyleSheet)
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        $screen->write("user 1\r\nuser 2\r\nuser 3\r\nuser 4\r\nuser 5\r\n\x1b[H");
+        foreach (['T1', 'T2', 'T3', 'T4', 'T5'] as $text) {
+            $tui->add((new TextWidget($text))->addStyleClass('message')->finalize());
+        }
+        $addStyleSheet($tui, new StyleSheet(['.message' => new Style()->withPadding([1, 0, 0, 0])]));
+        $tui->processRender();
+
+        $this->assertSame(['user 1', 'user 2', '', 'T1', '', 'T2', '', 'T3'], array_map('rtrim', $screen->getScrollback()));
+        $this->assertSame(['', 'T4', '', 'T5'], array_map('rtrim', $screen->getLines()));
+    }
+
+    public function testAForcedRenderBeforeTheFirstFrameStillClearsTheUserScrollback()
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        $screen->write("user 1\r\nuser 2\r\nuser 3\r\nuser 4\r\nuser 5\r\n\x1b[H");
+        foreach (['T1', 'T2', 'T3', 'T4', 'T5'] as $text) {
+            $tui->add((new TextWidget($text))->addStyleClass('message')->finalize());
+        }
+        $tui->requestRender(true);
+        $tui->addStyleSheet(new StyleSheet(['.message' => new Style()->withPadding([1, 0, 0, 0])]));
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertSame(['', 'T1', '', 'T2', '', 'T3'], array_map('rtrim', $screen->getScrollback()));
+        $this->assertSame(['', 'T4', '', 'T5'], array_map('rtrim', $screen->getLines()));
+    }
+
     public function testStopWithAFullRepaintPendingIgnoresRowsRetainedToEraseThePopup()
     {
         [$tui, $screen] = $this->createScreenTui(4);

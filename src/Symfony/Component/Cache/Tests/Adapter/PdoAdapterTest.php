@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\PdoAdapter;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 
 #[RequiresPhpExtension('pdo_sqlite')]
 #[Group('time-sensitive')]
@@ -26,6 +27,14 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
     public function createCachePool(int $defaultLifetime = 0): CacheItemPoolInterface
     {
         return new PdoAdapter('sqlite:'.self::$dbFile, 'ns', $defaultLifetime);
+    }
+
+    public function testSignedValuesAreRead()
+    {
+        $cache = new PdoAdapter('sqlite:'.self::$dbFile, 'ns', 0, [], new SigningMarshaller(str_repeat('k', 32)));
+        $cache->save($cache->getItem('foo')->set('bar'));
+
+        $this->assertSame('bar', $cache->getItem('foo')->get());
     }
 
     public function testLongKeysWithTheSameXxh128HashDoNotCollide()

@@ -66,7 +66,7 @@ class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpd
         }
 
         try {
-            return $this->marshaller->unmarshall($data);
+            return $this->marshaller->unmarshall($data, $sessionId);
         } catch (\DomainException $e) {
             // data that cannot be unmarshalled is treated as a missing session, as PHP does with data it cannot decode
             return '';
@@ -81,13 +81,13 @@ class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpd
         }
 
         $failed = [];
-        $marshalledData = $this->marshaller->marshall(['data' => $data], $failed);
+        $marshalledData = $this->marshaller->marshall([$sessionId => $data], $failed);
 
-        if (isset($failed['data'])) {
+        if (!isset($marshalledData[$sessionId])) {
             return false;
         }
 
-        return $this->handler->write($sessionId, $marshalledData['data']);
+        return $this->handler->write($sessionId, $marshalledData[$sessionId]);
     }
 
     public function validateId(#[\SensitiveParameter] string $sessionId): bool
@@ -103,13 +103,13 @@ class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpd
         }
 
         $failed = [];
-        $marshalledData = $this->marshaller->marshall(['data' => $data], $failed);
+        $marshalledData = $this->marshaller->marshall([$sessionId => $data], $failed);
 
-        if (isset($failed['data'])) {
+        if (!isset($marshalledData[$sessionId])) {
             return false;
         }
 
-        return $this->handler->updateTimestamp($sessionId, $marshalledData['data']);
+        return $this->handler->updateTimestamp($sessionId, $marshalledData[$sessionId]);
     }
 
     public function clear(): void

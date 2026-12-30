@@ -33,6 +33,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\DoctrineDbalAdapter;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 
 #[RequiresPhpExtension('pdo_sqlite')]
 #[Group('time-sensitive')]
@@ -53,6 +54,14 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
     public function createCachePool(int $defaultLifetime = 0): CacheItemPoolInterface
     {
         return new DoctrineDbalAdapter(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => self::$dbFile], $this->getDbalConfig()), '', $defaultLifetime);
+    }
+
+    public function testSignedValuesAreRead()
+    {
+        $cache = new DoctrineDbalAdapter(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => self::$dbFile], $this->getDbalConfig()), 'ns', 0, [], new SigningMarshaller(str_repeat('k', 32)));
+        $cache->save($cache->getItem('foo')->set('bar'));
+
+        $this->assertSame('bar', $cache->getItem('foo')->get());
     }
 
     public function testWalDsnUsesNormalSynchronousMode()

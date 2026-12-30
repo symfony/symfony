@@ -304,7 +304,7 @@ class MemcachedAdapter extends AbstractAdapter
 
             $result = [];
             foreach ($encodedResult as $key => $value) {
-                $result[$ids[$key]] = $this->marshaller->unmarshall($value);
+                $result[$ids[$key]] = $this->marshaller->unmarshall($value, $ids[$key]);
             }
 
             return $result;

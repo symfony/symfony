@@ -613,7 +613,7 @@ trait RedisTrait
 
         foreach ($values as $id => $v) {
             if ($v) {
-                $result[$id] = $this->marshaller->unmarshall($v);
+                $result[$id] = $this->marshaller->unmarshall($v, $id);
             }
         }
 

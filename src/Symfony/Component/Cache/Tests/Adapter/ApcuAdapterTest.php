@@ -175,7 +175,7 @@ class ApcuAdapterTest extends AdapterTestCase
 
         $marshaller->expects($this->once())
             ->method('unmarshall')
-            ->with('bar_serialized')
+            ->with('bar_serialized', $namespace.':p1:foo')
             ->willReturn('bar');
 
         $pool = new ApcuAdapter($namespace, 0, 'p1', $marshaller);

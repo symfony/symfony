@@ -120,8 +120,10 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
 
         // If submenu is active, forward input to it
         if (null !== $this->activeSubmenu) {
-            $this->activeSubmenu->handleInput($data);
-            $this->invalidate();
+            if (!$this->activeSubmenu->isDisabled()) {
+                $this->activeSubmenu->handleInput($data);
+                $this->invalidate();
+            }
 
             return;
         }

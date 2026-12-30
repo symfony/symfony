@@ -256,7 +256,7 @@ class KeyBindingWidget extends AbstractWidget
 
     private function updateBindings(AbstractWidget&FocusableInterface $target): void
     {
-        $items = self::buildItems($target->getKeybindings()->all(), $target->getKeybindingLabels() ?: null);
+        $items = $target->isDisabled() ? [] : self::buildItems($target->getKeybindings()->all(), $target->getKeybindingLabels() ?: null);
 
         if ($this->currentItems !== $items) {
             $this->currentItems = $items;

@@ -587,7 +587,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
 
         // Pass input to focused component
         $focused = $this->focusManager->getFocus();
-        if ($focused instanceof FocusableInterface) {
+        if ($focused instanceof FocusableInterface && !$focused->isDisabled()) {
             $revisionBeforeInput = $this->root->getRenderRevision();
             $focused->handleInput($data);
             if ($this->root->getRenderRevision() !== $revisionBeforeInput) {

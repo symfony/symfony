@@ -32,7 +32,7 @@ use Symfony\Component\Tui\Input\Keybindings;
 interface FocusableInterface
 {
     /**
-     * Check if the widget currently has focus.
+     * Check if the widget currently has focus, which a disabled widget never does.
      */
     public function isFocused(): bool;
 
@@ -42,6 +42,22 @@ interface FocusableInterface
      * @return $this
      */
     public function setFocused(bool $focused): static;
+
+    /**
+     * Check if the widget is disabled.
+     */
+    public function isDisabled(): bool;
+
+    /**
+     * Disable or enable the widget.
+     *
+     * A disabled widget is skipped by the focus and receives no input, keys to cancel included.
+     * It matches the ":disabled" selector, and can still be changed by the application.
+     * The widgets it contains are not disabled.
+     *
+     * @return $this
+     */
+    public function setDisabled(bool $disabled = true): static;
 
     /**
      * Register a callback invoked before handleInput().

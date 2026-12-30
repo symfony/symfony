@@ -436,7 +436,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         $value = $this->line->getText();
         $cursor = $this->line->getCursor();
         $cursorStyle = $this->resolveElement('cursor');
-        $marker = $this->focused ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block, $cursorStyle->getColor()) : '';
+        $marker = $this->isFocused() ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block, $cursorStyle->getColor()) : '';
 
         if ('' === $value && '' !== $this->placeholder) {
             // The cursor is on the first character of the placeholder
@@ -446,7 +446,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         }
 
         // A suggestion can only be taken with the focus and the cursor at the end
-        $completion = $this->focused && $cursor === \strlen($value) ? $this->getCompletion() : null;
+        $completion = $this->isFocused() && $cursor === \strlen($value) ? $this->getCompletion() : null;
 
         // Each printable ASCII byte occupies exactly one column.
         if (!$this->masked && null === $completion && !preg_match('/[^\x20-\x7E]/', $value)) {

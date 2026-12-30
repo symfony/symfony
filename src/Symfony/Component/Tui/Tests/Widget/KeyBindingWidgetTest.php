@@ -417,6 +417,22 @@ class KeyBindingWidgetTest extends TestCase
         $this->assertStringNotContainsString('Move Up', $lines[0]);
     }
 
+    public function testKeysOfADisabledWidgetAreNotShown()
+    {
+        [$widget, $stub] = $this->createWithTui(
+            new Keybindings(['move_up' => [Key::UP]]),
+            ['move_up' => 'Move Up']
+        );
+
+        $stub->setDisabled();
+        $widget->beforeRender();
+        $this->assertSame([], $this->renderStripped($widget));
+
+        $stub->setDisabled(false);
+        $widget->beforeRender();
+        $this->assertStringContainsString('Move Up', $this->renderStripped($widget)[0]);
+    }
+
     public function testLabelsChangedAfterFocusReachTheScreen()
     {
         $terminal = new VirtualTerminal(80, 24);

@@ -23,6 +23,7 @@ use Symfony\Component\Tui\Tests\KeySequenceParser;
 use Symfony\Component\Tui\Tui;
 use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
+use Symfony\Component\Tui\Widget\EditorWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
 use Symfony\Component\Tui\Widget\TabsWidget;
 use Symfony\Component\Tui\Widget\WidgetContext;
@@ -290,6 +291,113 @@ class FocusManagerTest extends TestCase
 
         $this->renderFrame($tui);
         $this->assertSame($keys, $tui->getFocus());
+    }
+
+    public function testFocusSkipsDisabledWidgets()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$first, $second, $third] = $this->createInputs(3);
+        $tui->add($first->setDisabled())->add($second)->add($third);
+        $this->renderFrame($tui);
+        $this->assertSame($second, $tui->getFocus());
+
+        foreach (['<F6>' => $third, '<Shift+F6>' => $second] as $key => $expected) {
+            $tui->handleInput(KeySequenceParser::parseKeys($key));
+            $this->assertSame($expected, $tui->getFocus());
+            $tui->handleInput(KeySequenceParser::parseKeys($key));
+            $this->assertSame($third === $expected ? $second : $third, $tui->getFocus());
+            $tui->handleInput(KeySequenceParser::parseKeys($key));
+            $this->assertSame($expected, $tui->getFocus());
+        }
+
+        $first->setDisabled(false);
+        $tui->handleInput(KeySequenceParser::parseKeys('<Shift+F6>'));
+        $this->assertSame($first, $tui->getFocus());
+    }
+
+    public function testFocusMovesOnWhenTheFocusedWidgetIsDisabled()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$first, $second, $third] = $this->createInputs(3);
+        $tui->add($first)->add($second)->add($third)->setFocus($second);
+        $second->setDisabled();
+
+        // The keys typed before the next frame are lost, not given to another widget
+        $tui->handleInput('a');
+        $this->assertSame(['', '', ''], [$first->getValue(), $second->getValue(), $third->getValue()]);
+
+        // Even with a focus asked by the application
+        $this->renderFrame($tui);
+        $this->assertSame($third, $tui->getFocus());
+        $this->assertTrue($third->isFocused());
+
+        $tui->setFocus($second);
+        $this->renderFrame($tui);
+        $this->assertSame($third, $tui->getFocus());
+    }
+
+    public function testTheOnlyWidgetGetsTheKeysAgainOnceEnabled()
+    {
+        $terminal = new VirtualTerminal(20, 5);
+        $tui = new Tui(terminal: $terminal);
+        $tui->add($input = new InputWidget());
+        $this->renderFrame($tui);
+        $terminal->clearOutput();
+
+        $input->setDisabled();
+        $this->renderFrame($tui);
+        $tui->handleInput('a');
+        $this->assertSame('', $input->getValue());
+        $this->assertFalse($input->isFocused());
+        $this->assertSame(['root', 'disabled'], new InputWidget()->setDisabled()->getStateFlags());
+        $this->assertStringNotContainsString("\x1b[?25h", $terminal->getOutput());
+
+        $input->setDisabled(false);
+        $this->renderFrame($tui);
+        $tui->handleInput('b');
+        $this->assertSame('b', $input->getValue());
+        $this->assertTrue($input->isFocused());
+        $this->assertStringContainsString("\x1b[?25h", $terminal->getOutput());
+    }
+
+    public function testFocusReachesTheContentOfADisabledWidget()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        $tabs = new TabsWidget()->add($input = new InputWidget());
+        $tui->add($tabs->setDisabled());
+        $this->renderFrame($tui);
+
+        $this->assertSame($input, $tui->getFocus());
+        $this->assertFalse($input->isDisabled());
+    }
+
+    public function testEnteringATabSkipsItsDisabledWidgets()
+    {
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        [$first, $second] = $this->createInputs(2);
+        $tui->add($tabs = new TabsWidget()->add(new ContainerWidget()->add($first->setDisabled())->add($second)))->setFocus($tabs);
+        $this->renderFrame($tui);
+        $this->assertSame($tabs, $tui->getFocus());
+
+        $tui->handleInput(KeySequenceParser::parseKeys('<Enter>'));
+        $this->assertSame($second, $tui->getFocus());
+    }
+
+    public function testDisabledWidgetsHaveNoCursor()
+    {
+        foreach ([new InputWidget(), new EditorWidget(), new EditorWidget()->setPlaceholder('Hint')] as $widget) {
+            $terminal = new VirtualTerminal(20, 10);
+            $tui = new Tui(terminal: $terminal);
+            $tui->add($widget);
+            $this->renderFrame($tui);
+            $this->assertStringContainsString("\x1b[?25h", $terminal->getOutput());
+
+            $terminal->clearOutput();
+            $widget->setDisabled();
+            $this->renderFrame($tui);
+            $this->assertStringContainsString("\x1b[?25l", $terminal->getOutput());
+            $this->assertStringNotContainsString("\x1b[?25h", $terminal->getOutput());
+        }
     }
 
     public function testFocusFollowsTheOrderOfTheScreen()

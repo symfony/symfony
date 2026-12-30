@@ -63,11 +63,15 @@ final class DefaultStyleSheet
 
             // CancellableLoaderWidget
             CancellableLoaderWidget::class.':focus' => new Style()->withBold(),
+            CancellableLoaderWidget::class.':disabled' => new Style()->withDim(),
 
             // CollapsibleWidget
             CollapsibleWidget::class.'::symbol:focus' => new Style()->withReverse(),
             CollapsibleWidget::class.'::summary:focus' => new Style()->withReverse(),
             CollapsibleWidget::class.'::description' => new Style()->withColor('gray'),
+            CollapsibleWidget::class.'::symbol:disabled' => new Style()->withDim(),
+            CollapsibleWidget::class.'::summary:disabled' => new Style()->withDim(),
+            CollapsibleWidget::class.'::description:disabled' => new Style()->withDim(),
 
             // LoaderWidget
             LoaderWidget::class.'::spinner' => new Style()->withColor('cyan'),
@@ -77,11 +81,13 @@ final class DefaultStyleSheet
             InputWidget::class.'::cursor' => new Style(cursorShape: CursorShape::Block),
             InputWidget::class.'::placeholder' => new Style()->withColor('gray'),
             InputWidget::class.'::suggestion' => new Style()->withColor('gray'),
+            InputWidget::class.':disabled' => new Style()->withDim(),
 
             // EditorWidget
             EditorWidget::class.'::cursor' => new Style(cursorShape: CursorShape::Block),
             EditorWidget::class.'::frame' => new Style()->withColor('gray'),
             EditorWidget::class.'::placeholder' => new Style()->withColor('gray'),
+            EditorWidget::class.':disabled' => new Style()->withDim(),
 
             // SelectListWidget
             SelectListWidget::class.'::selected' => new Style()->withBold(),
@@ -90,6 +96,7 @@ final class DefaultStyleSheet
             SelectListWidget::class.'::group' => new Style()->withColor('gray'),
             SelectListWidget::class.'::scroll-info' => new Style()->withColor('gray'),
             SelectListWidget::class.'::no-match' => new Style()->withColor('yellow'),
+            SelectListWidget::class.':disabled' => new Style()->withDim(),
 
             // SettingsListWidget
             SettingsListWidget::class.'::label-selected' => new Style()->withBold(),
@@ -99,12 +106,15 @@ final class DefaultStyleSheet
             SettingsListWidget::class.'::value-selected:focus' => new Style()->withColor('cyan'),
             SettingsListWidget::class.'::description' => new Style()->withColor('gray'),
             SettingsListWidget::class.'::hint' => new Style()->withColor('gray'),
+            SettingsListWidget::class.':disabled' => new Style()->withDim(),
 
             // TabsWidget
             TabsWidget::class.'::tab' => new Style()->withColor('gray'),
             TabsWidget::class.'::tab-active' => new Style()->withBold()->withColor('cyan'),
             TabsWidget::class.'::tab:focus' => new Style(background: '#253041'),
             TabsWidget::class.'::tab-active:focus' => new Style()->withBold()->withColor('cyan')->withBackground('#253041'),
+            TabsWidget::class.'::tab:disabled' => new Style()->withDim(),
+            TabsWidget::class.'::tab-active:disabled' => new Style()->withDim(),
             TabsWidget::class.'::separator' => new Style()->withColor('gray'),
 
             // MarkdownWidget

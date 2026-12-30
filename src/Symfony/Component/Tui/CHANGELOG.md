@@ -23,6 +23,7 @@ CHANGELOG
  * Add `EditorWidget::setPlaceholder()`, `setReadOnly()` and `setMaxLength()`, with their getters
  * Add `WidgetContext::renderWidgetAt()` so that `Tui::getWidgetRect()` knows where a widget draws its children, as it does now for `TabsWidget`, `CollapsibleWidget` and the submenus of `SettingsListWidget`
  * Add `FocusableInterface::setDisabled()` and `FocusableInterface::isDisabled()`, implemented by `FocusableTrait`, for widgets that the focus skips and that get no input, matched by `:disabled` selectors
+ * Add `EditorWidget::setLineWrapping()` to scroll long lines sideways, and `EditorWidget::setFramed()` to remove the borders, with their getters
 
 8.2
 ---

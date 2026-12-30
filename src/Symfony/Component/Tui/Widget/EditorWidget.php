@@ -55,6 +55,9 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
     private bool $submitted = false;
     private string $placeholder = '';
     private bool $readOnly = false;
+    private bool $lineWrapping = true;
+    private int $scrollLeft = 0; // Columns, when the lines do not wrap
+    private bool $framed = true;
 
     public function __construct(
         ?Keybindings $keybindings = null,
@@ -212,6 +215,47 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
         }
 
         return $this;
+    }
+
+    /**
+     * Whether to wrap long lines, or to keep each one on a row and scroll sideways to follow the cursor.
+     *
+     * @return $this
+     */
+    public function setLineWrapping(bool $lineWrapping): static
+    {
+        if ($this->lineWrapping !== $lineWrapping) {
+            $this->lineWrapping = $lineWrapping;
+            $this->scrollLeft = 0;
+            $this->invalidate();
+        }
+
+        return $this;
+    }
+
+    public function isLineWrapping(): bool
+    {
+        return $this->lineWrapping;
+    }
+
+    /**
+     * Whether to draw the borders above and below the text, which also hold the scroll indicators.
+     *
+     * @return $this
+     */
+    public function setFramed(bool $framed): static
+    {
+        if ($this->framed !== $framed) {
+            $this->framed = $framed;
+            $this->invalidate();
+        }
+
+        return $this;
+    }
+
+    public function isFramed(): bool
+    {
+        return $this->framed;
     }
 
     public function isVerticallyExpanded(): bool
@@ -546,7 +590,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
         // Calculate max visible lines based on context height or terminal
         $minVisibleLines = $this->minVisibleLines;
         if ($this->verticallyExpanded && $context->getRows() > 0) {
-            $maxDisplayRows = max(5, $context->getRows() - 2);
+            $maxDisplayRows = max(5, $context->getRows() - ($this->framed ? 2 : 0));
         } else {
             $terminalRows = $this->getContext()?->getTerminalRows() ?? 24;
             $maxDisplayRows = max(5, $minVisibleLines, (int) floor($terminalRows * 0.3));
@@ -556,18 +600,28 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
             $maxDisplayRows = min($maxDisplayRows, $this->maxVisibleLines);
         }
 
+        // The columns that lines wrap to
+        $this->lastColumns = $this->lineWrapping ? $columns : \PHP_INT_MAX;
+
         // Compute viewport (adjusts scroll offset, returns visible range)
         $viewport = $this->viewport->computeViewport(
             $this->document->getLines(),
             $this->document->getCursorLine(),
             $this->document->getCursorCol(),
             $maxDisplayRows,
-            $columns,
+            $this->lastColumns,
             $this->verticallyExpanded && $context->getRows() > 0,
             $minVisibleLines,
         );
         $this->lastMaxVisibleLines = $maxDisplayRows;
-        $this->lastColumns = $columns;
+
+        if (!$this->lineWrapping) {
+            // Scroll as little as needed to show the character under the cursor, or the blank after the end of the line
+            $line = $this->document->getLines()[$this->document->getCursorLine()];
+            $cursorColumn = AnsiUtils::visibleWidth(substr($line, 0, $this->document->getCursorCol()));
+            $cursorWidth = max(1, AnsiUtils::visibleWidth((string) grapheme_substr(substr($line, $this->document->getCursorCol()), 0, 1)));
+            $this->scrollLeft = max(0, min($this->scrollLeft, $cursorColumn, AnsiUtils::visibleWidth($line) + 1 - $columns), $cursorColumn + min($cursorWidth - $columns, 0));
+        }
 
         // Render content
         $cursorStyle = $this->resolveElement('cursor');
@@ -583,13 +637,15 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
             $cursorStyle->getCursorShape() ?? CursorShape::Block,
             $this->resolveElement('frame'),
             $cursorStyle->getColor(),
+            $this->lineWrapping ? null : $this->scrollLeft,
+            $this->framed,
         );
 
         if ('' !== $this->placeholder && [''] === $this->document->getLines()) {
-            // On the row under the top border, with the cursor on the first character of the placeholder
+            // On the first row of text, with the cursor on the first character of the placeholder
             $marker = $this->isFocused() ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block, $cursorStyle->getColor()) : '';
             $placeholder = AnsiUtils::truncateToWidth($this->placeholder, $columns, '');
-            $result[1] = $marker.$this->applyElement('placeholder', $placeholder).str_repeat(' ', max(0, $columns - AnsiUtils::visibleWidth($placeholder)));
+            $result[(int) $this->framed] = $marker.$this->applyElement('placeholder', $placeholder).str_repeat(' ', max(0, $columns - AnsiUtils::visibleWidth($placeholder)));
         }
 
         return $result;

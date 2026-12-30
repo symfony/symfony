@@ -7,6 +7,12 @@ in 8.2 minor versions.
 To get the diff for a specific change, go to https://github.com/symfony/symfony/commit/XXX where XXX is the change hash
 To get the diff between two versions, go to https://github.com/symfony/symfony/compare/v8.2.0...v8.2.1
 
+## 8.2.3 (2026-12-30)
+
+856 changes since 8.2.2 (https://github.com/symfony/symfony/compare/v8.2.2...v8.2.3)
+
+Contributors: aad1tyaaaaa, Abdulrhman-yaghi, abp002, adriansliacky, AdzerKI, ahbaqdadi, alanchan-io, andreybolonin, ardazeybek-dev, AurelienPillevesse, b964r, baimocn, bardrop, bayrameker, Behruzbek007, BenRhoumaMaher, beregovoy, binaryfire, bobbyiliev, bobvandevijver, bozzolenoob, Chocapikk, clean99, clfer, codemaster844, DavidWilliamBalbino, dejagersh, dmitriybabichev, DungNguyen2203, dylanpulver, eafshary, fatihuzuntas, fatzin, ffe111, frsaghna, g-marinescu, galamshalem, gazi04, gimixjunior-coder, GrahamCampbell, haraldpdl, hemreduru, HypeMC, Iceland26, imharjot, iskhakovzak, ismailnakkar, iwanttoescapetw, jaggx, jbtronics, jinwovo, jlfzzz, jomylak, jssrom, jusbenny0, kafiussamhanus, kalifg, kian0417, kjhq, Kjubikstronk, kremnyi, Lars-, lazerg, lucaszevan, lumpenop, lyrixx, maiaextenda, mansur-akhmadi, mdabydeen, Miaoutch, Mike-Animal-Counseling, mohmad-dev, Mort1d, mountaa, mydd7, nebos1, nicolas-grekas, noahboiden, Nyholm, Orkin, OskarStark, ozhantr, pcbeingused33, phcorp, pouya1364, prakash, prateekbhujel, rabbybubun, ryrk1020, sadiqkhzn, savinmikhail, searchformyusername, seb-jean, semx, Sezil, skybleak333, Spomky, sylvain-duval, tamdt131005, tejas-ae, thejesh23, thunderer, tojafarov, umutdogan4291, victor-studios, Vladislavgt, wangentong50-cmyk, wfatih, wonjangcloud9, Zephyr761
+
 ## 8.2.2 (2026-12-16)
 
 ### Asset

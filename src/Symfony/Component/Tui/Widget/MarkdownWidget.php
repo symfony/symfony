@@ -688,11 +688,29 @@ class MarkdownWidget extends AbstractWidget
 
         // The text of an autolink is already its URL, without "mailto:" for an email
         $url = $link->getUrl();
-        if (\in_array(StringContainerHelper::getChildText($link), [$url, preg_replace('/^mailto:/i', '', $url)], true)) {
-            return $result;
+        if (!\in_array(StringContainerHelper::getChildText($link), [$url, preg_replace('/^mailto:/i', '', $url)], true)) {
+            $result .= ' '.$this->resolveElement('link-url')->apply('('.$url.')').$restore;
         }
 
-        return $result.' '.$this->resolveElement('link-url')->apply('('.$url.')').$restore;
+        return self::hyperlink($result, $url);
+    }
+
+    /**
+     * Make a text open a URL when it is clicked, in the terminals that support it (OSC 8).
+     *
+     * A terminal only finds the part of a printed URL that is on one row.
+     */
+    private static function hyperlink(string $text, string $url): string
+    {
+        // A terminal has no base URL to resolve a fragment or a relative path, and "README.md:12" has no scheme
+        if (!preg_match('/^(?:[a-z][a-z\d+.-]+:\/\/|mailto:)./i', $url)) {
+            return $text;
+        }
+
+        $url = preg_replace_callback('/[^\x21-\x7E]/', static fn (array $match): string => rawurlencode($match[0]), $url);
+
+        // The id tells the terminal that the parts of a link that wraps belong together. It comes from the URL to stay the same in the next render
+        return "\x1b]8;id=".hash('crc32b', $url).';'.$url."\x07".$text."\x1b]8;;\x07";
     }
 
     /**

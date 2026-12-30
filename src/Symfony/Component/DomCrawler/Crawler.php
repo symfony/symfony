@@ -180,10 +180,16 @@ class Crawler implements \Countable, \IteratorAggregate
      */
     public function addHtmlContent(string $content, string $charset = 'UTF-8'): void
     {
+        // the byte order mark is not part of the document and takes precedence over the charset
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+            $charset = 'UTF-8';
+        }
+
         $dom = $this->parseHtmlString($content, $charset);
         $this->addDocument($dom);
 
-        $base = $this->filterRelativeXPath('descendant-or-self::base')->extract(['href']);
+        $base = $this->filterRelativeXPath('descendant-or-self::base[@href]')->extract(['href']);
 
         $baseHref = current($base);
         if ($base && $baseHref) {
@@ -387,7 +393,9 @@ class Crawler implements \Countable, \IteratorAggregate
             throw new \InvalidArgumentException('The current node list is empty.');
         }
 
-        return $this->createSubCrawler($this->sibling($this->getNode(0)->parentNode->firstChild));
+        $node = $this->getNode(0)->parentNode?->firstChild;
+
+        return $this->createSubCrawler($node ? $this->sibling($node) : []);
     }
 
     public function matches(string $selector): bool
@@ -963,7 +971,7 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
-            $crawler->add($this->queryXPath($domxpath, $xpath, $node));
+            $crawler->add($this->queryXPath($domxpath, $xpath, $node) ?: null);
         }
 
         return $crawler;

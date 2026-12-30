@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Show a `Firewall` column in `debug:router` when a listed route specifies a firewall
  * Add `assertQueuedMessage()` to match queued messages and their stamps with a callback
  * Add `--path-prefix` to `debug:router` to filter routes by path
  * Add the `framework.secrets.algorithm` option and the `$algorithm` argument of `SodiumVault` to create post-quantum X-Wing keys

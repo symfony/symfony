@@ -14,4 +14,10 @@ namespace Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy;
 abstract class BaseProperties
 {
     public array $list = ['base'];
+    public protected(set) array $protectedList = [];
+
+    public function appendTo(self $other): void
+    {
+        $other->protectedList[] = 'appended';
+    }
 }

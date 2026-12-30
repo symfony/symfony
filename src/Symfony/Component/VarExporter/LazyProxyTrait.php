@@ -148,6 +148,12 @@ trait LazyProxyTrait
             trigger_error(\sprintf('Undefined property: %s::$%s in %s on line %s', $instance::class, $name, $frame['file'], $frame['line']), \E_USER_NOTICE);
         }
 
+        if (null === $class) {
+            // The real object can declare properties that the proxied type doesn't have
+            $propertyScopes = Hydrator::$propertyScopes[$instance::class] ??= Hydrator::getPropertyScopes($instance::class);
+            $notByRef = ($propertyScopes[$name][3] ?? 0) & Hydrator::PROPERTY_NOT_BY_REF;
+        }
+
         get_in_scope:
         $notByRef = $notByRef || 1 === $parent;
 

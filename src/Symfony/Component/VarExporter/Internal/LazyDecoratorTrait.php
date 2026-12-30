@@ -88,11 +88,13 @@ trait LazyDecoratorTrait
         $instance = $this->lazyObjectState->realInstance;
         $class = $this::class;
 
-        $propertyScopes = Hydrator::$propertyScopes[$class] ??= Hydrator::getPropertyScopes($class);
-        $notByRef = 0;
+        // The real object can restrict its properties more than the proxied type does
+        $access = (Hydrator::$propertyScopes[$instance::class] ??= Hydrator::getPropertyScopes($instance::class))[$name][3] ?? 0;
+        $notByRef = $access & Hydrator::PROPERTY_NOT_BY_REF || ($access >> 2) & \ReflectionProperty::IS_PRIVATE_SET;
 
-        if ([, , , $access] = $propertyScopes[$name] ?? null) {
-            $notByRef = $access & Hydrator::PROPERTY_NOT_BY_REF || ($access >> 2) & \ReflectionProperty::IS_PRIVATE_SET;
+        if (!$notByRef && ($access >> 2) & \ReflectionProperty::IS_PROTECTED_SET) {
+            $access = (Hydrator::$propertyScopes[$class] ??= Hydrator::getPropertyScopes($class))[$name][3] ?? 0;
+            $notByRef = !(($access >> 2) & \ReflectionProperty::IS_PROTECTED_SET);
         }
 
         if ($notByRef || 2 !== ((Registry::$parentMethods[$class] ??= Registry::getParentMethods($class))['get'] ?: 2)) {

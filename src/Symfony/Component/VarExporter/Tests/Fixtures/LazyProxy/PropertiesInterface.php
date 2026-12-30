@@ -15,4 +15,9 @@ interface PropertiesInterface
 {
     public array $list { get; set; }
     public int $number { get; }
+    public int $readOnly { get; }
+    public int $privateSet { get; }
+    public int $protectedSet { get; }
+    public int $getHook { get; }
+    public int $setHook { get; set; }
 }

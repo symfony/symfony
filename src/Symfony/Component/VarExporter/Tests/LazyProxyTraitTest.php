@@ -21,6 +21,7 @@ use Symfony\Component\VarExporter\Exception\LogicException;
 use Symfony\Component\VarExporter\ProxyHelper;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyGhost\RegularClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AbstractHooked;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AbstractProperties;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AsymmetricVisibility;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\BaseProperties;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\ConcreteReadOnlyClass;
@@ -453,6 +454,48 @@ class LazyProxyTraitTest extends TestCase
     {
         yield 'interface' => [PropertiesInterface::class, []];
         yield 'class and interface' => [BaseProperties::class, [PropertiesInterface::class]];
+        yield 'abstract class' => [AbstractProperties::class, []];
+    }
+
+    #[RequiresPhp('>=8.4.0')]
+    #[DataProvider('provideProxiedTypesWithInterfaceProperties')]
+    public function testPropertiesThatTheRealObjectRestricts(string $class, array $interfaces)
+    {
+        $object = $this->createLazyProxy($class, static fn () => new Properties(), $interfaces);
+
+        $this->assertSame(1, $object->readOnly);
+        $this->assertSame(2, $object->privateSet);
+        $this->assertSame(3, $object->protectedSet);
+        $this->assertSame(4, $object->getHook);
+        $this->assertSame(5, $object->setHook);
+        $this->assertSame(6, $object->undeclared);
+
+        ++$object->setHook;
+        $this->assertSame(6, $object->setHook);
+    }
+
+    #[RequiresPhp('>=8.4.0')]
+    public function testIndirectModificationInProtectedScope()
+    {
+        $real = new Properties();
+        $object = $this->createLazyProxy(BaseProperties::class, static fn () => $real);
+
+        (new Properties())->appendTo($object);
+
+        $this->assertSame(['appended'], $real->protectedList);
+    }
+
+    public function testReadOnlyPropertyThatTheProxiedTypeDoesNotDeclare()
+    {
+        $real = new class(123) extends SimpleObject {
+            public function __construct(
+                public readonly int $foo,
+            ) {
+            }
+        };
+        $object = $this->createLazyProxy(SimpleObject::class, static fn () => $real);
+
+        $this->assertSame(123, $object->foo);
     }
 
     public function testInternalClass()

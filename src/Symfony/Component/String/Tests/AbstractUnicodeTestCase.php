@@ -73,6 +73,12 @@ END'],
         $this->assertSame('Dieser Wert sollte groesser oder gleich', (string) $s->ascii(['de-ASCII']));
     }
 
+    #[RequiresPhpExtension('intl')]
+    public function testAsciiLettersFromTransliteration()
+    {
+        $this->assertSame('Dorde Dokovic', (string) static::createFromString('Ђорђе Ђоковић')->ascii());
+    }
+
     public function testAsciiClosureRule()
     {
         $rule = static fn ($c) => str_replace('ö', 'OE', $c);

@@ -22,6 +22,12 @@ final class TextWrapper
 {
     // Unicode line breaking allows a break between any two characters of these scripts
     private const CJK_PATTERN = '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}]/u';
+    // The same, and the full-width punctuation written with them
+    private const CJK_BREAK_PATTERN = '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}\x{3001}-\x{301F}\x{3030}\x{30FB}！（），．：；？［］｛｝｟-･]/u';
+    // What can't start a line next to them: closing punctuation, percent signs, iteration and prolonged sound marks, small kana, and characters that glue
+    private const NO_BREAK_BEFORE_PATTERN = '/^[\p{Pe}\p{Pf},.!?:;%％‥…、。，．：；！？・｡､･〜～゠々〻ゝゞヽヾーｰぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰ-ㇿｧ-ｯ\x{A0}\x{202F}\x{2060}\x{FEFF}]/u';
+    // What can't end one: opening punctuation, currency signs, and characters that glue
+    private const NO_BREAK_AFTER_PATTERN = '/^[\p{Ps}\p{Pi}\p{Sc}\x{A0}\x{202F}\x{2060}\x{FEFF}]/u';
     // SGR codes that only turn attributes off, like \e[0m, \e[24m or \e[39;49m
     private const SGR_OFF_PATTERN = '/^(?:\e\[(?:0|2[2-57-9]|[345]9|4:0)?(?:;(?:0|2[2-57-9]|[345]9|4:0)?)*m)+/';
     // Soft hyphens outside string sequences, like the target of a hyperlink
@@ -120,8 +126,7 @@ final class TextWrapper
                 $wrapOppIndex = $byteOffset; // byte position of the next grapheme
                 $wrapOppWidth = $currentWidth;
             } elseif ($hasCjk && !$isWs && $i + 1 < $count && ' ' !== $graphemes[$i + 1] && "\t" !== $graphemes[$i + 1]
-                && (preg_match(self::CJK_PATTERN, $grapheme) || preg_match(self::CJK_PATTERN, $graphemes[$i + 1]))) {
-                // Or between two graphemes when either is CJK
+                && self::canBreakBetween($grapheme, $graphemes[$i + 1])) {
                 $wrapOppIndex = $byteOffset;
                 $wrapOppWidth = $currentWidth;
             }
@@ -459,7 +464,17 @@ final class TextWrapper
     }
 
     /**
-     * Split a word into one token per CJK grapheme, as a line can break between any two of them.
+     * Whether a line can break between two graphemes without a space, as it can around most CJK ones.
+     */
+    private static function canBreakBetween(string $before, string $after): bool
+    {
+        return (preg_match(self::CJK_BREAK_PATTERN, $before) || preg_match(self::CJK_BREAK_PATTERN, $after))
+            && !preg_match(self::NO_BREAK_BEFORE_PATTERN, $after)
+            && !preg_match(self::NO_BREAK_AFTER_PATTERN, $before);
+    }
+
+    /**
+     * Split a word that has CJK graphemes where a line can break.
      *
      * @return list<array{text: string, width: int, is_whitespace: bool, has_ansi: bool}>
      */
@@ -467,6 +482,7 @@ final class TextWrapper
     {
         $pieces = [];
         $current = '';
+        $previous = null;
         $pendingAnsi = '';
         $length = \strlen($word);
 
@@ -483,25 +499,18 @@ final class TextWrapper
             $i = $end;
 
             foreach (grapheme_str_split($text) ?: [$text] as $grapheme) {
-                if (preg_match(self::CJK_PATTERN, $grapheme)) {
-                    if ('' !== $current) {
-                        $pieces[] = $current;
-                        $current = '';
-                    }
-                    $pieces[] = $pendingAnsi.$grapheme;
-                } else {
-                    $current .= $pendingAnsi.$grapheme;
+                if (null !== $previous && self::canBreakBetween($previous, $grapheme)) {
+                    $pieces[] = $current;
+                    $current = '';
                 }
+                $current .= $pendingAnsi.$grapheme;
+                $previous = $grapheme;
                 $pendingAnsi = '';
             }
         }
 
         // Trailing ANSI codes stay attached to the last piece
-        if ('' !== $current || !$pieces) {
-            $pieces[] = $current.$pendingAnsi;
-        } else {
-            $pieces[array_key_last($pieces)] .= $pendingAnsi;
-        }
+        $pieces[] = $current.$pendingAnsi;
 
         // A style that ends between two pieces ends with the first one, as a line can break between them
         for ($k = 1, $count = \count($pieces); $k < $count; ++$k) {

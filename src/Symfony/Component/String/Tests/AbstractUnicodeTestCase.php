@@ -722,6 +722,11 @@ END'],
             parent::provideCamel(),
             [
                 ['symfonyIstÄußerstCool', 'symfony_ist_äußerst_cool'],
+                ['हिंदीभाषा', 'हिंदी भाषा'],
+                ["за\u{301}мокДвери", "за\u{301}мок двери"],
+                ["X\u{323}MLHttp", "X\u{323}MLHttp"],
+                ['iSymfony', 'I ❤️ Symfony'],
+                ['step1Done', 'step 1️⃣ done'],
             ]
         );
     }
@@ -733,6 +738,7 @@ END'],
             [
                 ['SymfonyIstÄußerstCool', 'symfonyIstÄußerstCool'],
                 ['SymfonyWithEmojis', 'Symfony with 😃 emojis'],
+                ["За\u{301}мокДвери", "за\u{301}мок двери"],
             ]
         );
     }
@@ -743,6 +749,9 @@ END'],
             parent::provideSnake(),
             [
                 ['symfony_ist_äußerst_cool', 'symfonyIstÄußerstCool'],
+                ["за\u{301}мок_двери", "за\u{301}мок двери"],
+                ["ключа\u{301}_дом", "ключа\u{301}Дом"],
+                ["https\u{331}_e\u{331}rror", "HTTPS\u{331}E\u{331}rror"],
             ]
         );
     }
@@ -753,6 +762,7 @@ END'],
             ...parent::provideKebab(),
             ['symfony-ist-äußerst-cool', 'symfonyIstÄußerstCool'],
             ['symfony-with-emojis', 'Symfony with 😃 emojis'],
+            ["за\u{301}мок-двери", "за\u{301}мок двери"],
         ];
     }
 

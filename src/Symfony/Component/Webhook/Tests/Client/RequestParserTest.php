@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Webhook\Tests\Client;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
@@ -65,6 +67,23 @@ class RequestParserTest extends TestCase
         ]);
 
         $this->assertSame('event-name', $this->parser()->parse($request, self::SECRET)->getName());
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testNullFormatIsDeprecatedAndVerifiesTheLegacyFormat()
+    {
+        $body = '{"foo":"bar"}';
+        $request = $this->createRequest($body, [
+            'Webhook-Signature' => $this->legacy('event-name', $body),
+            'Webhook-Event' => 'event-name',
+            'Webhook-Id' => 'event-id',
+        ]);
+        $parser = new RequestParser('sha256', 'Webhook-Signature', 'Webhook-Event', 'Webhook-Id', 'Webhook-Timestamp', null);
+
+        $this->expectUserDeprecationMessage('Since symfony/webhook 8.3: Not setting the "webhook.signature_format" configuration option is deprecated, it will default to "standard" in version 9.0.');
+
+        $this->assertSame('event-name', $parser->parse($request, self::SECRET)->getName());
     }
 
     public function testLegacyRejectsAWrongSignature()

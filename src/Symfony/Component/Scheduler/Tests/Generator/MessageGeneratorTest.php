@@ -253,6 +253,36 @@ class MessageGeneratorTest extends TestCase
         $this->assertFalse($messages->valid());
     }
 
+    #[TestWith([2])]
+    #[TestWith([3])]
+    public function testStoppingAfterLosingTheLockPreservesBatchProgress(int $sent)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $batch = [new \stdClass(), new \stdClass(), new \stdClass()];
+        $provider = new StaticMessageProvider($batch, 'batch');
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $next = (object) ['id' => 'next'];
+        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every(60, $provider), RecurringMessage::every(60, $next))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+
+        $worker = $createGenerator($key = new Key('scheduler'));
+        $this->assertSame([], iterator_to_array($worker->getMessages(), false));
+        $clock->sleep(60);
+        $messages = $worker->getMessages();
+        $this->assertSame($batch[0], $messages->current());
+
+        $store->delete($key);
+        $key->reduceLifetime(0);
+        $other = $createGenerator(new Key('scheduler'));
+        for ($i = 0; $i < $sent; ++$i) {
+            $this->assertSame($batch[$i], $other->getMessages()->current());
+        }
+        unset($other);
+        unset($messages, $worker);
+
+        $this->assertSame([...\array_slice($batch, $sent), $next], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
+    }
+
     public function testRunIsSavedWhenNoOtherWorkerTookTheExpiredLock()
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));

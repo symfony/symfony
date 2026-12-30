@@ -134,7 +134,13 @@ final class MessageGenerator implements MessageGeneratorInterface
                     }
                 } finally {
                     // when the lock expired during the run and another worker acquired it, that worker continues from the checkpoint
-                    $lockLost = $lockLost || ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] > [$time, $index]));
+                    if (!$lockLost && $lock?->isExpired()) {
+                        $lockLost = !$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] > [$time, $index];
+                        if (!$lockLost && $checkpoint->time() == $time) {
+                            $progress = $checkpoint->progress()[$id] ?? 0;
+                            $lockLost = true === $progress || $progress > $sent;
+                        }
+                    }
 
                     $done[$id] = $sent < $size ? $sent : true;
                     $isLast = $heap->isEmpty() || $heap->top()[0] > $time;

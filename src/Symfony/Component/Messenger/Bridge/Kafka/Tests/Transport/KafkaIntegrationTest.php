@@ -165,6 +165,7 @@ class KafkaIntegrationTest extends TestCase
         $other = $factory->createTransport($dsn, $options, $serializer);
         $next = $this->receive($other, $group);
         $this->assertEquals($message, $next->getMessage());
+        $this->assertSame([], $next->last(KafkaReceivedStamp::class)->headers);
         $this->assertSame(0, $next->last(KafkaReceivedStamp::class)->partition);
         $this->assertSame($failToPublish ? 0 : 1, RedeliveryStamp::getRetryCountFromEnvelope($next));
         $this->assertSame($failToPublish, $original->last(TransportMessageIdStamp::class)->getId() === $next->last(TransportMessageIdStamp::class)->getId());

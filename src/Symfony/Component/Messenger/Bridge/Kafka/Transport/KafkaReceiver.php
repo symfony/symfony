@@ -87,7 +87,7 @@ final class KafkaReceiver implements ReceiverInterface, CloseableTransportInterf
 
         $encoded = [
             'body' => $message->payload ?? '',
-            'headers' => $message->headers,
+            'headers' => (array) $message->headers,
             'extra' => ['topic' => $message->topic_name, 'partition' => $message->partition, 'offset' => $message->offset, 'key' => $message->key],
         ];
         try {

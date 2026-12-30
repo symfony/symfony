@@ -163,10 +163,11 @@ abstract class AbstractUnicodeString extends AbstractString
     public function camel(): static
     {
         $str = clone $this;
-        $parts = explode(' ', trim(preg_replace('/[^\pL0-9]++/u', ' ', $this->string)));
+        // a letter keeps its combining marks; the other marks, like the variation selector of an emoji, are separators
+        $parts = explode(' ', trim(preg_replace('/\pL\pM*+(*SKIP)(*F)|[^\pL0-9]++/u', ' ', $this->string)));
 
         // the first word starts lowercased unless an uppercase letter follows (XMLHttpRequest, iPhone), the other ones start uppercased
-        if (!preg_match('/^.\p{Lu}/u', $parts[0])) {
+        if (!preg_match('/^.\pM*+\p{Lu}/u', $parts[0])) {
             $parts[0] = preg_replace_callback('/^./u', static fn ($m) => 'İ' === $m[0] ? 'i̇' : mb_strtolower($m[0], 'UTF-8'), $parts[0]);
         }
 
@@ -402,8 +403,8 @@ abstract class AbstractUnicodeString extends AbstractString
     public function snake(): static
     {
         $str = $this->camel();
-        $str->string = preg_replace('/(\p{Lu})(?=\p{Lu}\p{Ll})/u', '\1_', $str->string);
-        $str->string = mb_strtolower(preg_replace('/([\p{Ll}0-9])(\p{Lu})/u', '\1_\2', $str->string), 'UTF-8');
+        $str->string = preg_replace('/(\p{Lu}\pM*+)(?=\p{Lu}\pM*+\p{Ll})/u', '\1_', $str->string);
+        $str->string = mb_strtolower(preg_replace('/([\p{Ll}0-9]\pM*+)(\p{Lu})/u', '\1_\2', $str->string), 'UTF-8');
 
         return $str;
     }

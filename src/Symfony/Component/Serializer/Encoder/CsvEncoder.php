@@ -219,10 +219,15 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                         }
                     }
                 } else {
+                    $names = [];
                     foreach ($cols as $col) {
                         $header = explode($keySeparator, $col ?? '', self::MAX_HEADER_DEPTH + 1);
                         if (\count($header) > self::MAX_HEADER_DEPTH) {
                             throw new NotEncodableValueException(\sprintf('CSV headers cannot be nested more than %d levels deep.', self::MAX_HEADER_DEPTH));
+                        }
+                        foreach ($header as $j => $name) {
+                            // equal names share one string, so that comparing long names takes no time when reading the rows
+                            $header[$j] = $names[$name] ??= $name;
                         }
                         $headers[] = $header;
                         $headerCount[] = \count($header);

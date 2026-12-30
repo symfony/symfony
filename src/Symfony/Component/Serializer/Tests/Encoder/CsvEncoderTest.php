@@ -876,6 +876,26 @@ class CsvEncoderTest extends TestCase
         $this->assertSame(['a' => ['b' => ['c' => '', 'd' => '']], 'e' => ['f' => ['g' => '']], 'h' => ''], $rows[9999]);
     }
 
+    public function testDecodeLongNestedHeadersOnManyRows()
+    {
+        $rows = str_repeat("1,2\n", 50000);
+
+        $start = microtime(true);
+        $this->encoder->decode("foo.a,foo.b\n".$rows, 'csv');
+        $shortDuration = microtime(true) - $start;
+
+        $name = str_repeat('foo', 200000);
+
+        $start = microtime(true);
+        $result = $this->encoder->decode("$name.a,$name.b\n".$rows, 'csv');
+        $duration = microtime(true) - $start;
+
+        // The length of the names should not matter when reading the rows
+        $this->assertTrue($duration < 1 || $duration < 5 * $shortDuration);
+        $this->assertCount(50000, $result);
+        $this->assertSame([$name => ['a' => '1', 'b' => '2']], $result[49999]);
+    }
+
     public function testDecodeRejectsRowsCreatingTooManyArraysForTheSizeOfTheData()
     {
         $this->expectException(NotEncodableValueException::class);

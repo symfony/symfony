@@ -1183,6 +1183,71 @@ class PropertyAccessorTest extends TestCase
         $this->assertSame(['remove', 'add'], $object->calls);
     }
 
+    public function testLargeObjectCollectionWriteDiffsByIdentity()
+    {
+        $createObject = static fn (array $items) => new class($items) {
+            public array $calls = [];
+
+            public function __construct(public array $items)
+            {
+            }
+
+            public function addItem(object $item): void
+            {
+                $this->calls[] = 'add '.$item->id;
+                $this->items[] = $item;
+            }
+
+            public function removeItem(object $item): void
+            {
+                $this->calls[] = 'remove '.$item->id;
+                foreach ($this->items as $key => $value) {
+                    if ($value === $item) {
+                        array_splice($this->items, $key, 1);
+
+                        return;
+                    }
+                }
+            }
+        };
+        $items = [];
+        for ($i = 0; $i < 30; ++$i) {
+            $items[] = (object) ['id' => $i];
+        }
+
+        $object = $createObject(\array_slice($items, 0, 20));
+        $this->propertyAccessor->setValue($object, 'items', array_reverse(\array_slice($items, 0, 20)));
+        $this->assertSame([], $object->calls);
+        $this->assertSame(\array_slice($items, 0, 20), $object->items);
+
+        $object = $createObject(\array_slice($items, 0, 20));
+        $this->propertyAccessor->setValue($object, 'items', array_merge(\array_slice($items, 0, 10), \array_slice($items, 20)));
+        $expectedCalls = [];
+        for ($i = 10; $i < 20; ++$i) {
+            $expectedCalls[] = 'remove '.$i;
+        }
+        for ($i = 20; $i < 30; ++$i) {
+            $expectedCalls[] = 'add '.$i;
+        }
+        $this->assertSame($expectedCalls, $object->calls);
+        $this->assertSame(array_merge(\array_slice($items, 0, 10), \array_slice($items, 20)), $object->items);
+
+        $object = $createObject(\array_slice($items, 0, 20));
+        $duplicate = (object) ['id' => 100];
+        $this->propertyAccessor->setValue($object, 'items', [...\array_slice($items, 0, 18), $duplicate, $duplicate]);
+        $this->assertSame(['remove 18', 'remove 19', 'add 100', 'add 100'], $object->calls);
+        $this->assertSame([...\array_slice($items, 0, 18), $duplicate, $duplicate], $object->items);
+
+        $object = $createObject([$items[0], ...\array_slice($items, 0, 20)]);
+        $this->propertyAccessor->setValue($object, 'items', \array_slice($items, 1, 20));
+        $this->assertSame(['remove 0', 'remove 0', 'add 20'], $object->calls);
+        $this->assertSame(\array_slice($items, 1, 20), $object->items);
+
+        $object = $createObject([...\array_slice($items, 0, 20), 'not an object']);
+        $this->propertyAccessor->setValue($object, 'items', [...\array_slice($items, 1, 20), 'not an object']);
+        $this->assertSame(['remove 0', 'add 20'], $object->calls);
+    }
+
     public function testAdderWithoutRemover()
     {
         $object = new TestAdderRemoverInvalidMethods();

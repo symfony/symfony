@@ -48,7 +48,7 @@ class CardSchemeValidator extends ConstraintValidator
             '/^6011[0-9]{12}$/D',
             '/^64[4-9][0-9]{13}$/D',
             '/^65[0-9]{14}$/D',
-            '/^622(12[6-9]|1[3-9][0-9]|[2-8][0-9][0-9]|91[0-9]|92[0-5])[0-9]{10}$/D',
+            '/^622(12[6-9]|1[3-9][0-9]|[2-8][0-9][0-9]|9[01][0-9]|92[0-5])[0-9]{10}$/D',
         ],
         // InstaPayment cards begin with 637 through 639 and have 16 digits.
         CardScheme::INSTAPAYMENT => [

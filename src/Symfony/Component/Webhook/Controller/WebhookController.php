@@ -66,10 +66,6 @@ final class WebhookController
         // the event is dispatched before the bus, so that its listeners know about the delivery even when a sync consumer fails
         $this->dispatcher?->dispatch(new WebhookReceivedEvent($type, $deliveryId, $request, $events));
 
-        if (!$events) {
-            return $parser->createRejectedResponse('Unable to parse the webhook payload.', $request);
-        }
-
         foreach ($events as $event) {
             $this->bus->dispatch(new ConsumeRemoteEventMessage($type, $event), [new WebhookDeliveryStamp($type, $deliveryId)]);
         }

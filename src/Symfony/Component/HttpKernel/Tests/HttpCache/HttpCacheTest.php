@@ -3388,6 +3388,23 @@ class HttpCacheTest extends HttpCacheTestCase
         yield 'files' => ['QUERY', [], ['q' => ['name' => 'q.txt', 'type' => 'text/plain', 'tmp_name' => __FILE__, 'error' => \UPLOAD_ERR_OK, 'size' => 1]], []];
         yield 'POST overridden to QUERY' => ['POST', ['q' => 'foo'], [], ['HTTP_X_HTTP_METHOD_OVERRIDE' => 'QUERY']];
     }
+
+    public function testQueryMethodIsNotCachedWhenTheStoreMayIgnoreTheBody()
+    {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], 'Query result');
+        $this->kernel->reset();
+        $store = $this->createMock(StoreInterface::class);
+        $store->expects($this->never())->method('lookup');
+        $store->expects($this->never())->method('write');
+        $this->cacheConfig['debug'] = true;
+        $this->cache = new HttpCache($this->kernel, $store, null, $this->cacheConfig);
+
+        $this->response = $this->cache->handle(Request::create('/', 'QUERY', [], [], [], [], '{"query": "users"}'), HttpKernelInterface::MAIN_REQUEST, $this->catch);
+
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('pass');
+        $this->assertSame('Query result', $this->response->getContent());
+    }
 }
 
 class TestKernel implements HttpKernelInterface

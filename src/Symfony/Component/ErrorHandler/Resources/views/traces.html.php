@@ -2,7 +2,8 @@
 // vendor frames (dependencies, framework, compiled cache, fileless internal calls) are hidden by
 // default behind a toggle; only the application's own frames stay visible (cf. isVendorTraceFile())
 $isVendorFrame = [];
-foreach ($exception['trace'] as $i => $trace) {
+$frames = $this->shortenTrace($exception['trace']);
+foreach ($frames as $i => $trace) {
     $isVendorFrame[$i] = $this->isVendorTraceFile($trace['file']);
 }
 
@@ -37,7 +38,12 @@ foreach ($isVendorFrame as $i => $isVendor) {
     <div class="trace-details">
         <?php
         $isFirstUserCode = true;
-        foreach ($exception['trace'] as $i => $trace) {
+        $nextFrame = 0;
+        foreach ($frames as $i => $trace) {
+            if ($omittedFrames = $i - $nextFrame) { ?>
+            <div class="trace-line trace-line-header trace-file-path"><?= $omittedFrames; ?> frames omitted</div>
+            <?php }
+            $nextFrame = $i + 1;
             $isVendorTrace = $isVendorFrame[$i];
             // vendor frames are hidden by default, except the forced-visible first frame
             $isHidden = $isVendorTrace && !($forceFirstVisible && 0 === $i);

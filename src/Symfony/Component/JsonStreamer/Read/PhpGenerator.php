@@ -157,6 +157,18 @@ final class PhpGenerator
                 $php .= $this->generateCyclicCompositeCollectionBranches($node, $context);
             }
 
+            if ($decodeFromStream && null !== $streamedNode = $this->getNullableStreamedNode($node)) {
+                // only "null" is decoded, the object or the collection is read as a stream
+                $php .= $this->line('if (\\'.Decoder::class.'::isNull($stream, $offset)) {', $context)
+                    .$this->line('    return \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context)
+                    .$this->line('}', $context)
+                    .$this->line('return $providers['.var_export($streamedNode->getIdentifier(), true)."]($arguments".($this->isCyclic($streamedNode, $context) ? ', []' : '').');', $context);
+
+                --$context['indentation_level'];
+
+                return $php.$this->line('};', $context);
+            }
+
             $php .= $decodeFromStream ? $this->line('$data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context) : '';
 
             $conditions = \array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data'), $node->getNodes());
@@ -401,6 +413,25 @@ final class PhpGenerator
         return $this->line("if ($condition) {", $context)
             .$this->line('    throw new \\'.UnexpectedValueException::class.'(\\sprintf(\'Unexpected "%s" value for "%s".\', \\get_debug_type($data), '.var_export($node->getIdentifier(), true).'));', $context)
             .$this->line('}', $context);
+    }
+
+    /**
+     * Returns the object or collection node of a "null|object" or "null|collection" composite node.
+     */
+    private function getNullableStreamedNode(CompositeNode $node): ?DataModelNodeInterface
+    {
+        $nodes = $node->getNodes();
+        if (2 !== \count($nodes)) {
+            return null;
+        }
+
+        foreach ([0, 1] as $i) {
+            if ($nodes[$i]->getType()->isIdentifiedBy(TypeIdentifier::NULL) && ($nodes[1 - $i] instanceof ObjectNode || $nodes[1 - $i] instanceof CollectionNode)) {
+                return $nodes[1 - $i];
+            }
+        }
+
+        return null;
     }
 
     private function generateCompositeNodeItemCondition(DataModelNodeInterface $node, string $accessor): string

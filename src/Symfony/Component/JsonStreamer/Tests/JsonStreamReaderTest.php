@@ -13,6 +13,7 @@ namespace Symfony\Component\JsonStreamer\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Filesystem\Filesystem;
@@ -270,6 +271,44 @@ class JsonStreamReaderTest extends TestCase
             $this->assertSame(10, $read->dummies[0]->id);
             $this->assertSame('dummy name', $read->dummies[0]->name);
         }, '{"extra":1,"dummies":[{"id":10,"name":"dummy name"}]}', Type::object(DummyWithConcreteInheritedGenerics::class));
+    }
+
+    public function testReadNullableStreamedValues()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir, $this->lazyGhostsDir);
+
+        $type = Type::nullable(Type::object(ClassicDummy::class));
+        $this->assertRead($reader, null, 'null', $type);
+        $this->assertRead($reader, null, ' null ', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, $read->id), '{"id": 1, "name": "one"}', $type);
+
+        $type = Type::nullable(Type::list(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, null, 'null', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, iterator_to_array($read)[0]->id), '[{"id": 1}]', $type);
+
+        $type = Type::nullable(Type::dict(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, null, 'null', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, iterator_to_array($read)['a']->id), '{"a": {"id": 1}}', $type);
+
+        $type = Type::union(Type::int(), Type::string());
+        $this->assertRead($reader, 1, '1', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame('a', $read), '"a"', $type);
+    }
+
+    #[TestWith(['"foo"'])]
+    #[TestWith(['nullx'])]
+    public function testReadNullableStreamedValueWithUnexpectedJson(string $json)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir, $this->lazyGhostsDir);
+
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $json);
+        rewind($resource);
+
+        $this->expectException(UnexpectedValueException::class);
+
+        // an object is only read from the stream when it's used
+        $reader->read($resource, Type::nullable(Type::object(ClassicDummy::class)))?->id;
     }
 
     public function testReadObjectWithNestedGenerics()

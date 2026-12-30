@@ -183,6 +183,24 @@ class MimeMessageNormalizerTest extends TestCase
         yield 'file with another media type' => [new DataPart(new File(__FILE__), 'source.txt', 'text/plain')];
     }
 
+    #[DataProvider('provideInvalidFiles')]
+    public function testDenormalizeRejectsInvalidFileInPart(array $file)
+    {
+        $serializer = $this->createMimeSerializer();
+
+        $this->expectException(NotNormalizableValueException::class);
+        $this->expectExceptionMessage('The body of a part must be a string, or an array with a "path" string and an optional "filename" string.');
+
+        $serializer->denormalize(['class' => DataPart::class, 'headers' => [], 'body' => $file], AbstractPart::class);
+    }
+
+    public static function provideInvalidFiles(): iterable
+    {
+        yield 'no path' => [['filename' => 'source.txt']];
+        yield 'invalid path' => [['path' => ['source.txt']]];
+        yield 'invalid filename' => [['path' => __FILE__, 'filename' => ['source.txt']]];
+    }
+
     public function testDenormalizeAttachmentWithoutClass()
     {
         $data = ['attachments' => [['body' => 'a;b', 'filename' => 'report.csv', 'contentType' => 'text/csv']]];

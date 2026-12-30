@@ -21,6 +21,7 @@ use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
+use Symfony\Component\Serializer\Attribute\NotDenormalizable;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Encoder\XmlEncoder;
@@ -1475,6 +1476,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         static $buildableFromArray = [];
 
         if ($buildableFromArray[$class] ??= class_exists($class) && is_a($class, \Traversable::class, true) && (new \ReflectionClass($class))->isInstantiable() && self::acceptsArrayInConstructor($class)) {
+            if ((new \ReflectionClass($class))->getAttributes(NotDenormalizable::class)) {
+                throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($elements)), $elements, [$class], $context['deserialization_path'] ?? null, true);
+            }
+
             return new $class($elements);
         }
 

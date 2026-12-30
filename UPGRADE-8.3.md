@@ -264,6 +264,13 @@ Messenger
  * The Redis transport now requires permission to execute `EVAL` when keeping messages alive or releasing them.
    If you restrict Redis commands using ACLs, allow `EVAL` (`+eval`) for the transport user.
 
+Mime
+----
+
+ * The object normalizers of the Serializer component don't create or populate `Symfony\Component\Mime\Part\File` objects anymore.
+   This doesn't affect emails, their attachments are still denormalized.
+   If you denormalize your own objects that contain a `File`, for example Messenger messages encoded in JSON, register a denormalizer for `File`, or store the path in a string property.
+
 Notifier
 --------
 
@@ -316,6 +323,12 @@ SecurityBundle
    +        - { path: ^/reports, allow_if: "is_granted('ROLE_ACCOUNTANT') or is_granted('ROLE_AUDITOR')" }
    +        - { route: export, request_attributes: { _format: csv }, is_granted: ROLE_EXPORT }
    ```
+
+Serializer
+----------
+
+ * The object normalizers don't populate existing `\SplFileInfo` and `\SimpleXMLElement` objects anymore, for example uploaded files.
+   If you populate objects of your own child classes of `\SplFileInfo`, register a denormalizer for them.
 
 Validator
 ---------

@@ -1572,6 +1572,127 @@ class WorkerTest extends TestCase
         $this->assertSame($expectedMessages, $handler->processedMessages);
     }
 
+    #[TestWith([2, 2])]
+    #[TestWith([35, 30])]
+    public function testSkippedIdleFlushIsForcedOnStopOrAfterInactivity(int $timeLimit, int $expectedTime)
+    {
+        $clock = new MockClock('@0');
+        $handler = new class($clock) extends DummyBatchHandler {
+            public array $flushedAt = [];
+
+            public function __construct(private MockClock $clock)
+            {
+                parent::__construct();
+            }
+
+            public function flush(bool $force): void
+            {
+                if ($force) {
+                    $this->flushedAt[] = $this->clock->now()->getTimestamp();
+                    parent::flush(true);
+                }
+            }
+        };
+        $receiver = new DummyReceiver([[new Envelope(new DummyMessage('Hey'))]]);
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [$handler]]))]);
+
+        try {
+            (new Worker([$receiver], $bus, null, null, null, $clock))->run(['time_limit' => $timeLimit]);
+
+            $this->assertSame([$expectedTime], $handler->flushedAt);
+            $this->assertSame(1, $receiver->getAcknowledgeCount());
+        } finally {
+            $handler->flush(true);
+        }
+    }
+
+    #[TestWith([false, 0])]
+    #[TestWith([true, 30])]
+    public function testCompletedBatchKeepsTheOtherMessagesOfTheHandlerPending(bool $skipIdleFlush, int $expectedTime)
+    {
+        $clock = new MockClock('@0');
+        // completes a batch for each pair of equal messages
+        $handler = new class($clock, $skipIdleFlush) implements BatchHandlerInterface {
+            public array $handled = [];
+            private array $jobs = [];
+
+            public function __construct(
+                private MockClock $clock,
+                private bool $skipIdleFlush,
+            ) {
+            }
+
+            public function __invoke(DummyMessage $message, ?Acknowledger $ack = null): int
+            {
+                $this->jobs[$message->getMessage()][] = $ack;
+                if (2 === \count($this->jobs[$message->getMessage()])) {
+                    $this->process($message->getMessage());
+                }
+
+                return \count($this->jobs);
+            }
+
+            public function flush(bool $force): void
+            {
+                if ($force || !$this->skipIdleFlush) {
+                    \array_map($this->process(...), array_keys($this->jobs));
+                }
+            }
+
+            private function process(string $key): void
+            {
+                foreach ($this->jobs[$key] as $ack) {
+                    $ack->ack();
+                    $this->handled[] = [$key, $this->clock->now()->getTimestamp()];
+                }
+                unset($this->jobs[$key]);
+            }
+        };
+        $receiver = new DummyReceiver(\array_map(static fn ($key) => [new Envelope(new DummyMessage($key))], ['a', 'b', 'b']));
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [$handler]]))]);
+
+        try {
+            (new Worker([$receiver], $bus, null, null, null, $clock))->run(['time_limit' => 35]);
+
+            $this->assertSame([['b', 0], ['b', 0], ['a', $expectedTime]], $handler->handled);
+            $this->assertSame(3, $receiver->getAcknowledgeCount());
+        } finally {
+            $handler->flush(true);
+        }
+    }
+
+    public function testIdleFlushDoesNotRepeatACompletedHandlerWhileAnotherWaits()
+    {
+        $first = new class extends DummyBatchHandler {
+            public array $flushes = [];
+
+            public function flush(bool $force): void
+            {
+                $this->flushes[] = $force;
+                parent::flush($force);
+            }
+        };
+        $second = new class extends DummyBatchHandler {
+            public function flush(bool $force): void
+            {
+                if ($force) {
+                    parent::flush(true);
+                }
+            }
+        };
+        $receiver = new DummyReceiver([[new Envelope(new DummyMessage('Hey'))]]);
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [$first, $second]]))]);
+
+        try {
+            (new Worker([$receiver], $bus, null, null, null, new MockClock()))->run(['time_limit' => 2]);
+
+            $this->assertSame([false], $first->flushes);
+            $this->assertSame(1, $receiver->getAcknowledgeCount());
+        } finally {
+            $second->flush(true);
+        }
+    }
+
     public function testFlushBatchOnStop()
     {
         $expectedMessages = [
@@ -1724,9 +1845,8 @@ class WorkerTest extends TestCase
         $worker = new Worker(['transport' => $receiver], $bus, $dispatcher, clock: new MockClock());
 
         $dummyHandler = new DummyBatchHandler();
-        $envelopeWithNoAutoAck = $envelope->with(new NoAutoAckStamp(new HandlerDescriptor($dummyHandler)));
-        $unacks = new \SplObjectStorage();
-        $unacks[$dummyHandler] = [$envelopeWithNoAutoAck, 'transport', 0, new \stdClass()];
+        $stamp = new NoAutoAckStamp(new HandlerDescriptor($dummyHandler));
+        $unacks = [spl_object_id($dummyHandler) => [spl_object_id($stamp) => [$envelope->with($stamp), $stamp, 'transport', 0, new \stdClass()]]];
         (new \ReflectionProperty($worker, 'unacks'))->setValue($worker, $unacks);
 
         $worker->run();

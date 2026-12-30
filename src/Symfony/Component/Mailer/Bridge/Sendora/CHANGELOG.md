@@ -5,3 +5,4 @@ CHANGELOG
 ---
 
  * Add the bridge
+ * Read the `X-Sendora-*` headers in the API transport

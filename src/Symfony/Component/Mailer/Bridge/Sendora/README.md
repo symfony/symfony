@@ -35,6 +35,30 @@ tracking on fails until it is switched on in Sendora's dashboard.
 After a send, the sent message's `getMessageId()` is the id that Sendora's message log and its
 webhooks use.
 
+Sendora headers
+---------------
+
+An email can also have these headers. They win over `TagHeader`, `MetadataHeader`,
+`TrackingHeader` and the `stream` of the DSN, and the recipients never see them:
+
+| Header                      | Effect                                                                |
+|-----------------------------|-----------------------------------------------------------------------|
+| `X-Sendora-Stream`          | the id of the stream that the email goes on                           |
+| `X-Sendora-Tag`             | the tag                                                               |
+| `X-Sendora-Metadata-<key>`  | a metadata entry                                                      |
+| `X-Sendora-Track-Opens`     | `true` or `false`, to track opens or not                              |
+| `X-Sendora-Track-Links`     | `true` or `false`, to track clicks or not                             |
+| `X-Sendora-Idempotency-Key` | sends the email once, even when a send is retried; API transport only |
+
+An email that Messenger sends again after a timeout can go out twice. With an idempotency key,
+it goes out once:
+
+```php
+$email->getHeaders()->addTextHeader('X-Sendora-Idempotency-Key', 'invoice-1042');
+```
+
+Sendora keeps a key for 24 hours, and refuses another email under the same key.
+
 Webhook
 -------
 

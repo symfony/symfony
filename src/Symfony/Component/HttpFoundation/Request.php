@@ -91,6 +91,8 @@ class Request
         self::HEADER_X_FORWARDED_PREFIX => 'X_FORWARDED_PREFIX',
     ];
 
+    private const CANONICAL_LOCALE_PATTERN = '/^[a-z]{2,3}(?:_[A-Z][a-z]{3})?(?:_(?:[A-Z]{2}|\d{3}))?$/D';
+
     /**
      * This mapping is used when no exact MIME match is found in $formats.
      *
@@ -1809,10 +1811,12 @@ class Request
             return $preferredLanguages[0] ?? null;
         }
 
-        $locales = \array_map($this->formatLocale(...), array_values($locales));
+        $locales = array_values($locales);
         if (!$preferredLanguages) {
-            return $locales[0];
+            return self::formatLocale($locales[0]);
         }
+
+        $locales = \array_map(self::formatLocale(...), $locales);
 
         foreach ($preferredLanguages as $language) {
             foreach (self::getLanguageCombinations($language) as $combination) {
@@ -1868,6 +1872,10 @@ class Request
      */
     private static function formatLocale(string $locale): string
     {
+        if (preg_match(self::CANONICAL_LOCALE_PATTERN, $locale)) {
+            return $locale;
+        }
+
         [$language, $script, $region] = self::getLanguageComponents($locale);
 
         return implode('_', array_filter([$language, $script, $region]));
@@ -1886,6 +1894,16 @@ class Request
      */
     private static function getLanguageCombinations(string $locale): array
     {
+        if (preg_match(self::CANONICAL_LOCALE_PATTERN, $locale)) {
+            $parts = explode('_', $locale);
+
+            return match (\count($parts)) {
+                1 => $parts,
+                2 => [$locale, $parts[0]],
+                default => [$locale, $parts[0].'_'.$parts[1], $parts[0].'_'.$parts[2], $parts[0]],
+            };
+        }
+
         [$language, $script, $region] = self::getLanguageComponents($locale);
 
         return array_unique([

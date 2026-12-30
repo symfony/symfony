@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T18:24:52Z
+
+I rebased the PR. The paths are now relative to the root of the project, as @chalasr suggested. `GitlabCiReporter` and `JunitReporter` share the same code for this.

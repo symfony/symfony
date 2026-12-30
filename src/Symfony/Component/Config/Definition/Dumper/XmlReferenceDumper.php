@@ -111,6 +111,7 @@ class XmlReferenceDumper
                             default => 'value',
                         };
                     }
+                    $prototypeValue = htmlspecialchars($prototypeValue, \ENT_NOQUOTES | \ENT_XML1 | \ENT_SUBSTITUTE, 'UTF-8');
                 }
             }
 
@@ -198,7 +199,7 @@ class XmlReferenceDumper
         $rootOpenTag = '<'.$rootName;
         if (1 >= ($attributesCount = \count($rootAttributes))) {
             if (1 === $attributesCount) {
-                $rootOpenTag .= \sprintf(' %s="%s"', current(array_keys($rootAttributes)), $this->writeValue(current($rootAttributes)));
+                $rootOpenTag .= ' '.$this->writeAttribute(array_key_first($rootAttributes), current($rootAttributes));
             }
 
             $rootOpenTag .= $rootIsEmptyTag ? ' />' : '>';
@@ -214,9 +215,7 @@ class XmlReferenceDumper
             $i = 1;
 
             foreach ($rootAttributes as $attrName => $attrValue) {
-                $attr = \sprintf('%s="%s"', $attrName, $this->writeValue($attrValue));
-
-                $this->writeLine($attr, $depth + 4);
+                $this->writeLine($this->writeAttribute($attrName, $attrValue), $depth + 4);
 
                 if ($attributesCount === $i++) {
                     $this->writeLine($rootIsEmptyTag ? '/>' : '>', $depth);
@@ -252,6 +251,13 @@ class XmlReferenceDumper
         $format = '%'.$indent.'s';
 
         $this->reference .= \sprintf($format, $text).\PHP_EOL;
+    }
+
+    private function writeAttribute(string $name, mixed $value): string
+    {
+        $value = htmlspecialchars($this->writeValue($value), \ENT_COMPAT | \ENT_XML1 | \ENT_SUBSTITUTE, 'UTF-8');
+
+        return \sprintf('%s="%s"', $name, strtr($value, ["\t" => '&#9;', "\n" => '&#10;', "\r" => '&#13;']));
     }
 
     /**

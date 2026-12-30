@@ -18,6 +18,8 @@ use Symfony\Bundle\FrameworkBundle\Command\ConfigDumpReferenceCommand;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Symfony\Component\Config\Definition\Dumper\XmlReferenceDumper;
+use Symfony\Component\Config\Definition\Dumper\YamlReferenceDumper;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
@@ -133,15 +135,9 @@ class ConfigDumpReferenceCommandTest extends AbstractWebTestCase
         $this->assertStringContainsString('%env(default::SYMFONY_TRUSTED_PROXIES)%', $tester->getDisplay());
     }
 
-    #[TestWith(['yaml', [
-        '    # <info>hint</info></error>',
-        "    value:                '<info>tag</info></error>'",
-    ]])]
-    #[TestWith(['xml', [
-        '<!-- value: <info>hint</info></error> -->',
-        '<config value="<info>tag</info></error>" />',
-    ]])]
-    public function testDumpReferenceWithMarkup(string $format, array $expectedLines)
+    #[TestWith(['yaml'])]
+    #[TestWith(['xml'])]
+    public function testDumpReferenceWithMarkup(string $format)
     {
         $extension = new class extends Extension implements ConfigurationInterface {
             public function getAlias(): string
@@ -227,10 +223,10 @@ class ConfigDumpReferenceCommandTest extends AbstractWebTestCase
         $tester = new CommandTester($application->find('config:dump-reference'));
         $ret = $tester->execute(['name' => 'markup_test', '--format' => $format], ['decorated' => true]);
 
+        $dumper = 'xml' === $format ? new XmlReferenceDumper() : new YamlReferenceDumper();
+
         $this->assertSame(0, $ret);
-        foreach ($expectedLines as $expected) {
-            $this->assertStringContainsString($expected, $tester->getDisplay());
-        }
+        $this->assertStringContainsString($dumper->dump($extension), $tester->getDisplay());
     }
 
     #[DataProvider('provideCompletionSuggestions')]

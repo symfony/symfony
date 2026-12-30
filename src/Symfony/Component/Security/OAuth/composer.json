@@ -1,0 +1,35 @@
+{
+    "name": "symfony/security-oauth",
+    "type": "library",
+    "description": "Symfony Security Component - OAuth Client Library",
+    "keywords": [],
+    "homepage": "https://symfony.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Fabien Potencier",
+            "email": "fabien@symfony.com"
+        },
+        {
+            "name": "Symfony Community",
+            "homepage": "https://symfony.com/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.4.1"
+    },
+    "require-dev": {
+        "symfony/clock": "^7.4|^8.0",
+        "web-token/jwt-library": "^3.3.2|^4.0"
+    },
+    "conflict": {
+        "symfony/security-http": "<8.3"
+    },
+    "autoload": {
+        "psr-4": { "Symfony\\Component\\Security\\OAuth\\": "" },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "minimum-stability": "dev"
+}

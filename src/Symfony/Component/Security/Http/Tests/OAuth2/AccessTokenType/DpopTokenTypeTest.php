@@ -18,7 +18,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\OAuth2\AccessTokenType\DpopTokenType;
-use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class DpopTokenTypeTest extends TestCase

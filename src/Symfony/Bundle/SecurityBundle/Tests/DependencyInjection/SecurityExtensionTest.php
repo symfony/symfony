@@ -85,16 +85,16 @@ use Symfony\Component\Security\Http\Event\LogoutEvent;
 use Symfony\Component\Security\Http\Event\TokenDeauthenticatedEvent;
 use Symfony\Component\Security\Http\EventListener\UserNotFoundPasswordCheckListener;
 use Symfony\Component\Security\Http\Firewall;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretBasic;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretPost;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\NoClientAuthentication;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\SelfSignedTlsClientAuth;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\TlsClientAuth;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\Http\RememberMe\AbstractRememberMeHandler;
 use Symfony\Component\Security\Http\RememberMe\RememberMeDetails;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretBasic;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretJwt;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretPost;
+use Symfony\Component\Security\OAuth\ClientAuthentication\NoClientAuthentication;
+use Symfony\Component\Security\OAuth\ClientAuthentication\PrivateKeyJwt;
+use Symfony\Component\Security\OAuth\ClientAuthentication\SelfSignedTlsClientAuth;
+use Symfony\Component\Security\OAuth\ClientAuthentication\TlsClientAuth;
 
 class SecurityExtensionTest extends TestCase
 {

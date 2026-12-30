@@ -9,10 +9,11 @@
  * file that was distributed with this source code.
  */
 
-namespace Symfony\Component\Security\Http\Tests\OAuth2\ClientAuthentication;
+namespace Symfony\Component\Security\OAuth\Tests\ClientAuthentication;
 
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\NoClientAuthentication;
+use Symfony\Component\Security\OAuth\ClientAuthentication\NoClientAuthentication;
+use Symfony\Component\Security\OAuth\Exception\LogicException;
 
 class NoClientAuthenticationTest extends TestCase
 {
@@ -32,7 +33,7 @@ class NoClientAuthenticationTest extends TestCase
      */
     public function testRefusesToExchangeACodeWithoutPkce()
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessage('must exchange the authorization code with PKCE');
 
         (new NoClientAuthentication())->authenticate('test-client-id', 'https://provider.example.com/token', ['body' => ['grant_type' => 'authorization_code']]);
@@ -43,7 +44,7 @@ class NoClientAuthenticationTest extends TestCase
      */
     public function testRefusesAnEmptyCodeVerifier()
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessage('must exchange the authorization code with PKCE');
 
         (new NoClientAuthentication())->authenticate('test-client-id', 'https://provider.example.com/token', ['body' => ['grant_type' => 'authorization_code', 'code_verifier' => '']]);
@@ -67,7 +68,7 @@ class NoClientAuthenticationTest extends TestCase
      */
     public function testRefusesACodeRedeemedUnderAnotherGrantName()
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessage('must exchange the authorization code with PKCE');
 
         (new NoClientAuthentication())->authenticate('test-client-id', 'https://provider.example.com/token', ['body' => ['grant_type' => 'urn:example:grant', 'code' => 'an-authorization-code']]);

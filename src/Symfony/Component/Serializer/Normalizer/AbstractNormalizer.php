@@ -332,7 +332,9 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
      */
     protected function instantiateObject(array &$data, string $class, array &$context, \ReflectionClass $reflectionClass, $allowedAttributes, ?string $format = null)
     {
-        if (null !== $object = $this->extractObjectToPopulate($class, $context, self::OBJECT_TO_POPULATE)) {
+        $isCurlFile = is_a($class, \CURLFile::class, true);
+
+        if (!$isCurlFile && null !== $object = $this->extractObjectToPopulate($class, $context, self::OBJECT_TO_POPULATE)) {
             unset($context[self::OBJECT_TO_POPULATE]);
 
             return $object;
@@ -340,7 +342,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         // clean up even if no match
         unset($context[static::OBJECT_TO_POPULATE]);
 
-        if (is_a($class, \SplFileInfo::class, true)) {
+        if ($isCurlFile || is_a($class, \SplFileInfo::class, true)) {
             // data would choose the file the object points at
             throw NotNormalizableValueException::createForUnexpectedDataType(sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
         }

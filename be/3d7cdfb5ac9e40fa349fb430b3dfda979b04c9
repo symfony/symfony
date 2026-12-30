@@ -1,0 +1,33 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T17:17:50Z
+
+Thanks, this works well for attributes. The text of elements has the same issue. For example, `->scalarPrototype()->defaultValue('a&b')` is dumped as `<name>a&b</name>`.
+
+Can you please add this line in `writeNode()`? I'd push it myself, but "Allow edits from maintainers" is unchecked.
+
+```diff
+                             default => 'value',
+                         };
+                     }
++                    $prototypeValue = htmlspecialchars($prototypeValue, \ENT_NOQUOTES | \ENT_XML1 | \ENT_SUBSTITUTE, 'UTF-8');
+```
+
+And this test:
+
+```php
+public function testDumpEscapesPrototypeValues()
+{
+    $treeBuilder = new TreeBuilder('acme_root');
+    $treeBuilder->getRootNode()
+        ->children()
+            ->arrayNode('urls')->scalarPrototype()->defaultValue('https://example.org/?a=1&b=<b>')->end()->end()
+            ->arrayNode('operators')->enumPrototype()->values(['<', '&'])->end()->end()
+        ->end();
+
+    $root = XmlUtils::parse((new XmlReferenceDumper())->dumpNode($treeBuilder->buildTree()))->documentElement;
+
+    $this->assertSame('https://example.org/?a=1&b=<b>', $root->getElementsByTagName('urls')->item(0)->textContent);
+    $this->assertSame('"<"|"&"', $root->getElementsByTagName('operators')->item(0)->textContent);
+}
+```

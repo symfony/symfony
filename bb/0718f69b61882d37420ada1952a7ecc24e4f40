@@ -1,0 +1,91 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-10-29T20:34:06Z
+
+Thanks for the detailed review. I addressed each point in 7e53a05d51d:
+
+1. **Retry behavior.** Exceptions cannot cross a process boundary, so I documented the limitation instead of trying to transport it. The `$isolated` docblock of `RunCommandMessage` now states that a failing isolated command always throws a `RunCommandFailedException` that Messenger will retry, and `testIsolatedCommandThatThrowsUnrecoverableExceptionBecomesRecoverable` pins the distinction: the in-process path still propagates `UnrecoverableMessageHandlingException`, the isolated path does not. The description no longer claims that retries behave exactly as they do today.
+
+2. **Console version compatibility.** That combination is not installable: on the 8.2 branch, `symfony/scheduler` already declares `"symfony/console": "<8.2"` in its `conflict` section (and `symfony/framework-bundle` does the same), so Composer rejects Scheduler 8.2 with Console 7.4. The `^7.4|^8.0` ranges in that `composer.json` belong to other optional packages (`symfony/event-dispatcher`, `symfony/lock`). Since the resolver never allows the state you reproduced, I did not add a runtime check.
+
+3. **Concurrency.** The `isolated` docblocks of both attributes now point to `messenger:consume --concurrency`, and the description has a "Concurrency" section. `testIsolatedCommandsDoNotOverlap` proves the handler waits for each isolated command and never overlaps two of them on one worker, which also pins that acknowledgement happens only after execution completes. The parallel pool itself is Messenger's `ParallelExecutionStrategy`, already covered by `ExtParallelExecutionStrategyTest`, so I did not duplicate that here.
+
+4. **Shutdown behavior.** Defined in the "Shutdown" section of the description and pinned by two tests: `testIsolatedCommandKilledOnTimeoutDoesNotRunToCompletion` (a timed-out command is killed and never reaches its end) and `testIsolatedCommandRunsToCompletionWhenTheConsumerIsKilled` (a consumer killed with `SIGKILL` leaves the child running; the message stays unacknowledged and is redelivered).
+
+On the design question: `RunProcessMessage` works, but the caller has to assemble the PHP binary, the console path and the quoting by hand, and the schedule no longer knows which command it runs. Keeping the option on `RunCommandMessage` keeps the schedule metadata on the command class, which is where `#[AsCronTask]`/`#[AsPeriodicTask]` and `debug:scheduler` resolve it. I added a "Why not `RunProcessMessage`?" section to the description.
+
+Validation: `RunCommandMessageHandlerTest` passes (21 tests, 46 assertions), the full Scheduler suite passes (306 tests), and the full Console suite shows only 7 pre-existing environment failures in `OutputFormatterTest`/`TableTest`/`InputFileTest` that fail identically on the base branch. `php-cs-fixer` is clean on every touched file.
+
+---------------------------------------------------------------------------
+
+by jack-worman at 2026-11-02T16:14:32Z
+
+I believe this problem is already solved by using: `transport: 'async'`
+
+see this comment on a previous PR: https://github.com/symfony/symfony/pull/62856#issuecomment-5302005837
+
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-11-05T12:43:40Z
+
+`transports: 'async'` moves the work off the schedule consumer, but the command still runs inside the async worker. What this adds is a process of its own for the command: a fresh memory limit, a fatal error or `exit()` that cannot take the consumer down, and a per-command `timeout`, which is why it is refused without `isolated`. The two compose: `transports: 'async', isolated: true`. Parallelism is covered in the Concurrency section of the description, and overlap policy stays with #62856 and #62491.
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-11-30T04:13:49Z
+
+@nicolas-grekas, would you be open to keeping #67608 focused on opt-in process isolation and per-command timeouts for RunCommandMessage, with the same options exposed through `#[AsCronTask]` and `#[AsPeriodicTask]`?
+
+The use case here is a command that runs inside an async worker and needs its own PHP process so that a fatal error or `exit()` cannot terminate the worker. The handler would still wait for the command to finish before acknowledging the message.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T13:00:41Z
+
+What about reusing `RunProcessMessage`? It already runs a command in its own process, with a timeout. `#[AsCronTask]` and `#[AsPeriodicTask]` could get an option to schedule a `RunProcessMessage` of the console command instead of a `RunCommandMessage`. WDYT?
+
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-11-30T16:45:38Z
+
+Good idea, that drops the Process dependency from Console entirely and leaves the change to just the two attributes and the compiler pass.
+
+One thing I'd like your take on before I rewrite it: the same attribute would then dispatch a different message depending on `isolated`, so a scheduled task that fails throws `RunProcessFailedException` with a `RunProcessContext` instead of `RunCommandFailedException` with the exit code and the command. Any middleware or listener keyed on the command failure stops seeing those tasks. Are you fine with that asymmetry, or should the pass wrap it back?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T17:03:03Z
+
+I'm fine with it: `isolated` is opt-in, and a failing process is what you get then. `RunProcessContext` gives the exit code, the outputs and the command line too. Wrapping it back would bring back the coupling we're removing.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T20:13:37Z
+
+Thanks! ProcessBundle already registers `RunProcessMessageHandler` as `process.messenger.process_message_handler`. So I removed the second registration and its notes, otherwise every `RunProcessMessage` would run twice.
+
+---------------------------------------------------------------------------
+
+by zoranbogoevskimkd at 2026-12-02T19:06:00Z
+
+@andreybolonin any update
+
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T14:46:16Z
+
+@nicolas-grekas could you re-run CI here? The jobs failed at `composer update` because `nikic/php-parser` v5.10.0 was still in the cooldown period, so no tests ran.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T18:25:04Z
+
+I rebased the PR. The parameters in `arguments` are now resolved before the string is split, so a parameter can contain several arguments.
+
+I also added the point of @chalasr about `transports` to the notes for the docs.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T18:30:50Z
+
+Good catch @andreybolonin, thanks! I pushed a fix for both. An isolated task now gets its trigger and its ID from the command, as without `isolated`. So the ID stays the same when the project directory or the PHP binary changes, and `transports` is part of the hash again. I added tests for the two cases.

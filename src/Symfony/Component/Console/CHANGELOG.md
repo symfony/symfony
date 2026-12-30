@@ -10,6 +10,7 @@ CHANGELOG
  * Allow customizing the displayed yes/no labels of `ConfirmationQuestion`
  * Call the commands that subscribe to `SIGINT` (`2`) on Ctrl+C and Ctrl+Break on Windows
  * Add an optional `$signal` argument to `SignalRegistry::isSupported()` to tell whether a given signal is supported
+ * Add `JunitReporter` to emit reports in the JUnit XML format
 
 8.2
 ---

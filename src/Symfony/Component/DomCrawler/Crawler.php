@@ -393,7 +393,9 @@ class Crawler implements \Countable, \IteratorAggregate
             throw new \InvalidArgumentException('The current node list is empty.');
         }
 
-        return $this->createSubCrawler($this->sibling($this->getNode(0)->parentNode->firstChild));
+        $node = $this->getNode(0)->parentNode?->firstChild;
+
+        return $this->createSubCrawler($node ? $this->sibling($node) : []);
     }
 
     public function matches(string $selector): bool

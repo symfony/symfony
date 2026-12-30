@@ -1485,6 +1485,18 @@ class CrawlerTest extends TestCase
         }
     }
 
+    public function testSiblingsOfANodeWithoutParent()
+    {
+        $dom = new \DOMDocument();
+
+        $this->assertCount(0, $this->createCrawler($dom->createElement('p'))->siblings());
+    }
+
+    public function testSiblingsOfAnAttributeOfAnEmptyElement()
+    {
+        $this->assertCount(0, $this->createCrawler('<a href="#"></a>')->filterXPath('//a/@href')->siblings());
+    }
+
     public static function provideMatchTests()
     {
         yield ['#foo', true, '#foo'];

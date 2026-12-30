@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T16:55:13Z
+
+I pushed a small change to the tests. They now use the existing `CountingLineBuffer` instead of a second helper class.
+
+I also measured frames with committed regions. With 1,000 messages, a frame takes 60 µs instead of 185 µs.

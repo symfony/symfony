@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T15:55:41Z
+
+I pushed a small change. `Decoder::isNull()` only looks at the first character, so invalid JSON like `nullx` was read as `null`. The value is now decoded in this case, and an exception is thrown as before. I also added a test for it.

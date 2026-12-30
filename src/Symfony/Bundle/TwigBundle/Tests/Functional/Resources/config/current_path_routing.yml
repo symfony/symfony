@@ -1,0 +1,5 @@
+shop:
+    path: /shop/{category}
+    defaults:
+        _controller: Symfony\Bundle\TwigBundle\Controller\TemplateController::templateAction
+        template: pages/shop.html.twig

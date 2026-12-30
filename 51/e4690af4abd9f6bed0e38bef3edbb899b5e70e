@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T16:22:42Z
+
+Thanks @andreybolonin. `debug:router` already shows the `Scheme` and `Host` columns only when a route sets them. What about doing the same for `Firewall`, without a new option? Only apps that use the `firewall` option of routes would see the column.
+
+I'd leave the cell empty for the other routes, because "Dynamic" looks like the name of a firewall. I'd also remove the `Stateless` column. Many apps use this option, so their table would get wider.

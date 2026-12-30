@@ -80,16 +80,17 @@ final class RecurringMessage implements MessageProviderInterface
             return new self($trigger, $message);
         }
 
-        $subject = self::unwrap($message);
-        $description = $subject::class;
-        if ($subject instanceof \Stringable) {
-            try {
-                $description .= " ($subject)";
-            } catch (\Exception) {
-            }
-        }
+        return new self($trigger, new StaticMessageProvider([$message], strtr(substr(base64_encode(hash('xxh128', serialize($message), true)), 0, 7), '/+', '._'), self::describe($message)));
+    }
 
-        return new self($trigger, new StaticMessageProvider([$message], strtr(substr(base64_encode(hash('xxh128', serialize($message), true)), 0, 7), '/+', '._'), $description));
+    /**
+     * Changes the message to dispatch, but keeps a trigger and an identifier that depend on the original message.
+     *
+     * @internal
+     */
+    public function withMessage(object $message): self
+    {
+        return new self($this->trigger, new StaticMessageProvider([$message], $this->getId(), self::describe($message)));
     }
 
     public function withJitter(int $maxSeconds = 60): self
@@ -136,5 +137,19 @@ final class RecurringMessage implements MessageProviderInterface
     private static function unwrap(object $message): object
     {
         return $message instanceof Envelope ? $message->getMessage() : $message;
+    }
+
+    private static function describe(object $message): string
+    {
+        $subject = self::unwrap($message);
+        $description = $subject::class;
+        if ($subject instanceof \Stringable) {
+            try {
+                $description .= " ($subject)";
+            } catch (\Exception) {
+            }
+        }
+
+        return $description;
     }
 }

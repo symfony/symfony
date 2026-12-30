@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T08:12:28Z
+
+I raised the limit to 1000 frames. Such a page still renders in 0.3 seconds, and deep traces that aren't infinite recursions stay complete.

@@ -63,6 +63,13 @@ class Connection implements ResetInterface
     private bool $doMysqlCleanup = false;
 
     /**
+     * The last "delivered_at" written by this connection for each message it fetched.
+     *
+     * @var array<string, \DateTimeImmutable>
+     */
+    private array $deliveredAt = [];
+
+    /**
      * Constructor.
      *
      * Available options:
@@ -241,7 +248,7 @@ class Connection implements ResetInterface
                 ->update($this->configuration['table_name'])
                 ->set('delivered_at', '?')
                 ->where('id = ?');
-            $now = new \DateTimeImmutable('UTC');
+            $now = new \DateTimeImmutable('@'.time());
             $this->executeStatement($queryBuilder->getSQL(), [
                 $now,
                 $doctrineEnvelope['id'],
@@ -250,6 +257,8 @@ class Connection implements ResetInterface
             ]);
 
             $this->driverConnection->commit();
+
+            $this->deliveredAt[$doctrineEnvelope['id']] = $now;
 
             return $doctrineEnvelope;
         } catch (\Throwable $e) {
@@ -268,6 +277,8 @@ class Connection implements ResetInterface
 
     public function ack(string $id): bool
     {
+        unset($this->deliveredAt[$id]);
+
         try {
             return $this->driverConnection->delete($this->configuration['table_name'], ['id' => $id]) > 0;
         } catch (DBALException $exception) {
@@ -277,6 +288,8 @@ class Connection implements ResetInterface
 
     public function reject(string $id): bool
     {
+        unset($this->deliveredAt[$id]);
+
         try {
             return $this->driverConnection->delete($this->configuration['table_name'], ['id' => $id]) > 0;
         } catch (DBALException $exception) {
@@ -294,19 +307,31 @@ class Connection implements ResetInterface
         // No transaction here: the keepalive runs from a SIGALRM handler that can interrupt the
         // connection between the driver call and the nesting-level update, where beginTransaction()
         // would issue a SAVEPOINT against an idle session and corrupt the nesting state.
+        $deliveredAt = $this->deliveredAt[$id] ?? null;
+        $now = new \DateTimeImmutable('@'.time());
+
         try {
             $queryBuilder = $this->driverConnection->createQueryBuilder()
                 ->update($this->configuration['table_name'])
                 ->set('delivered_at', '?')
                 ->where('id = ?');
-            $this->executeStatement($queryBuilder->getSQL(), [
-                new \DateTimeImmutable('UTC'),
-                $id,
-            ], [
-                Types::DATETIME_IMMUTABLE,
-            ]);
+            $parameters = [$now, $id];
+            $types = [Types::DATETIME_IMMUTABLE];
+
+            if (null !== $deliveredAt) {
+                // A late keepalive must not extend another worker's delivery.
+                $queryBuilder->andWhere('delivered_at = ?');
+                $parameters[] = $deliveredAt;
+                $types[2] = Types::DATETIME_IMMUTABLE;
+            }
+
+            $updated = $this->executeStatement($queryBuilder->getSQL(), $parameters, $types);
         } catch (\Throwable $e) {
             throw new TransportException($e->getMessage(), 0, $e);
+        }
+
+        if (null !== $deliveredAt && 0 < $updated) {
+            $this->deliveredAt[$id] = $now;
         }
     }
 
@@ -411,7 +436,7 @@ class Connection implements ResetInterface
 
     private function createAvailableMessagesQueryBuilder(): QueryBuilder
     {
-        $now = new \DateTimeImmutable('UTC');
+        $now = new \DateTimeImmutable('@'.time());
         $redeliverLimit = $now->modify(\sprintf('-%d seconds', $this->configuration['redeliver_timeout']));
 
         return $this->createQueryBuilder()

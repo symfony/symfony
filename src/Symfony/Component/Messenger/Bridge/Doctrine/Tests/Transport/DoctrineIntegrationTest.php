@@ -15,7 +15,9 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Bridge\Doctrine\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection;
@@ -64,28 +66,77 @@ class DoctrineIntegrationTest extends TestCase
         }
     }
 
+    #[Group('time-sensitive')]
+    #[TestWith(['ack'])]
+    #[TestWith(['reject'])]
+    public function testLateAckOrRejectDeletesTheRedeliveredMessage(string $method)
+    {
+        $other = new Connection(['redeliver_timeout' => 10], $this->driverConnection);
+        $id = $this->connection->send('first', []);
+        $this->assertSame($id, (string) $this->connection->get()['id']);
+
+        sleep(11);
+        $this->assertSame($id, (string) $other->get()['id']);
+        $this->assertTrue($this->connection->$method($id));
+        $this->assertNull($other->find($id));
+    }
+
+    #[Group('time-sensitive')]
+    public function testLateKeepaliveDoesNotExtendAnotherWorkersDelivery()
+    {
+        $other = new Connection(['redeliver_timeout' => 10], $this->driverConnection);
+        $id = $this->connection->send('first', []);
+        $this->assertSame($id, (string) $this->connection->get()['id']);
+
+        sleep(11);
+        $this->assertSame($id, (string) $other->get()['id']);
+
+        sleep(5);
+        $this->connection->keepalive($id);
+        sleep(6);
+        $this->assertSame($id, (string) $other->get()['id']);
+    }
+
+    public function testKeepaliveCanClaimAMessageSelectedById()
+    {
+        $id = $this->connection->send('failed', []);
+        $this->assertNotNull($this->connection->find($id));
+        $this->connection->keepalive($id);
+
+        $this->assertNull($this->connection->get());
+        $this->assertTrue($this->connection->ack($id));
+    }
+
+    #[Group('time-sensitive')]
     public function testKeepaliveRenewsTheLease()
     {
         $this->connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
         $encoded = $this->connection->get();
-        $this->driverConnection->executeStatement('UPDATE messenger_messages SET delivered_at = ? WHERE id = ?', ['2000-01-01 00:00:00', $encoded['id']]);
+        $before = $this->getDeliveredAt($encoded['id']);
 
+        sleep(1);
         $this->connection->keepalive($encoded['id']);
+        $renewed = $this->getDeliveredAt($encoded['id']);
+        $this->assertGreaterThan($before, $renewed);
 
-        $this->assertNotSame('2000-01-01 00:00:00', $this->driverConnection->fetchOne('SELECT delivered_at FROM messenger_messages WHERE id = ?', [$encoded['id']]));
+        sleep(1);
+        $this->connection->keepalive($encoded['id']);
+        $this->assertGreaterThan($renewed, $this->getDeliveredAt($encoded['id']));
     }
 
+    #[Group('time-sensitive')]
     public function testKeepaliveWhileTheConnectionIsInATransaction()
     {
         $this->connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
         $encoded = $this->connection->get();
-        $this->driverConnection->executeStatement('UPDATE messenger_messages SET delivered_at = ? WHERE id = ?', ['2000-01-01 00:00:00', $encoded['id']]);
+        $before = $this->getDeliveredAt($encoded['id']);
 
+        sleep(1);
         $this->driverConnection->beginTransaction();
         $this->connection->keepalive($encoded['id']);
         $this->driverConnection->commit();
 
-        $this->assertNotSame('2000-01-01 00:00:00', $this->driverConnection->fetchOne('SELECT delivered_at FROM messenger_messages WHERE id = ?', [$encoded['id']]));
+        $this->assertGreaterThan($before, $this->getDeliveredAt($encoded['id']));
     }
 
     public function testSendWithDelay()
@@ -294,6 +345,11 @@ class DoctrineIntegrationTest extends TestCase
         sort($names);
 
         return $names;
+    }
+
+    private function getDeliveredAt(string $id): ?string
+    {
+        return $this->driverConnection->fetchOne('SELECT delivered_at FROM messenger_messages WHERE id = ?', [$id]);
     }
 
     private function formatDateTime(\DateTimeImmutable $dateTime): string

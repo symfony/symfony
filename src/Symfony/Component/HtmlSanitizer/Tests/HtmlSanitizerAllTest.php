@@ -637,7 +637,7 @@ class HtmlSanitizerAllTest extends TestCase
         return [
             ['caption', '<b>Lorem</b> ipsum<td>dolor</td>', '<b>Lorem</b> ipsumdolor', '<b>Lorem</b> ipsum<td>dolor</td>'],
             ['col', '<b>Lorem</b> ipsum', '<b>Lorem</b> ipsum'],
-            ['colgroup', '<col span="2" />Lorem ipsum', '<col span="2" />', '<col span="2" />Lorem ipsum'],
+            ['colgroup', '<col span="2" />Lorem', '<col span="2" />', '<col span="2" />Lorem'],
             ['image', '<b>Lorem</b> ipsum', '<b>Lorem</b> ipsum'],
             ['plaintext', '<b>Lorem</b> ipsum', '&lt;b&gt;Lorem&lt;/b&gt; ipsum', '<b>Lorem</b> ipsum'],
             ['tbody', '<tr><td>Lorem ipsum</td></tr>', '<tr><td>Lorem ipsum</td></tr>'],

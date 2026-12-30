@@ -59,6 +59,22 @@ class UrlValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    #[DataProvider('getLongUrls')]
+    public function testValidLongUrls(string $url)
+    {
+        $this->validator->validate($url, new Url(requireTld: true));
+
+        $this->assertNoViolation();
+    }
+
+    public static function getLongUrls(): iterable
+    {
+        yield 'path' => ['https://example.com/'.str_repeat('a', 20000)];
+        yield 'path with many segments' => ['https://example.com/'.str_repeat('a/', 20000)];
+        yield 'query' => ['https://example.com/?q='.str_repeat('a%20', 20000)];
+        yield 'fragment' => ['https://example.com/#'.str_repeat('a%20', 20000)];
+    }
+
     #[DataProvider('getValidUrls')]
     public function testValidUrlsWithNewLine($url)
     {

@@ -278,7 +278,7 @@ class Hydrator
             $access = ($flags << 2) | ($flags & \ReflectionProperty::IS_READONLY ? self::PROPERTY_NOT_BY_REF : 0);
 
             if (\PHP_VERSION_ID >= 80400 && !$property->isAbstract() && $h = $property->getHooks()) {
-                $access |= self::PROPERTY_HAS_HOOKS | (isset($h['get']) && !$h['get']->returnsReference() ? self::PROPERTY_NOT_BY_REF : 0);
+                $access |= self::PROPERTY_HAS_HOOKS | (($h['get'] ?? null)?->returnsReference() ? 0 : self::PROPERTY_NOT_BY_REF);
             }
 
             if (\ReflectionProperty::IS_PRIVATE & $flags) {
@@ -311,7 +311,7 @@ class Hydrator
                 $access = ($flags << 2) | ($flags & \ReflectionProperty::IS_READONLY ? self::PROPERTY_NOT_BY_REF : 0);
 
                 if (\PHP_VERSION_ID >= 80400 && $h = $property->getHooks()) {
-                    $access |= self::PROPERTY_HAS_HOOKS | (isset($h['get']) && !$h['get']->returnsReference() ? self::PROPERTY_NOT_BY_REF : 0);
+                    $access |= self::PROPERTY_HAS_HOOKS | (($h['get'] ?? null)?->returnsReference() ? 0 : self::PROPERTY_NOT_BY_REF);
                 }
 
                 $propertyScopes["\0$class\0$name"] = [$class, $name, null, $access, $property];

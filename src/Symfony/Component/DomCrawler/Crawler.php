@@ -180,6 +180,12 @@ class Crawler implements \Countable, \IteratorAggregate
      */
     public function addHtmlContent(string $content, string $charset = 'UTF-8'): void
     {
+        // the byte order mark is not part of the document and takes precedence over the charset
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+            $charset = 'UTF-8';
+        }
+
         $dom = $this->parseHtmlString($content, $charset);
         $this->addDocument($dom);
 

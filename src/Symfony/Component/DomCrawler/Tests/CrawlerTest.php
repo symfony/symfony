@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Error\Notice;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DomCrawler\Crawler;
@@ -121,6 +122,17 @@ class CrawlerTest extends TestCase
         $crawler->addHtmlContent($this->getDoctype().'<html><div class="foo">Tiếng Việt</html>', 'UTF-8');
 
         $this->assertEquals('Tiếng Việt', $crawler->filterXPath('//div')->text());
+    }
+
+    #[TestWith(['UTF-8'])]
+    #[TestWith(['ISO-8859-1'])]
+    public function testAddHtmlContentWithAByteOrderMark(string $charset)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent("\xEF\xBB\xBF".$this->getDoctype().'<html><head><title>é</title></head><body>a</body></html>', $charset);
+
+        $this->assertSame('é', $crawler->filterXPath('//head/title')->text());
+        $this->assertSame('a', $crawler->filterXPath('//body')->text(null, false));
     }
 
     public function testAddHtmlContentInvalidBaseTag()

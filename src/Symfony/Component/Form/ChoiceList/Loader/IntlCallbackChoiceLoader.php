@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Form\ChoiceList\Loader;
 
+use Symfony\Component\Form\Util\FormUtil;
+
 /**
  * Callback choice loader optimized for Intl choice types.
  *
@@ -21,7 +23,7 @@ class IntlCallbackChoiceLoader extends CallbackChoiceLoader
 {
     public function loadChoicesForValues(array $values, ?callable $value = null): array
     {
-        return parent::loadChoicesForValues(array_filter($values), $value);
+        return parent::loadChoicesForValues(array_filter($values, static fn ($choiceValue) => !FormUtil::isEmpty($choiceValue)), $value);
     }
 
     public function loadValuesForChoices(array $choices, ?callable $value = null): array

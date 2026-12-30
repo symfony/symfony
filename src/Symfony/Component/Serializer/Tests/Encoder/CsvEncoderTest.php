@@ -12,6 +12,7 @@
 namespace Symfony\Component\Serializer\Tests\Encoder;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
@@ -403,6 +404,19 @@ class CsvEncoderTest extends TestCase
             ,
 
             CSV, $this->encoder->encode([[]], 'csv', [CsvEncoder::HEADERS_KEY => ['@c', 'd']]));
+    }
+
+    #[TestWith(["\n=1+1"])]
+    #[TestWith(["\0=1+1"])]
+    #[TestWith(["\u{FF1D}1+1"])]
+    #[TestWith(["\u{FF0B}1+1"])]
+    #[TestWith(["\u{FF0D}1+1"])]
+    #[TestWith(["\u{FF20}SUM(1,1)"])]
+    public function testEncodeFormulasWithLessCommonStartCharacters(string $value)
+    {
+        $this->assertStringContainsString("'".$value, $this->encoder->encode([$value], 'csv', [CsvEncoder::ESCAPE_FORMULAS_KEY => true]));
+        $this->assertStringContainsString("'".$value, $this->encoder->encode([[$value => 1]], 'csv', [CsvEncoder::ESCAPE_FORMULAS_KEY => true]));
+        $this->assertStringNotContainsString("'", $this->encoder->encode([$value], 'csv'));
     }
 
     public function testDoNotEncodeFormulas()

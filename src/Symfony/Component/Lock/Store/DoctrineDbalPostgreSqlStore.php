@@ -85,7 +85,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
             $result = $this->executeQuery($sql, $key);
 
             // Check if lock is acquired
-            if (true === $result->fetchOne()) {
+            if ($result->fetchOne()) {
                 $key->markUnserializable();
                 // release sharedLock in case of promotion
                 $this->unlockShared($key);
@@ -120,7 +120,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
             $result = $this->executeQuery($sql, $key);
 
             // Check if lock is acquired
-            if (true === $result->fetchOne()) {
+            if ($result->fetchOne()) {
                 $key->markUnserializable();
                 // release lock in case of demotion
                 $this->unlock($key);
@@ -253,7 +253,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
         do {
             $sql = "SELECT pg_advisory_unlock(((classid::bigint << 32) | objid::bigint)) FROM pg_locks WHERE locktype='advisory' AND mode='ExclusiveLock' AND objsubid=1 AND ((classid::bigint << 32) | objid::bigint)=:key AND pid=pg_backend_pid()";
             $result = $this->executeQuery($sql, $key);
-        } while (true === $result->fetchOne());
+        } while ($result->fetchOne());
     }
 
     private function unlockShared(Key $key): void
@@ -261,7 +261,7 @@ class DoctrineDbalPostgreSqlStore implements BlockingSharedLockStoreInterface, B
         do {
             $sql = "SELECT pg_advisory_unlock_shared(((classid::bigint << 32) | objid::bigint)) FROM pg_locks WHERE locktype='advisory' AND mode='ShareLock' AND objsubid=1 AND ((classid::bigint << 32) | objid::bigint)=:key AND pid=pg_backend_pid()";
             $result = $this->executeQuery($sql, $key);
-        } while (true === $result->fetchOne());
+        } while ($result->fetchOne());
     }
 
     /**

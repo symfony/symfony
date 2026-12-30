@@ -1059,6 +1059,30 @@ class FormTest extends TestCase
         $registry->remove('[t:dbt%3adate;]data_daterange_enddate_value');
     }
 
+    #[TestWith(['foo[bar]baz', 'foo[bar]'])]
+    #[TestWith(['foo[bar].baz[qux]', 'foo[bar]'])]
+    #[TestWith(['foo[bar][baz]]', 'foo[bar][baz]'])]
+    #[TestWith(['foo[bar][baz', 'foo[bar]'])]
+    #[TestWith(['foo[ba[r]baz]', 'foo[ba[r]'])]
+    #[TestWith(['foo[]bar', 'foo[0]'])]
+    public function testFieldNameIgnoresWhatFollowsTheBracketsLikePhpDoes(string $name, string $expectedName)
+    {
+        $form = $this->createForm('<form><input type="text" name="'.$name.'" value="qux" /><input type="submit" /></form>');
+
+        parse_str(urlencode($name).'=qux', $expectedValues);
+
+        $this->assertSame([$expectedName => 'qux'], $form->getValues());
+        $this->assertSame($expectedValues, $form->getPhpValues());
+    }
+
+    public function testFieldNameWithoutClosingBracketIsNotAnArray()
+    {
+        $form = $this->createForm('<form><input type="text" name="foo[bar" value="baz" /><input type="submit" /></form>');
+
+        $this->assertSame(['foo[bar' => 'baz'], $form->getValues());
+        $this->assertSame('http://example.com/?foo%5Bbar=baz', $form->getUri());
+    }
+
     public function testFormFieldRegistryGetThrowAnExceptionWhenTheFieldDoesNotExist()
     {
         $this->expectException(\InvalidArgumentException::class);

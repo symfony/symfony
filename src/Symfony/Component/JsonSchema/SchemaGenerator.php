@@ -33,6 +33,7 @@ use Symfony\Component\JsonSchema\PropertySchemaEnricher\PropertySchema;
 use Symfony\Component\JsonSchema\PropertySchemaEnricher\PropertySchemaEnricherInterface;
 use Symfony\Component\JsonSchema\PropertySchemaEnricher\ValidatorPropertySchemaEnricher;
 use Symfony\Component\JsonSchema\PropertySchemaProvider\PropertySchemaProviderInterface;
+use Symfony\Component\JsonSchema\SchemaFragmentProvider\SchemaFragmentProviderInterface;
 use Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\Extractor\SerializerExtractor;
@@ -116,13 +117,14 @@ final class SchemaGenerator implements SchemaGeneratorInterface
      *
      * The given resolvers and providers run before the built-in ones, the given enrichers and processors after them.
      *
-     * @param iterable<ClassSchemaResolverInterface>     $classSchemaResolvers
-     * @param iterable<PropertySchemaProviderInterface>  $propertySchemaProviders
-     * @param iterable<PropertySchemaEnricherInterface>  $propertySchemaEnrichers
-     * @param iterable<DefinitionProcessorInterface>     $definitionProcessors
-     * @param iterable<ParameterSchemaEnricherInterface> $parameterSchemaEnrichers
+     * @param iterable<ClassSchemaResolverInterface>            $classSchemaResolvers
+     * @param iterable<PropertySchemaProviderInterface>         $propertySchemaProviders
+     * @param iterable<PropertySchemaEnricherInterface>         $propertySchemaEnrichers
+     * @param iterable<DefinitionProcessorInterface>            $definitionProcessors
+     * @param iterable<ParameterSchemaEnricherInterface>        $parameterSchemaEnrichers
+     * @param iterable<string, SchemaFragmentProviderInterface> $schemaFragmentProviders  The providers of the #[JsonSchemaFragment] attributes, indexed by name
      */
-    public static function create(?DefinitionPolicyInterface $definitionPolicy = null, iterable $classSchemaResolvers = [], iterable $propertySchemaProviders = [], iterable $propertySchemaEnrichers = [], iterable $definitionProcessors = [], iterable $parameterSchemaEnrichers = []): self
+    public static function create(?DefinitionPolicyInterface $definitionPolicy = null, iterable $classSchemaResolvers = [], iterable $propertySchemaProviders = [], iterable $propertySchemaEnrichers = [], iterable $definitionProcessors = [], iterable $parameterSchemaEnrichers = [], iterable $schemaFragmentProviders = []): self
     {
         $reflectionExtractor = new ReflectionExtractor();
         $listExtractors = [$reflectionExtractor];
@@ -148,9 +150,10 @@ final class SchemaGenerator implements SchemaGeneratorInterface
         if (class_exists(Validation::class)) {
             $builtInEnrichers[] = new ValidatorPropertySchemaEnricher(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator());
         }
-        $builtInEnrichers[] = new AttributePropertySchemaEnricher();
+        $schemaFragmentProviders = \is_array($schemaFragmentProviders) ? $schemaFragmentProviders : iterator_to_array($schemaFragmentProviders);
+        $builtInEnrichers[] = new AttributePropertySchemaEnricher($schemaFragmentProviders);
 
-        return new self($propertyInfoExtractor, $definitionPolicy ?? new ShortNameDefinitionPolicy(), [...self::toList($classSchemaResolvers), new NativeClassSchemaResolver([], $classMetadataFactory)], self::toList($propertySchemaProviders), [...$builtInEnrichers, ...self::toList($propertySchemaEnrichers)], self::toList($definitionProcessors), $nameConverter, $classMetadataFactory, null, null, [new AttributeParameterSchemaEnricher(), ...self::toList($parameterSchemaEnrichers)]);
+        return new self($propertyInfoExtractor, $definitionPolicy ?? new ShortNameDefinitionPolicy(), [...self::toList($classSchemaResolvers), new NativeClassSchemaResolver([], $classMetadataFactory)], self::toList($propertySchemaProviders), [...$builtInEnrichers, ...self::toList($propertySchemaEnrichers)], self::toList($definitionProcessors), $nameConverter, $classMetadataFactory, null, null, [new AttributeParameterSchemaEnricher($schemaFragmentProviders), ...self::toList($parameterSchemaEnrichers)]);
     }
 
     public function generate(Type $type, Configuration $config = new Configuration(), ?SchemaDocument $document = null): Schema

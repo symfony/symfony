@@ -53,12 +53,14 @@ return static function (ContainerConfigurator $container) {
             ->tag('json_schema.property_schema_enricher', ['priority' => 100])
             ->tag('container.remove_if_missing', ['service' => 'validator.mapping.class_metadata_factory'])
 
-        // runs last, so that the keywords of #[JsonSchemaConstraint] win
+        // runs last, so that the keywords of #[JsonSchemaConstraint], #[JsonSchemaFile] and #[JsonSchemaFragment] win
         ->set('json_schema.property_schema_enricher.attribute', AttributePropertySchemaEnricher::class)
+            ->args([tagged_locator('json_schema.schema_fragment_provider', 'key')])
             ->tag('json_schema.property_schema_enricher', ['priority' => -100])
 
-        // runs last, so that the keywords of #[JsonSchemaConstraint] win
+        // runs last, so that the keywords of #[JsonSchemaConstraint], #[JsonSchemaFile] and #[JsonSchemaFragment] win
         ->set('json_schema.parameter_schema_enricher.attribute', AttributeParameterSchemaEnricher::class)
+            ->args([tagged_locator('json_schema.schema_fragment_provider', 'key')])
             ->tag('json_schema.parameter_schema_enricher', ['priority' => -100])
     ;
 };

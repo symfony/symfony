@@ -20,6 +20,14 @@ use Symfony\Component\Messenger\Transport\TransportFactoryInterface;
  */
 final class KafkaTransportFactory implements TransportFactoryInterface
 {
+    /**
+     * @param array<string, array{int, int}> $retryStrategies Maximum retries and initial delay per consumer using the built-in strategy
+     */
+    public function __construct(
+        private array $retryStrategies = [],
+    ) {
+    }
+
     public function createTransport(#[\SensitiveParameter] string $dsn, #[\SensitiveParameter] array $options, SerializerInterface $serializer): KafkaTransport
     {
         if (!preg_match('#^kafka://([^/@?\#\s,]+(?:,[^/@?\#\s,]+)*)/([a-zA-Z0-9._-]{1,249})$#D', $dsn, $matches) || \in_array($matches[2], ['.', '..'], true)) {
@@ -52,6 +60,14 @@ final class KafkaTransportFactory implements TransportFactoryInterface
         $group = $options['group_id'] ?? null;
         if (null !== $group && (!\is_string($group) || '' === trim($group))) {
             throw new InvalidArgumentException('The Kafka "group_id" option must be a non-empty string.');
+        }
+
+        $name = $options['transport_name'] ?? null;
+        if (null !== $group && null !== $name && isset($this->retryStrategies[$name])) {
+            [$maxRetries, $delay] = $this->retryStrategies[$name];
+            if (0 < $maxRetries && 0 < $delay) {
+                throw new InvalidArgumentException(\sprintf('The Kafka transport "%s" does not support delayed retries. Set "retry_strategy.delay" or "retry_strategy.max_retries" to 0.', $name));
+            }
         }
 
         $common = ['bootstrap.servers' => $matches[1]] + $options['kafka_options'];

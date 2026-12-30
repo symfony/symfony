@@ -13,18 +13,28 @@ namespace Symfony\Component\Messenger\Bridge\Kafka\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaReceivedStamp;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaStamp;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransport;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransportFactory;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Event\WorkerMessageRetriedEvent;
+use Symfony\Component\Messenger\EventListener\SendFailedMessageForRetryListener;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\LogicException;
+use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Retry\MultiplierRetryStrategy;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\ClaimCheckSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
+use Symfony\Component\Messenger\Worker;
 
 #[RequiresPhpExtension('rdkafka')]
 #[Group('integration')]
@@ -103,6 +113,63 @@ class KafkaIntegrationTest extends TestCase
         $this->assertSame('third', $third->getMessage()->data);
         $transport->ack($third);
         $transport->close();
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRetryCommitsTheOriginalOffsetOnlyAfterPublishing(bool $failToPublish)
+    {
+        if (!$broker = getenv('KAFKA_BROKER')) {
+            $this->markTestSkipped('Missing KAFKA_BROKER environment variable.');
+        }
+
+        $group = 'messenger-'.bin2hex(random_bytes(8));
+        $factory = new KafkaTransportFactory();
+        $dsn = 'kafka://'.$broker.'/test-topic';
+        $serializer = new PhpSerializer();
+        $producer = $factory->createTransport($dsn, [], $serializer);
+        $message = (object) ['data' => str_repeat('x', 2048)];
+        $original = $producer->send(new Envelope($message, [new KafkaStamp($group, 0)]));
+        $producer->close();
+
+        $options = ['group_id' => $group, 'consumer' => ['auto.offset.reset' => 'earliest']];
+        if ($failToPublish) {
+            $options['producer'] = ['message.max.bytes' => 1024];
+        }
+        $transport = $factory->createTransport($dsn, $options, $serializer);
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use ($group) {
+            if ($group === $envelope->last(KafkaReceivedStamp::class)->key) {
+                throw new \RuntimeException('Handler failed.');
+            }
+
+            return $envelope;
+        });
+        $dispatcher = new EventDispatcher();
+        $senders = new ServiceLocator(['orders' => static fn () => $transport]);
+        $strategies = new ServiceLocator(['orders' => static fn () => new MultiplierRetryStrategy(1, 0)]);
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($senders, $strategies, null, $dispatcher));
+        $worker = new Worker(['orders' => $transport], $bus, $dispatcher);
+        $dispatcher->addListener(WorkerMessageRetriedEvent::class, $worker->stop(...));
+
+        try {
+            $worker->run(['time_limit' => 15, 'sleep' => 0]);
+            $this->assertFalse($failToPublish);
+        } catch (TransportException $e) {
+            if (!$failToPublish) {
+                throw $e;
+            }
+            $this->assertSame(\RD_KAFKA_RESP_ERR_MSG_SIZE_TOO_LARGE, $e->getPrevious()?->getCode());
+        }
+
+        $other = $factory->createTransport($dsn, $options, $serializer);
+        $next = $this->receive($other, $group);
+        $this->assertEquals($message, $next->getMessage());
+        $this->assertSame(0, $next->last(KafkaReceivedStamp::class)->partition);
+        $this->assertSame($failToPublish ? 0 : 1, RedeliveryStamp::getRetryCountFromEnvelope($next));
+        $this->assertSame($failToPublish, $original->last(TransportMessageIdStamp::class)->getId() === $next->last(TransportMessageIdStamp::class)->getId());
+        $other->ack($next);
+        $other->close();
     }
 
     private function receive(KafkaTransport $transport, string $key): Envelope

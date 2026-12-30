@@ -20,6 +20,7 @@ use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
@@ -59,7 +60,14 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
 
             $encoded = $this->serializer->encode($envelope);
             $stamp = $envelope->last(KafkaStamp::class);
-            $records[$key] = [$stamp?->partition ?? \RD_KAFKA_PARTITION_UA, $encoded['body'], $stamp?->key, ($encoded['headers'] ?? []) + ($stamp?->headers ?? [])];
+            if (null === $stamp && $envelope->last(RedeliveryStamp::class)) {
+                $received = $envelope->last(KafkaReceivedStamp::class);
+                if ($this->topicName === $received?->topic) {
+                    $stamp = new KafkaStamp($received->key, $received->partition);
+                }
+            }
+
+            $records[$key] = [$stamp->partition ?? \RD_KAFKA_PARTITION_UA, $encoded['body'], $stamp?->key, ($encoded['headers'] ?? []) + ($stamp->headers ?? [])];
         }
 
         $this->reports = [];
@@ -68,7 +76,7 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
             $this->connect();
             foreach ($records as $key => [$partition, $body, $messageKey, $headers]) {
                 try {
-                    $this->topic->producev($partition, 0, $body, $messageKey, $headers, null, (string) $key);
+                    $this->topic->producev($partition, 0, $body, $messageKey, $headers, 0, (string) $key);
                 } catch (\Exception $e) {
                     $errors[$key] = new TransportException($e->getMessage(), 0, $e);
                 }

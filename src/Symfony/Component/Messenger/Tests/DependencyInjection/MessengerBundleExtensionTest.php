@@ -14,6 +14,7 @@ namespace Symfony\Component\Messenger\Tests\DependencyInjection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\SchemaListener\MessengerInboxDoctrineSchemaListener;
 use Symfony\Bridge\PhpUnit\ExpectUserDeprecationMessageTrait;
@@ -37,6 +38,7 @@ use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransportFactory;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransportFactory;
 use Symfony\Component\Messenger\Bridge\Beanstalkd\Transport\BeanstalkdTransportFactory;
 use Symfony\Component\Messenger\Bridge\Doctrine\Inbox\DoctrineInbox;
+use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransport;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransportFactory;
 use Symfony\Component\Messenger\Bridge\MongoDb\Transport\MongoDbTransportFactory;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransportFactory;
@@ -57,6 +59,7 @@ use Symfony\Component\Messenger\Transport\Sender\OutboxSender;
 use Symfony\Component\Messenger\Transport\Serialization\ClaimCheckSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\IdentityStampHeaderMapper;
 use Symfony\Component\Messenger\Transport\Serialization\InteropSerializer;
+use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\StampHeaderMapperInterface;
 use Symfony\Component\Messenger\Transport\TransportFactory;
@@ -723,6 +726,40 @@ class MessengerBundleExtensionTest extends TestCase
                 ],
             ]);
         });
+    }
+
+    #[TestWith([[], true])]
+    #[TestWith([['retry_strategy' => ['delay' => 100]], true])]
+    #[TestWith([['retry_strategy' => ['delay' => 0]], false])]
+    #[TestWith([['retry_strategy' => ['delay' => '%env(int:ORDERS_DELAY)%']], false])]
+    #[TestWith([['retry_strategy' => ['max_retries' => 0]], false])]
+    #[TestWith([['retry_strategy' => ['service' => 'app.retry']], false])]
+    #[TestWith([['consumable' => false], false])]
+    #[TestWith([['options' => []], false])]
+    public function testKafkaRetryDelay(array $config, bool $invalid)
+    {
+        if (!class_exists(KafkaTransportFactory::class)) {
+            $this->markTestSkipped('The Kafka bridge is not installed.');
+        }
+
+        $container = $this->createContainer();
+        $container->setAlias('test.kafka_factory', 'messenger.transport.kafka.factory')->setPublic(true);
+        $container->setParameter('env(ORDERS_DELAY)', '0');
+        $container->setParameter('env(ORDERS_DSN)', 'kafka://localhost:9092/orders');
+        $container->loadFromExtension('messenger', [
+            'transports' => ['orders' => $config + ['dsn' => '%env(ORDERS_DSN)%', 'options' => ['group_id' => 'erp']]],
+        ]);
+        $container->compile(true);
+
+        if ($invalid) {
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('The Kafka transport "orders" does not support delayed retries. Set "retry_strategy.delay" or "retry_strategy.max_retries" to 0.');
+        }
+
+        $arguments = $container->getDefinition('messenger.transport.orders')->getArguments();
+        $factory = $container->get('test.kafka_factory');
+        $transport = $factory->createTransport($arguments[0], $arguments[1], new PhpSerializer());
+        $this->assertInstanceOf(KafkaTransport::class, $transport);
     }
 
     public function testMessengerTransportConsumableOptionResolvesEnvVars()

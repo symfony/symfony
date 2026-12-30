@@ -691,6 +691,7 @@ class MessengerBundle extends AbstractBundle
 
         $senderAliases = [];
         $transportRetryReferences = [];
+        $kafkaRetryStrategies = [];
         $transportCooldownReferences = [];
         $transportRateLimiterReferences = [];
         $serializerReferencesByTransport = [];
@@ -767,6 +768,11 @@ class MessengerBundle extends AbstractBundle
                 $container->setDefinition($retryServiceId, $retryDefinition);
 
                 $transportRetryReferences[$name] = new Reference($retryServiceId);
+
+                // The DSN can be an environment variable, so only the factory knows whether the transport uses Kafka.
+                if ($transport['consumable'] && isset($transport['options']['group_id'])) {
+                    $kafkaRetryStrategies[$name] = [$transport['retry_strategy']['max_retries'], $transport['retry_strategy']['delay']];
+                }
             }
 
             if ($transport['cooldown_strategy']['enabled']) {
@@ -863,6 +869,10 @@ class MessengerBundle extends AbstractBundle
 
         $container->getDefinition('messenger.retry_strategy_locator')
             ->replaceArgument(0, $transportRetryReferences);
+
+        if ($kafkaRetryStrategies) {
+            $container->getDefinition('messenger.transport.kafka.factory')->setArgument(0, $kafkaRetryStrategies);
+        }
 
         $container->getDefinition('messenger.cooldown_strategy_locator')
             ->replaceArgument(0, $transportCooldownReferences);

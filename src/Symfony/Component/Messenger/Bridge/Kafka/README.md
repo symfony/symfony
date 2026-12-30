@@ -9,7 +9,32 @@ Use `producer` and `consumer` to override properties for each client.
 The transport supports batches and passes the serialized body and headers to Kafka. A `KafkaStamp` can select the key, partition and additional headers.
 Serializer headers take precedence.
 
-Each consumer processes one record at a time. Both acknowledgement and final rejection commit the next offset. Closing the consumer leaves an unsettled record available to the group. Set `max.poll.interval.ms` above the longest handling time. Kafka does not support delayed delivery. Set the Messenger retry delay to zero or disable retries.
+Each consumer processes one record at a time. Both acknowledgement and final rejection commit the next offset. Closing the consumer leaves an unsettled record available to the group. Set `max.poll.interval.ms` above the longest handling time.
+
+Retries
+-------
+
+Kafka does not support delayed delivery. For immediate retries, override Messenger's default delay of 1000 ms.
+
+```yaml
+messenger:
+    transports:
+        orders:
+            dsn: 'kafka://localhost:9092/orders'
+            options:
+                group_id: order-workers
+            retry_strategy:
+                delay: 0
+```
+
+To disable ordinary retries, set `retry_strategy.max_retries` to `0` instead.
+Messenger checks the built-in strategy when it creates a Kafka consumer transport.
+Producer-only transports and custom retry strategies skip this check.
+A positive delay requested by a custom strategy, a recoverable exception or a `DelayStamp` still fails at send time.
+
+When retrying on the same topic, Messenger keeps the record key and partition and commits the original offset only after Kafka confirms publication.
+If publishing the retry fails, the next consumer in the group can receive the original record again.
+A retry is appended to the partition, so later records can be processed before it.
 
 Sponsor
 -------

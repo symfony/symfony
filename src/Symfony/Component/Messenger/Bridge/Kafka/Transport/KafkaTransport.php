@@ -37,7 +37,7 @@ final class KafkaTransport implements TransportInterface, BatchSenderInterface, 
 
     public function get(int $fetchSize = 1): iterable
     {
-        return $this->receiver->get($fetchSize);
+        return $this->receiver->get();
     }
 
     public function ack(Envelope $envelope): void

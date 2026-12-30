@@ -17,7 +17,9 @@
         "symfony/messenger": "^8.3"
     },
     "require-dev": {
-        "symfony/cache": "^7.4|^8.0"
+        "symfony/cache": "^7.4|^8.0",
+        "symfony/dependency-injection": "^8.2",
+        "symfony/event-dispatcher": "^8.2"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Messenger\\Bridge\\Kafka\\": "" },

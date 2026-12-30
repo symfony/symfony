@@ -20,6 +20,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final class PseudoLocalizationTranslator implements TranslatorInterface, TranslatorBagInterface
 {
     private const EXPANSION_CHARACTER = '~';
+    private const VOID_ELEMENTS = ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'];
 
     private bool $accents;
     private float $expansionFactor;
@@ -192,7 +193,10 @@ final class PseudoLocalizationTranslator implements TranslatorInterface, Transla
 
             $this->parseNode($childNode, $parts);
 
-            $parts[] = [false, false, '</'.$childNode->tagName.'>'];
+            // void elements have no end tag, and browsers read "</br>" as another "<br>"
+            if (!\in_array($childNode->tagName, self::VOID_ELEMENTS, true)) {
+                $parts[] = [false, false, '</'.$childNode->tagName.'>'];
+            }
         }
 
         return $parts;

@@ -766,8 +766,31 @@ class PropertyAccessor implements PropertyAccessorInterface
             if (\is_object($collection)) {
                 $collection = iterator_to_array($collection);
             }
-            if (\count($collection) === \count($previousValue) && array_all($collection, static fn (mixed $item): bool => \is_object($item)) && $previousValue === $collection) {
+            if ($previousValue === $collection && array_all($collection, static fn (mixed $item): bool => \is_object($item))) {
                 return;
+            }
+            // diffing by object identity keeps large object collections linear instead of quadratic;
+            // duplicates and non-objects keep the in_array() path below, which calls the adder/remover once per occurrence
+            if (16 <= \count($previousValue) && 16 <= \count($collection)
+                && \is_object($previousValue[array_key_first($previousValue)])
+                && \is_object($collection[array_key_first($collection)])
+            ) {
+                try {
+                    $previousById = array_combine(\array_map('spl_object_id', $previousValue), $previousValue);
+                    $collectionById = array_combine(\array_map('spl_object_id', $collection), $collection);
+                } catch (\TypeError) {
+                    $previousById = null;
+                }
+                if (null !== $previousById && \count($previousById) === \count($previousValue) && \count($collectionById) === \count($collection)) {
+                    foreach (array_diff_key($previousById, $collectionById) as $item) {
+                        $zval[self::VALUE]->$removeMethodName($item);
+                    }
+                    foreach (array_diff_key($collectionById, $previousById) as $item) {
+                        $zval[self::VALUE]->$addMethodName($item);
+                    }
+
+                    return;
+                }
             }
             foreach ($previousValue as $key => $item) {
                 if (!\in_array($item, $collection, true)) {

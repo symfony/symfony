@@ -81,7 +81,13 @@ final class Path
             $path = self::getHomeDirectory().substr($path, 1);
         }
 
-        if (str_starts_with($path, '/') && !str_contains($path, '/.') && !str_contains($path, '//') && !str_ends_with($path, '/')) {
+        // Already canonical paths need no splitting: no dot or empty segments and no trailing
+        // slash, and for relative paths no leading dot segment and no Windows drive prefix
+        // (a drive has ":" as second character, a scheme contains "//").
+        if (!str_contains($path, '/.') && !str_contains($path, '//') && !str_ends_with($path, '/')
+            && ('/' === $path[0]
+                || (':' !== ($path[1] ?? '') && '.' !== $path && '..' !== $path && !str_starts_with($path, './') && !str_starts_with($path, '../')))
+        ) {
             $canonicalPath = $path;
         } else {
             [$root, $pathWithoutRoot] = self::split($path);

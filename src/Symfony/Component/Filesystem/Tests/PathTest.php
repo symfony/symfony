@@ -50,6 +50,9 @@ class PathTest extends TestCase
     public static function provideCanonicalizationTests(): \Generator
     {
         // relative paths (forward slash)
+        yield ['css/style.css', 'css/style.css'];
+        yield ['assets/v1.2/icons/logo.svg', 'assets/v1.2/icons/logo.svg'];
+        yield ['.config/settings.yaml', '.config/settings.yaml'];
         yield ['css/./style.css', 'css/style.css'];
         yield ['css/../style.css', 'style.css'];
         yield ['css/./../style.css', 'style.css'];

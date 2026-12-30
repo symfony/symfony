@@ -79,6 +79,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     private bool $stopped = false;
     private bool $restoresOnShutdown = false;
     private bool $ticking = false;
+    private bool $firstFrameRendered = false;
     private ?float $lastTickAt = null;
     private ?bool $lastTickBusyHint = null;
     private int $resizeColumns = 0;
@@ -205,8 +206,9 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     {
         $this->renderer->addStyleSheet($styleSheet);
         $this->widgetTree->refreshStyles();
-        // The new styles can change committed rows, which only a full render writes again
-        $this->requestRender($this->renderer->isCommittedRegionsEnabled());
+        // The new styles can change committed rows, which only a full render writes again. Before the first
+        // frame there is nothing to redraw, and the full render would clear the scrollback the user had.
+        $this->requestRender($this->renderer->isCommittedRegionsEnabled() && $this->firstFrameRendered);
 
         return $this;
     }
@@ -567,6 +569,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             // A widget can call stop() while it renders
             if (!$this->stopped) {
                 $this->screenWriter->writeFrame($frame, $this->renderer->getCommittedLineCount(), $this->renderer->getTransientRowCount());
+                $this->firstFrameRendered = true;
             }
         }
     }

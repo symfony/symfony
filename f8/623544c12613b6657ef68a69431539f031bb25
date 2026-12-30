@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T15:55:43Z
+
+I put the backslash of `\array_map()` back in two lines. Fabbot asks to remove it until the next release of PHP-CS-Fixer, you can ignore that.

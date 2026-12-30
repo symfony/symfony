@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add a `condition` to output arcs to select the target places of a transition
+
 8.2
 ---
 

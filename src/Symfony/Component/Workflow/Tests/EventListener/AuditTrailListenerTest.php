@@ -14,15 +14,30 @@ namespace Symfony\Component\Workflow\Tests\EventListener;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Workflow\Arc;
+use Symfony\Component\Workflow\Definition;
 use Symfony\Component\Workflow\EventListener\AuditTrailListener;
 use Symfony\Component\Workflow\MarkingStore\MethodMarkingStore;
 use Symfony\Component\Workflow\Tests\Subject;
 use Symfony\Component\Workflow\Tests\WorkflowBuilderTrait;
+use Symfony\Component\Workflow\Transition;
 use Symfony\Component\Workflow\Workflow;
 
 class AuditTrailListenerTest extends TestCase
 {
     use WorkflowBuilderTrait;
+
+    public function testOnlyMatchingTargetsAreLogged()
+    {
+        $transition = new Transition('submit', 'draft', ['review', new Arc('approved', 1, 'false')]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new AuditTrailListener($logger = new Logger()));
+        $workflow = new Workflow(new Definition([], [$transition]), null, $dispatcher, 'orders', ['workflow.enter']);
+
+        $workflow->apply(new Subject(), 'submit');
+
+        $this->assertSame([\sprintf('Entering "review" for subject of class "%s" in workflow "orders".', Subject::class)], $logger->logs);
+    }
 
     public function testItWorks()
     {

@@ -411,6 +411,20 @@ class WorkflowBundleExtensionTest extends TestCase
         $this->assertEqualsCanonicalizing($spy->variables, $tags[0]['variables']);
     }
 
+    public function testTargetConditionsAreCompiledWithTheSubject()
+    {
+        $container = $this->createContainer();
+        $container->loadFromExtension('workflow', ['orders' => [
+            'type' => 'workflow',
+            'transitions' => ['submit' => ['from' => 'draft', 'to' => ['place' => 'review', 'condition' => 'subject.needsReview()']]],
+        ]]);
+        $container->compile();
+
+        $tag = $container->getDefinition('.workflow.expression_language')->getTag('expression_language.compiled')[0];
+        $this->assertSame(['subject.needsReview()'], $tag['expressions']);
+        $this->assertSame(['subject'], $tag['variables']);
+    }
+
     public function testWorkflowServicesCanBeEnabled()
     {
         $container = $this->createContainerFromFile('workflows_enabled');

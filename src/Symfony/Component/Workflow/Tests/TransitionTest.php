@@ -47,6 +47,14 @@ class TransitionTest extends TestCase
         new Transition('name', [true], ['a']);
     }
 
+    public function testConditionsAreOnlyAllowedOnOutputArcs()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Only output arcs can have a condition.');
+
+        new Transition('submit', [new Arc('draft', 1, 'true')], 'approved');
+    }
+
     public function testWeightedSourcesKeepTheirOrder()
     {
         $sources = [new Arc('a', 2), new Arc('b', 3)];

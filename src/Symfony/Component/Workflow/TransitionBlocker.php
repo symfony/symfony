@@ -18,6 +18,7 @@ final class TransitionBlocker
 {
     public const BLOCKED_BY_MARKING = '19beefc8-6b1e-4716-9d07-a39bd6d16e34';
     public const BLOCKED_BY_EXPRESSION_GUARD_LISTENER = '326a1e9c-0c12-11e8-ba89-0ed5f89f718b';
+    public const BLOCKED_BY_NO_MATCHING_TARGET = 'd86a35d5-05d2-4421-99e3-adb58214ffa9';
     public const UNKNOWN = 'e8b5bbb9-5913-4b98-bfa6-65dbd228a82a';
 
     /**

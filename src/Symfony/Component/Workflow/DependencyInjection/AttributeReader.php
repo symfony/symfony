@@ -162,14 +162,14 @@ final class AttributeReader
      * @param \BackedEnum|Arc|string|array<\BackedEnum|Arc|string>        $places
      * @param array<class-string<\BackedEnum>, class-string<\BackedEnum>> $enums
      *
-     * @return list<array{place: string, weight?: int}>
+     * @return list<array{place: string, weight?: int, condition?: string}>
      */
     private function createArcs(\BackedEnum|Arc|string|array $places, string $transition, string $class, array &$enums): array
     {
         $arcs = [];
         foreach (\is_array($places) ? $places : [$places] as $place) {
             $arcs[] = match (true) {
-                $place instanceof Arc => ['place' => $place->place, 'weight' => $place->weight],
+                $place instanceof Arc => array_filter(['place' => $place->place, 'weight' => $place->weight, 'condition' => $place->condition], static fn ($value) => null !== $value),
                 $place instanceof \BackedEnum, \is_string($place) => ['place' => $this->getPlaceName($place, $class, $enums)],
                 default => throw new LogicException(\sprintf('The places of the "%s" transition of the workflow defined by "%s" must be "%s" instances, enum cases or strings, "%s" given.', $transition, $class, Arc::class, get_debug_type($place))),
             };

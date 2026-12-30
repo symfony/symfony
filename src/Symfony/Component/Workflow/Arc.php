@@ -19,6 +19,7 @@ final class Arc
     public function __construct(
         public readonly string $place,
         public readonly int $weight,
+        public readonly ?string $condition = null,
     ) {
         if ($weight < 1) {
             throw new \InvalidArgumentException(\sprintf('The weight must be greater than 0, %d given.', $weight));

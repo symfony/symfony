@@ -18,6 +18,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Workflow\Arc;
 use Symfony\Component\Workflow\Definition;
 use Symfony\Component\Workflow\Event\EnteredEvent;
+use Symfony\Component\Workflow\Event\EnterEvent;
 use Symfony\Component\Workflow\Event\Event;
 use Symfony\Component\Workflow\Event\GuardEvent;
 use Symfony\Component\Workflow\Event\TransitionEvent;
@@ -118,6 +119,79 @@ class WorkflowTest extends TestCase
 
         $this->assertFalse($workflow->can($subject, 't5'));
         $this->assertTrue($workflow->can($subject, 't6'));
+    }
+
+    public function testConditionalTargetsAreSelectedOnceBeforeLeaving()
+    {
+        $subject = new class {
+            public array $marking = ['draft' => 1];
+            public int $calls = 0;
+
+            public function needsReview(): bool
+            {
+                return 1 === ++$this->calls;
+            }
+        };
+        $transition = new Transition('submit', 'draft', ['submitted', new Arc('review', 2, 'subject.needsReview()'), new Arc('approved', 1, 'false'), new Arc('audit', 1, 'true')]);
+        $dispatcher = new EventDispatcher();
+        $events = [];
+        foreach (['guard', 'leave', 'transition', 'enter', 'enter.submitted', 'enter.review', 'enter.approved', 'enter.audit', 'entered', 'entered.submitted', 'entered.review', 'entered.approved', 'entered.audit', 'completed'] as $name) {
+            $dispatcher->addListener('workflow.orders.'.$name, function (Event $event) use (&$events, $name, $transition, $subject) {
+                $this->assertSame($transition, $event->getTransition());
+                if ('leave' === $name) {
+                    $this->assertSame(1, $subject->calls);
+                }
+                if ($event instanceof EnterEvent || $event instanceof EnteredEvent) {
+                    $this->assertSame(['submitted', 'review', 'audit'], $event->getTargetPlaces());
+                }
+                $events[] = $name;
+            });
+        }
+        $workflow = new Workflow(new Definition([], [$transition]), null, $dispatcher, 'orders');
+
+        $workflow->apply($subject, 'submit');
+
+        $this->assertSame(['submitted' => 1, 'review' => 2, 'audit' => 1], $subject->marking);
+        $this->assertSame(1, $subject->calls);
+        $this->assertSame(['guard', 'leave', 'transition', 'enter', 'enter.submitted', 'enter.review', 'enter.audit', 'entered', 'entered.submitted', 'entered.review', 'entered.audit', 'completed'], $events);
+        $this->assertSame(['submitted', 'review', 'approved', 'audit'], $transition->getTos());
+    }
+
+    public function testNoMatchingTargetBlocksTheTransition()
+    {
+        $transition = new Transition('submit', 'draft', [new Arc('approved', 1, 'false')]);
+        $workflow = new Workflow(new Definition([], [$transition]));
+        $subject = new Subject(['draft' => 1]);
+
+        $this->assertFalse($workflow->can($subject, 'submit'));
+        $this->assertNull($workflow->getEnabledTransition($subject, 'submit'));
+        $this->assertSame([], $workflow->getEnabledTransitions($subject));
+        $this->assertTrue($workflow->buildTransitionBlockerList($subject, 'submit')->has(TransitionBlocker::BLOCKED_BY_NO_MATCHING_TARGET));
+
+        try {
+            $workflow->apply($subject, 'submit');
+            $this->fail('The transition should be blocked.');
+        } catch (NotEnabledTransitionException $e) {
+            $this->assertTrue($e->getTransitionBlockerList()->has(TransitionBlocker::BLOCKED_BY_NO_MATCHING_TARGET));
+            $this->assertSame(['draft' => 1], $subject->getMarking());
+        }
+    }
+
+    public function testGuardBlocksBeforeEvaluatingTargetConditions()
+    {
+        $transition = new Transition('submit', 'draft', [new Arc('approved', 1, 'subject.shouldNotBeCalled()')]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener('workflow.orders.guard.submit', static function (GuardEvent $event) {
+            $event->setBlocked(true);
+        });
+        $workflow = new Workflow(new Definition([], [$transition]), null, $dispatcher, 'orders', []);
+        $subject = new Subject(['draft' => 1]);
+
+        $this->assertFalse($workflow->can($subject, 'submit'));
+        $this->assertTrue($workflow->buildTransitionBlockerList($subject, 'submit')->has(TransitionBlocker::UNKNOWN));
+
+        $this->expectException(NotEnabledTransitionException::class);
+        $workflow->apply($subject, 'submit');
     }
 
     public function testCanWithGuard()

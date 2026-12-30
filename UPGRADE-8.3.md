@@ -287,6 +287,13 @@ Security
  * [BC BREAK] `Voter::voteOnAttribute()` can now return `null` to abstain.
    Code that calls `voteOnAttribute()`, for example a voter that extends another one, must handle `null`
 
+Serializer
+----------
+
+ * The values of mapped property paths, for example `company.foundedAt`, are now denormalized to the declared type of the last property
+   instead of being written as they are. Values that don't match this type throw a `NotNormalizableValueException`, unless the
+   `disable_type_enforcement` context option is `true`. Callbacks that are registered for such a path now get the denormalized value
+
 Validator
 ---------
 

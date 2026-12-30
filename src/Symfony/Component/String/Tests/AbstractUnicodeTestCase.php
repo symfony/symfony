@@ -816,6 +816,39 @@ END'],
             [
                 ['Éx', 'ÉéÉx', 'é'],
                 ['éx', 'éÉéx', 'É'],
+                ['STRAẞE 1', 'STRAẞE 1', 'straße'],
+            ]
+        );
+    }
+
+    public static function provideEnsureEndIgnoreCase(): array
+    {
+        return array_merge(
+            parent::provideEnsureEndIgnoreCase(),
+            [
+                ['HAUPTSTRAẞE', 'HAUPTSTRAẞE', 'straße'],
+            ]
+        );
+    }
+
+    public static function provideStartsWithIgnoreCase()
+    {
+        return array_merge(
+            parent::provideStartsWithIgnoreCase(),
+            [
+                [true, 'STRAẞE', 'straße'],
+            ]
+        );
+    }
+
+    public static function provideEndsWithIgnoreCase()
+    {
+        return array_merge(
+            parent::provideEndsWithIgnoreCase(),
+            [
+                [true, 'HAUPTSTRAẞE', 'straße'],
+                [true, 'Gruß', 'Uẞ'],
+                [false, 'Maß.', 'ẞ'],
             ]
         );
     }

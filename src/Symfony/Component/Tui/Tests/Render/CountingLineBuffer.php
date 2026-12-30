@@ -17,6 +17,7 @@ use Symfony\Component\Tui\Render\LineBufferInterface;
 final class CountingLineBuffer implements LineBufferInterface
 {
     private int $readCount = 0;
+    private int $countCalls = 0;
 
     public function __construct(private readonly int $lineCount)
     {
@@ -24,6 +25,8 @@ final class CountingLineBuffer implements LineBufferInterface
 
     public function count(): int
     {
+        ++$this->countCalls;
+
         return $this->lineCount;
     }
 
@@ -69,5 +72,10 @@ final class CountingLineBuffer implements LineBufferInterface
     public function getReadCount(): int
     {
         return $this->readCount;
+    }
+
+    public function getCountCalls(): int
+    {
+        return $this->countCalls;
     }
 }

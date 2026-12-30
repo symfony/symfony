@@ -61,20 +61,7 @@ final class ConcatenatedLineBuffer implements LineBufferInterface
             throw new OutOfBoundsException(\sprintf('Line index %d is out of bounds.', $index));
         }
 
-        $i = $this->lastBuffer;
-        if ($index < $this->offsets[$i] || $index >= $this->offsets[$i] + $this->counts[$i]) {
-            $low = 0;
-            $high = \count($this->offsets) - 1;
-            while ($low < $high) {
-                $mid = intdiv($low + $high + 1, 2);
-                if ($this->offsets[$mid] <= $index) {
-                    $low = $mid;
-                } else {
-                    $high = $mid - 1;
-                }
-            }
-            $i = $this->lastBuffer = $low;
-        }
+        $i = $this->findBuffer($index);
 
         return $this->buffers[$i]->getLine($index - $this->offsets[$i]);
     }
@@ -90,22 +77,15 @@ final class ConcatenatedLineBuffer implements LineBufferInterface
 
         $lines = [];
         $remaining = min($length, $this->lineCount - $offset);
+        $i = $this->findBuffer($offset);
+        $offset -= $this->offsets[$i];
 
-        foreach ($this->buffers as $buffer) {
-            $bufferCount = \count($buffer);
-            if ($offset >= $bufferCount) {
-                $offset -= $bufferCount;
-                continue;
-            }
-
-            $bufferLines = $buffer->slice($offset, min($remaining, $bufferCount - $offset));
+        for ($n = \count($this->buffers); $i < $n && 0 < $remaining; ++$i) {
+            $bufferLines = $this->buffers[$i]->slice($offset, min($remaining, $this->counts[$i] - $offset));
             foreach ($bufferLines as $line) {
                 $lines[] = $line;
             }
             $remaining -= \count($bufferLines);
-            if (0 === $remaining) {
-                break;
-            }
             $offset = 0;
         }
 
@@ -137,5 +117,28 @@ final class ConcatenatedLineBuffer implements LineBufferInterface
                 yield $line;
             }
         }
+    }
+
+    /**
+     * Returns the index of the buffer that contains the line, trying the buffer of the previous lookup first.
+     */
+    private function findBuffer(int $index): int
+    {
+        $i = $this->lastBuffer;
+        if ($index < $this->offsets[$i] || $index >= $this->offsets[$i] + $this->counts[$i]) {
+            $low = 0;
+            $high = \count($this->offsets) - 1;
+            while ($low < $high) {
+                $mid = intdiv($low + $high + 1, 2);
+                if ($this->offsets[$mid] <= $index) {
+                    $low = $mid;
+                } else {
+                    $high = $mid - 1;
+                }
+            }
+            $i = $this->lastBuffer = $low;
+        }
+
+        return $i;
     }
 }

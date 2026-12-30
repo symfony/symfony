@@ -105,6 +105,20 @@ class CountryTypeTest extends BaseTypeTestCase
         $this->assertNotContains('ZZ', $countryCodes);
     }
 
+    public function testSubmitZeroChoiceValue()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, null, [
+            'choice_value' => static fn (?string $country) => 'DE' === $country ? '0' : (string) $country,
+        ]);
+
+        $this->assertContainsEquals(new ChoiceView('DE', '0', 'Germany'), $form->createView()->vars['choices']);
+
+        $form->submit('0');
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame('DE', $form->getData());
+    }
+
     public function testSubmitNull($expected = null, $norm = null, $view = null)
     {
         parent::testSubmitNull($expected, $norm, '');

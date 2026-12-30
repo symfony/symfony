@@ -164,6 +164,18 @@ final class PhpGenerator
 
             ++$context['indentation_level'];
 
+            if ($decodeFromStream && null !== $streamedNode = $this->getNullableStreamedNode($node)) {
+                // only "null" is decoded, the object or the collection is read as a stream
+                $php .= $this->line('if (\\'.Decoder::class.'::isNull($stream, $offset)) {', $context)
+                    .$this->line('    return \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context)
+                    .$this->line('}', $context)
+                    .$this->line('return '.$this->providerAccessor($streamedNode, $context)."($arguments".($this->isCyclic($streamedNode, $context) ? ($cyclic ? ', $nested, $decoded' : ', [], false') : '').');', $context);
+
+                --$context['indentation_level'];
+
+                return $php.$this->line('};', $context);
+            }
+
             $conditions = \array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data', $denormalize), $node->getNodes());
             $needsFloatCast = $this->needsFloatCast($node);
             $checkJsonLists = $decodeFromStream && $this->hasListAndOtherCollection($node);
@@ -633,6 +645,25 @@ final class PhpGenerator
         return $this->line('if ('.($decodeFromStream ? 'null === $data' : '!\\is_array($data)').') {', $context)
             .$this->line('    '.$this->generateUnexpectedValueThrow($node, '$data').';', $context)
             .$this->line('}', $context);
+    }
+
+    /**
+     * Returns the object or collection node of a "null|object" or "null|collection" composite node.
+     */
+    private function getNullableStreamedNode(CompositeNode $node): ?DataModelNodeInterface
+    {
+        $nodes = $node->getNodes();
+        if (2 !== \count($nodes)) {
+            return null;
+        }
+
+        foreach ([0, 1] as $i) {
+            if ($nodes[$i]->getType()->isIdentifiedBy(TypeIdentifier::NULL) && ($nodes[1 - $i] instanceof ObjectNode || $nodes[1 - $i] instanceof CollectionNode)) {
+                return $nodes[1 - $i];
+            }
+        }
+
+        return null;
     }
 
     private function generateCompositeNodeItemCondition(DataModelNodeInterface $node, string $accessor, bool $denormalize): string

@@ -29,24 +29,10 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         });
     };
     $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy|null'] = static function ($stream, $offset, $length, $nested, $decoded) use ($options, $transformers, $instantiator, &$providers) {
-        if ($nested && $decoded) {
-            $data = [];
-            if (\is_array($data)) {
-                return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($stream, $offset, $length, $nested, true);
-            }
-            if (null === $data) {
-                return null;
-            }
-            throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy|null'));
+        if (\Symfony\Component\JsonStreamer\Read\Decoder::isNull($stream, $offset)) {
+            return \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);
         }
-        $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);
-        if (\is_array($data)) {
-            return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($stream, $offset, $length, $nested, true);
-        }
-        if (null === $data) {
-            return null;
-        }
-        throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy|null'));
+        return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($stream, $offset, $length, $nested, $decoded);
     };
     return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($stream, 0, null, [], false);
 };

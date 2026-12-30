@@ -71,6 +71,28 @@ class DoctrineDbalPostgreSqlStoreTest extends AbstractStoreTestCase
         yield [self::getDbalConnection('sqlite:///tmp/foo.db')];
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['save'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['saveRead'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['waitAndSave'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['waitAndSaveRead'])]
+    public function testRepeatedAcquisitionWithStringifiedFetches(string $method)
+    {
+        $conn = $this->createPostgreSqlConnection();
+        $conn->getNativeConnection()->setAttribute(\PDO::ATTR_STRINGIFY_FETCHES, true);
+        $store = new DoctrineDbalPostgreSqlStore($conn);
+        $key = new Key(__METHOD__.$method);
+
+        $store->$method($key);
+        $store->$method($key);
+        $this->assertTrue($store->exists($key));
+
+        $store->delete($key);
+
+        $other = $this->getStore();
+        $other->save($key);
+        $this->assertTrue($other->exists($key));
+    }
+
     #[\PHPUnit\Framework\Attributes\TestWith([false])]
     #[\PHPUnit\Framework\Attributes\TestWith([true])]
     public function testDeleteLeavesTransactionLockOnTheSameKey(bool $shared)

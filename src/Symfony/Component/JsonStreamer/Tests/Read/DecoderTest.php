@@ -106,6 +106,13 @@ class DecoderTest extends TestCase
         $this->assertFalse(Decoder::isNull($resource, 6));
         $this->assertFalse(Decoder::isNull($resource, 13));
         $this->assertFalse(Decoder::isNull($resource, 21));
+
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, " \n\tnull ");
+        rewind($resource);
+
+        $this->assertTrue(Decoder::isNull($resource, 0));
+        $this->assertFalse(Decoder::isNull($resource, 5));
     }
 
     private function assertDecoded(mixed $decoded, string $encoded, int $offset = 0, ?int $length = null): void

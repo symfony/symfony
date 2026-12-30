@@ -13,6 +13,7 @@ CHANGELOG
  * Run the `configure_container` callback before bundles boot and support it in `KernelTestCase::bootKernel()`
  * Allow filtering `assertHttpClientRequestCount()` by URL and HTTP method
  * Add `--resolve-env` to `debug:container --parameter` to resolve environment variables in parameter values
+ * Add the `framework.session.signing_secret` option to sign session data
 
 8.2
 ---

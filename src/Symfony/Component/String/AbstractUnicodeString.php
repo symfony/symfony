@@ -460,20 +460,17 @@ abstract class AbstractUnicodeString extends AbstractString
 
     public function trimPrefix($prefix): static
     {
-        if (!$this->ignoreCase) {
+        if (!$this->ignoreCase || \is_array($prefix) || $prefix instanceof \Traversable) {
             return parent::trimPrefix($prefix);
         }
 
         $str = clone $this;
 
-        if ($prefix instanceof \Traversable) {
-            $prefix = iterator_to_array($prefix, false);
-        } elseif ($prefix instanceof parent) {
+        if ($prefix instanceof parent) {
             $prefix = $prefix->string;
         }
 
-        $prefix = implode('|', \array_map('preg_quote', (array) $prefix));
-        $str->string = preg_replace("{^(?:$prefix)}iuD", '', $this->string);
+        $str->string = preg_replace('{^'.preg_quote($prefix).'}iuD', '', $this->string);
 
         return $str;
     }
@@ -499,20 +496,17 @@ abstract class AbstractUnicodeString extends AbstractString
 
     public function trimSuffix($suffix): static
     {
-        if (!$this->ignoreCase) {
+        if (!$this->ignoreCase || \is_array($suffix) || $suffix instanceof \Traversable) {
             return parent::trimSuffix($suffix);
         }
 
         $str = clone $this;
 
-        if ($suffix instanceof \Traversable) {
-            $suffix = iterator_to_array($suffix, false);
-        } elseif ($suffix instanceof parent) {
+        if ($suffix instanceof parent) {
             $suffix = $suffix->string;
         }
 
-        $suffix = implode('|', \array_map('preg_quote', (array) $suffix));
-        $str->string = preg_replace("{(?:$suffix)$}iuD", '', $this->string);
+        $str->string = preg_replace('{'.preg_quote($suffix).'$}iuD', '', $this->string);
 
         return $str;
     }

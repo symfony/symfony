@@ -15,6 +15,7 @@ use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\Mailer\Bridge\AhaSend\Transport\AhaSendTransportFactory;
 use Symfony\Component\Mailer\Bridge\Amazon\Transport\SesTransportFactory;
 use Symfony\Component\Mailer\Bridge\Azure\Transport\AzureTransportFactory;
@@ -186,12 +187,17 @@ final class Transport
                         }
                     }
 
-                    parse_str(substr($dsn, $offset + 1, strcspn($dsn, ' )', $offset + 1)), $query);
-                    if ($period = $query['retry_period'] ?? 0) {
-                        return [new $class($args, (int) $period), $offset + \strlen('retry_period='.$period) + 1];
+                    $options = substr($dsn, $offset + 1, strcspn($dsn, ' )', $offset + 1));
+                    parse_str($options, $query);
+                    if (!$query || array_diff_key($query, ['retry_period' => true, 'retry_unconfirmed' => true])) {
+                        return [new $class($args), $offset];
                     }
 
-                    return [new $class($args), $offset];
+                    if (null === $retryUnconfirmed = filter_var($query['retry_unconfirmed'] ?? true, \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE)) {
+                        throw new InvalidArgumentException(\sprintf('The "retry_unconfirmed" option of the "%s" mailer DSN must be a boolean.', rtrim($name, '(')));
+                    }
+
+                    return [new $class($args, (int) ($query['retry_period'] ?? 60), new NullLogger(), $retryUnconfirmed), $offset + 1 + \strlen($options)];
                 }
             }
 

@@ -18,6 +18,7 @@ use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\Exception\LogicException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
 use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
@@ -205,8 +206,18 @@ class SmtpTransport extends AbstractTransport
     public function executeCommand(string $command, array $codes): string
     {
         $this->stream->write($command);
-        $response = $this->getFullResponse();
-        $this->assertResponseCode($response, $codes);
+
+        try {
+            $response = $this->getFullResponse();
+            $this->assertResponseCode($response, $codes);
+        } catch (TransportException $e) {
+            // without a status code in the reply to the end of the data, the server may or may not have accepted the message
+            if ("\r\n.\r\n" !== $command || ($e instanceof UnexpectedResponseException && $e->getCode())) {
+                throw $e;
+            }
+
+            throw new UnconfirmedDeliveryException(\sprintf('The server did not confirm that it accepted the message: "%s"', $e->getMessage()), 0, $e);
+        }
 
         return $response;
     }

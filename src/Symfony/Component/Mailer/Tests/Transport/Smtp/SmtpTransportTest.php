@@ -19,6 +19,8 @@ use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mailer\Event\SentMessageEvent;
 use Symfony\Component\Mailer\Exception\LogicException;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
@@ -651,5 +653,94 @@ class SmtpTransportTest extends TestCase
 
         $transport->stop();
         $this->assertTrue($stream->isClosed());
+    }
+
+    #[DataProvider('provideLostFinalReplies')]
+    public function testLosingTheReplyToTheEndOfDataIsReportedAsUnconfirmed(string|TransportException $reply)
+    {
+        $transport = new SmtpTransport($stream = $this->createStreamReplyingToEndOfData($reply));
+
+        try {
+            $transport->send(new Email()->from('a@example.org')->to('b@example.org')->text('.'));
+            $this->fail('An exception should have been thrown.');
+        } catch (UnconfirmedDeliveryException $e) {
+            $this->assertInstanceOf(TransportException::class, $e->getPrevious());
+            $this->assertStringContainsString($e->getPrevious()->getMessage(), $e->getMessage());
+        }
+
+        $this->assertTrue($stream->isClosed());
+    }
+
+    public static function provideLostFinalReplies(): iterable
+    {
+        yield 'timeout' => [new TransportException('Connection to "localhost" timed out.')];
+        yield 'closed connection' => [new TransportException('Connection to "localhost" has been closed unexpectedly.')];
+        yield 'empty reply' => [''];
+    }
+
+    #[DataProvider('provideNegativeFinalReplies')]
+    public function testRejectingTheMessageAfterTheEndOfDataIsNotUnconfirmed(string $reply, int $code)
+    {
+        $transport = new SmtpTransport($this->createStreamReplyingToEndOfData($reply));
+
+        $this->expectException(UnexpectedResponseException::class);
+        $this->expectExceptionCode($code);
+
+        $transport->send(new Email()->from('a@example.org')->to('b@example.org')->text('.'));
+    }
+
+    public static function provideNegativeFinalReplies(): iterable
+    {
+        yield 'temporary failure' => ["451 Try again later\r\n", 451];
+        yield 'closing channel' => ["421 Service not available\r\n", 421];
+        yield 'permanent failure' => ["554 Rejected\r\n", 554];
+    }
+
+    public function testFailingToWriteTheEndOfDataIsNotUnconfirmed()
+    {
+        $stream = new class extends DummyStream {
+            public function write(string $bytes, $debug = true): void
+            {
+                if ("\r\n.\r\n" === $bytes) {
+                    throw new TransportException('Unable to write bytes on the wire.');
+                }
+
+                parent::write($bytes, $debug);
+            }
+        };
+
+        try {
+            new SmtpTransport($stream)->send(new Email()->from('a@example.org')->to('b@example.org')->text('.'));
+            $this->fail('An exception should have been thrown.');
+        } catch (TransportException $e) {
+            $this->assertNotInstanceOf(UnconfirmedDeliveryException::class, $e);
+        }
+    }
+
+    private function createStreamReplyingToEndOfData(string|TransportException $reply): DummyStream
+    {
+        return new class($reply) extends DummyStream {
+            private bool $endOfData = false;
+
+            public function __construct(private string|TransportException $reply)
+            {
+            }
+
+            public function write(string $bytes, $debug = true): void
+            {
+                $this->endOfData = "\r\n.\r\n" === $bytes;
+
+                parent::write($bytes, $debug);
+            }
+
+            public function readLine(): string
+            {
+                if (!$this->endOfData) {
+                    return parent::readLine();
+                }
+
+                return $this->reply instanceof TransportException ? throw $this->reply : $this->reply;
+            }
+        };
     }
 }

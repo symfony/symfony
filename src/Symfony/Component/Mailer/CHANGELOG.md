@@ -7,6 +7,8 @@ CHANGELOG
  * Add the repeatable `--attach` option to `mailer:test` to send files with a test email
  * Allow env var processors in `mailer.envelope.recipients` to resolve lists of addresses
  * Add the `unix_socket` DSN option to connect to an SMTP server through a Unix socket
+ * Add `UnconfirmedDeliveryException`, thrown when an SMTP server doesn't reply after receiving a whole message
+ * Add the `retry_unconfirmed` option to the `failover()` and `roundrobin()` DSNs, to not try the next transport when the previous one may have accepted the message
 
 8.2
 ---

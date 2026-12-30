@@ -12,8 +12,10 @@
 namespace Symfony\Component\Mailer\Tests\Transport;
 
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
 use Symfony\Component\Mailer\Transport\FailoverTransport;
 use Symfony\Component\Mailer\Transport\RoundRobinTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
@@ -378,5 +380,71 @@ class FailoverTransportTest extends TestCase
 
         $p = new \ReflectionProperty(RoundRobinTransport::class, 'deadTransports');
         $this->assertSame($deadTransports, iterator_to_array($p->getValue($transport)));
+    }
+
+    public function testSendTriesTheNextTransportAfterAnUnconfirmedDeliveryByDefault()
+    {
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('send')->willThrowException(new UnconfirmedDeliveryException('Reply lost.'));
+        $backup = $this->createMock(TransportInterface::class);
+        $backup->expects($this->once())->method('send');
+
+        new FailoverTransport([$first, $backup])->send(new RawMessage('test'));
+    }
+
+    public function testUnconfirmedDeliveryOfANestedTransportIsNotRetried()
+    {
+        $e = new UnconfirmedDeliveryException('Reply lost.');
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('send')->willThrowException($e);
+        $backup = $this->createMock(TransportInterface::class);
+        $backup->expects($this->never())->method('send');
+
+        $transport = new FailoverTransport([new FailoverTransport([$first, $backup], 60, new NullLogger(), false), $backup], 60, new NullLogger(), false);
+
+        $this->expectExceptionObject($e);
+
+        $transport->send(new RawMessage('test'));
+    }
+
+    public function testDisablingTheRetryOfUnconfirmedDeliveriesKeepsTheFailoverOfOtherFailures()
+    {
+        $first = $this->createStub(TransportInterface::class);
+        $first->method('send')->willThrowException(new TransportException('Connection refused.'));
+        $backup = $this->createMock(TransportInterface::class);
+        $backup->expects($this->once())->method('send');
+
+        new FailoverTransport([$first, $backup], 60, new NullLogger(), false)->send(new RawMessage('test'));
+    }
+
+    public function testUnconfirmedDeliveryIsNotRetriedWhenDisabled()
+    {
+        $e = new UnconfirmedDeliveryException('Reply lost.');
+        $calls = 0;
+        $transports = [];
+        for ($i = 0; $i < 2; ++$i) {
+            $transports[$i] = $this->createStub(TransportInterface::class);
+            $transports[$i]->method('send')->willReturnCallback(static function () use ($e, &$calls) {
+                if (1 === ++$calls) {
+                    throw $e;
+                }
+
+                return null;
+            });
+        }
+        $transport = new FailoverTransport($transports, 60, new NullLogger(), false);
+
+        try {
+            $transport->send(new RawMessage('test'));
+            $this->fail('An exception should have been thrown.');
+        } catch (UnconfirmedDeliveryException $thrown) {
+            $this->assertSame($e, $thrown);
+        }
+
+        $this->assertSame(1, $calls);
+
+        $transport->send(new RawMessage('next'));
+
+        $this->assertSame(2, $calls);
     }
 }

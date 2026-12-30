@@ -17,6 +17,7 @@ use Symfony\Component\Clock\Clock;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mime\Email;
@@ -46,11 +47,13 @@ class RoundRobinTransport implements TransportInterface
 
     /**
      * @param TransportInterface[] $transports
+     * @param bool                 $retryUnconfirmed Whether to try the next transport when the previous one may have accepted the message, at the risk of sending it twice
      */
     public function __construct(
         private array $transports,
         private int $retryPeriod = 60,
         private LoggerInterface $logger = new NullLogger(),
+        private bool $retryUnconfirmed = true,
     ) {
         if (!$transports) {
             throw new TransportException(\sprintf('"%s" must have at least one transport configured.', static::class));
@@ -96,6 +99,10 @@ class RoundRobinTransport implements TransportInterface
                 $this->deadTransports[$transport] = $this->now();
                 // A nested send can replace the set of transports tried for this message.
                 $this->triedTransports = $triedTransports;
+
+                if (!$this->retryUnconfirmed && $e instanceof UnconfirmedDeliveryException) {
+                    throw $e;
+                }
             }
         }
 

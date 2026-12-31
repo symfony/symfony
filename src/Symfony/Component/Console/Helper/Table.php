@@ -589,11 +589,14 @@ class Table
         }
 
         if (null !== $title) {
+            $title = $this->closeStyles($title);
             $titleLength = Helper::width(Helper::removeDecoration($formatter = $this->output->getFormatter(), $formattedTitle = \sprintf($titleFormat, $title)));
             $markupLength = Helper::width($markup);
             if ($titleLength > $limit = $markupLength - 4) {
                 $formatLength = Helper::width(Helper::removeDecoration($formatter, \sprintf($titleFormat, '')));
-                $formattedTitle = \sprintf($titleFormat, Helper::substrToWidth($title, $limit - $formatLength - 3).'...');
+                // cutting the title in the middle of its tags would break them, or leave their style open
+                $title = Helper::substrToWidth(Helper::removeDecoration($formatter, $title), $limit - $formatLength - 3).'...';
+                $formattedTitle = \sprintf($titleFormat, OutputFormatter::escape($title));
                 $titleLength = Helper::width(Helper::removeDecoration($formatter, $formattedTitle));
             }
 
@@ -906,7 +909,7 @@ class Table
     }
 
     /**
-     * Closes the styles that a cell leaves open at its end.
+     * Closes the styles that a cell or a title leaves open at its end.
      *
      * With $eol, closes the styles that span a line break at the end of each line, and reopens them on the next line.
      */

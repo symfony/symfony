@@ -237,6 +237,35 @@ class SendgridApiTransportTest extends TestCase
         $this->assertSame($replyTo, $payload['reply_to']['email']);
     }
 
+    #[DataProvider('provideSeveralReplyTo')]
+    public function testSeveralReplyTo(array $replyTo, array $expected)
+    {
+        $email = (new Email())->from('from@example.com')->to('to@example.com')->replyTo(...$replyTo)->text('content');
+
+        $method = new \ReflectionMethod(SendgridApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new SendgridApiTransport('KEY'), $email, Envelope::create($email));
+
+        $this->assertSame($expected, array_intersect_key($payload, ['reply_to' => true, 'reply_to_list' => true]));
+    }
+
+    public static function provideSeveralReplyTo(): iterable
+    {
+        $support = new Address('support@example.com', 'Support');
+
+        yield 'different addresses' => [
+            [$support, 'sales@example.com'],
+            ['reply_to_list' => [['email' => 'support@example.com', 'name' => 'Support'], ['email' => 'sales@example.com']]],
+        ];
+        yield 'with a duplicate' => [
+            [$support, 'support@example.com', 'sales@example.com'],
+            ['reply_to_list' => [['email' => 'support@example.com', 'name' => 'Support'], ['email' => 'sales@example.com']]],
+        ];
+        yield 'same address twice' => [
+            [$support, 'support@example.com'],
+            ['reply_to' => ['email' => 'support@example.com', 'name' => 'Support']],
+        ];
+    }
+
     public function testEnvelopeSenderAndRecipients()
     {
         $from = 'from@example.com';

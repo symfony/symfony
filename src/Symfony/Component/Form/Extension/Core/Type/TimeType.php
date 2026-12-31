@@ -13,6 +13,7 @@ namespace Symfony\Component\Form\Extension\Core\Type;
 
 use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Exception\InvalidConfigurationException;
 use Symfony\Component\Form\Exception\LogicException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\DatePointToDateTimeTransformer;
@@ -78,6 +79,30 @@ class TimeType extends AbstractType
         if ($options['with_seconds']) {
             $format .= ':s';
             $parts[] = 'second';
+        }
+
+        if (null !== $options['reference_date'] && $options['model_timezone'] !== $options['view_timezone']) {
+            $builder->addViewTransformer(new CallbackTransformer(
+                static function ($value) use ($options) {
+                    if (!$value instanceof \DateTimeInterface) {
+                        return $value;
+                    }
+
+                    // submitted times are read on the reference date in the view timezone, so display them on that day
+                    $day = $options['reference_date']->format('Y-m-d');
+                    $viewTimezone = new \DateTimeZone($options['view_timezone'] ?? date_default_timezone_get());
+                    $value = \DateTimeImmutable::createFromInterface($value);
+
+                    foreach ([$value, $value->modify($day), $value->modify($day.' -1 day'), $value->modify($day.' +1 day')] as $date) {
+                        if ($day === $date->setTimezone($viewTimezone)->format('Y-m-d')) {
+                            return $date;
+                        }
+                    }
+
+                    return $value;
+                },
+                static fn ($value) => $value,
+            ));
         }
 
         if ('single_text' === $options['widget']) {

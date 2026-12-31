@@ -157,65 +157,45 @@ final class DkimSigner
     {
         $hash = hash_init('sha256');
         $relaxed = self::CANON_RELAXED === $bodyCanon;
-        $currentLine = '';
-        $emptyCounter = 0;
-        $isSpaceSequence = false;
+        $blankChars = $relaxed ? " \t\n" : "\n";
+        $blanks = '';
         $length = 0;
-        foreach ($body->bodyToIterable() as $chunk) {
-            $canon = '';
-            for ($i = 0, $len = \strlen($chunk); $i < $len; ++$i) {
-                switch ($chunk[$i]) {
-                    case "\r":
-                        break;
-                    case "\n":
-                        // previous char is always \r
-                        if ($relaxed) {
-                            $isSpaceSequence = false;
-                        }
-                        if ('' === $currentLine) {
-                            ++$emptyCounter;
-                        } else {
-                            $currentLine = '';
-                            $canon .= "\r\n";
-                        }
-                        break;
-                    case ' ':
-                    case "\t":
-                        if ($relaxed) {
-                            $isSpaceSequence = true;
-                            break;
-                        }
-                        // no break
-                    default:
-                        if ($emptyCounter > 0) {
-                            $canon .= str_repeat("\r\n", $emptyCounter);
-                            $emptyCounter = 0;
-                        }
-                        if ($isSpaceSequence) {
-                            $currentLine .= ' ';
-                            $canon .= ' ';
-                            $isSpaceSequence = false;
-                        }
-                        $currentLine .= $chunk[$i];
-                        $canon .= $chunk[$i];
-                }
-            }
+        foreach ($body->bodyToIterable() as $data) {
+            // a string attachment comes as a single value, split it to keep the memory low
+            foreach (str_split($data, 65536) as $chunk) {
+                $chunk = str_replace("\r", '', $chunk);
+                $content = rtrim($chunk, $blankChars);
 
-            if ($length + \strlen($canon) >= $maxLength) {
-                $canon = substr($canon, 0, $maxLength - $length);
+                // blanks are part of the hash only when some content follows them
+                if ('' === $content) {
+                    $blanks .= $chunk;
+                    continue;
+                }
+
+                $canon = $blanks.$content;
+                $blanks = substr($chunk, \strlen($content));
+
+                if ($relaxed) {
+                    $canon = str_replace(" \n", "\n", preg_replace('/[ \t]++/', ' ', $canon));
+                }
+                $canon = str_replace("\n", "\r\n", $canon);
+
+                if ($length + \strlen($canon) >= $maxLength) {
+                    $canon = substr($canon, 0, $maxLength - $length);
+                    $length += \strlen($canon);
+                    hash_update($hash, $canon);
+
+                    // nothing after the length limit is part of the hash
+                    return [hash_final($hash, true), $length];
+                }
+
                 $length += \strlen($canon);
                 hash_update($hash, $canon);
-
-                // nothing after the length limit is part of the hash
-                return [hash_final($hash, true), $length];
             }
-
-            $length += \strlen($canon);
-            hash_update($hash, $canon);
         }
 
-        // Add trailing Line return if last line is non empty, and for an empty body with the simple canonicalization
-        if ('' !== $currentLine || (!$relaxed && 0 === $length)) {
+        // Add trailing Line return if the body is not empty, and for an empty body with the simple canonicalization
+        if (!$relaxed || 0 < $length) {
             $lineReturn = substr("\r\n", 0, $maxLength - $length);
             hash_update($hash, $lineReturn);
             $length += \strlen($lineReturn);

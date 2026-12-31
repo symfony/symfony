@@ -24,6 +24,7 @@ use Symfony\Component\KeyManagement\Factory\FactoryRegistry;
 use Symfony\Component\KeyManagement\Local\OpenSslKmsFactory;
 use Symfony\Component\KeyManagement\Local\SealedBoxKmsFactory;
 use Symfony\Component\KeyManagement\Local\SodiumKmsFactory;
+use Symfony\Component\KeyManagement\Local\XWingKmsFactory;
 use Symfony\Component\KeyManagement\Serializer\EnvelopeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 
@@ -39,6 +40,9 @@ return static function (ContainerConfigurator $container) {
             ->tag('key_management.factory')
 
         ->set('key_management.factory.sealed_box', SealedBoxKmsFactory::class)
+            ->tag('key_management.factory')
+
+        ->set('key_management.factory.xwing', XWingKmsFactory::class)
             ->tag('key_management.factory')
 
         ->set('key_management.factory.flysystem', FlysystemKmsFactory::class)

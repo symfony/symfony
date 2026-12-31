@@ -20,6 +20,7 @@ use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\TextType;
 use Doctrine\ORM\Internal\TypeProviderLocator;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -91,6 +92,18 @@ class KeyManagementBundleTest extends TestCase
     public function testAClientReadsItsDsnFromAnEnvVar()
     {
         $_SERVER['KMS_TEST_DSN'] = 'sodium://default?keys[app]='.Base64UrlSafe::encode(random_bytes(32));
+
+        $kernel = new TestKeyManagementKernel('env_dsn', false, $this->varDir);
+        $kernel->boot();
+
+        $kms = $kernel->getContainer()->get('test.kms');
+        $this->assertSame('secret', $kms->decrypt($kms->encrypt('app', 'secret')));
+    }
+
+    #[RequiresFunction('sodium_crypto_kem_enc')]
+    public function testAnXWingClientIsBuiltFromItsDsn()
+    {
+        $_SERVER['KMS_TEST_DSN'] = 'sodium-xwing://?keys[app]='.Base64UrlSafe::encode(sodium_crypto_kem_secretkey(sodium_crypto_kem_keypair()));
 
         $kernel = new TestKeyManagementKernel('env_dsn', false, $this->varDir);
         $kernel->boot();

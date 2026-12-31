@@ -253,7 +253,7 @@ final class TelegramTransportTest extends TransportTestCase
 
         $expectedBody = [
             'chat_id' => 'testChannel',
-            'text' => 'I contain special characters _ * [ ] ( ) ~ ` \> \# \+ \- \= \| \{ \} \. \! \ to send\.',
+            'text' => 'I contain special characters _ * [ ] \( \) ~ ` \> \# \+ \- \= \| \{ \} \. \! \ to send\.',
             'parse_mode' => 'MarkdownV2',
         ];
 
@@ -276,6 +276,9 @@ final class TelegramTransportTest extends TransportTestCase
             'already escaped' => ['Version 1\.2 and \\\\.', 'Version 1\.2 and \\\\\.'],
             'paired markup' => ['*bold* _italic_ __underline__ `code` ~strike~ ||spoiler|| [link](https://symfony.com/)', '*bold* _italic_ __underline__ `code` ~strike~ ||spoiler|| [link](https://symfony\.com/)'],
             'block quotation' => [">Quote\n>More\n**>Expandable\n>Last line||", ">Quote\n>More\n**>Expandable\n>Last line||"],
+            'parentheses' => ['Order (#42) from Jane :)', 'Order \(\#42\) from Jane :\)'],
+            'parentheses next to a link' => ['[docs (en)](https://symfony.com/) (new), [1] (a)', '[docs \(en\)](https://symfony\.com/) \(new\), [1] \(a\)'],
+            'escaped parentheses' => ['\(a\) [b](https://example.com/\(c\))', '\(a\) [b](https://example\.com/\(c\))'],
             'reserved characters outside markup' => ['a > b, a | b, a ! b, **> c', 'a \> b, a \| b, a \! b, **\> c'],
             'custom emoji' => ['![👍](tg://emoji?id=5368324170671202286)', '![👍](tg://emoji?id\=5368324170671202286)'],
         ];

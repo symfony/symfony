@@ -25,6 +25,10 @@ class Query extends AbstractQuery
 {
     public const PAGINATION_OID = \LDAP_CONTROL_PAGEDRESULTS;
 
+    private const LDAP_TIMELIMIT_EXCEEDED = 0x03;
+    private const LDAP_SIZELIMIT_EXCEEDED = 0x04;
+    private const LDAP_ADMINLIMIT_EXCEEDED = 0x0B;
+
     /** @var Result[] */
     private array $results;
 
@@ -97,7 +101,7 @@ class Query extends AbstractQuery
                 }
                 $search = @$func($con, $this->dn, $this->query, $this->options['filter'], $this->options['attrsOnly'], $sizeLimit, $this->options['timeout'], $this->options['deref'], $this->serverctrls);
 
-                if (false === $search) {
+                if (!$search instanceof Result || !ldap_parse_result($con, $search, $errcode, $matcheddn, $errmsg, $referrals, $controls)) {
                     $ldapError = '';
                     if ($errno = ldap_errno($con)) {
                         $ldapError = \sprintf(' LDAP error was [%d] %s', $errno, ldap_error($con));
@@ -112,12 +116,25 @@ class Query extends AbstractQuery
                 $results[] = $search;
                 $itemsLeft -= min($itemsLeft, ldap_count_entries($con, $search));
 
+                $incomplete = match ($errcode) {
+                    // A server can report sizeLimitExceeded even when it returned all the entries requested by maxItems.
+                    self::LDAP_SIZELIMIT_EXCEEDED => $maxItems <= 0 || 0 !== $itemsLeft,
+                    self::LDAP_TIMELIMIT_EXCEEDED, self::LDAP_ADMINLIMIT_EXCEEDED => true,
+                    default => false,
+                };
+                if ($incomplete) {
+                    unset($this->results);
+                    if ($pageControl) {
+                        $this->resetPagination();
+                    }
+
+                    throw new LdapException('Incomplete LDAP search results: '.ldap_err2str($errcode), $errcode);
+                }
+
                 if (0 !== $maxItems && 0 === $itemsLeft) {
                     break;
                 }
                 if ($pageControl) {
-                    ldap_parse_result($con, $search, $errcode, $matcheddn, $errmsg, $referrals, $controls);
-
                     $cookie = $controls[\LDAP_CONTROL_PAGEDRESULTS]['value']['cookie'] ?? '';
                 }
             } while (null !== $cookie && '' !== $cookie);

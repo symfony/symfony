@@ -1,0 +1,10 @@
+Symfony\Component\Validator\Tests\Fixtures\NestedAttribute\Entity:
+  properties:
+    firstName:
+      - NotBlank:
+          groups: registration
+      - All:
+          constraints:
+            - NotNull:
+                groups: registration
+          groups: registration

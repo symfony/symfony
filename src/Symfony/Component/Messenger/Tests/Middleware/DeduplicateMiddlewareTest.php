@@ -12,9 +12,12 @@
 namespace Symfony\Component\Messenger\Tests\Middleware;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\PersistingStoreInterface;
+use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Lock\Store\FlockStore;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Lock\Store\SemaphoreStore;
@@ -26,6 +29,7 @@ use Symfony\Component\Messenger\Middleware\DeduplicateMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedispatchStamp;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
@@ -104,6 +108,24 @@ final class DeduplicateMiddlewareTest extends MiddlewareTestCase
         $decorator->handle($envelope, $this->getStackMock(false));
 
         $decorator->handle($sent->with(new ReceivedStamp('transport')), $this->getStackMock(true));
+    }
+
+    #[TestWith([300.0, 600_000, 900.0])]
+    #[TestWith([300.0, 1_500, 301.5])]
+    #[TestWith([300.0, -1_000, 300.0])]
+    #[TestWith([null, 600_000, null])]
+    public function testLockOutlivesTheDelayOfTheMessage(?float $ttl, int $delay, ?float $lockTtl)
+    {
+        $lock = $this->createStub(SharedLockInterface::class);
+        $lock->method('acquire')->willReturn(true);
+
+        $lockFactory = $this->createMock(LockFactory::class);
+        $lockFactory->expects($this->once())->method('createLockFromKey')->with($this->isInstanceOf(Key::class), $lockTtl, false)->willReturn($lock);
+
+        $envelope = new Envelope(new DummyMessage('Hello'), [new DeduplicateStamp('id', $ttl), new DelayStamp($delay)]);
+        $envelope = (new DeduplicateMiddleware($lockFactory))->handle($envelope, $this->getStackMock(true));
+
+        $this->assertSame($ttl, $envelope->last(DeduplicateStamp::class)->getTtl());
     }
 
     public function testLockIsNotReleasedWhenHandlerThrows()

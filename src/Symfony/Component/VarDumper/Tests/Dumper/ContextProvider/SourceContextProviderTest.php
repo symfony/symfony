@@ -55,6 +55,13 @@ class SourceContextProviderTest extends TestCase
         $this->assertSame($expected, $this->render(new SourceContextProvider(), str_replace("\n", "\r", $source))[0]['file_excerpt']);
     }
 
+    public function testFileRelative()
+    {
+        $this->assertSame('SourceContextProviderTest.php', $this->dump(new SourceContextProvider(null, __DIR__))['file_relative']);
+        $this->assertSame('SourceContextProviderTest.php', $this->dump(new SourceContextProvider(null, __DIR__.\DIRECTORY_SEPARATOR))['file_relative']);
+        $this->assertArrayNotHasKey('file_relative', $this->dump(new SourceContextProvider(null, \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Context')));
+    }
+
     #[DataProvider('provideLines')]
     public function testFileExcerptLineMatchesHtmlDumper(string $line)
     {
@@ -100,6 +107,21 @@ class SourceContextProviderTest extends TestCase
         $dumper->dump((new VarCloner())->cloneVar($s));
 
         return substr(strip_tags($html), 1, -1);
+    }
+
+    private function dump(SourceContextProvider $provider): array
+    {
+        $previous = VarDumper::setHandler(static function () use ($provider, &$context) {
+            $context = $provider->getContext();
+        });
+
+        try {
+            VarDumper::dump(1);
+        } finally {
+            VarDumper::setHandler($previous);
+        }
+
+        return $context;
     }
 
     private function render(SourceContextProvider $provider, string $source): array

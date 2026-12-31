@@ -43,8 +43,10 @@ class NoSuspiciousCharacters extends Constraint
      *
      * Invisible characters include zero-width spaces, the word joiner, bidirectional embeddings, overrides and isolates,
      * and tag characters outside of the flags of England, Scotland and Wales. Invisible characters also include Hangul
-     * fillers that are not part of a syllable and deprecated Khmer inherent vowels. Joiners, variation selectors,
-     * direction marks, the Mongolian vowel separator and soft hyphens are allowed, as some scripts and emoji need them.
+     * fillers that are not part of a syllable, deprecated Khmer inherent vowels, combining grapheme joiners that do not
+     * precede a combining mark and blank Braille patterns that are not next to another Braille pattern. Zero-width joiners
+     * and non-joiners, variation selectors, direction marks, the Mongolian vowel separator and soft hyphens are allowed,
+     * as some scripts and emoji need them.
      */
     public const CHECK_INVISIBLE = 32;
 

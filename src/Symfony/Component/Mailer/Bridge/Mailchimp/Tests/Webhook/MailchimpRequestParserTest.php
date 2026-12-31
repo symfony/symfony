@@ -109,6 +109,29 @@ class MailchimpRequestParserTest extends AbstractRequestParserTestCase
         $this->createRequestParser()->parse($this->createBatchRequest(['event' => 'unknown'] + self::getEvent('opens')), $this->getSecret());
     }
 
+    public function testSentEventWithoutBounceDetails()
+    {
+        $event = self::getEvent('send');
+        $event['msg'] = array_diff_key($event['msg'], ['diag' => true, 'bounce_description' => true, 'smtp_events' => true]);
+
+        [$event] = $this->createRequestParser()->parse($this->createBatchRequest($event), $this->getSecret());
+
+        $this->assertSame('received', $event->getName());
+        $this->assertSame('', $event->getReason());
+    }
+
+    public function testBounceEventWithoutTagsAndMetadata()
+    {
+        $event = self::getEvent('hard_bounce');
+        $event['msg'] = array_diff_key($event['msg'], ['tags' => true, 'metadata' => true]);
+
+        [$event] = $this->createRequestParser()->parse($this->createBatchRequest($event), $this->getSecret());
+
+        $this->assertSame('hard bounce', $event->getReason());
+        $this->assertSame([], $event->getTags());
+        $this->assertSame([], $event->getMetadata());
+    }
+
     private static function getEvent(string $fixture): array
     {
         return json_decode(file_get_contents(__DIR__.'/Fixtures/'.$fixture.'.json'), true)['mandrill_events'][0];

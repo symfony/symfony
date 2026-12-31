@@ -887,6 +887,24 @@ class ContainerBuilderTest extends TestCase
         $this->assertEquals('foobar', $builder->get('foo')->arguments['foo']);
     }
 
+    public function testExpressionWithPrivateServiceAfterCompile()
+    {
+        $container = new ContainerBuilder();
+        $container->register('bar', 'BarClass')
+            ->setProperty('foo', 'private');
+        $container->register('from_argument', 'Bar\FooClass')
+            ->setPublic(true)
+            ->addArgument(['foo' => new Expression('service("bar").foo')]);
+        $container->register('from_factory', 'BarClass')
+            ->setPublic(true)
+            ->setFactory('@=service("bar")');
+
+        $container->compile();
+
+        $this->assertSame('private', $container->get('from_argument')->arguments['foo']);
+        $this->assertSame('private', $container->get('from_factory')->foo);
+    }
+
     public function testEnvExpressionFunction()
     {
         $container = new ContainerBuilder();

@@ -16,6 +16,8 @@ use Symfony\Component\Config\ConfigCacheInterface;
 use Symfony\Component\Config\Resource\ReflectionClassResource;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
+use Symfony\Component\JsonStreamer\NameConverter\NameConverterInterface;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface as SerializerNameConverterInterface;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\GenericType;
@@ -43,6 +45,23 @@ final class StreamerDumper
         private string $cacheDir,
         private ?ConfigCacheFactoryInterface $cacheFactory = null,
     ) {
+    }
+
+    public static function getDefaultCacheDir(NameConverterInterface|SerializerNameConverterInterface|null $nameConverter): string
+    {
+        $key = __DIR__;
+        if (null !== $nameConverter) {
+            $key .= $nameConverter::class;
+            if ($state = (array) $nameConverter) {
+                try {
+                    $key .= serialize($state);
+                } catch (\Exception) {
+                    // Converters with non-serializable dependencies can still use an explicit cache directory.
+                }
+            }
+        }
+
+        return sys_get_temp_dir().'/json_streamer_'.hash('xxh128', $key);
     }
 
     /**

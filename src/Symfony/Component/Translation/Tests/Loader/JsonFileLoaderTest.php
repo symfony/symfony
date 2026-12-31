@@ -31,6 +31,13 @@ class JsonFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLoadWithUtf8Bom()
+    {
+        $catalogue = (new JsonFileLoader())->load(__DIR__.'/../Fixtures/utf8-bom.json', 'en');
+
+        $this->assertSame(['foo' => 'bar'], $catalogue->all('messages'));
+    }
+
     public function testLoadDoesNothingIfEmpty()
     {
         $loader = new JsonFileLoader();

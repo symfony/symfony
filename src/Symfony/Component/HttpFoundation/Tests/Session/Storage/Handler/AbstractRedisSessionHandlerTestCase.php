@@ -14,6 +14,7 @@ namespace Symfony\Component\HttpFoundation\Tests\Session\Storage\Handler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Relay\Cluster as RelayCluster;
 use Relay\Relay;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\RedisSessionHandler;
 
@@ -23,9 +24,9 @@ abstract class AbstractRedisSessionHandlerTestCase extends TestCase
     protected const PREFIX = 'prefix_';
 
     protected RedisSessionHandler $storage;
-    protected \Redis|Relay|\RedisArray|\RedisCluster|\Predis\Client $redisClient;
+    protected \Redis|Relay|RelayCluster|\RedisArray|\RedisCluster|\Predis\Client $redisClient;
 
-    abstract protected function createRedisClient(string $host): \Redis|Relay|\RedisArray|\RedisCluster|\Predis\Client;
+    abstract protected function createRedisClient(string $host): \Redis|Relay|RelayCluster|\RedisArray|\RedisCluster|\Predis\Client;
 
     protected function setUp(): void
     {

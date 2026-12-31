@@ -41,11 +41,13 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
     private array $accessDecisionStack = [];
 
     /**
-     * @param iterable<mixed, VoterInterface> $voters An array or an iterator of VoterInterface instances
+     * @param iterable<mixed, VoterInterface> $voters                        An array or an iterator of VoterInterface instances
+     * @param bool                            $normalizeBackedEnumAttributes Whether to pass string-backed enum attributes to the voters as their value
      */
     public function __construct(
         private iterable $voters = [],
         ?AccessDecisionStrategyInterface $strategy = null,
+        private bool $normalizeBackedEnumAttributes = false,
     ) {
         $this->strategy = $strategy ?? new AffirmativeStrategy();
     }
@@ -68,6 +70,10 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
             }
 
             trigger_deprecation('symfony/security-core', '8.2', 'Passing more than one Security attribute to "%s()" is deprecated, pass a single attribute instead. For an "access_control" rule, move the roles to "allow_if" or to the role hierarchy. The "$allowMultipleAttributes" argument will be removed in 9.0.', __METHOD__);
+        }
+
+        if ($this->normalizeBackedEnumAttributes) {
+            $attributes = array_map(static fn ($attribute) => $attribute instanceof \BackedEnum && \is_string($attribute->value) ? $attribute->value : $attribute, $attributes);
         }
 
         $accessDecision ??= end($this->accessDecisionStack) ?: new AccessDecision();

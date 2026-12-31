@@ -8,6 +8,7 @@ CHANGELOG
  * Add the `token_handlers` section to declare reusable token handlers that `access_token` firewalls reference by name
  * Add the `is_granted` option to access control rules and deprecate their `roles` option
  * Add the `request_attributes` option to access control rules and deprecate their `attributes` option
+ * Add the `normalize_backed_enum_attributes` option to pass string-backed enum attributes to voters as their value
 
 8.2
 ---

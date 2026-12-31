@@ -197,6 +197,11 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
                 ));
         }
 
+        if (!isset($config['access_decision_manager']['service'])) {
+            $container->getDefinition('security.access.decision_manager')->addArgument($config['normalize_backed_enum_attributes']);
+        }
+        $container->getDefinition('controller.is_granted_attribute_listener')->replaceArgument(3, $config['normalize_backed_enum_attributes']);
+
         $container->setParameter('.security.authentication.expose_security_errors', $config['expose_security_errors']);
 
         if (class_exists(Application::class)) {

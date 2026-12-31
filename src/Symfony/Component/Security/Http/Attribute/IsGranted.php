@@ -28,7 +28,7 @@ class IsGranted
     public readonly array $methods;
 
     /**
-     * @param string|Expression|\Closure(IsGrantedContext, mixed $subject):bool                  $attribute     The attribute that will be checked against a given authentication token and optional subject
+     * @param string|\BackedEnum|Expression|\Closure(IsGrantedContext, mixed $subject):bool      $attribute     The attribute that will be checked against a given authentication token and optional subject
      * @param array|string|Expression|\Closure(array<string,mixed>, Request, ?object):mixed|null $subject       An optional subject - e.g. the current object being voted on
      * @param string|null                                                                        $message       A custom message when access is not granted
      * @param int|null                                                                           $statusCode    If set, will throw HttpKernel's HttpException with the given $statusCode; if null, Security\Core's AccessDeniedException will be used
@@ -38,7 +38,7 @@ class IsGranted
      * @stable-parameter-names
      */
     public function __construct(
-        public string|Expression|\Closure $attribute,
+        public string|\BackedEnum|Expression|\Closure $attribute,
         public array|string|Expression|\Closure|null $subject = null,
         public ?string $message = null,
         public ?int $statusCode = null,

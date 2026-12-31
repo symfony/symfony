@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add argument `$normalizeBackedEnumAttributes` to `AccessDecisionManager` to pass string-backed enum attributes to voters as their value
  * [BC BREAK] Allow `Voter::voteOnAttribute()` to return `null` to abstain
 
 8.2

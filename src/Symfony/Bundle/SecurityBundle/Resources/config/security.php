@@ -392,6 +392,7 @@ return static function (ContainerConfigurator $container) {
                 service('security.authorization_checker'),
                 service('security.is_granted_attribute_expression_language')->nullOnInvalid(),
                 closure([service('argument_resolver.request_payload'), 'onKernelControllerArguments'])->lazy(),
+                abstract_arg('whether backed enum attributes are normalized'),
             ])
             ->tag('kernel.event_subscriber')
 

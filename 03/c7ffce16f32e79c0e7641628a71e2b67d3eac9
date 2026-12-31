@@ -1,0 +1,14 @@
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-30T12:33:30Z
+
+Thanks for the review! Inline comments are addressed, and about the rest:
+
+* Remember-me: `RememberMeListener` now keeps the cookie when the failure is an `AuthenticationServiceException`. This also covers the one that `UserBadge` throws when the user provider doesn't return a `UserInterface`, which cleared the cookie before. Tell me if you'd rather limit it to the errors wrapped by the manager.
+* I added a note in UPGRADE-8.3.md for listeners that lock accounts or send alerts.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T15:55:45Z
+
+Thanks Oskar, this answers my questions. I rebased the PR to fix the conflict in `UPGRADE-8.3.md`. I also fixed a test that failed with PHPUnit 13, and updated the description about the remember-me cookie.

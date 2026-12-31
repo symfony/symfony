@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T08:33:44Z
+
+Thanks, this works well. I compared the results with PyYAML on 60,000 random documents.
+
+I pushed a small change. The new pattern now skips at most two tags or anchors before the quoted string. With no limit, a value like `&: &: &: ...` took a time that grows with the square of its length: 3.5 seconds for 120 KB.

@@ -292,6 +292,20 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
                 return;
             }
 
+            if ($kb->matches($data, 'select_first')) {
+                $this->selectedIndex = 0;
+                $this->notifySelectionChange();
+
+                return;
+            }
+
+            if ($kb->matches($data, 'select_last')) {
+                $this->selectedIndex = \count($this->filteredItemIndices) - 1;
+                $this->notifySelectionChange();
+
+                return;
+            }
+
             if ($this->multiselect && $kb->matches($data, 'choice_toggle')) {
                 $this->toggleCurrentItem();
 
@@ -358,6 +372,8 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
             'select_down' => [Key::DOWN],
             'select_page_up' => [Key::PAGE_UP],
             'select_page_down' => [Key::PAGE_DOWN],
+            'select_first' => [Key::HOME],
+            'select_last' => [Key::END],
             'select_confirm' => [Key::ENTER],
             'select_cancel' => [Key::ESCAPE, 'ctrl+c'],
             'cursor_left' => [Key::LEFT, 'ctrl+b'],
@@ -394,6 +410,8 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
             'select_up' => 'Up',
             'select_page_down' => 'Page Down',
             'select_page_up' => 'Page Up',
+            'select_first' => 'First',
+            'select_last' => 'Last',
             'choice_toggle' => 'Toggle',
             'select_confirm' => 'Select',
             'select_cancel' => 'Cancel',

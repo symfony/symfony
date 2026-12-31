@@ -175,6 +175,25 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
             return;
         }
 
+        if ($kb->matches($data, 'select_first')) {
+            if (0 !== $this->selectedIndex) {
+                $this->selectedIndex = 0;
+                $this->invalidate();
+            }
+
+            return;
+        }
+
+        if ($kb->matches($data, 'select_last')) {
+            $nextIndex = \count($this->items) - 1;
+            if ($this->selectedIndex !== $nextIndex) {
+                $this->selectedIndex = $nextIndex;
+                $this->invalidate();
+            }
+
+            return;
+        }
+
         // Activate (cycle value or open submenu)
         if ($kb->matches($data, 'select_confirm') || ' ' === $data) {
             $this->activateCurrentItem();
@@ -267,6 +286,8 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
             'select_down' => [Key::DOWN],
             'select_page_up' => [Key::PAGE_UP],
             'select_page_down' => [Key::PAGE_DOWN],
+            'select_first' => [Key::HOME],
+            'select_last' => [Key::END],
             'select_confirm' => [Key::ENTER],
             'select_cancel' => [Key::ESCAPE, 'ctrl+c'],
             'cursor_left' => [Key::LEFT, 'ctrl+b'],

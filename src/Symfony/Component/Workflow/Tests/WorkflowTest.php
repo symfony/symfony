@@ -121,6 +121,15 @@ class WorkflowTest extends TestCase
         $this->assertTrue($workflow->can($subject, 't6'));
     }
 
+    public function testArcSerializedBeforeConditionsWereIntroducedIsUnconditional()
+    {
+        $arc = unserialize('O:30:"Symfony\Component\Workflow\Arc":2:{s:5:"place";s:5:"draft";s:6:"weight";i:1;}');
+        $workflow = new Workflow(new Definition([], [new Transition('save', [$arc], [$arc])]));
+
+        $this->assertNull($arc->condition);
+        $this->assertSame(['draft' => 1], $workflow->apply(new Subject(['draft' => 1]), 'save')->getPlaces());
+    }
+
     public function testConditionalTargetsAreSelectedOnceBeforeLeaving()
     {
         $subject = new class {
@@ -155,6 +164,29 @@ class WorkflowTest extends TestCase
         $this->assertSame(1, $subject->calls);
         $this->assertSame(['guard', 'leave', 'transition', 'enter', 'enter.submitted', 'enter.review', 'enter.audit', 'entered', 'entered.submitted', 'entered.review', 'entered.audit', 'completed'], $events);
         $this->assertSame(['submitted', 'review', 'approved', 'audit'], $transition->getTos());
+    }
+
+    public function testAnnounceReevaluatesTargetConditionsWithTheUpdatedMarking()
+    {
+        $subject = new class {
+            public array $marking = ['draft' => 1];
+            public array $checks = [];
+
+            public function canSave(): bool
+            {
+                $this->checks[] = $this->marking;
+
+                return 1 === $this->marking['draft'];
+            }
+        };
+        $transition = new Transition('save', 'draft', [new Arc('draft', 2, 'subject.canSave()')]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener('workflow.orders.announce.save', fn () => $this->fail('The transition should no longer be enabled.'));
+        $workflow = new Workflow(new Definition([], [$transition]), null, $dispatcher, 'orders');
+
+        $workflow->apply($subject, 'save');
+
+        $this->assertSame([['draft' => 1], ['draft' => 2]], $subject->checks);
     }
 
     public function testNoMatchingTargetBlocksTheTransition()

@@ -346,6 +346,28 @@ class Connection implements ResetInterface
         }
     }
 
+    /**
+     * @param list<string> $ids
+     */
+    public function ackBatch(array $ids): void
+    {
+        foreach (array_chunk($ids, self::MAX_BATCH_ROWS) as $chunk) {
+            $queryBuilder = $this->driverConnection->createQueryBuilder()
+                ->delete($this->configuration['table_name'])
+                ->where('id IN (?)');
+
+            try {
+                $this->driverConnection->executeStatement($queryBuilder->getSQL(), [$chunk], [ArrayParameterType::STRING]);
+            } catch (DBALException $exception) {
+                throw new TransportException($exception->getMessage(), 0, $exception);
+            }
+
+            foreach ($chunk as $id) {
+                unset($this->deliveredAt[$id]);
+            }
+        }
+    }
+
     public function reject(string $id): bool
     {
         unset($this->deliveredAt[$id]);

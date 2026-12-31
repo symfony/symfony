@@ -92,6 +92,7 @@ use Symfony\Component\Messenger\Tests\Fixtures\ResettableDummyReceiver;
 use Symfony\Component\Messenger\Tests\Fixtures\ThirdMessage;
 use Symfony\Component\Messenger\TraceableMessageBus;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
@@ -2284,6 +2285,116 @@ class WorkerTest extends TestCase
         $worker->run();
 
         $this->assertSame($expectedMessages, $handler->processedMessages);
+    }
+
+    public function testWorkerAcknowledgesOnlySuccessfulMessagesTogether()
+    {
+        $receiver = $this->createMock(BatchAcknowledgingReceiverInterface::class);
+        $receiver->method('get')->willReturn([
+            new Envelope(new DummyMessage('first')),
+            new Envelope(new DummyMessage('second')),
+            new Envelope(new DummyMessage('third')),
+        ], []);
+        $handled = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) use (&$handled) {
+            $event->addStamps(new BusNameStamp('handled'));
+            $handled[] = $event->getEnvelope();
+        });
+        $receiver->expects($this->once())->method('ackBatch')->willReturnCallback(function (array $envelopes) use (&$handled) {
+            $this->assertSame($handled, $envelopes);
+            $this->assertSame(['first', 'second'], \array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $envelopes));
+        });
+        $receiver->expects($this->never())->method('ack');
+        $receiver->expects($this->once())->method('reject')->with($this->callback(static fn (Envelope $envelope) => 'third' === $envelope->getMessage()->getMessage()));
+        $handler = $this->createBatchHandler(static function (array $jobs) {
+            $jobs[0][1]->ack();
+            $jobs[1][1]->ack();
+            $jobs[2][1]->nack(new \RuntimeException('Failed.'));
+        });
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor($handler)],
+        ]))]);
+
+        (new Worker(['queue' => $receiver], $bus, $dispatcher))->run(['stop_when_empty' => true]);
+    }
+
+    public function testWorkerAcknowledgesEarlierMessagesWhenAHandledListenerThrows()
+    {
+        $receiver = $this->createMock(BatchAcknowledgingReceiverInterface::class);
+        $receiver->method('get')->willReturn([new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second'))], []);
+        $receiver->expects($this->once())->method('ackBatch')->with($this->callback(static fn (array $envelopes) => 1 === \count($envelopes) && 'first' === $envelopes[0]->getMessage()->getMessage()));
+        $receiver->expects($this->never())->method('ack');
+        $receiver->expects($this->never())->method('reject');
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor(new DummyBatchHandler())],
+        ]))]);
+        $dispatcher = new EventDispatcher();
+        $failure = new \RuntimeException('Listener failed.');
+        $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) use ($failure) {
+            if ('second' === $event->getEnvelope()->getMessage()->getMessage()) {
+                throw $failure;
+            }
+        });
+
+        try {
+            (new Worker(['queue' => $receiver], $bus, $dispatcher))->run(['stop_when_empty' => true]);
+            $this->fail('The listener should have failed.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame($failure, $e);
+        }
+    }
+
+    public function testWorkerDoesNotReplayAPartiallyAcknowledgedBatch()
+    {
+        $receiver = $this->createMock(BatchAcknowledgingReceiverInterface::class);
+        $receiver->method('get')->willReturn([new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second'))], []);
+        $receiver->expects($this->once())->method('ackBatch')->willThrowException(new TransportException('Connection lost.'));
+        $receiver->expects($this->never())->method('ack');
+        $receiver->expects($this->never())->method('reject');
+        $cooldown = $this->createMock(CooldownStrategyInterface::class);
+        $cooldown->method('checkStatus')->willReturn(CooldownStatus::inactive());
+        $cooldown->expects($this->never())->method('recordSuccess');
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor(new DummyBatchHandler())],
+        ]))]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Connection lost.');
+        (new Worker(['queue' => $receiver], $bus, null, null, null, new MockClock(), null, ['queue' => $cooldown]))->run(['stop_when_empty' => true]);
+    }
+
+    public function testWorkerKeepsBatchAcknowledgementsSeparateByTransport()
+    {
+        $receivers = [];
+        foreach (['first', 'second'] as $name) {
+            $receiver = $receivers[$name] = $this->createMock(BatchAcknowledgingReceiverInterface::class);
+            $messages = new DummyReceiver([[new Envelope(new DummyMessage($name)), new Envelope(new DummyMessage($name))]]);
+            $receiver->method('get')->willReturnCallback($messages->get(...));
+            $receiver->expects($this->once())->method('ackBatch')->willReturnCallback(function (array $envelopes) use ($name) {
+                $this->assertSame([$name, $name], \array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $envelopes));
+            });
+            $receiver->expects($this->never())->method('ack');
+        }
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor(new DummyBatchHandler(null, 5))],
+        ]))]);
+
+        (new Worker($receivers, $bus))->run(['stop_when_empty' => true]);
+    }
+
+    public function testWorkerUsesTheBatchAcknowledgementForTheLastDeferredDelivery()
+    {
+        $receiver = $this->createMock(BatchAcknowledgingReceiverInterface::class);
+        $messages = new DummyReceiver([[new Envelope(new DummyMessage('last'))]]);
+        $receiver->method('get')->willReturnCallback($messages->get(...));
+        $receiver->expects($this->once())->method('ackBatch')->with($this->countOf(1));
+        $receiver->expects($this->never())->method('ack');
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor(new DummyBatchHandler())],
+        ]))]);
+
+        (new Worker(['queue' => $receiver], $bus))->run(['stop_when_empty' => true]);
     }
 
     public function testFullBatchIsProcessedInADispatchOfItsOwn()

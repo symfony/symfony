@@ -67,6 +67,16 @@ class StateMachineValidatorTest extends TestCase
         //           +----+
     }
 
+    public function testUnconditionalTargetMustComeLast()
+    {
+        $transition = new Transition('submit', 'draft', ['review', new Arc('approved', 1, 'subject.amount < 1000')]);
+
+        $this->expectException(InvalidDefinitionException::class);
+        $this->expectExceptionMessage('Only the last output');
+
+        (new StateMachineValidator())->validate(new Definition([], [$transition]), 'orders');
+    }
+
     public function testWithMultipleFroms()
     {
         $this->expectException(InvalidDefinitionException::class);

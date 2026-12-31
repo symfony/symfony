@@ -71,7 +71,10 @@ final class AttributeReader
                     'to' => $this->createArcs($transition->to, $transitionName, $className, $enums),
                     'metadata' => $transition->metadata,
                 ];
-                if (WorkflowType::StateMachine === $attribute->type && (1 < \count($transitionConfig['from']) || 1 < \count($transitionConfig['to']))) {
+                if (WorkflowType::StateMachine === $attribute->type && (
+                    1 < \count($transitionConfig['from'])
+                    || 1 < \count($transitionConfig['to']) && !array_column($transitionConfig['to'], 'condition')
+                )) {
                     throw new LogicException(\sprintf('The "%s" transition of the state machine defined by "%s" must have exactly one input and one output place; repeat the "#[%s]" attribute to define several transitions with the same name.', $transitionName, $className, Transition::class));
                 }
                 if (null !== $transition->guard) {

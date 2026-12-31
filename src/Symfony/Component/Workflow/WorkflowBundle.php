@@ -400,7 +400,7 @@ class WorkflowBundle extends AbstractBundle
                                                     ->stringNode('condition')
                                                         ->resolvesAtCompileTime()
                                                         ->cannotBeEmpty()
-                                                        ->info('An expression that must be true to enter this place.')
+                                                        ->info('An expression that must be true to enter this place. A state machine enters the first matching place.')
                                                         ->example('subject.amount < 1000')
                                                     ->end()
                                                     ->integerNode('weight')

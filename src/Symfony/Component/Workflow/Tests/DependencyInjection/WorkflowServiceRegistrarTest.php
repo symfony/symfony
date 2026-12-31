@@ -142,6 +142,47 @@ class WorkflowServiceRegistrarTest extends TestCase
         }
     }
 
+    public function testStateMachineUsesTheFirstMatchingTarget()
+    {
+        $container = $this->createContainer(['orders' => [
+            'type' => 'state_machine',
+            'transitions' => [
+                'submit' => [
+                    'from' => ['draft', 'revised'],
+                    'to' => [
+                        ['place' => 'approved', 'condition' => 'subject.amount < 1000'],
+                        ['place' => 'pending_review', 'condition' => 'subject.amount < 5000'],
+                        'escalated',
+                    ],
+                ],
+            ],
+        ]]);
+        $container->setAlias('test.orders', 'state_machine.orders')->setPublic(true);
+        $container->compile();
+        $machine = $container->get('test.orders');
+
+        foreach ([999 => 'approved', 1000 => 'pending_review', 5000 => 'escalated'] as $amount => $place) {
+            $subject = (object) ['amount' => $amount, 'marking' => 'draft'];
+            $this->assertTrue($machine->can($subject, 'submit'));
+            $this->assertSame([$place => 1], $machine->apply($subject, 'submit')->getPlaces());
+            $this->assertSame($place, $subject->marking);
+        }
+
+        $subject = (object) ['amount' => 999, 'marking' => 'revised'];
+        $this->assertSame(['approved' => 1], $machine->apply($subject, 'submit')->getPlaces());
+    }
+
+    public function testConditionalStateMachineFromAttribute()
+    {
+        $container = $this->createContainer([], [ConditionalStateMachine::class]);
+        $container->setAlias('test.conditional', 'state_machine.conditional')->setPublic(true);
+        $container->compile();
+        $machine = $container->get('test.conditional');
+
+        $subject = (object) ['amount' => 999, 'marking' => 'draft'];
+        $this->assertSame(['approved' => 1], $machine->apply($subject, 'submit')->getPlaces());
+    }
+
     public function testConditionalTargetFromAttribute()
     {
         $container = $this->createContainer([], [ConditionalWorkflow::class]);
@@ -194,6 +235,13 @@ class WorkflowServiceRegistrarTest extends TestCase
 class ConditionalWorkflow
 {
     #[Transition(from: 'draft', to: ['submitted', new Arc('review', 1, 'needs_review()')])]
+    public const SUBMIT = 'submit';
+}
+
+#[AsWorkflow]
+class ConditionalStateMachine
+{
+    #[Transition(from: 'draft', to: [new Arc('approved', 1, 'subject.amount < 1000'), 'pending_review'])]
     public const SUBMIT = 'submit';
 }
 

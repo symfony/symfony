@@ -378,6 +378,8 @@ class Workflow implements WorkflowInterface
         foreach ($arcs as $key => $arc) {
             if (null !== $arc->condition && !$this->expressionLanguage->evaluate($arc->condition, ['subject' => $subject])) {
                 unset($arcs[$key]);
+            } elseif ($this instanceof StateMachine) {
+                return [$arc];
             }
         }
 

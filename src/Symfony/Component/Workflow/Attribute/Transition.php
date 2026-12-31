@@ -18,7 +18,8 @@ use Symfony\Component\Workflow\Arc;
  *
  * Use it on the constants of the class, whose values are the names of the transitions.
  * Repeat it on a constant to define several transitions with the same name.
- * A transition of a state machine has exactly one input and one output place.
+ * A state machine has one input per transition and enters the first matching output place.
+ * An unconditional output can be used as the last choice.
  *
  * @author Grégoire Pineau <lyrixx@lyrixx.info>
  */

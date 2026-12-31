@@ -68,7 +68,7 @@ class StateMachineGraphvizDumper extends GraphvizDumper
             foreach ($transition->getFroms(true) as $fromArc) {
                 foreach ($transition->getTos(true) as $toArc) {
                     $edge = [
-                        'name' => $transitionName,
+                        'name' => null === $toArc->condition ? $transitionName : $transitionName.' ['.$toArc->condition.']',
                         'to' => $toArc->place,
                         'attributes' => $attributes,
                     ];

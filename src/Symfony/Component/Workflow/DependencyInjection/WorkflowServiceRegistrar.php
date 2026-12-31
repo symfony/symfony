@@ -81,10 +81,12 @@ final class WorkflowServiceRegistrar
         // Global transition counter per workflow
         $transitionCounter = 0;
         foreach ($workflow['transitions'] as $transition) {
+            $hasConditionalTargets = false;
             foreach (['from', 'to'] as $direction) {
                 foreach ($transition[$direction] as $k => $arc) {
                     $arcDefinition = new Definition(Arc::class, [$arc['place'], $arc['weight'] ?? 1]);
                     if (isset($arc['condition'])) {
+                        $hasConditionalTargets = true;
                         $conditions[] = $arc['condition'];
                         $arcDefinition->addArgument($arc['condition']);
                     }
@@ -104,11 +106,12 @@ final class WorkflowServiceRegistrar
                     $transitionsMetadataDefinition->addMethodCall('offsetSet', [new Reference($transitionId), $transition['metadata']]);
                 }
             } elseif ('state_machine' === $type) {
+                $targets = $hasConditionalTargets ? [$transition['to']] : array_chunk($transition['to'], 1);
                 foreach ($transition['from'] as $from) {
-                    foreach ($transition['to'] as $to) {
+                    foreach ($targets as $tos) {
                         $transitionId = \sprintf('.%s.transition.%s', $workflowId, $transitionCounter++);
                         $container->register($transitionId, Transition::class)
-                            ->setArguments([$transition['name'], [$from], [$to]]);
+                            ->setArguments([$transition['name'], [$from], $tos]);
                         $transitions[] = new Reference($transitionId);
                         if (isset($transition['guard'])) {
                             $eventName = \sprintf('workflow.%s.guard.%s', $name, $transition['name']);

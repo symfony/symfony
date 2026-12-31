@@ -99,7 +99,8 @@ class MermaidDumper implements DumperInterface
                         $from = $placeNameMap[$fromArc->place];
                         $to = $placeNameMap[$toArc->place];
 
-                        [$nodeLines, $linkLines] = $this->styleStateMachineTransition($from, $to, $transitionLabel);
+                        $label = null === $toArc->condition ? $transitionLabel : $transitionLabel.' ['.$toArc->condition.']';
+                        [$nodeLines, $linkLines] = $this->styleStateMachineTransition($from, $to, $label);
                     } else {
                         [$nodeLines, $linkLines] = $this->styleWorkflowTransition($placeNameMap, $fromArc, $toArc, $transitionId, $transitionLabel, $transitionMeta);
                     }
@@ -235,7 +236,10 @@ class MermaidDumper implements DumperInterface
             $linkOutput[] = \sprintf('%s-->%s', $placeNameMap[$from->place], $transitionNodeName);
         }
 
-        if ($to->weight > 1) {
+        if (null !== $to->condition) {
+            $label = ($to->weight > 1 ? $to->weight.' ' : '').'['.$to->condition.']';
+            $linkOutput[] = \sprintf('%s-->|%s|%s', $transitionNodeName, str_replace("\n", ' ', $this->escape($label)), $placeNameMap[$to->place]);
+        } elseif ($to->weight > 1) {
             $linkOutput[] = \sprintf('%s-->|%d|%s', $transitionNodeName, $to->weight, $placeNameMap[$to->place]);
         } else {
             $linkOutput[] = \sprintf('%s-->%s', $transitionNodeName, $placeNameMap[$to->place]);

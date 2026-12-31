@@ -46,6 +46,7 @@ class ConfigurationTest extends TestCase
             'identity_stamps' => false,
             'on_behalf_of_stamp' => false,
             'default_bus' => null,
+            'execution_strategy_factory' => null,
             'buses' => ['messenger.bus.default' => ['default_middleware' => ['enabled' => true, 'allow_no_handlers' => false, 'allow_no_senders' => true], 'middleware' => [], 'messages' => [], 'unwrap_exceptions' => false]],
         ], $this->process([]));
     }

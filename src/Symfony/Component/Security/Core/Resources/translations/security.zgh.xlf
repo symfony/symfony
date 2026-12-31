@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target state="needs-review-translation">ⵉⴳⴳⵓⴷⵉ ⵓⵎⴹⴰⵏ ⵏ ⵉⵔⵉⵎⵏ ⵏ ⵓⴽⵛⵛⵓⵎ ⵓⵔ ⵉⵎⵓⵔⵙⵏ. ⴰⵔⵎ ⴷⴰⵖ ⴷⴼⴼⵉⵔ %minutes% ⵜⵓⵙⴷⵉⴷⵉⵏ.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">ⴽⵛⵎ</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">ⵙⵙⴷ ⵅⴼ ⵜⵇⴼⴼⴰⵍⵜ ⴷⴷⴰⵡ ⴰⴷ ⵃⵎⴰ ⴰⴷ ⵜⵙⵙⵏⵜⵎⴷ ⵎⴰⵙ ⵜⵔⵉⴷ ⴰⴷ ⵜⴽⵛⵎⴷ. ⴰⴷ ⵉⴼⴼⵖ ⵡⴰⴽⵓⴷ ⵏ ⵓⵙⵖⵏ ⴰⴷ ⴷⴼⴼⵉⵔ %count% ⵜⵙⵔⴰⴳⵉⵏ.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">ⵙⵙⴷ ⵅⴼ ⵓⵙⵖⵏ ⵃⵎⴰ ⴰⴷ ⵜⵙⵙⵏⵜⵎⴷ ⵎⴰⵙ ⵜⵔⵉⴷ ⴰⴷ ⵜⴽⵛⵎⴷ. ⴰⴷ ⵉⴼⴼⵖ ⵡⴰⴽⵓⴷ ⵏ ⵓⵙⵖⵏ ⴰⴷ ⴷⴼⴼⵉⵔ %count% ⵜⵙⵔⴰⴳⵉⵏ.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">ⵙⵙⴷ ⵅⴼ ⵜⵇⴼⴼⴰⵍⵜ ⴷⴷⴰⵡ ⴰⴷ ⵃⵎⴰ ⴰⴷ ⵜⵙⵙⵏⵜⵎⴷ ⵎⴰⵙ ⵜⵔⵉⴷ ⴰⴷ ⵜⴽⵛⵎⴷ. ⴰⴷ ⵉⴼⴼⵖ ⵡⴰⴽⵓⴷ ⵏ ⵓⵙⵖⵏ ⴰⴷ ⴷⴼⴼⵉⵔ %count% ⵜⵓⵙⴷⵉⴷⵉⵏ.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">ⵙⵙⴷ ⵅⴼ ⵓⵙⵖⵏ ⵃⵎⴰ ⴰⴷ ⵜⵙⵙⵏⵜⵎⴷ ⵎⴰⵙ ⵜⵔⵉⴷ ⴰⴷ ⵜⴽⵛⵎⴷ. ⴰⴷ ⵉⴼⴼⵖ ⵡⴰⴽⵓⴷ ⵏ ⵓⵙⵖⵏ ⴰⴷ ⴷⴼⴼⵉⵔ %count% ⵜⵓⵙⴷⵉⴷⵉⵏ.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

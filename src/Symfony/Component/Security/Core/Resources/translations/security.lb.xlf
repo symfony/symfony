@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Ze vill Feeler beim Umellen, versicht weg erëm an %minutes% Minutten.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Umellen</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Klickt op de Knäppchen hei ënnen, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Stonn of.|Klickt op de Knäppchen hei ënnen, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Stonnen of.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Klickt op de Link, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Stonn of.|Klickt op de Link, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Stonnen of.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Klickt op de Knäppchen hei ënnen, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Minutt of.|Klickt op de Knäppchen hei ënnen, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Minutten of.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Klickt op de Link, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Minutt of.|Klickt op de Link, fir ze bestätegen, datt Dir Iech umelle wëllt. Dëse Link leeft a %count% Minutten of.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

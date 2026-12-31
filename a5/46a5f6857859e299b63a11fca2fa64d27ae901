@@ -1,0 +1,29 @@
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-30T17:28:21Z
+
+Thanks! I pushed two commits.
+
+The first one is about your review: a rule now returns `true`, `false` or `null` only, and the tests no longer use named arguments. I had allowed `int` to stay close to `VoterInterface` and its constants. `?bool` is fine for me, but it sets a precedent: `VoterInterface::vote()` still returns `int`. Should we look at moving it away from the constants too, in another PR?
+
+The second one is because I saw that decorating an alias could lose a rule. With `#[AsDecorator(RulesInterface::class)]`, only the alias is redirected: the voter still calls the original service. If the decorator repeated `#[AsVoter]`, its rule was dropped, so an access it denied could be granted. The build now fails and says to decorate the service instead.
+
+More broadly, I'd like your point of view on decoration as a whole, because it is getting complex. Today:
+
+- when the service is decorated, the voter calls the decorator, with or without `#[AsVoter]` on it;
+- a rule that both declare votes once, and the build fails if they declare it differently;
+- when an alias is decorated, the build fails if the rule is repeated. Otherwise the decorator is never called when voting, without any error. Classic voters behave the same way.
+
+Is this the right level of support for you? We could keep it and document the last case (my preference), make the build stricter, or drop the special handling: a repeated rule would then be a second voter, and under `affirmative` the original one could still grant what the decorator denies.
+
+I compared with `#[AsEventListener]` and `#[AsMessageHandler]`: decorating the service by its id works the same way, and the decorator of an alias is ignored there too. The only difference is when that decorator repeats the attribute: both listeners are called, while `#[AsVoter]` fails the build, because a second vote could hide a denial. So the alias question looks broader than voters. Should it be handled in DependencyInjection, for all these attributes, rather than in this PR?
+
+Good point about `allow_if_all_abstain`, I added it to the docs PR.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T19:30:53Z
+
+Thanks @Neirda24. A decorated rule behaves the same way as a decorated voter does today. And the build error is better than two rules that contradict each other. Let's keep it and document the last case.
+
+About `VoterInterface::vote()`, I'd leave it as is. Changing its return type would break all existing voters. And those that extend `Voter` can already return `?bool`.

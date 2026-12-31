@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Příliš mnoho neúspěšných pokusů o přihlášení, zkuste to prosím znovu za %minutes% minutu.|Příliš mnoho neúspěšných pokusů o přihlášení, zkuste to prosím znovu za %minutes% minuty.|Příliš mnoho neúspěšných pokusů o přihlášení, zkuste to prosím znovu za %minutes% minut.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Přihlásit se</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Kliknutím na tlačítko níže potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% hodinu.|Kliknutím na tlačítko níže potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% hodiny.|Kliknutím na tlačítko níže potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% hodin.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Kliknutím na odkaz potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% hodinu.|Kliknutím na odkaz potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% hodiny.|Kliknutím na odkaz potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% hodin.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Kliknutím na tlačítko níže potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% minutu.|Kliknutím na tlačítko níže potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% minuty.|Kliknutím na tlačítko níže potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% minut.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Kliknutím na odkaz potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% minutu.|Kliknutím na odkaz potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% minuty.|Kliknutím na odkaz potvrďte, že se chcete přihlásit. Platnost tohoto odkazu vyprší za %count% minut.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

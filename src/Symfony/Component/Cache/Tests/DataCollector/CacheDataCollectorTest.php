@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\Cache\Tests\DataCollector;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Cache\Adapter\TraceableAdapter;
 use Symfony\Component\Cache\DataCollector\CacheDataCollector;
@@ -124,6 +126,32 @@ class CacheDataCollectorTest extends TestCase
         $this->assertSame(0, $statistics[self::INSTANCE_NAME]['hits'], 'hits');
         $this->assertSame(0, $statistics[self::INSTANCE_NAME]['misses'], 'misses');
         $this->assertSame(1, $statistics[self::INSTANCE_NAME]['writes'], 'writes');
+    }
+
+    #[DataProvider('provideDeleteCalls')]
+    public function testDeletedKeysAreCounted(string $method, string|array $argument, int $expectedDeletes)
+    {
+        $adapter = new TraceableAdapter(new ArrayAdapter());
+        $adapter->$method($argument);
+
+        $collector = new CacheDataCollector();
+        $collector->addInstance(self::INSTANCE_NAME, $adapter);
+        $collector->collect(new Request(), new Response());
+
+        $statistics = $collector->getStatistics();
+        $this->assertSame(1, $statistics[self::INSTANCE_NAME]['calls'], 'calls');
+        $this->assertSame(0, $statistics[self::INSTANCE_NAME]['reads'], 'reads');
+        $this->assertSame(0, $statistics[self::INSTANCE_NAME]['writes'], 'writes');
+        $this->assertSame($expectedDeletes, $statistics[self::INSTANCE_NAME]['deletes'], 'deletes');
+        $this->assertSame($expectedDeletes, $collector->getTotals()['deletes'], 'total deletes');
+    }
+
+    public static function provideDeleteCalls(): iterable
+    {
+        yield 'deleteItem' => ['deleteItem', 'foo', 1];
+        yield 'delete' => ['delete', 'foo', 1];
+        yield 'deleteItems' => ['deleteItems', ['foo', 'bar'], 2];
+        yield 'deleteItems without keys' => ['deleteItems', [], 0];
     }
 
     public function testCollectBeforeEnd()

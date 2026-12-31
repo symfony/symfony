@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>অনেক বেশি ব্যর্থ লগইন চেষ্টা হয়েছে, অনুগ্রহ করে %minutes% মিনিট পর আবার চেষ্টা করুন।</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">লগ ইন করুন</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">আপনি লগ ইন করতে চান তা নিশ্চিত করতে নিচের বোতামে ক্লিক করুন। %count% ঘণ্টা পরে এই লিঙ্কের মেয়াদ শেষ হবে।</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">আপনি লগ ইন করতে চান তা নিশ্চিত করতে লিঙ্কে ক্লিক করুন। %count% ঘণ্টা পরে এই লিঙ্কের মেয়াদ শেষ হবে।</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">আপনি লগ ইন করতে চান তা নিশ্চিত করতে নিচের বোতামে ক্লিক করুন। %count% মিনিট পরে এই লিঙ্কের মেয়াদ শেষ হবে।</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">আপনি লগ ইন করতে চান তা নিশ্চিত করতে লিঙ্কে ক্লিক করুন। %count% মিনিট পরে এই লিঙ্কের মেয়াদ শেষ হবে।</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

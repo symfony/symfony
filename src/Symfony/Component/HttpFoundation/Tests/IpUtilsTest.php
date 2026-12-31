@@ -65,6 +65,7 @@ class IpUtilsTest extends TestCase
             [false, '10.5.5.5', '10.0.0.0/ 8'],  // non-integer netmask
             [false, '10.5.5.5', '10.0.0.0/+8'],  // non-integer netmask
             [false, '10.5.5.5', '10.0.0.0/-1'],  // negative netmask
+            [false, '10.5.5.5', '10.0.0.0/'.str_repeat('9', 400)], // too large for an integer or a float
         ];
     }
 

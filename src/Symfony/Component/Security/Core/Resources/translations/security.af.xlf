@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Te veel mislukte aanmeldpogings, probeer asseblief weer oor %minutes% minute.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Meld aan</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Klik op die knoppie hieronder om te bevestig dat jy wil aanmeld. Hierdie skakel verval oor %count% uur.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Klik op die skakel om te bevestig dat jy wil aanmeld. Hierdie skakel verval oor %count% uur.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Klik op die knoppie hieronder om te bevestig dat jy wil aanmeld. Hierdie skakel verval oor %count% minuut.|Klik op die knoppie hieronder om te bevestig dat jy wil aanmeld. Hierdie skakel verval oor %count% minute.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Klik op die skakel om te bevestig dat jy wil aanmeld. Hierdie skakel verval oor %count% minuut.|Klik op die skakel om te bevestig dat jy wil aanmeld. Hierdie skakel verval oor %count% minute.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

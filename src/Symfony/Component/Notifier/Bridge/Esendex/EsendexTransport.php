@@ -62,6 +62,8 @@ final class EsendexTransport extends AbstractTransport
             ],
         ];
         $options['accountreference'] ??= $this->accountReference;
+        // The default is GSM, which has no characters like emojis or Cyrillic letters
+        $options['characterset'] ??= 'Auto';
 
         $response = $this->client->request('POST', 'https://'.$this->getEndpoint().'/v1.0/messagedispatcher', [
             'auth_basic' => [$this->email, $this->password],

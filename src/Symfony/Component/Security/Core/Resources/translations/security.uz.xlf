@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Koʻplab muvaffaqiyatsiz kirish urinishlari, iltimos, %minutes% daqiqadan so'ng qayta urinib koʻring.|Koʻplab muvaffaqiyatsiz kirish urinishlari, iltimos, %minutes% daqiqadan so'ng qayta urinib koʻring.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Kirish</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Tizimga kirmoqchi ekaningizni tasdiqlash uchun quyidagi tugmani bosing. Bu havolaning amal qilish muddati %count% soatdan keyin tugaydi.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Tizimga kirmoqchi ekaningizni tasdiqlash uchun havolani bosing. Bu havolaning amal qilish muddati %count% soatdan keyin tugaydi.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Tizimga kirmoqchi ekaningizni tasdiqlash uchun quyidagi tugmani bosing. Bu havolaning amal qilish muddati %count% daqiqadan keyin tugaydi.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Tizimga kirmoqchi ekaningizni tasdiqlash uchun havolani bosing. Bu havolaning amal qilish muddati %count% daqiqadan keyin tugaydi.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

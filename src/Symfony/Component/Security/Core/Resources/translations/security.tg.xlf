@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Кӯшишҳои ноками воридшавӣ аз ҳад зиёданд. Лутфан пас аз %minutes% дақиқа дубора кӯшиш кунед.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Ворид шудан</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Барои тасдиқи хоҳиши ворид шудан тугмаи зерро пахш кунед. Муҳлати амали ин пайванд пас аз %count% соат ба охир мерасад.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Барои тасдиқи хоҳиши ворид шудан пайвандро пахш кунед. Муҳлати амали ин пайванд пас аз %count% соат ба охир мерасад.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Барои тасдиқи хоҳиши ворид шудан тугмаи зерро пахш кунед. Муҳлати амали ин пайванд пас аз %count% дақиқа ба охир мерасад.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Барои тасдиқи хоҳиши ворид шудан пайвандро пахш кунед. Муҳлати амали ин пайванд пас аз %count% дақиқа ба охир мерасад.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

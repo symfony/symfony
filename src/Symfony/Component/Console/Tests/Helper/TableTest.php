@@ -2749,6 +2749,54 @@ class TableTest extends TestCase
         $this->assertSame($expected, $this->getOutputContent($output));
     }
 
+    public function testColspanWithDecoratedBorders()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setStyle((new TableStyle())->setBorderFormat('<info>%s</info>'))
+            ->setHeaders([[new TableCell('A title', ['colspan' => 2])], ['foo', 'bar']])
+            ->setRows([['1', '2']])
+            ->render();
+
+        $expected = <<<'TABLE'
+            +------------+
+            | A title    |
+            +------+-----+
+            | foo  | bar |
+            +------+-----+
+            | 1    | 2   |
+            +------+-----+
+
+            TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
+    public function testStyledCellRowContentFormat()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setStyle((new TableStyle())->setCellRowContentFormat(' <info>%s</info> '))
+            ->setHeaders(['foo', 'bar'])
+            ->setRows([['1', 'C:\\'], [new TableCell('merged cells', ['colspan' => 2])]])
+            ->setColumnMaxWidth(0, 3)
+            ->setColumnMaxWidth(1, 3)
+            ->render();
+
+        $expected = <<<'TABLE'
+            +-----+-----+
+            | foo | bar |
+            +-----+-----+
+            | 1   | C:\ |
+            | merged    |
+            | cells     |
+            +-----------+
+
+            TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
     public function testColumnMaxWidthOfCellAfterColspan()
     {
         $table = new Table($output = $this->getOutputStream());

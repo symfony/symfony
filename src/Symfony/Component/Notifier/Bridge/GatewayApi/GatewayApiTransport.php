@@ -28,6 +28,8 @@ final class GatewayApiTransport extends AbstractTransport
 {
     protected const HOST = 'gatewayapi.com';
 
+    private const GSM_ALPHABET = '/^[\n\f\r -_a-~¡£¤¥§¿ÄÅÆÇÉÑÖØÜßàäåæèéìñòöøùüΓΔΘΛΞΠΣΦΨΩ€]*$/Du';
+
     public function __construct(
         #[\SensitiveParameter] private string $authToken,
         private string $from,
@@ -57,6 +59,8 @@ final class GatewayApiTransport extends AbstractTransport
         $options['sender'] = $message->getFrom() ?: $this->from;
         $options['recipients'] = [['msisdn' => $message->getPhone()]];
         $options['message'] = $message->getSubject();
+        // With the default encoding, characters outside of the GSM alphabet are replaced with question marks
+        $options['encoding'] ??= preg_match(self::GSM_ALPHABET, $message->getSubject()) ? 'UTF8' : 'UCS2';
 
         $endpoint = \sprintf('https://%s/rest/mtsms', $this->getEndpoint());
 

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Event;
 
 use Symfony\Component\Notifier\Message\MessageInterface;
+use Symfony\Component\Notifier\Message\NullMessage;
 
 /**
  * @author Fabien Potencier <fabien@symfony.com>
@@ -56,10 +57,23 @@ class NotificationEvents
      */
     public function getMessages(?string $name = null): array
     {
-        $events = $this->getEvents($name);
         $messages = [];
-        foreach ($events as $event) {
-            $messages[] = $event->getMessage();
+        $queued = [];
+
+        // a message that is queued and then sent in the same process is reported by two events; keep only the first one
+        foreach ($this->getEvents($name) as $event) {
+            $message = $event->getMessage();
+            $id = spl_object_id($message instanceof NullMessage ? $message->getDecoratedMessage() : $message);
+
+            if ($event->isQueued()) {
+                $queued[$id] = ($queued[$id] ?? 0) + 1;
+            } elseif ($queued[$id] ?? 0) {
+                --$queued[$id];
+
+                continue;
+            }
+
+            $messages[] = $message;
         }
 
         return $messages;

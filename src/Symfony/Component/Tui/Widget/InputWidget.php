@@ -35,7 +35,13 @@ class InputWidget extends AbstractWidget implements FocusableInterface
     use FocusableTrait;
     use KeybindingsTrait;
 
+    private const int MAX_UNDO_BYTES = 32 * 1024 * 1024;
+
     private Line $line;
+    /** @var list<Line> */
+    private array $undoStack = [];
+    /** @var list<Line> */
+    private array $redoStack = [];
     private string $prompt = '> ';
     private bool $submitted = false;
     private string $placeholder = '';
@@ -143,7 +149,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
     }
 
     /**
-     * A read-only input keeps the focus and its cursor, and ignores edits and pastes.
+     * A read-only input keeps the focus and its cursor, and ignores edits and pastes, undo and redo included.
      *
      * @return $this
      */
@@ -165,7 +171,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
     /**
      * Limits the number of characters (grapheme clusters) that typing and pasting can bring the value to.
      *
-     * A value given to setValue() is not limited.
+     * A value given to setValue() is not limited, nor one brought back by undo or redo.
      *
      * @param int|null $maxLength null for no limit
      *
@@ -257,6 +263,8 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         $value = StringUtils::stripControlBytes(str_replace(["\r\n", "\r", "\n"], '', StringUtils::sanitizeUtf8($value)));
         // When setting a new value, move cursor to the end of the string
         $newCursor = \strlen($value);
+        $this->undoStack = [];
+        $this->redoStack = [];
         if ($this->line->getText() !== $value || $this->line->getCursor() !== $newCursor) {
             $this->line->setText($value);
             $this->line->setCursor($newCursor);
@@ -283,13 +291,13 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             return;
         }
 
-        $beforeValue = $this->line->getText();
-        $beforeCursor = $this->line->getCursor();
+        $before = clone $this->line;
 
         try {
             // Handle bracketed paste mode
             if (null !== ($pastedText = $this->processBracketedPaste($data)) && !$this->readOnly) {
                 $this->handlePaste($pastedText);
+                $before = clone $this->line;
             }
 
             // Nothing left to route once the paste bytes are peeled off; an
@@ -316,10 +324,31 @@ class InputWidget extends AbstractWidget implements FocusableInterface
                 return;
             }
 
+            // Undo/Redo
+            if ($kb->matches($data, 'undo')) {
+                if (!$this->readOnly && $this->undoStack) {
+                    $this->redoStack[] = $this->line;
+                    $this->line = array_pop($this->undoStack);
+                    $this->notifyChange();
+                }
+
+                return;
+            }
+
+            if ($kb->matches($data, 'redo')) {
+                if (!$this->readOnly && $this->redoStack) {
+                    $this->undoStack[] = $this->line;
+                    $this->line = array_pop($this->redoStack);
+                    $this->notifyChange();
+                }
+
+                return;
+            }
+
             // Deletion (line-level, then word-level, then char-level)
             if ($kb->matches($data, 'delete_to_line_start')) {
                 if (!$this->readOnly && '' !== $this->line->deleteToStart()) {
-                    $this->notifyChange();
+                    $this->notifyEdit($before);
                 }
 
                 return;
@@ -327,7 +356,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
 
             if ($kb->matches($data, 'delete_to_line_end')) {
                 if (!$this->readOnly && '' !== $this->line->deleteToEnd()) {
-                    $this->notifyChange();
+                    $this->notifyEdit($before);
                 }
 
                 return;
@@ -335,7 +364,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
 
             if ($kb->matches($data, 'delete_word_backward')) {
                 if (!$this->readOnly && '' !== ($this->masked ? $this->line->deleteToStart() : $this->line->deleteWordBackward())) {
-                    $this->notifyChange();
+                    $this->notifyEdit($before);
                 }
 
                 return;
@@ -343,7 +372,7 @@ class InputWidget extends AbstractWidget implements FocusableInterface
 
             if ($kb->matches($data, 'delete_char_backward')) {
                 if (!$this->readOnly && $this->line->deleteCharBackward()) {
-                    $this->notifyChange();
+                    $this->notifyEdit($before);
                 }
 
                 return;
@@ -351,16 +380,17 @@ class InputWidget extends AbstractWidget implements FocusableInterface
 
             if ($kb->matches($data, 'delete_char_forward')) {
                 if (!$this->readOnly && $this->line->deleteCharForward()) {
-                    $this->notifyChange();
+                    $this->notifyEdit($before);
                 }
 
                 return;
             }
 
             // Suggestion
-            if (($kb->matches($data, 'accept_suggestion') || $kb->matches($data, 'cursor_right')) && $this->line->getCursor() === \strlen($beforeValue) && null !== $suggestion = $this->findSuggestion()) {
-                $this->setValue($suggestion);
-                $this->notifyChange();
+            if (($kb->matches($data, 'accept_suggestion') || $kb->matches($data, 'cursor_right')) && $this->line->getCursor() === \strlen($before->getText()) && null !== $suggestion = $this->findSuggestion()) {
+                $this->line->setText($suggestion);
+                $this->line->moveCursorToEnd();
+                $this->notifyEdit($before);
 
                 return;
             }
@@ -411,10 +441,10 @@ class InputWidget extends AbstractWidget implements FocusableInterface
                 }
 
                 $this->line->insert($data);
-                $this->notifyChange();
+                $this->notifyEdit($before);
             }
         } finally {
-            if ($this->line->getText() === $beforeValue && $this->line->getCursor() !== $beforeCursor) {
+            if ($this->line->getText() === $before->getText() && $this->line->getCursor() !== $before->getCursor()) {
                 $this->invalidate();
             }
         }
@@ -555,6 +585,8 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             'delete_word_backward' => ['ctrl+w', 'alt+backspace'],
             'delete_to_line_start' => ['ctrl+u'],
             'delete_to_line_end' => ['ctrl+k'],
+            'undo' => ['ctrl+-'],
+            'redo' => ['ctrl+shift+z'],
             'accept_suggestion' => [Key::TAB],
             'submit' => [Key::ENTER],
             'select_cancel' => [Key::ESCAPE, 'ctrl+c'],
@@ -647,8 +679,9 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             return;
         }
 
+        $before = clone $this->line;
         $this->line->insert($cleanText);
-        $this->notifyChange();
+        $this->notifyEdit($before);
     }
 
     /**
@@ -696,6 +729,19 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         $cursor = $this->line->getCursor();
 
         return StringUtils::cutToLength($text, substr($value, 0, $cursor), substr($value, $cursor), $this->maxLength);
+    }
+
+    private function notifyEdit(Line $before): void
+    {
+        $this->undoStack[] = $before;
+        $this->redoStack = [];
+
+        $bytes = array_sum(array_map(static fn (Line $line) => \strlen($line->getText()), $this->undoStack));
+        while (\count($this->undoStack) > 100 || ($bytes > self::MAX_UNDO_BYTES && \count($this->undoStack) > 1)) {
+            $bytes -= \strlen(array_shift($this->undoStack)->getText());
+        }
+
+        $this->notifyChange();
     }
 
     private function notifyChange(): void

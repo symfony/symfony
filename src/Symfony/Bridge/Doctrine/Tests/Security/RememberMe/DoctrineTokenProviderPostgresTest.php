@@ -12,12 +12,12 @@
 namespace Symfony\Bridge\Doctrine\Tests\Security\RememberMe;
 
 use Doctrine\DBAL\Configuration;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\ORM\ORMSetup;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
-use Symfony\Bridge\Doctrine\Security\RememberMe\DoctrineTokenProvider;
 
 #[Group('integration')]
 #[RequiresPhpExtension('pdo_pgsql')]
@@ -30,7 +30,7 @@ class DoctrineTokenProviderPostgresTest extends DoctrineTokenProviderTest
         }
     }
 
-    protected function bootstrapProvider(): DoctrineTokenProvider
+    protected function bootstrapConnection(): Connection
     {
         $config = class_exists(ORMSetup::class) ? ORMSetup::createConfiguration(true) : new Configuration();
         if (class_exists(DefaultSchemaManagerFactory::class)) {
@@ -59,6 +59,6 @@ class DoctrineTokenProviderPostgresTest extends DoctrineTokenProviderTest
             SQL
         );
 
-        return new DoctrineTokenProvider($connection);
+        return $connection;
     }
 }

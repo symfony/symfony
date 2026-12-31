@@ -237,6 +237,19 @@ class HttpClientDataCollectorTest extends TestCase
   --header Accept-Encoding: gzip \\
   --header User-Agent: Symfony HttpClient (Native)',
         ];
+        yield 'HEAD' => [
+            [
+                'method' => 'HEAD',
+                'url' => 'http://localhost:'.self::port().'/json',
+            ],
+            'curl \\
+  --compressed \\
+  --head \\
+  --url http://localhost:'.self::port().'/json \\
+  --header Accept: */* \\
+  --header Accept-Encoding: gzip \\
+  --header User-Agent: Symfony HttpClient (Native)',
+        ];
         yield 'POST with string body' => [
             [
                 'method' => 'POST',

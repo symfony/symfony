@@ -66,6 +66,7 @@ class HostnameValidatorTest extends ConstraintValidatorTestCase
             ['example.co.uk'],
             ['example.fr'],
             ['example.com'],
+            ['example.com.'],
             ['xn--diseolatinoamericano-66b.com'],
             ['xn--ggle-0nda.com'],
             ['www.xn--simulateur-prt-2kb.fr'],
@@ -136,12 +137,22 @@ class HostnameValidatorTest extends ConstraintValidatorTestCase
         return [
             ['example'],
             ['foo.example'],
+            ['foo.EXAMPLE'],
+            ['foo.example.'],
             ['invalid'],
             ['bar.invalid'],
+            ['bar.INVALID'],
+            ['bar.invalid.'],
             ['localhost'],
+            ['localhost.'],
             ['lol.localhost'],
+            ['lol.LOCALHOST'],
+            ['lol.localhost.'],
             ['test'],
             ['abc.test'],
+            ['abc.TEST'],
+            ['abc.test.'],
+            ['abc.Test.'],
         ];
     }
 
@@ -184,6 +195,7 @@ class HostnameValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             ['com'],
+            ['com.'],
             ['net'],
             ['org'],
             ['etc'],

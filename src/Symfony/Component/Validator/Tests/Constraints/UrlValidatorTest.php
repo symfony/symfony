@@ -484,12 +484,16 @@ class UrlValidatorTest extends ConstraintValidatorTestCase
         yield ['https://aaa', false, true];
         yield ['https://localhost', true, false];
         yield ['https://localhost', false, true];
+        yield ['https://localhost.', true, false];
+        yield ['https://localhost.', false, true];
         yield ['http://127.0.0.1', false, true];
         yield ['http://127.0.0.1', true, false];
+        yield ['http://127.0.0.1.', true, false];
         yield ['http://user.pass@local', false, true];
         yield ['http://user.pass@local', true, false];
         yield ['https://example.com', true, true];
         yield ['https://example.com', false, true];
+        yield ['https://example.com.', true, true];
         yield ['http://foo/bar.png', false, true];
         yield ['http://foo/bar.png', true, false];
         yield ['https://example.com.org', true, true];

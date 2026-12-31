@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T05:38:30Z
+
+I pushed another name for the abstract definition: `security.authenticator.abstract_oidc_client`. With `security.authenticator.oidc_login.oidc_client`, a firewall named `oidc_client` would get the same error.

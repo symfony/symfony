@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T08:43:24Z
+
+Thanks. I compared the results on 7,500 random folder trees. Only the ones that failed before change.
+
+I pushed a small fix for Windows. There, a junction in the target was replaced by a real directory, even when the source has a directory at the same place. The iterator leaves the result of `lstat()` in the stat cache, and then `is_dir()` returns `false` for the junction. Now the cache is cleared first, and a new test checks that links to directories are kept.

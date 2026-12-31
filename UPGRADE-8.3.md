@@ -287,6 +287,26 @@ Security
  * [BC BREAK] `Voter::voteOnAttribute()` can now return `null` to abstain.
    Code that calls `voteOnAttribute()`, for example a voter that extends another one, must handle `null`
 
+SecurityBundle
+--------------
+
+ * Deprecate the `roles` and `attributes` options of `access_control` rules.
+   Use `is_granted` for a single role or security attribute and `request_attributes` to match request attributes.
+   For multiple roles, use `allow_if` or the role hierarchy. With the `unanimous` strategy all the roles are required, so combine them with `and` instead of `or`.
+   If a rule already uses `allow_if`, move the role check into the expression.
+
+   ```diff
+    # config/packages/security.yaml
+    security:
+        access_control:
+   -        - { path: ^/admin, roles: ROLE_ADMIN }
+   -        - { path: ^/reports, roles: [ROLE_ACCOUNTANT, ROLE_AUDITOR] }
+   -        - { route: export, attributes: { _format: csv }, roles: ROLE_EXPORT }
+   +        - { path: ^/admin, is_granted: ROLE_ADMIN }
+   +        - { path: ^/reports, allow_if: "is_granted('ROLE_ACCOUNTANT') or is_granted('ROLE_AUDITOR')" }
+   +        - { route: export, request_attributes: { _format: csv }, is_granted: ROLE_EXPORT }
+   ```
+
 Validator
 ---------
 

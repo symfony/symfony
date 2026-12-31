@@ -25,4 +25,4 @@ security:
             remote_user: ~
 
     access_control:
-        - { path: ^/[^/]+/profile, roles: ROLE_USER }
+        - { path: ^/[^/]+/profile, is_granted: ROLE_USER }

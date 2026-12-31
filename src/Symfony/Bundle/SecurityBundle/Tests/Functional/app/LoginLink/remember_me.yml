@@ -20,8 +20,8 @@ security:
                 signature_properties: ['password']
 
     access_control:
-        - { path: ^/profile, roles: IS_AUTHENTICATED_REMEMBERED }
-        - { path: ^/account, roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/profile, is_granted: IS_AUTHENTICATED_REMEMBERED }
+        - { path: ^/account, is_granted: IS_AUTHENTICATED_FULLY }
 
 services:
     login_link_handler:

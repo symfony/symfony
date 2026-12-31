@@ -233,6 +233,13 @@ KeyManagement
    On Vault 1.11 and 1.12, the bridge still refuses it, but Vault 1.10 and older ignore `associated_data` without any warning: encryption succeeds, the ciphertext is not bound to the AAD and decrypts with any AAD.
    The bridge cannot detect it, so upgrade Vault before or with Symfony.
 
+Ldap
+----
+
+ * `Query::execute()` now throws a `Symfony\Component\Ldap\Exception\LdapException` when a server size, time or administrative limit cuts a search short.
+   Previously, the query could return a partial result without reporting the limit.
+   If your application relies on the server's size limit, set `maxItems` to the number of entries you need or use `pageSize` to retrieve all matches in pages when the server supports pagination.
+
 Lock
 ----
 

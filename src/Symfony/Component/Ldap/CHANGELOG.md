@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Throw an `LdapException` when a server size, time or administrative limit cuts a search short
+
 8.2
 ---
 

@@ -241,6 +241,28 @@ class SendoraApiTransportTest extends TestCase
         (new SendoraApiTransport('KEY', $client))->send($email);
     }
 
+    public function testAttachmentsWithoutANameGetOne()
+    {
+        $email = $this->createEmail()
+            ->attach('%PDF-1.7', 'invoice.pdf', 'application/pdf')
+            ->attach('%PDF-1.7', null, 'application/pdf')
+            ->embed('logo-bytes', '', 'image/png')
+            ->attach('BEGIN:VCALENDAR', null, 'text/calendar; method=REQUEST')
+            ->attach('%PDF-1.7', '0', 'application/pdf')
+            ->addPart((new DataPart('%PDF-1.7', null, 'application/pdf'))->setName('terms.pdf'));
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $attachments = json_decode($options['body'], true)['attachments'];
+
+            $this->assertSame(['invoice.pdf', 'attachment-2', 'attachment-3', 'invite.ics', '0', 'terms.pdf'], array_column($attachments, 'name'));
+            $this->assertSame([], array_column($attachments, 'contentId'));
+
+            return new JsonMockResponse(['messageId' => self::MESSAGE_ID]);
+        });
+
+        (new SendoraApiTransport('KEY', $client))->send($email);
+    }
+
     public function testHeaderValuesAreSentUnfoldedAndUnencoded()
     {
         $unsubscribe = '<https://example.se/unsubscribe?token=0123456789abcdef0123456789abcdef0123456789abcdef>, <mailto:unsubscribe@example.se?subject=unsubscribe>';
@@ -454,6 +476,23 @@ class SendoraApiTransportTest extends TestCase
         });
 
         (new SendoraApiTransport('KEY', $client))->send($this->createEmail()->html(''));
+    }
+
+    public function testEmptyAttachmentsAreNotSent()
+    {
+        $email = $this->createEmail()
+            ->attach('', 'report.csv', 'text/csv')
+            ->attach('0', null, 'text/plain');
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $this->assertSame([
+                ['name' => 'attachment-1', 'content' => base64_encode('0'), 'contentType' => 'text/plain'],
+            ], json_decode($options['body'], true)['attachments']);
+
+            return new JsonMockResponse(['messageId' => self::MESSAGE_ID]);
+        });
+
+        (new SendoraApiTransport('KEY', $client))->send($email);
     }
 
     public function testSendThrowsForErrorResponse()

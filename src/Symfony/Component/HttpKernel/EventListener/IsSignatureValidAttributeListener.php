@@ -12,7 +12,7 @@
 namespace Symfony\Component\HttpKernel\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\HttpKernel\Attribute\IsSignatureValid;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
@@ -28,6 +28,7 @@ class IsSignatureValidAttributeListener implements EventSubscriberInterface
 {
     public function __construct(
         private readonly UriSigner $uriSigner,
+        private readonly ?ExpressionLanguage $expressionLanguage = null,
     ) {
     }
 
@@ -39,7 +40,7 @@ class IsSignatureValidAttributeListener implements EventSubscriberInterface
             return;
         }
 
-        $this->processAttribute($event->attribute, $kernelEvent->getRequest());
+        $this->processAttribute($event->attribute, $kernelEvent);
     }
 
     /**
@@ -47,21 +48,30 @@ class IsSignatureValidAttributeListener implements EventSubscriberInterface
      */
     public function onKernelControllerArguments(ControllerArgumentsEvent $event): void
     {
-        $request = $event->getRequest();
-
         foreach ($event->getAttributes(IsSignatureValid::class) as $attribute) {
-            $this->processAttribute($attribute, $request);
+            $this->processAttribute($attribute, $event);
         }
     }
 
-    private function processAttribute(IsSignatureValid $attribute, Request $request): void
+    private function processAttribute(IsSignatureValid $attribute, ControllerArgumentsEvent $event): void
     {
+        $request = $event->getRequest();
         $methods = array_map('strtoupper', $attribute->methods);
         if ($methods && !\in_array($request->getMethod(), $methods, true)) {
             return;
         }
 
-        $this->uriSigner->verify($request);
+        if (null === $attribute->version) {
+            $this->uriSigner->verify($request);
+
+            return;
+        }
+
+        if (!\is_string($version = $event->evaluate($attribute->version, $this->expressionLanguage))) {
+            throw new \TypeError(\sprintf('The value of the "$version" option of the "%s" attribute must evaluate to a string, "%s" given.', IsSignatureValid::class, get_debug_type($version)));
+        }
+
+        $this->uriSigner->verify($request, $version);
     }
 
     public static function getSubscribedEvents(): array

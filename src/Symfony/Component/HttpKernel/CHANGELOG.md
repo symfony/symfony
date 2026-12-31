@@ -7,6 +7,7 @@ CHANGELOG
  * Add `--format=json` and `--format=github` to `lint:expressions`, with GitHub annotations enabled by default in GitHub Actions
  * Add the `$serializer` argument to `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` and the `$serializers` argument to `RequestPayloadValueResolver` and `SerializeControllerResultAttributeListener`
  * Add `Kernel::bootWithContainerConfigurator()` to configure the container before bundles boot
+ * Add the `$version` argument to `#[IsSignatureValid]` and the `$expressionLanguage` argument to `IsSignatureValidAttributeListener` to check the version that was passed to `UriSigner::sign()`
  * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors
 
 8.2

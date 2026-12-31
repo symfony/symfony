@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpKernel\Attribute;
 
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\Exception\SignedUriException;
 
 /**
@@ -34,12 +35,14 @@ final class IsSignatureValid
     public readonly array $methods;
 
     /**
-     * @param string[]|string $methods HTTP methods that require signature validation. An empty array means that no method filtering is done
+     * @param string[]|string                 $methods HTTP methods that require signature validation. An empty array means that no method filtering is done
+     * @param string|Expression|\Closure|null $version The version that was passed to UriSigner::sign(), or an Expression or a Closure evaluating to it; null when the URI was signed without one
      *
      * @stable-parameter-names
      */
     public function __construct(
         array|string $methods = [],
+        public readonly string|Expression|\Closure|null $version = null,
     ) {
         $methods = array_reduce(\array_map('strtoupper', (array) $methods), static fn (array $methods, string $method) => array_merge($methods, preg_split('/\s*,\s*/', $method)), []);
 

@@ -40,7 +40,7 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
             throw new RuntimeException(\sprintf('Unable to send message with the "%s" transport: ', static::class).$e->getMessage(), 0, $e);
         }
 
-        return $this->doSendApi($message, $email, $message->getEnvelope());
+        return $this->doSendApi($message, $this->addEnvelopeRecipientsToBcc($email, $message->getEnvelope()), $message->getEnvelope());
     }
 
     /**
@@ -54,5 +54,25 @@ abstract class AbstractApiTransport extends AbstractHttpTransport
         $ccAndBccAddresses = array_diff(array_map($getAddress, $ccAndBcc), array_map($getAddress, $email->getTo()));
 
         return array_values(array_filter($envelope->getRecipients(), static fn (Address $address) => !\in_array($address, $ccAndBcc, true) && !\in_array($address->getAddress(), $ccAndBccAddresses, true)));
+    }
+
+    /**
+     * An API shows all the "To" recipients to each other, so the recipients that are only in the envelope are sent as "Bcc" instead.
+     */
+    private function addEnvelopeRecipientsToBcc(Email $email, Envelope $envelope): Email
+    {
+        $getAddress = static function (Address $address) {
+            return $address->getAddress();
+        };
+        $recipients = $envelope->getRecipients();
+        $addresses = array_map($getAddress, $recipients);
+        $to = array_map($getAddress, $email->getTo());
+
+        // most APIs require a "To" recipient
+        if (!array_intersect($to, $addresses) || !$hidden = array_diff($addresses, $to, array_map($getAddress, array_merge($email->getCc(), $email->getBcc())))) {
+            return $email;
+        }
+
+        return (clone $email)->addBcc(...array_values(array_intersect_key($recipients, $hidden)));
     }
 }

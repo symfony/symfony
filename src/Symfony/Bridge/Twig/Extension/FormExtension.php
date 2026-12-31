@@ -163,6 +163,10 @@ final class FormExtension extends AbstractExtension
      */
     public function getFieldChoices(FormView $view): iterable
     {
+        if (!($view->vars['duplicate_preferred_choices'] ?? true)) {
+            yield from $this->createFieldChoicesList($view->vars['preferred_choices'], $view->vars['choice_translation_domain']);
+        }
+
         yield from $this->createFieldChoicesList($view->vars['choices'], $view->vars['choice_translation_domain']);
     }
 

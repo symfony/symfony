@@ -171,9 +171,9 @@ class SendoraApiTransportTest extends TestCase
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
             $body = json_decode($options['body'], true);
 
-            $this->assertSame([['email' => 'staging@example.se'], ['email' => 'anna@example.com']], $body['to']);
+            $this->assertSame([['email' => 'anna@example.com']], $body['to']);
             $this->assertSame([['email' => 'bo@example.com', 'name' => 'Bo']], $body['cc']);
-            $this->assertArrayNotHasKey('bcc', $body);
+            $this->assertSame([['email' => 'staging@example.se']], $body['bcc']);
 
             return new JsonMockResponse(['messageId' => self::MESSAGE_ID]);
         });

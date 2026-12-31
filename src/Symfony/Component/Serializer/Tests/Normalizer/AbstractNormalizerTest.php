@@ -427,8 +427,17 @@ class AbstractNormalizerTest extends TestCase
             yield $name.' SplFileInfo' => [$normalizer, \SplFileInfo::class, ['filename' => __FILE__]];
             yield $name.' SplFileObject' => [$normalizer, \SplFileObject::class, ['filename' => __FILE__]];
 
-            if (\extension_loaded('curl')) {
-                yield $name.' CURLFile' => [$normalizer, \CURLFile::class, ['filename' => __FILE__]];
+            foreach ([
+                \CURLFile::class => ['filename' => __FILE__],
+                \mysqli::class => ['hostname' => 'localhost'],
+                \PDO::class => ['dsn' => 'sqlite::memory:'],
+                \SimpleXMLElement::class => ['data' => '<a/>'],
+                \SoapClient::class => ['wsdl' => __FILE__],
+                \SQLite3::class => ['filename' => ':memory:'],
+            ] as $class => $data) {
+                if (class_exists($class, false) && $normalizer->supportsDenormalization($data, $class)) {
+                    yield $name.' '.$class => [$normalizer, $class, $data];
+                }
             }
         }
 

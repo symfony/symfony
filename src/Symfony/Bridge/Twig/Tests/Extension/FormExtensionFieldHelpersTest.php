@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Twig\Tests\Extension;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bridge\Twig\Extension\FormExtension;
 use Symfony\Bridge\Twig\Tests\Extension\Fixtures\StubTranslator;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -352,5 +353,33 @@ class FormExtensionFieldHelpersTest extends FormIntegrationTestCase
 
         $this->assertSame('no', $choicesArray[1]['value']);
         $this->assertSame('[trans]parametrized.no[/trans]', $choicesArray[1]['label']);
+    }
+
+    #[DataProvider('providePreferredChoices')]
+    public function testFieldChoicesWithPreferredChoices(array $choices, bool $duplicatePreferredChoices, array $expected)
+    {
+        $view = $this->factory->createNamed('choice', ChoiceType::class, null, [
+            'choices' => $choices,
+            'preferred_choices' => ['jp', 'de'],
+            'duplicate_preferred_choices' => $duplicatePreferredChoices,
+        ])->createView();
+
+        $fieldChoices = [];
+        foreach ($this->rawExtension->getFieldChoices($view) as $label => $value) {
+            $fieldChoices[] = [$label, is_iterable($value) ? iterator_to_array($value) : $value];
+        }
+
+        $this->assertSame($expected, $fieldChoices);
+    }
+
+    public static function providePreferredChoices(): iterable
+    {
+        $flat = ['France' => 'fr', 'Germany' => 'de', 'Japan' => 'jp'];
+        $grouped = ['Europe' => ['France' => 'fr', 'Germany' => 'de'], 'Asia' => ['Japan' => 'jp']];
+
+        yield 'flat, duplicated' => [$flat, true, [['France', 'fr'], ['Germany', 'de'], ['Japan', 'jp']]];
+        yield 'flat, not duplicated' => [$flat, false, [['Japan', 'jp'], ['Germany', 'de'], ['France', 'fr']]];
+        yield 'grouped, duplicated' => [$grouped, true, [['Europe', ['France' => 'fr', 'Germany' => 'de']], ['Asia', ['Japan' => 'jp']]]];
+        yield 'grouped, not duplicated' => [$grouped, false, [['Europe', ['Germany' => 'de']], ['Asia', ['Japan' => 'jp']], ['Europe', ['France' => 'fr']]]];
     }
 }

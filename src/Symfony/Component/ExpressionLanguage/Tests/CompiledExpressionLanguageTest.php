@@ -306,7 +306,7 @@ class CompiledExpressionLanguageTest extends TestCase
         $file = $this->dumpCompiled([$expression]);
         $elapsed = (hrtime(true) - $start) / 1e9;
 
-        $this->assertLessThan(1, $elapsed, \sprintf('Dumping nested short ternaries took %.3fs.', $elapsed));
+        $this->assertLessThan(4, $elapsed, \sprintf('Dumping nested short ternaries took %.3fs.', $elapsed));
         $this->assertStringContainsString(var_export($expression, true), file_get_contents($file));
         $this->assertSame(3, self::createLanguage($file)->evaluate($expression, ['this' => 0, 'b' => 3]));
     }

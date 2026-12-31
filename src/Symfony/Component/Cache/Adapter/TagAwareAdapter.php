@@ -48,6 +48,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
     private AdapterInterface $pool;
     private AdapterInterface $tags;
     private array $knownTagVersions = [];
+    private \WeakMap $tagVersionSnapshots;
 
     private static \Closure $setCacheItemTags;
     private static \Closure $setTagVersions;
@@ -61,6 +62,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
     ) {
         $this->pool = $itemsPool;
         $this->tags = $tagsPool ?? $itemsPool;
+        $this->tagVersionSnapshots = new \WeakMap();
         self::$setCacheItemTags ??= \Closure::bind(
             static function (array $items, array $itemTags) {
                 foreach ($items as $key => $item) {
@@ -82,11 +84,11 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
             CacheItem::class
         );
         self::$setTagVersions ??= \Closure::bind(
-            static function (array $items, array $tagVersions) {
+            static function (array $items, array $tagVersions, ?\WeakMap $snapshots = null) {
                 foreach ($items as $item) {
                     $versions = [];
                     foreach ($item->newMetadata[CacheItem::METADATA_TAGS] ?? [] as $tag => $v) {
-                        $versions[$tag] = $tagVersions[$tag];
+                        $versions[$tag] = $snapshots[$item][$tag][1] ?? $tagVersions[$tag];
                     }
                     $item->newMetadata[CacheItem::METADATA_TAGS] = $versions;
                 }
@@ -138,6 +140,14 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
     public function hasItem(mixed $key): bool
     {
         return $this->getItem($key)->isHit();
+    }
+
+    public function get(string $key, callable $callback, ?float $beta = null, ?array &$metadata = null): mixed
+    {
+        return $this->doGet($this, $key, $callback, $beta, $metadata, function (CacheItem $item) {
+            // An invalidation that happens during the computation must apply to the computed value
+            $this->tagVersionSnapshots[$item] = $this->knownTagVersions;
+        });
     }
 
     public function getItem(mixed $key): CacheItem
@@ -278,6 +288,7 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
             return false;
         }
         self::validateItemKey($item->getKey());
+        unset($this->tagVersionSnapshots[$item]);
         $this->deferred[$item->getKey()] = $item;
 
         return true;
@@ -289,13 +300,28 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
             return true;
         }
 
-        $tagVersions = $this->getTagVersions((self::$getTagsByKey)($items), true);
-        (self::$setTagVersions)($items, $tagVersions);
+        $tagsByKey = (self::$getTagsByKey)($items);
+
+        foreach ($items as $key => $item) {
+            if (isset($this->tagVersionSnapshots[$item])) {
+                // Keep only the tags of the item, so that updating the known versions doesn't copy all of them
+                $versions = [];
+                foreach ($tagsByKey[$key] as $tag => $v) {
+                    if (isset($this->tagVersionSnapshots[$item][$tag])) {
+                        $versions[$tag] = $this->tagVersionSnapshots[$item][$tag];
+                    }
+                }
+                $this->tagVersionSnapshots[$item] = $versions;
+            }
+        }
+
+        $tagVersions = $this->getTagVersions($tagsByKey, true);
+        (self::$setTagVersions)($items, $tagVersions, $this->tagVersionSnapshots);
 
         $ok = true;
         foreach ($items as $key => $item) {
             if ($this->pool->saveDeferred($item)) {
-                unset($this->deferred[$key]);
+                unset($this->deferred[$key], $this->tagVersionSnapshots[$item]);
             } else {
                 $ok = false;
             }

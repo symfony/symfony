@@ -35,4 +35,24 @@ class ExcludeTimeTriggerTest extends TestCase
         $this->assertEquals(new \DateTimeImmutable('2020-02-20T20:20:21Z'), $scheduled->getNextRunDate(new \DateTimeImmutable('2020-02-20T20:20:20Z')));
         $this->assertEquals(new \DateTimeImmutable('2020-02-20T22:22:23Z'), $scheduled->getNextRunDate(new \DateTimeImmutable('2020-02-20T22:22:22Z')));
     }
+
+    public function testGetNextRunKeepsTheTimezoneOfTheRun()
+    {
+        $inner = $this->createStub(TriggerInterface::class);
+        $inner
+            ->method('getNextRunDate')
+            ->willReturnCallback(static fn (\DateTimeImmutable $d) => $d < ($next = $d->setTime(9, 0)) ? $next : $next->modify('+1 day'));
+
+        $scheduled = new ExcludeTimeTrigger(
+            $inner,
+            new \DateTimeImmutable('2020-02-20T00:00:00Z'),
+            new \DateTimeImmutable('2020-02-22T00:00:00Z')
+        );
+
+        $run = $scheduled->getNextRunDate(new \DateTimeImmutable('2020-02-19 09:00', new \DateTimeZone('America/New_York')));
+        $this->assertSame('2020-02-22T09:00:00-05:00', $run->format(\DateTimeInterface::ATOM));
+
+        $run = $scheduled->getNextRunDate($run);
+        $this->assertSame('2020-02-23T09:00:00-05:00', $run->format(\DateTimeInterface::ATOM));
+    }
 }

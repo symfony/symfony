@@ -808,6 +808,48 @@ class DotenvTest extends TestCase
         rmdir($tmpdir);
     }
 
+    public function testLoadDoesNotRunTheOutputOfCommands()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test cannot be run on Windows.');
+        }
+
+        $vars = ['SYMFONY_DOTENV_VARS', 'SECRET', 'OUTPUT', 'GREETING', 'COPY', 'LITERAL', 'REFERENCE'];
+        $reset = static function () use ($vars): void {
+            foreach ($vars as $var) {
+                unset($_ENV[$var], $_SERVER[$var]);
+                putenv($var);
+            }
+        };
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, <<<'EOTXT'
+            SECRET=secret
+            OUTPUT="$(echo '$(echo ran) ${SECRET} $SECRET')"
+            GREETING="$(echo hi)"
+            COPY="$(echo "$GREETING $SECRET")"
+            LITERAL='$(echo ran)'
+            EOTXT);
+        $path2 = tempnam($tmpdir, 'sf-');
+        file_put_contents($path2, 'REFERENCE="${OUTPUT} ${LITERAL}"');
+
+        $reset();
+        (new Dotenv())->usePutenv()->load($path);
+
+        $this->assertSame('$(echo ran) ${SECRET} $SECRET', getenv('OUTPUT'));
+        $this->assertSame('hi secret', getenv('COPY'));
+
+        (new Dotenv())->usePutenv()->load($path2);
+
+        $this->assertSame('$(echo ran) ${SECRET} $SECRET $(echo ran)', getenv('REFERENCE'));
+
+        $reset();
+        unlink($path);
+        unlink($path2);
+        rmdir($tmpdir);
+    }
+
     public function testLoadEnvResolvesCommandsWithOverriddenVars()
     {
         if ('\\' === \DIRECTORY_SEPARATOR) {

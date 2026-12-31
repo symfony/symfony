@@ -535,7 +535,7 @@ final class Dotenv
         }
     }
 
-    private function resolveCommands(string $value, array $loadedVars): string
+    private function resolveCommands(string $value, array $loadedVars, array $rawVars = []): string
     {
         if (!str_contains($value, '$')) {
             return $value;
@@ -551,7 +551,7 @@ final class Dotenv
             )
         /x';
 
-        return preg_replace_callback($regex, function ($matches) use ($loadedVars) {
+        return preg_replace_callback($regex, function ($matches) use ($loadedVars, $rawVars) {
             if ('\\' === $matches[1]) {
                 return substr($matches[0], 1);
             }
@@ -572,6 +572,12 @@ final class Dotenv
                     $env[$name] = $value;
                 }
             }
+            foreach ($rawVars as $name => $_) {
+                if (isset($_ENV[$name])) {
+                    // the values of the vars being loaded are still escaped
+                    $env[$name] = str_replace(["\x00", '\\\\'], ['$', '\\'], $_ENV[$name]);
+                }
+            }
             $process->setEnv($env);
 
             try {
@@ -580,11 +586,12 @@ final class Dotenv
                 throw $this->createFormatException(\sprintf('Issue expanding a command (%s)', $process->getErrorOutput()));
             }
 
-            return preg_replace('/[\r\n]+$/', '', $process->getOutput());
+            // as in a shell, the output is not expanded again
+            return str_replace(['\\', '$'], ['\\\\', "\x00"], preg_replace('/[\r\n]+$/', '', $process->getOutput()));
         }, $value);
     }
 
-    private function resolveVariables(string $value, array $loadedVars): string
+    private function resolveVariables(string $value, array $loadedVars, array $rawVars = []): string
     {
         if (!str_contains($value, '$')) {
             return $value;
@@ -601,7 +608,7 @@ final class Dotenv
             (?P<closing_brace>\})?             # optional closing brace
         /x';
 
-        $value = preg_replace_callback($regex, function ($matches) use ($loadedVars) {
+        $value = preg_replace_callback($regex, function ($matches) use ($loadedVars, $rawVars) {
             // odd number of backslashes means the $ character is escaped
             if (1 === \strlen($matches['backslashes']) % 2) {
                 return substr($matches[0], 1);
@@ -630,7 +637,7 @@ final class Dotenv
                 $isExternal = true;
             }
 
-            if ('' !== $value && !isset($loadedVars[$name])) {
+            if ('' !== $value && ($isExternal ? !isset($rawVars[$name]) : !isset($loadedVars[$name]))) {
                 if ($isExternal) {
                     // unlike values parsed from a .env file, external ones are not escaped yet
                     $value = str_replace('\\', '\\\\', $value);
@@ -792,7 +799,7 @@ final class Dotenv
         $this->end = 0;
 
         $resolved = $this->resolveCommands($value, $loadedVars);
-        $resolved = $this->resolveVariables($resolved, $loadedVars);
+        $resolved = $this->resolveVariables($resolved, $loadedVars, $this->loadedRawVars);
         $resolved = str_replace(["\x00", '\\\\'], ['$', '\\'], $resolved);
 
         if (null !== $envBackup) {
@@ -837,9 +844,18 @@ final class Dotenv
             }
 
             for ($pass = 0; $pass < 5; ++$pass) {
-                $resolved = [];
+                $resolved = $waiting = [];
+                $hasRun = false;
+                // Commands run once and can use any var, so they come after the other vars
+                uksort($rawVars, static fn ($a, $b) => str_contains($_ENV[$a] ?? '', '$(') <=> str_contains($_ENV[$b] ?? '', '$('));
                 foreach ($rawVars as $name => $_) {
                     if (!str_contains($value = $_ENV[$name] ?? '', '$')) {
+                        continue;
+                    }
+
+                    $isCommand = str_contains($value, '$(');
+                    if ($isCommand && $resolved || $this->isWaitingForVars($name, $value, $rawVars)) {
+                        $waiting[$name] = true;
                         continue;
                     }
 
@@ -862,8 +878,8 @@ final class Dotenv
                         }
                     }
 
-                    $resolvedValue = $this->resolveCommands($value, $loadedVars);
-                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars);
+                    $resolvedValue = $this->resolveCommands($value, $loadedVars, $rawVars);
+                    $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars, $rawVars);
 
                     if (isset($selfReferencingVars[$name])) {
                         if (null !== $envBackup) {
@@ -880,10 +896,25 @@ final class Dotenv
                     }
 
                     if ($value !== $resolvedValue) {
-                        $resolved[$name] = $resolvedValue;
+                        if ($isCommand) {
+                            // the next commands can use this value
+                            $this->populate([$name => $resolvedValue], true);
+                            $hasRun = true;
+                        } else {
+                            $resolved[$name] = $resolvedValue;
+                        }
                     }
                 }
+                if (!$resolved && $hasRun) {
+                    // commands run once, so running them isn't a level of indirection
+                    --$pass;
+                    continue;
+                }
                 if (!$resolved) {
+                    if ($waiting) {
+                        throw new VariableCircularReferenceException('Too many levels of variable indirection in env vars: '.implode(', ', array_keys($waiting)).'.');
+                    }
+
                     break;
                 }
                 $this->populate($resolved, true);
@@ -916,5 +947,23 @@ final class Dotenv
             $this->pendingPutenv = [];
             unset($this->path, $this->data, $this->lineno, $this->cursor, $this->end);
         }
+    }
+
+    /**
+     * Commands run once, so they need the final values of the vars that they use, and are never copied to another var.
+     */
+    private function isWaitingForVars(string $name, string $value, array $rawVars): bool
+    {
+        foreach ($rawVars as $other => $_) {
+            if ($name === $other || !preg_match('/\$(?:\(|\{?'.self::VARNAME_REGEX.')/', $otherValue = $_ENV[$other] ?? '')) {
+                continue;
+            }
+
+            if (str_contains($value.$otherValue, '$(') && preg_match('/\$\{?'.$other.'(?![A-Za-z0-9_])/', $value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -194,10 +194,11 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
         }
 
         $dataArg = [];
+        $body = $trace['options']['body'] ?? '';
 
-        if ($json = $trace['options']['json'] ?? null) {
-            $dataArg[] = '--data-raw '.$this->escapeArgument(self::jsonEncode($json));
-        } elseif ($body = $trace['options']['body'] ?? null) {
+        if (isset($trace['options']['json'])) {
+            $dataArg[] = '--data-raw '.$this->escapeArgument(self::jsonEncode($trace['options']['json']));
+        } elseif ('' !== $body && [] !== $body) {
             if (\is_string($body)) {
                 $dataArg[] = '--data-raw '.$this->escapeArgument($body);
             } elseif (\is_array($body)) {

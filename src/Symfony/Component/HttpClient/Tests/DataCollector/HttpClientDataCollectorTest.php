@@ -380,6 +380,39 @@ class HttpClientDataCollectorTest extends TestCase
         self::assertStringEndsWith("--data-raw 'email=user%40example.com' --data-raw 'text=a%2Bb+%26+c%3Dd'", $curlCommand);
     }
 
+    #[DataProvider('provideFalsyPayloads')]
+    public function testItGeneratesCurlCommandsWithFalsyPayloads(array $options, string $expectedPayload)
+    {
+        $curlCommand = $this->generateCurlCommandFromDebugInfo("> POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: ".\strlen($expectedPayload)."\r\n\r\n", options: $options);
+
+        self::assertStringEndsWith("--data-raw '".$expectedPayload."'", $curlCommand);
+    }
+
+    public static function provideFalsyPayloads(): iterable
+    {
+        yield 'empty JSON array' => [['json' => []], '[]'];
+        yield 'JSON zero' => [['json' => 0], '0'];
+        yield 'JSON false' => [['json' => false], 'false'];
+        yield 'JSON empty string' => [['json' => ''], '""'];
+        yield 'body with a zero' => [['body' => '0'], '0'];
+    }
+
+    #[DataProvider('provideEmptyBodies')]
+    public function testItGeneratesCurlCommandsWithoutDataForEmptyBodies(array $options)
+    {
+        $curlCommand = $this->generateCurlCommandFromDebugInfo("> POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\n\r\n", options: $options);
+
+        self::assertStringEndsWith("--header 'Content-Length: 0'", $curlCommand);
+    }
+
+    public static function provideEmptyBodies(): iterable
+    {
+        yield 'no body' => [[]];
+        yield 'empty string' => [['body' => '']];
+        yield 'empty array' => [['body' => []]];
+        yield 'null' => [['json' => null, 'body' => null]];
+    }
+
     #[RequiresPhpExtension('curl')]
     public function testItGeneratesCurlCommandsForPendingResponses()
     {

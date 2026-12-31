@@ -228,7 +228,8 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter
                             until '0' == cursor;
                         end
 
-                        redis.call('SUNIONSTORE', KEYS[2], id)
+                        -- the temporary set can hold the links of another invalidation that is running or was interrupted
+                        redis.call('SUNIONSTORE', KEYS[2], KEYS[2], id)
                         redis.call('DEL', id)
 
                         return redis.call('SSCAN', KEYS[2], '0', 'COUNT', 5000)
@@ -255,7 +256,10 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter
 
                         local id = KEYS[1]
                         local cursor = table.remove(ARGV)
-                        redis.call('SREM', KEYS[2], unpack(ARGV))
+                        -- the page is empty when another process already removed its links
+                        if 0 < #ARGV then
+                            redis.call('SREM', KEYS[2], unpack(ARGV))
+                        end
 
                         return redis.call('SSCAN', KEYS[2], cursor, 'COUNT', 5000)
             EOLUA;

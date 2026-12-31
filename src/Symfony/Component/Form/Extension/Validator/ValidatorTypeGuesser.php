@@ -134,7 +134,7 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
                 return new TypeGuess(DateType::class, ['input' => 'string'], Guess::HIGH_CONFIDENCE);
 
             case DateTime::class:
-                return new TypeGuess(DateTimeType::class, ['input' => 'string'], Guess::HIGH_CONFIDENCE);
+                return new TypeGuess(DateTimeType::class, ['input' => 'string', 'input_format' => $constraint->format], Guess::HIGH_CONFIDENCE);
 
             case Email::class:
                 return new TypeGuess(EmailType::class, [], Guess::HIGH_CONFIDENCE);
@@ -155,7 +155,7 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
                 return new TypeGuess(LocaleType::class, [], Guess::HIGH_CONFIDENCE);
 
             case Time::class:
-                return new TypeGuess(TimeType::class, ['input' => 'string'], Guess::HIGH_CONFIDENCE);
+                return new TypeGuess(TimeType::class, ['input' => 'string', 'input_format' => $constraint->withSeconds ? 'H:i:s' : 'H:i'], Guess::HIGH_CONFIDENCE);
 
             case Url::class:
                 return new TypeGuess(UrlType::class, [], Guess::HIGH_CONFIDENCE);

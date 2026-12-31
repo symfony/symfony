@@ -7,6 +7,8 @@ CHANGELOG
  * Add argument `$normalizeBackedEnumAttributes` to `AccessDecisionManager` to pass string-backed enum attributes to voters as their value
  * [BC BREAK] Allow `Voter::voteOnAttribute()` to return `null` to abstain
  * Add the `#[AsVoter]` attribute, to turn a method or an invokable class into a voter
+ * Add `EmailVerificationTokenManager` to create and validate the tokens that verify the email addresses of users
+ * Add `EmailVerificationNotification` to send the link that verifies an email address
 
 8.2
 ---

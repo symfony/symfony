@@ -1,0 +1,8 @@
+change_email:
+    path: /change-email
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\EmailVerificationBundle\Controller\EmailVerificationController::change
+    methods: POST
+
+verify_email:
+    path: /verify-email/{token}
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\EmailVerificationBundle\Controller\EmailVerificationController::verify

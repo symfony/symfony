@@ -1,0 +1,16 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+security:
+    providers:
+        in_memory:
+            memory: ~
+
+    firewalls:
+        main:
+            lazy: true
+
+services:
+    Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\EmailVerificationBundle\Controller\EmailVerificationController:
+        autowire: true
+        public: true

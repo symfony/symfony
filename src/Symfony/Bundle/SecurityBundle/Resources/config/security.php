@@ -23,6 +23,7 @@ use Symfony\Bundle\SecurityBundle\Security\FirewallContext;
 use Symfony\Bundle\SecurityBundle\Security\FirewallMap;
 use Symfony\Bundle\SecurityBundle\Security\LazyFirewallContext;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\DependencyInjection\Parameter;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\ExpressionLanguage\ConstantFunctionProvider;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage as BaseExpressionLanguage;
@@ -44,6 +45,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\ClosureVoter;
 use Symfony\Component\Security\Core\Authorization\Voter\ExpressionVoter;
 use Symfony\Component\Security\Core\Authorization\Voter\RoleHierarchyVoter;
 use Symfony\Component\Security\Core\Authorization\Voter\RoleVoter;
+use Symfony\Component\Security\Core\EmailVerification\EmailVerificationTokenManager;
+use Symfony\Component\Security\Core\EmailVerification\EmailVerificationTokenManagerInterface;
 use Symfony\Component\Security\Core\Role\RoleHierarchy;
 use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
 use Symfony\Component\Security\Core\User\ChainUserProvider;
@@ -371,6 +374,15 @@ return static function (ContainerConfigurator $container) {
                 service('security.http_utils'),
                 abstract_arg('path'),
             ])
+
+        // Email verification
+        ->set('security.email_verification.token_manager', EmailVerificationTokenManager::class)
+            ->args([
+                new Parameter('kernel.secret'),
+                3600,
+                service('clock')->nullOnInvalid(),
+            ])
+        ->alias(EmailVerificationTokenManagerInterface::class, 'security.email_verification.token_manager')
 
         // Validator
         ->set('security.validator.user_password', UserPasswordValidator::class)

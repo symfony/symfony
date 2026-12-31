@@ -799,6 +799,8 @@ class PhpStanExtractorTest extends TestCase
     {
         $items = Type::list(Type::object(PhpDocInheritance\Item::class));
 
+        yield 'documented getter without a return tag takes precedence over the setter' => [PhpStanPrefixedTags::class, 'owner', null];
+        yield 'narrowed getter takes precedence over inherited prefixed setter' => [PhpStanPrefixedTags::class, 'manager', null];
         yield 'parent method' => [PhpDocInheritance\ChildDummy::class, 'items', $items];
         yield 'parent method without native types' => [PhpDocInheritance\ChildDummy::class, 'untyped', $items];
         yield 'native type added by the override' => [PhpDocInheritance\ChildDummy::class, 'addedNative', $items];
@@ -986,6 +988,12 @@ interface PhpStanPrefixedTagsInterface
 
     /** @phpstan-return list<string> */
     public function getInherited(): array;
+
+    /** @phpstan-return object|null */
+    public function getManager();
+
+    /** @phpstan-param object|null $manager */
+    public function setManager($manager): void;
 }
 
 class PhpStanPrefixedTags implements PhpStanPrefixedTagsInterface
@@ -1058,5 +1066,25 @@ class PhpStanPrefixedTags implements PhpStanPrefixedTagsInterface
     public function getInherited(): array
     {
         return [];
+    }
+
+    /** The owner. */
+    public function getOwner(): ?PhpDocInheritance\Item
+    {
+        return null;
+    }
+
+    /** @param object|null $owner */
+    public function setOwner($owner): void
+    {
+    }
+
+    public function getManager(): ?PhpDocInheritance\Item
+    {
+        return null;
+    }
+
+    public function setManager($manager): void
+    {
     }
 }

@@ -315,7 +315,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
     /**
      * @param array<string, ?PhpDocNode> $docNodes
      *
-     * @return \Generator<string, Type>
+     * @return \Generator<int, Type>
      */
     private function resolveTypes(array $docNodes, string $class, string $declaringClass, string $selfClass, ?string $parameter = null): \Generator
     {
@@ -333,7 +333,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
                     $context = $this->contexts[$class.'/'.$declaringClass.'/'.$selfClass] ??= $this->createTypeContext($class, $declaringClass, $selfClass);
 
                     try {
-                        yield $prefix => $this->stringTypeResolver->resolve((string) $value->type, $context);
+                        yield $this->stringTypeResolver->resolve((string) $value->type, $context);
                     } catch (ExceptionInterface $e) {
                         if ('@' === $prefix && !$e instanceof UnsupportedException && !$e instanceof InvalidArgumentException) {
                             throw $e;
@@ -354,9 +354,9 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
         $ucFirstProperty = ucfirst($property);
         $inherit = true;
 
-        return $this->getInheritedTypeFromProperty($class, $property)
+        return ($this->getInheritedTypeFromProperty($class, $property)
             ?? $this->getTypeFromMethod($class, $ucFirstProperty, self::ACCESSOR, $inherit)
-            ?? $this->getTypeFromMethod($class, $ucFirstProperty, self::MUTATOR, $inherit);
+            ?? $this->getTypeFromMethod($class, $ucFirstProperty, self::MUTATOR, $inherit)) ?: null;
     }
 
     /**
@@ -401,8 +401,10 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
 
     /**
      * @param bool $inherit Whether a method without a type tag of its own inherits the docblock of the method that it overrides; set to false when the native type of the accessor is more precise than the type that it inherits
+     *
+     * @return Type|false|null False when the getter has its own docblock but no resolvable type, so the setter must not take precedence
      */
-    private function getTypeFromMethod(string $class, string $ucFirstProperty, int $type, bool &$inherit): ?Type
+    private function getTypeFromMethod(string $class, string $ucFirstProperty, int $type, bool &$inherit): Type|false|null
     {
         $prefixes = self::ACCESSOR === $type ? $this->accessorPrefixes : $this->mutatorPrefixes;
         $prefix = null;
@@ -458,7 +460,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
         }
 
         if (!$resolvedType) {
-            return null;
+            return $rawDocNode ? false : null;
         }
 
         return self::MUTATOR === $type && \in_array($prefix, $this->arrayMutatorPrefixes, true) ? Type::list($resolvedType) : $resolvedType;
@@ -492,7 +494,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
                 default => 'var',
             };
 
-            foreach ($this->resolveTypes([$name => $docNode], $class, $docClass->name, $selfClass, $overriddenMember->name) as $prefix => $type) {
+            foreach ($this->resolveTypes([$name => $docNode], $class, $docClass->name, $selfClass, $overriddenMember->name) as $type) {
                 if (!PhpDocInheritance::hasSameNativeType($member, $overriddenMember, $selfClass)) {
                     return null;
                 }
@@ -500,10 +502,10 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
                 if (PhpDocInheritance::fitsAddedNativeType($type, $member, $overriddenMember)) {
                     return $type;
                 }
+            }
 
-                if ('@' === $prefix) {
-                    return false;
-                }
+            if (isset($type)) {
+                return false;
             }
         }
 

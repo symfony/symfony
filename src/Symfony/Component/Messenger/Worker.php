@@ -51,7 +51,12 @@ class Worker
     private bool $shouldStop = false;
     private WorkerMetadata $metadata;
     private array $acks = [];
-    private ?\SplObjectStorage $unacks = null;
+    /**
+     * The messages that wait for a batch handler, by handler, in the order they were received.
+     *
+     * @var array<int, array<int, array{Envelope, NoAutoAckStamp, string, string, object}>>
+     */
+    private array $unacks = [];
     /**
      * @var \SplObjectStorage<object, array{0: string, 1: Envelope}>
      */
@@ -190,8 +195,8 @@ class Worker
         $acks = [];
         $dispatching = true;
         $batch = null;
-        $combine = static function (array $acks) use (&$batch, $receipt): ?array {
-            if ($ack = self::combineBatchAcks($batch, $acks)) {
+        $combine = function (array $acks) use (&$batch, $receipt): ?array {
+            if ($ack = $this->combineBatchAcks($batch, $acks)) {
                 $ack[4] = $receipt;
             }
 
@@ -223,6 +228,10 @@ class Worker
         $acked = !$e && $acks;
         $noAutoAckStamp = $envelope->last(NoAutoAckStamp::class);
 
+        foreach ($envelope->all(NoAutoAckStamp::class) as $stamp) {
+            $this->unacks[spl_object_id($stamp->getHandlerDescriptor()->getBatchHandler())][spl_object_id($stamp)] = [$envelope, $stamp, $transportName, $this->clock->now()->format('U.u'), $receipt];
+        }
+
         if ($acked || $noAutoAckStamp) {
             $batch = [$envelope->withoutAll(AckStamp::class), []];
 
@@ -235,13 +244,6 @@ class Worker
 
         // the ack closure references this list, so emptying it frees the envelopes without waiting for the garbage collector
         $acks = [];
-
-        if ($noAutoAckStamp) {
-            $this->unacks ??= new \SplObjectStorage();
-            foreach ($envelope->all(NoAutoAckStamp::class) as $stamp) {
-                $this->unacks[$stamp->getHandlerDescriptor()->getBatchHandler()] = [$envelope, $transportName, $this->clock->now()->format('U.u'), $receipt];
-            }
-        }
 
         $this->ack();
     }
@@ -343,41 +345,31 @@ class Worker
 
     private function flush(bool|float $force): bool
     {
-        if (!$this->unacks) {
-            return false;
-        }
-
-        if (\is_bool($force)) {
-            $unacks = $this->unacks;
-            $this->unacks = null;
-        } else {
-            $now = $this->clock->now()->format('U.u');
-            $remaining = new \SplObjectStorage();
-            $unacks = new \SplObjectStorage();
-
-            foreach ($this->unacks as $handler) {
-                if ($force <= $now - $this->unacks[$handler][2]) {
-                    $unacks[$handler] = $this->unacks[$handler];
-                } else {
-                    $remaining[$handler] = $this->unacks[$handler];
-                }
+        $flushes = [];
+        $now = $this->clock->now()->format('U.u');
+        foreach ($this->unacks as $id => $unacks) {
+            $last = $unacks[array_key_last($unacks)];
+            if (\is_bool($force) || $force <= $now - $last[3]) {
+                $flushes[$id] = $last;
             }
-
-            $this->unacks = $remaining->count() ? $remaining : null;
-            $force = true;
         }
 
-        if (!$unacks->count()) {
+        if (!$flushes) {
             return false;
         }
 
-        foreach ($unacks as $handler) {
-            [$envelope, $transportName, , $receipt] = $unacks[$handler];
+        if ($force = (bool) $force) {
+            $this->unacks = array_diff_key($this->unacks, $flushes);
+        }
+
+        // when the flush isn't forced, the messages of the handlers that skip it keep waiting
+        foreach ($flushes as [$envelope, $stamp, $transportName, , $receipt]) {
             $heldAcks = \count($this->acks);
             try {
-                $this->bus->dispatch($envelope->withoutAll(AckStamp::class)->with(new FlushBatchHandlersStamp($force)));
+                $this->bus->dispatch($envelope->withoutAll(AckStamp::class)->withoutAll(NoAutoAckStamp::class)->with($stamp, new FlushBatchHandlersStamp($force)));
             } catch (\Throwable $e) {
                 $this->failHeldAcks($heldAcks);
+                $this->forgetUnack($stamp);
                 $envelope = $envelope->withoutAll(NoAutoAckStamp::class);
 
                 if ($e instanceof HandlerFailedException) {
@@ -444,7 +436,7 @@ class Worker
      *
      * @param array{Envelope, list<array>}|null $batch The dispatched envelope and the acks received so far, null once the message has its outcome
      */
-    private static function combineBatchAcks(?array &$batch, array $acks): ?array
+    private function combineBatchAcks(?array &$batch, array $acks): ?array
     {
         if (null === $batch) {
             return null;
@@ -455,7 +447,7 @@ class Worker
             $received[] = [$transportName, $ackEnvelope, $e];
         }
 
-        $pending = [];
+        $pending = $unacked = [];
         $handledStamps = [];
         foreach ($envelope->all(HandledStamp::class) as $stamp) {
             $handledStamps[$stamp->getHandlerName()] = $stamp;
@@ -463,6 +455,7 @@ class Worker
         foreach ($envelope->all(NoAutoAckStamp::class) as $stamp) {
             $name = $stamp->getHandlerDescriptor()->getName();
             $pending[$name] = true;
+            $unacked[$name] = $stamp;
             unset($handledStamps[$name]);
         }
 
@@ -470,6 +463,7 @@ class Worker
         foreach ($received as [, $ackEnvelope, $e]) {
             if ($e instanceof HandlerFailedException) {
                 foreach ($e->getWrappedExceptions() as $name => $exception) {
+                    $this->forgetUnack($unacked[$name] ?? null);
                     unset($pending[$name]);
                     $exceptions[$name] = $exception;
                 }
@@ -479,6 +473,7 @@ class Worker
                 $exceptions[] = $e;
             } elseif ($stamp = $ackEnvelope->last(HandledStamp::class)) {
                 $name = $stamp->getHandlerName();
+                $this->forgetUnack($unacked[$name] ?? null);
                 unset($pending[$name]);
                 $handledStamps[$name] = $stamp;
             }
@@ -499,6 +494,20 @@ class Worker
         $envelope = $envelope->withoutAll(NoAutoAckStamp::class)->withoutAll(HandledStamp::class)->with(...array_values($handledStamps));
 
         return [$received[0][0], $envelope, $exceptions ? new HandlerFailedException($envelope, $exceptions) : null];
+    }
+
+    private function forgetUnack(?NoAutoAckStamp $stamp): void
+    {
+        if (!$stamp) {
+            return;
+        }
+
+        $id = spl_object_id($stamp->getHandlerDescriptor()->getBatchHandler());
+        unset($this->unacks[$id][spl_object_id($stamp)]);
+
+        if (!($this->unacks[$id] ?? true)) {
+            unset($this->unacks[$id]);
+        }
     }
 
     /**

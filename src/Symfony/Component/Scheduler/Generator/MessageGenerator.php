@@ -120,6 +120,7 @@ final class MessageGenerator implements MessageGeneratorInterface
                 $sent = $done[$id] ?? 0;
                 $size = 0;
                 $started = $failed = false;
+                $retried = 0 === ($done[$id] ?? null);
                 try {
                     $messages = $recurringMessage->getMessages($context);
                     // other providers might not return the same messages after a restart
@@ -159,7 +160,8 @@ final class MessageGenerator implements MessageGeneratorInterface
                         }
                     }
 
-                    $done[$id] = $failed || $sent < $size ? $sent : true;
+                    // a run whose provider failed is tried only once more, so that a broken provider doesn't stop the worker again and again
+                    $done[$id] = ($failed && !$retried) || $sent < $size ? $sent : true;
                     $isLast = ($heap->isEmpty() || $heap->top()[0] > $time) && !\in_array(0, $done, true);
 
                     if ($lockLost || $sent < $size) {

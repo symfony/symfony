@@ -617,6 +617,29 @@ class MessageGeneratorTest extends TestCase
         }
     }
 
+    public function testRunIsSkippedWhenItsProviderFailsAgainAfterRestart()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $provider = $this->createStub(MessageProviderInterface::class);
+        $provider->method('getId')->willReturn('provider');
+        $provider->method('getMessages')->willThrowException(new \RuntimeException('Provider failed.'));
+        $this->assertSame([], iterator_to_array($this->createGenerator($clock, $cache, $provider)->getMessages(), false));
+        $clock->sleep(60);
+        $failures = 0;
+
+        for ($i = 0; $i < 4; ++$i) {
+            try {
+                iterator_to_array($this->createGenerator($clock, $cache, $provider)->getMessages(), false);
+            } catch (\RuntimeException) {
+                ++$failures;
+            }
+            $clock->sleep(1);
+        }
+
+        $this->assertSame(2, $failures);
+    }
+
     public function testRestartWithReorderedMessagesSkipsAllCompletedRuns()
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));

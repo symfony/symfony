@@ -1111,7 +1111,7 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
      * When neither the firewall nor the application configures an access denied handler or an access denied URL,
      * the listener falls back on the "security.fallback_access_denied_handler.<firewall>" handler an authenticator
      * factory of that firewall may have registered, as AccessTokenFactory does to answer the RFC 6750 §3.1
-     * challenge. That handler hands back every denial no scope took part in, so an application-wide handler keeps
+     * challenge. That handler hands back every denial no OAuth2 attribute took part in, so an application-wide handler keeps
      * answering those, and an application-wide URL keeps being rendered.
      */
     private function createExceptionListener(ContainerBuilder $container, array $config, string $id, ?string $defaultEntryPoint, bool $stateless): string

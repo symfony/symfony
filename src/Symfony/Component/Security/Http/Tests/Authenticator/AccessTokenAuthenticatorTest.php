@@ -424,6 +424,38 @@ class AccessTokenAuthenticatorTest extends TestCase
         $this->assertSame([], $authenticator->createToken($passport, 'main')->getAttribute(AccessTokenAuthenticator::SCOPE_ATTRIBUTE));
     }
 
+    #[DataProvider('provideUserAuthenticationClaims')]
+    public function testTheUserAuthenticationIsExposedAsTokenAttributes(array $claims, array $expectedAttributes)
+    {
+        $accessTokenHandler = $this->createStub(AccessTokenHandlerInterface::class);
+        $accessTokenHandler
+            ->method('getUserBadgeFrom')
+            ->willReturn(new UserBadge('john', static fn () => new InMemoryUser('john', null), $claims));
+
+        $authenticator = new AccessTokenAuthenticator($accessTokenHandler, new HeaderAccessTokenExtractor());
+        $passport = $authenticator->authenticate(Request::create('/test', 'GET', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer VALID_ACCESS_TOKEN']));
+
+        $attributes = $authenticator->createToken($passport, 'main')->getAttributes();
+        unset($attributes[AccessTokenAuthenticator::SCOPE_ATTRIBUTE]);
+
+        $this->assertSame($expectedAttributes, $attributes);
+    }
+
+    public static function provideUserAuthenticationClaims(): iterable
+    {
+        yield 'the claims of RFC 9470 §6.1' => [['acr' => 'myACR', 'auth_time' => 1646340198], [AccessTokenAuthenticator::ACR_ATTRIBUTE => 'myACR', AccessTokenAuthenticator::AUTH_TIME_ATTRIBUTE => 1646340198]];
+        yield 'an authentication time with a fraction' => [['auth_time' => 1646340198.5], [AccessTokenAuthenticator::AUTH_TIME_ATTRIBUTE => 1646340198.5]];
+        yield 'a class is kept as it is' => [['acr' => ' myACR '], [AccessTokenAuthenticator::ACR_ATTRIBUTE => ' myACR ']];
+        yield 'no claim at all' => [['sub' => 'john'], []];
+        yield 'an authentication time that is a string' => [['auth_time' => '1646340198'], []];
+        yield 'an authentication time that is a boolean' => [['auth_time' => true], []];
+        yield 'an authentication time that is null' => [['auth_time' => null], []];
+        yield 'an authentication time that is infinite' => [['auth_time' => \INF], []];
+        yield 'an empty class' => [['acr' => ''], []];
+        yield 'a class that is a list' => [['acr' => ['myACR']], []];
+        yield 'a class that is a number' => [['acr' => 1], []];
+    }
+
     public function testUnsupportedReasons()
     {
         $authenticator = new AccessTokenAuthenticator($this->createStub(AccessTokenHandlerInterface::class), new HeaderAccessTokenExtractor());

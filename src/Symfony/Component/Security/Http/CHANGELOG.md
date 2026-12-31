@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+ * Expose the `acr` and `auth_time` claims of an access token as the `oauth2_acr` and `oauth2_auth_time` token attributes, and add `OAuth2UserAuthenticationVoter` to require them with the `OAUTH2_ACR(...)` and `OAUTH2_MAX_AGE(...)` attributes
+ * Make `InsufficientScopeAccessDeniedHandler` answer a denial of `OAUTH2_ACR(...)` or `OAUTH2_MAX_AGE(...)` with the RFC 9470 `insufficient_user_authentication` challenge
 
 8.2
 ---

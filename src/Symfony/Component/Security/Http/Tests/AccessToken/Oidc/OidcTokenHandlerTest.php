@@ -35,10 +35,13 @@ use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\User\OidcUser;
+use Symfony\Component\Security\Http\AccessToken\HeaderAccessTokenExtractor;
 use Symfony\Component\Security\Http\AccessToken\Oidc\Exception\InvalidSignatureException;
 use Symfony\Component\Security\Http\AccessToken\Oidc\OidcTokenHandler;
+use Symfony\Component\Security\Http\Authenticator\AccessTokenAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Contracts\Cache\ItemInterface;
 
@@ -92,6 +95,18 @@ class OidcTokenHandlerTest extends TestCase
     {
         yield ['sub', 'e21bf182-1538-406e-8ccb-e25a17aba39f'];
         yield ['email', 'foo@example.com'];
+    }
+
+    public function testTheUserAuthenticationOfTheTokenReachesTheSecurityToken()
+    {
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), self::getJWKSet(), self::AUDIENCE, ['https://www.example.com'], 'sub', null, new Clock(), 0, true);
+        $authenticator = new AccessTokenAuthenticator($handler, new HeaderAccessTokenExtractor());
+        $accessToken = self::buildJWS(json_encode(['acr' => 'myACR', 'auth_time' => 1646340198] + self::getValidClaims()));
+
+        $token = $authenticator->createToken($authenticator->authenticate(Request::create('/', 'GET', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$accessToken])), 'main');
+
+        $this->assertSame('myACR', $token->getAttribute(AccessTokenAuthenticator::ACR_ATTRIBUTE));
+        $this->assertSame(1646340198, $token->getAttribute(AccessTokenAuthenticator::AUTH_TIME_ATTRIBUTE));
     }
 
     #[DataProvider('getInvalidTokens')]

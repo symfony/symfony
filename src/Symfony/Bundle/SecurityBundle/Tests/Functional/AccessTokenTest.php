@@ -24,6 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Security\Handler\IntrospectionResponseFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -33,6 +34,8 @@ use Symfony\Component\Security\Http\Authenticator\AccessTokenAuthenticator;
 
 class AccessTokenTest extends AbstractWebTestCase
 {
+    use ClockSensitiveTrait;
+
     public function testNoTokenHandlerConfiguredShouldFail()
     {
         $this->expectException(InvalidConfigurationException::class);
@@ -269,6 +272,60 @@ class AccessTokenTest extends AbstractWebTestCase
     {
         $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_scope.yml']);
         $client->request('GET', '/bar', [], [], ['HTTP_AUTHORIZATION' => 'Bearer VALID_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertFalse($response->headers->has('WWW-Authenticate'));
+    }
+
+    public function testAccessControlGrantedOnTheClassOfTheUserAuthentication()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_step_up.yml']);
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer PHISHING_RESISTANT_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['message' => 'Welcome @dunglas!'], json_decode($response->getContent(), true));
+    }
+
+    public function testAccessControlDeniedOnTheClassOfTheUserAuthentication()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_step_up.yml']);
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer PASSWORD_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('Bearer realm="My API",error="insufficient_user_authentication",error_description="The authentication event associated with the access token presented with the request does not meet the authentication requirements of the protected resource.",acr_values="phrh phr"', $response->headers->get('WWW-Authenticate'));
+        $this->assertSame('text/plain; charset=UTF-8', $response->headers->get('Content-Type'));
+        $this->assertSame('The authentication event associated with the access token presented with the request does not meet the authentication requirements of the protected resource.', $response->getContent());
+    }
+
+    public function testIsGrantedGrantedOnARecentUserAuthentication()
+    {
+        self::mockTime('@2000000300');
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_step_up.yml']);
+        $client->request('GET', '/recent', [], [], ['HTTP_AUTHORIZATION' => 'Bearer PASSWORD_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['message' => 'Welcome @dunglas!'], json_decode($response->getContent(), true));
+    }
+
+    public function testIsGrantedDeniedOnAnOldUserAuthentication()
+    {
+        self::mockTime('@2000000301');
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_step_up.yml']);
+        $client->request('GET', '/recent', [], [], ['HTTP_AUTHORIZATION' => 'Bearer PHISHING_RESISTANT_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('Bearer realm="My API",error="insufficient_user_authentication",error_description="The authentication event associated with the access token presented with the request does not meet the authentication requirements of the protected resource.",max_age="300"', $response->headers->get('WWW-Authenticate'));
+    }
+
+    public function testADenialNoUserAuthenticationTookPartInKeepsThePlainForbiddenResponse()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_step_up.yml']);
+        $client->request('GET', '/bar', [], [], ['HTTP_AUTHORIZATION' => 'Bearer PHISHING_RESISTANT_ACCESS_TOKEN']);
         $response = $client->getResponse();
 
         $this->assertSame(403, $response->getStatusCode());

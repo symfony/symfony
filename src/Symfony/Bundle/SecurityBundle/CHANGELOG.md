@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Require the authentication class and the age of the user authentication behind an access token with the `OAUTH2_ACR(...)` and `OAUTH2_MAX_AGE(...)` attributes, and answer a denial with the RFC 9470 `insufficient_user_authentication` challenge
 
 8.2
 ---

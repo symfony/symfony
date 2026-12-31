@@ -93,6 +93,17 @@ class OAuth2TokenHandlerTest extends TestCase
         $passport->getUser();
     }
 
+    public function testTheUserAuthenticationOfTheIntrospectionResponseReachesTheToken()
+    {
+        $client = new MockHttpClient([new JsonMockResponse(self::activeClaims(['sub' => 'jdoe', 'acr' => 'myACR', 'auth_time' => 1646340198]))]);
+        $authenticator = new AccessTokenAuthenticator(self::createHandler($client), new HeaderAccessTokenExtractor());
+
+        $token = $authenticator->createToken($authenticator->authenticate(Request::create('/', 'GET', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer a-secret-token'])), 'main');
+
+        $this->assertSame('myACR', $token->getAttribute(AccessTokenAuthenticator::ACR_ATTRIBUTE));
+        $this->assertSame(1646340198, $token->getAttribute(AccessTokenAuthenticator::AUTH_TIME_ATTRIBUTE));
+    }
+
     public function testFallsBackToTheUsernameClaim()
     {
         $client = new MockHttpClient([new JsonMockResponse(self::activeClaims(['username' => 'jdoe']))]);

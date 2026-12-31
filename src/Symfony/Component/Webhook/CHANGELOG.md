@@ -7,6 +7,7 @@ CHANGELOG
  * Add `WebhookReceivedEvent` and `WebhookRejectedEvent`, dispatched by the webhook controller when a delivery is accepted or rejected by its request parser
  * Add `WebhookDeliveryStamp` to the `ConsumeRemoteEventMessage` messages dispatched by the webhook controller, to identify the delivery they come from
  * Add `InboundWebhookDataCollector` to show inbound webhook deliveries in the profiler
+ * Deprecate `RequestParserInterface::createRejectedResponse()`, throw a `RejectWebhookException` from `parse()` instead
 
 8.2
 ---

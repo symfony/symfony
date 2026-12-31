@@ -39,6 +39,8 @@ interface RequestParserInterface
 
     /**
      * @param Request|null $request The original request that was received by the webhook controller
+     *
+     * @deprecated since Symfony 8.3, throw a RejectWebhookException from "parse()" instead
      */
     public function createRejectedResponse(string $reason, ?Request $request = null): Response;
 }

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:30:42Z
+
+Thanks @andreybolonin. I pushed another version. A handler that groups its messages, for example by customer, can complete one batch while other messages still wait. The worker then forgot these other messages. It now keeps all the messages that wait for each handler, not only the last one. I added a test for this.
+
+8.1 and higher have the same bug, so I opened #71085 there.

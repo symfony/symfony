@@ -20,7 +20,7 @@ class DefaultHtmlToTextConverter implements HtmlToTextConverterInterface
     {
         $text = '';
         $offset = 0;
-        $tags = ['head' => true, 'style' => true];
+        $tags = ['head' => true, 'style' => true, 'script' => true];
 
         while ($tags && preg_match('{<('.implode('|', array_keys($tags)).')\b}i', $html, $m, \PREG_OFFSET_CAPTURE, $offset)) {
             $tag = strtolower($m[1][0]);

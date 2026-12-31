@@ -783,7 +783,7 @@ class OidcLoginFactoryTest extends TestCase
 
         $client = $container->getDefinition('security.authenticator.oidc_login.client.main');
         $this->assertInstanceOf(ChildDefinition::class, $client);
-        $this->assertSame('security.authenticator.oidc_login.client', $client->getParent());
+        $this->assertSame('security.authenticator.abstract_oidc_client', $client->getParent());
         $this->assertEquals(new Reference('security.authenticator.oidc_login.discovery.main'), $client->getArgument(1));
         $this->assertSame('my-client-id', $client->getArgument(2));
         $this->assertEquals(new Reference('app.client_authentication'), $client->getArgument(3));

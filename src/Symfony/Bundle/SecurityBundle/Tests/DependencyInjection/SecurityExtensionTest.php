@@ -77,6 +77,7 @@ use Symfony\Component\Security\Http\Authenticator\AuthenticatorInterface;
 use Symfony\Component\Security\Http\Authenticator\HttpBasicAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClient;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcSignatureVerifier;
+use Symfony\Component\Security\Http\Authenticator\OidcLoginAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\EntryPoint\FallbackAuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\EntryPoint\RedirectAuthenticationEntryPoint;
@@ -3241,6 +3242,30 @@ class SecurityExtensionTest extends TestCase
         $this->assertSame('oidc.http_client', (string) $container->getDefinition('security.authenticator.oidc_login.discovery.main')->getArgument(0));
         $this->assertSame('oidc.http_client', (string) $container->getDefinition('security.authenticator.oidc_login.client.main')->getArgument(0));
         $this->assertSame('oidc.http_client', (string) $container->getDefinition('security.authenticator.oidc_login.signature_verifier.main')->getArgument(2));
+    }
+
+    public function testOidcLoginOfAFirewallNamedClient()
+    {
+        $oidcLogin = [
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => ['client_secret_post' => 'my-client-secret'],
+        ];
+
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'providers' => ['oidc' => ['oidc' => null]],
+            'firewalls' => [
+                'client' => ['pattern' => '^/client', 'oidc_login' => $oidcLogin + ['check_path' => '/client/callback', 'start_path' => '/client/start']],
+                'main' => ['oidc_login' => $oidcLogin],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame(OidcLoginAuthenticator::class, $container->getDefinition('security.authenticator.oidc_login.client')->getClass());
+        $this->assertSame(OidcClient::class, $container->getDefinition('security.authenticator.oidc_login.client.client')->getClass());
+        $this->assertSame(OidcClient::class, $container->getDefinition('security.authenticator.oidc_login.client.main')->getClass());
     }
 
     private function getLdapUsersOnlyArgument(ContainerBuilder $container, string $key): bool

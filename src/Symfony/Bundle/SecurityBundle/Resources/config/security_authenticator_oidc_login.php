@@ -21,6 +21,7 @@ use Symfony\Component\Security\Http\Authenticator\Oidc\OidcTokenRefresher;
 use Symfony\Component\Security\Http\Authenticator\OidcLoginAuthenticator;
 use Symfony\Component\Security\Http\EventListener\OidcBackChannelLogoutListener;
 use Symfony\Component\Security\Http\EventListener\OidcEndSessionListener;
+use Symfony\Component\Security\Http\EventListener\OidcTokenRevocationListener;
 use Symfony\Component\Security\Http\Firewall\OidcTokenRefreshListener;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretBasic;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
@@ -251,5 +252,14 @@ return static function (ContainerConfigurator $container) {
                 service('logger')->nullOnInvalid(),
                 abstract_arg('firewall name'),
             ])
+
+        ->set('security.authenticator.oidc_login.token_revocation_listener', OidcTokenRevocationListener::class)
+            ->abstract()
+            ->args([
+                abstract_arg('OIDC client'),
+                abstract_arg('firewall name'),
+                service('logger')->nullOnInvalid(),
+            ])
+            ->tag('monolog.logger', ['channel' => 'security'])
     ;
 };

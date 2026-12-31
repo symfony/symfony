@@ -65,7 +65,7 @@ final class TranslatorBag implements TranslatorBagInterface
             $newCatalogue = new MessageCatalogue($locale);
 
             foreach ($catalogue->getDomains() as $domain) {
-                $newCatalogue->add($operation->getNewMessages($domain), $domain);
+                $this->copyMessages($operation->getNewMessages($domain), $domain, $catalogue, $newCatalogue);
             }
 
             $diff->addCatalogue($newCatalogue);
@@ -88,15 +88,27 @@ final class TranslatorBag implements TranslatorBagInterface
             $obsoleteCatalogue = new MessageCatalogue($locale);
 
             foreach ($operation->getDomains() as $domain) {
-                $obsoleteCatalogue->add(
-                    array_diff_key($operation->getMessages($domain), $operation->getNewMessages($domain)),
-                    $domain
-                );
+                $this->copyMessages(array_diff_key($operation->getMessages($domain), $operation->getNewMessages($domain)), $domain, $catalogue, $obsoleteCatalogue);
             }
 
             $diff->addCatalogue($obsoleteCatalogue);
         }
 
         return $diff;
+    }
+
+    private function copyMessages(array $messages, string $domain, MessageCatalogueInterface $from, MessageCatalogue $to): void
+    {
+        $to->add($messages, $domain);
+
+        if (!$from instanceof MetadataAwareInterface) {
+            return;
+        }
+
+        foreach ($messages as $id => $message) {
+            if (null !== $metadata = $from->getMetadata($id, $domain)) {
+                $to->setMetadata($id, $metadata, $domain);
+            }
+        }
     }
 }

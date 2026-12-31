@@ -19,6 +19,21 @@ use Symfony\Component\Webhook\Test\AbstractRequestParserTestCase;
 
 class AzureRequestParserTest extends AbstractRequestParserTestCase
 {
+    public function testUnsupportedAndMalformedEventsOfABatchAreSkipped()
+    {
+        [$delivery, $engagement] = json_decode(file_get_contents(__DIR__.'/Fixtures/batch.json'), true);
+        $payload = [
+            ['eventType' => 'Microsoft.Communication.SMSDeliveryReportReceived', 'data' => ['messageId' => 'sms']],
+            $delivery,
+            ['eventType' => 'Microsoft.Communication.CallEnded', 'data' => []],
+            $engagement,
+        ];
+
+        $events = $this->createRequestParser()->parse($this->createRequest(json_encode($payload)), self::SECRET);
+
+        $this->assertSame(['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005'], \array_map(static fn ($event) => $event->getId(), $events));
+    }
+
     protected function createRequestParser(): RequestParserInterface
     {
         return new AzureRequestParser(new AzurePayloadConverter());

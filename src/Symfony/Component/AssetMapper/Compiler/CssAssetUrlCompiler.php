@@ -44,7 +44,7 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
                 '([^"'\s?#]++(?:[ ]++[^"'\s?#]++)*+)([?#][^"']*+)?'
             )
             )
-        }x
+        }ix
         REGEX;
 
     public function __construct(

@@ -106,6 +106,24 @@ class CssAssetUrlCompilerTest extends TestCase
             'expectedDependencies' => ['images/foo.png'],
         ];
 
+        yield 'uppercase_url_function' => [
+            'input' => 'body { background: URL(images/foo.png); }',
+            'expectedOutput' => 'body { background: URL("images/foo.123456.png"); }',
+            'expectedDependencies' => ['images/foo.png'],
+        ];
+
+        yield 'uppercase_import' => [
+            'input' => '@IMPORT "more-styles.css";',
+            'expectedOutput' => '@IMPORT "more-styles.abcd123.css";',
+            'expectedDependencies' => ['more-styles.css'],
+        ];
+
+        yield 'uppercase_scheme_left_alone' => [
+            'input' => 'body { background: url(DATA:image/png;base64,iVBORw0KGgo=); }',
+            'expectedOutput' => 'body { background: url(DATA:image/png;base64,iVBORw0KGgo=); }',
+            'expectedDependencies' => [],
+        ];
+
         yield 'fragment_is_kept' => [
             'input' => 'body { background: url(images/foo.png#sprite); }',
             'expectedOutput' => 'body { background: url("images/foo.123456.png#sprite"); }',

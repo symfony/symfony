@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T07:37:58Z
+
+I only changed the size of the last record in the test, from 3 MB to 10 MB. On Linux, the buffers of the connection can hold 3 MB, so the test was passing without the fix there.

@@ -169,7 +169,11 @@ final class AttributeReader
         $arcs = [];
         foreach (\is_array($places) ? $places : [$places] as $place) {
             $arcs[] = match (true) {
-                $place instanceof Arc => array_filter(['place' => $place->place, 'weight' => $place->weight, 'condition' => $place->condition], static fn ($value) => null !== $value),
+                $place instanceof Arc => [
+                    'place' => $place->place,
+                    'weight' => $place->weight,
+                    ...(null !== $place->condition ? ['condition' => $place->condition] : []),
+                ],
                 $place instanceof \BackedEnum, \is_string($place) => ['place' => $this->getPlaceName($place, $class, $enums)],
                 default => throw new LogicException(\sprintf('The places of the "%s" transition of the workflow defined by "%s" must be "%s" instances, enum cases or strings, "%s" given.', $transition, $class, Arc::class, get_debug_type($place))),
             };

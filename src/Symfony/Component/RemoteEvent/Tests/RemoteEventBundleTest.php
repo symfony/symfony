@@ -12,6 +12,7 @@
 namespace Symfony\Component\RemoteEvent\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
@@ -20,6 +21,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\RemoteEvent\Attribute\AsRemoteEventConsumer;
 use Symfony\Component\RemoteEvent\Consumer\ConsumerInterface;
+use Symfony\Component\RemoteEvent\Exception\LogicException;
 use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventHandler;
 use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage;
 use Symfony\Component\RemoteEvent\Messenger\RemoteEventConsumedEvent;
@@ -65,6 +67,38 @@ class RemoteEventBundleTest extends TestCase
         $handler(new ConsumeRemoteEventMessage('other', $otherEvent));
 
         $this->assertSame([$event, $otherEvent], $container->get('test.consumer.low')->events);
+    }
+
+    public function testConsumersAreIndexedByAsTaggedItem()
+    {
+        $kernel = new TestRemoteEventKernel('test', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+        $handler = $container->get('test.remote_event.messenger.handler');
+
+        $event = new RemoteEvent('name', 'id', ['payload']);
+        $handler(new ConsumeRemoteEventMessage('orders', $event));
+
+        $this->assertSame([$event], $container->get('orders.consumer')->events);
+        $this->assertSame([$event], $container->get('orders.consumer.high')->events);
+        $this->assertSame(['orders_high', 'orders'], PriorityTrackingConsumer::$order);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Unable to find a consumer for message of type "orders.consumer".');
+
+        $handler(new ConsumeRemoteEventMessage('orders.consumer', $event));
+    }
+
+    public function testConsumersAreIndexedByServiceIdByDefault()
+    {
+        $kernel = new TestRemoteEventKernel('test', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+
+        $event = new RemoteEvent('name', 'id', ['payload']);
+        $container->get('test.remote_event.messenger.handler')(new ConsumeRemoteEventMessage('plain.consumer', $event));
+
+        $this->assertSame([$event], $container->get('plain.consumer')->events);
     }
 
     public function testTheHandlerDispatchesThroughTheEventDispatcher()
@@ -116,6 +150,9 @@ class TestRemoteEventKernel extends AbstractKernel
     {
         $container->services()
             ->set('test.consumer', TestConsumer::class)->autoconfigure()->public()
+            ->set('orders.consumer', OrderConsumer::class)->autoconfigure()->tag('remote_event.consumer')->public()
+            ->set('orders.consumer.high', HighPriorityOrderConsumer::class)->autoconfigure()->tag('remote_event.consumer')->public()
+            ->set('plain.consumer', TestConsumer::class)->tag('remote_event.consumer')->public()
             ->set('event_dispatcher', EventDispatcher::class)->public()
             ->set('test.consumer.low', LowPriorityTestConsumer::class)->autoconfigure()->public()
             ->set('test.consumer.default_1', FirstDefaultPriorityTestConsumer::class)->autoconfigure()->public()
@@ -174,5 +211,23 @@ class LowPriorityTestConsumer extends PriorityTrackingConsumer
     protected function getLabel(): string
     {
         return 'low';
+    }
+}
+
+#[AsTaggedItem(index: 'orders')]
+class OrderConsumer extends PriorityTrackingConsumer
+{
+    protected function getLabel(): string
+    {
+        return 'orders';
+    }
+}
+
+#[AsTaggedItem(index: 'orders', priority: 10)]
+class HighPriorityOrderConsumer extends PriorityTrackingConsumer
+{
+    protected function getLabel(): string
+    {
+        return 'orders_high';
     }
 }

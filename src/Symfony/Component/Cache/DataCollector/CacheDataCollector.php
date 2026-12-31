@@ -145,8 +145,10 @@ class CacheDataCollector extends DataCollector implements LateDataCollectorInter
                     ++$statistics[$name]['writes'];
                 } elseif ('saveDeferred' === $call->name) {
                     ++$statistics[$name]['writes'];
-                } elseif ('deleteItem' === $call->name) {
+                } elseif ('deleteItem' === $call->name || 'delete' === $call->name) {
                     ++$statistics[$name]['deletes'];
+                } elseif ('deleteItems' === $call->name) {
+                    $statistics[$name]['deletes'] += \count($call->result['keys']);
                 }
             }
             if ($statistics[$name]['reads']) {

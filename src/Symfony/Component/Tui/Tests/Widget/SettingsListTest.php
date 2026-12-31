@@ -182,6 +182,25 @@ class SettingsListTest extends TestCase
         $this->assertSame('large', $widget->getValue('fontSize'));
     }
 
+    public function testHomeAndEndGoToTheFirstAndLastItems()
+    {
+        $widget = new SettingsListWidget([
+            new SettingItem('a', 'A', '1'),
+            new SettingItem('b', 'B', '2'),
+            new SettingItem('c', 'C', '3'),
+            new SettingItem('d', 'D', '4'),
+        ], 2);
+        $renderer = new Renderer();
+        $render = static fn () => AnsiUtils::stripAnsiCodes(implode("\n", $renderer->renderWidgetLines($widget, new RenderContext(80, 24))->toArray()));
+        $this->assertStringContainsString('→ A', $render());
+
+        $widget->handleInput("\x1b[F");
+        $this->assertStringContainsString('→ D', $render());
+
+        $widget->handleInput("\x1b[H");
+        $this->assertStringContainsString('→ A', $render());
+    }
+
     public function testSubmenuRenderedThroughRenderer()
     {
         // Create a settings widget with a submenu that has a border

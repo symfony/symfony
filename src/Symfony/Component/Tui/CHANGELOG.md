@@ -26,6 +26,7 @@ CHANGELOG
  * Add `EditorWidget::setLineWrapping()` to scroll long lines sideways, and `EditorWidget::setFramed()` to remove the borders, with their getters
  * Follow the line breaking rules for punctuation, small kana and no-break characters in Chinese, Japanese and Korean text
  * Make the links of `MarkdownWidget` clickable in terminals that support hyperlinks (OSC 8), also when they wrap
+ * Go to the first and last items of `SelectListWidget` and `SettingsListWidget` with Home and End
 
 8.2
 ---

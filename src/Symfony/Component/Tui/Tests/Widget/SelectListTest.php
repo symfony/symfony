@@ -98,6 +98,45 @@ class SelectListTest extends TestCase
         $this->assertSame('opt3', $list->getSelectedItem()['value']);
     }
 
+    #[DataProvider('provideFilters')]
+    public function testHomeAndEndGoToTheFirstAndLastItems(string $filter, string $first, string $last)
+    {
+        $list = new SelectListWidget([
+            ['value' => 'b1', 'label' => 'B1', 'group' => 'One'],
+            ['value' => 'a1', 'label' => 'A1', 'group' => 'One'],
+            ['value' => 'a2', 'label' => 'A2', 'group' => 'Two'],
+            ['value' => 'a3', 'label' => 'A3', 'group' => 'Two'],
+            ['value' => 'a4', 'label' => 'A4'],
+            ['value' => 'b2', 'label' => 'B2'],
+        ], 2);
+        $tui = new Tui(terminal: new VirtualTerminal(80, 24));
+        $tui->add($list);
+        $list->setFilter($filter);
+
+        $changes = [];
+        $tui->addListener(static function (SelectionChangeEvent $e) use (&$changes) {
+            $changes[] = $e->getItem()['value'];
+        });
+
+        $list->handleInput("\x1b[F");
+        $this->assertStringContainsString('→ '.strtoupper($last), AnsiUtils::stripAnsiCodes(implode("\n", $list->render(new RenderContext(80, 24)))));
+
+        $list->handleInput("\x1b[H");
+        $this->assertStringContainsString('→ '.strtoupper($first), AnsiUtils::stripAnsiCodes(implode("\n", $list->render(new RenderContext(80, 24)))));
+
+        $this->assertSame([$last, $first], $changes);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideFilters(): iterable
+    {
+        yield 'no filter' => ['', 'b1', 'b2'];
+        yield 'filter' => ['a', 'a1', 'a4'];
+        yield 'one match' => ['a3', 'a3', 'a3'];
+    }
+
     public function testOnSelectCallback()
     {
         [$list, $tui] = $this->createTestListWithTui();
@@ -855,6 +894,8 @@ class SelectListTest extends TestCase
 
         $this->assertArrayNotHasKey('choice_toggle', $labels);
         $this->assertSame('Select', $labels['select_confirm']);
+        $this->assertSame('First', $labels['select_first']);
+        $this->assertSame('Last', $labels['select_last']);
     }
 
     public function testKeybindingLabelsIncludeToggleWithMultiselect()

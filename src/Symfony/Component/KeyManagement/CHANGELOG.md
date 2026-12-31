@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `EncryptingSerializer`, which encrypts what a Messenger serializer encodes for a transport
+
 8.2
 ---
 

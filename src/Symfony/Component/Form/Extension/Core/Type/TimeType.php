@@ -88,8 +88,11 @@ class TimeType extends AbstractType
                         // handle seconds ignored by user's browser when with_seconds enabled
                         // https://codereview.chromium.org/450533009/
                         $e->setData(\sprintf('%s:%s:%s', $matches['hours'], $matches['minutes'], $matches['seconds'] ?? '00'));
-                    } else {
+                    } elseif ($options['with_minutes']) {
                         $e->setData(\sprintf('%s:%s', $matches['hours'], $matches['minutes']));
+                    } elseif ('00' === $matches['minutes']) {
+                        // browsers always submit the minutes
+                        $e->setData($matches['hours']);
                     }
                 }
             });
@@ -102,7 +105,7 @@ class TimeType extends AbstractType
                 $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($options) {
                     $data = $event->getData();
 
-                    if (preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $data)) {
+                    if (preg_match($options['with_minutes'] ? '/^\d{2}:\d{2}(:\d{2})?$/' : '/^\d{2}$/', $data)) {
                         $event->setData($options['reference_date']->format('Y-m-d ').$data);
                     }
                 });
@@ -264,6 +267,11 @@ class TimeType extends AbstractType
         //  * the html5 is set to true
         if ($options['html5'] && 'single_text' === $options['widget']) {
             $view->vars['type'] = 'time';
+
+            if (!$options['with_minutes'] && preg_match('/^\d{2}$/', $view->vars['value'] ?? '')) {
+                // browsers ignore values that have no minutes
+                $view->vars['value'] .= ':00';
+            }
 
             // we need to force the browser to display the seconds by
             // adding the HTML attribute step if not already defined.

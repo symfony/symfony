@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T12:56:42Z
+
+Thanks! `AmpSqlEventLoopIntegrationTest` also opens two connections to the same file, so I added the same timeout there.

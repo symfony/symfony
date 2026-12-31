@@ -38,7 +38,9 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Serializer\DependencyInjection\RemoveMissingDependenciesPass;
 use Symfony\Component\Serializer\DependencyInjection\SerializerPass;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
+use Symfony\Component\Serializer\Mapping\ClassMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\SharedClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Loader\PhpFileLoader;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Normalizer\ConstraintViolationListNormalizer;
@@ -227,6 +229,179 @@ class SerializerBundleTest extends TestCase
         $this->assertArrayHasKey(GroupDummy::class, $mappedClasses[1]);
         $this->assertArrayHasKey(ContextDummy::class, $mappedClasses[1]);
         $this->assertArrayNotHasKey(\stdClass::class, $mappedClasses[1]);
+    }
+
+    public function testExplicitPhpMappingPathIsRegistered()
+    {
+        $path = __DIR__.'/Fixtures/serialization.php';
+        $container = $this->load(['enable_attributes' => true, 'mapping' => ['paths' => [$path]]]);
+
+        $loaders = $container->getDefinition('serializer.mapping.chain_loader')->getArgument(0);
+        $mappedClasses = $container->getDefinition('serializer.mapping.chain_loader')->getArgument(1);
+
+        $this->assertSame(PhpFileLoader::class, $loaders[1]->getClass());
+        $this->assertArrayHasKey(GroupDummy::class, $mappedClasses[1]);
+        $this->assertContains(strtr($path, '\\', '/'), $this->trackedFiles($container));
+    }
+
+    public function testExplicitConfigSerializerPhpMappingPathIsRegistered()
+    {
+        $projectDir = str_replace('\\', '/', sys_get_temp_dir()).'/sf_serializer_php_mapping_'.substr(md5(__METHOD__), 0, 8);
+        @mkdir($projectDir.'/config', 0o777, true);
+        copy(__DIR__.'/Fixtures/serialization.php', $projectDir.'/config/serializer.php');
+
+        try {
+            $container = $this->load(['mapping' => ['paths' => [$projectDir.'/config/serializer.php']]], false, true, true, true, false, $projectDir);
+            $loaders = $container->getDefinition('serializer.mapping.chain_loader')->getArgument(0);
+            $mappedClasses = $container->getDefinition('serializer.mapping.chain_loader')->getArgument(1);
+
+            $this->assertSame(PhpFileLoader::class, $loaders[1]->getClass());
+            $this->assertArrayHasKey(GroupDummy::class, $mappedClasses[1]);
+        } finally {
+            @unlink($projectDir.'/config/serializer.php');
+            @rmdir($projectDir.'/config');
+            @rmdir($projectDir);
+        }
+    }
+
+    public function testBundleSerializationPhpIsNotDiscoveredAutomatically()
+    {
+        $bundleDir = str_replace('\\', '/', sys_get_temp_dir()).'/sf_serializer_php_bundle_'.substr(md5(__METHOD__), 0, 8);
+        @mkdir($bundleDir.'/config', 0o777, true);
+        copy(__DIR__.'/Fixtures/serialization.php', $bundleDir.'/config/serialization.php');
+
+        try {
+            $loaders = $this->load([], false, true, true, true, false, null, ['TestBundle' => ['path' => $bundleDir]])->getDefinition('serializer.mapping.chain_loader')->getArgument(0);
+            $this->assertCount(1, $loaders);
+            $this->assertEquals(new Reference('serializer.mapping.attribute_loader'), $loaders[0]);
+        } finally {
+            @unlink($bundleDir.'/config/serialization.php');
+            @rmdir($bundleDir.'/config');
+            @rmdir($bundleDir);
+        }
+    }
+
+    public function testConfigSerializerPhpIsNotDiscoveredAutomatically()
+    {
+        $projectDir = str_replace('\\', '/', sys_get_temp_dir()).'/sf_serializer_php_auto_'.substr(md5(__METHOD__), 0, 8);
+        @mkdir($projectDir.'/config', 0o777, true);
+        copy(__DIR__.'/Fixtures/serialization.php', $projectDir.'/config/serializer.php');
+
+        try {
+            $loaders = $this->load([], false, true, true, true, false, $projectDir)->getDefinition('serializer.mapping.chain_loader')->getArgument(0);
+            $this->assertCount(1, $loaders);
+            $this->assertEquals(new Reference('serializer.mapping.attribute_loader'), $loaders[0]);
+        } finally {
+            @unlink($projectDir.'/config/serializer.php');
+            @rmdir($projectDir.'/config');
+            @rmdir($projectDir);
+        }
+    }
+
+    public function testPhpMappingFilesInSerializerDirectoryAreIgnored()
+    {
+        $projectDir = str_replace('\\', '/', sys_get_temp_dir()).'/sf_serializer_php_dir_'.substr(md5(__METHOD__), 0, 8);
+        @mkdir($projectDir.'/config/serializer', 0o777, true);
+        copy(__DIR__.'/Fixtures/serialization.yml', $projectDir.'/config/serializer/serialization.yml');
+        copy(__DIR__.'/Fixtures/serialization.php', $projectDir.'/config/serializer/serialization.php');
+
+        try {
+            $loaders = $this->load([], false, true, true, true, false, $projectDir)->getDefinition('serializer.mapping.chain_loader')->getArgument(0);
+            $files = [];
+            foreach ($loaders as $loader) {
+                if ($loader instanceof Definition) {
+                    $files[] = str_replace('\\', '/', $loader->getArgument(0));
+                    $this->assertSame(YamlFileLoader::class, $loader->getClass());
+                }
+            }
+
+            $this->assertContains(str_replace('\\', '/', realpath($projectDir.'/config/serializer/serialization.yml')), $files);
+            $this->assertNotContains(str_replace('\\', '/', realpath($projectDir.'/config/serializer/serialization.php')), $files);
+        } finally {
+            @unlink($projectDir.'/config/serializer/serialization.yml');
+            @unlink($projectDir.'/config/serializer/serialization.php');
+            @rmdir($projectDir.'/config/serializer');
+            @rmdir($projectDir.'/config');
+            @rmdir($projectDir);
+        }
+    }
+
+    public function testPhpMappingFilesInExplicitMappingDirectoryAreIgnored()
+    {
+        $dir = str_replace('\\', '/', sys_get_temp_dir()).'/sf_serializer_php_explicit_dir_'.substr(md5(__METHOD__), 0, 8);
+        @mkdir($dir, 0o777, true);
+        copy(__DIR__.'/Fixtures/serialization.yml', $dir.'/serialization.yml');
+        copy(__DIR__.'/Fixtures/serialization.php', $dir.'/serialization.php');
+
+        try {
+            $loaders = $this->load(['mapping' => ['paths' => [$dir]]])->getDefinition('serializer.mapping.chain_loader')->getArgument(0);
+            $files = [];
+            foreach ($loaders as $loader) {
+                if ($loader instanceof Definition) {
+                    $files[] = str_replace('\\', '/', $loader->getArgument(0));
+                    $this->assertSame(YamlFileLoader::class, $loader->getClass());
+                }
+            }
+
+            $this->assertContains(str_replace('\\', '/', realpath($dir.'/serialization.yml')), $files);
+            $this->assertNotContains(str_replace('\\', '/', realpath($dir.'/serialization.php')), $files);
+        } finally {
+            @unlink($dir.'/serialization.yml');
+            @unlink($dir.'/serialization.php');
+            @rmdir($dir);
+        }
+    }
+
+    public function testRelativePhpMappingPathLoadsTheRegisteredFileAfterTheWorkingDirectoryChanges()
+    {
+        $root = str_replace('\\', '/', sys_get_temp_dir()).'/sf_serializer_php_relative_'.substr(md5(__METHOD__), 0, 8);
+        $projectDir = $root.'/project';
+        $otherDir = $root.'/other';
+        @mkdir($projectDir.'/config', 0o777, true);
+        @mkdir($otherDir.'/config', 0o777, true);
+        file_put_contents($projectDir.'/config/serializer.php', "<?php\n\nuse Symfony\\Component\\Serializer\\Tests\\Fixtures\\Attributes\\GroupDummy;\n\nreturn [\n    GroupDummy::class => [\n        'attributes' => [\n            'foo' => [\n                'groups' => ['project'],\n            ],\n        ],\n    ],\n];\n");
+        file_put_contents($otherDir.'/config/serializer.php', "<?php\n\nuse Symfony\\Component\\Serializer\\Tests\\Fixtures\\Attributes\\GroupDummy;\n\nreturn [\n    GroupDummy::class => [\n        'attributes' => [\n            'foo' => [\n                'groups' => ['other'],\n            ],\n        ],\n    ],\n];\n");
+
+        $cwd = getcwd();
+        chdir($projectDir);
+
+        try {
+            $container = $this->load(['mapping' => ['paths' => ['config/serializer.php']]], false, true, true, true, false, $projectDir);
+            $loaders = $container->getDefinition('serializer.mapping.chain_loader')->getArgument(0);
+            $registeredPath = $container->getParameterBag()->resolveValue($loaders[1]->getArgument(0));
+
+            chdir($otherDir);
+            $loader = new PhpFileLoader($registeredPath);
+            $metadata = new ClassMetadata(GroupDummy::class);
+            $loader->loadClassMetadata($metadata);
+
+            $this->assertSame(PhpFileLoader::class, $loaders[1]->getClass());
+            $this->assertSame(['project'], $metadata->getAttributesMetadata()['foo']->getGroups());
+        } finally {
+            chdir($cwd);
+            @unlink($projectDir.'/config/serializer.php');
+            @unlink($otherDir.'/config/serializer.php');
+            @rmdir($projectDir.'/config');
+            @rmdir($otherDir.'/config');
+            @rmdir($projectDir);
+            @rmdir($otherDir);
+            @rmdir($root);
+        }
+    }
+
+    public function testUnsupportedMappingTypeStillFails()
+    {
+        $path = sys_get_temp_dir().'/sf_serializer_unsupported_'.substr(md5(__METHOD__), 0, 8).'.txt';
+        file_put_contents($path, '');
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('Unsupported mapping type');
+
+            $this->load(['mapping' => ['paths' => [$path]]]);
+        } finally {
+            @unlink($path);
+        }
     }
 
     /**
@@ -479,13 +654,13 @@ class SerializerBundleTest extends TestCase
     /**
      * @param array<string, mixed> $config
      */
-    private function load(array $config, bool $debug = false, bool $translator = true, bool $merge = true, bool $cache = true, bool $profiler = false, ?string $projectDir = null): ContainerBuilder
+    private function load(array $config, bool $debug = false, bool $translator = true, bool $merge = true, bool $cache = true, bool $profiler = false, ?string $projectDir = null, array $bundlesMetadata = []): ContainerBuilder
     {
         $container = new ContainerBuilder(new EnvPlaceholderParameterBag([
             'kernel.debug' => $debug,
             'kernel.build_dir' => sys_get_temp_dir(),
             'kernel.project_dir' => str_replace('%', '%%', $projectDir ?? '/app'),
-            'kernel.bundles_metadata' => [],
+            'kernel.bundles_metadata' => $bundlesMetadata,
             'kernel.container_class' => 'TestContainer',
         ]));
 

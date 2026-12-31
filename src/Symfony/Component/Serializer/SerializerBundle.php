@@ -38,6 +38,7 @@ use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\Mapping\Factory\SharedClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Loader\PhpFileLoader;
 use Symfony\Component\Serializer\Mapping\Loader\XmlFileLoader;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -221,7 +222,11 @@ class SerializerBundle extends AbstractBundle
         // mapping files are collected from the filesystem as literals and handed back to the container,
         // together with the classes they map, so that the chain can skip them for the other classes
         $fileRecorder = static function ($extension, $path) use (&$serializerLoaders, &$mappedClasses, $parameterBag) {
-            $class = \in_array($extension, ['yaml', 'yml'], true) ? YamlFileLoader::class : XmlFileLoader::class;
+            $class = match ($extension) {
+                'yaml', 'yml' => YamlFileLoader::class,
+                'php' => PhpFileLoader::class,
+                default => XmlFileLoader::class,
+            };
 
             try {
                 $mappedClasses[\count($serializerLoaders)] = array_flip((new $class($path))->getMappedClasses());
@@ -304,10 +309,13 @@ class SerializerBundle extends AbstractBundle
                 $this->registerMappingFilesFromDir($path, $fileRecorder);
                 $container->addResource(new DirectoryResource($path, self::MAPPING_FILE_PATTERN));
             } elseif ($container->fileExists($path)) {
-                if (!preg_match(self::MAPPING_FILE_PATTERN, $path, $matches)) {
-                    throw new \RuntimeException(\sprintf('Unsupported mapping type in "%s", supported types are XML & Yaml.', $path));
+                if (preg_match(self::MAPPING_FILE_PATTERN, $path, $matches)) {
+                    $fileRecorder($matches[1], $path);
+                } elseif (str_ends_with($path, '.php')) {
+                    $fileRecorder('php', $this->resolvePhpMappingFile($path));
+                } else {
+                    throw new \RuntimeException(\sprintf('Unsupported mapping type in "%s", supported types are XML, YAML & PHP.', $path));
                 }
-                $fileRecorder($matches[1], $path);
             } else {
                 throw new \RuntimeException(\sprintf('Could not open file or directory "%s".', $path));
             }
@@ -319,5 +327,18 @@ class SerializerBundle extends AbstractBundle
         foreach (Finder::create()->followLinks()->files()->in($dir)->name(self::MAPPING_FILE_PATTERN)->sortByName() as $file) {
             $fileRecorder($file->getExtension(), $file->getRealPath());
         }
+    }
+
+    private function resolvePhpMappingFile(string $path): string
+    {
+        if (false !== $resolved = realpath($path)) {
+            return $resolved;
+        }
+
+        if (preg_match('#^[a-zA-Z][a-zA-Z0-9+.\\-]*://#', $path)) {
+            return $path;
+        }
+
+        throw new \RuntimeException(\sprintf('The mapping file "%s" cannot be resolved.', $path));
     }
 }

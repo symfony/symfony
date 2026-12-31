@@ -8,6 +8,7 @@ CHANGELOG
  * Suggest matching services when a service subscriber requests a type without an alias
  * Add the `not_empty` env var processor, to refuse an empty value where the env var is resolved
  * Deprecate registering bundles that have constructor parameters
+ * Add `#[AutowireStack]` to inject a stack of decorators into an argument
 
 8.2
 ---

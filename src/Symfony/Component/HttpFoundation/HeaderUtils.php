@@ -207,12 +207,19 @@ class HeaderUtils
     public static function parseQuery(string $query, bool $ignoreBrackets = false, string $separator = '&'): array
     {
         $q = [];
-        $glue = '&';
+        $separators = \ini_get('arg_separator.input');
+        $glue = $separators[0];
+        $escape = [];
 
-        if ('&' === $separator && '&' !== $separators = \ini_get('arg_separator.input')) {
+        if ('&' === $separator && '&' !== $separators) {
             // PHP splits a query string on every character of arg_separator.input
-            $glue = $separator = $separators[0];
+            $separator = $glue;
             $query = strtr($query, $separators, str_repeat($separator, \strlen($separators)));
+        } elseif ('&' !== $separator) {
+            // parse_str() must not split the values that contain a character of arg_separator.input
+            foreach (str_split($separators) as $char) {
+                $escape[$char] = rawurlencode($char);
+            }
         }
 
         foreach (explode($separator, $query) as $v) {
@@ -242,8 +249,9 @@ class HeaderUtils
                 continue;
             }
 
-            // Preserve literal ampersands when a different separator is used.
-            $v = str_replace('&', '%26', $v);
+            if ($escape) {
+                $v = strtr($v, $escape);
+            }
 
             if (false === $i = strpos($k, '[')) {
                 // PHP counts a pair for max_input_vars even when it declares no parameter

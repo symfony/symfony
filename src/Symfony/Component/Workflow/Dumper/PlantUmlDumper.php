@@ -112,9 +112,12 @@ class PlantUmlDumper implements DumperInterface
                             $transitionLabel = ": $transitionEscapedWithStyle";
                         }
 
+                        $fromLabel = $this->addWeight($transitionLabel, $fromArc->weight);
+                        $toLabel = $this->addWeight($transitionLabel, $toArc->weight);
+
                         $lines = [
-                            "{$fromEscaped} -{$transitionColor}-> {$transitionIds[$i]}{$transitionLabel}",
-                            "{$transitionIds[$i]} -{$transitionColor}-> {$toEscaped}{$transitionLabel}",
+                            "{$fromEscaped} -{$transitionColor}-> {$transitionIds[$i]}{$fromLabel}",
+                            "{$transitionIds[$i]} -{$transitionColor}-> {$toEscaped}{$toLabel}",
                         ];
                         foreach ($lines as $line) {
                             if (!\in_array($line, $code)) {
@@ -246,6 +249,15 @@ class PlantUmlDumper implements DumperInterface
         }
 
         return $this->escape($to);
+    }
+
+    private function addWeight(string $label, int $weight): string
+    {
+        if (1 === $weight) {
+            return $label;
+        }
+
+        return '' === $label ? ": $weight" : "$label ($weight)";
     }
 
     private function getTransitionColor(string $color): string

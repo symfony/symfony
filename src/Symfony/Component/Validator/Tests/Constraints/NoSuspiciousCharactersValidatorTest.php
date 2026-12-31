@@ -63,6 +63,12 @@ class NoSuspiciousCharactersValidatorTest extends ConstraintValidatorTestCase
 
         yield 'Mongolian free variation selector and vowel separator' => ["\u{182D}\u{180B}\u{1820} \u{182C}\u{1820}\u{1837}\u{180E}\u{1820}"];
 
+        yield 'Combining grapheme joiner between the points of a Hebrew word' => ["\u{05DC}\u{05B7}\u{034F}\u{05B4}\u{05DD}"];
+
+        yield 'Braille words separated by blank patterns' => ["\u{2813}\u{280A}\u{2800}\u{2800}\u{2801}\u{2807}\u{2807}"];
+
+        yield 'Braille paragraph that starts with blank patterns' => ["\u{2800}\u{2800}\u{2813}\u{280A}"];
+
         yield 'Invisible characters are allowed when CHECK_INVISIBLE is disabled' => [
             "ad\u{200B}min",
             ['checks' => NoSuspiciousCharacters::CHECK_MIXED_NUMBERS | NoSuspiciousCharacters::CHECK_HIDDEN_OVERLAY],
@@ -160,6 +166,11 @@ class NoSuspiciousCharactersValidatorTest extends ConstraintValidatorTestCase
             'Hangul choseong and jungseong fillers without a final consonant' => "admin\u{115F}\u{1160}",
             'Khmer inherent vowel aq' => "admin\u{17B4}",
             'Khmer inherent vowel aa' => "\u{1780}\u{17B5}",
+            'combining grapheme joiner' => "admin\u{034F}",
+            'combining grapheme joiner between letters' => "ad\u{034F}min",
+            'blank Braille pattern after a word' => "admin\u{2800}",
+            'blank Braille pattern before a word' => "\u{2800}admin",
+            'blank Braille patterns only' => "\u{2800}\u{2800}",
         ] as $name => $string) {
             yield 'Fails INVISIBLE check because of '.$name => [
                 $string,

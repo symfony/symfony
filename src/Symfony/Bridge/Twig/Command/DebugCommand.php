@@ -395,12 +395,9 @@ class DebugCommand extends Command
 
         if ($this->twigDefaultPath && $this->projectDir) {
             $folders = glob($this->twigDefaultPath.'/bundles/*', \GLOB_ONLYDIR);
-            $relativePath = ltrim(substr($this->twigDefaultPath.'/bundles/', \strlen($this->projectDir)), \DIRECTORY_SEPARATOR);
-            $bundleNames = array_reduce($folders, function ($carry, $absolutePath) use ($relativePath) {
-                if (str_starts_with($absolutePath, $this->projectDir)) {
-                    $name = basename($absolutePath);
-                    $path = ltrim($relativePath.$name, \DIRECTORY_SEPARATOR);
-                    $carry[$name] = $path;
+            $bundleNames = array_reduce($folders, function ($carry, $absolutePath) {
+                if ($absolutePath !== $path = $this->getRelativePath($absolutePath)) {
+                    $carry[basename($absolutePath)] = $path;
                 }
 
                 return $carry;
@@ -540,11 +537,13 @@ class DebugCommand extends Command
 
     private function getRelativePath(string $path): string
     {
-        if (null !== $this->projectDir && str_starts_with($path, $this->projectDir)) {
-            return ltrim(substr($path, \strlen($this->projectDir)), \DIRECTORY_SEPARATOR);
+        $projectDir = rtrim($this->projectDir ?? '', '/\\');
+
+        if (null === $this->projectDir || !str_starts_with($path, $projectDir) || !strspn($path, '/\\', \strlen($projectDir), 1)) {
+            return $path;
         }
 
-        return $path;
+        return ltrim(substr($path, \strlen($projectDir)), \DIRECTORY_SEPARATOR);
     }
 
     private function isAbsolutePath(string $file): bool

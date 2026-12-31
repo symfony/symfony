@@ -84,6 +84,10 @@ class YamlFileLoader extends FileLoader
 
                 if (\is_array($options)) {
                     $options = $this->parseNodes($options);
+
+                    if (isset($options['groups']) && !\is_array($options['groups'])) {
+                        $options['groups'] = (array) $options['groups'];
+                    }
                 }
 
                 $values[] = $this->newConstraint(key($childNodes), $options);

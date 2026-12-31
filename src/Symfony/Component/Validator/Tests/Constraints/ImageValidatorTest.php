@@ -332,6 +332,26 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    public function testValidMimeTypeAsString()
+    {
+        $this->validator->validate($this->image, new Image(mimeTypes: 'image/gif'));
+
+        $this->assertNoViolation();
+    }
+
+    public function testInvalidMimeTypeAsString()
+    {
+        $this->validator->validate($this->image, new Image(mimeTypes: 'image/png'));
+
+        $this->buildViolation('The mime type of the file is invalid ({{ type }}). Allowed mime types are {{ types }}.')
+            ->setParameter('{{ file }}', \sprintf('"%s"', $this->image))
+            ->setParameter('{{ type }}', '"image/gif"')
+            ->setParameter('{{ types }}', '"image/png"')
+            ->setParameter('{{ name }}', '"test.gif"')
+            ->setCode(Image::INVALID_MIME_TYPE_ERROR)
+            ->assertRaised();
+    }
+
     public function testInvalidMimeTypeWithNarrowedSet()
     {
         $this->validate($this->image, new Image(mimeTypes: [

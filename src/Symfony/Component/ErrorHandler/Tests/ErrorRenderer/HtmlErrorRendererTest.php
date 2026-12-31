@@ -125,6 +125,15 @@ class HtmlErrorRendererTest extends TestCase
         );
     }
 
+    public function testRendersTheFullPathOfFilesOutsideOfTheProjectDir()
+    {
+        $exception = new \RuntimeException('Foo');
+        $line = __LINE__ - 1;
+
+        $html = (new HtmlErrorRenderer(true, null, null, \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Error'))->render($exception)->getAsString();
+        $this->assertStringContainsString('data-clipboard-text="'.__FILE__.':'.$line.'"', $html);
+    }
+
     public function testRendersOnlyTheEdgesOfLongTraces()
     {
         $exception = $this->getRecursiveException(1000);
@@ -135,6 +144,18 @@ class HtmlErrorRendererTest extends TestCase
         $this->assertStringContainsString('>'.$omitted.' frames omitted</div>', $rendered);
         $this->assertStringContainsString('... '.$omitted.' frames omitted ...', $rendered);
         $this->assertSame(200, substr_count($rendered, 'class="trace-code sf-toggle-content'));
+    }
+
+    public function testRendersThePathOfFilesInTheProjectDir()
+    {
+        $projectDir = str_replace('\\', '/', __DIR__);
+        $exception = new \RuntimeException(\sprintf('Foo in "%s" at line 5.', __FILE__));
+        $line = __LINE__ - 1;
+
+        $html = (new HtmlErrorRenderer(true, null, null, $projectDir))->render($exception)->getAsString();
+
+        $this->assertStringContainsString('data-clipboard-text="HtmlErrorRendererTest.php:'.$line.'"', $html);
+        $this->assertStringContainsString('<abbr title="'.$projectDir.'/HtmlErrorRendererTest.php">HtmlErrorRendererTest.php</abbr> at line 5', $html);
     }
 
     public function testRendersShortTracesInFull()

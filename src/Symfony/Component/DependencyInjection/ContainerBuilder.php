@@ -1831,6 +1831,8 @@ class ContainerBuilder extends Container implements TaggedContainerInterface
                 throw new LogicException('Expressions cannot be used without the ExpressionLanguage component. Try running "composer require symfony/expression-language".');
             }
             $this->expressionLanguage = new ExpressionLanguage(null, $this->expressionLanguageProviders, null, $this->getEnv(...));
+            // expressions can use private services, get() refuses them once the container is compiled
+            $this->expressionLanguage->register('service', static fn ($arg) => \sprintf('$container->get(%s)', $arg), fn (array $variables, $value) => $this->doGet($value));
         }
 
         return $this->expressionLanguage;

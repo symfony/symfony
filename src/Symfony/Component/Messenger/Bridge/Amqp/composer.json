@@ -21,6 +21,7 @@
         "symfony/messenger": "^8.2.2"
     },
     "require-dev": {
+        "psr/cache": "^1.0|^2.0|^3.0",
         "symfony/event-dispatcher": "^7.4|^8.0",
         "symfony/process": "^7.4|^8.0",
         "symfony/property-access": "^7.4|^8.0",

@@ -17,7 +17,10 @@ use Symfony\Component\Translation\DataCollectorTranslator;
 return static function (ContainerConfigurator $container) {
     $container->services()
         ->set('translator.data_collector', DataCollectorTranslator::class)
-            ->args([service('translator.data_collector.inner')])
+            ->args([
+                service('translator.data_collector.inner'),
+                service('profiler.is_disabled_state_checker')->nullOnInvalid(),
+            ])
             ->tag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore'])
 
         ->set('data_collector.translation', TranslationDataCollector::class)

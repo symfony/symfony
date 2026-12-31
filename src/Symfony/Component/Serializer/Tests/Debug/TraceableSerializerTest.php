@@ -129,6 +129,34 @@ class TraceableSerializerTest extends TestCase
         $traceableSerializer->decode('data', 'format');
     }
 
+    public function testNothingIsCollectedWhileDisabled()
+    {
+        $serializer = $this->createStub(Serializer::class);
+
+        foreach (['serialize', 'deserialize', 'normalize', 'denormalize', 'encode', 'decode'] as $method) {
+            $serializer->method($method)->willReturnCallback(static fn () => json_encode(\func_get_args()));
+        }
+
+        $disabled = true;
+        $collector = new SerializerDataCollector();
+        $traceableSerializer = new TraceableSerializer($serializer, $collector, 'default', static function () use (&$disabled) { return $disabled; });
+
+        $this->assertSame('["data","format",["context"]]', $traceableSerializer->serialize('data', 'format', ['context']));
+        $this->assertSame('["data","type","format",["context"]]', $traceableSerializer->deserialize('data', 'type', 'format', ['context']));
+        $this->assertSame('["data","format",["context"]]', $traceableSerializer->normalize('data', 'format', ['context']));
+        $this->assertSame('["data","type","format",["context"]]', $traceableSerializer->denormalize('data', 'type', 'format', ['context']));
+        $this->assertSame('["data","format",["context"]]', $traceableSerializer->encode('data', 'format', ['context']));
+        $this->assertSame('["data","format",["context"]]', $traceableSerializer->decode('data', 'format', ['context']));
+
+        $collected = new \ReflectionProperty($collector, 'collected');
+        $this->assertSame([], $collected->getValue($collector));
+
+        $disabled = false;
+        $traceableSerializer->serialize('data', 'format');
+
+        $this->assertCount(1, $collected->getValue($collector));
+    }
+
     public function testCollectedCaller()
     {
         $serializer = new \Symfony\Component\Serializer\Serializer();

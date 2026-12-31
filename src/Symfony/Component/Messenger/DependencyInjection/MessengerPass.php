@@ -33,6 +33,11 @@ class MessengerPass implements CompilerPassInterface
     {
         $busIds = array_keys($container->findTaggedServiceIds('messenger.bus'));
 
+        if ($container->hasDefinition('messenger.middleware.traceable')) {
+            $container->getDefinition('messenger.middleware.traceable')
+                ->setArgument('$disabled', new Reference('profiler.is_disabled_state_checker', ContainerBuilder::IGNORE_ON_INVALID_REFERENCE));
+        }
+
         foreach ($busIds as $busId) {
             if ($container->hasParameter($busMiddlewareParameter = $busId.'.middleware')) {
                 $this->registerBusMiddleware($container, $busId, $container->getParameter($busMiddlewareParameter));

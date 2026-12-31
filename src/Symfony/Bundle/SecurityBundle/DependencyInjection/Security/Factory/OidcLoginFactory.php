@@ -577,7 +577,7 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
 
         $oidcClientId = 'security.authenticator.oidc_login.client.'.$firewallName;
         $container
-            ->setDefinition($oidcClientId, new ChildDefinition('security.authenticator.oidc_login.client'))
+            ->setDefinition($oidcClientId, new ChildDefinition('security.authenticator.abstract_oidc_client'))
             ->setLazy(true)
             ->replaceArgument(0, $httpClient)
             ->replaceArgument(1, new Reference($discoveryId))

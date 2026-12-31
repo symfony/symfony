@@ -37,6 +37,30 @@ class NumericStringToLocalizedStringTransformerTest extends TestCase
         $this->assertSame($parsed, $transformer->reverseTransform($localized));
     }
 
+    public static function provideDigitsThatAFloatHolds(): iterable
+    {
+        yield ['0.1', 18, '0.100000000000000000'];
+        yield ['1234.560000000000000000', 18, '1234.560000000000000000'];
+        yield ['-0.7', 20, '-0.70000000000000000000'];
+        yield ['12345.6789012345', null, '12345.6789012345'];
+        yield ['0.00001', null, '0.00001'];
+        yield ['007.50', null, '7.5'];
+        yield ['1250', -2, '1300'];
+
+        // the polyfill does not parse exponents
+        if (\extension_loaded('intl')) {
+            yield ['1E3', 2, '1000.00'];
+        }
+    }
+
+    #[DataProvider('provideDigitsThatAFloatHolds')]
+    public function testReverseTransformKeepsTheDigitsThatAFloatHolds(string $value, ?int $scale, string $parsed)
+    {
+        $transformer = $this->createTransformer($scale, false, \NumberFormatter::ROUND_HALFUP, 'en');
+
+        $this->assertSame($parsed, $transformer->reverseTransform($value));
+    }
+
     public static function provideDecimalStringsThatAFloatCannotHold(): iterable
     {
         yield ['99999999999999.99', '99999999999999.99', '99999999999999.99', 'en', false];

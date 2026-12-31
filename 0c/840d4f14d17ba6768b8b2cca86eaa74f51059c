@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T16:38:50Z
+
+I kept the ids with a context too, because `trans("menu\x04Open")` already works with MO files. The same messages are now also available without their context.

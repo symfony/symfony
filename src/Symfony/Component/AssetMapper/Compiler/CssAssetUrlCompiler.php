@@ -90,6 +90,13 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
             }
             $dependentAsset = $assetMapper->getAssetFromSourcePath($resolvedSourcePath);
 
+            // the characters of a file name can be percent-encoded, e.g. "foo%20bar.png"
+            $decodedPath = rawurldecode($matches[2][0]);
+            if ($isEncoded = null === $dependentAsset && $decodedPath !== $matches[2][0]) {
+                $resolvedSourcePath = Path::join(\dirname($asset->sourcePath), $decodedPath);
+                $dependentAsset = $assetMapper->getAssetFromSourcePath($resolvedSourcePath);
+            }
+
             if (null === $dependentAsset) {
                 $message = \sprintf('Unable to find asset "%s" referenced in "%s". The file "%s" ', $matches[2][0], $asset->sourcePath, $resolvedSourcePath);
                 if (is_file($resolvedSourcePath)) {
@@ -105,6 +112,10 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
 
             $asset->addDependency($dependentAsset);
             $relativePath = Path::makeRelative($dependentAsset->publicPath, \dirname($asset->publicPathWithoutDigest));
+
+            if ($isEncoded) {
+                $relativePath = implode('/', array_map('rawurlencode', explode('/', $relativePath)));
+            }
 
             // keep the query string and the fragment, e.g. "sprite.svg#icon" selects a part of the file
             return $matches[1][0].'"'.$relativePath.rtrim($matches[3][0] ?? '').'"'.($matches[4][0] ?? '');

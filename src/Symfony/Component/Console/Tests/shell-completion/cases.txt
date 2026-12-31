@@ -79,6 +79,10 @@ all|app demo:hello App|App\Entity\User
 all|app demo:hello 'b|bob;bob smith
 all|app demo:hello "b|bob;bob smith
 
+# after a value containing spaces
+zsh|app demo:hello "good old bob" --format |json;xml;yaml
+zsh|app demo:hello good\ old\ bob --format |json;xml;yaml
+
 # option after an argument, and flag without value followed by an argument
 all|app demo:hello alice --format |json;xml;yaml
 bash,zsh|app demo:hello --dry-run a|alice

@@ -21,6 +21,7 @@ use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class SweegoApiTransportTest extends TestCase
@@ -251,5 +252,19 @@ class SweegoApiTransportTest extends TestCase
 
         $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['from']);
         $this->assertSame([['email' => 'bar@example.com', 'name' => '0']], $payload['recipients']);
+    }
+
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(SweegoApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new SweegoApiTransport('ACCESS_KEY'), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['attachments'][0]['content'], true));
     }
 }

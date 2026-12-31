@@ -132,7 +132,7 @@ final class MailomatApiTransport extends AbstractApiTransport
 
             $att = [
                 'filename' => $filename,
-                'contentBase64' => $attachment->bodyToString(),
+                'contentBase64' => base64_encode($attachment->getBody()),
                 'contentType' => $headers->get('Content-Type')->getBody(),
             ];
 

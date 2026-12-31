@@ -30,6 +30,7 @@ class LeagueHtmlToMarkdownConverter implements HtmlToTextConverterInterface
 
     public function convert(string $html, string $charset): string
     {
-        return $this->converter->convert($html);
+        // the converter escapes "&", "<" and ">" for the ones that turn Markdown into HTML, but the text is displayed as is
+        return htmlspecialchars_decode($this->converter->convert($html), \ENT_NOQUOTES);
     }
 }

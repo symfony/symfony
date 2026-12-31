@@ -109,4 +109,56 @@ class ServerLogHandlerTest extends TestCase
         }
         $this->fail('Fail to read message from server');
     }
+
+    public function testRecordsLargerThanTheBufferOfTheConnection()
+    {
+        $code = <<<'PHP'
+            $server = stream_socket_server('tcp://127.0.0.1:0');
+            echo stream_socket_get_name($server, false), "\n";
+
+            $streams = [$server];
+            $lines = $write = $except = [];
+            while (!in_array(10485760, $lines) && ($read = $streams) && stream_select($read, $write, $except, 2)) {
+                foreach ($read as $stream) {
+                    if ($server === $stream) {
+                        $streams[] = $client = stream_socket_accept($server);
+                        stream_set_timeout($client, 1);
+                    } elseif (false === $line = fgets($stream)) {
+                        unset($streams[array_search($stream, $streams, true)]);
+                    } else {
+                        $lines[] = strlen(unserialize(base64_decode($line), ['allowed_classes' => false])['message'] ?? '');
+                    }
+                }
+            }
+            echo json_encode($lines);
+            PHP;
+        $process = proc_open([\PHP_BINARY, '-r', $code], [1 => ['pipe', 'w']], $pipes);
+        $handler = new ServerLogHandler('tcp://'.trim(fgets($pipes[1])));
+
+        foreach ([0, 1, 2, 10] as $size) {
+            $handler->handle(RecordFactory::create(Level::Info, str_repeat('x', $size * 1024 * 1024)));
+            usleep(20000);
+        }
+
+        // The first record only opens the connection, it can be lost
+        $this->assertStringEndsWith('1048576,2097152,10485760]', stream_get_contents($pipes[1]));
+
+        fclose($pipes[1]);
+        proc_close($process);
+    }
+
+    public function testStuckServerIsWaitedForOnlyOnce()
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $handler = new ServerLogHandler('tcp://'.stream_socket_get_name($server, false));
+        $handler->handle(RecordFactory::create(Level::Info, 'connect'));
+        usleep(20000);
+
+        $start = microtime(true);
+        for ($i = 0; $i < 5; ++$i) {
+            $handler->handle(RecordFactory::create(Level::Info, str_repeat('x', 10 * 1024 * 1024)));
+        }
+
+        $this->assertLessThan(3, microtime(true) - $start);
+    }
 }

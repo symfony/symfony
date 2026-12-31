@@ -733,4 +733,54 @@ class XliffFileLoaderTest extends TestCase
             $catalogue->get('greeting', $intlDomain)
         );
     }
+
+    public function testLoadInlineElements()
+    {
+        $resource = <<<'XLIFF'
+            <?xml version="1.0" encoding="utf-8"?>
+            <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+              <file source-language="en" target-language="fr" datatype="html" original="file.ext">
+                <body>
+                  <trans-unit id="1">
+                    <source>Click <g id="1">here</g> now</source>
+                    <target>Cliquez <g id="1">ici</g> maintenant</target>
+                  </trans-unit>
+                  <trans-unit id="2" resname="save">
+                    <source>Save</source>
+                    <seg-source><mrk mtype="seg" mid="0">Save</mrk></seg-source>
+                    <target><mrk mtype="seg" mid="0">Enregistrer</mrk></target>
+                  </trans-unit>
+                  <trans-unit id="3">
+                    <source>Not <g id="1">translated</g></source>
+                    <target state="needs-translation">Not <g id="1">translated</g></target>
+                  </trans-unit>
+                </body>
+              </file>
+            </xliff>
+            XLIFF;
+
+        $catalogue = (new XliffFileLoader())->load($resource, 'fr');
+
+        $this->assertSame(['Click here now' => 'Cliquez ici maintenant', 'save' => 'Enregistrer'], $catalogue->all('messages'));
+        $this->assertSame('Click here now', $catalogue->getMetadata('Click here now')['source']);
+    }
+
+    public function testLoadVersion2WithInlineElements()
+    {
+        $resource = <<<'XLIFF'
+            <?xml version="1.0" encoding="utf-8"?>
+            <x:xliff xmlns:x="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" trgLang="fr">
+              <x:file id="f1">
+                <x:unit id="1">
+                  <x:segment>
+                    <x:source>Click <x:pc id="1">here</x:pc> now</x:source>
+                    <x:target>Cliquez <x:pc id="1">ici</x:pc> maintenant</x:target>
+                  </x:segment>
+                </x:unit>
+              </x:file>
+            </x:xliff>
+            XLIFF;
+
+        $this->assertSame(['Click here now' => 'Cliquez ici maintenant'], (new XliffFileLoader())->load($resource, 'fr')->all('messages'));
+    }
 }

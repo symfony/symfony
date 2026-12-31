@@ -194,10 +194,11 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
         }
 
         $dataArg = [];
+        $body = $trace['options']['body'] ?? '';
 
-        if ($json = $trace['options']['json'] ?? null) {
-            $dataArg[] = '--data-raw '.$this->escapeArgument(self::jsonEncode($json));
-        } elseif ($body = $trace['options']['body'] ?? null) {
+        if (isset($trace['options']['json'])) {
+            $dataArg[] = '--data-raw '.$this->escapeArgument(self::jsonEncode($trace['options']['json']));
+        } elseif ('' !== $body && [] !== $body) {
             if (\is_string($body)) {
                 $dataArg[] = '--data-raw '.$this->escapeArgument($body);
             } elseif (\is_array($body)) {
@@ -246,7 +247,8 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
                     continue;
                 }
 
-                $command[] = \sprintf('--request %s', $match[1]);
+                // with "--request HEAD", curl waits for a body that never comes, but "--head" can't be used with data
+                $command[] = 'HEAD' === $match[1] && null === $dataArg ? '--head' : \sprintf('--request %s', $match[1]);
                 $command[] = \sprintf('--url %s', $this->escapeArgument($url));
                 continue;
             }

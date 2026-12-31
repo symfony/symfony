@@ -26,6 +26,7 @@ use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mailer\Header\TagHeader;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class PostmarkApiTransportTest extends TestCase
@@ -80,6 +81,20 @@ class PostmarkApiTransportTest extends TestCase
         $payload = $method->invoke($transport, $email, $envelope);
 
         $this->assertArrayNotHasKey('Headers', $payload);
+    }
+
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(PostmarkApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new PostmarkApiTransport('ACCESS_KEY'), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['Attachments'][0]['Content'], true));
     }
 
     public function testSend()

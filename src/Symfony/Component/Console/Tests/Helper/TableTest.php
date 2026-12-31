@@ -2209,7 +2209,43 @@ class TableTest extends TestCase
 
                     TABLE,
             ],
+            'long titles with tags' => [
+                '<fg=blue;options=bold>'.str_repeat('Books ', 15).'</>',
+                str_repeat('\<info>', 15),
+                'default',
+                <<<'TABLE'
+                    +- Books Books Books Books Books Books Books Books Books ... -+
+                    | ISBN          | Title                    | Author           |
+                    +---------------+--------------------------+------------------+
+                    | 99921-58-10-7 | Divine Comedy            | Dante Alighieri  |
+                    | 9971-5-0210-0 | A Tale of Two Cities     | Charles Dickens  |
+                    | 960-425-059-0 | The Lord of the Rings    | J. R. R. Tolkien |
+                    | 80-902734-1-6 | And Then There Were None | Agatha Christie  |
+                    +- <info><info><info><info><info><info><info><info><info>... -+
+
+                    TABLE,
+            ],
         ];
+    }
+
+    public function testStylesOfTitlesDoNotLeak()
+    {
+        $table = new Table($output = $this->getOutputStream(true));
+        $table
+            ->setHeaderTitle('Users of <info>acme/billing</info>, page 1/20')
+            ->setFooterTitle('Page <info>1')
+            ->setRows([['Ann', 'ann@example.com']])
+            ->render();
+        $output->write('Done');
+
+        $expected = <<<TABLE
+            +-\033[30;47;1m Users of acme/bi... \033[39;49;22m-+
+            | Ann | ann@example.com |
+            +-----+-\033[30;47;1m Page \033[39;49;22m\033[32m1\033[39m\033[30;47;1m \033[39;49;22m--------+
+            Done
+            TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
     }
 
     public function testSetTitleWithoutHeaders()

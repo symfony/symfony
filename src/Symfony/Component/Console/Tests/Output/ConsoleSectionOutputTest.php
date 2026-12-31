@@ -337,6 +337,49 @@ class ConsoleSectionOutputTest extends TestCase
         $this->assertSame('One'.\PHP_EOL."\x1b[1A\x1b[0J".'Three'.\PHP_EOL.'Four'.\PHP_EOL.'Five'.\PHP_EOL, stream_get_contents($output->getStream()));
     }
 
+    public function testMaxHeightWithLinesWiderThanTheTerminal()
+    {
+        putenv('COLUMNS=10');
+        $sections = [];
+        $log = new ConsoleSectionOutput($this->stream, $sections, OutputInterface::VERBOSITY_NORMAL, true, new OutputFormatter());
+        $log->setMaxHeight(3);
+        $status = new ConsoleSectionOutput($this->stream, $sections, OutputInterface::VERBOSITY_NORMAL, true, new OutputFormatter());
+
+        $log->writeln('0123456789a');
+        $status->writeln('Status');
+        $expected = '0123456789a'.\PHP_EOL.'Status'.\PHP_EOL;
+
+        // both lines need 4 rows, only the last one is still visible
+        $log->writeln('0123456789b');
+        $expected .= "\x1b[3A\x1b[0J".'0123456789b'.\PHP_EOL.'Status'.\PHP_EOL;
+
+        $log->writeln('Foo');
+        $expected .= "\x1b[3A\x1b[0J".'0123456789b'.\PHP_EOL.'Foo'.\PHP_EOL.'Status'.\PHP_EOL;
+
+        $status->overwrite('Done');
+        $expected .= "\x1b[1A\x1b[0J".'Done'.\PHP_EOL;
+
+        $log->overwrite('Bar');
+        $expected .= "\x1b[4A\x1b[0J".'Bar'.\PHP_EOL.'Done'.\PHP_EOL;
+
+        rewind($this->stream);
+        $this->assertSame($expected, stream_get_contents($this->stream));
+    }
+
+    public function testMaxHeightWithALineHigherThanTheSection()
+    {
+        putenv('COLUMNS=10');
+        $sections = [];
+        $output = new ConsoleSectionOutput($this->stream, $sections, OutputInterface::VERBOSITY_NORMAL, true, new OutputFormatter());
+        $output->setMaxHeight(1);
+
+        $output->writeln('0123456789a');
+        $output->writeln('Foo');
+
+        rewind($output->getStream());
+        $this->assertSame('0123456789a'.\PHP_EOL."\x1b[2A\x1b[0J".'Foo'.\PHP_EOL, stream_get_contents($output->getStream()));
+    }
+
     public function testSetMaxHeightAfterWriteWithoutNewLine()
     {
         $sections = [];

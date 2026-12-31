@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Doctrine\Tests\Security\RememberMe;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\ORM\ORMSetup;
@@ -175,6 +176,63 @@ class DoctrineTokenProviderTest extends TestCase
         $this->assertTrue($provider->verifyToken($token, $oldValue));
     }
 
+    public function testUpdateExistingTokenWhileAParallelRequestUpdatesTheSameToken()
+    {
+        $connection = $this->bootstrapConnection();
+        $provider = new DoctrineTokenProvider($connection);
+        $series = strtr(base64_encode(random_bytes(33)), '+/=', '-_~');
+
+        if (method_exists(PersistentToken::class, 'getClass')) {
+            $token = new PersistentToken('someClass', 'someUser', $series, 'oldValue', new \DateTimeImmutable('2013-01-26T18:23:51'), false);
+        } else {
+            $token = new PersistentToken('someUser', $series, 'oldValue', new \DateTimeImmutable('2013-01-26T18:23:51'));
+        }
+        $provider->createNewToken($token);
+
+        // the parallel request stores its copy of the token right before this one does
+        $slowConnection = $this->createStub(Connection::class);
+        $slowConnection->method('executeStatement')->willReturnCallback(static function (string $sql, array $params, array $types) use ($connection, $provider, $token) {
+            if (str_starts_with($sql, 'INSERT')) {
+                $provider->updateExistingToken($token, 'parallelValue', new \DateTimeImmutable('-5 seconds'));
+            }
+
+            return $connection->executeStatement($sql, $params, $types);
+        });
+
+        $slowProvider = new DoctrineTokenProvider($slowConnection);
+        $slowProvider->updateExistingToken($token, 'newValue', new \DateTimeImmutable('-5 seconds'));
+        $slowProvider->updateToken($series, 'newValue', new \DateTime('-5 seconds'));
+
+        $token = $provider->loadTokenBySeries($series);
+        $this->assertTrue($provider->verifyToken($token, 'newValue'));
+        $this->assertTrue($provider->verifyToken($token, 'oldValue'));
+    }
+
+    public function testUpdateExistingTokenReplacesTheCopyOfAnOlderToken()
+    {
+        $provider = $this->bootstrapProvider();
+        $series = strtr(base64_encode(random_bytes(33)), '+/=', '-_~');
+
+        foreach (['value1', 'value2', 'value3'] as $i => $value) {
+            if (method_exists(PersistentToken::class, 'getClass')) {
+                $token = new PersistentToken('someClass', 'someUser', $series, $value, new \DateTimeImmutable('2013-01-26T18:23:51'), false);
+            } else {
+                $token = new PersistentToken('someUser', $series, $value, new \DateTimeImmutable('2013-01-26T18:23:51'));
+            }
+
+            if (!$i) {
+                $provider->createNewToken($token);
+            }
+            $provider->updateExistingToken($token, 'value'.($i + 2), new \DateTimeImmutable('-5 seconds'));
+            $provider->updateToken($series, 'value'.($i + 2), new \DateTime('-5 seconds'));
+        }
+
+        $token = $provider->loadTokenBySeries($series);
+        $this->assertTrue($provider->verifyToken($token, 'value4'));
+        $this->assertTrue($provider->verifyToken($token, 'value3'));
+        $this->assertFalse($provider->verifyToken($token, 'value2'));
+    }
+
     #[DataProvider('provideSeriesAndCopySeries')]
     public function testOutdatedTokenCannotBeUsedWithTheSeriesOfItsCopy(string $series, string $copySeries)
     {
@@ -273,7 +331,12 @@ class DoctrineTokenProviderTest extends TestCase
         yield 'copy of a series created before Symfony 5.4.19, with an accented letter' => ['é'.substr($series, 1)];
     }
 
-    protected function bootstrapProvider(): DoctrineTokenProvider
+    private function bootstrapProvider(): DoctrineTokenProvider
+    {
+        return new DoctrineTokenProvider($this->bootstrapConnection());
+    }
+
+    protected function bootstrapConnection(): Connection
     {
         $config = ORMSetup::createConfiguration(true);
         $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
@@ -294,6 +357,6 @@ class DoctrineTokenProviderTest extends TestCase
             SQL
         );
 
-        return new DoctrineTokenProvider($connection);
+        return $connection;
     }
 }

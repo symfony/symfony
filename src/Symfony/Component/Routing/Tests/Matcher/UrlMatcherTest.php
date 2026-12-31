@@ -1352,6 +1352,19 @@ class UrlMatcherTest extends TestCase
         $this->assertEquals(['_route' => 'a', 'a' => 'foo', 'b' => 'bar/'], $matcher->match('/foo/bar/'));
     }
 
+    public function testGreedyTrailingRequirementOfImportantParameter()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/a/{!a}', [], ['a' => '.+']));
+        $coll->add('b', new Route('/b/{!b}/', [], ['b' => '.+']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'a' => 'foo'], $matcher->match('/a/foo'));
+        $this->assertEquals(['_route' => 'a', 'a' => 'foo/'], $matcher->match('/a/foo/'));
+        $this->assertEquals(['_route' => 'b', 'b' => 'foo'], $matcher->match('/b/foo/'));
+    }
+
     public function testTrailingRequirementWithDefault()
     {
         $coll = new RouteCollection();

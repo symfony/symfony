@@ -141,6 +141,11 @@ final class AccessTokenFactory extends AbstractFactory implements StatelessAuthe
         $key = array_keys($config)[0];
         $id = \sprintf('security.access_token_handler.%s', $firewallName);
 
+        if ($container->hasDefinition($id)) {
+            // a firewall named e.g. "oidc" must not replace the abstract definition of that handler
+            $id = '.'.$id;
+        }
+
         foreach ($this->tokenHandlerFactories as $factory) {
             if ($key !== $factory->getKey()) {
                 continue;

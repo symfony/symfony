@@ -326,4 +326,18 @@ class ResendApiTransportTest extends TestCase
 
         $this->assertSame('foobar', $message->getMessageId());
     }
+
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(ResendApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new ResendApiTransport('ACCESS_KEY'), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['attachments'][0]['content'], true));
+    }
 }

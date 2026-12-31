@@ -14,6 +14,7 @@ namespace Symfony\Component\Console\Tests\Command;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -64,6 +65,16 @@ class ListCommandTest extends TestCase
             EOF;
 
         $this->assertEquals($output, $commandTester->getDisplay(true));
+    }
+
+    public function testExecuteListsCommandsWithRawOptionKeepsAngleBrackets()
+    {
+        $application = new Application();
+        $application->addCommand((new Command('app:purge'))->setDescription('Purge the files <10MB of <info>one</info> \\<user>'));
+        $commandTester = new CommandTester($command = $application->get('list'));
+        $commandTester->execute(['command' => $command->getName(), 'namespace' => 'app', '--raw' => true], ['decorated' => true]);
+
+        $this->assertSame("app:purge   Purge the files <10MB of one <user>\n", $commandTester->getDisplay(true));
     }
 
     public function testExecuteListsCommandsWithNamespaceArgument()

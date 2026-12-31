@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Form\ChoiceList\View\ChoiceView;
 use Symfony\Component\Form\Exception\InvalidConfigurationException;
@@ -201,6 +202,48 @@ class TimeTypeTest extends BaseTypeTestCase
         $this->assertEquals('03', $form->getViewData());
     }
 
+    #[TestWith([null])]
+    #[TestWith([new \DateTimeImmutable('2021-05-01 12:34:56 UTC')])]
+    public function testHtml5TimeWithoutMinutes(?\DateTimeImmutable $referenceDate)
+    {
+        $options = [
+            'input' => 'string',
+            'model_timezone' => 'UTC',
+            'view_timezone' => 'UTC',
+            'with_minutes' => false,
+            'reference_date' => $referenceDate,
+        ];
+
+        $view = $this->factory->create(static::TESTED_TYPE, '03:00:00', $options)->createView();
+
+        $this->assertSame('time', $view->vars['type']);
+        $this->assertSame('03:00', $view->vars['value']);
+        $this->assertSame(3600, $view->vars['attr']['step']);
+
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options);
+        $form->submit('03:00');
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame('03:00:00', $form->getData());
+
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options);
+        $form->submit('03:30');
+
+        $this->assertFalse($form->isSynchronized());
+        $this->assertSame('03:30', $form->createView()->vars['value']);
+    }
+
+    public function testTextTimeWithoutMinutes()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, '03:00:00', [
+            'input' => 'string',
+            'with_minutes' => false,
+            'html5' => false,
+        ]);
+
+        $this->assertSame('03', $form->createView()->vars['value']);
+    }
+
     public function testSubmitArraySingleText()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
@@ -380,6 +423,59 @@ class TimeTypeTest extends BaseTypeTestCase
 
         $this->assertSame('15:09:10', $form->getData()->format('H:i:s'));
         $this->assertSame('17:09:10', $form->getViewData());
+    }
+
+    #[DataProvider('provideDataOnAnotherDateThanTheReferenceDate')]
+    public function testDifferentTimezonesUseTheOffsetOfTheReferenceDate(string $input, mixed $data)
+    {
+        $options = [
+            'model_timezone' => 'UTC',
+            'view_timezone' => 'Europe/Berlin',
+            'input' => $input,
+            'reference_date' => new \DateTimeImmutable('2019-07-12', new \DateTimeZone('UTC')),
+        ];
+
+        $this->assertSame('17:09', $this->factory->create(static::TESTED_TYPE, $data, $options)->getViewData());
+        $this->assertSame(['hour' => '17', 'minute' => '9'], $this->factory->create(static::TESTED_TYPE, $data, $options + ['widget' => 'choice'])->getViewData());
+    }
+
+    public static function provideDataOnAnotherDateThanTheReferenceDate(): iterable
+    {
+        yield ['string', '15:09:00'];
+        yield ['timestamp', 54540];
+        yield ['datetime', new \DateTime('1970-01-01 15:09:00 UTC')];
+        yield ['datetime_immutable', new \DateTimeImmutable('1970-01-01 15:09:00 UTC')];
+        yield ['date_point', new DatePoint('1970-01-01 15:09:00 UTC')];
+        yield ['array', ['hour' => '15', 'minute' => '9']];
+    }
+
+    #[DataProvider('provideTimesOnReferenceDates')]
+    public function testSubmittingTheDisplayedTimeKeepsIt(string $time, string $referenceDate, string $viewTimezone, string $displayed)
+    {
+        foreach (['single_text', 'choice'] as $widget) {
+            $form = $this->factory->create(static::TESTED_TYPE, $time, [
+                'model_timezone' => 'UTC',
+                'view_timezone' => $viewTimezone,
+                'input' => 'string',
+                'input_format' => 'H:i',
+                'reference_date' => new \DateTimeImmutable($referenceDate, new \DateTimeZone('UTC')),
+                'widget' => $widget,
+            ]);
+            $viewData = $form->getViewData();
+
+            $this->assertSame($displayed, \is_array($viewData) ? \sprintf('%02d:%02d', $viewData['hour'], $viewData['minute']) : $viewData);
+            $this->assertSame($time, $form->submit($viewData)->getData());
+        }
+    }
+
+    public static function provideTimesOnReferenceDates(): iterable
+    {
+        yield ['10:00', '2024-01-15', 'Europe/Paris', '11:00'];
+        yield ['10:00', '2024-07-15', 'Europe/Paris', '12:00'];
+        yield ['23:30', '2024-07-15', 'Europe/Paris', '01:30'];
+        yield ['01:30', '2024-07-15', 'America/New_York', '21:30'];
+        yield 'before the clock change' => ['23:30', '2024-03-31', 'Europe/Paris', '00:30'];
+        yield 'after the clock change' => ['10:00', '2024-03-31', 'Europe/Paris', '12:00'];
     }
 
     public function testSubmitDifferentTimezones()
@@ -1118,6 +1214,27 @@ class TimeTypeTest extends BaseTypeTestCase
             'minute' => '0',
         ], $form->getData());
         $this->assertSame($input, $form->getViewData());
+    }
+
+    public function testSubmitWithReferenceDoesNotUseTheReferenceTimeForMissingFields()
+    {
+        $options = [
+            'widget' => 'choice',
+            'input' => 'datetime_immutable',
+            'model_timezone' => 'UTC',
+            'view_timezone' => 'UTC',
+            'reference_date' => new \DateTimeImmutable('2021-05-01 12:34:56', new \DateTimeZone('UTC')),
+        ];
+
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options);
+        $form->submit(['hour' => '10', 'minute' => '20']);
+
+        $this->assertSame('2021-05-01 10:20:00', $form->getData()->format('Y-m-d H:i:s'));
+
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options + ['with_minutes' => false]);
+        $form->submit(['hour' => '10']);
+
+        $this->assertSame('2021-05-01 10:00:00', $form->getData()->format('Y-m-d H:i:s'));
     }
 
     public function testArrayTimeWithReferenceDoesUseReferenceDateOnModelTransform()

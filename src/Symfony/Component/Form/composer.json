@@ -43,7 +43,8 @@
         "symfony/translation": "^7.4|^8.0",
         "symfony/uid": "^7.4|^8.0",
         "symfony/validator": "^7.4|^8.0",
-        "symfony/var-dumper": "^7.4|^8.0"
+        "symfony/var-dumper": "^7.4|^8.0",
+        "twig/twig": "^3.21|^4.0"
     },
     "conflict": {
         "symfony/translation-contracts": "<2.5",

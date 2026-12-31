@@ -164,6 +164,7 @@ class TargetOperationTest extends AbstractOperationTestCase
             'messages' => ['kept_plain' => 'Kept Plain', 'obsolete_plain' => 'Obsolete Plain'],
             'messages+intl-icu' => ['kept_intl' => 'Kept ICU'],
         ]);
+        $source->setMetadata('obsolete_plain', ['sources' => ['src/Old.php:5']]);
         $target = new MessageCatalogue('en', [
             'messages' => ['kept_plain' => 'Kept Plain', 'kept_intl' => 'Kept ICU'],
         ]);
@@ -174,6 +175,7 @@ class TargetOperationTest extends AbstractOperationTestCase
 
         $this->assertSame(['kept_intl' => 'Kept ICU', 'obsolete_plain' => 'Obsolete Plain'], $result->all('messages+intl-icu'));
         $this->assertSame(['kept_intl' => 'Kept ICU', 'obsolete_plain' => 'Obsolete Plain', 'kept_plain' => 'Kept Plain'], $result->all('messages'));
+        $this->assertSame(['sources' => ['src/Old.php:5']], $result->getMetadata('obsolete_plain', 'messages+intl-icu'));
     }
 
     protected function createOperation(MessageCatalogueInterface $source, MessageCatalogueInterface $target): TargetOperation

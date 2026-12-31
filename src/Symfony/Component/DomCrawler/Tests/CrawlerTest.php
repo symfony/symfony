@@ -13,6 +13,7 @@ namespace Symfony\Component\DomCrawler\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Error\Notice;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DomCrawler\Crawler;
@@ -117,6 +118,17 @@ class CrawlerTest extends TestCase
         $crawler->addHtmlContent($this->getDoctype().'<html><div class="foo">Tiếng Việt</html>', 'UTF-8');
 
         $this->assertEquals('Tiếng Việt', $crawler->filterXPath('//div')->text());
+    }
+
+    #[TestWith(['UTF-8'])]
+    #[TestWith(['ISO-8859-1'])]
+    public function testAddHtmlContentWithAByteOrderMark(string $charset)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent("\xEF\xBB\xBF".$this->getDoctype().'<html><head><title>é</title></head><body>a</body></html>', $charset);
+
+        $this->assertSame('é', $crawler->filterXPath('//head/title')->text());
+        $this->assertSame('a', $crawler->filterXPath('//body')->text(null, false));
     }
 
     public function testAddHtmlContentInvalidBaseTag()
@@ -353,6 +365,10 @@ class CrawlerTest extends TestCase
         $this->assertEquals('var foo = "bär";', $crawler->filterXPath('//script')->text(), '->addContent() does not interfere with script content');
 
         $crawler = $this->createCrawler();
+        $crawler->addContent($this->getDoctype().'<html><script>var foo = "bär";</script></html>', 'text/html; charset=utf-8');
+        $this->assertEquals('var foo = "bär";', $crawler->filterXPath('//script')->text(), '->addContent() does not interfere with script content when the charset is in lowercase');
+
+        $crawler = $this->createCrawler();
         $crawler->addContent($this->getDoctype().'<html><script>var foo = "charset=utf-16";</script></html>', 'text/html; charset=UTF-8');
         $this->assertEquals('var foo = "charset=utf-16";', $crawler->filterXPath('//script')->text(), '->addContent() does not rewrite charsets found outside meta tags');
     }
@@ -363,6 +379,26 @@ class CrawlerTest extends TestCase
         $crawler = $this->createCrawler();
         $crawler->addContent(iconv('UTF-8', 'SJIS', $this->getDoctype().'<html><head><meta charset="Shift_JIS"></head><body>日本語</body></html>'));
         $this->assertEquals('日本語', $crawler->filterXPath('//body')->text(), '->addContent() can recognize "Shift_JIS" in html5 meta charset tag');
+    }
+
+    #[RequiresPhpExtension('mbstring')]
+    #[DataProvider('provideContentTypesWithCharset')]
+    public function testAddContentReadsTheCharsetOfTheContentType(string $expected, string $content, string $type)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addContent($this->getDoctype().$content, $type);
+        $this->assertSame($expected, $crawler->filterXPath('//p')->text());
+    }
+
+    public static function provideContentTypesWithCharset(): iterable
+    {
+        yield 'no meta tag' => ['Привет', "<p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=windows-1251'];
+        yield 'quoted charset' => ['Привет', "<p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset="windows-1251"'];
+        yield 'another charset in the meta tag' => ['Привет', '<meta charset="iso-8859-1"><p>Привет</p>', 'text/html; charset=utf-8'];
+        yield 'ISO-8859-1 for a windows-1252 page' => ['“café”', "<meta charset=\"windows-1252\"><p>\x93caf\xE9\x94</p>", 'text/html; charset=ISO-8859-1'];
+        yield 'unknown charset' => ['Привет', "<meta charset=\"windows-1251\"><p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=foobar'];
+        yield 'content that is not UTF-8 as claimed' => ['Привет', "<meta charset=\"windows-1251\"><p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=utf-8'];
+        yield 'content that is not UTF-8 as claimed, no meta tag' => ['café', "<p>caf\xE9</p>", 'text/html; charset=utf-8'];
     }
 
     #[RequiresPhpExtension('mbstring')]
@@ -1131,6 +1167,11 @@ class CrawlerTest extends TestCase
         $crawler->filterXPath('//media:group[@title="a:b"]/z:aspectRatio');
     }
 
+    public function testFilterXPathWithAnInvalidExpression()
+    {
+        $this->assertCount(0, @$this->createTestCrawler()->filterXPath('//li['));
+    }
+
     public function testSelectLink()
     {
         $crawler = $this->createTestCrawler();
@@ -1465,6 +1506,18 @@ class CrawlerTest extends TestCase
         } catch (\InvalidArgumentException $e) {
             $this->assertTrue(true, '->siblings() throws an \InvalidArgumentException if the node list is empty');
         }
+    }
+
+    public function testSiblingsOfANodeWithoutParent()
+    {
+        $dom = new \DOMDocument();
+
+        $this->assertCount(0, $this->createCrawler($dom->createElement('p'))->siblings());
+    }
+
+    public function testSiblingsOfAnAttributeOfAnEmptyElement()
+    {
+        $this->assertCount(0, $this->createCrawler('<a href="#"></a>')->filterXPath('//a/@href')->siblings());
     }
 
     public static function provideMatchTests()
@@ -1860,6 +1913,13 @@ class CrawlerTest extends TestCase
             ['http://base.com', '#', 'http://base.com#', 'http://domain.com/path/link', '<base> tag does work with links to an anchor'],
             ['http://base.com', '', 'http://base.com', 'http://domain.com/path/link', '<base> tag does work with empty links'],
         ];
+    }
+
+    public function testBaseTagsWithoutHrefAreIgnored()
+    {
+        $crawler = $this->createCrawler($this->getDoctype().'<html><head><base target="_top"><base href="/foo/"><base href="/bar/"></head></html>', 'http://example.com/');
+
+        $this->assertSame('http://example.com/foo/', $crawler->getBaseHref());
     }
 
     #[DataProvider('getBaseTagWithFormData')]

@@ -467,6 +467,19 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         $this->assertSame('message_bus', (string) $container->getAlias('messenger.default_bus'));
     }
 
+    public function testValidatorTranslationDomainWhenValidationIsDisabled()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'serializer' => ['enabled' => true],
+                'validation' => ['enabled' => false],
+            ]);
+        });
+
+        $this->assertSame('%validator.translation_domain%', (string) $container->getDefinition('argument_resolver.request_payload')->getArgument(3));
+        $this->assertSame('validators', $container->getParameter('validator.translation_domain'));
+    }
+
     public function testMessengerSigningSerializerWiring()
     {
         $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {

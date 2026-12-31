@@ -57,6 +57,8 @@ class AsciiSluggerTest extends TestCase
         yield ['ae', 'ä', '-', 'de'];
         yield ['ae', 'ä', '-', 'de_fr']; // Ensure we get the parent locale
         yield ['ae', 'ä', '-', 'de-FR'];
+        yield ['Xeberler', 'Xəbərlər'];
+        yield ['Xeberler', 'Xəbərlər', '-', 'az'];
         yield [\function_exists('transliterator_transliterate') ? 'g' : '', 'ғ', '-'];
         yield [\function_exists('transliterator_transliterate') ? 'gh' : '', 'ғ', '-', 'uz'];
         yield [\function_exists('transliterator_transliterate') ? 'gh' : '', 'ғ', '-', 'uz_fr']; // Ensure we get the parent locale

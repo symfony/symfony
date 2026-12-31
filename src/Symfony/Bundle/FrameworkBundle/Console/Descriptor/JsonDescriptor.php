@@ -65,8 +65,8 @@ class JsonDescriptor extends Descriptor
 
         foreach ($this->findDefinitionsByTag($container, $showHidden) as $tag => $definitions) {
             $data[$tag] = [];
-            foreach ($definitions as $definition) {
-                $data[$tag][] = $this->getContainerDefinitionData($definition, true, $container, $options['id'] ?? null);
+            foreach ($definitions as $serviceId => $definition) {
+                $data[$tag][] = $this->getContainerDefinitionData($definition, true, $container, $serviceId);
             }
         }
 

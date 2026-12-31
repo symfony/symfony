@@ -861,6 +861,36 @@ class PhpDumperTest extends TestCase
         $this->assertGreaterThan(0, $container->getEnvCounters()['SOME_ENV']);
     }
 
+    public function testEnvInDecoratorOfMissingServiceIsIgnored()
+    {
+        $container = new ContainerBuilder();
+        $container->register('decorator', Bar::class)
+            ->setDecoratedService('missing', null, 0, SymfonyContainerInterface::IGNORE_ON_INVALID_REFERENCE)
+            ->setArgument('$quz', '%env(int:FOO)%')
+        ;
+        $container->compile();
+
+        $dumper = new PhpDumper($container);
+        $dumper->dump();
+
+        $this->assertGreaterThan(0, $container->getEnvCounters()['int:FOO']);
+    }
+
+    public function testEnvInMethodCallWithMissingServiceIsIgnored()
+    {
+        $container = new ContainerBuilder();
+        $container->register('service', \ArrayObject::class)
+            ->setPublic(true)
+            ->addMethodCall('offsetSet', [new Reference('missing', SymfonyContainerInterface::IGNORE_ON_INVALID_REFERENCE), '%env(int:FOO)%'])
+        ;
+        $container->compile();
+
+        $dumper = new PhpDumper($container);
+        $dumper->dump();
+
+        $this->assertGreaterThan(0, $container->getEnvCounters()['int:FOO']);
+    }
+
     public function testCircularDynamicEnv()
     {
         $this->expectException(ParameterCircularReferenceException::class);

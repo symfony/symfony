@@ -15,8 +15,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Console\Descriptor\JsonDescriptor;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
+use Symfony\Component\DependencyInjection\Compiler\AnalyzeServiceReferencesPass;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Parameter;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\ExpressionLanguage\Expression;
 
 class JsonDescriptorTest extends AbstractDescriptorTestCase
@@ -40,6 +43,23 @@ class JsonDescriptorTest extends AbstractDescriptorTestCase
         yield 'array' => [['a' => new Parameter('kernel.secret'), 'b' => new Expression('service("foo").bar()')], ['a' => $parameter, 'b' => $expression]];
         yield 'iterator' => [new IteratorArgument([new Parameter('kernel.secret'), new Expression('service("foo").bar()')]), [$parameter, $expression]];
         yield 'string' => ['%env(FOO)%', '%env(FOO)%'];
+    }
+
+    public function testDescribeTagsOfDeprecatedService()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo', 'stdClass')
+            ->addTag('tag1')
+            ->setDeprecated('vendor/package', '1.2', 'The "%service_id%" service is deprecated.');
+        $container->register('bar', 'stdClass')->addArgument(new Reference('foo'));
+        (new AnalyzeServiceReferencesPass())->process($container);
+
+        $output = new BufferedOutput();
+        (new JsonDescriptor())->describe($output, $container, ['group_by' => 'tags']);
+        $service = json_decode($output->fetch(), true)['tag1'][0];
+
+        $this->assertSame('The "foo" service is deprecated.', $service['deprecation_message']);
+        $this->assertSame(['bar'], $service['usages']);
     }
 
     protected static function getDescriptor()

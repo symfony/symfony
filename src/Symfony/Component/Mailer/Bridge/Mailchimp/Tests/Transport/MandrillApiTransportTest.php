@@ -239,6 +239,20 @@ class MandrillApiTransportTest extends TestCase
         $this->assertSame(['password-reset', 'user', 'another'], $payload['message']['tags']);
     }
 
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(MandrillApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MandrillApiTransport('ACCESS_KEY'), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['message']['attachments'][0]['content'], true));
+    }
+
     public function testInlineImageUsesContentIdAsName()
     {
         $imagePart = new DataPart('image-content', 'logo.png', 'image/png');

@@ -213,9 +213,9 @@ final class Currencies extends ResourceBundle
     }
 
     /**
-     * @param array{from?: string, to?: string} $currencyMetadata
-     * @param \DateTimeInterface                $date             The date on which the check will be performed
-     * @param bool                              $includeUndated   Whether the currency should be included or not when there are no validity dates
+     * @param array{from?: string, to?: string, previous?: list<array{from?: string, to?: string}>} $currencyMetadata
+     * @param \DateTimeInterface                                                                    $date             The date on which the check will be performed
+     * @param bool                                                                                  $includeUndated   Whether the currency should be included or not when there are no validity dates
      */
     private static function isDateActive(array $currencyMetadata, \DateTimeInterface $date, bool $includeUndated): bool
     {
@@ -231,7 +231,17 @@ final class Currencies extends ResourceBundle
         $from = $hasFrom ? \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s', $currencyMetadata['from'], $utc) : null;
         $to = $hasTo ? \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s', $currencyMetadata['to'], $utc) : null;
 
-        return (null === $from || $from <= $date) && (null === $to || $to >= $date);
+        if ((null === $from || $from <= $date) && (null === $to || $to >= $date)) {
+            return true;
+        }
+
+        foreach ($currencyMetadata['previous'] ?? [] as $period) {
+            if (self::isDateActive($period, $date, $includeUndated)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

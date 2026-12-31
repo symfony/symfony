@@ -126,7 +126,7 @@ final class BrevoApiTransport extends AbstractApiTransport
             $filename = $headers->getHeaderParameter('Content-Disposition', 'filename');
 
             $att = [
-                'content' => str_replace("\r\n", '', $attachment->bodyToString()),
+                'content' => base64_encode($attachment->getBody()),
                 'name' => $filename,
             ];
 

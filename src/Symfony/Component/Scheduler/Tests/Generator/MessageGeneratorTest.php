@@ -253,6 +253,36 @@ class MessageGeneratorTest extends TestCase
         $this->assertFalse($messages->valid());
     }
 
+    #[TestWith([2])]
+    #[TestWith([3])]
+    public function testStoppingAfterLosingTheLockPreservesBatchProgress(int $sent)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $batch = [new \stdClass(), new \stdClass(), new \stdClass()];
+        $provider = new StaticMessageProvider($batch, 'batch');
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $next = (object) ['id' => 'next'];
+        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every(60, $provider), RecurringMessage::every(60, $next))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+
+        $worker = $createGenerator($key = new Key('scheduler'));
+        $this->assertSame([], iterator_to_array($worker->getMessages(), false));
+        $clock->sleep(60);
+        $messages = $worker->getMessages();
+        $this->assertSame($batch[0], $messages->current());
+
+        $store->delete($key);
+        $key->reduceLifetime(0);
+        $other = $createGenerator(new Key('scheduler'));
+        for ($i = 0; $i < $sent; ++$i) {
+            $this->assertSame($batch[$i], $other->getMessages()->current());
+        }
+        unset($other);
+        unset($messages, $worker);
+
+        $this->assertSame([...\array_slice($batch, $sent), $next], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
+    }
+
     public function testRunIsSavedWhenNoOtherWorkerTookTheExpiredLock()
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));
@@ -411,6 +441,54 @@ class MessageGeneratorTest extends TestCase
 
         $schedule->add(RecurringMessage::every(30, (object) ['id' => 3]));
         $this->assertSame([$second], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testScheduleChangeKeepsPendingMessagesWhenTheLockIsBusy()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $store = new InMemoryStore();
+        $schedule = (new Schedule())->lock(new Lock($key = new Key('scheduler'), $store))->stateful(new ArrayAdapter());
+        $schedule->add(RecurringMessage::every(30, $first = (object) ['id' => 1]), RecurringMessage::every(30, $second = (object) ['id' => 2]), RecurringMessage::every(30, $third = (object) ['id' => 3]));
+        $generator = new MessageGenerator($schedule, 'test', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(30);
+        $this->assertSame($first, $generator->getMessages()->current());
+        $schedule->add(RecurringMessage::every(30, (object) ['id' => 4]));
+
+        $store->delete($key);
+        $key->reduceLifetime(0);
+        $other = new Lock(new Key('scheduler'), $store);
+        $this->assertTrue($other->acquire());
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $other->release();
+
+        $this->assertSame([$second, $third], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testScheduleChangeKeepsMessagesLeftByAnotherWorker()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $first = (object) ['id' => 1];
+        $second = (object) ['id' => 2];
+        $createSchedule = static fn (Key $key) => (new Schedule())->add(RecurringMessage::every(30, $first), RecurringMessage::every(30, $second))->lock(new Lock($key, $store))->stateful($cache);
+
+        $worker = new MessageGenerator($schedule = $createSchedule($key = new Key('scheduler')), 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($worker->getMessages(), false));
+        $store->delete($key);
+        $key->reduceLifetime(0);
+
+        $clock->sleep(30);
+        $other = new MessageGenerator($createSchedule($otherKey = new Key('scheduler')), 'dummy', $clock);
+        $this->assertSame([$first, $second], iterator_to_array($other->getMessages(), false));
+        $clock->sleep(30);
+        $this->assertSame($first, $other->getMessages()->current());
+        $store->delete($otherKey);
+
+        $schedule->add(RecurringMessage::every(30, (object) ['id' => 3]));
+        $this->assertSame([$second], iterator_to_array($worker->getMessages(), false));
     }
 
     public function testRemovingAMessageKeepsPendingMessagesAtTheSameTime()

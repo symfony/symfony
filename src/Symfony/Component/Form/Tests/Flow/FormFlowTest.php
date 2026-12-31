@@ -11,9 +11,11 @@
 
 namespace Symfony\Component\Form\Tests\Flow;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Exception\BadMethodCallException;
 use Symfony\Component\Form\Exception\RuntimeException;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
 use Symfony\Component\Form\Flow\ButtonFlowInterface;
@@ -493,6 +495,32 @@ class FormFlowTest extends TestCase
 
         self::assertTrue($flow->isValid());
         self::assertTrue($flow->getClickedButton()->isResetAction());
+    }
+
+    #[TestWith([PreviousFlowType::class])]
+    #[TestWith([NextFlowType::class])]
+    public function testClearSubmissionWithNonNullableProperties(string $buttonType)
+    {
+        $data = new class {
+            public ?string $note = 'foo';
+            public string $reference = 'A1';
+            public string $currentStep = 'order';
+        };
+
+        $flow = $this->factory->createBuilder(FormFlowType::class, $data, ['data_class' => $data::class, 'step_property_path' => 'currentStep'])
+            ->addStep('first')
+            ->addStep('order', FormType::class, ['inherit_data' => true])
+            ->addStep('last')
+            ->add('button', $buttonType, ['clear_submission' => true])
+            ->getForm();
+        $flow->get('order')->add('reference', TextType::class)->add('note', TextType::class);
+
+        $flow->submit(['order' => ['reference' => 'B2', 'note' => 'bar'], 'button' => '']);
+
+        self::assertTrue($flow->isValid());
+        self::assertTrue($flow->getClickedButton()->isClearSubmission());
+        self::assertSame('A1', $data->reference);
+        self::assertNull($data->note);
     }
 
     public function testResetActionWithoutInitialData()

@@ -209,4 +209,18 @@ final class MailPaceApiTransportTest extends TestCase
 
         $this->assertSame(['password-reset', '2nd-tag'], $payload['tags']);
     }
+
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(MailPaceApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailPaceApiTransport('ACCESS_KEY'), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['attachments'][0]['content'], true));
+    }
 }

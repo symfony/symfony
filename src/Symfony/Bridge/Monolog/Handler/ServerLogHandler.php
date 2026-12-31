@@ -36,6 +36,8 @@ final class ServerLogHandler extends AbstractProcessingHandler
      */
     private $socket;
 
+    private int $stuckUntil = 0;
+
     public function __construct(string $host, string|int|Level $level = Level::Debug, bool $bubble = true, array $context = [])
     {
         parent::__construct($level, $bubble);
@@ -74,12 +76,12 @@ final class ServerLogHandler extends AbstractProcessingHandler
         set_error_handler(static fn () => null);
 
         try {
-            if (-1 === stream_socket_sendto($this->socket, $recordFormatted)) {
+            if (!$this->send($this->socket, $recordFormatted)) {
                 stream_socket_shutdown($this->socket, \STREAM_SHUT_RDWR);
 
                 // Let's retry: the persistent connection might just be stale
                 if ($this->socket = $this->createSocket()) {
-                    stream_socket_sendto($this->socket, $recordFormatted);
+                    $this->send($this->socket, $recordFormatted);
                 }
             }
         } finally {
@@ -90,6 +92,42 @@ final class ServerLogHandler extends AbstractProcessingHandler
     protected function getDefaultFormatter(): FormatterInterface
     {
         return new VarDumperFormatter();
+    }
+
+    /**
+     * @param resource $socket
+     */
+    private function send($socket, string $data): bool
+    {
+        $isWritable = false;
+
+        while ('' !== $data) {
+            if (0 < $sent = stream_socket_sendto($socket, $data)) {
+                $data = substr($data, $sent);
+                $isWritable = false;
+
+                continue;
+            }
+
+            $read = $except = null;
+            $write = [$socket];
+
+            if ($isWritable || time() < $this->stuckUntil || !stream_socket_get_name($socket, true)) {
+                return false;
+            }
+
+            // When the buffer of an open connection is full, give the server some time to read it
+            if (!stream_select($read, $write, $except, 1)) {
+                // Its output might be paused, don't slow down the application for each record
+                $this->stuckUntil = time() + 10;
+
+                return false;
+            }
+
+            $isWritable = true;
+        }
+
+        return true;
     }
 
     /**

@@ -103,7 +103,10 @@ final class TelegramTransport extends AbstractTransport
              *
              * @see https://core.telegram.org/bots/api#markdownv2-style
              */
-            $text = preg_replace_callback('/\\\\[\x01-\x7E]|\|\||^(?:\*\*)?>|!\[|([.!#+\-=|{}>])/m', static fn (array $m) => isset($m[1]) ? '\\'.$m[1] : $m[0], $text);
+            $escape = static fn (array $m) => isset($m[1]) ? '\\'.$m[1] : $m[0];
+            $text = preg_replace_callback('/\\\\[\x01-\x7E]|\|\||^(?:\*\*)?>|!\[|([.!#+\-=|{}>])/m', $escape, $text);
+            // Parentheses are only allowed around the URL that follows the text of a link
+            $text = preg_replace_callback('/\\\\[\x01-\x7E]|\]\((?:\\\\[\x01-\x7E]|\](?!\()|[^\\\\)\]])*+\)|([()])/', $escape, $text);
         }
 
         if (isset($options['upload'])) {

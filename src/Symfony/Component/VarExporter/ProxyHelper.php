@@ -76,6 +76,7 @@ final class ProxyHelper
             $hookedProperties[$name] = [$p, $p->getHooks()];
         }
 
+        $hasInterfaceProperties = false;
         $methodReflectors = [$class?->getMethods(\ReflectionMethod::IS_PUBLIC | \ReflectionMethod::IS_PROTECTED) ?? []];
         foreach ($interfaces as $interface) {
             if (!$interface->isInterface()) {
@@ -84,9 +85,12 @@ final class ProxyHelper
             $methodReflectors[] = $interface->getMethods();
 
             foreach ($interface->getProperties() as $p) {
-                $abstractProperties[$p->name] ??= $p;
-                $hookedProperties[$p->name] ??= [$p, []];
-                $hookedProperties[$p->name][1] += $p->getHooks();
+                if (!isset($abstractProperties[$p->name])) {
+                    $abstractProperties[$p->name] = $p;
+                    $hasInterfaceProperties = true;
+                } elseif (isset($hookedProperties[$p->name])) {
+                    $hookedProperties[$p->name][1] += $p->getHooks();
+                }
             }
         }
 
@@ -101,18 +105,20 @@ final class ProxyHelper
         }
 
         foreach ($hookedProperties as $name => [$p, $methods]) {
-            if ($abstractProperties[$p->name] ?? false) {
-                continue;
-            }
             $type = self::exportType($p);
             $hooks .= "\n    "
                 .($p->isProtected() ? 'protected' : 'public')
                 .($p->isProtectedSet() ? ' protected(set)' : '')
                 ." {$type} \${$name} {\n";
 
+            // Without both hooks, the proxy would read or write its own backing value; "&get" cannot be combined with "set"
+            if (!$p->isVirtual() && !($methods['get'] ?? null)?->returnsReference()) {
+                $methods += ['get' => null, 'set' => null];
+            }
+
             foreach ($methods as $hook => $method) {
                 if ('get' === $hook) {
-                    $ref = ($method->returnsReference() ? '&' : '');
+                    $ref = $method?->returnsReference() ? '&' : '';
                     $hooks .= <<<EOPHP
                                 {$ref}get {
                                     return \$this->lazyObjectState->realInstance->{$p->name};
@@ -120,10 +126,10 @@ final class ProxyHelper
 
                         EOPHP;
                 } elseif ('set' === $hook) {
-                    $parameters = self::exportParameters($method, true);
-                    $arg = '$'.$method->getParameters()[0]->name;
+                    $parameters = $method ? '('.self::exportParameters($method, true).')' : '';
+                    $arg = '$'.($method?->getParameters()[0]->name ?? 'value');
                     $hooks .= <<<EOPHP
-                                set({$parameters}) {
+                                set{$parameters} {
                                     \$this->lazyObjectState->realInstance->{$p->name} = {$arg};
                                 }
 
@@ -220,7 +226,8 @@ final class ProxyHelper
             $methods = ['initializeLazyObject' => implode('', $body).'    }'] + $methods;
         }
         $body = $methods ? "\n".implode("\n\n", $methods)."\n" : '';
-        $propertyScopes = $class ? self::exportPropertyScopes($class->name, $propertyScopes) : '[]';
+        // The proxy itself declares the properties of interfaces, so their scopes are read at runtime with reflection
+        $propertyScopes = $hasInterfaceProperties ? '' : \sprintf("\n\n    private const LAZY_OBJECT_PROPERTY_SCOPES = %s;", $class ? self::exportPropertyScopes($class->name, $propertyScopes) : '[]');
         $lazyProxyTraitStatement = [];
 
         if (
@@ -256,9 +263,7 @@ final class ProxyHelper
         return <<<EOPHP
             {$parent} implements \\{$interfaces}
             {
-                {$lazyProxyTraitStatement}
-
-                private const LAZY_OBJECT_PROPERTY_SCOPES = {$propertyScopes};
+                {$lazyProxyTraitStatement}{$propertyScopes}
             {$hooks}{$body}}
 
             // Help opcache.preload discover always-needed symbols

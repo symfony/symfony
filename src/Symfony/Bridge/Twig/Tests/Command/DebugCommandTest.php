@@ -70,6 +70,19 @@ class DebugCommandTest extends TestCase
         $this->assertEquals($expected, json_decode($tester->getDisplay(true), true));
     }
 
+    public function testPathsOutsideOfTheProjectDir()
+    {
+        $fixturesDir = \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Fixtures'.\DIRECTORY_SEPARATOR;
+        $loader = new FilesystemLoader($fixturesDir.'templates');
+
+        foreach (['temp', 'templates'] as $projectDir) {
+            $tester = new CommandTester(new DebugCommand(new Environment($loader), $fixturesDir.$projectDir));
+            $tester->execute(['--format' => 'json']);
+
+            $this->assertSame([$fixturesDir.'templates'], json_decode($tester->getDisplay(true), true)['loader_paths']['(None)']);
+        }
+    }
+
     public function testMalformedTemplateName()
     {
         $this->expectException(InvalidArgumentException::class);

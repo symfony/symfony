@@ -173,14 +173,14 @@ class SendoraApiTransportTest extends TestCase
 
             $this->assertSame([['email' => 'anna@example.com']], $body['to']);
             $this->assertSame([['email' => 'bo@example.com', 'name' => 'Bo']], $body['cc']);
-            $this->assertSame([['email' => 'staging@example.se']], $body['bcc']);
+            $this->assertArrayNotHasKey('bcc', $body);
 
             return new JsonMockResponse(['messageId' => self::MESSAGE_ID]);
         });
 
         $email = $this->createEmail()->cc(new Address('bo@example.com', 'Bo'))->bcc('cecilia@example.com');
 
-        (new SendoraApiTransport('KEY', $client))->send($email, new Envelope(new Address('no-reply@example.se'), [new Address('staging@example.se'), new Address('anna@example.com'), new Address('bo@example.com')]));
+        (new SendoraApiTransport('KEY', $client))->send($email, new Envelope(new Address('no-reply@example.se'), [new Address('anna@example.com'), new Address('bo@example.com')]));
     }
 
     public function testSendWithInlineImages()

@@ -96,19 +96,25 @@ class ImportMapUpdateCheckerTest extends TestCase
                 'json5',
                 '1.0.0',
                 '1.2.0',
-                'minor'
+                'minor',
+                null,
+                '1.2.0'
             ),
             'bootstrap' => new PackageUpdateInfo(
                 'bootstrap',
                 '5.3.1',
                 '5.3.2',
-                'patch'
+                'patch',
+                null,
+                '5.3.2'
             ),
             'bootstrap/dist/css/bootstrap.min.css' => new PackageUpdateInfo(
                 'bootstrap',
                 '5.3.1',
                 '5.3.2',
-                'patch'
+                'patch',
+                null,
+                '5.3.2'
             ),
             'lodash' => new PackageUpdateInfo(
                 'lodash',
@@ -271,7 +277,8 @@ class ImportMapUpdateCheckerTest extends TestCase
                 '5.3.1',
                 '5.3.2',
                 'patch',
-                '5.3.3'
+                '5.3.3',
+                '5.3.2'
             ),
         ], $updateChecker->getAvailableUpdates());
     }
@@ -315,7 +322,8 @@ class ImportMapUpdateCheckerTest extends TestCase
                 '5.3.1',
                 '5.3.2',
                 'patch',
-                '5.4.0'
+                '5.4.0',
+                '5.3.2'
             ),
         ], $updateChecker->getAvailableUpdates());
     }
@@ -435,7 +443,9 @@ class ImportMapUpdateCheckerTest extends TestCase
                 'bootstrap',
                 '5.3.1',
                 '5.3.2',
-                'patch'
+                'patch',
+                null,
+                '5.3.2'
             ), ],
             null,
         ];
@@ -451,22 +461,22 @@ class ImportMapUpdateCheckerTest extends TestCase
         ];
         yield 'pre-release to release' => [
             [self::createRemoteEntry('next-release', '2.0.0-beta.3')],
-            ['next-release' => new PackageUpdateInfo('next-release', '2.0.0-beta.3', '2.0.0', 'patch')],
+            ['next-release' => new PackageUpdateInfo('next-release', '2.0.0-beta.3', '2.0.0', 'patch', null, '2.0.0')],
             null,
         ];
         yield 'pre-release to a later patch' => [
             [self::createRemoteEntry('next-patch', '1.2.3-beta.1')],
-            ['next-patch' => new PackageUpdateInfo('next-patch', '1.2.3-beta.1', '1.2.10', 'patch')],
+            ['next-patch' => new PackageUpdateInfo('next-patch', '1.2.3-beta.1', '1.2.10', 'patch', null, '1.2.10')],
             null,
         ];
         yield 'pre-release named "preview" to release' => [
             [self::createRemoteEntry('next-preview', '11.0.0-preview.7.26381.103')],
-            ['next-preview' => new PackageUpdateInfo('next-preview', '11.0.0-preview.7.26381.103', '11.0.0', 'patch')],
+            ['next-preview' => new PackageUpdateInfo('next-preview', '11.0.0-preview.7.26381.103', '11.0.0', 'patch', null, '11.0.0')],
             null,
         ];
         yield 'numeric pre-release to release' => [
             [self::createRemoteEntry('next-numeric', '1.2.3-1')],
-            ['next-numeric' => new PackageUpdateInfo('next-numeric', '1.2.3-1', '1.2.3', 'patch')],
+            ['next-numeric' => new PackageUpdateInfo('next-numeric', '1.2.3-1', '1.2.3', 'patch', null, '1.2.3')],
             null,
         ];
         yield '0.x minor update' => [
@@ -476,7 +486,7 @@ class ImportMapUpdateCheckerTest extends TestCase
         ];
         yield '0.x patch update' => [
             [self::createRemoteEntry('zero-patch', '0.186.0')],
-            ['zero-patch' => new PackageUpdateInfo('zero-patch', '0.186.0', '0.186.1', 'patch')],
+            ['zero-patch' => new PackageUpdateInfo('zero-patch', '0.186.0', '0.186.1', 'patch', null, '0.186.1')],
             null,
         ];
         yield '0.0.x patch update' => [

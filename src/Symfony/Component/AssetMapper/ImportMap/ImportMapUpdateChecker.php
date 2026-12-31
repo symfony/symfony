@@ -130,6 +130,16 @@ class ImportMapUpdateChecker
                 $updateInfo->latestVersion = $latestVersion;
                 $updateInfo->withheldVersion = $boundary && $latestForTarget !== $latestVersion ? $latestForTarget : null;
                 $updateInfo->updateType = $this->getUpdateType($updateInfo->currentVersion, $updateInfo->latestVersion);
+
+                if (ImportMapUpdateTarget::LATEST === $target && $updateInfo->hasUpdate()) {
+                    $compatible = PackageUpdateInfo::UPDATE_TYPE_MAJOR === $updateInfo->updateType || !$this->isStableVersion($latestVersion)
+                        ? $this->getLatestVersion($metadata, $entry->version, ImportMapUpdateTarget::COMPATIBLE, $boundary)
+                        : $latestVersion;
+
+                    if (null !== $compatible && 0 < ImportMapVersionChecker::compareVersions($compatible, $entry->version)) {
+                        $updateInfo->compatibleVersion = $compatible;
+                    }
+                }
             } catch (\Exception $e) {
                 throw new \RuntimeException(\sprintf('Unable to get latest version for package "%s".', $entry->getPackageName()), 0, $e);
             }

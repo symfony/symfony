@@ -20,7 +20,8 @@ class PackageUpdateInfo
     public const UPDATE_TYPE_PATCH = 'patch';
 
     /**
-     * @param ?string $withheldVersion The version published by the registry that the minimum release age keeps out of reach, if any
+     * @param ?string $withheldVersion   The version published by the registry that the minimum release age keeps out of reach, if any
+     * @param ?string $compatibleVersion The newest compatible update, if any, when checking for the latest version
      */
     public function __construct(
         public readonly string $packageName,
@@ -28,6 +29,7 @@ class PackageUpdateInfo
         public ?string $latestVersion = null,
         public ?string $updateType = null,
         public ?string $withheldVersion = null,
+        public ?string $compatibleVersion = null,
     ) {
     }
 

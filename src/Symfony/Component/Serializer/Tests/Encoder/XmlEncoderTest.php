@@ -842,6 +842,32 @@ class XmlEncoderTest extends TestCase
         $this->assertSame("caf\xC3\xA9", $this->encoder->decode('<?xml version="1.0" encoding="UTF-7"?><response>caf+AOk-</response>', 'xml'));
     }
 
+    #[DataProvider('provideTextsWithIgnoredNodes')]
+    public function testDecodeTextWithIgnoredNodes(string|array $expected, string $source)
+    {
+        $this->assertSame($expected, $this->encoder->decode($source, 'xml'));
+    }
+
+    public static function provideTextsWithIgnoredNodes(): iterable
+    {
+        yield 'comment before the text' => [['name' => 'John'], '<user><name><!-- first name -->John</name></user>'];
+        yield 'comment after the text' => [['name' => 'John'], '<user><name>John<!-- first name --></name></user>'];
+        yield 'comment inside the text' => [['name' => 'John Doe'], '<user><name>John <!-- last name -->Doe</name></user>'];
+        yield 'comment before a CDATA section' => [['name' => 'John & Jane'], '<user><name><!-- names --><![CDATA[John & Jane]]></name></user>'];
+        yield 'comment between CDATA sections' => [['name' => 'John & Jane'], '<user><name><![CDATA[John &]]><!-- names --><![CDATA[ Jane]]></name></user>'];
+        yield 'comment and attribute' => [['name' => ['@lang' => 'en', '#' => 'John']], '<user><name lang="en"><!-- first name -->John</name></user>'];
+        yield 'processing instruction' => [['name' => 'John'], '<user><name><?foo bar?>John</name></user>'];
+        yield 'root node' => ['John', '<name><!-- first name -->John</name>'];
+        yield 'text next to an element' => [['name' => ['#text' => 'John ', 'b' => 'Doe']], '<user><name><!-- full name -->John <b>Doe</b></name></user>'];
+    }
+
+    public function testDecodeTextWithPreservedComment()
+    {
+        $this->assertSame(['name' => ['#comment' => ' first name ', '#text' => 'John']], $this->encoder->decode('<user><name><!-- first name -->John</name></user>', 'xml', [
+            XmlEncoder::DECODER_IGNORED_NODE_TYPES => [\XML_PI_NODE],
+        ]));
+    }
+
     public function testDecodePreserveComments()
     {
         $source = <<<'XML'

@@ -20,6 +20,7 @@ use Symfony\Component\Cache\Adapter\PhpArrayAdapter;
 use Symfony\Component\ExpressionLanguage\ConstantFunctionProvider;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpKernel\Attribute\Cache;
+use Symfony\Component\HttpKernel\Attribute\IsSignatureValid;
 use Symfony\Component\HttpKernel\Attribute\Lock;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -186,6 +187,7 @@ return static function (ContainerConfigurator $container) {
         ->set('controller.is_signature_valid_attribute_listener', IsSignatureValidAttributeListener::class)
             ->args([
                 service('uri_signer'),
+                service('controller.expression_language')->nullOnInvalid(),
             ])
             ->tag('kernel.event_subscriber')
 
@@ -225,6 +227,7 @@ return static function (ContainerConfigurator $container) {
                     MapRequestPayload::class => ['validationGroups'],
                     RateLimit::class => ['key', 'if'],
                     Lock::class => ['key'],
+                    IsSignatureValid::class => ['version'],
                 ],
                 'variables' => ['request', 'args', 'this'],
             ])

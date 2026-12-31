@@ -205,6 +205,13 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->getDefinition('controller.expression_language')->isLazy());
     }
 
+    public function testIsSignatureValidAttributeListenerUsesTheExpressionLanguageOfControllers()
+    {
+        $container = $this->createContainerFromFile('default_config');
+
+        $this->assertEquals(new Reference('controller.expression_language', ContainerInterface::NULL_ON_INVALID_REFERENCE), $container->getDefinition('controller.is_signature_valid_attribute_listener')->getArgument(1));
+    }
+
     public function testControllerExpressionLanguageListsTheVariablesOfControllerEvents()
     {
         $container = $this->createContainerFromFile('default_config');

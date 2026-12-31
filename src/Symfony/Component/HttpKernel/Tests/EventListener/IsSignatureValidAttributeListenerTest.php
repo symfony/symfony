@@ -11,10 +11,15 @@
 
 namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Exception\SignedUriException;
 use Symfony\Component\HttpFoundation\Exception\UnsignedUriException;
+use Symfony\Component\HttpFoundation\Exception\UnverifiedSignedUriException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\HttpKernel\Attribute\IsSignatureValid;
@@ -246,5 +251,68 @@ class IsSignatureValidAttributeListenerTest extends TestCase
 
         $listener = new IsSignatureValidAttributeListener($signer);
         $listener->onKernelControllerArguments($event);
+    }
+
+    #[DataProvider('provideVersions')]
+    public function testVersionIsVerified(string|Expression|\Closure $version)
+    {
+        $signer = new UriSigner('secret');
+        $listener = new IsSignatureValidAttributeListener($signer, new ExpressionLanguage());
+        $attribute = new IsSignatureValid(version: $version);
+
+        $listener->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, $this->createSignedRequestEvent($signer, 'jane@example.com')));
+
+        $this->expectException(UnverifiedSignedUriException::class);
+
+        $listener->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, $this->createSignedRequestEvent($signer, 'john@example.com')));
+    }
+
+    public static function provideVersions(): iterable
+    {
+        yield 'string' => ['jane@example.com'];
+        yield 'expression' => [new Expression('args["email"]')];
+        yield 'closure' => [static fn (array $args, Request $request) => $args['email']];
+    }
+
+    public function testUriSignedWithoutVersionIsRejectedWhenOneIsExpected()
+    {
+        $signer = new UriSigner('secret');
+        $listener = new IsSignatureValidAttributeListener($signer);
+
+        $this->expectException(UnverifiedSignedUriException::class);
+
+        $listener->onKernelControllerAttribute(new ControllerAttributeEvent(new IsSignatureValid(version: ''), $this->createSignedRequestEvent($signer, null)));
+    }
+
+    #[TestWith(['null', 'null'])]
+    #[TestWith(['42', 'int'])]
+    public function testVersionMustEvaluateToAString(string $expression, string $type)
+    {
+        $signer = new UriSigner('secret');
+        $listener = new IsSignatureValidAttributeListener($signer, new ExpressionLanguage());
+
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessage(\sprintf('The value of the "$version" option of the "%s" attribute must evaluate to a string, "%s" given.', IsSignatureValid::class, $type));
+
+        $listener->onKernelControllerAttribute(new ControllerAttributeEvent(new IsSignatureValid(version: new Expression($expression)), $this->createSignedRequestEvent($signer, null)));
+    }
+
+    public function testVersionIsNotEvaluatedForOtherMethods()
+    {
+        $signer = new UriSigner('secret');
+        $evaluated = false;
+        $attribute = new IsSignatureValid('POST', static function () use (&$evaluated) { $evaluated = true; });
+
+        $listener = new IsSignatureValidAttributeListener($signer);
+        $listener->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, $this->createSignedRequestEvent($signer, null)));
+
+        $this->assertFalse($evaluated);
+    }
+
+    private function createSignedRequestEvent(UriSigner $signer, ?string $version): ControllerArgumentsEvent
+    {
+        $request = Request::create($signer->sign('https://example.com/verify', new \DateTimeImmutable('+1 hour'), $version));
+
+        return new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static fn (string $email) => null, ['jane@example.com'], $request, HttpKernelInterface::MAIN_REQUEST);
     }
 }

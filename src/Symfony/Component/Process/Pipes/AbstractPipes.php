@@ -21,11 +21,14 @@ use Symfony\Component\Process\Exception\RuntimeException;
  */
 abstract class AbstractPipes implements PipesInterface
 {
+    private const MAX_WRITE_SIZE = 65536;
+
     public array $pipes = [];
 
     private bool $writing = false;
     private mixed $currentInput = null;
     private string $inputBuffer = '';
+    private int $inputOffset = 0;
     /** @var resource|\Iterator|null */
     private $input;
     private bool $blocked = true;
@@ -134,12 +137,23 @@ abstract class AbstractPipes implements PipesInterface
 
         foreach ($w as $stdin) {
             if (isset($this->inputBuffer[0])) {
-                if (false === $written = @fwrite($stdin, $this->inputBuffer)) {
-                    $this->closeInputPipe();
+                do {
+                    // a pipe accepts a few KB at a time, don't copy all the remaining input for each write; on Windows, one write takes it all
+                    $data = substr($this->inputBuffer, $this->inputOffset, '\\' === \DIRECTORY_SEPARATOR ? null : self::MAX_WRITE_SIZE);
 
-                    return null;
-                }
-                $this->inputBuffer = substr($this->inputBuffer, $written);
+                    if (!isset($this->pipes[0]) || false === $written = @fwrite($stdin, $data)) {
+                        $this->closeInputPipe();
+
+                        return null;
+                    }
+                    $this->inputOffset += $written;
+
+                    if (!isset($this->inputBuffer[$this->inputOffset])) {
+                        $this->inputBuffer = '';
+                        $this->inputOffset = 0;
+                    }
+                } while (isset($this->inputBuffer[0]) && $written === \strlen($data));
+
                 if (isset($this->inputBuffer[0]) && isset($this->pipes[0])) {
                     return [$this->pipes[0]];
                 }
@@ -213,5 +227,6 @@ abstract class AbstractPipes implements PipesInterface
         $this->currentInput = null;
         $this->input = null;
         $this->inputBuffer = '';
+        $this->inputOffset = 0;
     }
 }

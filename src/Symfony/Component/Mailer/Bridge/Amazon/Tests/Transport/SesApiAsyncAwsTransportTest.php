@@ -193,6 +193,32 @@ class SesApiAsyncAwsTransportTest extends TestCase
         $this->assertSame('foobar', $message->getMessageId());
     }
 
+    public function testSendHidesTheRecipientsThatAreOnlyInTheEnvelope()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $content = json_decode($options['body'], true);
+
+            $this->assertSame(['alice@example.com'], $content['Destination']['ToAddresses']);
+            $this->assertSame(['archive@example.com'], $content['Destination']['BccAddresses']);
+
+            return new MockResponse('{"MessageId": "foobar"}', [
+                'http_code' => 200,
+            ]);
+        });
+
+        $transport = new SesApiAsyncAwsTransport(new SesClient(Configuration::create(['sharedConfigFile' => false]), new NullProvider(), $client));
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to('alice@example.com')
+            ->from('newsletter@example.com')
+            ->text('Hello There!');
+
+        $message = $transport->send($mail, new Envelope(new Address('bounces@example.com'), [new Address('alice@example.com'), new Address('archive@example.com')]));
+
+        $this->assertSame('foobar', $message->getMessageId());
+    }
+
     public function testSendWithEnvelopeKeepsCcAndBccOutOfToAddresses()
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {

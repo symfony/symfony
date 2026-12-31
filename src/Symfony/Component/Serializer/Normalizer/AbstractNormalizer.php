@@ -142,6 +142,19 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
     ];
 
     /**
+     * Data must not choose the file, the database or the URL that these objects open.
+     */
+    private const RESOURCE_CLASSES = [
+        \CURLFile::class,
+        \mysqli::class,
+        \PDO::class,
+        \SimpleXMLElement::class,
+        \SoapClient::class,
+        \SplFileInfo::class,
+        \SQLite3::class,
+    ];
+
+    /**
      * Sets the {@link ClassMetadataFactoryInterface} to use.
      */
     public function __construct(
@@ -327,9 +340,10 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         // clean up even if no match
         unset($context[static::OBJECT_TO_POPULATE]);
 
-        if ($isCurlFile || is_a($class, \SplFileInfo::class, true)) {
-            // data would choose the file the object points at
-            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
+        foreach (self::RESOURCE_CLASSES as $resourceClass) {
+            if (is_a($class, $resourceClass, true)) {
+                throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
+            }
         }
 
         $constructor = $this->getConstructor($data, $class, $context, $reflectionClass, $allowedAttributes);

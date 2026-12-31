@@ -29,6 +29,7 @@ use Symfony\Component\Scheduler\Generator\MessageGenerator;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
+use Symfony\Component\Scheduler\Trigger\MessageProviderInterface;
 use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
 use Symfony\Component\Scheduler\Trigger\TriggerInterface;
 
@@ -533,6 +534,110 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([], iterator_to_array($generator->getMessages(), false));
         $clock->sleep(60);
         $this->assertSame(array_values($batch), iterator_to_array($generator->getMessages(), false));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testProviderFailureBeforeTheFirstMessageLeavesTheRunPending(bool $restart)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $first = (object) ['id' => 1];
+        $provider = new class implements MessageProviderInterface {
+            private bool $failed = false;
+
+            public function getId(): string
+            {
+                return 'provider';
+            }
+
+            public function getMessages(MessageContext $context): iterable
+            {
+                if (!$this->failed) {
+                    $this->failed = true;
+
+                    throw new \RuntimeException('Provider failed.');
+                }
+
+                yield $context->triggeredAt;
+            }
+        };
+        $last = (object) ['id' => 2];
+        $generator = $this->createGenerator($clock, $cache, $first, $provider, $last);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(60);
+        $due = $clock->now();
+        $messages = [];
+
+        try {
+            foreach ($generator->getMessages() as $message) {
+                $messages[] = $message;
+            }
+            $this->fail('The provider should have failed.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Provider failed.', $e->getMessage());
+        }
+        $this->assertSame([$first, $last], $messages);
+
+        if ($restart) {
+            $generator = $this->createGenerator($clock, $cache, $first, $provider, $last);
+        }
+        $clock->sleep(1);
+        $this->assertEquals([$due], iterator_to_array($generator->getMessages(), false));
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testFailingProviderDoesNotBlockLaterRunsAfterRestart()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $failure = new \RuntimeException('Provider failed.');
+        $provider = $this->createStub(MessageProviderInterface::class);
+        $provider->method('getId')->willReturn('provider');
+        $provider->method('getMessages')->willThrowException($failure);
+        $message = new \stdClass();
+        $generator = $this->createGenerator($clock, $cache, $provider, $message);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        foreach ([60 => ['22:13'], 120 => ['22:14', '22:15']] as $seconds => $expectedTimes) {
+            $clock->sleep($seconds);
+            $times = [];
+            try {
+                foreach ($generator->getMessages() as $context => $sent) {
+                    $this->assertSame($message, $sent);
+                    $times[] = $context->triggeredAt->format('H:i');
+                }
+                $this->fail('The provider should have failed.');
+            } catch (\RuntimeException $e) {
+                $this->assertSame($failure, $e);
+            }
+
+            $this->assertSame($expectedTimes, $times);
+            $generator = $this->createGenerator($clock, $cache, $provider, $message);
+        }
+    }
+
+    public function testRunIsSkippedWhenItsProviderFailsAgainAfterRestart()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $cache = new ArrayAdapter();
+        $provider = $this->createStub(MessageProviderInterface::class);
+        $provider->method('getId')->willReturn('provider');
+        $provider->method('getMessages')->willThrowException(new \RuntimeException('Provider failed.'));
+        $this->assertSame([], iterator_to_array($this->createGenerator($clock, $cache, $provider)->getMessages(), false));
+        $clock->sleep(60);
+        $failures = 0;
+
+        for ($i = 0; $i < 4; ++$i) {
+            try {
+                iterator_to_array($this->createGenerator($clock, $cache, $provider)->getMessages(), false);
+            } catch (\RuntimeException) {
+                ++$failures;
+            }
+            $clock->sleep(1);
+        }
+
+        $this->assertSame(2, $failures);
     }
 
     public function testRestartWithReorderedMessagesSkipsAllCompletedRuns()

@@ -63,6 +63,7 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport
         }
 
         $envelope = $message->getEnvelope();
+        $email = $this->addEnvelopeRecipientsToBcc($email, $envelope);
 
         $request = [
             'FromEmailAddress' => $this->stringifyAddress(self::getSenderFromHeaders($email->getHeaders())),
@@ -221,5 +222,25 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport
         }
 
         throw new LogicException('Unable to determine the sender of the message.');
+    }
+
+    /**
+     * An API shows all the "To" recipients to each other, so the recipients that are only in the envelope are sent as "Bcc" instead.
+     */
+    private function addEnvelopeRecipientsToBcc(Email $email, Envelope $envelope): Email
+    {
+        $getAddress = static function (Address $address) {
+            return $address->getAddress();
+        };
+        $recipients = $envelope->getRecipients();
+        $addresses = \array_map($getAddress, $recipients);
+        $to = \array_map($getAddress, $email->getTo());
+
+        // most APIs require a "To" recipient
+        if (!array_intersect($to, $addresses) || !$hidden = array_diff($addresses, $to, \array_map($getAddress, array_merge($email->getCc(), $email->getBcc())))) {
+            return $email;
+        }
+
+        return (clone $email)->addBcc(...array_values(array_intersect_key($recipients, $hidden)));
     }
 }

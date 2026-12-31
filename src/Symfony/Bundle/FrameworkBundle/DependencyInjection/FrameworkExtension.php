@@ -279,9 +279,7 @@ class FrameworkExtension extends Extension
             throw new \LogicException('Requiring the "symfony/symfony" package is unsupported; replace it with standalone components instead.');
         }
 
-        if (!ContainerBuilder::willBeAvailable('symfony/validator', Validation::class, ['symfony/framework-bundle', 'symfony/form'])) {
-            $container->setParameter('validator.translation_domain', 'validators');
-        }
+        $container->setParameter('validator.translation_domain', 'validators');
 
         $loader->load('web.php');
         $loader->load('services.php');

@@ -16,6 +16,8 @@ use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Bridge\Twig\Test\FormLayoutTestCase;
 use Symfony\Component\Form\EntryTypeProviderInterface;
 use Symfony\Component\Form\Extension\Core\Type\BoundsType;
+use Symfony\Component\Form\Extension\Core\Type\DateIntervalType;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\PercentType;
 use Symfony\Component\Form\Extension\Core\Type\PolymorphicCollectionType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
@@ -1691,6 +1693,26 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
 
         $this->assertSame('', $this->renderErrors($view));
         $this->assertNotEmpty($this->renderErrors($view['date']));
+    }
+
+    #[DataProvider('provideDateIntervalWidgets')]
+    public function testDateIntervalErrorsAreRenderedOnce(string $widget)
+    {
+        $form = $this->factory->createNamedBuilder('form', FormType::class)
+            ->add('interval', DateIntervalType::class, ['widget' => $widget])
+            ->getForm();
+        $form->submit([]);
+        $form->get('interval')->addError(new FormError('Error!'));
+
+        $this->assertSame(1, substr_count($this->renderRow($form->createView()['interval']), 'Error!'));
+    }
+
+    public static function provideDateIntervalWidgets(): iterable
+    {
+        yield ['choice'];
+        yield ['integer'];
+        yield ['text'];
+        yield ['single_text'];
     }
 
     public function testBirthDay()

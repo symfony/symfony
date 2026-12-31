@@ -581,7 +581,10 @@ class Filesystem
             $targetDirLen = \strlen($targetDir);
             foreach ($deleteIterator as $file) {
                 $origin = $originDir.substr($file->getPathname(), $targetDirLen);
-                if (!$this->exists($origin)) {
+                // PHP doesn't see junctions as directories while the lstat() of the iterator is cached
+                clearstatcache(false, $file->getPathname());
+                // a file can't be replaced by a directory, nor the other way around
+                if (!$this->exists($origin) || is_dir($file) !== is_dir($origin)) {
                     $this->remove($file);
                 }
             }

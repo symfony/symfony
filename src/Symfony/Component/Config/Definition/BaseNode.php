@@ -626,6 +626,11 @@ abstract class BaseNode implements NodeInterface
         $knownTypes = array_keys(self::$placeholders[$this->handlingPlaceholder]);
         $validTypes = $this->getValidPlaceholderTypes();
 
+        if ($validTypes && $this->acceptsListPlaceholders()) {
+            // the parent wraps scalars into a list, so a placeholder may also resolve to a list of scalars
+            $validTypes[] = 'array';
+        }
+
         if ($validTypes && array_diff($knownTypes, $validTypes)) {
             $e = new InvalidTypeException(\sprintf(
                 'Invalid type for path "%s". Expected %s, but got %s.',
@@ -641,6 +646,21 @@ abstract class BaseNode implements NodeInterface
             throw $e;
         }
 
+        // the placeholder stands for a list of scalars, its elements are validated once resolved
+        if (\is_array($value) && $this->acceptsListPlaceholders()) {
+            return;
+        }
+
         $this->validateType($value);
+    }
+
+    /**
+     * Tells whether the parent node wraps scalars into a list, as declared by ArrayNodeDefinition::acceptAndWrap(),
+     * among the scalar types this node accepts. A placeholder may then also resolve to a list of scalars.
+     */
+    protected function acceptsListPlaceholders(): bool
+    {
+        return $this->parent instanceof self
+            && (bool) array_intersect($this->getValidPlaceholderTypes(), $this->parent->getAttribute('wraps_scalars_into_list') ?? []);
     }
 }

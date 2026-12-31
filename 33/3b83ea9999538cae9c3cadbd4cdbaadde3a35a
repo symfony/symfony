@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T05:19:51Z
+
+Good catch, I missed this case too. I pushed a small change. The size is now also found when the output is redirected, like in `cat products.csv | bin/console app:import > log`, because progress bars write to the error output.

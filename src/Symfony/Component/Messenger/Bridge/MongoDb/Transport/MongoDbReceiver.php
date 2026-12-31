@@ -19,15 +19,15 @@ use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
-use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
 /**
  * @author Alessandro Lai <alessandro.lai85@gmail.com>
  */
-class MongoDbReceiver implements MessageCountAwareInterface, ListableReceiverInterface, QueueReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
+class MongoDbReceiver implements QueueStatsAwareInterface, ListableReceiverInterface, QueueReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
 {
     public function __construct(
         private Connection $connection,
@@ -108,6 +108,11 @@ class MongoDbReceiver implements MessageCountAwareInterface, ListableReceiverInt
     public function getMessageCount(): int
     {
         return $this->connection->getMessageCount();
+    }
+
+    public function getQueueStats(): array
+    {
+        return $this->connection->getQueueStats();
     }
 
     private function findReceivedStamp(Envelope $envelope): MongoDbReceivedStamp

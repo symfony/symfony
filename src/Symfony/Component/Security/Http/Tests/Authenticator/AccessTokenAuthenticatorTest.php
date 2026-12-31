@@ -424,6 +424,57 @@ class AccessTokenAuthenticatorTest extends TestCase
         $this->assertSame([], $authenticator->createToken($passport, 'main')->getAttribute(AccessTokenAuthenticator::SCOPE_ATTRIBUTE));
     }
 
+    /**
+     * A token obtained by exchange names its subject and the chain of actors it was delegated to (RFC 8693, Section 4.1).
+     */
+    public function testTheVerifiedClaimsAreExposedAsATokenAttribute()
+    {
+        $claims = [
+            'sub' => 'demo-service',
+            'aud' => 'https://api.example.com',
+            'scope' => 'profile:read',
+            'act' => ['sub' => 'demo-gateway', 'act' => ['sub' => 'edge-proxy']],
+        ];
+        $accessTokenHandler = $this->createStub(AccessTokenHandlerInterface::class);
+        $accessTokenHandler
+            ->method('getUserBadgeFrom')
+            ->willReturn(new UserBadge('demo-service', static fn () => new InMemoryUser('demo-service', null), $claims));
+
+        $authenticator = new AccessTokenAuthenticator($accessTokenHandler, new HeaderAccessTokenExtractor());
+        $passport = $authenticator->authenticate(Request::create('/test', server: ['HTTP_AUTHORIZATION' => 'Bearer VALID_ACCESS_TOKEN']));
+
+        $this->assertSame($claims, $authenticator->createToken($passport, 'main')->getAttribute(AccessTokenAuthenticator::CLAIMS_ATTRIBUTE));
+    }
+
+    public function testTheClaimsAttributeIsKeptWhenTheUserProviderLoadsTheUser()
+    {
+        $claims = ['sub' => 'test', 'aud' => 'https://api.example.com'];
+        $accessTokenHandler = $this->createStub(AccessTokenHandlerInterface::class);
+        $accessTokenHandler
+            ->method('getUserBadgeFrom')
+            ->willReturn(new UserBadge('test', new FallbackUserLoader(static fn () => new InMemoryUser('john', null)), $claims));
+
+        $authenticator = new AccessTokenAuthenticator($accessTokenHandler, new HeaderAccessTokenExtractor(), $this->userProvider);
+        $passport = $authenticator->authenticate(Request::create('/test', server: ['HTTP_AUTHORIZATION' => 'Bearer VALID_ACCESS_TOKEN']));
+        $token = $authenticator->createToken($passport, 'main');
+
+        $this->assertSame('test', $token->getUserIdentifier());
+        $this->assertSame($claims, $token->getAttribute(AccessTokenAuthenticator::CLAIMS_ATTRIBUTE));
+    }
+
+    public function testTheClaimsAttributeIsNotSetOnATokenBuiltFromABadgeWithoutAttributes()
+    {
+        $accessTokenHandler = $this->createStub(AccessTokenHandlerInterface::class);
+        $accessTokenHandler
+            ->method('getUserBadgeFrom')
+            ->willReturn(new UserBadge('john', static fn () => new InMemoryUser('john', null)));
+
+        $authenticator = new AccessTokenAuthenticator($accessTokenHandler, new HeaderAccessTokenExtractor());
+        $passport = $authenticator->authenticate(Request::create('/test', server: ['HTTP_AUTHORIZATION' => 'Bearer VALID_ACCESS_TOKEN']));
+
+        $this->assertFalse($authenticator->createToken($passport, 'main')->hasAttribute(AccessTokenAuthenticator::CLAIMS_ATTRIBUTE));
+    }
+
     public function testUnsupportedReasons()
     {
         $authenticator = new AccessTokenAuthenticator($this->createStub(AccessTokenHandlerInterface::class), new HeaderAccessTokenExtractor());

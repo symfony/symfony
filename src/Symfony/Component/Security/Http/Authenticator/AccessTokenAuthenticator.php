@@ -46,6 +46,15 @@ class AccessTokenAuthenticator implements AuthenticatorInterface, FallbackAuthen
     public const SCOPE_ATTRIBUTE = 'oauth2_scope';
 
     /**
+     * The token attribute holding the claims the access token handler verified, keyed by name.
+     *
+     * They are the attributes the handler gave the user badge, and the attribute is not set when it gave none.
+     *
+     * @see https://datatracker.ietf.org/doc/html/rfc8693#section-4.1
+     */
+    public const CLAIMS_ATTRIBUTE = 'oauth2_claims';
+
+    /**
      * The claims a scope is read from, in order of precedence: "scope" is the one RFC 9068 §2.2.3
      * and RFC 7662 §2.2 define, "scp" is the spelling some providers use instead.
      */
@@ -112,7 +121,11 @@ class AccessTokenAuthenticator implements AuthenticatorInterface, FallbackAuthen
     public function createToken(Passport $passport, string $firewallName): TokenInterface
     {
         $token = new PostAuthenticationToken($passport->getUser(), $firewallName, $passport->getUser()->getRoles());
-        $token->setAttribute(self::SCOPE_ATTRIBUTE, self::extractScopes($passport->getBadge(UserBadge::class)?->getAttributes() ?? []));
+        $claims = $passport->getBadge(UserBadge::class)?->getAttributes();
+        $token->setAttribute(self::SCOPE_ATTRIBUTE, self::extractScopes($claims ?? []));
+        if (null !== $claims) {
+            $token->setAttribute(self::CLAIMS_ATTRIBUTE, $claims);
+        }
 
         return $token;
     }

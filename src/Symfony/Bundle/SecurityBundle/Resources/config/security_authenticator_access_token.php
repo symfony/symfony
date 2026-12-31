@@ -45,6 +45,7 @@ use Symfony\Component\Security\Http\AccessToken\Oidc\OidcUserInfoTokenHandler;
 use Symfony\Component\Security\Http\AccessToken\QueryAccessTokenExtractor;
 use Symfony\Component\Security\Http\Authenticator\AccessTokenAuthenticator;
 use Symfony\Component\Security\Http\Authorization\InsufficientScopeAccessDeniedHandler;
+use Symfony\Component\Security\Http\Authorization\OAuth2ClaimVoter;
 use Symfony\Component\Security\Http\Authorization\OAuth2ScopeVoter;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -107,6 +108,9 @@ return static function (ContainerConfigurator $container) {
             ])
 
         ->set('security.access.oauth2_scope_voter', OAuth2ScopeVoter::class)
+            ->tag('security.voter', ['priority' => 245])
+
+        ->set('security.access.oauth2_claim_voter', OAuth2ClaimVoter::class)
             ->tag('security.voter', ['priority' => 245])
 
         ->set('security.access_token.access_denied_handler', InsufficientScopeAccessDeniedHandler::class)

@@ -15,7 +15,7 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * Uses the session domain to restrict allowed redirection targets.
+ * Uses the session domain to restrict allowed redirection targets, and tells oidc_login the SameSite attribute of the session cookie.
  *
  * @author Nicolas Grekas <p@tchwork.com>
  */
@@ -42,5 +42,10 @@ class AddSessionDomainConstraintPass implements CompilerPassInterface
         $container->getDefinition('security.http_utils')
             ->addArgument(\sprintf('{^%s$}i', $domainRegexp))
             ->addArgument($secureDomainRegexp);
+
+        if ($container->hasDefinition('security.authenticator.oidc_login.callback_relay_listener')) {
+            $container->getDefinition('security.authenticator.oidc_login.callback_relay_listener')
+                ->replaceArgument(2, $sessionOptions['cookie_samesite'] ?? null);
+        }
     }
 }

@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+ * Add `OidcCallbackRelayListener`, which has the browser post again from the application an OIDC authorization response that arrived without the session cookie
 
 8.2
 ---

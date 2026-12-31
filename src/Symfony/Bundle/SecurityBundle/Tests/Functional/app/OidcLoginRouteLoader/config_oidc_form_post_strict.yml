@@ -1,0 +1,6 @@
+imports:
+    - { resource: ./config_oidc_form_post.yml }
+
+framework:
+    session:
+        cookie_samesite: strict

@@ -2533,6 +2533,70 @@ class SecurityExtensionTest extends TestCase
         $this->assertNotContains('security.authenticator.oidc_login.token_refresh_listener.main', $firewallListeners);
     }
 
+    public function testOidcLoginRegistersTheCallbackRelayListenerBeforeTheAuthenticators()
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'main' => [
+                    'oidc_login' => [
+                        'provider_uri' => 'https://provider.example.com',
+                        'client_id' => 'my-client-id',
+                        'client_authentication' => 'app.client_authentication',
+                    ],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        /** @var IteratorArgument $listenersIteratorArgument */
+        $listenersIteratorArgument = $container->getDefinition('security.firewall.map.context.main')->getArgument(0);
+        $firewallListeners = array_map('strval', $listenersIteratorArgument->getValues());
+
+        $this->assertContains('security.authenticator.oidc_login.callback_relay_listener.main', $firewallListeners);
+        $this->assertLessThan(
+            array_search('security.firewall.authenticator.main', $firewallListeners, true),
+            array_search('security.authenticator.oidc_login.callback_relay_listener.main', $firewallListeners, true),
+        );
+    }
+
+    #[DataProvider('provideSessionCookieSameSite')]
+    public function testOidcLoginPassesTheSessionCookieSameSiteToTheCallbackRelayListener(?array $sessionOptions, ?string $sameSite)
+    {
+        $container = $this->getRawContainer();
+        if (null !== $sessionOptions) {
+            $container->setParameter('session.storage.options', $sessionOptions);
+        }
+
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'main' => [
+                    'oidc_login' => [
+                        'provider_uri' => 'https://provider.example.com',
+                        'client_id' => 'my-client-id',
+                        'client_authentication' => 'app.client_authentication',
+                    ],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $arguments = $container->getDefinition('security.authenticator.oidc_login.callback_relay_listener.main')->getArguments();
+        $this->assertArrayHasKey(2, $arguments);
+        $this->assertSame($sameSite, $arguments[2]);
+    }
+
+    public static function provideSessionCookieSameSite(): iterable
+    {
+        yield 'strict' => [['cookie_samesite' => 'strict'], 'strict'];
+        yield 'lax' => [['cookie_samesite' => 'lax'], 'lax'];
+        yield 'no SameSite attribute' => [['cookie_samesite' => null], null];
+        yield 'no session' => [null, null];
+    }
+
     public function testDisableLogoutTarget()
     {
         $container = $this->getRawContainer();

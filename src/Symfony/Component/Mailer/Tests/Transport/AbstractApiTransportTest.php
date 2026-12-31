@@ -115,7 +115,7 @@ class AbstractApiTransportTest extends TestCase
         yield 'envelope redirected to another recipient' => [['dev@example.com'], [], [], ['dev@example.com']];
         yield 'envelope with all the recipients' => [['alice@example.com'], ['Carol@example.com', 'erin@example.com'], ['dave@example.com'], ['alice@example.com', 'Carol@example.com', 'erin@example.com', 'dave@example.com']];
         yield 'envelope with some of the recipients' => [['alice@example.com'], ['erin@example.com'], [], ['alice@example.com', 'erin@example.com']];
-        yield 'envelope recipient in another case' => [['alice@example.com', 'carol@example.com'], ['erin@example.com'], ['dave@example.com'], ['alice@example.com', 'carol@example.com', 'erin@example.com', 'dave@example.com']];
+        yield 'envelope recipient in another case' => [['alice@example.com'], ['erin@example.com'], ['dave@example.com', 'carol@example.com'], ['alice@example.com', 'carol@example.com', 'erin@example.com', 'dave@example.com']];
     }
 
     #[DataProvider('provideBodies')]
@@ -288,5 +288,47 @@ class AbstractApiTransportTest extends TestCase
         $envelope = Envelope::create($email);
         $envelope->setSender(new Address('bounces@example.com'));
         yield 'sender set on the envelope created from the email' => ['bounces@example.com', 'bounces@example.com', $email, $envelope];
+    }
+
+    #[DataProvider('provideEnvelopeRecipients')]
+    public function testRecipientsThatAreOnlyInTheEnvelopeAreHiddenFromTheOthers(array $expectedTo, array $expectedBcc, array $envelopeRecipients)
+    {
+        $transport = new class(new MockHttpClient(new MockResponse())) extends AbstractApiTransport {
+            public $to = [];
+            public $bcc = [];
+
+            protected function doSendApi(SentMessage $sentMessage, Email $email, Envelope $envelope): ResponseInterface
+            {
+                $this->to = $this->stringifyAddresses($this->getRecipients($email, $envelope));
+                $this->bcc = $this->stringifyAddresses($email->getBcc());
+
+                return $this->client->request('POST', 'https://example.com');
+            }
+
+            public function __toString(): string
+            {
+                return 'api://test';
+            }
+        };
+
+        $email = (new Email())
+            ->from('newsletter@example.com')
+            ->to('alice@example.com', 'bob@example.com')
+            ->cc('carol@example.com')
+            ->bcc('dave@example.com')
+            ->text('Hello');
+
+        $transport->send($email, new Envelope(new Address('bounces@example.com'), Address::createArray($envelopeRecipients)));
+
+        $this->assertSame($expectedTo, $transport->to);
+        $this->assertSame($expectedBcc, $transport->bcc);
+        $this->assertCount(1, $email->getBcc());
+    }
+
+    public static function provideEnvelopeRecipients(): iterable
+    {
+        yield 'same recipients as the email' => [['alice@example.com', 'bob@example.com'], ['dave@example.com'], ['alice@example.com', 'bob@example.com', 'carol@example.com', 'dave@example.com']];
+        yield 'one more recipient' => [['alice@example.com', 'bob@example.com'], ['dave@example.com', 'archive@example.com'], ['alice@example.com', 'archive@example.com', 'bob@example.com', 'carol@example.com', 'dave@example.com']];
+        yield 'only other recipients' => [['staging@example.com', 'qa@example.com'], [], ['staging@example.com', 'qa@example.com']];
     }
 }

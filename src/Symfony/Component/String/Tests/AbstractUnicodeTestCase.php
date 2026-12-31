@@ -73,6 +73,11 @@ END'],
         $this->assertSame('Dieser Wert sollte groesser oder gleich', (string) $s->ascii(['de-ASCII']));
     }
 
+    public function testAsciiSchwa()
+    {
+        $this->assertSame('Azerbaycan, Elaqe', (string) static::createFromString('Azərbaycan, Əlaqə')->ascii());
+    }
+
     #[RequiresPhpExtension('intl')]
     public function testAsciiLettersFromTransliteration()
     {

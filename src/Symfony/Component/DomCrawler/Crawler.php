@@ -151,10 +151,15 @@ class Crawler implements \Countable, \IteratorAggregate
 
         $charset = preg_match('//u', $content) ? 'UTF-8' : 'ISO-8859-1';
 
+        // as in browsers, the charset of the content type wins over the one of the meta tags, unless the content is not the UTF-8 it claims to be
+        if ($isDeclared = preg_match('/charset *= *["\']?([a-zA-Z\-0-9_:.]+)/i', $type, $m) && $this->supportsCharset($m[1]) && ('UTF-8' === $charset || !preg_match('/^utf-?8$/i', $m[1]))) {
+            $charset = $m[1];
+        }
+
         // http://www.w3.org/TR/encoding/#encodings
         // http://www.w3.org/TR/REC-xml/#NT-EncName
-        $content = preg_replace_callback('/(<meta[^>]+charset *= *["\']?)([a-zA-Z\-0-9_:.]+)/i', function ($m) use (&$charset) {
-            if ('charset=' === $this->convertToHtmlEntities('charset=', $m[2])) {
+        $content = preg_replace_callback('/(<meta[^>]+charset *= *["\']?)([a-zA-Z\-0-9_:.]+)/i', function ($m) use (&$charset, $isDeclared) {
+            if (!$isDeclared && 'charset=' === $this->convertToHtmlEntities('charset=', $m[2])) {
                 $charset = $m[2];
             }
 
@@ -1113,6 +1118,15 @@ class Crawler implements \Countable, \IteratorAggregate
     {
         try {
             return '' === @mb_convert_encoding('', $encoding, 'UTF-8');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function supportsCharset(string $charset): bool
+    {
+        try {
+            return $this->supportsEncoding($charset) || false !== @iconv($charset, 'UTF-8', '');
         } catch (\Throwable) {
             return false;
         }

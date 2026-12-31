@@ -12,6 +12,7 @@
 namespace Symfony\Bridge\Doctrine\Security\RememberMe;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Name\Identifier;
@@ -164,9 +165,9 @@ final class DoctrineTokenProvider implements TokenProviderInterface, TokenVerifi
             return;
         }
 
-        $this->conn->beginTransaction();
         try {
-            $this->deleteTokenBySeries($tmpSeries);
+            $this->updateToken($tmpSeries, $token->getTokenValue(), $lastUsed);
+        } catch (TokenNotFoundException) {
             $lastUsed = \DateTime::createFromInterface($lastUsed);
 
             if (method_exists(PersistentToken::class, 'getClass')) {
@@ -175,12 +176,11 @@ final class DoctrineTokenProvider implements TokenProviderInterface, TokenVerifi
                 $persistentToken = new PersistentToken($token->getUserIdentifier(), $tmpSeries, $token->getTokenValue(), $lastUsed);
             }
 
-            $this->createNewToken($persistentToken);
-
-            $this->conn->commit();
-        } catch (\Exception $e) {
-            $this->conn->rollBack();
-            throw $e;
+            try {
+                $this->createNewToken($persistentToken);
+            } catch (UniqueConstraintViolationException) {
+                // a concurrent request that updates the same token has just stored the copy
+            }
         }
     }
 

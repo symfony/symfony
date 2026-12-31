@@ -110,6 +110,9 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface, LoggerAw
             }
         }
 
+        // Transports must not follow the redirects of NoPrivateNetworkHttpClient, since each redirect target can have its own scope
+        unset($options['extra']['pre_connect_max_redirects']);
+
         return $this->client->request($method, $url, $options);
     }
 

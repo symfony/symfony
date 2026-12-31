@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:32:37Z
+
+I agree that a partial result must not look like a complete one. But some apps live with the partial list today. For example, Active Directory returns the first 1000 matches of a search without `pageSize`. These apps would get an error page after a patch release.
+
+Could you keep only the retry fix here, and do the rest in another PR on 8.3? That one also needs a line in the changelog and in `UPGRADE-8.3.md`.

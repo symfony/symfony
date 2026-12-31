@@ -151,4 +151,50 @@ class TranslationFilesTest extends TestCase
 
         $this->assertSame([], $invalidUnits);
     }
+
+    public function testFormsUsedForSeveralCountsDisplayTheCount()
+    {
+        $invalidUnits = [];
+
+        foreach (glob(\dirname(__DIR__, 2).'/Resources/translations/*.xlf') as $filePath) {
+            $translator = new IdentityTranslator();
+            $translator->setLocale(substr(basename($filePath), \strlen('validators.'), -\strlen('.xlf')));
+
+            $countsByForm = [];
+            for ($count = 1; $count < 200; ++$count) {
+                $countsByForm[$translator->trans('0|1|2|3|4|5', ['%count%' => $count])][] = $count;
+            }
+
+            $document = new \DOMDocument();
+            $document->load($filePath);
+
+            foreach ($document->getElementsByTagName('trans-unit') as $unit) {
+                $sourceForms = explode('|', $unit->getElementsByTagName('source')->item(0)->textContent);
+
+                if (1 === \count($sourceForms)) {
+                    continue;
+                }
+
+                $target = $unit->getElementsByTagName('target')->item(0)->textContent;
+                preg_match_all('/\{\{ \w++ \}\}/', end($sourceForms), $placeholders);
+
+                foreach ($countsByForm as $counts) {
+                    if (1 === \count($counts)) {
+                        continue;
+                    }
+
+                    $form = $translator->trans($target, ['%count%' => $counts[0]]);
+
+                    foreach ($placeholders[0] as $placeholder) {
+                        if (!str_contains($form, $placeholder)) {
+                            $invalidUnits[] = basename($filePath).' #'.$unit->getAttribute('id');
+                            break 2;
+                        }
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $invalidUnits);
+    }
 }

@@ -319,6 +319,36 @@ class AmqpExtIntegrationTest extends TestCase
         $receiver->ack($envelope);
     }
 
+    public function testRetryAndDelayThroughTheDefaultExchange()
+    {
+        $connection = Connection::fromDsn(getenv('MESSENGER_AMQP_DSN'), ['delay' => ['exchange_name' => '']]);
+        $connection->setup();
+        $connection->purgeQueues();
+
+        $sender = new AmqpSender($connection);
+        $receiver = new AmqpReceiver($connection);
+
+        $sender->send(new Envelope(new DummyMessage('Retried')));
+        $envelopes = iterator_to_array($receiver->get());
+        $receiver->ack($envelopes[0]);
+
+        $startTime = microtime(true);
+        $sender->send($envelopes[0]->with(new DelayStamp(2000), new RedeliveryStamp(1)));
+        $sender->send(new Envelope(new DummyMessage('Delayed'), [new DelayStamp(1000)]));
+
+        $envelopes = $this->receiveEnvelopes($receiver, 3);
+        $this->assertApproximateDuration($startTime, 1);
+        $this->assertCount(1, $envelopes);
+        $this->assertEquals(new DummyMessage('Delayed'), $envelopes[0]->getMessage());
+        $receiver->ack($envelopes[0]);
+
+        $envelopes = $this->receiveEnvelopes($receiver, 3);
+        $this->assertApproximateDuration($startTime, 2);
+        $this->assertCount(1, $envelopes);
+        $this->assertEquals(new DummyMessage('Retried'), $envelopes[0]->getMessage());
+        $receiver->ack($envelopes[0]);
+    }
+
     public function testAnExpirationShorterThanTheDelayDoesNotReleaseTheMessageEarly()
     {
         $connection = Connection::fromDsn(getenv('MESSENGER_AMQP_DSN'));

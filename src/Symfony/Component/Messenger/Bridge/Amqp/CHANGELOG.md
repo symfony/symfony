@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add support for multiple AMQP hosts in the DSN using `host[hostname:port]` query parameters
+ * Allow setting `delay[exchange_name]` to `''` to publish delayed messages through the default exchange
 
 8.2
 ---

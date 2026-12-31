@@ -14,7 +14,6 @@ namespace Symfony\Component\Messenger\Tests\DependencyInjection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\SchemaListener\MessengerInboxDoctrineSchemaListener;
 use Symfony\Bridge\PhpUnit\ExpectUserDeprecationMessageTrait;
@@ -728,15 +727,7 @@ class MessengerBundleExtensionTest extends TestCase
         });
     }
 
-    #[TestWith([[], true])]
-    #[TestWith([['retry_strategy' => ['delay' => 100]], true])]
-    #[TestWith([['retry_strategy' => ['delay' => 0]], false])]
-    #[TestWith([['retry_strategy' => ['delay' => '%env(int:ORDERS_DELAY)%']], false])]
-    #[TestWith([['retry_strategy' => ['max_retries' => 0]], false])]
-    #[TestWith([['retry_strategy' => ['service' => 'app.retry']], false])]
-    #[TestWith([['consumable' => false], false])]
-    #[TestWith([['options' => []], false])]
-    public function testKafkaRetryDelay(array $config, bool $invalid)
+    public function testKafkaTransportWithDefaultRetryStrategy()
     {
         if (!class_exists(KafkaTransportFactory::class)) {
             $this->markTestSkipped('The Kafka bridge is not installed.');
@@ -744,17 +735,10 @@ class MessengerBundleExtensionTest extends TestCase
 
         $container = $this->createContainer();
         $container->setAlias('test.kafka_factory', 'messenger.transport.kafka.factory')->setPublic(true);
-        $container->setParameter('env(ORDERS_DELAY)', '0');
-        $container->setParameter('env(ORDERS_DSN)', 'kafka://localhost:9092/orders');
         $container->loadFromExtension('messenger', [
-            'transports' => ['orders' => $config + ['dsn' => '%env(ORDERS_DSN)%', 'options' => ['group_id' => 'erp']]],
+            'transports' => ['orders' => ['dsn' => 'kafka://localhost:9092/orders', 'options' => ['group_id' => 'erp']]],
         ]);
         $container->compile(true);
-
-        if ($invalid) {
-            $this->expectException(\InvalidArgumentException::class);
-            $this->expectExceptionMessage('The Kafka transport "orders" does not support delayed retries. Set "retry_strategy.delay" or "retry_strategy.max_retries" to 0.');
-        }
 
         $arguments = $container->getDefinition('messenger.transport.orders')->getArguments();
         $factory = $container->get('test.kafka_factory');

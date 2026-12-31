@@ -21,23 +21,9 @@ To start at the end, set `auto.offset.reset` to `latest` in the `consumer` optio
 Retries
 -------
 
-Kafka does not support delayed delivery. For immediate retries, override Messenger's default delay of 1000 ms.
-
-```yaml
-messenger:
-    transports:
-        orders:
-            dsn: 'kafka://localhost:9092/orders'
-            options:
-                group_id: order-workers
-            retry_strategy:
-                delay: 0
-```
-
-To disable ordinary retries, set `retry_strategy.max_retries` to `0` instead.
-Messenger checks the built-in strategy when it creates a Kafka consumer transport.
-Producer-only transports and custom retry strategies skip this check.
-A positive delay requested by a custom strategy, a recoverable exception or a `DelayStamp` still fails at send time.
+Kafka does not support delayed delivery. The transport ignores `DelayStamp` and publishes messages immediately.
+This also applies to delays requested by the retry strategy or a `RecoverableMessageHandlingException`.
+Messenger's default retry strategy works without extra configuration. A forced retry can repeat indefinitely without any delay.
 
 When retrying on the same topic, Messenger keeps the record key, partition and application headers and commits the original offset only after Kafka confirms publication.
 The serializer supplies fresh message type, content type, stamp, signature and claim check headers. An explicit `KafkaStamp` overrides the received routing information and headers.

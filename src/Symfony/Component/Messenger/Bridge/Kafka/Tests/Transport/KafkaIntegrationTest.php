@@ -30,6 +30,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageRetriedEvent;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageForRetryListener;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\LogicException;
+use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Retry\MultiplierRetryStrategy;
@@ -156,9 +157,10 @@ class KafkaIntegrationTest extends TestCase
         $transport->close();
     }
 
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function testRetryCommitsTheOriginalOffsetOnlyAfterPublishing(bool $failToPublish)
+    #[TestWith([false, null])]
+    #[TestWith([false, 60000])]
+    #[TestWith([true, null])]
+    public function testRetryCommitsTheOriginalOffsetOnlyAfterPublishing(bool $failToPublish, ?int $retryDelay)
     {
         if (!$broker = getenv('KAFKA_BROKER')) {
             $this->markTestSkipped('Missing KAFKA_BROKER environment variable.');
@@ -182,8 +184,12 @@ class KafkaIntegrationTest extends TestCase
         }
         $transport = $factory->createTransport($dsn, $options, $serializer);
         $bus = $this->createStub(MessageBusInterface::class);
-        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use ($group) {
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use ($group, $retryDelay) {
             if ($group === $envelope->last(KafkaReceivedStamp::class)->key) {
+                if (null !== $retryDelay) {
+                    throw new RecoverableMessageHandlingException('Try again later.', 0, null, $retryDelay);
+                }
+
                 throw new \RuntimeException('Handler failed.');
             }
 
@@ -191,7 +197,7 @@ class KafkaIntegrationTest extends TestCase
         });
         $dispatcher = new EventDispatcher();
         $senders = new ServiceLocator(['orders' => static fn () => $transport]);
-        $strategies = new ServiceLocator(['orders' => static fn () => new MultiplierRetryStrategy(1, 0)]);
+        $strategies = new ServiceLocator(['orders' => static fn () => new MultiplierRetryStrategy()]);
         $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($senders, $strategies, null, $dispatcher));
         $worker = new Worker(['orders' => $transport], $bus, $dispatcher);
         $dispatcher->addListener(WorkerMessageRetriedEvent::class, $worker->stop(...));

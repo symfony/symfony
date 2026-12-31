@@ -18,9 +18,7 @@ use RdKafka\ProducerTopic;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
-use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\TransportException;
-use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
@@ -55,10 +53,6 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
     {
         $records = [];
         foreach ($envelopes as $key => $envelope) {
-            if ($envelope->last(DelayStamp::class)?->getDelay() > 0) {
-                throw new LogicException('Kafka does not support delayed messages. Set the retry delay to zero.');
-            }
-
             $stamp = $this->getStamp($envelope);
             $encoded = $this->serializer->encode($envelope);
 

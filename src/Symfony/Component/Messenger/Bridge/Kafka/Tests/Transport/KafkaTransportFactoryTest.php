@@ -19,8 +19,6 @@ use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransport;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransportFactory;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
-use Symfony\Component\Messenger\Exception\LogicException;
-use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Transport\Serialization\ClaimCheckSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 
@@ -70,13 +68,5 @@ class KafkaTransportFactoryTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The Kafka header "type" is reserved for the serializer.');
         $transport->send(new Envelope($message, [new KafkaStamp(null, 0, ['type' => 'orders'])]));
-    }
-
-    public function testDelayedMessageIsNotPublishedImmediately()
-    {
-        $transport = (new KafkaTransportFactory())->createTransport('kafka://broker/orders', [], new PhpSerializer());
-
-        $this->expectException(LogicException::class);
-        $transport->send(new Envelope(new \stdClass(), [new DelayStamp(1000)]));
     }
 }

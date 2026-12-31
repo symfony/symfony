@@ -28,6 +28,8 @@ final class MobytTransport extends AbstractTransport
 {
     protected const HOST = 'app.mobyt.fr';
 
+    private const GSM_ALPHABET = '/^[\n\f\r -_a-~¡£¤¥§¿ÄÅÆÇÉÑÖØÜßàäåæèéìñòöøùüΓΔΘΛΞΠΣΦΨΩ€]*$/Du';
+
     private string $typeQuality;
 
     public function __construct(
@@ -65,6 +67,8 @@ final class MobytTransport extends AbstractTransport
         $options = $message->getOptions()?->toArray() ?? [];
         $options['message_type'] ??= $this->typeQuality;
         $options['message'] = $message->getSubject();
+        // The default is "gsm", which has no characters like emojis or Cyrillic letters
+        $options['encoding'] ??= preg_match(self::GSM_ALPHABET, $message->getSubject()) ? 'gsm' : 'ucs2';
         $options['recipient'] = [$message->getPhone()];
         $options['sender'] = $message->getFrom() ?: $this->from;
 

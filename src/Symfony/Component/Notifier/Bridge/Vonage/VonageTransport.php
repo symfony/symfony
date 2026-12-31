@@ -29,6 +29,8 @@ final class VonageTransport extends AbstractTransport
     // see https://developer.vonage.com/messaging/sms/overview
     protected const HOST = 'rest.nexmo.com';
 
+    private const GSM_ALPHABET = '/^[\n\f\r -_a-~¡£¤¥§¿ÄÅÆÇÉÑÖØÜßàäåæèéìñòöøùüΓΔΘΛΞΠΣΦΨΩ€]*$/Du';
+
     public function __construct(
         #[\SensitiveParameter] private string $apiKey,
         #[\SensitiveParameter] private string $apiSecret,
@@ -60,6 +62,8 @@ final class VonageTransport extends AbstractTransport
                 'from' => $message->getFrom() ?: $this->from,
                 'to' => $message->getPhone(),
                 'text' => $message->getSubject(),
+                // With the default type, characters outside of the GSM alphabet are replaced with question marks
+                'type' => preg_match(self::GSM_ALPHABET, $message->getSubject()) ? 'text' : 'unicode',
                 'api_key' => $this->apiKey,
                 'api_secret' => $this->apiSecret,
             ],

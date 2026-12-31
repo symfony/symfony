@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T20:36:42Z
+
+Thanks! I simplified the condition a bit. `parseQuery('a=1;2;&b=3', false, ';&')` now also works when `arg_separator.input` is `;&`.

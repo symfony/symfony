@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T02:20:13Z
+
+Good catch! I can reproduce it: on 7.4, two processes leave 8,344 of 20,000 items.
+
+I pushed one small addition. Now that the processes work on the same temporary set, a slow one can get an empty page. `SREM` then failed because it had no members, and `invalidateTags()` crashed with "Cannot use object of type RedisException as array". The script now skips `SREM` in that case.

@@ -221,8 +221,8 @@ class HtmlErrorRenderer implements ErrorRendererInterface
     {
         $file = str_replace('\\', '/', $file);
 
-        if (null !== $this->projectDir && str_starts_with($file, $this->projectDir)) {
-            return ltrim(substr($file, \strlen($this->projectDir)), '/');
+        if (null !== $this->projectDir && str_starts_with($file, $projectDir = rtrim($this->projectDir, '/').'/')) {
+            return ltrim(substr($file, \strlen($projectDir)), '/');
         }
 
         return null;

@@ -125,6 +125,15 @@ class HtmlErrorRendererTest extends TestCase
         );
     }
 
+    public function testRendersTheFullPathOfFilesOutsideOfTheProjectDir()
+    {
+        $exception = new \RuntimeException('Foo');
+        $line = __LINE__ - 1;
+
+        $html = (new HtmlErrorRenderer(true, null, null, \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Error'))->render($exception)->getAsString();
+        $this->assertStringContainsString('data-clipboard-text="'.__FILE__.':'.$line.'"', $html);
+    }
+
     public function testRendersOnlyTheEdgesOfLongTraces()
     {
         $exception = $this->getRecursiveException(1000);

@@ -23,6 +23,7 @@ use Symfony\Component\Serializer\Mapping\ClassMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\GetSetMethodNormalizer;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\PropertyNormalizer;
@@ -352,6 +353,10 @@ class AbstractNormalizerTest extends TestCase
             yield $name.' File' => [$normalizer, File::class, ['path' => __FILE__]];
             yield $name.' SplFileInfo' => [$normalizer, \SplFileInfo::class, ['filename' => __FILE__]];
             yield $name.' SplFileObject' => [$normalizer, \SplFileObject::class, ['filename' => __FILE__]];
+
+            if (\extension_loaded('curl')) {
+                yield $name.' CURLFile' => [$normalizer, \CURLFile::class, ['filename' => __FILE__]];
+            }
         }
 
         // the other file classes have no properties, so PropertyNormalizer doesn't support them
@@ -368,6 +373,33 @@ class AbstractNormalizerTest extends TestCase
         $serializer->denormalize(['file' => ['path' => __FILE__, 'originalName' => 'test.gif', 'test' => true]], DummyWithUploadedFile::class);
     }
 
+    /**
+     * @requires extension curl
+     *
+     * @dataProvider provideNormalizersThatSetProperties
+     */
+    public function testDenormalizeIntoExistingCurlFile(AbstractNormalizer $normalizer)
+    {
+        $dummy = new DummyWithCurlFile();
+        $dummy->file = new \CURLFile(__FILE__);
+
+        try {
+            (new Serializer([$normalizer]))->denormalize(['file' => ['name' => 'other.txt']], DummyWithCurlFile::class, null, [AbstractNormalizer::OBJECT_TO_POPULATE => $dummy, AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true]);
+            $this->fail('A file object must not be changed from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame([\CURLFile::class], $e->getExpectedTypes());
+            $this->assertSame(__FILE__, $dummy->file->getFilename());
+        }
+    }
+
+    public static function provideNormalizersThatSetProperties(): iterable
+    {
+        $extractor = new PhpDocExtractor();
+
+        yield [new ObjectNormalizer(null, null, null, $extractor)];
+        yield [new PropertyNormalizer(null, null, $extractor)];
+    }
+
     public function testDenormalizeSplFileObjectFromDataDoesNotOpenTheFile()
     {
         $file = tempnam(sys_get_temp_dir(), 'sf_serializer_');
@@ -382,4 +414,10 @@ class AbstractNormalizerTest extends TestCase
             unlink($file);
         }
     }
+}
+
+class DummyWithCurlFile
+{
+    /** @var \CURLFile|null */
+    public $file;
 }

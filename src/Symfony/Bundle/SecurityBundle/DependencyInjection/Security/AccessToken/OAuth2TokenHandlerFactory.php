@@ -88,7 +88,7 @@ class OAuth2TokenHandlerFactory implements TokenHandlerFactoryInterface
                 $tokenHandlerDefinition->addMethodCall('enableSignedResponseDiscovery', [
                     new Reference($config['response_signature']['discovery']['cache']['id']),
                     (new ChildDefinition('security.access_token_handler.oidc_discovery.http_client'))->replaceArgument(0, []),
-                    "$id.authorization_server_metadata",
+                    ($config['discovery_cache_prefix'] ?? $id).'.authorization_server_metadata',
                 ]);
 
                 $tokenHandlerDefinition->addTag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore']);

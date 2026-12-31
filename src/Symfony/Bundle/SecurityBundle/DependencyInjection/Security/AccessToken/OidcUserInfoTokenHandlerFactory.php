@@ -49,7 +49,7 @@ class OidcUserInfoTokenHandlerFactory implements TokenHandlerFactoryInterface
                 'enableDiscovery',
                 [
                     new Reference($config['discovery']['cache']['id']),
-                    "$id.oidc_configuration",
+                    ($config['discovery_cache_prefix'] ?? $id).'.oidc_configuration',
                 ]
             );
 

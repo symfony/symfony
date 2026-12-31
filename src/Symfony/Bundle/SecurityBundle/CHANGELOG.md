@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Add the `token_handlers` section to declare reusable token handlers that `access_token` firewalls reference by name
  * Add the `is_granted` option to access control rules and deprecate their `roles` option
  * Add the `request_attributes` option to access control rules and deprecate their `attributes` option
 

@@ -95,7 +95,7 @@ class OidcTokenHandlerFactory implements TokenHandlerFactoryInterface
             $tokenHandlerDefinition->addMethodCall('enableDiscovery', [
                 new Reference($config['discovery']['cache']['id']),
                 $clients,
-                "$id.oidc_configuration",
+                ($config['discovery_cache_prefix'] ?? $id).'.oidc_configuration',
                 $config['discovery']['enforce_key_usage_verification'],
             ]);
 

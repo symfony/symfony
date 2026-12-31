@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T09:02:16Z
+
+Thanks, this works well in a real terminal. The settings come back for the four signals, also in a Console command.
+
+I pushed two small changes:
+- The `SIGQUIT` test failed on CI. The signal also dumps the core there, which adds a bit to the status.
+- PHP doesn't tell when a signal was already ignored before the process started. So with `nohup`, a `SIGHUP` now ends the application. I think that's fine for a TUI, but I corrected the comment and the description.
+
+Once this is merged up to 8.3, #71139 needs an update. `suspend()` should also call `unwatchTerminationSignals()`, otherwise Ctrl+C in the other program ends the application.

@@ -747,7 +747,7 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
     }
 }
 
-final readonly class LocalizedFormData
+final class LocalizedFormData
 {
     public function __construct(
         #[AtLeastOneOf([new NotBlank(), new NotNull()])]

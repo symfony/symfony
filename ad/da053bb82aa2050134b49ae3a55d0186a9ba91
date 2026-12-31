@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-22T09:48:41Z
+
+Well, tests fail, please have a look.
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-22T11:31:30Z
+
+Fixed, thanks! A fixture merged in 8.3 since my last rebase still used `roles`. I rebased, converted it to `is_granted`, and kept your UPGRADE commit.

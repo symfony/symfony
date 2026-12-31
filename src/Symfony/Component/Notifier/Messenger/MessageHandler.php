@@ -56,8 +56,11 @@ final class MessageHandler
         }
 
         $date = \DateTimeImmutable::createFromFormat('D, d M Y H:i:s \G\M\T', $retryAfter, new \DateTimeZone('UTC'));
+        if (false === $date || false !== \DateTimeImmutable::getLastErrors()) {
+            return null;
+        }
 
         // a date in the past gives no useful delay
-        return $date && 0 < ($delay = $date->getTimestamp() - time()) ? (int) min(\PHP_INT_MAX, 1000 * $delay) : null;
+        return 0 < ($delay = $date->getTimestamp() - time()) ? (int) min(\PHP_INT_MAX, 1000 * $delay) : null;
     }
 }

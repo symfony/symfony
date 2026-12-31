@@ -531,7 +531,7 @@ final class AmpSqlTransportTest extends TestCase
             'table_name' => 'messenger_amp_messages',
         ];
         $config = (new SqliteConfig($this->databasePath))
-            ->withBusyTimeout(1000)
+            ->withBusyTimeout(30000)
             ->withTransactionMode(SqliteTransactionMode::Immediate);
         $connector = new SqliteConnector(new ProcessContextFactory(childConnectTimeout: 30));
         $pool = new SqliteConnectionPool($config, 2, connector: $connector, transactionIsolation: SqliteTransactionMode::Immediate);

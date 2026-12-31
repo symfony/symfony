@@ -13,6 +13,7 @@ CHANGELOG
  * Add an `$offset` argument to `FailedMessageRepository::all()`
  * Add `--max` to `messenger:failed:retry` to limit the number of matching messages selected for retry
  * Add `--exception-filter` to `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove`
+ * Add `--receiver-filter` to `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` to select messages by their original receiver
  * Add `QueueStatsAwareInterface` to let `messenger:stats` show the age of the oldest ready message and the number of delayed messages
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops
  * Add the `consumable` option of transports to leave a transport that another application consumes out of `messenger:consume`

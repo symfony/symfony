@@ -42,6 +42,7 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
                 new InputOption('group-by', null, InputOption::VALUE_REQUIRED, 'Group statistics by message class or exception', null, ['class', 'exception']),
                 new InputOption('class-filter', null, InputOption::VALUE_REQUIRED, 'Filter by a specific class name'),
                 new InputOption('exception-filter', null, InputOption::VALUE_REQUIRED, 'Filter by the exact class of the last recorded exception'),
+                new InputOption('receiver-filter', null, InputOption::VALUE_REQUIRED, 'Filter by the name of the original receiver'),
                 new InputOption('failed-after', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or after this date; messages with no known failure time are never selected'),
                 new InputOption('failed-before', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or before this date; messages with no known failure time are never selected'),
             ])
@@ -54,10 +55,11 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
 
                     <info>%command.invocation% {id}</info>
 
-                The listing can be narrowed down by class name, by exception class and by failure time:
+                The listing can be narrowed down by class name, exception class, original receiver and failure time:
 
                     <info>%command.invocation% --class-filter='App\Message\SendEmail'</info>
                     <info>%command.invocation% --exception-filter='App\Exception\ServiceUnavailableException'</info>
+                    <info>%command.invocation% --receiver-filter=orders</info>
                     <info>%command.invocation% --failed-after='-1 hour'</info>
                     <info>%command.invocation% --failed-after='2024-05-01 08:00' --failed-before='2024-05-01 09:30'</info>
 
@@ -128,6 +130,9 @@ class FailedMessagesShowCommand extends AbstractFailedMessagesCommand
         }
         if ($filter->exceptionClass) {
             $errorIo->comment(\sprintf('Displaying only messages that failed with \'%s\'', OutputFormatter::escape($filter->exceptionClass)));
+        }
+        if (null !== $filter->receiver) {
+            $errorIo->comment(\sprintf('Displaying only messages from receiver \'%s\'', OutputFormatter::escape($filter->receiver)));
         }
         if ($filter->failedAfter) {
             $errorIo->comment(\sprintf('Displaying only messages that failed after %s', $filter->failedAfter->format('Y-m-d H:i:s')));

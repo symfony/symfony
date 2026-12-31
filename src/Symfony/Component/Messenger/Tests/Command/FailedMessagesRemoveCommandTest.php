@@ -25,6 +25,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 
@@ -279,7 +280,7 @@ class FailedMessagesRemoveCommandTest extends TestCase
         $command = new FailedMessagesRemoveCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver]));
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--receiver-filter", "--failed-after" or "--failed-before" options.');
         (new CommandTester($command))->execute(['id' => ['10'], '--class-filter' => 'App\Message\Order', '--force' => true]);
     }
 
@@ -415,6 +416,18 @@ class FailedMessagesRemoveCommandTest extends TestCase
 
         $this->assertStringNotContainsString('[NOTE]', $stdout);
         $this->assertStringContainsString('Message with id some_id not removed', $stderr);
+    }
+
+    public function testRemoveMessagesFilteredByReceiver()
+    {
+        $tester = $this->createCommandTester([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(10), new SentToFailureTransportStamp('orders')]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(20), new SentToFailureTransportStamp('billing')]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(30)]),
+        ], [10]);
+        $tester->execute(['--receiver-filter' => 'orders', '--force' => true]);
+
+        $this->assertStringContainsString('Message with id 10 removed.', $tester->getDisplay());
     }
 
     public function testRemoveMessagesFilteredByException()
@@ -556,7 +569,7 @@ class FailedMessagesRemoveCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--receiver-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => [20], '--failed-after' => '2024-05-01 00:00:00']);
     }
 

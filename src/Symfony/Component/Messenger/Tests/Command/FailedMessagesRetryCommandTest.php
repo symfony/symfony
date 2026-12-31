@@ -634,6 +634,18 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
     }
 
+    public function testRetryMessagesFilteredByReceiver()
+    {
+        $tester = $this->createCommandTester([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(10), new SentToFailureTransportStamp('orders')]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(20), new SentToFailureTransportStamp('billing')]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(30)]),
+        ], [10]);
+        $tester->execute(['--receiver-filter' => 'orders', '--force' => true]);
+
+        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
     public function testRetryMessagesFilteredByException()
     {
         $tester = $this->createCommandTester([
@@ -741,7 +753,7 @@ class FailedMessagesRetryCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--receiver-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => [10], '--class-filter' => 'stdClass']);
     }
 

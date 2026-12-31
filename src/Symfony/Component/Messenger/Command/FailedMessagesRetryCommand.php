@@ -82,6 +82,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
                 new InputOption('max', null, InputOption::VALUE_REQUIRED, 'Maximum number of matching messages to select for retry'),
                 new InputOption('class-filter', null, InputOption::VALUE_REQUIRED, 'Filter by a specific class name'),
                 new InputOption('exception-filter', null, InputOption::VALUE_REQUIRED, 'Filter by the exact class of the last recorded exception'),
+                new InputOption('receiver-filter', null, InputOption::VALUE_REQUIRED, 'Filter by the name of the original receiver'),
                 new InputOption('failed-after', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or after this date; messages with no known failure time are never selected'),
                 new InputOption('failed-before', null, InputOption::VALUE_REQUIRED, 'Only select messages that failed at or before this date; messages with no known failure time are never selected'),
             ])
@@ -107,10 +108,11 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
                     <info>%command.invocation% {id1} {id2} --force --redispatch</info>
 
-                Instead of ids, messages can be selected by class name, by exception class and by failure time:
+                Instead of ids, messages can be selected by class name, exception class, original receiver and failure time:
 
                     <info>%command.invocation% --class-filter='App\Message\SendEmail'</info>
                     <info>%command.invocation% --exception-filter='App\Exception\ServiceUnavailableException'</info>
+                    <info>%command.invocation% --receiver-filter=orders</info>
                     <info>%command.invocation% --failed-after='-1 hour'</info>
                     <info>%command.invocation% --failed-after='2024-05-01 08:00' --failed-before='2024-05-01 09:30'</info>
 

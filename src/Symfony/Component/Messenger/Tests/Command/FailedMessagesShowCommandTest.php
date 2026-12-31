@@ -237,6 +237,20 @@ class FailedMessagesShowCommandTest extends TestCase
         $this->assertStringContainsString('Showing first 1 messages.', $tester->getDisplay(true));
     }
 
+    public function testReceiverFilterUsesLastReceiverBeforeApplyingLimit()
+    {
+        $receiver = $this->createStub(ListableReceiverInterface::class);
+        $receiver->method('all')->willReturn([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp('first-id'), new SentToFailureTransportStamp('orders'), new SentToFailureTransportStamp('billing')]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp('second-id'), new SentToFailureTransportStamp('orders')]),
+        ]);
+        $tester = new CommandTester(new FailedMessagesShowCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver])));
+        $tester->execute(['--receiver-filter' => 'orders', '--max' => 1]);
+
+        $this->assertStringContainsString('second-id', $tester->getDisplay());
+        $this->assertStringNotContainsString('first-id', $tester->getDisplay());
+    }
+
     public function testExceptionFilterUsesLastErrorBeforeApplyingLimit()
     {
         $message = new Envelope(new \stdClass(), [new SentToFailureTransportStamp('async'), new RedeliveryStamp(0)]);
@@ -841,7 +855,7 @@ class FailedMessagesShowCommandTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--failed-after" or "--failed-before" options.');
+        $this->expectExceptionMessage('You cannot specify message ids when using the "--class-filter", "--exception-filter", "--receiver-filter", "--failed-after" or "--failed-before" options.');
         $tester->execute(['id' => '10', '--failed-after' => '2024-05-01 00:00:00']);
     }
 

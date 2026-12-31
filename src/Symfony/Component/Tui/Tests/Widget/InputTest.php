@@ -905,6 +905,188 @@ class InputTest extends TestCase
         }
     }
 
+    #[DataProvider('undoneEditProvider')]
+    public function testUndoAndRedoRestoreTheValueAndTheCursor(string $edit, string $after)
+    {
+        $before = 'one tw|é';
+        $marker = AnsiUtils::cursorMarker(CursorShape::Block);
+        $input = new InputWidget()->setPrompt('')->setFocused(true)->setValue('one twé');
+        $input->handleInput("\x1b[D");
+        $changes = [];
+        $input->onChange(static function (ChangeEvent $event) use (&$changes) { $changes[] = $event->getValue(); });
+        $draw = static fn () => rtrim(str_replace($marker, '|', $input->render(new RenderContext(40, 1))[0]));
+
+        $input->handleInput($edit);
+        $this->assertSame($after, $draw());
+
+        $input->handleInput("\x1f"); // Ctrl+-
+        $this->assertSame($before, $draw());
+
+        $input->handleInput("\x1b[122;6u"); // Ctrl+Shift+Z
+        $this->assertSame($after, $draw());
+        $this->assertSame([str_replace('|', '', $after), str_replace('|', '', $before), str_replace('|', '', $after)], $changes);
+
+        // One step only
+        $input->handleInput("\x1b[122;6u");
+        $input->handleInput("\x1f");
+        $input->handleInput("\x1f");
+        $this->assertSame($before, $draw());
+        $this->assertCount(4, $changes);
+    }
+
+    public static function undoneEditProvider(): iterable
+    {
+        yield 'typing' => ['日', 'one tw日|é'];
+        yield 'paste' => ["\x1b[200~a\nb c\x1b[201~", 'one twab c|é'];
+        yield 'Backspace' => ["\x7f", 'one t|é'];
+        yield 'Delete' => ["\x1b[3~", 'one tw|'];
+        yield 'Ctrl+W' => ["\x17", 'one |é'];
+        yield 'Ctrl+U' => ["\x15", '|é'];
+        yield 'Ctrl+K' => ["\x0b", 'one tw|'];
+    }
+
+    public function testAcceptedSuggestionIsUndoneInOneStep()
+    {
+        $input = new InputWidget()->setSuggestions(['Alice']);
+        foreach (['a', 'l', "\t", "\x1f"] as $key) {
+            $input->handleInput($key);
+        }
+        $this->assertSame('al', $input->getValue());
+
+        $input->handleInput("\x1b[122;6u");
+        $this->assertSame('Alice', $input->getValue());
+        $input->handleInput('!');
+        $this->assertSame('Alice!', $input->getValue(), 'The cursor is at the end.');
+        foreach (["\x1f", "\x1f", "\x1f"] as $key) {
+            $input->handleInput($key);
+        }
+        $this->assertSame('a', $input->getValue());
+    }
+
+    public function testEachTypedCharacterIsUndoneAndANewEditClearsTheRedo()
+    {
+        $input = new InputWidget();
+        foreach (['a', 'b', 'c', "\x1f", "\x1f"] as $key) {
+            $input->handleInput($key);
+        }
+        $this->assertSame('a', $input->getValue());
+
+        $input->handleInput('d');
+        $input->handleInput("\x1b[122;6u");
+        $this->assertSame('ad', $input->getValue());
+        $input->handleInput("\x1f");
+        $input->handleInput("\x1f");
+        $this->assertSame('', $input->getValue());
+    }
+
+    public function testEditsThatChangeNothingAddNoUndoStep()
+    {
+        $input = new InputWidget()->setMaxLength(2);
+        // The last keys delete before the start, and type and paste past the maximum length
+        foreach (['a', 'b', 'c', "\x1f", 'b', "\x1b[H", "\x7f", "\x17", "\x15", "\x1b[200~x\x1b[201~", 'x', "\x1f"] as $key) {
+            $input->handleInput($key);
+        }
+        $this->assertSame('a', $input->getValue());
+
+        // Nor do they clear the redo
+        $input->handleInput("\x1b[F");
+        $input->handleInput("\x1b[3~");
+        $input->handleInput("\x0b");
+        $input->handleInput("\x1b[122;6u");
+        $this->assertSame('ab', $input->getValue());
+    }
+
+    public function testPasteAndTheKeyInTheSameChunkAreTwoUndoSteps()
+    {
+        $input = new InputWidget();
+        $input->handleInput("\x1b[200~abc\x1b[201~d");
+        $this->assertSame('abcd', $input->getValue());
+
+        $input->handleInput("\x1f");
+        $this->assertSame('abc', $input->getValue());
+        $input->handleInput("\x1f");
+        $this->assertSame('', $input->getValue());
+    }
+
+    public function testSetValueClearsTheUndoAndTheRedo()
+    {
+        $input = new InputWidget();
+        foreach (['a', 'b', "\x1f"] as $key) {
+            $input->handleInput($key);
+        }
+        $this->assertSame('a', $input->getValue());
+
+        $input->setValue('a');
+        $input->handleInput("\x1f");
+        $this->assertSame('a', $input->getValue());
+        $input->handleInput("\x1b[122;6u");
+        $this->assertSame('a', $input->getValue());
+    }
+
+    public function testReadOnlyInputIgnoresUndoAndRedo()
+    {
+        $input = new InputWidget();
+        foreach (['a', 'b', "\x1f"] as $key) {
+            $input->handleInput($key);
+        }
+
+        $input->setReadOnly();
+        $input->handleInput("\x1f");
+        $this->assertSame('a', $input->getValue());
+        $input->handleInput("\x1b[122;6u");
+        $this->assertSame('a', $input->getValue());
+
+        $input->setReadOnly(false)->handleInput("\x1b[122;6u");
+        $this->assertSame('ab', $input->getValue());
+    }
+
+    public function testMaskedInputUndoesBehindItsBullets()
+    {
+        $input = new InputWidget()->setMasked()->setValue('correct horse');
+        $input->handleInput("\x17");
+        $this->assertSame('', $input->getValue());
+
+        $input->handleInput("\x1f");
+        $this->assertSame('correct horse', $input->getValue());
+        $this->assertSame('> '.str_repeat('•', 13), rtrim(AnsiUtils::stripAnsiCodes($input->render(new RenderContext(40, 1))[0])));
+    }
+
+    public function testUndoIsNotLimitedByTheMaxLength()
+    {
+        $input = new InputWidget()->setValue('abcdef')->setMaxLength(2);
+        $input->handleInput("\x15");
+        $input->handleInput("\x1f");
+        $this->assertSame('abcdef', $input->getValue());
+    }
+
+    public function testUndoStepsAreBounded()
+    {
+        $input = new InputWidget();
+        for ($i = 0; $i < 105; ++$i) {
+            $input->handleInput('x');
+        }
+        for ($i = 0; $i < 105; ++$i) {
+            $input->handleInput("\x1f");
+        }
+        $this->assertSame(5, \strlen($input->getValue()));
+
+        // Each step holds 10 MiB
+        $input->setValue(str_repeat('x', $length = 10 * 1024 * 1024));
+        for ($i = 0; $i < 5; ++$i) {
+            $input->handleInput('x');
+        }
+        for ($i = 0; $i < 5; ++$i) {
+            $input->handleInput("\x1f");
+        }
+        $this->assertSame($length + 2, \strlen($input->getValue()));
+
+        // The last step is kept whatever its size
+        $input->setValue(str_repeat('x', $length = 33 * 1024 * 1024));
+        $input->handleInput('x');
+        $input->handleInput("\x1f");
+        $this->assertSame($length, \strlen($input->getValue()));
+    }
+
     private function assertValidUtf8(string $value, string $message = ''): void
     {
         $this->assertTrue(mb_check_encoding($value, 'UTF-8'), $message ?: 'Value should be valid UTF-8');

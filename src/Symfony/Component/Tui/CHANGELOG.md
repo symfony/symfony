@@ -28,6 +28,7 @@ CHANGELOG
  * Make the links of `MarkdownWidget` clickable in terminals that support hyperlinks (OSC 8), also when they wrap
  * Go to the first and last items of `SelectListWidget` and `SettingsListWidget` with Home and End
  * Add undo and redo to `InputWidget`, with the `undo` and `redo` keybindings of `EditorWidget`
+ * Show the focus of `TabsWidget` with reverse video on the active tab, readable on light and dark terminals
 
 8.2
 ---

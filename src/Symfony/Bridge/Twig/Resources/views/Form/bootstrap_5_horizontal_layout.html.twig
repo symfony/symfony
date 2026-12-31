@@ -75,6 +75,9 @@
         {%- set aria_describedby = (help ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
         {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' '), 'aria-invalid': 'true'}} -%}
     {%- endif -%}
+    {%- if label is not same as(false) -%}
+        {%- set row_attr = {'aria-labelledby': label_attr.id|default(id ~ '-label')}|merge(row_attr) -%}
+    {%- endif -%}
     <fieldset{% with {attr: row_attr|merge({class: row_attr.class|default('mb-3')|trim})} %}{{ block('attributes') }}{% endwith %}>
         <div class="row{% if (not compound or force_error|default(false)) and not valid %} is-invalid{% endif %}">
             {{- form_label(form) -}}

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:30:27Z
+
+Good catch. The format of the cells is fixed now too, for the width of the columns, the wrapping of merged cells and the padding.

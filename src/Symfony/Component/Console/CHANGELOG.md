@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `ChoiceQuestion::setReturnKeys()` and the `returnKeys` option to `#[AskChoice]` to select whether answers return keys or values
  * Add an `$extensions` argument to `CompletionSuggestions::suggestPaths()` and add `CompletionSuggestions::getPathExtensions()`
+ * Add `Table::setOptionalColumns()` to hide columns that do not fit the terminal or a given width
  * Degrade hexadecimal colors to the 4-bit color with the closest hue in `Ansi4` mode
  * Allow customizing the displayed yes/no labels of `ConfirmationQuestion`
  * Call the commands that subscribe to `SIGINT` (`2`) on Ctrl+C and Ctrl+Break on Windows

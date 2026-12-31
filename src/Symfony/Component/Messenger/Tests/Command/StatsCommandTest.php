@@ -61,15 +61,15 @@ class StatsCommandTest extends TestCase
     {
         $transport = $this->createMock(QueueStatsAwareInterface::class);
         $transport->expects($this->never())->method('getMessageCount');
-        $transport->method('getQueueStats')->willReturn(['count' => 3, 'delayed' => 2, 'oldest_ready_age' => 75]);
+        $transport->method('getQueueStats')->willReturn(['count' => 3, 'delayed' => 2, 'oldest_ready_age' => 75, 'in_flight' => 4]);
         $command = new StatsCommand(new ServiceLocator(['orders' => static fn () => $transport]), ['orders']);
         $tester = new CommandTester($command);
         $tester->execute([]);
 
-        $this->assertMatchesRegularExpression('/orders\s+3\s+75 s\s+2/', $tester->getDisplay());
+        $this->assertMatchesRegularExpression('/orders\s+3\s+75 s\s+2\s+4/', $tester->getDisplay());
 
         $tester->execute(['--format' => 'json']);
-        $this->assertJsonStringEqualsJsonString('{"transports":{"orders":{"count":3,"delayed":2,"oldest_ready_age":75}}}', $tester->getDisplay());
+        $this->assertJsonStringEqualsJsonString('{"transports":{"orders":{"count":3,"delayed":2,"oldest_ready_age":75,"in_flight":4}}}', $tester->getDisplay());
     }
 
     public function testQueueStatsWithAFigureTheTransportCannotProvide()
@@ -79,7 +79,7 @@ class StatsCommandTest extends TestCase
         $tester = new CommandTester(new StatsCommand(new ServiceLocator(['orders' => static fn () => $transport]), ['orders']));
         $tester->execute([]);
 
-        $this->assertMatchesRegularExpression('/orders\s+3\s+-\s+2/', $tester->getDisplay());
+        $this->assertMatchesRegularExpression('/orders\s+3\s+-\s+2\s+-/', $tester->getDisplay());
 
         $tester->execute(['--format' => 'json']);
         $this->assertJsonStringEqualsJsonString('{"transports":{"orders":{"count":3,"delayed":2}}}', $tester->getDisplay());

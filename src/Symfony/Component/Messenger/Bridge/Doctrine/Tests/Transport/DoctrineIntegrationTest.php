@@ -60,21 +60,24 @@ class DoctrineIntegrationTest extends TestCase
     {
         ClockMock::withClockMock(1000000000);
         $transport = new DoctrineTransport($this->connection, new PhpSerializer());
-        $this->assertSame(['count' => 0, 'delayed' => 0, 'oldest_ready_age' => null], $transport->getQueueStats());
+        $this->assertSame(['count' => 0, 'delayed' => 0, 'oldest_ready_age' => null, 'in_flight' => 0], $transport->getQueueStats());
 
         $this->connection->send('in progress', []);
         $this->connection->get();
         (new Connection(['queue_name' => 'other'], $this->driverConnection))->send('unrelated', []);
         $this->connection->send('scheduled', [], 10000);
-        $this->assertSame(['count' => 0, 'delayed' => 1, 'oldest_ready_age' => null], $transport->getQueueStats());
+        $this->assertSame(['count' => 0, 'delayed' => 1, 'oldest_ready_age' => null, 'in_flight' => 1], $transport->getQueueStats());
 
         sleep(15);
         $this->connection->send('ready', []);
-        $this->assertSame(['count' => 2, 'delayed' => 0, 'oldest_ready_age' => 5], $transport->getQueueStats());
+        $this->assertSame(['count' => 2, 'delayed' => 0, 'oldest_ready_age' => 5, 'in_flight' => 1], $transport->getQueueStats());
         $this->assertSame(2, $transport->getMessageCount());
 
-        sleep(3601);
-        $this->assertSame(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 3616], $transport->getQueueStats());
+        sleep(3585);
+        $this->assertSame(['count' => 2, 'delayed' => 0, 'oldest_ready_age' => 3590, 'in_flight' => 1], $transport->getQueueStats());
+
+        sleep(16);
+        $this->assertSame(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 3616, 'in_flight' => 0], $transport->getQueueStats());
     }
 
     public function testConnectionSendAndGet()

@@ -14,12 +14,13 @@ namespace Symfony\Component\Messenger\Transport\Receiver;
 interface QueueStatsAwareInterface extends MessageCountAwareInterface
 {
     /**
-     * Returns the number of messages waiting to be handled, the number of delayed messages and the age of the oldest message waiting to be handled.
+     * Returns the number of messages waiting to be handled and optional queue statistics.
      *
-     * The age is in seconds since this message became available, or null when no message is waiting.
-     * A transport leaves out the "delayed" and "oldest_ready_age" keys when it cannot provide them.
+     * The age of the oldest waiting message is in seconds since it became available, or null when no message is waiting.
+     * In-flight messages have been delivered and are still awaiting acknowledgement or rejection.
+     * A transport omits the optional keys for figures it cannot provide.
      *
-     * @return array{count: int, delayed?: int, oldest_ready_age?: int|null}
+     * @return array{count: int, delayed?: int, oldest_ready_age?: int|null, in_flight?: int}
      */
     public function getQueueStats(): array;
 }

@@ -11,12 +11,15 @@
 
 namespace Symfony\Component\Form\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\AbstractRendererEngine;
 use Symfony\Component\Form\Exception\BadMethodCallException;
 use Symfony\Component\Form\FormRenderer;
 use Symfony\Component\Form\FormView;
 use Symfony\Component\Form\Tests\Fixtures\DummyFormRendererEngine;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 
 class FormRendererTest extends TestCase
 {
@@ -187,6 +190,24 @@ class FormRendererTest extends TestCase
 
         $engine->fail = false;
         $this->assertSame('form: ', $renderer->renderBlock($this->createFieldView(''), 'form'));
+    }
+
+    #[DataProvider('provideMoneyPatternsInIso')]
+    public function testEncodeCurrencyInIso(string $expected, string $pattern, string $value)
+    {
+        $environment = new Environment(new ArrayLoader());
+        $environment->setCharset('ISO-8859-1');
+        $renderer = new FormRenderer(new DummyFormRendererEngine());
+
+        $this->assertSame($expected, $renderer->encodeCurrency($environment, $pattern, '<input value="'.$value.'" />'));
+    }
+
+    public static function provideMoneyPatternsInIso(): iterable
+    {
+        yield 'symbol with a named entity' => ['&euro; <input value="1.50" />', '€ {{ widget }}', '1.50'];
+        yield 'symbol without a named entity' => ['&#8377; <input value="1.50" />', '₹ {{ widget }}', '1.50'];
+        yield 'symbol with a narrow no-break space' => ['<input value="1.50" /> F&#8239;CFA', "{{ widget }} F\u{202F}CFA", '1.50'];
+        yield 'value with characters that the charset lacks' => ['CHF <input value="1&#8217;234.50" />', 'CHF {{ widget }}', '1’234.50'];
     }
 
     private function createFieldView(string $value): FormView

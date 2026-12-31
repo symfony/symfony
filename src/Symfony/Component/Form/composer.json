@@ -42,7 +42,8 @@
         "symfony/security-csrf": "^6.4|^7.0|^8.0",
         "symfony/translation": "^6.4.3|^7.0.3|^8.0",
         "symfony/var-dumper": "^6.4|^7.0|^8.0",
-        "symfony/uid": "^6.4|^7.0|^8.0"
+        "symfony/uid": "^6.4|^7.0|^8.0",
+        "twig/twig": "^3.12|^4.0"
     },
     "conflict": {
         "symfony/console": "<6.4",

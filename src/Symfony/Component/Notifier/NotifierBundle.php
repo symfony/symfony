@@ -11,8 +11,11 @@
 
 namespace Symfony\Component\Notifier;
 
+use Doctrine\DBAL\Connection;
+use Symfony\Bridge\Doctrine\SchemaListener\NotifierInboxDoctrineSchemaListener;
 use Symfony\Bundle\MercureBundle\MercureBundle;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
+use Symfony\Component\Console\Application;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
@@ -27,6 +30,7 @@ use Symfony\Component\Notifier\Bridge as NotifierBridge;
 use Symfony\Component\Notifier\Bridge\FakeChat\FakeChatTransportFactory;
 use Symfony\Component\Notifier\Bridge\FakeSms\FakeSmsTransportFactory;
 use Symfony\Component\Notifier\DependencyInjection\RemoveMissingDependenciesPass;
+use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Component\Notifier\Transport\TransportFactoryInterface as NotifierTransportFactoryInterface;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
@@ -72,6 +76,14 @@ class NotifierBundle extends AbstractBundle
                     ->prototype('array')
                         ->acceptAndWrap(['string'])
                         ->prototype('scalar')->end()
+                    ->end()
+                ->end()
+                ->arrayNode('inbox')
+                    ->canBeEnabled()
+                    ->info('Stores the notifications sent to the "inbox" channel in a database table.')
+                    ->children()
+                        ->scalarNode('connection')->resolvesAtCompileTime()->defaultNull()->info('Name of the Doctrine DBAL connection, the default connection when not set.')->end()
+                        ->scalarNode('table_name')->defaultValue('notifier_inbox')->cannotBeEmpty()->end()
                     ->end()
                 ->end()
                 ->arrayNode('admin_recipients', 'admin_recipient')
@@ -125,6 +137,10 @@ class NotifierBundle extends AbstractBundle
         $container->setParameter('.notifier.notification_on_failed_messages', $config['notification_on_failed_messages']);
 
         $container->getDefinition('notifier.channel_policy')->setArgument(0, $config['channel_policy']);
+
+        if ($config['inbox']['enabled']) {
+            $this->registerInbox($config['inbox'], $configurator, $container);
+        }
 
         $container->registerForAutoconfiguration(NotifierTransportFactoryInterface::class)
             ->addTag('chatter.transport_factory');
@@ -322,6 +338,30 @@ class NotifierBundle extends AbstractBundle
                     $container->registerAliasForArgument($service, RequestParserInterface::class, $target.'.request_parser', $target);
                 }
             }
+        }
+    }
+
+    private function registerInbox(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
+    {
+        if (!class_exists(Connection::class)) {
+            throw new LogicException('The Notifier inbox cannot be enabled as Doctrine DBAL is not installed. Try running "composer require doctrine/dbal".');
+        }
+
+        $configurator->import('Resources/config/notifier_inbox.php');
+
+        $container->getDefinition('notifier.inbox.doctrine_dbal')
+            ->replaceArgument(0, new Reference(null === $config['connection'] ? 'database_connection' : 'doctrine.dbal.'.$config['connection'].'_connection'))
+            ->replaceArgument(1, $config['table_name']);
+
+        if (!class_exists(Application::class)) {
+            $container->removeDefinition('console.command.notifier_inbox_prune');
+        }
+
+        // DoctrineBundle knows nothing of this table
+        if (class_exists(NotifierInboxDoctrineSchemaListener::class)) {
+            $container->register('notifier.inbox.doctrine_schema_listener', NotifierInboxDoctrineSchemaListener::class)
+                ->setArguments([new Reference('notifier.inbox.doctrine_dbal')])
+                ->addTag('doctrine.event_listener', ['event' => 'postGenerateSchema']);
         }
     }
 }

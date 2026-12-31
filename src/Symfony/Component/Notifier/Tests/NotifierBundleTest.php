@@ -11,10 +11,17 @@
 
 namespace Symfony\Component\Notifier\Tests;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Bridge\Doctrine\SchemaListener\NotifierInboxDoctrineSchemaListener;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
@@ -24,6 +31,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport\NullTransport;
 use Symfony\Component\Mime\Header\Headers;
@@ -31,10 +39,14 @@ use Symfony\Component\Notifier\AdminRecipientsProviderInterface;
 use Symfony\Component\Notifier\Bridge\Twilio\Webhook\TwilioRequestParser;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\DependencyInjection\RemoveMissingDependenciesPass;
+use Symfony\Component\Notifier\Inbox\DoctrineDbalInbox;
+use Symfony\Component\Notifier\Inbox\InboxInterface;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
+use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\NotifierBundle;
 use Symfony\Component\Notifier\NotifierInterface;
+use Symfony\Component\Notifier\Recipient\InboxRecipientInterface;
 use Symfony\Component\Notifier\TexterInterface;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
 
@@ -313,6 +325,90 @@ class NotifierBundleTest extends TestCase
         $this->assertTrue($this->load(self::TRANSPORTS, ['mailer', 'messenger', 'profiler'], $debug)->hasDefinition('notifier.data_collector'));
     }
 
+    public function testTheInboxIsNotRegisteredByDefault()
+    {
+        $container = $this->load(self::TRANSPORTS);
+
+        $this->assertFalse($container->has('notifier.inbox'));
+        $this->assertFalse($container->hasAlias(InboxInterface::class));
+        $this->assertFalse($container->hasDefinition('notifier.channel.inbox'));
+        $this->assertFalse($container->hasDefinition('console.command.notifier_inbox_prune'));
+        $this->assertFalse($container->hasDefinition('notifier.inbox.doctrine_schema_listener'));
+    }
+
+    #[RequiresPhpExtension('pdo_sqlite')]
+    public function testTheInboxStoresNotificationsInTheDefaultConnection()
+    {
+        $container = $this->load(['inbox' => true, 'channel_policy' => ['high' => ['inbox']]]);
+        $container->register('database_connection', Connection::class)
+            ->setFactory([DriverManager::class, 'getConnection'])
+            ->setArguments([['driver' => 'pdo_sqlite', 'memory' => true]]);
+        $container->register('request_stack', RequestStack::class);
+        $container->register('test.consumer', NotifierInboxConsumer::class)->setAutowired(true)->setPublic(true);
+        foreach (['chatter', 'texter'] as $type) {
+            foreach ($container->findTaggedServiceIds($type.'.transport_factory') as $id => $tags) {
+                $container->removeDefinition($id);
+            }
+        }
+        $container->compile();
+
+        $consumer = $container->get('test.consumer');
+        $consumer->inbox->createTable();
+        $recipient = $this->createStub(InboxRecipientInterface::class);
+        $recipient->method('getInboxId')->willReturn('1');
+        $consumer->notifier->send(new Notification('Hello'), $recipient);
+
+        $this->assertSame('Hello', $consumer->inbox->list($recipient)[0]->subject);
+    }
+
+    public function testTheInboxIsConfigured()
+    {
+        $container = $this->load(['inbox' => ['connection' => 'crm', 'table_name' => 'crm_inbox']]);
+
+        $this->assertEquals([new Reference('doctrine.dbal.crm_connection'), 'crm_inbox', new Reference('clock', ContainerInterface::NULL_ON_INVALID_REFERENCE)], $container->getDefinition('notifier.inbox.doctrine_dbal')->getArguments());
+        $this->assertTrue($container->getDefinition('console.command.notifier_inbox_prune')->hasTag('console.command'));
+    }
+
+    public function testTheInboxTableIsAddedToTheDoctrineSchema()
+    {
+        if (!class_exists(NotifierInboxDoctrineSchemaListener::class)) {
+            $this->markTestSkipped('This test requires symfony/doctrine-bridge 8.3 or higher.');
+        }
+
+        $listener = $this->load(['inbox' => true])->getDefinition('notifier.inbox.doctrine_schema_listener');
+
+        $this->assertSame(NotifierInboxDoctrineSchemaListener::class, $listener->getClass());
+        $this->assertEquals([new Reference('notifier.inbox.doctrine_dbal')], $listener->getArguments());
+        $this->assertSame([['event' => 'postGenerateSchema']], $listener->getTag('doctrine.event_listener'));
+    }
+
+    #[RequiresPhpExtension('pdo_sqlite')]
+    public function testTheInboxTableIsAddedToTheDoctrineSchemaWhenTheInboxIsDecorated()
+    {
+        if (!class_exists(NotifierInboxDoctrineSchemaListener::class) || !class_exists(GenerateSchemaEventArgs::class)) {
+            $this->markTestSkipped('This test requires symfony/doctrine-bridge 8.3 or higher and doctrine/orm.');
+        }
+
+        $container = $this->load(['inbox' => true]);
+        $container->register('database_connection', Connection::class)
+            ->setFactory([DriverManager::class, 'getConnection'])
+            ->setArguments([['driver' => 'pdo_sqlite', 'memory' => true]])
+            ->setPublic(true);
+        $container->register('app.inbox', $this->createStub(InboxInterface::class)::class)->setDecoratedService('notifier.inbox');
+        $container->getAlias(InboxInterface::class)->setPublic(true);
+        $container->getDefinition('notifier.inbox.doctrine_schema_listener')->setPublic(true);
+        $container->getCompilerPassConfig()->setRemovingPasses([]);
+        $container->compile();
+
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($container->get('database_connection'));
+        $event = new GenerateSchemaEventArgs($entityManager, new Schema());
+        $container->get('notifier.inbox.doctrine_schema_listener')->postGenerateSchema($event);
+
+        $this->assertNotInstanceOf(DoctrineDbalInbox::class, $container->get(InboxInterface::class));
+        $this->assertTrue($event->getSchema()->hasTable('notifier_inbox'));
+    }
+
     /**
      * @param list<string> $neighbours services another bundle would have registered
      */
@@ -356,6 +452,15 @@ class NotifierAdminRecipientsConsumer
     public function __construct(
         public NotifierInterface $notifier,
         public AdminRecipientsProviderInterface $adminRecipients,
+    ) {
+    }
+}
+
+class NotifierInboxConsumer
+{
+    public function __construct(
+        public NotifierInterface $notifier,
+        public InboxInterface $inbox,
     ) {
     }
 }

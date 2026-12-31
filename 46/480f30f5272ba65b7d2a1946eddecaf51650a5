@@ -1,0 +1,25 @@
+---------------------------------------------------------------------------
+
+by gagan-baghel at 2026-12-28T08:59:58Z
+
+Thanks for the review! You're right, I missed that path. The conversion is now in `AccessDecisionManager::decide()`, and `AuthorizationChecker` is back to what it was. I added a test with your closure example for another user; it fails with the previous version.
+
+Since the option can't reach a custom `access_decision_manager.service`, setting both is now a configuration error.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-29T17:39:51Z
+
+Thanks @gagan-baghel, that's what I had in mind! I pushed a small change. An enum can also have a value like `IS_AUTHENTICATED_RECENTLY`, and a denied access should then start a re-authentication. Two places compared the enum with the string, so the user got a 403 instead.
+
+---------------------------------------------------------------------------
+
+by gagan-baghel at 2026-12-30T15:39:01Z
+
+Thanks for the review and for catching the re-authentication case! I rebased on 8.3 to resolve the changelog conflict with #67008, and your change is kept. I also fixed the one fabbot complaint that came from this PR, a docblock alignment. The other ones are about `\array_map()` calls that were already there, so I left them alone.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:42:16Z
+
+@Seldaek I'd also keep the option. Today, a voter that implements `VoterInterface` directly can compare the attribute with the enum case, as you wrote in #69629. This voter would stop working if we converted all enums. We can still change the default later.

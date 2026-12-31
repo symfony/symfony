@@ -44,6 +44,7 @@ use Symfony\Component\Messenger\Stamp\NoAutoAckStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
@@ -395,15 +396,25 @@ class Worker
     {
         $acks = $this->acks;
         $this->acks = [];
+        $batch = [];
+        $receipts = [];
+        $batchTransport = null;
 
         foreach ($acks as $ack) {
             $receipt = $ack[4] ?? $this->findReceipt($ack[1], $ack[0]);
-            if (isset($ack[3]) && !$ack = $ack[3]([$ack])) {
+            $combine = $ack[3] ?? null;
+            if ($combine && !$ack = $combine([$ack])) {
                 continue;
             }
 
             [$transportName, $envelope, $e] = $ack;
             $receiver = $this->receivers[$transportName];
+
+            // Keep the order of acknowledgements and failures, including the calls to the cooldown strategy.
+            if ($batch && (null !== $e || $batchTransport !== $transportName)) {
+                $this->ackBatch($batchTransport, $batch, $receipts);
+                $batch = $receipts = [];
+            }
 
             if (null !== $e) {
                 if ($rejectFirst = $e instanceof RejectRedeliveredMessageException) {
@@ -441,22 +452,42 @@ class Worker
                 continue;
             }
 
-            $handledEvent = new WorkerMessageHandledEvent($envelope, $transportName);
-            $this->eventDispatcher?->dispatch($handledEvent);
-            $envelope = $handledEvent->getEnvelope();
+            try {
+                $handledEvent = new WorkerMessageHandledEvent($envelope, $transportName);
+                $this->eventDispatcher?->dispatch($handledEvent);
+                $envelope = $handledEvent->getEnvelope();
 
-            if (null !== $this->logger) {
-                $message = $envelope->getMessage();
-                $context = [
-                    'class' => $message::class,
-                    'message_id' => $envelope->last(TransportMessageIdStamp::class)?->getId(),
-                ];
-                $this->logger->info('{class} was handled successfully (acknowledging to transport).', $context);
+                if (null !== $this->logger) {
+                    $message = $envelope->getMessage();
+                    $context = [
+                        'class' => $message::class,
+                        'message_id' => $envelope->last(TransportMessageIdStamp::class)?->getId(),
+                    ];
+                    $this->logger->info('{class} was handled successfully (acknowledging to transport).', $context);
+                }
+            } catch (\Throwable $failure) {
+                if ($batch) {
+                    $this->ackBatch($batchTransport, $batch, $receipts);
+                }
+
+                throw $failure;
+            }
+
+            if (($combine || 1 < \count($acks)) && $receiver instanceof BatchAcknowledgingReceiverInterface) {
+                $batchTransport = $transportName;
+                $batch[] = $envelope;
+                $receipts[] = $receipt;
+
+                continue;
             }
 
             unset($this->keepalives[$receipt]);
             $receiver->ack($envelope);
             ($this->cooldownStrategies[$transportName] ?? null)?->recordSuccess($transportName, $envelope);
+        }
+
+        if ($batch) {
+            $this->ackBatch($batchTransport, $batch, $receipts);
         }
 
         return (bool) $acks;
@@ -597,6 +628,27 @@ class Worker
         $now = $this->clock->now();
 
         return \PHP_INT_SIZE >= 8 ? $now->getTimestamp() + $now->getMicrosecond() / 1e6 : (float) $now->format('U.u');
+    }
+
+    /**
+     * @param non-empty-list<Envelope> $envelopes
+     * @param non-empty-list<object>   $receipts
+     */
+    private function ackBatch(string $transportName, array $envelopes, array $receipts): void
+    {
+        foreach ($receipts as $receipt) {
+            unset($this->keepalives[$receipt]);
+        }
+
+        /** @var BatchAcknowledgingReceiverInterface $receiver */
+        $receiver = $this->receivers[$transportName];
+        $receiver->ackBatch($envelopes);
+
+        if ($strategy = $this->cooldownStrategies[$transportName] ?? null) {
+            foreach ($envelopes as $envelope) {
+                $strategy->recordSuccess($transportName, $envelope);
+            }
+        }
     }
 
     /**

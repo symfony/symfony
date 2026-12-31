@@ -8,6 +8,7 @@ CHANGELOG
  * Add `--format=json` to `debug:messenger`
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops
  * Stop the worker gracefully on Ctrl+C and Ctrl+Break on Windows in `messenger:consume` and `messenger:failed:retry`
+ * Add `BatchAcknowledgingReceiverInterface` to let the worker acknowledge successful messages in batches
  * Add the `consumable` option of transports to leave a transport that another application consumes out of `messenger:consume`
  * Add an `$offset` argument to `FailedMessageRepository::all()`
  * Add `--max` to `messenger:failed:retry` to limit the number of matching messages selected for retry

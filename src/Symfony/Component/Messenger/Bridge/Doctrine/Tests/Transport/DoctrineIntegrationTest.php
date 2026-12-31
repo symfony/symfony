@@ -80,6 +80,78 @@ class DoctrineIntegrationTest extends TestCase
         $this->assertSame(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 3616, 'in_flight' => 0], $transport->getQueueStats());
     }
 
+    public function testBatchAcknowledgementsSplitLargeBatches()
+    {
+        $statements = [];
+        $transport = new DoctrineTransport($this->createLoggedConnection($statements), new PhpSerializer());
+        $transport->sendBatch(\array_map(static fn (int $i) => new Envelope(new DummyMessage((string) $i)), range(1, 101)));
+        $envelopes = $transport->get(101);
+
+        $statements = [];
+        $transport->ackBatch($envelopes);
+
+        $this->assertCount(2, $statements);
+        $this->assertSame([], $this->driverConnection->fetchFirstColumn('SELECT id FROM messenger_messages'));
+    }
+
+    #[Group('time-sensitive')]
+    public function testBatchAcknowledgementsRemoveMessagesThatWereDeliveredAgain()
+    {
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $transport->send(new Envelope(new DummyMessage('first')));
+        $transport->send(new Envelope(new DummyMessage('second')));
+        $envelopes = $transport->get(2);
+
+        sleep(3601);
+        $other = new DoctrineTransport(new Connection([], $this->driverConnection), new PhpSerializer());
+        $this->assertCount(1, $other->get());
+
+        // slow handlers would never get rid of their messages otherwise
+        $transport->ackBatch($envelopes);
+
+        $this->assertSame([], $this->driverConnection->fetchFirstColumn('SELECT id FROM messenger_messages'));
+    }
+
+    #[Group('time-sensitive')]
+    public function testBatchAcknowledgementsLeaveTheFailedChunkForRedelivery()
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $this->driverConnection->getConfiguration());
+        $transport = new DoctrineTransport(new Connection([], $db), new PhpSerializer());
+        $transport->sendBatch(\array_map(static fn (int $i) => new Envelope(new DummyMessage((string) $i)), range(1, 102)));
+        $envelopes = $transport->get(102);
+        $db->executeStatement("CREATE TRIGGER fail_last_delete BEFORE DELETE ON messenger_messages WHEN OLD.id = 102 BEGIN SELECT RAISE(ABORT, 'Delete failed'); END");
+
+        try {
+            $transport->ackBatch($envelopes);
+            $this->fail('The second delete should have failed.');
+        } catch (TransportException $e) {
+            $this->assertStringContainsString('Delete failed', $e->getMessage());
+        }
+
+        sleep(3601);
+        $redelivered = $transport->get(102);
+        $this->assertEqualsCanonicalizing(['101', '102'], \array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $redelivered));
+    }
+
+    public function testBatchAcknowledgementsRespectOverriddenAck()
+    {
+        $transport = new class($this->connection, new PhpSerializer()) extends DoctrineTransport {
+            public array $acknowledged = [];
+
+            public function ack(Envelope $envelope): void
+            {
+                $this->acknowledged[] = $envelope;
+            }
+        };
+        $transport->send(new Envelope(new DummyMessage('first')));
+        $transport->send(new Envelope(new DummyMessage('second')));
+        $envelopes = $transport->get(2);
+
+        $transport->ackBatch($envelopes);
+
+        $this->assertSame($envelopes, $transport->acknowledged);
+    }
+
     public function testConnectionSendAndGet()
     {
         $this->connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);

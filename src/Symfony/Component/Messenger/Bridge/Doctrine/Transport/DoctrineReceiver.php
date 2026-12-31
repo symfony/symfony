@@ -19,6 +19,7 @@ use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
@@ -29,7 +30,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
  */
-class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface
+class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface
 {
     private const MAX_RETRIES = 3;
     // How long, in seconds, ack() and reject() wait for a lost connection to come back: less than the 10 seconds supervisor gives a worker to stop by default
@@ -93,6 +94,22 @@ class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInte
     {
         $this->withRetryableExceptionRetry(function () use ($envelope) {
             $this->connection->ack($this->findDoctrineReceivedStampId($envelope));
+        });
+    }
+
+    public function ackBatch(array $envelopes): void
+    {
+        if (self::class !== static::class && self::class !== (new \ReflectionMethod($this, 'ack'))->class) {
+            foreach ($envelopes as $envelope) {
+                $this->ack($envelope);
+            }
+
+            return;
+        }
+
+        $ids = \array_map($this->findDoctrineReceivedStampId(...), $envelopes);
+        $this->withRetryableExceptionRetry(function () use ($ids) {
+            $this->connection->ackBatch($ids);
         });
     }
 

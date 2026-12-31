@@ -7,6 +7,7 @@ CHANGELOG
  * Report the number of messages awaiting acknowledgement in `getQueueStats()`
  * Implement `QueueStatsAwareInterface` to report queue statistics for the Doctrine transport
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`
+ * Make `DoctrineReceiver` and `DoctrineTransport` implement `BatchAcknowledgingReceiverInterface` to acknowledge several messages per statement
 
 8.2
 ---

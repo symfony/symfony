@@ -1,0 +1,57 @@
+{% extends '@WebProfiler/Profiler/layout.html.twig' %}
+
+{% block toolbar %}
+    {% if collector.attempts is not empty %}
+        {% set icon %}
+            {{ source('@WebProfiler/Icon/webhook.svg') }}
+            <span class="sf-toolbar-value">{{ collector.attempts|length }}</span>
+        {% endset %}
+
+        {% set text %}
+            <div class="sf-toolbar-info-piece">
+                <b>Outbound webhook attempts</b>
+                <span class="sf-toolbar-status">{{ collector.attempts|length }}</span>
+            </div>
+        {% endset %}
+
+        {{ include('@WebProfiler/Profiler/toolbar_item.html.twig', {link: profiler_url}) }}
+    {% endif %}
+{% endblock %}
+
+{% block menu %}
+    <span class="label{{ collector.attempts is empty ? ' disabled' }}">
+        <span class="icon" aria-hidden="true">{{ source('@WebProfiler/Icon/webhook.svg') }}</span>
+        <strong>Outbound Webhooks</strong>
+    </span>
+{% endblock %}
+
+{% block panel %}
+    <h2>Outbound Webhooks</h2>
+
+    {% if collector.attempts is empty %}
+        <div class="empty empty-panel">
+            <p>No webhook delivery was attempted during this request.</p>
+        </div>
+    {% else %}
+        <p>Each row shows a delivery attempt during this request. The subscriber may have rejected it. Asynchronous deliveries take place in the worker.</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Event</th>
+                    <th>Event ID</th>
+                    <th>Subscriber host</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for attempt in collector.attempts %}
+                    <tr>
+                        <td>{{ attempt.name }}</td>
+                        <td>{{ attempt.id }}</td>
+                        <td>{{ attempt.host ?? '-' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}

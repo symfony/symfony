@@ -228,10 +228,14 @@ class TextDescriptor extends Descriptor
 
     private function writeText(string $content, array $options = []): void
     {
-        $this->write(
-            isset($options['raw_text']) && $options['raw_text'] ? strip_tags($content) : $content,
-            isset($options['raw_output']) ? !$options['raw_output'] : true
-        );
+        if ($options['raw_text'] ?? false) {
+            // strip_tags() would also remove texts like "<name>" and what follows a "<"
+            $this->write(Helper::removeDecoration($this->output->getFormatter(), $content));
+
+            return;
+        }
+
+        $this->write($content, isset($options['raw_output']) ? !$options['raw_output'] : true);
     }
 
     /**

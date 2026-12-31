@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T20:20:06Z
+
+Good idea, the decoded size can't be limited with `on_progress`. I pushed a small addition to also support the option in the `http_client` configuration, for all clients or for a scoped one.

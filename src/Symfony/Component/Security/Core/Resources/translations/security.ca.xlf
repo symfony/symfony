@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Massa intents d'inici de sessió fallits, si us plau torneu-ho a provar en %minutes% minuts.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Inicia la sessió</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Feu clic al botó de sota per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% hora.|Feu clic al botó de sota per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% hores.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Feu clic a l'enllaç per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% hora.|Feu clic a l'enllaç per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% hores.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Feu clic al botó de sota per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% minut.|Feu clic al botó de sota per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% minuts.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Feu clic a l'enllaç per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% minut.|Feu clic a l'enllaç per confirmar que voleu iniciar la sessió. Aquest enllaç caducarà d'aquí a %count% minuts.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

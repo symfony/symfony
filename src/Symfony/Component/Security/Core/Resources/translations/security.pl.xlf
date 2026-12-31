@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Zbyt wiele nieudanych prób logowania, spróbuj ponownie za %minutes% minutę.|Zbyt wiele nieudanych prób logowania, spróbuj ponownie za %minutes% minuty.|Zbyt wiele nieudanych prób logowania, spróbuj ponownie za %minutes% minut.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Zaloguj się</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Kliknij poniższy przycisk, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% godzinę.|Kliknij poniższy przycisk, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% godziny.|Kliknij poniższy przycisk, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% godzin.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Kliknij link, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% godzinę.|Kliknij link, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% godziny.|Kliknij link, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% godzin.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Kliknij poniższy przycisk, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% minutę.|Kliknij poniższy przycisk, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% minuty.|Kliknij poniższy przycisk, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% minut.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Kliknij link, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% minutę.|Kliknij link, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% minuty.|Kliknij link, aby potwierdzić, że chcesz się zalogować. Ten link wygaśnie za %count% minut.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Prea multe încercări eșuate de autentificare, vă rugăm să încercați din nou peste %minutes% minut.|Prea multe încercări eșuate de autentificare, vă rugăm să încercați din nou peste %minutes% minute.|Prea multe încercări eșuate de autentificare, vă rugăm să încercați din nou peste %minutes% de minute.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Autentificare</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Apăsați butonul de mai jos pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% oră.|Apăsați butonul de mai jos pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% ore.|Apăsați butonul de mai jos pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% de ore.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Accesați linkul pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% oră.|Accesați linkul pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% ore.|Accesați linkul pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% de ore.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Apăsați butonul de mai jos pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% minut.|Apăsați butonul de mai jos pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% minute.|Apăsați butonul de mai jos pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% de minute.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Accesați linkul pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% minut.|Accesați linkul pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% minute.|Accesați linkul pentru a confirma că doriți să vă autentificați. Acest link va expira în %count% de minute.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

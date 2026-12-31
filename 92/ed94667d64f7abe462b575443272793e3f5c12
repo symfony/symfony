@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T00:45:23Z
+
+Thanks @Mike-Animal-Counseling. `UrlValidator` had the same problem with the trailing dot, for example with `https://localhost.`, so I fixed it here too, with tests.

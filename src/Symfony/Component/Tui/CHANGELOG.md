@@ -29,6 +29,7 @@ CHANGELOG
  * Go to the first and last items of `SelectListWidget` and `SettingsListWidget` with Home and End
  * Add undo and redo to `InputWidget`, with the `undo` and `redo` keybindings of `EditorWidget`
  * Show the focus of `TabsWidget` with reverse video on the active tab, readable on light and dark terminals
+ * Add `Tui::suspend()` to give the terminal back while a callback runs, for example to open an editor
 
 8.2
 ---

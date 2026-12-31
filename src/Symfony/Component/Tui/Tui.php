@@ -77,8 +77,10 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     private bool $renderRequested = false;
     private bool $running = false;
     private bool $stopped = false;
+    private int $suspendCount = 0;
     private bool $restoresOnShutdown = false;
     private ?\Closure $signalHandler = null;
+    private ?\Closure $interruptHandler = null;
     private bool $ticking = false;
     private bool $firstFrameRendered = false;
     private ?float $lastTickAt = null;
@@ -331,30 +333,47 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $this->lastTickBusyHint = null;
         $this->resumeRunSuspension();
 
-        if ($this->stopped) {
-            return;
+        if (!$this->stopped) {
+            $this->releaseTerminal();
         }
-        $this->stopped = true;
-        $this->unwatchTerminationSignals();
+    }
 
-        // Move cursor to end of content
-        $state = $this->screenWriter->getState();
-        if ($state['line_count'] > 0) {
-            // cursor_row is a zero-based index, line_count a count
-            $lineDiff = $state['line_count'] - 1 - $state['cursor_row'];
+    /**
+     * Gives the terminal back while a callback runs, for example to open an editor, then draws the TUI again.
+     *
+     * The TUI keeps its state, and run() does not return unless the callback calls stop().
+     *
+     * Ctrl+C and Ctrl+\ only reach the programs that the callback runs, not PHP, unless the application handles them.
+     *
+     * @template T
+     *
+     * @param callable(): T $callback
+     *
+     * @return T
+     */
+    public function suspend(callable $callback): mixed
+    {
+        if (!$this->running) {
+            return $callback();
+        }
 
-            if ($lineDiff > 0) {
-                $this->terminal->write("\x1b[{$lineDiff}B");
-            } elseif ($lineDiff < 0) {
-                $this->terminal->write("\x1b[".(-$lineDiff).'A');
+        // The callback can let the event loop run, and so another call start before this one ends
+        if (1 === ++$this->suspendCount) {
+            $this->adaptativeTicker->stop();
+            $this->releaseTerminal();
+            $this->ignoreInterrupts();
+        }
+
+        try {
+            return $callback();
+        } finally {
+            if (0 === --$this->suspendCount) {
+                $this->restoreInterrupts();
+                if ($this->running) {
+                    $this->start();
+                }
             }
-
-            $this->terminal->write("\r\n");
         }
-
-        $this->screenWriter->restoreCursor();
-        $this->terminal->showCursor();
-        $this->terminal->stop();
     }
 
     /**
@@ -625,9 +644,65 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         return null;
     }
 
+    private function releaseTerminal(): void
+    {
+        $this->stopped = true;
+        $this->unwatchTerminationSignals();
+
+        // Move cursor to end of content
+        $state = $this->screenWriter->getState();
+        if ($state['line_count'] > 0) {
+            // cursor_row is a zero-based index, line_count a count
+            $lineDiff = $state['line_count'] - 1 - $state['cursor_row'];
+
+            if ($lineDiff > 0) {
+                $this->terminal->write("\x1b[{$lineDiff}B");
+            } elseif ($lineDiff < 0) {
+                $this->terminal->write("\x1b[".(-$lineDiff).'A');
+            }
+
+            $this->terminal->write("\r\n");
+        }
+
+        $this->screenWriter->restoreCursor();
+        $this->terminal->showCursor();
+        $this->terminal->stop();
+    }
+
+    /**
+     * Without raw mode, the terminal sends the signals of Ctrl+C and Ctrl+\ to PHP too, not only to the program it waits for.
+     */
+    private function ignoreInterrupts(): void
+    {
+        if (!\function_exists('pcntl_signal')) {
+            return;
+        }
+
+        // Unlike SIG_IGN, a handler is not inherited by the programs that the callback runs
+        $this->interruptHandler ??= static function (): void {};
+        foreach ([\SIGINT, \SIGQUIT] as $signal) {
+            if (\SIG_DFL === pcntl_signal_get_handler($signal)) {
+                pcntl_signal($signal, $this->interruptHandler);
+            }
+        }
+    }
+
+    private function restoreInterrupts(): void
+    {
+        if (!\function_exists('pcntl_signal')) {
+            return;
+        }
+
+        foreach ([\SIGINT, \SIGQUIT] as $signal) {
+            if ($this->interruptHandler === pcntl_signal_get_handler($signal)) {
+                pcntl_signal($signal, \SIG_DFL);
+            }
+        }
+    }
+
     private function refreshLoopDriver(): void
     {
-        $this->adaptativeTicker->refresh($this->running, $this->renderRequested, $this->tickScheduler->getNextDelay(), null !== $this->onTick, $this->lastTickBusyHint);
+        $this->adaptativeTicker->refresh($this->running && !$this->stopped, $this->renderRequested, $this->tickScheduler->getNextDelay(), null !== $this->onTick, $this->lastTickBusyHint);
     }
 
     private function resumeRunSuspension(): void

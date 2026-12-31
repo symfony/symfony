@@ -880,7 +880,7 @@ class TabsWidgetTest extends TestCase
         ], $lines);
     }
 
-    public function testFocusedTabsRenderBackgroundOnHeaderLabels()
+    public function testOnlyTheActiveTabIsReversedWithTheFocus()
     {
         $tabs = new TabsWidget([
             new TabItem('first', 'First', new TextWidget('A')),
@@ -892,11 +892,12 @@ class TabsWidgetTest extends TestCase
 
         $tui->setFocus(null);
         $unfocused = $tabs->render(new RenderContext(40, 10));
-        $this->assertStringNotContainsString("\x1b[48;", $unfocused[1]);
+        $this->assertStringNotContainsString("\x1b[7m", $unfocused[1]);
 
         $tui->setFocus($tabs);
 
         $focused = $tabs->render(new RenderContext(40, 10));
-        $this->assertStringContainsString("\x1b[48;", $focused[1]);
+        $this->assertStringContainsString("\x1b[39m\x1b[1m\x1b[7m First ", $focused[1]);
+        $this->assertSame(1, substr_count($focused[1], "\x1b[7m"));
     }
 }

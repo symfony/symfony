@@ -111,8 +111,7 @@ final class DefaultStyleSheet
             // TabsWidget
             TabsWidget::class.'::tab' => new Style()->withColor('gray'),
             TabsWidget::class.'::tab-active' => new Style()->withBold()->withColor('cyan'),
-            TabsWidget::class.'::tab:focus' => new Style(background: '#253041'),
-            TabsWidget::class.'::tab-active:focus' => new Style()->withBold()->withColor('cyan')->withBackground('#253041'),
+            TabsWidget::class.'::tab-active:focus' => new Style()->withBold()->withColor('default')->withReverse(),
             TabsWidget::class.'::tab:disabled' => new Style()->withDim(),
             TabsWidget::class.'::tab-active:disabled' => new Style()->withDim(),
             TabsWidget::class.'::separator' => new Style()->withColor('gray'),

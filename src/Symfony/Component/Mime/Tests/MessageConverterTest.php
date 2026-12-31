@@ -63,6 +63,13 @@ class MessageConverterTest extends TestCase
             ->text('text content')
             ->addPart((new DataPart($file, 'test_attached.jpg', 'image/gif'))->asInline())
         );
+        $this->assertConversion((clone $email)
+            ->addPart(new DataPart($file, 'test_attached.jpg', 'image/gif'))
+        );
+        $this->assertConversion((clone $email)
+            ->addPart(new DataPart('text content', 'test_attached.txt', 'text/plain'))
+            ->addPart(new DataPart($file, 'test_attached.jpg', 'image/gif'))
+        );
     }
 
     private function assertConversion(Email $expected)

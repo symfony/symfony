@@ -75,7 +75,21 @@ final class AzureRequestParser extends AbstractRequestParser
             throw new RejectWebhookException(406, 'Payload is malformed.');
         }
 
-        return array_map($this->parseEvent(...), $payload);
+        $events = [];
+        $exception = null;
+        foreach ($payload as $event) {
+            try {
+                $events[] = $this->parseEvent($event);
+            } catch (ParseException $e) {
+                $exception ??= $e;
+            }
+        }
+
+        if (!$events) {
+            throw new RejectWebhookException(406, $exception->getMessage(), $exception);
+        }
+
+        return $events;
     }
 
     private function parseEvent(mixed $event): AbstractMailerEvent
@@ -86,13 +100,9 @@ final class AzureRequestParser extends AbstractRequestParser
         }
 
         if (!\is_array($event) || !isset($event['eventType']) || !isset($event['data']['messageId'])) {
-            throw new RejectWebhookException(406, 'Payload is malformed.');
+            throw new ParseException('Payload is malformed.');
         }
 
-        try {
-            return $this->converter->convert($event);
-        } catch (ParseException $e) {
-            throw new RejectWebhookException(406, $e->getMessage(), $e);
-        }
+        return $this->converter->convert($event);
     }
 }

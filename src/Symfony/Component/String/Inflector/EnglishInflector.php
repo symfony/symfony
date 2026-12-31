@@ -295,14 +295,11 @@ final class EnglishInflector implements InflectorInterface
         // mice (mouse)
         ['esuom', 5, false, true, 'mice'],
 
-        // geese (goose)
-        ['esoo', 4, false, true, 'eese'],
+        // geese (goose), but not nooses (noose)
+        ['esoog', 5, true, true, 'geese'],
 
         // houses (house), bases (base)
         ['es', 2, true, true, 'ses'],
-
-        // geese (goose)
-        ['esoog', 5, true, true, 'geese'],
 
         // caves (cave)
         ['ev', 2, true, true, 'ves'],
@@ -319,17 +316,29 @@ final class EnglishInflector implements InflectorInterface
         // staves (staff)
         ['ffats', 5, true, true, 'staves'],
 
-        // hooves (hoof), dwarves (dwarf), elves (elf), leaves (leaf)
-        ['ff', 2, true, true, 'ffs'],
+        // leaves (leaf), loaves (loaf), halves (half), elves (elf), wolves (wolf), dwarves (dwarf)
+        ['fae', 3, true, true, ['eafs', 'eaves']],
+        ['fao', 3, true, true, ['oafs', 'oaves']],
+        ['fla', 3, true, true, ['alfs', 'alves']],
+        ['fle', 3, true, true, ['elfs', 'elves']],
+        ['flow', 4, true, true, ['wolfs', 'wolves']],
+        ['fra', 3, true, true, ['arfs', 'arves']],
 
-        // hooves (hoof), dwarves (dwarf), elves (elf), leaves (leaf)
-        ['f', 1, true, true, ['fs', 'ves']],
+        // thieves (thief), but not chiefs (chief)
+        ['feiht', 5, true, true, ['thiefs', 'thieves']],
+
+        // hooves (hoof), rooves (roof), but not proofs (proof)
+        ['fooh', 4, true, true, ['hoofs', 'hooves']],
+        ['foor', 4, false, false, ['roofs', 'rooves']],
 
         // epochs (epoch), stomachs (stomach), monarchs (monarch), matriarchs (matriarch), patriarchs (patriarch)
         ['hcope', 5, true, true, 'epochs'],
         ['hcamots', 7, true, true, 'stomachs'],
         ['hcranom', 7, true, true, 'monarchs'],
         ['hcrairt', 7, true, true, 'triarchs'],
+
+        // techs (tech)
+        ['hcet', 4, true, true, 'techs'],
 
         // arches (arch)
         ['hc', 2, true, true, 'ches'],
@@ -340,17 +349,25 @@ final class EnglishInflector implements InflectorInterface
         // teeth (tooth)
         ['htoot', 5, true, true, 'teeth'],
 
-        // albums (album)
-        ['mubla', 5, true, true, 'albums'],
-
-        // museums (museum)
-        ['muesum', 6, true, true, 'museums'],
-
         // quorums (quorum)
         ['murouq', 6, true, true, ['quora', 'quorums']],
 
-        // bacteria (bacterium), curricula (curriculum), media (medium), memoranda (memorandum), phenomena (phenomenon), strata (stratum)
-        ['mu', 2, true, true, 'a'],
+        // premiums (premium)
+        ['muimerp', 7, true, true, 'premiums'],
+
+        // bacteria (bacterium), media (medium), memoranda (memorandum), strata (stratum), continua (continuum)
+        ['mui', 3, true, true, 'ia'],
+        ['mud', 3, true, true, 'da'],
+        ['mut', 3, true, true, 'ta'],
+        ['muu', 3, true, true, 'ua'],
+
+        // curricula (curriculum), cerebella (cerebellum), phyla (phylum), maxima (maximum), spectra (spectrum), ova (ovum)
+        ['mulu', 4, true, true, 'ula'],
+        ['mulle', 5, true, true, 'ella'],
+        ['mulyhp', 6, true, true, 'phyla'],
+        ['mumi', 4, true, true, 'ima'],
+        ['murtceps', 8, true, true, 'spectra'],
+        ['muvo', 4, true, true, 'ova'],
 
         // Germans (German), but not edgermen (edgerman)
         ['namreg', 6, false, false, 'germans'],
@@ -413,48 +430,41 @@ final class EnglishInflector implements InflectorInterface
         // syllabi (syllabus)
         ['suballys', 8, true, true, 'syllabi'],
 
-        // buses (bus)
-        ['sub', 3, true, true, 'buses'],
-
-        // circuses (circus)
-        ['suc', 3, true, true, 'cuses'],
-
         // hippocampi (hippocampus)
         ['supmacoppih', 11, false, false, 'hippocampi'],
 
-        // campuses (campus)
-        ['sup', 3, true, true, 'puses'],
+        // hippopotami (hippopotamus)
+        ['sumatopoppih', 12, false, false, 'hippopotami'],
 
         // status (status)
         ['sutats', 6, true, true, ['status', 'statuses']],
 
-        // conspectuses (conspectus), prospectuses (prospectus)
-        ['sutcep', 6, true, true, 'pectuses'],
-
-        // nexuses (nexus)
-        ['suxen', 5, false, false, 'nexuses'],
-
         // genera, genuses (genus)
         ['suneg', 5, true, true, ['genera', 'genuses']],
 
-        // bonuses (bonus), viruses (virus), censuses (census), consensuses (consensus),
-        // choruses (chorus), pluses (plus), surpluses (surplus)
-        ['sunob', 5, true, true, 'bonuses'],
-        ['suriv', 5, true, true, 'viruses'],
-        ['susne', 5, true, true, 'ensuses'],
-        ['surohc', 6, true, true, 'choruses'],
+        // geniuses (genius), pluses (plus), surpluses (surplus)
+        ['suineg', 6, true, true, 'geniuses'],
         ['sulp', 4, true, true, 'pluses'],
 
         // minuses (minus), but not termini (terminus)
         ['sunim', 5, false, false, 'minuses'],
 
-        // fungi (fungus), alumni (alumnus), syllabi (syllabus), radii (radius)
-        ['su', 2, true, true, 'i'],
+        // tori (torus), termini (terminus), alumni (alumnus), cacti (cactus)
+        ['surot', 5, false, false, 'tori'],
+        ['sunim', 5, true, true, 'mini'],
+        ['sunmula', 7, true, true, 'alumni'],
+        ['sutcac', 6, true, true, 'cacti'],
+
+        // stimuli (stimulus), nuclei (nucleus), radii (radius), fungi (fungus)
+        ['sul', 3, true, true, 'li'],
+        ['sue', 3, true, true, 'ei'],
+        ['sui', 3, true, true, 'ii'],
+        ['sug', 3, true, true, 'gi'],
 
         // news (news)
         ['swen', 4, true, true, 'news'],
 
-        // biases (bias), gases (gas), lenses (lens)
+        // biases (bias), gases (gas), lenses (lens), viruses (virus)
         ['s', 1, true, true, 'ses'],
 
         // feet (foot)

@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Previše neuspjelih pokušaja prijave, pokušajte ponovno za %minutes% minutu.|Previše neuspjelih pokušaja prijave, pokušajte ponovno za %minutes% minute.|Previše neuspjelih pokušaja prijave, pokušajte ponovno za %minutes% minuta.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Prijava</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Kliknite na gumb u nastavku kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% sat.|Kliknite na gumb u nastavku kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% sata.|Kliknite na gumb u nastavku kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% sati.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Kliknite na poveznicu kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% sat.|Kliknite na poveznicu kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% sata.|Kliknite na poveznicu kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% sati.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Kliknite na gumb u nastavku kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% minutu.|Kliknite na gumb u nastavku kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% minute.|Kliknite na gumb u nastavku kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% minuta.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Kliknite na poveznicu kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% minutu.|Kliknite na poveznicu kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% minute.|Kliknite na poveznicu kako biste potvrdili da se želite prijaviti. Ova poveznica istječe za %count% minuta.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

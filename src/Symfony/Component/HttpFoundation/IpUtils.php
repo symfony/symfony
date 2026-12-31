@@ -144,7 +144,8 @@ class IpUtils
                 return self::setCacheResult($cacheKey, false !== filter_var($address, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV4));
             }
 
-            if (!ctype_digit($netmask) || 32 < (int) $netmask) {
+            // the cast would turn a number of several hundred digits into 0
+            if (!ctype_digit($netmask) || 32 < $netmask) {
                 return self::setCacheResult($cacheKey, false);
             }
 

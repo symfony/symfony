@@ -22,6 +22,12 @@ class LeagueHtmlToMarkdownConverterTest extends TestCase
         $this->assertSame('**HTML**', $converter->convert('<head><meta charset="utf-8"></head><b>HTML</b><style>css</style>', 'UTF-8'));
     }
 
+    public function testConvertRemovesScripts()
+    {
+        $converter = new LeagueHtmlToMarkdownConverter();
+        $this->assertSame('**HTML**', $converter->convert('<b>HTML</b><script type="application/ld+json">{"@type":"Order"}</script>', 'UTF-8'));
+    }
+
     public function testConvertDecodesEntities()
     {
         $converter = new LeagueHtmlToMarkdownConverter();

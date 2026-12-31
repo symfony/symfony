@@ -47,7 +47,7 @@ class AssetMapperRepository
             $localLogicalPath = $logicalPath;
             // if this path has a namespace, only look for files in that namespace
             if ('' !== $namespace) {
-                if (!str_starts_with($logicalPath, rtrim($namespace, '/').'/')) {
+                if (!str_starts_with($logicalPath, $namespace.'/')) {
                     continue;
                 }
 
@@ -121,7 +121,7 @@ class AssetMapperRepository
 
                 /** @var RecursiveDirectoryIterator $innerIterator */
                 $innerIterator = $iterator->getInnerIterator();
-                $logicalPath = ($namespace ? rtrim($namespace, '/').'/' : '').$innerIterator->getSubPathName();
+                $logicalPath = ($namespace ? $namespace.'/' : '').$innerIterator->getSubPathName();
                 $logicalPath = $this->normalizeLogicalPath($logicalPath);
                 $paths[$logicalPath] = $file->getPathname();
             }
@@ -147,6 +147,8 @@ class AssetMapperRepository
 
         $this->absolutePaths = [];
         foreach ($this->paths as $path => $namespace) {
+            $namespace = rtrim($namespace, '/');
+
             if ($filesystem->isAbsolutePath($path)) {
                 if (!file_exists($path) && $this->debug) {
                     throw new \InvalidArgumentException(\sprintf('The asset mapper directory "%s" does not exist.', $path));

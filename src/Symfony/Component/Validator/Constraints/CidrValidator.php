@@ -60,7 +60,8 @@ class CidrValidator extends ConstraintValidator
         }
 
         $ipAddress = $cidrParts[0];
-        $netmask = (int) $cidrParts[1];
+        // not cast to an integer, which would turn a number of several hundred digits into 0
+        $netmask = $cidrParts[1];
 
         if (!IpValidator::checkIP($ipAddress, $constraint->version)) {
             $this->context

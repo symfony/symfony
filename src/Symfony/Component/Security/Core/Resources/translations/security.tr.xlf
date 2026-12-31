@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Çok fazla başarısız giriş denemesi, lütfen %minutes% dakika sonra tekrar deneyin.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Giriş yap</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Giriş yapmak istediğinizi onaylamak için aşağıdaki düğmeye tıklayın. Bu bağlantının süresi %count% saat sonra dolacak.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Giriş yapmak istediğinizi onaylamak için bağlantıya tıklayın. Bu bağlantının süresi %count% saat sonra dolacak.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Giriş yapmak istediğinizi onaylamak için aşağıdaki düğmeye tıklayın. Bu bağlantının süresi %count% dakika sonra dolacak.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Giriş yapmak istediğinizi onaylamak için bağlantıya tıklayın. Bu bağlantının süresi %count% dakika sonra dolacak.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

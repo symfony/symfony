@@ -102,5 +102,6 @@ final class EsendexTransportTest extends TransportTestCase
         $this->assertCount(1, $body->messages);
         $this->assertSame('phone', $body->messages[0]->to);
         $this->assertSame('testMessage', $body->messages[0]->body);
+        $this->assertSame('Auto', $body->characterset);
     }
 }

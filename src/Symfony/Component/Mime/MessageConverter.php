@@ -48,6 +48,9 @@ final class MessageConverter
 
         if ($body instanceof MixedPart) {
             $parts = $body->getParts();
+            if ($parts[0] instanceof DataPart) {
+                return self::addParts(new Email(clone $message->getHeaders()), $parts);
+            }
             if ($parts[0] instanceof RelatedPart) {
                 $email = self::createEmailFromRelatedPart($message, $parts[0]);
             } elseif ($parts[0] instanceof AlternativePart) {

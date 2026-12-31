@@ -22,51 +22,49 @@ use Symfony\Component\Messenger\Stamp\NoAutoAckStamp;
  */
 final class DeferredBatchMessageQueue
 {
-    /** @var \SplObjectStorage<object, DeferredBatchMessage>|null */
-    private ?\SplObjectStorage $messages = null;
+    /** @var array<int, array{object, list<DeferredBatchMessage>}> The batch handlers with their messages, in the order they were added */
+    private array $messages = [];
 
     public function hasPending(): bool
     {
-        return null !== $this->messages;
+        return (bool) $this->messages;
     }
 
     public function add(object $batchHandler, mixed $context, Envelope $envelope, bool &$acked, float $queuedAt): void
     {
-        /** @var \SplObjectStorage<object, DeferredBatchMessage> $messages */
-        $messages = $this->messages ??= new \SplObjectStorage();
-        $messages[$batchHandler] = new DeferredBatchMessage($context, $envelope, $acked, $queuedAt);
+        $id = spl_object_id($batchHandler);
+        $this->messages[$id][0] = $batchHandler;
+        $this->messages[$id][1][] = new DeferredBatchMessage($context, $envelope, $acked, $queuedAt);
     }
 
     /**
+     * Returns the last message of each batch handler to flush.
+     *
+     * The other messages stay in the queue when $force is false, since the handler can skip the flush.
+     *
      * @return \SplObjectStorage<object, DeferredBatchMessage>
      */
     public function popFlushable(bool|float $force, float $now): \SplObjectStorage
     {
-        if (!$this->messages) {
-            return new \SplObjectStorage();
-        }
-
-        if (\is_bool($force)) {
-            $messages = $this->messages;
-            $this->messages = null;
-
-            return $messages;
-        }
-
-        /** @var \SplObjectStorage<object, DeferredBatchMessage> $remaining */
-        $remaining = new \SplObjectStorage();
-        /** @var \SplObjectStorage<object, DeferredBatchMessage> $flushable */
         $flushable = new \SplObjectStorage();
 
-        foreach ($this->messages as $handler) {
-            if ($force <= $now - $this->messages[$handler]->queuedAt) {
-                $flushable[$handler] = $this->messages[$handler];
+        foreach ($this->messages as $id => [$handler, $messages]) {
+            $messages = array_values(array_filter($messages, static fn (DeferredBatchMessage $message) => !$message->acked));
+
+            if ($messages && (\is_bool($force) || $force <= $now - end($messages)->queuedAt)) {
+                $flushable[$handler] = array_pop($messages);
+
+                if (false !== $force) {
+                    $messages = [];
+                }
+            }
+
+            if ($messages) {
+                $this->messages[$id][1] = $messages;
             } else {
-                $remaining[$handler] = $this->messages[$handler];
+                unset($this->messages[$id]);
             }
         }
-
-        $this->messages = $remaining->count() ? $remaining : null;
 
         return $flushable;
     }

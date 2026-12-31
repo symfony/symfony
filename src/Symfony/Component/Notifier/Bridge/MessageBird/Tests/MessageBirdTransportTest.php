@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\MessageBird\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\MessageBird\MessageBirdOptions;
@@ -85,6 +86,27 @@ final class MessageBirdTransportTest extends TransportTestCase
         self::createTransport($client)->send(new SmsMessage('0611223344', 'Hello!', 'from', $options));
 
         $this->assertSame('0', $requestBody['mClass']);
+    }
+
+    #[TestWith([null, 'auto'])]
+    #[TestWith(['plain', 'plain'])]
+    public function testDataCodingIsDetectedByDefault(?string $dataCoding, string $expectedDataCoding)
+    {
+        $requestBody = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestBody) {
+            parse_str($options['body'], $requestBody);
+
+            return new JsonMockResponse(['id' => 'abc'], ['http_code' => 201]);
+        });
+
+        $options = new MessageBirdOptions();
+        if (null !== $dataCoding) {
+            $options->dataCoding($dataCoding);
+        }
+
+        self::createTransport($client)->send(new SmsMessage('0611223344', 'Привет', 'from', $options));
+
+        $this->assertSame($expectedDataCoding, $requestBody['datacoding']);
     }
 
     public function testSendWithErrorWithoutDescription()

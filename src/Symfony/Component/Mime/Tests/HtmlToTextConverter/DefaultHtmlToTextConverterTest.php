@@ -23,6 +23,12 @@ class DefaultHtmlToTextConverterTest extends TestCase
         $this->assertSame('HTML', $converter->convert('<head><meta charset="utf-8"></head><b>HTML</b><style>css</style>', 'UTF-8'));
     }
 
+    public function testConvertRemovesScripts()
+    {
+        $converter = new DefaultHtmlToTextConverter();
+        $this->assertSame('HTML', $converter->convert('<b>HTML</b><script type="application/ld+json">{"@type":"Order"}</script>', 'UTF-8'));
+    }
+
     public function testConvertWithManyUnclosedTags()
     {
         $converter = new DefaultHtmlToTextConverter();

@@ -49,6 +49,8 @@ class RelayClusterSessionHandlerTest extends AbstractRedisSessionHandlerTestCase
         foreach (['a', 'b', 'c', 'd', 'e', 'f'] as $id) {
             $this->assertSame('', $this->storage->read($id));
         }
+
+        $this->assertSame($scanPrefix ? Relay::SCAN_PREFIX : 0, $this->redisClient->getOption(Relay::OPT_SCAN) & Relay::SCAN_PREFIX);
     }
 
     protected function createRedisClient(string $host): RelayCluster

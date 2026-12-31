@@ -14,6 +14,7 @@ namespace Symfony\Component\Security\Http\EventListener;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 use Symfony\Component\Security\Http\HttpUtils;
@@ -48,6 +49,12 @@ final class OidcEndSessionListener implements EventSubscriberInterface
         }
 
         $token = $event->getToken();
+
+        // the logout also ends the session of the user who impersonates another one
+        if ($token instanceof SwitchUserToken) {
+            $token = $token->getOriginalToken();
+        }
+
         if (null === $token || !$token->hasAttribute('oidc_id_token')) {
             return;
         }

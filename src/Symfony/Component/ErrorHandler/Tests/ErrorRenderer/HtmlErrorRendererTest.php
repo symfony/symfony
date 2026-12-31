@@ -146,6 +146,18 @@ class HtmlErrorRendererTest extends TestCase
         $this->assertSame(200, substr_count($rendered, 'class="trace-code sf-toggle-content'));
     }
 
+    public function testRendersThePathOfFilesInTheProjectDir()
+    {
+        $projectDir = str_replace('\\', '/', __DIR__);
+        $exception = new \RuntimeException(\sprintf('Foo in "%s" at line 5.', __FILE__));
+        $line = __LINE__ - 1;
+
+        $html = (new HtmlErrorRenderer(true, null, null, $projectDir))->render($exception)->getAsString();
+
+        $this->assertStringContainsString('data-clipboard-text="HtmlErrorRendererTest.php:'.$line.'"', $html);
+        $this->assertStringContainsString('<abbr title="'.$projectDir.'/HtmlErrorRendererTest.php">HtmlErrorRendererTest.php</abbr> at line 5', $html);
+    }
+
     public function testRendersShortTracesInFull()
     {
         $this->assertStringNotContainsString(' frames omitted</div>', (new HtmlErrorRenderer(true))->render($this->getRecursiveException(500))->getAsString());

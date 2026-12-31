@@ -244,6 +244,18 @@ class HttpOptions
     }
 
     /**
+     * Limits the response body in bytes after decoding, or removes the limit with null.
+     *
+     * @return $this
+     */
+    public function setMaxResponseSize(?int $maxResponseSize): static
+    {
+        $this->options['max_response_size'] = $maxResponseSize;
+
+        return $this;
+    }
+
+    /**
      * @return $this
      */
     public function bindTo(string $bindto): static

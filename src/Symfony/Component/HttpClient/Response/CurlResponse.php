@@ -72,6 +72,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
         $this->id = $id = (int) $ch;
         $this->logger = $logger;
         $this->shouldBuffer = $options['buffer'] ?? true;
+        $this->maxResponseSize = $options['max_response_size'] ?? null;
         $this->timeout = $options['timeout'] ?? null;
         $this->info['http_method'] = $method;
         $this->info['user_data'] = $options['user_data'] ?? null;

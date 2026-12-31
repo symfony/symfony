@@ -56,6 +56,7 @@ trait TransportResponseTrait
     private ?LoggerInterface $logger = null;
     private bool $didTimeout = false;
     private int $pendingSize = 0;
+    private ?int $maxResponseSize = null;
     private float $pauseExpiry = 0.0;
     private float $maxDurationExpiry = 0.0;
 
@@ -235,17 +236,23 @@ trait TransportResponseTrait
                                 $response->pendingSize -= \strlen($chunk);
                             }
 
-                            if (null !== $response->inflate && false === $chunk = self::inflate($response->inflate, $chunk)) {
+                            $remaining = null === $response->maxResponseSize ? null : $response->maxResponseSize - $response->offset;
+                            if (null !== $response->inflate && false === $chunk = self::inflate($response->inflate, $chunk, $remaining)) {
                                 $multi->handlesActivity[$j] = [null, new TransportException(\sprintf('Error while processing content unencoding for "%s".', UrlRedactor::redact($response->getInfo('url'))))];
                                 continue;
                             }
 
-                            if ('' !== $chunk && null !== $response->content && \strlen($chunk) !== fwrite($response->content, $chunk)) {
-                                $multi->handlesActivity[$j] = [null, new TransportException(\sprintf('Failed writing %d bytes to the response buffer.', \strlen($chunk)))];
+                            $chunkLen = \strlen($chunk);
+                            if (null !== $remaining && $chunkLen > $remaining) {
+                                $multi->handlesActivity[$j] = [null, new TransportException(\sprintf('Response body exceeds the limit of %d bytes.', $response->maxResponseSize))];
                                 continue;
                             }
 
-                            $chunkLen = \strlen($chunk);
+                            if ('' !== $chunk && null !== $response->content && $chunkLen !== fwrite($response->content, $chunk)) {
+                                $multi->handlesActivity[$j] = [null, new TransportException(\sprintf('Failed writing %d bytes to the response buffer.', $chunkLen))];
+                                continue;
+                            }
+
                             $chunk = new DataChunk($response->offset, $chunk);
                             $response->offset += $chunkLen;
                         } elseif (null === $chunk) {
@@ -359,32 +366,33 @@ trait TransportResponseTrait
     /**
      * Decodes a part of a gzip body, which can be made of several members (see RFC 1952, section 2.2).
      */
-    private static function inflate(\InflateContext $inflate, string $data): string|false
+    private static function inflate(\InflateContext $inflate, string $data, ?int $remaining): string|false
     {
         $inflated = '';
 
-        while ('' !== $data) {
+        for ($i = 0; isset($data[$i]); $i += inflate_get_read_len($inflate) - $offset) {
             $offset = 0;
 
             if (\ZLIB_STREAM_END !== inflate_get_status($inflate)) {
                 $offset = inflate_get_read_len($inflate);
-            } elseif ("\x1F" !== $data[0]) {
+            } elseif ("\x1F" !== $data[$i]) {
                 // what follows the last member is ignored
                 break;
             }
 
+            // Feed gzip in small blocks when a limit is set, as a single chunk can expand well beyond it
+            $input = null === $remaining ? substr($data, $i) : substr($data, $i, 1024);
+
             // inflate_add() stops at the end of a member, and starts a new one when it is called again
-            if (false === $chunk = @inflate_add($inflate, $data)) {
+            if (false === $chunk = @inflate_add($inflate, $input)) {
                 return false;
             }
 
             $inflated .= $chunk;
 
-            if (\ZLIB_STREAM_END !== inflate_get_status($inflate)) {
+            if (null !== $remaining && \strlen($inflated) > $remaining) {
                 break;
             }
-
-            $data = substr($data, inflate_get_read_len($inflate) - $offset);
         }
 
         return $inflated;

@@ -60,6 +60,10 @@ trait HttpClientTrait
 
         $options = self::mergeDefaultOptions($options, $defaultOptions, $allowExtraOptions, $defaultCredentials);
 
+        if (isset($options['max_response_size']) && (!\is_int($options['max_response_size']) || 0 > $options['max_response_size'])) {
+            throw new InvalidArgumentException('Option "max_response_size" must be a non-negative integer or null.');
+        }
+
         $buffer = $options['buffer'] ?? true;
 
         if ($buffer instanceof \Closure) {
@@ -306,7 +310,7 @@ trait HttpClientTrait
 
         // Look for unsupported options
         foreach ($options as $name => $v) {
-            if (\array_key_exists($name, $defaultOptions) || 'normalized_headers' === $name) {
+            if (\array_key_exists($name, $defaultOptions) || 'normalized_headers' === $name || 'max_response_size' === $name) {
                 continue;
             }
 

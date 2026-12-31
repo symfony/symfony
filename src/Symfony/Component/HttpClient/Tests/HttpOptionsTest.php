@@ -71,6 +71,11 @@ class HttpOptionsTest extends TestCase
         $this->assertSame(['Accept' => 'application/html', 'Accept-Language' => 'en-US,en;q=0.5'], $options->toArray()['headers']);
     }
 
+    public function testSetMaxResponseSize()
+    {
+        $this->assertSame(['max_response_size' => 1024], (new HttpOptions())->setMaxResponseSize(1024)->toArray());
+    }
+
     public function testSetMaxConnectDuration()
     {
         $this->assertSame(5.0, (new HttpOptions())->setMaxConnectDuration(5.0)->toArray()['max_connect_duration']);

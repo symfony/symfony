@@ -41,6 +41,44 @@ class MockHttpClientTest extends HttpClientTestCase
         $this->assertSame(2, $client->getRequestsCount());
     }
 
+    public function testMaxResponseSizeStopsStreamingBeforeWritingTheOversizedChunk()
+    {
+        $client = new MockHttpClient(new MockResponse(['abc', 'de', 'f']));
+        $buffer = fopen('php://memory', 'w+');
+        $response = $client->request('GET', '/', ['max_response_size' => 4, 'buffer' => $buffer]);
+        $content = '';
+
+        try {
+            foreach ($client->stream($response) as $chunk) {
+                $content .= $chunk->getContent();
+            }
+            $this->fail('Expected the response size limit to be enforced.');
+        } catch (TransportException $e) {
+            $this->assertSame('Response body exceeds the limit of 4 bytes.', $e->getMessage());
+        }
+
+        $this->assertSame('abc', $content);
+        $this->assertSame('abc', stream_get_contents($buffer, -1, 0));
+    }
+
+    public function testMaxResponseSizeCanBeOverriddenPerRequest()
+    {
+        $client = (new MockHttpClient([new MockResponse('abc'), new MockResponse('a')]))->withOptions(['max_response_size' => 0]);
+
+        $this->assertSame('abc', $client->request('GET', '/', ['max_response_size' => null])->getContent());
+
+        $this->expectException(TransportException::class);
+        $client->request('GET', '/', ['buffer' => false])->getContent();
+    }
+
+    public function testNegativeMaxResponseSizeIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('max_response_size');
+
+        (new MockHttpClient())->request('GET', '/', ['max_response_size' => -1]);
+    }
+
     public static function mockingProvider(): iterable
     {
         yield 'callable' => [

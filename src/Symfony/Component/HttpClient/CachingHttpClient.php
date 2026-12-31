@@ -658,7 +658,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
         $clone = clone $this;
 
         // "auth_ntlm" is for curl only, but caching needs it like the other credentials
-        $defaultOptions = array_intersect_key($options, self::OPTIONS_DEFAULTS + self::CREDENTIAL_OPTIONS);
+        $defaultOptions = array_intersect_key($options, self::OPTIONS_DEFAULTS + self::CREDENTIAL_OPTIONS + ['max_response_size' => null]);
 
         // Base URIs for RetryableHttpClient replace the base URI, but only the decorated client can use them
         if (\is_array($defaultOptions['base_uri'] ?? null)) {

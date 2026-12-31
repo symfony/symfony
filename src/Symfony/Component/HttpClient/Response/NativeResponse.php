@@ -63,6 +63,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
         $this->onProgress = $onProgress ? $onProgress(...) : null;
         $this->inflate = !isset($options['normalized_headers']['accept-encoding']);
         $this->shouldBuffer = $options['buffer'] ?? true;
+        $this->maxResponseSize = $options['max_response_size'] ?? null;
         $this->dechunker = new Dechunker();
 
         $info['original_url'] = implode('', $info['url']);

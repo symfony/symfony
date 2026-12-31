@@ -3146,6 +3146,17 @@ class CachingHttpClientTest extends TestCase
         yield 'auth_ntlm' => [['auth_ntlm' => 'foo:bar']];
     }
 
+    public function testMaxResponseSizeAppliesToCacheHits()
+    {
+        $client = $this->buildClient([new MockResponse('cached', ['response_headers' => ['Cache-Control: max-age=60']])]);
+        $url = 'https://example.com/';
+        $this->assertSame('cached', $client->request('GET', $url)->getContent());
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Response body exceeds the limit of 5 bytes.');
+        $client->withOptions(['max_response_size' => 5])->request('GET', $url)->getContent();
+    }
+
     public function testOptionsFromWithOptionsReachTheDecoratedClient()
     {
         $requestOptions = null;

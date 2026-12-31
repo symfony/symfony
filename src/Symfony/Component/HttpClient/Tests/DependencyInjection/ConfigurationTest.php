@@ -43,6 +43,20 @@ class ConfigurationTest extends TestCase
         $this->assertNull($this->process(['recorder' => ['redact' => ['pin']]], ['recorder' => ['redact_except' => ['code']]])['recorder']['enabled']);
     }
 
+    public function testMaxResponseSize()
+    {
+        $config = $this->process([
+            'default_options' => ['max_response_size' => 10000],
+            'scoped_clients' => ['feed' => ['base_uri' => 'https://example.com', 'max_response_size' => 0]],
+        ]);
+
+        $this->assertSame(10000, $config['default_options']['max_response_size']);
+        $this->assertSame(0, $config['scoped_clients']['feed']['max_response_size']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->process(['default_options' => ['max_response_size' => -1]]);
+    }
+
     public function testScopedClientsInheritRateLimiterAndRetryFailedConfiguration()
     {
         $config = $this->process([

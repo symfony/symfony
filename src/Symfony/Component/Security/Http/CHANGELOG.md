@@ -7,6 +7,7 @@ CHANGELOG
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
  * Dispatch `LoginFailureEvent` when an authenticator throws something other than an `AuthenticationException`, an HTTP exception or a `RequestExceptionInterface`, wrapped in an `AuthenticationServiceException`, before rethrowing it
  * Keep the remember-me cookie when the login fails with an `AuthenticationServiceException`
+ * Add optional `$translator` and `$locale` arguments to `LoginLinkNotification` for translating its default email and SMS messages
 
 8.2
 ---

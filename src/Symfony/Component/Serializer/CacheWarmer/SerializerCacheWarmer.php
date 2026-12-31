@@ -17,11 +17,8 @@ use Symfony\Component\Cache\Adapter\PhpArrayAdapter;
 use Symfony\Component\Cache\CacheWarmer\AbstractPhpFileCacheWarmer;
 use Symfony\Component\Serializer\Mapping\Factory\CacheClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
-use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Mapping\Loader\LoaderChain;
 use Symfony\Component\Serializer\Mapping\Loader\LoaderInterface;
-use Symfony\Component\Serializer\Mapping\Loader\XmlFileLoader;
-use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 
 /**
  * Warms up serializer metadata.
@@ -51,10 +48,7 @@ final class SerializerCacheWarmer extends AbstractPhpFileCacheWarmer
         }
         $metadataFactory = new CacheClassMetadataFactory(new ClassMetadataFactory(new LoaderChain($this->loaders)), $arrayAdapter);
 
-        $classes = [];
-        foreach ($this->extractSupportedLoaders($this->loaders) as $loader) {
-            array_push($classes, ...$loader->getMappedClasses());
-        }
+        $classes = $this->getMappedClasses($this->loaders);
         foreach ($this->classProviders as $provider) {
             if (!is_iterable($provider)) {
                 throw new \LogicException(\sprintf('Serializer warmup class providers must be iterable, "%s" given.', get_debug_type($provider)));
@@ -92,21 +86,21 @@ final class SerializerCacheWarmer extends AbstractPhpFileCacheWarmer
     /**
      * @param LoaderInterface[] $loaders
      *
-     * @return list<XmlFileLoader|YamlFileLoader|AttributeLoader>
+     * @return list<class-string>
      */
-    private function extractSupportedLoaders(array $loaders): array
+    private function getMappedClasses(array $loaders): array
     {
-        $supportedLoaders = [];
+        $classes = [];
 
         foreach ($loaders as $loader) {
             if (method_exists($loader, 'getMappedClasses')) {
-                $supportedLoaders[] = $loader;
+                array_push($classes, ...$loader->getMappedClasses());
             } elseif ($loader instanceof LoaderChain) {
-                $supportedLoaders = array_merge($supportedLoaders, $this->extractSupportedLoaders($loader->getLoaders()));
+                array_push($classes, ...$this->getMappedClasses($loader->getLoaders()));
             }
         }
 
-        return $supportedLoaders;
+        return $classes;
     }
 }
 

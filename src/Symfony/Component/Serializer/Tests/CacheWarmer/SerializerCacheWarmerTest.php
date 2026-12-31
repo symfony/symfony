@@ -20,6 +20,7 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\CacheWarmer\SerializerCacheWarmer;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Mapping\Loader\LoaderChain;
+use Symfony\Component\Serializer\Mapping\Loader\PhpFileLoader;
 use Symfony\Component\Serializer\Mapping\Loader\XmlFileLoader;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 
@@ -112,6 +113,12 @@ class SerializerCacheWarmerTest extends TestCase
                 [
                     new XmlFileLoader(__DIR__.'/../Fixtures/Serialization/Resources/person.xml'),
                     new YamlFileLoader(__DIR__.'/../Fixtures/Serialization/Resources/author.yml'),
+                ],
+            ],
+            [
+                [
+                    new PhpFileLoader(__DIR__.'/../Fixtures/Serialization/Resources/person.php'),
+                    new PhpFileLoader(__DIR__.'/../Fixtures/Serialization/Resources/author.php'),
                 ],
             ],
         ];

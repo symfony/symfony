@@ -326,19 +326,13 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             return $node->nodeValue;
         }
 
-        if (\in_array($node->firstChild->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true)) {
-            $next = $node->firstChild->nextSibling;
-            while ($next && $this->continuesCdataSection($next)) {
-                $next = $next->nextSibling;
-            }
+        $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];
 
-            if (!$next) {
-                return $node->textContent;
-            }
+        if (null !== $text = $this->parseXmlText($node, $decoderIgnoredNodeTypes)) {
+            return $text;
         }
 
         $value = [];
-        $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];
         foreach ($node->childNodes as $subnode) {
             if (\in_array($subnode->nodeType, $decoderIgnoredNodeTypes, true)) {
                 continue;
@@ -368,6 +362,30 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         return $value;
+    }
+
+    /**
+     * Returns the text of a node that contains only text or only CDATA sections besides the ignored nodes, or null when it contains anything else.
+     *
+     * @param list<int> $ignoredNodeTypes
+     */
+    private function parseXmlText(\DOMNode $node, array $ignoredNodeTypes): ?string
+    {
+        $type = $text = null;
+        foreach ($node->childNodes as $subnode) {
+            if (\in_array($subnode->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true)) {
+                $type ??= $subnode->nodeType;
+                if ($type !== $subnode->nodeType) {
+                    return null;
+                }
+
+                $text .= $subnode->nodeValue;
+            } elseif (!\in_array($subnode->nodeType, $ignoredNodeTypes, true)) {
+                return null;
+            }
+        }
+
+        return $text;
     }
 
     /**

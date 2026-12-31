@@ -15,6 +15,7 @@ use Symfony\Component\Translation\Exception\InvalidArgumentException;
 use Symfony\Component\Translation\Exception\LogicException;
 use Symfony\Component\Translation\MessageCatalogue;
 use Symfony\Component\Translation\MessageCatalogueInterface;
+use Symfony\Component\Translation\MetadataAwareInterface;
 
 /**
  * Base catalogues binary operation class.
@@ -175,6 +176,16 @@ abstract class AbstractOperation implements OperationInterface
             $currentMessages = array_diff_key($result->all($domain), $allIntlMessages, $messages);
             $result->replace($currentMessages, $domain);
             $result->replace($allIntlMessages + $messages, $intlDomain);
+
+            if ($result instanceof MetadataAwareInterface) {
+                $metadata = $result->getMetadata('', $domain) ?? [];
+                if (self::OBSOLETE_BATCH === $batch && $this->source instanceof MetadataAwareInterface) {
+                    $metadata += $this->source->getMetadata('', $domain) ?? [];
+                }
+                foreach (array_intersect_key($metadata, $messages) as $id => $value) {
+                    $result->setMetadata($id, $value, $intlDomain);
+                }
+            }
 
             foreach ($result->getCatalogueMetadata('', $domain) ?? [] as $key => $value) {
                 if (null === $this->result->getCatalogueMetadata($key, $intlDomain)) {

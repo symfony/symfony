@@ -93,6 +93,7 @@ class DecoratorServicePass extends AbstractRecursivePass
                 $container->setDefinition($renamedId, $decoratedDefinition);
                 $decoratingDefinitions[$inner] = $decoratedDefinition;
             } elseif (ContainerInterface::IGNORE_ON_INVALID_REFERENCE === $invalidBehavior) {
+                $container->resolveEnvPlaceholders($definition);
                 $container->removeDefinition($id);
                 continue;
             } elseif (ContainerInterface::NULL_ON_INVALID_REFERENCE === $invalidBehavior) {

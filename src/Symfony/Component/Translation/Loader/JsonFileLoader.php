@@ -24,6 +24,11 @@ class JsonFileLoader extends FileLoader
     {
         $messages = [];
         $data = file_get_contents($resource);
+
+        if (false !== $data && str_starts_with($data, "\xEF\xBB\xBF")) {
+            $data = substr($data, 3);
+        }
+
         if (false !== $data && '' !== $data) {
             $messages = json_decode($data, true);
 

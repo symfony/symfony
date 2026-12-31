@@ -321,6 +321,16 @@ class CookieJarTest extends TestCase
         ];
     }
 
+    public function testSecureCookiesWithAnUppercaseScheme()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['foo=bar; Secure'], 'HTTPS://example.com/');
+
+        $this->assertSame(['foo' => 'bar'], $cookieJar->allValues('https://example.com/'));
+        $this->assertSame(['foo' => 'bar'], $cookieJar->allValues('HTTPS://example.com/'));
+        $this->assertSame([], $cookieJar->allValues('http://example.com/'));
+    }
+
     public function testEncodedValues()
     {
         $cookieJar = new CookieJar();

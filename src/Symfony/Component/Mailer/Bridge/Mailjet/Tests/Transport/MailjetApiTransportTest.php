@@ -668,4 +668,18 @@ class MailjetApiTransportTest extends TestCase
         $this->assertSame('0', $payload['Messages'][0]['TextPart'] ?? null);
         $this->assertSame('0', $payload['Messages'][0]['HTMLPart'] ?? null);
     }
+
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(MailjetApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailjetApiTransport(self::USER, self::PASSWORD), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['Messages'][0]['Attachments'][0]['Base64Content'], true));
+    }
 }

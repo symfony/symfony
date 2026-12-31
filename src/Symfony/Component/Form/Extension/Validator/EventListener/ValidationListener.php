@@ -20,6 +20,7 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @author Bernhard Schussek <bschussek@gmail.com>
@@ -42,13 +43,19 @@ class ValidationListener implements EventSubscriberInterface
         $form = $event->getForm();
 
         if ($form->isRoot()) {
-            // Form groups are validated internally (FormValidator). Here we don't set groups as they are retrieved into the validator.
-            foreach ($this->validator->validate($form) as $violation) {
-                // Allow the "invalid" constraint to be put onto
-                // non-synchronized forms
-                $allowNonSynchronized = $violation->getConstraint() instanceof Form && Form::NOT_SYNCHRONIZED_ERROR === $violation->getCode();
+            try {
+                // Form groups are validated internally (FormValidator). Here we don't set groups as they are retrieved into the validator.
+                foreach ($this->validator->validate($form) as $violation) {
+                    // Allow the "invalid" constraint to be put onto
+                    // non-synchronized forms
+                    $allowNonSynchronized = $violation->getConstraint() instanceof Form && Form::NOT_SYNCHRONIZED_ERROR === $violation->getCode();
 
-                $this->violationMapper->mapViolation($violation, $form, $allowNonSynchronized);
+                    $this->violationMapper->mapViolation($violation, $form, $allowNonSynchronized);
+                }
+            } finally {
+                if ($this->violationMapper instanceof ResetInterface) {
+                    $this->violationMapper->reset();
+                }
             }
 
             $this->dispatchPostValidateEvent($form);

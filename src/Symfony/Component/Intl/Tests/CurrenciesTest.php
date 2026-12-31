@@ -891,6 +891,19 @@ class CurrenciesTest extends ResourceBundleTestCase
         $this->assertSame(['FRF'], Currencies::forCountry('FR', null, false, new \DateTimeImmutable('2025-01-01', new \DateTimeZone('Etc/UTC'))));
     }
 
+    public function testCurrencyUsedInACountryDuringSeveralPeriods()
+    {
+        $utc = new \DateTimeZone('Etc/UTC');
+
+        $this->assertSame(['XOF'], Currencies::forCountry('ML', true, true, new \DateTimeImmutable('2025-01-01', $utc)));
+        $this->assertSame(['MLF'], Currencies::forCountry('ML', true, true, new \DateTimeImmutable('1970-01-01', $utc)));
+        $this->assertSame(['XOF'], Currencies::forCountry('ML', true, true, new \DateTimeImmutable('1960-01-01', $utc)));
+
+        $this->assertTrue(Currencies::isValidInCountry('PS', 'JOD', true, true, new \DateTimeImmutable('2025-01-01', $utc)));
+        $this->assertFalse(Currencies::isValidInCountry('PS', 'JOD', true, true, new \DateTimeImmutable('1980-01-01', $utc)));
+        $this->assertTrue(Currencies::isValidInCountry('PS', 'JOD', true, true, new \DateTimeImmutable('1960-01-01', $utc)));
+    }
+
     public function testUsdCurrencyDoesNotExistInFranceIn2025()
     {
         $this->assertFalse(Currencies::isValidInCountry('FR', 'USD', true, null, new \DateTimeImmutable('2025-01-01', new \DateTimeZone('Etc/UTC'))));

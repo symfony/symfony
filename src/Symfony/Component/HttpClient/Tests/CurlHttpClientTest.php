@@ -99,6 +99,20 @@ class CurlHttpClientTest extends HttpClientTestCase
         }
     }
 
+    public function testLargeChunkOfTheBodyIsNotCopiedOnEachRead()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $chunk = str_repeat('*', $size = 4 << 20);
+
+        memory_reset_peak_usage();
+        $memory = memory_get_usage();
+        $response = $client->request('PUT', 'http://localhost:'.self::port().'/post', ['body' => (static fn () => yield $chunk)()]);
+
+        $this->assertSame('PUT', $response->toArray()['REQUEST_METHOD']);
+        $this->assertGreaterThanOrEqual($size, $response->getInfo('size_upload'));
+        $this->assertLessThan($size, memory_get_peak_usage() - $memory);
+    }
+
     #[TestWith([''])]
     #[TestWith(['skipped '])]
     public function testRedirect307SendsTheResourceBodyAgain(string $skipped)

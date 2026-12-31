@@ -143,17 +143,17 @@ class XliffFileLoader implements LoaderInterface
                     continue;
                 }
 
-                $sourceText = (string) $translation->source;
+                $sourceText = isset($translation->source) ? $this->getText($translation->source) : '';
                 $source = isset($attributes['resname']) && $attributes['resname'] ? (string) $attributes['resname'] : $sourceText;
                 $targetNode = $translation->target ?? null;
                 $targetAttributes = $targetNode?->attributes();
 
                 // If the xlf file has another encoding specified, try to convert it because
                 // simple_xml will always return utf-8 encoded values
-                $target = $this->utf8ToCharset(null !== $targetNode ? (string) $targetNode : $sourceText, $encoding);
+                $target = $this->utf8ToCharset(null !== $targetNode ? $this->getText($targetNode) : $sourceText, $encoding);
                 $untranslated = null !== $targetNode
                     && 'needs-translation' === (string) $targetAttributes['state']
-                    && \in_array((string) $targetNode, [$source, $sourceText], true);
+                    && \in_array($this->getText($targetNode), [$source, $sourceText], true);
 
                 if (!$untranslated) {
                     $messages[$source] = $target;
@@ -221,13 +221,13 @@ class XliffFileLoader implements LoaderInterface
 
             $attributes = $unit->attributes();
             foreach ($children->segment as $segment) {
-                $sourceText = (string) $segment->source;
+                $sourceText = isset($segment->source) ? $this->getText($segment->source) : '';
                 $source = isset($attributes['name']) ? (string) $attributes['name'] : $sourceText;
                 $targetNode = $segment->target ?? null;
 
                 // If the xlf file has another encoding specified, try to convert it because
                 // simple_xml will always return utf-8 encoded values
-                $messages[$source] = $this->utf8ToCharset(null !== $targetNode ? (string) $targetNode : $sourceText, $encoding);
+                $messages[$source] = $this->utf8ToCharset(null !== $targetNode ? $this->getText($targetNode) : $sourceText, $encoding);
 
                 $metadata = [
                     'source' => $sourceText,
@@ -423,6 +423,14 @@ class XliffFileLoader implements LoaderInterface
     private function formatIcuCase(int|string $caseValue, string $switchType): string
     {
         return (\in_array($switchType, ['plural', 'ordinal'], true) && is_numeric($caseValue) ? '=' : '').$caseValue;
+    }
+
+    /**
+     * Gets the text of an element, including the text inside its inline elements (e.g. <g>, <mrk> or <pc>).
+     */
+    private function getText(\SimpleXMLElement $element): string
+    {
+        return dom_import_simplexml($element)->textContent;
     }
 
     /**

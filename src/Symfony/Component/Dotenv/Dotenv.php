@@ -567,7 +567,7 @@ final class Dotenv
         }
     }
 
-    private function resolveCommands(string $value, array $loadedVars): string
+    private function resolveCommands(string $value, array $loadedVars, array $rawVars = []): string
     {
         if (!str_contains($value, '$')) {
             return $value;
@@ -584,7 +584,7 @@ final class Dotenv
             )
         /x';
 
-        return preg_replace_callback($regex, function ($matches) use ($loadedVars) {
+        return preg_replace_callback($regex, function ($matches) use ($loadedVars, $rawVars) {
             if (1 === \strlen($matches['backslashes']) % 2) {
                 return substr($matches[0], 1);
             }
@@ -605,6 +605,12 @@ final class Dotenv
                     $env[$name] = $value;
                 }
             }
+            foreach ($rawVars as $name => $_) {
+                if (isset($_ENV[$name])) {
+                    // the values of the vars being loaded are still escaped
+                    $env[$name] = str_replace(["\x00", '\\\\'], ['$', '\\'], $_ENV[$name]);
+                }
+            }
             $process->setEnv($env);
 
             try {
@@ -613,7 +619,8 @@ final class Dotenv
                 throw $this->createFormatException(\sprintf('Issue expanding a command (%s)', $process->getErrorOutput()));
             }
 
-            return $matches['backslashes'].rtrim($process->getOutput(), "\n\r");
+            // as in a shell, the output is not expanded again
+            return $matches['backslashes'].str_replace(['\\', '$'], ['\\\\', "\x00"], rtrim($process->getOutput(), "\n\r"));
         }, $value);
     }
 
@@ -882,9 +889,18 @@ final class Dotenv
 
             // Start with a pass that resolves only the self-references, so that they are not expanded again in the vars that use them
             for ($pass = $selfReferencingVars ? -1 : 0; $pass < 5; ++$pass) {
-                $resolved = [];
+                $resolved = $waiting = [];
+                $hasRun = false;
+                // Commands run once and can use any var, so they come after the other vars
+                uksort($rawVars, static fn ($a, $b) => str_contains($_ENV[$a] ?? '', '$(') <=> str_contains($_ENV[$b] ?? '', '$('));
                 foreach (0 > $pass ? $selfReferencingVars : $rawVars as $name => $_) {
                     if (!str_contains($value = $_ENV[$name] ?? '', '$')) {
+                        continue;
+                    }
+
+                    $isCommand = str_contains($value, '$(');
+                    if ($isCommand && $resolved || $this->isWaitingForVars($name, $value, $rawVars)) {
+                        $waiting[$name] = true;
                         continue;
                     }
 
@@ -907,7 +923,7 @@ final class Dotenv
                         }
                     }
 
-                    $resolvedValue = $this->resolveCommands($value, $loadedVars);
+                    $resolvedValue = $this->resolveCommands($value, $loadedVars, $rawVars);
                     $resolvedValue = $this->resolveVariables($resolvedValue, $loadedVars, $rawVars, 0 > $pass ? $name : null);
 
                     if (isset($selfReferencingVars[$name])) {
@@ -925,12 +941,27 @@ final class Dotenv
                     }
 
                     if ($value !== $resolvedValue) {
-                        $resolved[$name] = $resolvedValue;
+                        if ($isCommand) {
+                            // the next commands can use this value
+                            $this->populate([$name => $resolvedValue], true);
+                            $hasRun = true;
+                        } else {
+                            $resolved[$name] = $resolvedValue;
+                        }
                     }
+                }
+                if (!$resolved && $hasRun) {
+                    // commands run once, so running them isn't a level of indirection
+                    --$pass;
+                    continue;
                 }
                 if ($resolved) {
                     $this->populate($resolved, true);
                 } elseif (0 <= $pass) {
+                    if ($waiting) {
+                        throw new VariableCircularReferenceException('Too many levels of variable indirection in env vars: '.implode(', ', array_keys($waiting)).'.');
+                    }
+
                     break;
                 }
             }
@@ -981,5 +1012,23 @@ final class Dotenv
         } else {
             putenv('SYMFONY_DOTENV_PATH='.$path);
         }
+    }
+
+    /**
+     * Commands run once, so they need the final values of the vars that they use, and are never copied to another var.
+     */
+    private function isWaitingForVars(string $name, string $value, array $rawVars): bool
+    {
+        foreach ($rawVars as $other => $_) {
+            if ($name === $other || !preg_match('/\$(?:\(|\{?'.self::VARNAME_REGEX.')/', $otherValue = $_ENV[$other] ?? '')) {
+                continue;
+            }
+
+            if (str_contains($value.$otherValue, '$(') && preg_match('/\$\{?'.$other.'(?![A-Za-z0-9_])/', $value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

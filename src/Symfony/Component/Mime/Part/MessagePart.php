@@ -29,7 +29,8 @@ class MessagePart extends DataPart
         } else {
             $name = 'email.eml';
         }
-        parent::__construct('', $name);
+        // RFC 2046, section 5.2.1 forbids other encodings than "7bit", "8bit" and "binary"
+        parent::__construct('', $name, null, '8bit');
     }
 
     public function getMediaType(): string

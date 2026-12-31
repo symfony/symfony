@@ -279,7 +279,7 @@ class Parser
                         $currentLineNumber = $this->getRealCurrentLineNb();
 
                         $block = $values['value'];
-                        if ($this->isNextLineIndented() || $this->isNextLineInBlockScalar($block)) {
+                        if ($this->isNextLineIndented() || $this->isNextLineInScalar($block)) {
                             $block = $this->prependLine($block, $this->getNextEmbedBlock($this->getCurrentLineIndentation() + \strlen($values['leadspaces']) + 1));
                         }
 
@@ -1541,13 +1541,19 @@ class Parser
     }
 
     /**
-     * Tells whether the next line belongs to a block scalar whose header ends the given value.
+     * Tells whether the next line belongs to a block scalar whose header ends the given value, or to a quoted string that is not closed.
      *
-     * Unlike isNextLineIndented(), empty and comment-like lines are not skipped, as they can be part of the block scalar.
+     * Unlike isNextLineIndented(), empty and comment-like lines are not skipped, as they can be part of the scalar.
      */
-    private function isNextLineInBlockScalar(string $value): bool
+    private function isNextLineInScalar(string $value): bool
     {
-        if ($this->currentLineNb + 1 >= $this->numberOfParsedLines || !self::preg_match('/:[ \t]+(?:'.self::TAG_PATTERN.'[ \t]+)?'.self::BLOCK_SCALAR_HEADER_PATTERN.'$/', $value)) {
+        if ($this->currentLineNb + 1 >= $this->numberOfParsedLines) {
+            return false;
+        }
+
+        if (!self::preg_match('/:[ \t]+(?:'.self::TAG_PATTERN.'[ \t]+)?'.self::BLOCK_SCALAR_HEADER_PATTERN.'$/', $value)
+            && !self::preg_match('/:[ \t]+(?:[!&][^ \t]++[ \t]++){0,2}+(?:"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+\\\\?|\'[^\']*+(?:\'\'[^\']*+)*+)$/', $value)
+        ) {
             return false;
         }
 

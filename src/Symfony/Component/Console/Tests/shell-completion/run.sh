@@ -201,9 +201,7 @@ test_no_command_execution() {
         fish) driver=(fish "$dir/drivers/fish.fish") ;;
     esac
 
-    # a payload must not contain a space: the zsh script re-splits the words, which
-    # breaks it apart and neutralises it by accident, turning the case into a no-op
-    for payload in "\$(>$marker)" "\`>$marker\`"; do
+    for payload in "\$(>$marker)" "\`>$marker\`" "\$(touch $marker)"; do
         name="[$shell] a command substitution on the line is not executed: $payload"
         rm -f "$marker"
 

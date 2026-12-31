@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Form\ChoiceList\View\ChoiceView;
 use Symfony\Component\Form\Exception\LogicException;
@@ -135,6 +136,35 @@ class DateTypeTest extends BaseTypeTestCase
 
         $this->assertEquals(new \DateTime('2010-06-02 UTC'), $form->getData());
         $this->assertEquals('02.06.2010', $form->getViewData());
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testHtml5DateInALocaleWithOtherDigits()
+    {
+        \Locale::setDefault('fa');
+
+        $form = $this->factory->create(static::TESTED_TYPE, new \DateTime('2010-06-02 UTC'), [
+            'model_timezone' => 'UTC',
+            'view_timezone' => 'UTC',
+            'widget' => 'single_text',
+        ]);
+        $view = $form->createView();
+
+        $this->assertSame('date', $view->vars['type']);
+        $this->assertSame('2010-06-02', $view->vars['value']);
+
+        $form->submit('2010-06-03');
+
+        $this->assertEquals(new \DateTime('2010-06-03 UTC'), $form->getData());
+
+        $form = $this->factory->create(static::TESTED_TYPE, new \DateTime('2010-06-02 UTC'), [
+            'html5' => false,
+            'model_timezone' => 'UTC',
+            'view_timezone' => 'UTC',
+            'widget' => 'single_text',
+        ]);
+
+        $this->assertSame('۲۰۱۰-۰۶-۰۲', $form->createView()->vars['value']);
     }
 
     public function testSubmitFromSingleTextDatePoint()

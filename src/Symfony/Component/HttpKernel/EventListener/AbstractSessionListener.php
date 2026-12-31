@@ -40,6 +40,8 @@ abstract class AbstractSessionListener implements EventSubscriberInterface, Rese
 {
     public const NO_AUTO_CACHE_CONTROL_HEADER = 'Symfony-Session-NoAutoCacheControl';
 
+    private string|false|null $cookieLifetime = null;
+
     /**
      * @param array<string, mixed> $sessionOptions
      *
@@ -71,6 +73,7 @@ abstract class AbstractSessionListener implements EventSubscriberInterface, Rese
                     // PHP keeps the id of the previous request when it cannot be reset, e.g. once some output has been sent
                     $previousSessionId = session_id();
                     $sess = $this->getSession();
+                    $this->cookieLifetime = \ini_get('session.cookie_lifetime');
                     $request->setSession($sess);
 
                     /*
@@ -179,6 +182,10 @@ abstract class AbstractSessionListener implements EventSubscriberInterface, Rese
                 } elseif ($sessionId !== $requestSessionCookieId && !$isSessionEmpty) {
                     $expire = 0;
                     $lifetime = $sessionOptions['cookie_lifetime'] ?? null;
+                    if (null !== $this->cookieLifetime && $this->cookieLifetime !== $newLifetime = \ini_get('session.cookie_lifetime')) {
+                        // the lifetime given to migrate() or invalidate() wins over the configured one
+                        $lifetime = (int) $newLifetime;
+                    }
                     if ($lifetime) {
                         $expire = time() + $lifetime;
                     }
@@ -297,9 +304,15 @@ abstract class AbstractSessionListener implements EventSubscriberInterface, Rese
         session_unset();
         $_SESSION = [];
 
-        if (!headers_sent()) { // session id can only be reset when no headers were so we check for headers_sent first
+        if (!headers_sent()) { // session id and ini settings can only be reset when no headers were so we check for headers_sent first
             session_id('');
+
+            if (null !== $this->cookieLifetime) {
+                ini_set('session.cookie_lifetime', $this->cookieLifetime);
+            }
         }
+
+        $this->cookieLifetime = null;
     }
 
     /**

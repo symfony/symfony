@@ -148,9 +148,9 @@ class DateTimeToArrayTransformer extends BaseDateTimeTransformer
                 $value['year'] ?? $this->referenceDate->format('Y'),
                 $value['month'] ?? $this->referenceDate->format('m'),
                 $value['day'] ?? $this->referenceDate->format('d'),
-                $value['hour'] ?? $this->referenceDate->format('H'),
-                $value['minute'] ?? $this->referenceDate->format('i'),
-                $value['second'] ?? $this->referenceDate->format('s')
+                $value['hour'] ?? '00',
+                $value['minute'] ?? '00',
+                $value['second'] ?? '00'
             ),
                 new \DateTimeZone($this->outputTimezone)
             );

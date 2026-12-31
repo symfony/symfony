@@ -195,8 +195,8 @@ class Terminal
                 self::$width = (int) $dimensions[0];
                 self::$height = (int) $dimensions[1];
             }
-        } elseif (!\defined('STDIN') || (\is_resource(\STDIN) && @stream_isatty(\STDIN))) {
-            // stty reads the size of the terminal on the STDIN it inherits, so it always fails when STDIN is not a TTY
+        } elseif (!\defined('STDIN') || self::getTty()) {
+            // stty always fails when none of the standard streams is a TTY
             self::initDimensionsUsingStty();
         }
 
@@ -238,16 +238,31 @@ class Terminal
 
     private static function getSttyColumns(): ?string
     {
-        return self::readFromProcess(['stty', '-a']);
+        // stty reads the size from the terminal of its input: use the one of an output when data is piped to the command
+        return self::readFromProcess(['stty', '-a'], ($tty = self::getTty()) ? [$tty] : []);
     }
 
-    private static function readFromProcess(string|array $command): ?string
+    /**
+     * @return resource|null
+     */
+    private static function getTty()
+    {
+        foreach (['STDIN', 'STDOUT', 'STDERR'] as $stream) {
+            if (\defined($stream) && \is_resource($stream = \constant($stream)) && @stream_isatty($stream)) {
+                return $stream;
+            }
+        }
+
+        return null;
+    }
+
+    private static function readFromProcess(string|array $command, array $stdin = []): ?string
     {
         if (!\function_exists('proc_open')) {
             return null;
         }
 
-        $descriptorspec = [
+        $descriptorspec = $stdin + [
             1 => ['pipe', 'w'],
             2 => ['pipe', 'w'],
         ];

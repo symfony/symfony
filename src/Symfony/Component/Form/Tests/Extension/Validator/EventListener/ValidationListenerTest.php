@@ -22,6 +22,7 @@ use Symfony\Component\Form\FormBuilder;
 use Symfony\Component\Form\FormConfigBuilder;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormFactoryBuilder;
+use Symfony\Component\PropertyAccess\Exception\InvalidPropertyPathException;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -51,7 +52,7 @@ class ValidationListenerTest extends TestCase
 
     private function createForm($name = '', $compound = false)
     {
-        $config = new FormBuilder($name, null, new EventDispatcher(), (new FormFactoryBuilder())->getFormFactory());
+        $config = new FormBuilder($name, null, new EventDispatcher(), (new FormFactoryBuilder())->getFormFactory(), ['error_mapping' => []]);
         $config->setCompound($compound);
 
         if ($compound) {
@@ -111,6 +112,44 @@ class ValidationListenerTest extends TestCase
         $this->listener->validateForm(new FormEvent($form, null));
 
         $this->assertTrue($form->isValid());
+    }
+
+    public function testInvalidFormIsReleasedAfterValidation()
+    {
+        $violation = new ConstraintViolation($this->message, $this->messageTemplate, $this->params, null, 'children[child].data', null, null, null, new FormConstraint());
+        $listener = new ValidationListener(new DummyValidator($violation), new ViolationMapper());
+
+        $form = $this->createForm('', true);
+        $form->add($this->createForm('child'));
+        $form->submit(['child' => 'foo']);
+        $listener->validateForm(new FormEvent($form, null));
+        $this->assertCount(1, $form->get('child')->getErrors());
+
+        $form = \WeakReference::create($form);
+        gc_collect_cycles();
+
+        $this->assertNull($form->get());
+    }
+
+    public function testInvalidFormIsReleasedWhenMappingFails()
+    {
+        $violation = new ConstraintViolation($this->message, $this->messageTemplate, $this->params, null, 'data[', null, null, null, new FormConstraint());
+        $listener = new ValidationListener(new DummyValidator($violation), new ViolationMapper());
+
+        $form = $this->createForm();
+        $form->submit(null);
+
+        try {
+            $listener->validateForm(new FormEvent($form, null));
+            $this->fail('The property path of the violation should be rejected.');
+        } catch (InvalidPropertyPathException $e) {
+            unset($e);
+        }
+
+        $form = \WeakReference::create($form);
+        gc_collect_cycles();
+
+        $this->assertNull($form->get());
     }
 }
 

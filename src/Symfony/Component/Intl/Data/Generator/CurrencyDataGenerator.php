@@ -139,7 +139,7 @@ class CurrencyDataGenerator extends AbstractDataGenerator
     private function generateCurrencyMap(mixed $supplementalDataBundle): array
     {
         /**
-         * @var list<string, list<string, array{from?: string, to?: string, tender?: false}>> $regionsData
+         * @var array<string, array<string, array{from?: string, to?: string, tender?: false, previous?: list<array{from?: string, to?: string, tender?: false}>}>> $regionsData
          */
         $regionsData = [];
 
@@ -185,6 +185,13 @@ class CurrencyDataGenerator extends AbstractDataGenerator
                     if (null === $metadata['tender']) {
                         throw new \RuntimeException('Unexpected boolean value for tender attribute.');
                     }
+                }
+
+                // A currency can come back after a while: ICU lists the periods from the latest to the oldest one
+                if (isset($regionsData[$regionId][$id])) {
+                    $regionsData[$regionId][$id]['previous'][] = $metadata;
+
+                    continue;
                 }
 
                 $regionsData[$regionId][$id] = $metadata;

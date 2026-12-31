@@ -277,8 +277,8 @@ class FormRenderer implements FormRendererInterface
             $text = htmlspecialchars($text, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8');
         } else {
             $text = htmlentities($text, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8');
-            $text = iconv('UTF-8', $charset, $text);
-            $widget = iconv('UTF-8', $charset, $widget);
+            $text = iconv('UTF-8', $charset, mb_encode_numericentity($text, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8'));
+            $widget = iconv('UTF-8', $charset, mb_encode_numericentity($widget, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8'));
         }
 
         return str_replace('{{ widget }}', $widget, $text);

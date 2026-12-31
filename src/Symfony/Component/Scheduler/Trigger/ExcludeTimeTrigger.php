@@ -30,7 +30,8 @@ final class ExcludeTimeTrigger extends AbstractDecoratedTrigger
     {
         $nextRun = $this->inner->getNextRunDate($run);
         if ($nextRun >= $this->from && $nextRun <= $this->until) {
-            return $this->inner->getNextRunDate($this->until);
+            // triggers without a timezone use the one of the date they get
+            return $this->inner->getNextRunDate($this->until->setTimezone($run->getTimezone()));
         }
 
         return $nextRun;

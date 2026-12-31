@@ -2147,6 +2147,37 @@ class SecurityExtensionTest extends TestCase
         yield [['user_checker' => TestUserChecker::class], TestUserChecker::class];
     }
 
+    #[DataProvider('provideTokenHandlers')]
+    public function testFirewallNamedLikeATokenHandler(string $name, array|bool $config)
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'providers' => ['default' => ['id' => 'foo']],
+            'firewalls' => [
+                $name => ['pattern' => '^/a', 'access_token' => ['token_handler' => [$name => $config]]],
+                'api' => ['pattern' => '^/b', 'access_token' => ['token_handler' => [$name => $config]]],
+            ],
+        ]);
+        $container->compile();
+
+        foreach ([$name => '.security.access_token_handler.'.$name, 'api' => 'security.access_token_handler.api'] as $firewall => $handlerId) {
+            $this->assertSame($handlerId, (string) $container->getDefinition('security.authenticator.access_token.'.$firewall)->getArgument(0));
+            $this->assertFalse($container->getDefinition($handlerId)->isAbstract());
+        }
+
+        if ($container->hasDefinition('security.access_token_handler.oidc.command.generate')) {
+            $calls = $container->getDefinition('security.access_token_handler.oidc.command.generate')->getMethodCalls();
+            $this->assertSame(['oidc', 'api'], [$calls[0][1][0], $calls[1][1][0]]);
+        }
+    }
+
+    public static function provideTokenHandlers(): iterable
+    {
+        yield ['oidc', ['algorithms' => ['ES256'], 'keyset' => '{"keys":[]}', 'audience' => 'app', 'issuers' => ['https://www.example.com'], 'enforce_at_jwt_type' => true]];
+        yield ['oidc_user_info', ['base_uri' => 'https://www.example.com/userinfo']];
+        yield ['oauth2', true];
+    }
+
     public function testConfigureCustomFirewallListener()
     {
         $container = $this->getRawContainer();

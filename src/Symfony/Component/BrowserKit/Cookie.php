@@ -164,7 +164,7 @@ class Cookie
 
             if ('secure' === $attribute) {
                 // Ignore the secure flag if the original URI is not given or is not HTTPS
-                if (null === $url || !isset($urlParts['scheme']) || 'https' !== $urlParts['scheme']) {
+                if (null === $url || !isset($urlParts['scheme']) || 'https' !== strtolower($urlParts['scheme'])) {
                     continue;
                 }
 
@@ -183,7 +183,9 @@ class Cookie
                 $attributeValue = trim($elements[1]);
 
                 if ('expires' === $attribute) {
-                    $attributeValue = self::parseDate($attributeValue);
+                    if (null === $attributeValue = self::parseDate($attributeValue)) {
+                        continue;
+                    }
                 } elseif ('max-age' === $attribute) {
                     if (preg_match('/^-?\d+$/D', $attributeValue)) {
                         $maxAge = (int) $attributeValue;
@@ -238,6 +240,10 @@ class Cookie
         // trim single quotes around date if present
         if (($length = \strlen($dateValue)) > 1 && "'" === $dateValue[0] && "'" === $dateValue[$length - 1]) {
             $dateValue = substr($dateValue, 1, -1);
+        }
+
+        if ('' === $dateValue) {
+            return null;
         }
 
         foreach (self::DATE_FORMATS as $dateFormat) {

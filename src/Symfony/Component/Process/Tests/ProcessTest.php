@@ -538,6 +538,20 @@ class ProcessTest extends TestCase
         $this->assertEquals($expectedLength, \strlen($p->getErrorOutput()));
     }
 
+    public function testLargeStringInputIsNotCopiedOnEachWrite()
+    {
+        $size = 16 << 20;
+        $process = $this->getProcessForCode('echo strlen(stream_get_contents(STDIN));');
+        $process->setInput(str_repeat('*', $size));
+
+        memory_reset_peak_usage();
+        $memory = memory_get_usage();
+        $process->run();
+
+        $this->assertSame((string) $size, $process->getOutput());
+        $this->assertLessThan($size, memory_get_peak_usage() - $memory);
+    }
+
     public function testLiveStreamAsInput()
     {
         $stream = fopen('php://memory', 'r+');

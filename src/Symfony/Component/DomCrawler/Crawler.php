@@ -142,10 +142,15 @@ class Crawler implements \Countable, \IteratorAggregate
 
         $charset = preg_match('//u', $content) ? 'UTF-8' : 'ISO-8859-1';
 
+        // as in browsers, the charset of the content type wins over the one of the meta tags, unless the content is not the UTF-8 it claims to be
+        if ($isDeclared = preg_match('/charset *= *["\']?([a-zA-Z\-0-9_:.]+)/i', $type, $m) && $this->supportsCharset($m[1]) && ('UTF-8' === $charset || !preg_match('/^utf-?8$/i', $m[1]))) {
+            $charset = $m[1];
+        }
+
         // http://www.w3.org/TR/encoding/#encodings
         // http://www.w3.org/TR/REC-xml/#NT-EncName
-        $content = preg_replace_callback('/(<meta[^>]+charset *= *["\']?)([a-zA-Z\-0-9_:.]+)/i', function ($m) use (&$charset) {
-            if ('charset=' === $this->convertToHtmlEntities('charset=', $m[2])) {
+        $content = preg_replace_callback('/(<meta[^>]+charset *= *["\']?)([a-zA-Z\-0-9_:.]+)/i', function ($m) use (&$charset, $isDeclared) {
+            if (!$isDeclared && 'charset=' === $this->convertToHtmlEntities('charset=', $m[2])) {
                 $charset = $m[2];
             }
 
@@ -171,10 +176,16 @@ class Crawler implements \Countable, \IteratorAggregate
      */
     public function addHtmlContent(string $content, string $charset = 'UTF-8'): void
     {
+        // the byte order mark is not part of the document and takes precedence over the charset
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+            $charset = 'UTF-8';
+        }
+
         $dom = $this->parseHtml5($content, $charset);
         $this->addDocument($dom);
 
-        $base = $this->filterRelativeXPath('descendant-or-self::base')->extract(['href']);
+        $base = $this->filterRelativeXPath('descendant-or-self::base[@href]')->extract(['href']);
 
         $baseHref = current($base);
         if ($base && $baseHref) {
@@ -384,7 +395,9 @@ class Crawler implements \Countable, \IteratorAggregate
             throw new \InvalidArgumentException('The current node list is empty.');
         }
 
-        return $this->createSubCrawler($this->sibling($this->getNode(0)->parentNode->firstChild));
+        $node = $this->getNode(0)->parentNode?->firstChild;
+
+        return $this->createSubCrawler($node ? $this->sibling($node) : []);
     }
 
     public function matches(string $selector): bool
@@ -948,7 +961,7 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
-            $crawler->add($this->queryXPath($domxpath, $xpath, $node));
+            $crawler->add($this->queryXPath($domxpath, $xpath, $node) ?: null);
         }
 
         return $crawler;
@@ -1074,6 +1087,17 @@ class Crawler implements \Countable, \IteratorAggregate
         } while ($node = $node->$siblingDir);
 
         return $nodes;
+    }
+
+    private function supportsCharset(string $charset): bool
+    {
+        try {
+            \Dom\HTMLDocument::createFromString('', \Dom\HTML_NO_DEFAULT_NS, $charset);
+
+            return true;
+        } catch (\ValueError) {
+            return false;
+        }
     }
 
     private function parseHtml5(string $htmlContent, string $charset = 'UTF-8'): \DOMDocument

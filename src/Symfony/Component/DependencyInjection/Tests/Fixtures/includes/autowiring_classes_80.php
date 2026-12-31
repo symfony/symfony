@@ -326,6 +326,60 @@ class AutowireInlineAttributes3
     }
 }
 
+class AutowireInlineMissingArguments
+{
+    public function __construct(
+        #[AutowireInline(AutowireInlineAttributesBar::class)]
+        public AutowireInlineAttributesBar $inlined,
+    ) {
+    }
+}
+
+class AutowireInlineSelfReference
+{
+    public function __construct(
+        #[AutowireInline(self::class)]
+        public self $inlined,
+    ) {
+    }
+}
+
+class AutowireInlineCircularReference1
+{
+    public function __construct(
+        #[AutowireInline(AutowireInlineCircularReference2::class)]
+        public AutowireInlineCircularReference2 $inlined2,
+    ) {
+    }
+}
+
+class AutowireInlineCircularReference2
+{
+    public function __construct(
+        #[AutowireInline(AutowireInlineCircularReference1::class)]
+        public AutowireInlineCircularReference1 $inlined1,
+    ) {
+    }
+}
+
+class AutowireInlineFiniteRecursion
+{
+    public function __construct(
+        #[AutowireInline(self::class, [new AutowireInline(self::class, [null])])]
+        public ?self $inlined,
+    ) {
+    }
+}
+
+class AutowireInlineMethodArgument
+{
+    public function add(
+        #[AutowireInline(Foo::class)]
+        Foo $foo,
+    ): void {
+    }
+}
+
 class NestedAutowireInlineAttribute
 {
     public function __construct(

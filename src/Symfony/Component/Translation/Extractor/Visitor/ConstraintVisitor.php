@@ -47,18 +47,8 @@ final class ConstraintVisitor extends AbstractVisitor implements NodeVisitor
             return null;
         }
 
-        $parts = $className->getParts();
-        $isConstraintClass = false;
-
-        foreach ($parts as $part) {
-            if (\in_array($part, $this->constraintClassNames, true)) {
-                $isConstraintClass = true;
-
-                break;
-            }
-        }
-
-        if (!$isConstraintClass) {
+        // some constraints, like "Positive", have no validator of the same name
+        if (!str_starts_with($className->toString(), 'Symfony\\Component\\Validator\\Constraints\\') && !array_intersect($className->getParts(), $this->constraintClassNames)) {
             return null;
         }
 
@@ -92,8 +82,6 @@ final class ConstraintVisitor extends AbstractVisitor implements NodeVisitor
                 }
 
                 $messages[] = $item->value->value;
-
-                break;
             }
         }
 

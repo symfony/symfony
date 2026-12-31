@@ -15,8 +15,11 @@ use Symfony\Component\Form\DataAccessorInterface;
 use Symfony\Component\Form\DataMapperInterface;
 use Symfony\Component\Form\Exception\AccessException;
 use Symfony\Component\Form\Extension\Core\DataMapper\DataMapper;
+use Symfony\Component\Form\Flow\ButtonFlowInterface;
+use Symfony\Component\Form\Flow\FormFlowInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\PropertyAccess\Exception\AccessException as PropertyAccessException;
+use Symfony\Component\PropertyAccess\Exception\InvalidArgumentException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchIndexException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
 use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
@@ -77,6 +80,11 @@ class PropertyPathAccessor implements DataAccessorInterface
                 $this->propertyAccessor->setValue($data, $propertyPath, $value);
             } catch (NoSuchPropertyException $e) {
                 throw new NoSuchPropertyException($e->getMessage().' Make the property public, add a setter, or set the "mapped" field option in the form type to be false.', 0, $e);
+            } catch (InvalidArgumentException $e) {
+                // When a button clears the current step of a flow, properties that cannot be null keep their value
+                if (null !== $value || !($flow = $form->getRoot()) instanceof FormFlowInterface || !($button = $flow->getClickedButton()) instanceof ButtonFlowInterface || !$button->isClearSubmission()) {
+                    throw $e;
+                }
             }
         }
     }

@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Traits\RelayClusterProxy;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\RedisSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\SessionHandlerFactory;
@@ -53,6 +54,24 @@ class SessionHandlerFactoryTest extends TestCase
     public function testCreateRedisHandlerFromConnectionObject()
     {
         $handler = SessionHandlerFactory::createHandler($this->createStub(\Redis::class));
+        $this->assertInstanceOf(RedisSessionHandler::class, $handler);
+    }
+
+    #[RequiresPhpExtension('relay')]
+    public function testCreateRedisHandlerFromRelayClusterConnectionObject()
+    {
+        $handler = SessionHandlerFactory::createHandler((new \ReflectionClass(\Relay\Cluster::class))->newInstanceWithoutConstructor());
+        $this->assertInstanceOf(RedisSessionHandler::class, $handler);
+    }
+
+    #[RequiresPhpExtension('relay')]
+    public function testCreateRedisHandlerFromRelayClusterDsn()
+    {
+        if (!class_exists(RelayClusterProxy::class)) {
+            $this->markTestSkipped('symfony/cache 7.3 or higher is required.');
+        }
+
+        $handler = SessionHandlerFactory::createHandler('redis://localhost?redis_cluster=1&class=Relay\Cluster');
         $this->assertInstanceOf(RedisSessionHandler::class, $handler);
     }
 

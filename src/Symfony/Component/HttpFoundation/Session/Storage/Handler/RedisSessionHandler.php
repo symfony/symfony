@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpFoundation\Session\Storage\Handler;
 
 use Predis\Command\Processor\KeyPrefixProcessor;
 use Predis\Response\ErrorInterface;
+use Relay\Cluster as RelayCluster;
 use Relay\Relay;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -47,7 +48,7 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
      * @throws \InvalidArgumentException When unsupported client or options are passed
      */
     public function __construct(
-        private \Redis|Relay|\RedisArray|\RedisCluster|\Predis\ClientInterface $redis,
+        private \Redis|Relay|RelayCluster|\RedisArray|\RedisCluster|\Predis\ClientInterface $redis,
         array $options = [],
     ) {
         if ($diff = array_diff(array_keys($options), ['prefix', 'ttl'])) {
@@ -154,7 +155,7 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
             $clientPrefix = $processor instanceof KeyPrefixProcessor ? $processor->getPrefix() : '';
             $scanPrefix = false;
         } else {
-            $isRelay = $this->redis instanceof Relay;
+            $isRelay = $this->redis instanceof Relay || $this->redis instanceof RelayCluster;
             $clientPrefix = $this->redis->getOption($isRelay ? Relay::OPT_PREFIX : \Redis::OPT_PREFIX);
             $scanOption = $this->redis->getOption($isRelay ? Relay::OPT_SCAN : \Redis::OPT_SCAN);
 
@@ -163,7 +164,8 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
                 $scanOption = current($scanOption);
             }
 
-            $scanPrefix = ($isRelay ? Relay::SCAN_PREFIX : \Redis::SCAN_PREFIX) & $scanOption;
+            // Relay\Cluster ignores the SCAN_PREFIX option
+            $scanPrefix = !$this->redis instanceof RelayCluster && ($isRelay ? Relay::SCAN_PREFIX : \Redis::SCAN_PREFIX) & $scanOption;
         }
 
         $clientPrefixLength = \strlen($clientPrefix ?? '');
@@ -181,7 +183,7 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
             return;
         }
 
-        if ($this->redis instanceof \RedisCluster) {
+        if ($this->redis instanceof \RedisCluster || $this->redis instanceof RelayCluster) {
             foreach ($this->redis->_masters() as $master) {
                 $cursor = null;
                 do {

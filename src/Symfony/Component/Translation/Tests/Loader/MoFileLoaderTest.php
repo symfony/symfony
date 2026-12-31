@@ -112,6 +112,31 @@ class MoFileLoaderTest extends TestCase
         }
     }
 
+    public function testLoadMessagesWithContext()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => [
+            "button\4foo" => 'foo in button',
+            'foo' => 'bar',
+            "menu\4foo" => 'foo in menu',
+            "menu\4file\0files" => "one\0many",
+        ]]);
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            file_put_contents($resource, (new MoFileDumper())->formatCatalogue($catalogue, 'messages'));
+
+            $this->assertSame([
+                "button\4foo" => 'foo in button',
+                'foo' => 'bar',
+                "menu\4file|files" => 'one|many',
+                "menu\4foo" => 'foo in menu',
+                'file|files' => 'one|many',
+            ], (new MoFileLoader())->load($resource, 'en')->all('messages'));
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadEmptyTranslation()
     {
         $loader = new MoFileLoader();

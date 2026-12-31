@@ -16,6 +16,7 @@ use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
+use Symfony\Component\DependencyInjection\Exception\ServiceCircularReferenceException;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\VarExporter\ProxyHelper;
 
@@ -29,17 +30,19 @@ class ResolveAutowireInlineAttributesPass extends AbstractRecursivePass
     protected bool $skipScalars = true;
 
     private int $counter;
+    private array $currentPath;
 
     protected function processValue(mixed $value, bool $isRoot = false): mixed
     {
+        if ($isRoot) {
+            $this->counter = 0;
+            $this->currentPath = [];
+        }
+
         $value = parent::processValue($value, $isRoot);
 
         if (!$value instanceof Definition || !$value->isAutowired() || !$value->getClass() || $value->hasTag('container.ignore_attributes')) {
             return $value;
-        }
-
-        if ($isRoot) {
-            $this->counter = 0;
         }
 
         $isChildDefinition = $value instanceof ChildDefinition;
@@ -91,8 +94,11 @@ class ResolveAutowireInlineAttributesPass extends AbstractRecursivePass
             array_pop($parameters);
         }
         $paramResolverContainer = new ContainerBuilder($this->container->getParameterBag());
+        $currentPath = $this->currentPath;
 
         foreach ($parameters as $index => $parameter) {
+            $path = $currentPath;
+
             if ($isChildDefinition) {
                 $index = 'index_'.$index;
             }
@@ -105,6 +111,12 @@ class ResolveAutowireInlineAttributesPass extends AbstractRecursivePass
             } elseif (!$attribute = $parameter->getAttributes(AutowireInline::class, \ReflectionAttribute::IS_INSTANCEOF)[0] ?? null) {
                 continue;
             } else {
+                $path[] = $name = ($method instanceof \ReflectionMethod ? $method->class.'::' : '').$method->name.'($'.$parameter->name.')';
+
+                if (\in_array($name, $currentPath, true)) {
+                    throw new ServiceCircularReferenceException($this->currentId, $path);
+                }
+
                 $attribute = $attribute->newInstance();
             }
 
@@ -125,7 +137,9 @@ class ResolveAutowireInlineAttributesPass extends AbstractRecursivePass
             $arguments[$isChildDefinition ? '$'.$parameter->name : $index] = new Reference($id);
 
             if ($definition->isAutowired()) {
+                $this->currentPath = $path;
                 $this->processValue($definition);
+                $this->currentPath = $currentPath;
             }
         }
 

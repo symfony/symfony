@@ -97,13 +97,15 @@ final class TreeHelper implements \RecursiveIterator
 
         $this->output->writeln($this->node->getValue());
 
-        $visited = new \SplObjectStorage();
+        $ancestors = [];
         foreach ($treeIterator as $node) {
             $currentNode = $node instanceof TreeNode ? $node : $treeIterator->getInnerIterator()->current();
-            if (isset($visited[$currentNode])) {
+            // a node can be used several times in the tree, but not inside itself
+            $ancestors = \array_slice($ancestors, 0, $treeIterator->getDepth());
+            if (\in_array($currentNode, $ancestors, true)) {
                 throw new \LogicException(\sprintf('Cycle detected at node: "%s".', $currentNode->getValue()));
             }
-            $visited[$currentNode] = true;
+            $ancestors[] = $currentNode;
 
             $this->output->writeln($node);
         }

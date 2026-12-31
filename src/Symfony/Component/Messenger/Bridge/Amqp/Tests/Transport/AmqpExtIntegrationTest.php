@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Cache\CacheItemInterface;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\Amqp\Tests\Fixtures\DummyMessage;
@@ -25,18 +27,22 @@ use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpStamp;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransport;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\Connection;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageForRetryListener;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageToFailureTransportListener;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\DecodeFailedMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Retry\MultiplierRetryStrategy;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
+use Symfony\Component\Messenger\Transport\Serialization\ClaimCheckSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
@@ -709,6 +715,89 @@ class AmqpExtIntegrationTest extends TestCase
         $this->assertContains($failed->last(AmqpReceivedStamp::class)->getAmqpEnvelope()->getExpiration(), [null, '']);
     }
 
+    #[TestWith([PhpSerializer::class])]
+    #[TestWith([Serializer::class])]
+    public function testAClaimIsHandledFromItsRetryOnceItCanBeRetrieved(string $innerSerializerClass)
+    {
+        [$failures, $handled, $failed, $main] = $this->consumeAClaim($innerSerializerClass, 1);
+
+        $this->assertSame([[0, 'Unable to retrieve the claim check.']], $failures);
+        $this->assertEquals([new DummyMessage(str_repeat('x', 1000))], $handled);
+        $this->assertSame([], $failed);
+        $this->assertSame([], iterator_to_array($main->get(), false));
+    }
+
+    #[TestWith([PhpSerializer::class])]
+    #[TestWith([Serializer::class])]
+    public function testAClaimThatCannotBeRetrievedReachesTheFailureTransportAfterItsRetries(string $innerSerializerClass)
+    {
+        [$failures, $handled, $failed, $main, $serializer] = $this->consumeAClaim($innerSerializerClass, \PHP_INT_MAX);
+
+        $this->assertSame([[0, 'Unable to retrieve the claim check.'], [1, 'Unable to retrieve the claim check.'], [2, 'Unable to retrieve the claim check.']], $failures);
+        $this->assertSame([], $handled);
+        $this->assertSame([], iterator_to_array($main->get(), false));
+        $this->assertCount(1, $failed);
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $failed[0]->getMessage());
+        $this->assertEquals(new DummyMessage(str_repeat('x', 1000)), $serializer->decode($failed[0]->getMessage()->encodedEnvelope)->getMessage());
+    }
+
+    private function consumeAClaim(string $innerSerializerClass, int $failedDeliveries): array
+    {
+        $maxRetries = 2;
+        $claims = $failures = $handled = [];
+        $isPoolDown = false;
+        $pool = $this->createStub(CacheItemPoolInterface::class);
+        $pool->method('getItem')->willReturnCallback(function (string $id) use (&$claims, &$isPoolDown): CacheItemInterface {
+            if ($isPoolDown) {
+                throw new \RuntimeException('The pool is down.');
+            }
+
+            $item = $this->createStub(CacheItemInterface::class);
+            $item->method('isHit')->willReturn(isset($claims[$id]));
+            $item->method('get')->willReturn($claims[$id] ?? null);
+            $item->method('set')->willReturnCallback(static function (string $claim) use (&$claims, $id, $item): CacheItemInterface {
+                $claims[$id] = $claim;
+
+                return $item;
+            });
+
+            return $item;
+        });
+        $pool->method('save')->willReturn(true);
+
+        $serializer = new ClaimCheckSerializer(new $innerSerializerClass(), $pool, 1000);
+        $main = $this->createTransport([], $serializer);
+        $failure = $this->createTransport(['exchange' => ['name' => 'messages_failed', 'type' => 'direct', 'default_publish_routing_key' => 'failed'], 'queues' => ['messages_failed' => ['binding_keys' => ['failed']]]], $serializer);
+
+        $main->send(new Envelope(new DummyMessage(str_repeat('x', 1000))));
+        $isPoolDown = true;
+
+        $locator = fn (object $service) => $this->createConfiguredStub(ContainerInterface::class, ['has' => true, 'get' => $service]);
+        $bus = new MessageBus([
+            new DecodeFailedMessageMiddleware($locator($serializer)),
+            new HandleMessageMiddleware(new HandlersLocator([
+                DummyMessage::class => [static function (DummyMessage $message) use (&$handled) { $handled[] = $message; }],
+            ])),
+        ]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1 + min($failedDeliveries, $maxRetries)));
+        $dispatcher->addSubscriber(new SendFailedMessageForRetryListener($locator($main), $locator(new MultiplierRetryStrategy($maxRetries, 0))));
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener($locator($failure)));
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures, &$isPoolDown, $failedDeliveries) {
+            $failures[] = [RedeliveryStamp::getRetryCountFromEnvelope($event->getEnvelope()), $event->getThrowable()->getMessage()];
+            $isPoolDown = \count($failures) < $failedDeliveries;
+        });
+
+        $worker = new Worker(['main' => $main], $bus, $dispatcher);
+        $worker->run(['sleep' => 10000, 'time_limit' => 10]);
+
+        $failed = iterator_to_array($failure->get(), false);
+        array_map($failure->ack(...), $failed);
+        $isPoolDown = false;
+
+        return [$failures, $handled, $failed, $main, $serializer];
+    }
+
     private function assertFailedMessageReachesTheFailureTransport(AmqpTransport $main, AmqpTransport $failure, int $maxRetries = 0, array $stamps = []): Envelope
     {
         $main->send(new Envelope(new DummyMessage('Failing'), $stamps));
@@ -749,7 +838,7 @@ class AmqpExtIntegrationTest extends TestCase
         return $failed[0];
     }
 
-    private function createTransport(array $options = []): AmqpTransport
+    private function createTransport(array $options = [], ?SerializerInterface $serializer = null): AmqpTransport
     {
         $connection = Connection::fromDsn(getenv('MESSENGER_AMQP_DSN'), $options);
         if ('' === ($options['exchange']['name'] ?? null)) {
@@ -761,7 +850,7 @@ class AmqpExtIntegrationTest extends TestCase
         }
         $connection->purgeQueues();
 
-        return new AmqpTransport($connection, new PhpSerializer());
+        return new AmqpTransport($connection, $serializer ?? new PhpSerializer());
     }
 
     private function waitForOutput(Process $process, string $output, $timeoutInSeconds = 10)

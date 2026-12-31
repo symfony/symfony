@@ -88,13 +88,7 @@ class IdReader
 
         $this->om->initializeObject($object);
 
-        $idValue = current($this->classMetadata->getIdentifierValues($object));
-
-        if ($this->associationIdReader) {
-            $idValue = $this->associationIdReader->getIdValue($idValue);
-        }
-
-        return (string) $idValue;
+        return $this->readIdValue($object);
     }
 
     /**
@@ -105,5 +99,13 @@ class IdReader
     public function getIdField(): string
     {
         return $this->idField;
+    }
+
+    private function readIdValue(object $object): string
+    {
+        $idValue = current($this->classMetadata->getIdentifierValues($object));
+
+        // references hold their identifier, reading it doesn't require loading them
+        return $this->associationIdReader ? $this->associationIdReader->readIdValue($idValue) : (string) $idValue;
     }
 }

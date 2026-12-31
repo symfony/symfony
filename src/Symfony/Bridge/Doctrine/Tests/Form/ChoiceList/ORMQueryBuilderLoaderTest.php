@@ -22,6 +22,7 @@ use Doctrine\ORM\Configuration;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -31,8 +32,10 @@ use Symfony\Bridge\Doctrine\Tests\Fixtures\CustomUuidIdType;
 use Symfony\Bridge\Doctrine\Tests\Fixtures\EmbeddedIdentifierEntity;
 use Symfony\Bridge\Doctrine\Tests\Fixtures\GuidIdEntity;
 use Symfony\Bridge\Doctrine\Tests\Fixtures\LegacyQueryMock;
+use Symfony\Bridge\Doctrine\Tests\Fixtures\SingleAssociationToUuidIdEntity;
 use Symfony\Bridge\Doctrine\Tests\Fixtures\SingleIntIdEntity;
 use Symfony\Bridge\Doctrine\Tests\Fixtures\SingleStringIdEntity;
+use Symfony\Bridge\Doctrine\Tests\Fixtures\UuidIdEntity;
 use Symfony\Bridge\Doctrine\Types\UlidType;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Form\Exception\TransformationFailedException;
@@ -254,6 +257,26 @@ class ORMQueryBuilderLoaderTest extends TestCase
         $this->expectExceptionMessageMatches('/^Failed to transform "hello" into "(uuid|ulid|Symfony\\\\Bridge\\\\Doctrine\\\\Tests\\\\Fixtures\\\\CustomUuidIdType)"\.$/');
 
         $loader->getEntitiesByIds('id', ['hello']);
+    }
+
+    public function testUuidOfAnAssociation()
+    {
+        $config = DoctrineTestHelper::createTestConfiguration();
+        DoctrineTestHelper::registerTypes($config, ['uuid' => UuidType::class]);
+
+        $em = DoctrineTestHelper::createTestEntityManager($config);
+        (new SchemaTool($em))->createSchema([
+            $em->getClassMetadata(UuidIdEntity::class),
+            $em->getClassMetadata(SingleAssociationToUuidIdEntity::class),
+        ]);
+
+        $em->persist($associated = new UuidIdEntity(Uuid::fromString('71c5fd46-3f16-4abb-bad7-90ac1e654a2d')));
+        $em->persist($entity = new SingleAssociationToUuidIdEntity($associated));
+        $em->flush();
+
+        $loader = new ORMQueryBuilderLoader($em->createQueryBuilder()->select('e')->from(SingleAssociationToUuidIdEntity::class, 'e'));
+
+        $this->assertSame([$entity], $loader->getEntitiesByIds('entity', ['', '71c5fd46-3f16-4abb-bad7-90ac1e654a2d']));
     }
 
     public function testEmbeddedIdentifierName()

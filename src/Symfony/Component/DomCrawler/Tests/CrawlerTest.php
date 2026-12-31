@@ -384,6 +384,25 @@ class CrawlerTest extends TestCase
     }
 
     #[RequiresPhpExtension('mbstring')]
+    #[DataProvider('provideContentTypesWithCharset')]
+    public function testAddContentReadsTheCharsetOfTheContentType(string $expected, string $content, string $type)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addContent($this->getDoctype().$content, $type);
+        $this->assertSame($expected, $crawler->filterXPath('//p')->text());
+    }
+
+    public static function provideContentTypesWithCharset(): iterable
+    {
+        yield 'no meta tag' => ['Привет', "<p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=windows-1251'];
+        yield 'quoted charset' => ['Привет', "<p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset="windows-1251"'];
+        yield 'another charset in the meta tag' => ['Привет', '<meta charset="iso-8859-1"><p>Привет</p>', 'text/html; charset=utf-8'];
+        yield 'unknown charset' => ['Привет', "<meta charset=\"windows-1251\"><p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=foobar'];
+        yield 'content that is not UTF-8 as claimed' => ['Привет', "<meta charset=\"windows-1251\"><p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=utf-8'];
+        yield 'content that is not UTF-8 as claimed, no meta tag' => ['café', "<p>caf\xE9</p>", 'text/html; charset=utf-8'];
+    }
+
+    #[RequiresPhpExtension('mbstring')]
     public function testAddContentIgnoresCharsetOutsideMetaTags()
     {
         $crawler = $this->createCrawler();

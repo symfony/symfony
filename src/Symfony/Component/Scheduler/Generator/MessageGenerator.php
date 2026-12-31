@@ -78,6 +78,7 @@ final class MessageGenerator implements MessageGeneratorInterface
         }
         $heap = $this->heap($lastTime, $startTime, $lastIndex, $now, $previousHeap, $done);
         $lock = $this->getSchedule()->getLock();
+        $failure = null;
 
         while (!$heap->isEmpty() && $heap->top()[0] <= $now) {
             /** @var \DateTimeImmutable $time */
@@ -118,7 +119,7 @@ final class MessageGenerator implements MessageGeneratorInterface
                 $lockLost = false;
                 $sent = $done[$id] ?? 0;
                 $size = 0;
-                $completed = false;
+                $started = $failed = false;
                 try {
                     $messages = $recurringMessage->getMessages($context);
                     // other providers might not return the same messages after a restart
@@ -128,6 +129,7 @@ final class MessageGenerator implements MessageGeneratorInterface
                     }
 
                     foreach ($messages as $message) {
+                        $started = true;
                         if ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] >= [$time, $index])) {
                             $lockLost = true;
                             break;
@@ -136,7 +138,17 @@ final class MessageGenerator implements MessageGeneratorInterface
                         ++$sent;
                         yield $context => $message;
                     }
-                    $completed = true;
+                } catch (\Throwable $e) {
+                    if ($started) {
+                        throw $e;
+                    }
+
+                    // Let the other due tasks run before the exception stops the worker.
+                    $failure ??= $e;
+                    $failed = true;
+
+                    // Rebuild from the checkpoint on the next poll instead of retrying in this loop.
+                    unset($this->triggerHeap);
                 } finally {
                     // when the lock expired during the run and another worker acquired it, that worker continues from the checkpoint
                     if (!$lockLost && $lock?->isExpired()) {
@@ -147,11 +159,10 @@ final class MessageGenerator implements MessageGeneratorInterface
                         }
                     }
 
-                    // A provider that failed before yielding anything can be retried, unlike one that returned an empty list.
-                    $done[$id] = $sent < $size || (!$completed && 0 === $sent) ? $sent : true;
-                    $isLast = $heap->isEmpty() || $heap->top()[0] > $time;
+                    $done[$id] = $failed || $sent < $size ? $sent : true;
+                    $isLast = ($heap->isEmpty() || $heap->top()[0] > $time) && !\in_array(0, $done, true);
 
-                    if ($lockLost || true !== $done[$id]) {
+                    if ($lockLost || $sent < $size) {
                         $heap->insert([$time, $index, $recurringMessage]);
                     } elseif ($nextTime) {
                         $heap->insert([$nextTime, $index, $recurringMessage]);
@@ -164,9 +175,17 @@ final class MessageGenerator implements MessageGeneratorInterface
                 }
 
                 if ($lockLost) {
+                    if ($failure) {
+                        break;
+                    }
+
                     return;
                 }
             }
+        }
+
+        if ($failure) {
+            throw $failure;
         }
 
         $this->waitUntil = $heap->isEmpty() ? null : $heap->top()[0];
@@ -198,8 +217,8 @@ final class MessageGenerator implements MessageGeneratorInterface
             }
         }
 
-        // On startup, or when another worker did the last runs, probe just before the checkpoint to recover unfinished runs.
-        $behind = !$this->heapInitialized || ($previousHeap && !$previousHeap->isEmpty() && $previousHeap->top()[0] < $time);
+        // On startup, after a provider failure or when another worker did the last runs, recover unfinished runs at the checkpoint.
+        $behind = !$previousHeap || (!$previousHeap->isEmpty() && $previousHeap->top()[0] < $time);
         $probeTime = $behind && $lastIndex >= 0 ? $this->justBefore($time) : $time;
         $rebuilt = $this->heapInitialized;
         $this->heapInitialized = true;

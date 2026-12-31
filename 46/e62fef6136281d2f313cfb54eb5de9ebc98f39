@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-30T19:03:53Z
+
+Not on purpose. They now share the discovery entries, since only the audience differs: b6ac54eae99.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:42:14Z
+
+Thanks for the update @KalimeroMK. I pushed a small change. When the audience of a shared handler is missing, the error now asks to set the `audience` of `token_handler` on the firewall. Setting it on the shared handler is refused.

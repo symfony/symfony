@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T22:23:40Z
+
+Thanks @seb-jean. I pushed a small change before merging. A blank pattern before another Braille pattern is now accepted too, because a Braille paragraph usually starts with two blank cells.

@@ -17,7 +17,7 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
 /**
  * Transforms between a numeric string and a localized number, without losing the digits that a float cannot hold.
  *
- * Numbers that a float holds exactly are handled by the given transformer.
+ * Numbers that a float holds exactly are formatted by the given transformer.
  *
  * @author Oskar Stark <oskarstark@googlemail.com>
  *
@@ -32,6 +32,12 @@ final class NumericStringToLocalizedStringTransformer implements DataTransformer
 
     // the maximum fraction digits of the DECIMAL style, used when the formatter does not tell them
     private const DEFAULT_MAX_FRACTION_DIGITS = 3;
+
+    // spaces and bidi marks are left out of the numbers and of the symbols, as the form trims the marks before the minus sign
+    private const IGNORED_CHARACTERS = [' ', "\t", "\n", "\r", "\0", "\x0b", "\xc2\xa0", "\xe2\x80\xaf", "\u{200E}", "\u{200F}", "\u{061C}"];
+
+    /** @var array<string, array{string, array<int|string, int|string>}> */
+    private static array $localizedSymbols = [];
 
     public function __construct(
         private readonly NumberToLocalizedStringTransformer $transformer,
@@ -61,7 +67,7 @@ final class NumericStringToLocalizedStringTransformer implements DataTransformer
 
     public function reverseTransform(mixed $value): ?string
     {
-        // validates the value and parses the numbers that a float holds
+        // validates the value and parses what is not a plain decimal number, e.g. "1E3"
         if (null === $number = $this->transformer->reverseTransform($value)) {
             return null;
         }
@@ -87,6 +93,10 @@ final class NumericStringToLocalizedStringTransformer implements DataTransformer
         }
 
         [$negative, $integer, $fraction] = $decimal;
+
+        if (\strlen(ltrim($integer.rtrim($fraction, '0'), '0')) <= self::FLOAT_DIGITS) {
+            return null;
+        }
 
         $formatter = $this->createNumberFormatter();
 
@@ -128,29 +138,25 @@ final class NumericStringToLocalizedStringTransformer implements DataTransformer
     }
 
     /**
-     * Turns a localized number that has more significant digits than a float holds into a decimal string, null when a float holds it.
+     * Turns a localized number into a decimal string, null when it is not a plain decimal number.
+     *
+     * The digits are never taken from a float: by default, casting it to a string keeps 14 of them, and number_format() prints the ones past its precision.
      */
     private function parseDecimalString(string $value): ?string
     {
-        if (preg_match_all('/\p{Nd}/u', $value) <= self::FLOAT_DIGITS) {
+        // the given transformer rounds the integer part
+        if (0 > $this->scale) {
             return null;
         }
 
-        $formatter = $this->createNumberFormatter();
-
-        // spaces and bidi marks are left out of the value and of the symbols, as the form trims the marks before the minus sign
-        $ignored = [' ', "\t", "\n", "\r", "\0", "\x0b", "\xc2\xa0", "\xe2\x80\xaf", "\u{200E}", "\u{200F}", "\u{061C}"];
-        $value = str_replace($ignored, '', $value);
+        [$groupingSeparator, $symbols] = $this->getLocalizedSymbols();
+        $value = str_replace(self::IGNORED_CHARACTERS, '', $value);
 
         if ($this->grouping) {
-            $value = str_replace(str_replace($ignored, '', $formatter->getSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL)), '', $value);
+            $value = str_replace($groupingSeparator, '', $value);
         }
 
-        $value = strtr($value, array_flip($this->getLocalizedDigits()) + [
-            str_replace($ignored, '', $formatter->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL)) => '.',
-            str_replace($ignored, '', $formatter->getSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL)) => '-',
-            str_replace($ignored, '', $formatter->getSymbol(\NumberFormatter::PLUS_SIGN_SYMBOL)) => '+',
-        ]);
+        $value = strtr($value, $symbols);
 
         if (null === $decimal = self::splitDecimalString($value)) {
             return null;
@@ -171,7 +177,7 @@ final class NumericStringToLocalizedStringTransformer implements DataTransformer
     }
 
     /**
-     * Splits a plain decimal string that has more significant digits than a float holds, null for any other value.
+     * Splits a plain decimal string, null for any other value.
      *
      * @return array{bool, string, string}|null The sign, the integer part without leading zeros and the fraction digits
      */
@@ -181,14 +187,7 @@ final class NumericStringToLocalizedStringTransformer implements DataTransformer
             return null;
         }
 
-        $integer = ltrim($matches[2], '0') ?: '0';
-        $fraction = $matches[3] ?? '';
-
-        if (\strlen(ltrim($integer.rtrim($fraction, '0'), '0')) <= self::FLOAT_DIGITS) {
-            return null;
-        }
-
-        return ['-' === $matches[1], $integer, $fraction];
+        return ['-' === $matches[1], ltrim($matches[2], '0') ?: '0', $matches[3] ?? ''];
     }
 
     /**
@@ -238,6 +237,33 @@ final class NumericStringToLocalizedStringTransformer implements DataTransformer
         $digits = $i < 0 ? '1'.$digits : substr_replace($digits, (string) ((int) $digits[$i] + 1), $i, 1);
 
         return [substr($digits, 0, \strlen($digits) - $scale) ?: '0', substr($digits, \strlen($digits) - $scale)];
+    }
+
+    /**
+     * @return array{string, array<int|string, int|string>} The grouping separator, and the characters of a decimal string indexed by the ones of the locale
+     */
+    private function getLocalizedSymbols(): array
+    {
+        $locale = $this->locale ?? \Locale::getDefault();
+
+        if (isset(self::$localizedSymbols[$locale])) {
+            return self::$localizedSymbols[$locale];
+        }
+
+        if (\count(self::$localizedSymbols) >= 64) {
+            unset(self::$localizedSymbols[array_key_first(self::$localizedSymbols)]);
+        }
+
+        $formatter = $this->createNumberFormatter();
+
+        return self::$localizedSymbols[$locale] = [
+            str_replace(self::IGNORED_CHARACTERS, '', $formatter->getSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL)),
+            array_flip($this->getLocalizedDigits()) + [
+                str_replace(self::IGNORED_CHARACTERS, '', $formatter->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL)) => '.',
+                str_replace(self::IGNORED_CHARACTERS, '', $formatter->getSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL)) => '-',
+                str_replace(self::IGNORED_CHARACTERS, '', $formatter->getSymbol(\NumberFormatter::PLUS_SIGN_SYMBOL)) => '+',
+            ],
+        ];
     }
 
     /**

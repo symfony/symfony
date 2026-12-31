@@ -22,6 +22,9 @@ class Foo
         'message' => 'custom Isbn message from attribute with options as array',
     ])]
     public string $isbn2;
+
+    #[Assert\Positive(message: 'custom Positive message from attribute')]
+    public int $positive;
 }
 
 class Foo2
@@ -36,5 +39,11 @@ class Foo2
         $constraint3 = new Assert\Isbn(message: 'custom Isbn message from named argument');
         $constraint4 = new Assert\Length(exactMessage: 'custom Length exact message from named argument');
         $constraint5 = new Assert\Length(exactMessage: 'custom Length exact message from named argument 1/2', minMessage: 'custom Length min message from named argument 2/2');
+        $constraint6 = new Assert\Length([
+            'min' => 6,
+            'max' => 50,
+            'minMessage' => 'custom Length min message with options as array',
+            'maxMessage' => 'custom Length max message with options as array',
+        ]);
     }
 }

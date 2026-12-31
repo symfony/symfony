@@ -141,6 +141,36 @@ class JsonLinesHttpClientTest extends TestCase
         $response->getContent();
     }
 
+    public function testBufferAndTraceOptionsAreInheritedAndCanBeOverridden()
+    {
+        $traces = [];
+        $client = new JsonLinesHttpClient(new MockHttpClient(static function ($method, $url, $options) use (&$traces) {
+            $traces[] = $options['extra']['trace_content'];
+
+            return new MockResponse("1\n2\n");
+        }));
+        $buffer = fopen('php://temp', 'w+');
+        $configured = $client->withOptions(['buffer' => $buffer, 'extra' => ['trace_content' => 100]])->withOptions(['timeout' => 5]);
+
+        self::getValues($configured, $configured->request('GET', 'https://example.com/'));
+        self::getValues($configured, $configured->request('GET', 'https://example.com/', ['buffer' => false, 'extra' => ['trace_content' => true]]));
+        self::getValues($client, $client->request('GET', 'https://example.com/'));
+
+        $this->assertSame("1\n2\n", stream_get_contents($buffer, -1, 0));
+        $this->assertSame([100, true, false], $traces);
+    }
+
+    public function testLastLineWithoutNewlineIsNotBufferedByDefault()
+    {
+        $client = new JsonLinesHttpClient(new MockHttpClient(new MockResponse('1')));
+        $response = $client->request('GET', 'https://example.com/');
+
+        $this->assertSame([1], self::getValues($client, $response));
+
+        $this->expectException(TransportException::class);
+        $response->getContent();
+    }
+
     public function testErrorResponse()
     {
         $client = new JsonLinesHttpClient(new MockHttpClient(new MockResponse("{\n\"error\": true\n}", ['http_code' => 503])));
@@ -158,8 +188,10 @@ class JsonLinesHttpClientTest extends TestCase
     public function testEmptyResponse()
     {
         $client = new JsonLinesHttpClient(new MockHttpClient(new MockResponse('')));
+        $response = $client->request('GET', 'https://example.com/');
 
-        $this->assertSame([], self::getValues($client, $client->request('GET', 'https://example.com/')));
+        $this->assertSame([], self::getValues($client, $response));
+        $this->assertSame('', $response->getContent());
     }
 
     private static function getValues(JsonLinesHttpClient $client, ResponseInterface $response): array

@@ -32,6 +32,9 @@ final class JsonLinesHttpClient implements HttpClientInterface, ResetInterface
     use AsyncDecoratorTrait;
 
     private bool $sendAccept = true;
+    /** @var bool|\Closure|resource */
+    private $buffer = false;
+    private bool|int $traceContent = false;
 
     public function __construct(?HttpClientInterface $client = null)
     {
@@ -40,8 +43,8 @@ final class JsonLinesHttpClient implements HttpClientInterface, ResetInterface
 
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
-        $options += ['buffer' => false];
-        $options['extra'] = ($options['extra'] ?? []) + ['trace_content' => false];
+        $options += ['buffer' => $this->buffer];
+        $options['extra'] = ($options['extra'] ?? []) + ['trace_content' => $this->traceContent];
 
         if ($this->sendAccept && !self::hasAcceptHeader($options['headers'] ?? [])) {
             $options['headers']['Accept'] = 'application/jsonl, application/x-ndjson';
@@ -98,6 +101,8 @@ final class JsonLinesHttpClient implements HttpClientInterface, ResetInterface
     {
         $clone = clone $this;
         $clone->client = $this->client->withOptions($options);
+        $clone->buffer = $options['buffer'] ?? $this->buffer;
+        $clone->traceContent = $options['extra']['trace_content'] ?? $this->traceContent;
         $clone->sendAccept = $this->sendAccept && !self::hasAcceptHeader($options['headers'] ?? []);
 
         return $clone;

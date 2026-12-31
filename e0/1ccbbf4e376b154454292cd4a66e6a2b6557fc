@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T09:17:55Z
+
+Good catch, thanks. I tried this with the real validator.
+
+On 8.1 and higher, the form is released as soon as it's validated. On 7.4, the constraint validators also keep their last context, and this context contains the form. So there, the form is released with the next validated form. I added this to the description.

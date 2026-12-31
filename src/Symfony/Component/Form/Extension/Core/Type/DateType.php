@@ -90,7 +90,9 @@ class DateType extends AbstractType
                 $dateFormat,
                 $timeFormat,
                 $calendar,
-                $pattern
+                $pattern,
+                // HTML5 date inputs only know ASCII digits
+                $options['html5'] && self::HTML5_FORMAT === $options['format'] ? 'en' : null
             ));
         } else {
             if ('' !== $pattern && (!str_contains($pattern, 'y') || !str_contains($pattern, 'M') || !str_contains($pattern, 'd'))) {

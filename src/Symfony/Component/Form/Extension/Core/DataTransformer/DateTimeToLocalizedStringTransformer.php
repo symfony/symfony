@@ -46,6 +46,7 @@ class DateTimeToLocalizedStringTransformer extends BaseDateTimeTransformer
      * @param int|null          $timeFormat     The time format
      * @param int|\IntlCalendar $calendar       One of the \IntlDateFormatter calendar constants or an \IntlCalendar instance
      * @param string|null       $pattern        A pattern to pass to \IntlDateFormatter
+     * @param string|null       $locale         The locale of the string, the default one when null
      *
      * @throws UnexpectedTypeException If a format is not supported or if a timezone is not a string
      */
@@ -56,6 +57,7 @@ class DateTimeToLocalizedStringTransformer extends BaseDateTimeTransformer
         ?int $timeFormat = null,
         private int|\IntlCalendar $calendar = \IntlDateFormatter::GREGORIAN,
         private ?string $pattern = null,
+        private ?string $locale = null,
     ) {
         parent::__construct($inputTimezone, $outputTimezone);
 
@@ -160,14 +162,15 @@ class DateTimeToLocalizedStringTransformer extends BaseDateTimeTransformer
 
         $calendar = $this->calendar;
         $pattern = $this->pattern;
+        $locale = $this->locale ?? \Locale::getDefault();
 
         if (\IntlDateFormatter::GREGORIAN === $calendar && class_exists(\IntlGregorianCalendar::class, false)) {
             // ICU uses the Julian calendar before October 1582, PHP always uses the Gregorian one
-            $calendar = new \IntlGregorianCalendar($timezone, \Locale::getDefault());
+            $calendar = new \IntlGregorianCalendar($timezone, $locale);
             $calendar->setGregorianChange(-\PHP_FLOAT_MAX);
         }
 
-        $intlDateFormatter = new \IntlDateFormatter(\Locale::getDefault(), $dateFormat, $timeFormat, $timezone, $calendar, $pattern ?? '');
+        $intlDateFormatter = new \IntlDateFormatter($locale, $dateFormat, $timeFormat, $timezone, $calendar, $pattern ?? '');
         $intlDateFormatter->setLenient(false);
 
         return $intlDateFormatter;

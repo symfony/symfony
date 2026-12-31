@@ -23,6 +23,8 @@ class ConsoleSectionOutput extends StreamOutput
 {
     private array $content = [];
     private int $lines = 0;
+    /** @var int[] the number of rows that each line of the content takes in the terminal */
+    private array $heights = [];
     private array $sections;
     private Terminal $terminal;
     private int $maxHeight = 0;
@@ -48,9 +50,9 @@ class ConsoleSectionOutput extends StreamOutput
     public function setMaxHeight(int $maxHeight): void
     {
         // when changing max height, clear output of current section and redraw again with the new height
-        $previousMaxHeight = $this->maxHeight;
+        $visibleHeight = $this->getVisibleLines()[1];
         $this->maxHeight = $maxHeight;
-        $existingContent = $this->popStreamContentUntilCurrentSection($previousMaxHeight ? min($previousMaxHeight, $this->lines) : $this->lines);
+        $existingContent = $this->popStreamContentUntilCurrentSection($visibleHeight);
 
         $visibleContent = $this->getVisibleContent();
         parent::doWrite($visibleContent, '' !== $visibleContent && !str_ends_with($visibleContent, \PHP_EOL));
@@ -68,14 +70,17 @@ class ConsoleSectionOutput extends StreamOutput
             return;
         }
 
+        $visibleHeight = $this->getVisibleLines()[1];
+
         if ($lines) {
-            $width = $this->terminal->getWidth();
-            foreach (array_splice($this->content, -$lines) as $line) {
-                $lines += $this->getDisplayHeight($line, $width) - 1;
+            array_splice($this->content, -$lines);
+            foreach (array_splice($this->heights, -$lines) as $height) {
+                $lines += $height - 1;
             }
         } else {
             $lines = $this->lines;
             $this->content = [];
+            $this->heights = [];
         }
 
         $previousLines = $this->lines;
@@ -87,7 +92,7 @@ class ConsoleSectionOutput extends StreamOutput
 
         if ($this->maxHeight && $previousLines > $this->maxHeight) {
             // the section was scrolled: redraw it to show the lines that are visible again
-            $erasedContent = $this->popStreamContentUntilCurrentSection($this->maxHeight);
+            $erasedContent = $this->popStreamContentUntilCurrentSection($visibleHeight);
             parent::doWrite($this->getVisibleContent(), false);
             parent::doWrite($erasedContent, false);
 
@@ -111,8 +116,9 @@ class ConsoleSectionOutput extends StreamOutput
         // Replace own content and write everything in a single cursor-up + erase
         // pass, to avoid the flicker (and the line-eating artifacts on some
         // terminals) caused by calling clear() then writeln() back-to-back.
-        $linesCleared = $this->lines;
+        $visibleHeight = $this->getVisibleLines()[1];
         $this->content = [];
+        $this->heights = [];
         $this->lines = 0;
 
         if (!is_iterable($message)) {
@@ -123,7 +129,7 @@ class ConsoleSectionOutput extends StreamOutput
             $this->addContent($this->getFormatter()->format($line) ?? '', true);
         }
 
-        $erasedContent = $this->popStreamContentUntilCurrentSection($this->maxHeight ? min($this->maxHeight, $linesCleared) : $linesCleared);
+        $erasedContent = $this->popStreamContentUntilCurrentSection($visibleHeight);
 
         parent::doWrite($this->getVisibleContent(), false);
         parent::doWrite($erasedContent, false);
@@ -136,11 +142,7 @@ class ConsoleSectionOutput extends StreamOutput
 
     public function getVisibleContent(): string
     {
-        if (0 === $this->maxHeight) {
-            return $this->getContent();
-        }
-
-        return implode('', \array_slice($this->content, -$this->maxHeight));
+        return implode('', $this->getVisibleLines()[0]);
     }
 
     /**
@@ -172,7 +174,7 @@ class ConsoleSectionOutput extends StreamOutput
                 && !str_ends_with($lastLine, \PHP_EOL)
             ) {
                 // deduct the line count of the previous line
-                $this->lines -= $this->getDisplayHeight($lastLine, $width);
+                $this->lines -= array_pop($this->heights);
                 // concatenate previous and new line
                 $lineContent = $lastLine.$lineContent;
                 // replace last entry of `$this->content` with the new expanded line
@@ -182,7 +184,7 @@ class ConsoleSectionOutput extends StreamOutput
                 $this->content[] = $lineContent;
             }
 
-            $linesAdded += $this->getDisplayHeight($lineContent, $width);
+            $linesAdded += $this->heights[] = $this->getDisplayHeight($lineContent, $width);
         }
 
         $this->lines += $linesAdded;
@@ -196,6 +198,7 @@ class ConsoleSectionOutput extends StreamOutput
     public function addNewLineOfInputSubmit(): void
     {
         $this->content[] = \PHP_EOL;
+        $this->heights[] = 1;
         ++$this->lines;
     }
 
@@ -220,14 +223,14 @@ class ConsoleSectionOutput extends StreamOutput
         // Check if the previous line (last entry of `$this->content`) needs to be continued
         // (i.e. does not end with a line break). In which case, it needs to be erased first.
         $deleteLastLine = ($lastLine = end($this->content) ?: '') && !str_ends_with($lastLine, \PHP_EOL);
-        $linesToClear = $deleteLastLine ? $this->getDisplayHeight($lastLine, $this->terminal->getWidth()) : 0;
-        $previousLines = $this->lines;
+        $linesToClear = $deleteLastLine ? end($this->heights) : 0;
+        $visibleHeight = $this->getVisibleLines()[1];
 
         $this->addContent($message, $newline);
 
         if ($this->maxHeight > 0 && $this->lines > $this->maxHeight) {
             // on overflow, clear the lines displayed so far and redraw the section (to remove the first lines)
-            $erasedContent = $this->popStreamContentUntilCurrentSection(min($this->maxHeight, $previousLines));
+            $erasedContent = $this->popStreamContentUntilCurrentSection($visibleHeight);
             $visibleContent = $this->getVisibleContent();
             parent::doWrite($visibleContent, !str_ends_with($visibleContent, \PHP_EOL));
             parent::doWrite($erasedContent, false);
@@ -244,6 +247,27 @@ class ConsoleSectionOutput extends StreamOutput
     }
 
     /**
+     * Returns the last lines that fit in the max height, and the number of rows they take in the terminal.
+     *
+     * @return array{string[], int}
+     */
+    private function getVisibleLines(): array
+    {
+        if (!$this->maxHeight || $this->lines <= $this->maxHeight) {
+            return [$this->content, $this->lines];
+        }
+
+        // the last line is always visible, even when it is higher than the section
+        $first = \count($this->content) - 1;
+        $height = $this->heights[$first];
+        while ($height < $this->maxHeight && $height + $this->heights[$first - 1] <= $this->maxHeight) {
+            $height += $this->heights[--$first];
+        }
+
+        return [\array_slice($this->content, $first), $height];
+    }
+
+    /**
      * At initial stage, cursor is at the end of stream output. This method makes cursor crawl upwards until it hits
      * current section. Then it erases content it crawled through. Optionally, it erases part of current section too.
      */
@@ -257,7 +281,7 @@ class ConsoleSectionOutput extends StreamOutput
                 break;
             }
 
-            $numberOfLinesToClear += $section->maxHeight ? min($section->lines, $section->maxHeight) : $section->lines;
+            $numberOfLinesToClear += $section->getVisibleLines()[1];
             if ('' !== $sectionContent = $section->getVisibleContent()) {
                 if (!str_ends_with($sectionContent, \PHP_EOL)) {
                     $sectionContent .= \PHP_EOL;

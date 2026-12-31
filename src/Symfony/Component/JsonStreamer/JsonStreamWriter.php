@@ -120,7 +120,7 @@ final class JsonStreamWriter implements StreamWriterInterface
      */
     public static function create(array $transformers = [], ?string $streamWritersDir = null, NameConverterInterface|SerializerNameConverterInterface|null $nameConverter = null): self
     {
-        $streamWritersDir ??= sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__.($nameConverter ? $nameConverter::class : '')).'/write';
+        $streamWritersDir ??= StreamerDumper::getDefaultCacheDir($nameConverter).'/write';
         $transformers += [
             \DateTimeInterface::class => new DateTimeValueObjectTransformer(),
             \DateInterval::class => new DateIntervalValueObjectTransformer(),

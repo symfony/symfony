@@ -86,6 +86,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\DivideStringAndCas
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\HeightValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\StringToBooleanValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\ValueObject\Height;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Component\Uid\Ulid;
@@ -120,6 +121,23 @@ class JsonStreamReaderTest extends TestCase
             $this->assertNotEmpty(glob($dir.'/*.php'));
         } finally {
             $filesystem->remove($dir);
+        }
+    }
+
+    public function testDifferentConfigurationsOfTheSameNameConverterDoNotShareGeneratedCode()
+    {
+        $type = Type::object(CamelCaseDummy::class);
+        $snakeCase = new CamelCaseToSnakeCaseNameConverter(['firstName']);
+        $camelCase = new CamelCaseToSnakeCaseNameConverter(['owner']);
+        $dirs = [StreamerDumper::getDefaultCacheDir($snakeCase).'/read', StreamerDumper::getDefaultCacheDir($camelCase).'/read'];
+        $filesystem = new Filesystem();
+        $filesystem->remove($dirs);
+
+        try {
+            $this->assertSame('Jane', JsonStreamReader::create([], null, $snakeCase)->read('{"first_name":"Jane","ownerId":1}', $type)->firstName);
+            $this->assertSame('John', JsonStreamReader::create([], null, $camelCase)->read('{"firstName":"John","ownerId":2}', $type)->firstName);
+        } finally {
+            $filesystem->remove($dirs);
         }
     }
 

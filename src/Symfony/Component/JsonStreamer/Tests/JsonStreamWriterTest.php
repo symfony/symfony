@@ -87,6 +87,7 @@ use Symfony\Component\JsonStreamer\Transformer\DateTimeValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\PropertyValueTransformerInterface;
 use Symfony\Component\JsonStreamer\Transformer\UuidValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\Uid\Ulid;
 use Symfony\Component\Uid\Uuid;
@@ -120,6 +121,26 @@ class JsonStreamWriterTest extends TestCase
             $this->assertNotEmpty(glob($dir.'/*.php'));
         } finally {
             $filesystem->remove($dir);
+        }
+    }
+
+    public function testDifferentConfigurationsOfTheSameNameConverterDoNotShareGeneratedCode()
+    {
+        $type = Type::object(CamelCaseDummy::class);
+        $dummy = new CamelCaseDummy();
+        $dummy->firstName = 'Jane';
+        $dummy->owner = 1;
+        $snakeCase = new CamelCaseToSnakeCaseNameConverter(['firstName']);
+        $camelCase = new CamelCaseToSnakeCaseNameConverter(['owner']);
+        $dirs = [StreamerDumper::getDefaultCacheDir($snakeCase).'/writ', StreamerDumper::getDefaultCacheDir($camelCase).'/writ'];
+        $filesystem = new Filesystem();
+        $filesystem->remove($dirs);
+
+        try {
+            $this->assertSame('{"first_name":"Jane","ownerId":1}', (string) JsonStreamWriter::create([], null, $snakeCase)->write($dummy, $type));
+            $this->assertSame('{"firstName":"Jane","ownerId":1}', (string) JsonStreamWriter::create([], null, $camelCase)->write($dummy, $type));
+        } finally {
+            $filesystem->remove($dirs);
         }
     }
 

@@ -240,6 +240,8 @@ class FormValidator extends ConstraintValidator
     private function validateEmptyArguments(FormInterface $form, MissingConstructorArgumentsException $failure, Form $formConstraint): void
     {
         $groups = $this->getValidationGroups($form);
+        $locale = $form->getRoot()->getConfig()->getOption('error_translation_locale');
+        $validator = $this->context->getValidator();
 
         foreach ($failure->emptyForms as $property => $emptyForm) {
             $path = \sprintf('children[%s]', $emptyForm->getName());
@@ -248,7 +250,11 @@ class FormValidator extends ConstraintValidator
                 $path = \sprintf('children[%s].', $parent->getName()).$path;
             }
 
-            $violations = $groups ? $this->context->getValidator()->validatePropertyValue($failure->class, $property, $emptyForm->getData(), $groups) : [];
+            if ($groups && null !== $locale && method_exists($context = $validator->startContext(), 'inLocale')) {
+                $violations = $context->inLocale($locale)->validatePropertyValue($failure->class, $property, $emptyForm->getData(), $groups)->getViolations();
+            } else {
+                $violations = $groups ? $validator->validatePropertyValue($failure->class, $property, $emptyForm->getData(), $groups) : [];
+            }
 
             $this->context->setConstraint($formConstraint);
 

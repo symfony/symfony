@@ -1,0 +1,111 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-24T13:26:10Z
+
+This looks like a new feature to me: these property paths were never documented, and making them behave like nested data is new behavior. So this should target 8.2 (with milestone 8.3, since 8.2 is in feature freeze).
+(please change the base branch to 8.2 and rebase)
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-11-24T15:07:26Z
+
+Fair enough, rebased onto `8.2` and changed the base branch. Dropped the 7.4 `LegacyType` / `type-info` BC code and wired up `SKIP_INVALID_ATTRIBUTES` / template types while at it.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-10T11:00:27Z
+
+Rebased onto 8.3 and resolved the conflicts, added the 8.3 changelog entry, and adjusted property-path context handling for ignored_groups and alternate attribute spellings. All checks are green (Psalm failed while generating the 8.3 baseline before checking out the PR). Ready for a look when you have time, @nicolas-grekas.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-30T15:51:44Z
+
+Thanks for the thorough review @chalasr!
+
+All four BC issues you spotted are valid, and I'll fix them and add regression tests for each:
+- Use the existing object's concrete class for any synthesized container when an object is already populated (fixes both interface-typed properties like `CompanyInterface` and union types holding a different member).
+- Merge existing array values recursively along synthesized container paths down to the leaf so deeper sibling keys are preserved.
+- Fall back to the `PropertyAccess` path for existing parents that `ObjectNormalizer` cannot populate via nested denormalization (such as `\stdClass` or `\ArrayObject`).
+- Defer the nullsafe all-null decision until after instantiation (or account for default property values) so default constructor instances like `public ?Company $company = new Company()` are kept instead of overwritten with `null`.
+
+On the three behavioral changes (`"2020"` for `?int` following Serializer's type enforcement, respecting `#[Ignore]` on the nested class, and invoking a custom denormalizer registered for the parent class), yes, those are intended consequences of going through the regular nested denormalization pipeline. I'll document them in `UPGRADE-8.3.md` and rebase the branch onto `8.3`.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-30T15:53:53Z
+
+The cases that @chalasr lists have the same cause. The existing object is denormalized again, instead of being written through.
+
+Before you work on these cases, what about reducing the scope to the first problem of #68362? `getType()` would follow the declared types along the path, to find the type of the last property. The property accessor would still write the value:
+
+```php
+private function getPropertyPathType(string $class, string $path): ?Type
+{
+    $propertyPath = new PropertyPath($path);
+    $type = null;
+    $nullSafe = false;
+
+    foreach ($propertyPath->getElements() as $i => $element) {
+        $nullSafe = $nullSafe || $propertyPath->isNullSafe($i);
+
+        while ($type instanceof NullableType) {
+            $type = $type->getWrappedType();
+        }
+
+        if ($propertyPath->isIndex($i)) {
+            if (!$type instanceof CollectionType) {
+                return null;
+            }
+            $type = $type->getCollectionValueType();
+            continue;
+        }
+
+        if (null !== $type) {
+            if (!$type instanceof ObjectType) {
+                return null;
+            }
+            $class = $type->getClassName();
+        }
+
+        if (null === $type = $this->getType($class, $element)) {
+            return null;
+        }
+    }
+
+    return $nullSafe ? Type::nullable($type) : $type;
+}
+```
+
+I tried this with an interface type, a union type and a Doctrine collection. The existing objects are written like on 8.3. Groups, `ignored_groups`, `allow_extra_attributes` and `attributes` then apply to the value like for any other attribute. Missing objects would still not be created, but a getter/setter pair covers this. WDYT?
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-30T16:13:18Z
+
+Good call @nicolas-grekas, that is much cleaner and avoids all four BC regressions @chalasr caught (and avoids re-denormalizing existing objects altogether).
+
+I rebased onto `8.3` and updated the PR to this scoped approach:
+- `AbstractObjectNormalizer::getType()` now resolves the leaf type along mapped property paths (properties, nullsafe segments, `CollectionType`, `ArrayShapeType`, `ObjectShapeType`, and `GenericType` with template substitution), while keeping `PropertyAccessor` to write into existing objects.
+- Tracked the resolved leaf `[class, attribute]` target for property-ending paths so `adaptTypeToWriteTarget()` and `isNullAllowed()` inspect the leaf property (e.g. a typed collection property on the nested class) instead of falling back to the outer class.
+- Added tests covering all the existing-object cases (@chalasr's interface, union, deep array, `\stdClass`, `\ArrayObject`, and constructor-default nullsafe cases), collections, shapes, generics, `DEEP_OBJECT_TO_POPULATE`, and context options (`groups`, `ignored_groups`, `attributes`, `allow_extra_attributes`, `disable_type_enforcement`, `skip_invalid_attributes`, `collect_denormalization_errors`, `callbacks`, per-attribute `datetime_format`).
+- Documented the stricter leaf type enforcement in `UPGRADE-8.3.md`.
+
+I changed the PR header to `Related to #68362` since missing parents are out of scope now, let me know if you'd rather close #68362 with this PR instead.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T18:23:13Z
+
+Thanks for the quick update, this is much simpler!
+
+I pushed some small changes to your branch, each one with a test:
+
+- Only the paths that the class metadata declares are followed. A custom normalizer can accept any key of the input, so `company.name` could be a plain key there.
+- With a discriminator map, the type of a property came from the first mapped class. A valid value for a `Dog` was then refused because of the type in `Cat`. Such values are written as before now.
+- With `deep_object_to_populate`, a missing index threw an exception when the property accessor is configured to throw on invalid indexes.
+- A class that doesn't exist in a PHPDoc caused a PHP warning.
+
+The upgrade note now says that callbacks get the denormalized value. Before this PR, a callback was the way to create the `DateTimeImmutable`, so this can affect existing apps.
+
+About #68362: yes, let's close it with this PR. Missing objects can be created by a getter/setter pair.

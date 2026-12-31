@@ -20,11 +20,27 @@ use Symfony\Component\CircuitBreaker\Storage\InMemoryStateStore;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Transport\FailoverTransport;
 use Symfony\Component\Mailer\Transport\NullTransport;
+use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mailer\Transport\Transports;
 use Symfony\Component\Mime\Email;
 
 class CircuitBreakerTransportTest extends TestCase
 {
+    public function testClosingTransportsStopsDecoratedSmtpTransports()
+    {
+        $primary = $this->createMock(SmtpTransport::class);
+        $primary->expects($this->once())->method('stop');
+        $backup = $this->createMock(SmtpTransport::class);
+        $backup->expects($this->once())->method('stop');
+
+        $transports = new Transports([
+            'primary' => new CircuitBreakerTransport($primary, new CircuitBreaker(new InMemoryStateStore())),
+            'backup' => new FailoverTransport([new CircuitBreakerTransport($backup, new CircuitBreaker(new InMemoryStateStore()))]),
+        ]);
+        $transports->close();
+    }
+
     public function testFailoverCanSelectBackupWithoutCallingAnOpenPrimary()
     {
         $message = (new Email())->from('a@example.org')->to('b@example.org')->text('Order received');

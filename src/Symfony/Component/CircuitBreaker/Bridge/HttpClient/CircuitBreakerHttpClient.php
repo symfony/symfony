@@ -69,18 +69,16 @@ final class CircuitBreakerHttpClient implements HttpClientInterface, ResetInterf
         }
 
         try {
-            // An idle timeout can be followed by more chunks.
-            if ($chunk->isTimeout() || !$chunk->isLast()) {
-                return null;
-            }
+            return match (true) {
+                $chunk->isTimeout() => null,
+                // A server exception can be thrown before the body is read.
+                $chunk->isFirst() && $context->getStatusCode() >= 500 => Outcome::Failure,
+                !$chunk->isLast() => null,
+                $context->getStatusCode() >= 400 => Outcome::Ignored,
+                default => Outcome::Success,
+            };
         } catch (TransportExceptionInterface) {
             return Outcome::Failure;
         }
-
-        return match (true) {
-            $context->getStatusCode() >= 500 => Outcome::Failure,
-            $context->getStatusCode() >= 400 => Outcome::Ignored,
-            default => Outcome::Success,
-        };
     }
 }

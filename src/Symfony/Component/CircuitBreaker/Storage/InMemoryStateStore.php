@@ -54,6 +54,14 @@ final class InMemoryStateStore implements StateStoreInterface
         $this->pending = new \WeakMap();
     }
 
+    public function __clone()
+    {
+        $this->pending = new \WeakMap();
+        if (CircuitState::HalfOpen === $this->state) {
+            $this->deadline = -\INF;
+        }
+    }
+
     public function acquire(): Permit
     {
         if (CircuitState::Closed !== $this->state) {

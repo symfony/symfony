@@ -51,10 +51,12 @@ HTTP requests
     $response = $client->request('GET', '/quote');
     $content = $response->getContent(false);
 
-Use a dedicated client for the protected operation. The prototype counts
-terminal transport errors and completed 5xx responses as failures. It
-ignores cancellation and 4xx responses. Read through the last chunk to
-record a status outcome. An idle timeout during streaming allows resumption.
+Use a dedicated client for the protected operation. The breaker counts a
+5xx response as a failure as soon as the final headers arrive, even if you
+skip the body. It also counts terminal transport errors. Other responses
+remain pending until the last chunk. Cancellation of a pending request and
+4xx responses leave the failure count unchanged. You can resume streaming
+after an idle timeout.
 
 Messenger
 ---------

@@ -21,6 +21,31 @@ use Symfony\Component\Clock\MockClock;
 
 class InMemoryStateStoreTest extends TestCase
 {
+    public function testCloneCannotCompleteAnOriginalPermit()
+    {
+        $store = new InMemoryStateStore(1);
+        $permit = $store->acquire();
+        $clone = clone $store;
+        $clone->complete($permit, Outcome::Failure);
+        $store->complete($permit, Outcome::Failure);
+
+        $this->assertRejected($store);
+        $this->assertSame('ok', (new CircuitBreaker($clone))->execute(static fn () => 'ok'));
+    }
+
+    public function testCloneDoesNotWaitForAnOriginalProbe()
+    {
+        $store = new InMemoryStateStore(1, 10, 5, $clock = new MockClock());
+        $store->complete($store->acquire(), Outcome::Failure);
+        $clock->sleep(10);
+        $probe = $store->acquire();
+        $clone = clone $store;
+
+        $clone->complete($clone->acquire(), Outcome::Success);
+        $this->assertRejected($store);
+        $store->complete($probe, Outcome::Success);
+    }
+
     public function testCountsConsecutiveFailuresInCompletionOrder()
     {
         $store = new InMemoryStateStore(2);

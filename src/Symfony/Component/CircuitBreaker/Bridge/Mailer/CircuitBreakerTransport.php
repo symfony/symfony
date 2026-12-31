@@ -18,13 +18,14 @@ use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\StoppableTransportInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\RawMessage;
 
 /**
  * @experimental
  */
-final class CircuitBreakerTransport implements TransportInterface
+final class CircuitBreakerTransport implements StoppableTransportInterface
 {
     public function __construct(
         private readonly TransportInterface $transport,
@@ -53,6 +54,13 @@ final class CircuitBreakerTransport implements TransportInterface
         $this->breaker->complete($permit, null === $sent ? Outcome::Ignored : Outcome::Success);
 
         return $sent;
+    }
+
+    public function stop(): void
+    {
+        if ($this->transport instanceof StoppableTransportInterface) {
+            $this->transport->stop();
+        }
     }
 
     public function __toString(): string

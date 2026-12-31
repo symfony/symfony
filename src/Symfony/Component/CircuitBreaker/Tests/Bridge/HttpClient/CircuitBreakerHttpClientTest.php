@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\CircuitBreaker\Tests\Bridge\HttpClient;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\CircuitBreaker\Bridge\HttpClient\CircuitBreakerHttpClient;
 use Symfony\Component\CircuitBreaker\CircuitBreaker;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
 use Symfony\Component\HttpClient\RetryableHttpClient;
+use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 class CircuitBreakerHttpClientTest extends TestCase
@@ -39,7 +41,8 @@ class CircuitBreakerHttpClientTest extends TestCase
         $client = new CircuitBreakerHttpClient(new RetryableHttpClient($mock, new GenericRetryStrategy(GenericRetryStrategy::DEFAULT_RETRY_STATUS_CODES, 0), 1), new CircuitBreaker(new InMemoryStateStore(1)));
 
         $this->assertSame('quote', $client->request('GET', self::URL)->getContent());
-        $this->assertSame('down', $client->request('GET', self::URL)->getContent(false));
+        $response = $client->request('GET', self::URL);
+        $this->assertSame(503, $response->getStatusCode());
 
         try {
             $client->request('GET', self::URL);
@@ -48,6 +51,26 @@ class CircuitBreakerHttpClientTest extends TestCase
             $this->assertInstanceOf(CircuitOpenException::class, $e->getPrevious());
         }
         $this->assertSame(4, $mock->getRequestsCount());
+        $this->assertSame('down', $response->getContent(false));
+    }
+
+    #[TestWith(['text/plain', 'down'])]
+    #[TestWith(['text/html', '<p>down</p>'])]
+    #[TestWith(['application/json', '{"title":"down"}'])]
+    public function testServerExceptionOpensCircuitRegardlessOfContentType(string $contentType, string $body)
+    {
+        $mock = new MockHttpClient(new MockResponse($body, ['http_code' => 503, 'response_headers' => ['Content-Type: '.$contentType]]));
+        $client = new CircuitBreakerHttpClient($mock, $breaker = new CircuitBreaker(new InMemoryStateStore(1)));
+
+        try {
+            $client->request('GET', self::URL)->getContent();
+            $this->fail('The response should have thrown.');
+        } catch (ServerExceptionInterface $e) {
+            $this->assertSame(503, $e->getResponse()->getStatusCode());
+        }
+
+        $this->expectException(CircuitOpenException::class);
+        $breaker->acquire();
     }
 
     public function testStreamingFailureAfterHeadersOpensCircuit()

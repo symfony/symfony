@@ -19,7 +19,6 @@ use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
 use Symfony\Component\Mailer\SentMessage;
-use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Part\TextPart;
 use Symfony\Component\Mime\RawMessage;
@@ -29,7 +28,7 @@ use Symfony\Component\Mime\RawMessage;
  *
  * @author Fabien Potencier <fabien@symfony.com>
  */
-class RoundRobinTransport implements TransportInterface
+class RoundRobinTransport implements StoppableTransportInterface
 {
     /**
      * @var \SplObjectStorage<TransportInterface, float>
@@ -117,7 +116,7 @@ class RoundRobinTransport implements TransportInterface
     public function stop(): void
     {
         foreach ($this->transports as $transport) {
-            if ($transport instanceof SmtpTransport || $transport instanceof SendmailTransport || $transport instanceof self) {
+            if ($transport instanceof StoppableTransportInterface) {
                 $transport->stop();
             }
         }

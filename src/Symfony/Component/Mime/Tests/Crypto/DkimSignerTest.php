@@ -22,7 +22,9 @@ use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Crypto\DkimSigner;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Mime\Message;
+use Symfony\Component\Mime\Part\AbstractPart;
 
 #[RequiresPhpExtension('openssl')]
 class DkimSignerTest extends TestCase
@@ -351,6 +353,50 @@ class DkimSignerTest extends TestCase
         yield 'relaxed_length_in_the_ending_CLRF' => [
             DkimSigner::CANON_RELAXED, "Some body\r", 'Some body', 10,
         ];
+    }
+
+    #[DataProvider('getCanonicalizeBodyChunksData')]
+    public function testCanonicalizeBodyChunks(string $bodyCanon, string $canonBody, array $chunks)
+    {
+        $body = $this->createStub(AbstractPart::class);
+        $body->method('getPreparedHeaders')->willReturn(new Headers());
+        $body->method('bodyToIterable')->willReturn($chunks);
+
+        $headers = (new Headers())->addMailboxListHeader('From', ['fabien@testdkim.symfony.net']);
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+        $signedMessage = $signer->sign(new Message($headers, $body), ['body_canon' => $bodyCanon, 'body_show_length' => true]);
+
+        $signature = $signedMessage->getHeaders()->get('DKIM-Signature')->getBody();
+        $this->assertStringContainsString(' bh='.base64_encode(hash('sha256', $canonBody, true)).';', $signature);
+        $this->assertStringContainsString(' l='.\strlen($canonBody).';', $signature);
+    }
+
+    public static function getCanonicalizeBodyChunksData()
+    {
+        $chunks = ['Some ', "big \t", " body \r\n", " \r", "\n", "\r\n", "end\t", "\r\n", "\r\n "];
+        yield 'simple_blanks_between_chunks' => [
+            DkimSigner::CANON_SIMPLE, "Some big \t body \r\n \r\n\r\nend\t\r\n\r\n \r\n", $chunks,
+        ];
+        yield 'relaxed_blanks_between_chunks' => [
+            DkimSigner::CANON_RELAXED, "Some big body\r\n\r\n\r\nend\r\n", $chunks,
+        ];
+
+        yield 'simple_blank_chunks' => [
+            DkimSigner::CANON_SIMPLE, "\r\n", ["\r\n", "\r\n"],
+        ];
+        yield 'relaxed_blank_chunks' => [
+            DkimSigner::CANON_RELAXED, '', [' ', "\r\n", "\t"],
+        ];
+
+        foreach ([65533, 65534, 65535, 65536] as $length) {
+            $line = str_repeat('a', $length);
+            yield 'simple_long_line_'.$length => [
+                DkimSigner::CANON_SIMPLE, $line." \r\n\r\nend\r\n", [$line." \r\n\r\nend\r\n\r\n"],
+            ];
+            yield 'relaxed_long_line_'.$length => [
+                DkimSigner::CANON_RELAXED, $line."\r\n\r\nend\r\n", [$line." \r\n\r\nend\r\n\r\n"],
+            ];
+        }
     }
 
     /**

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T21:53:23Z
+
+Thank you @DungNguyen2203. The `debug:twig` command has the same problem, so I pushed the fix here too, with a test. Two commits are fine :)

@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T02:29:34Z
+
+Thanks! I tested this with a stopped server and with a real Sentinel failover. Your fix works in both cases.
+
+I pushed one change. An app that calls `select()` would have silently used another database after the outage. phpredis still knows the database while the connection works, so the proxy now remembers it and selects it again.
+
+I also checked Relay: it connects again by itself, so it doesn't need this.

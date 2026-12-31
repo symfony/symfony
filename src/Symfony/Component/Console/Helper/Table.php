@@ -453,6 +453,11 @@ class Table
                 }
 
                 if ($row instanceof TableSeparator) {
+                    if ($isMarkdown && !$vertical) {
+                        // markdown has no separators between rows and would show one as a row of dashes
+                        continue;
+                    }
+
                     // defer rendering until the row below is known, to align crossings with it
                     ++$pendingSeparators;
 

@@ -132,7 +132,7 @@ class JsonStreamWriterTest extends TestCase
         $dummy->owner = 1;
         $snakeCase = new CamelCaseToSnakeCaseNameConverter(['firstName']);
         $camelCase = new CamelCaseToSnakeCaseNameConverter(['owner']);
-        $dirs = [StreamerDumper::getDefaultCacheDir($snakeCase).'/writ', StreamerDumper::getDefaultCacheDir($camelCase).'/writ'];
+        $dirs = [StreamerDumper::getDefaultCacheDir($snakeCase).'/write', StreamerDumper::getDefaultCacheDir($camelCase).'/write'];
         $filesystem = new Filesystem();
         $filesystem->remove($dirs);
 

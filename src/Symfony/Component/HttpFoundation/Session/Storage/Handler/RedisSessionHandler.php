@@ -164,12 +164,13 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
                 $scanOption = current($scanOption);
             }
 
-            // Relay\Cluster ignores the SCAN_PREFIX option
-            $scanPrefix = !$this->redis instanceof RelayCluster && ($isRelay ? Relay::SCAN_PREFIX : \Redis::SCAN_PREFIX) & $scanOption;
+            $scanPrefix = ($isRelay ? Relay::SCAN_PREFIX : \Redis::SCAN_PREFIX) & $scanOption;
         }
 
+        // Depending on its version, Relay\Cluster ignores the SCAN_PREFIX option, so this method doesn't use it
+        $disableScanPrefix = $scanPrefix && $this->redis instanceof RelayCluster;
         $clientPrefixLength = \strlen($clientPrefix ?? '');
-        $pattern = addcslashes(($scanPrefix ? '' : $clientPrefix).$this->prefix, '*?[]\\').'*';
+        $pattern = addcslashes(($scanPrefix && !$disableScanPrefix ? '' : $clientPrefix).$this->prefix, '*?[]\\').'*';
 
         if ($this->redis instanceof \Predis\ClientInterface) {
             $cursor = 0;
@@ -184,14 +185,24 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
         }
 
         if ($this->redis instanceof \RedisCluster || $this->redis instanceof RelayCluster) {
-            foreach ($this->redis->_masters() as $master) {
-                $cursor = null;
-                do {
-                    $keys = $this->redis->scan($cursor, $master, $pattern, 1000);
-                    if ($keys) {
-                        $this->redis->del(...substr_replace($keys, '', 0, $clientPrefixLength));
-                    }
-                } while ($cursor);
+            if ($disableScanPrefix) {
+                $this->redis->setOption(Relay::OPT_SCAN, Relay::SCAN_NOPREFIX);
+            }
+
+            try {
+                foreach ($this->redis->_masters() as $master) {
+                    $cursor = null;
+                    do {
+                        $keys = $this->redis->scan($cursor, $master, $pattern, 1000);
+                        if ($keys) {
+                            $this->redis->del(...substr_replace($keys, '', 0, $clientPrefixLength));
+                        }
+                    } while ($cursor);
+                }
+            } finally {
+                if ($disableScanPrefix) {
+                    $this->redis->setOption(Relay::OPT_SCAN, Relay::SCAN_PREFIX);
+                }
             }
 
             return;

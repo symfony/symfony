@@ -648,6 +648,11 @@ class ErrorHandler
         }
 
         if ($error && $error['type'] &= \E_PARSE | \E_ERROR | \E_CORE_ERROR | \E_COMPILE_ERROR) {
+            if ($exit && preg_match('/^Allowed memory size of (\d++) bytes/', $error['message'], $m) && (int) $m[1] === ini_parse_quantity(\ini_get('memory_limit'))) {
+                // What the script allocated is not freed yet, logging and rendering the error need more than the reserved memory
+                @ini_set('memory_limit', $m[1] + 8 * 1024 * 1024);
+            }
+
             // Let's not throw anymore but keep logging
             $handler->throwAt(0, true);
             // "trace" is set by PHP >= 8.5 when fatal_error_backtraces is enabled

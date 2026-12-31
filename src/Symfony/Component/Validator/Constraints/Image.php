@@ -95,7 +95,7 @@ class Image extends File
     /**
      * @param positive-int|string|null $maxSize                     The max size of the underlying file
      * @param bool|null                $binaryFormat                Pass true to use binary-prefixed units (KiB, MiB, etc.) or false to use SI-prefixed units (kB, MB) in displayed messages. Pass null to guess the format from the maxSize option. (defaults to null)
-     * @param non-empty-string[]|null  $mimeTypes                   Acceptable media types
+     * @param string[]|string|null     $mimeTypes                   Acceptable media type(s)
      * @param positive-int|null        $filenameMaxLength           Maximum length of the file name
      * @param string|null              $disallowEmptyMessage        Enable empty upload validation with this message in case of error
      * @param string|null              $uploadIniSizeErrorMessage   Message if the file size exceeds the max size configured in php.ini
@@ -126,7 +126,7 @@ class Image extends File
         ?array $options = null,
         int|string|null $maxSize = null,
         ?bool $binaryFormat = null,
-        ?array $mimeTypes = null,
+        array|string|null $mimeTypes = null,
         ?int $filenameMaxLength = null,
         ?int $minWidth = null,
         ?int $maxWidth = null,

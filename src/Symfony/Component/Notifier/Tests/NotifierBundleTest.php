@@ -113,6 +113,15 @@ class NotifierBundleTest extends TestCase
         $this->assertFalse($container->getDefinition('notifier.failed_message_listener')->hasTag('kernel.event_subscriber'));
     }
 
+    public function testTheTransliterateSmsListenerIsRegisteredOnlyWhenEnabled()
+    {
+        $this->assertFalse($this->load(self::TRANSPORTS)->hasDefinition('notifier.transliterate_sms_listener'));
+
+        $container = $this->load(self::TRANSPORTS + ['transliterate_sms' => true]);
+
+        $this->assertTrue($container->getDefinition('notifier.transliterate_sms_listener')->hasTag('kernel.event_subscriber'));
+    }
+
     public function testTheChannelsDropTheirTransportWhenABusIsRegistered()
     {
         $container = $this->load(self::TRANSPORTS, ['mailer', 'messenger']);

@@ -211,8 +211,8 @@ class SmtpTransport extends AbstractTransport
             $response = $this->getFullResponse();
             $this->assertResponseCode($response, $codes);
         } catch (TransportException $e) {
-            // without a status code in the reply to the end of the data, the server may or may not have accepted the message
-            if ("\r\n.\r\n" !== $command || ($e instanceof UnexpectedResponseException && $e->getCode())) {
+            // without a complete status code in the reply to the end of the data, the server may or may not have accepted the message
+            if ("\r\n.\r\n" !== $command || ($e instanceof UnexpectedResponseException && 100 <= $e->getCode())) {
                 throw $e;
             }
 

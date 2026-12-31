@@ -676,6 +676,8 @@ class SmtpTransportTest extends TestCase
         yield 'timeout' => [new TransportException('Connection to "localhost" timed out.')];
         yield 'closed connection' => [new TransportException('Connection to "localhost" has been closed unexpectedly.')];
         yield 'empty reply' => [''];
+        yield 'first digit of the reply code' => ['2'];
+        yield 'first two digits of the reply code' => ['25'];
     }
 
     #[DataProvider('provideNegativeFinalReplies')]

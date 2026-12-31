@@ -562,8 +562,12 @@ final class ProgressBar
 
                     $this->output->clear($lineCount);
                 } else {
-                    $lineCount = substr_count($this->previousMessage, "\n");
-                    for ($i = 0; $i < $lineCount; ++$i) {
+                    $lineCount = 0;
+                    foreach (explode("\n", $this->previousMessage) as $line) {
+                        $lineCount += ConsoleSectionOutput::getDisplayHeight(Helper::removeDecoration($this->output->getFormatter(), $line), $this->terminal->getWidth());
+                    }
+
+                    for ($i = 1; $i < $lineCount; ++$i) {
                         $this->cursor->moveToColumn(1);
                         $this->cursor->clearLine();
                         $this->cursor->moveUp();

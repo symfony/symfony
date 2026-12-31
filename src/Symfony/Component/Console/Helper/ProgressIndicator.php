@@ -15,6 +15,7 @@ use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Terminal;
 
 /**
  * @author Kevin Bond <kevinbond@gmail.com>
@@ -41,6 +42,8 @@ class ProgressIndicator
     private float $indicatorUpdateTime;
     private bool $started = false;
     private bool $finished = false;
+    private string $previousMessage = '';
+    private Terminal $terminal;
 
     /**
      * @var array<string, callable>
@@ -71,6 +74,7 @@ class ProgressIndicator
         $this->indicatorValues = $indicatorValues;
         $this->finishedIndicatorValue = $finishedIndicatorValue;
         $this->startTime = time();
+        $this->terminal = new Terminal();
     }
 
     /**
@@ -100,6 +104,7 @@ class ProgressIndicator
         $this->startTime = time();
         $this->indicatorUpdateTime = $this->getCurrentTimeInMilliseconds() + $this->indicatorChangeInterval;
         $this->indicatorCurrent = 0;
+        $this->previousMessage = '';
 
         $this->display();
     }
@@ -222,8 +227,14 @@ class ProgressIndicator
         if ($this->output instanceof ConsoleSectionOutput) {
             $this->output->overwrite($message);
         } elseif ($this->output->isDecorated()) {
-            $this->output->write("\x0D\x1B[2K");
+            $lineCount = 0;
+            foreach (explode("\n", $this->previousMessage) as $line) {
+                $lineCount += ConsoleSectionOutput::getDisplayHeight(Helper::removeDecoration($this->output->getFormatter(), $line), $this->terminal->getWidth());
+            }
+
+            $this->output->write(str_repeat("\x0D\x1B[2K\x1B[1A", $lineCount - 1)."\x0D\x1B[2K");
             $this->output->write($message);
+            $this->previousMessage = $message;
         } else {
             $this->output->writeln($message);
         }

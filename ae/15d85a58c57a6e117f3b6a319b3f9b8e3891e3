@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-31T04:37:50Z
+
+Thanks @chalasr! The email now receives the requested locale, so the template can use French while the translator stays in English. I also moved the changelog entry and the PR description to 8.3. Could you take another look?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:42:12Z
+
+I removed the tests that check the Translator component itself (plural rules, ICU, decoration, serialization). The other tests already check how the notification calls the translator.
+
+Follow up welcome to add these 5 messages to the `security.*.xlf` files of Security Core :pray: - branch 7.4

@@ -22,6 +22,7 @@ local completion_script="$1"
 local command_line="$2"
 local alias_definition="$3"
 local separator=$'\1'
+local backslash=$'\2'
 
 local -a words
 words=("${(z)command_line}")
@@ -36,7 +37,8 @@ current_word="${current_word#[\'\"]}"
 
 # _describe is called as: _describe "completions" <array name> [-P <prefix>]
 # It hands the candidates over to compadd, which only keeps the ones matching
-# the word being completed. The stub does the same filtering.
+# the word being completed. The stub does the same filtering, and removes the
+# backslashes that are not escaped as the real function does.
 _describe() {
     local -a candidates
     candidates=("${(@P)2}")
@@ -47,9 +49,12 @@ _describe() {
 
     for candidate in $candidates; do
         # keep the value only, the description is separated by an unescaped colon
+        candidate="${candidate//\\\\/$backslash}"
         candidate="${candidate//\\:/$separator}"
         candidate="${candidate%%:*}"
+        candidate="${candidate//\\/}"
         candidate="${candidate//$separator/:}"
+        candidate="${candidate//$backslash/\\}"
 
         if [[ "$candidate" == "${current_word#$prefix}"* ]]; then
             print -r -- "$candidate"

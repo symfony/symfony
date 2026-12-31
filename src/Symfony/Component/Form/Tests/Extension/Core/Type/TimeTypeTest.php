@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Form\ChoiceList\View\ChoiceView;
 use Symfony\Component\Form\Exception\InvalidConfigurationException;
@@ -203,6 +204,48 @@ class TimeTypeTest extends BaseTypeTestCase
 
         $this->assertEquals(new \DateTime('1970-01-01 03:00:00 UTC'), $form->getData());
         $this->assertEquals('03', $form->getViewData());
+    }
+
+    #[TestWith([null])]
+    #[TestWith([new \DateTimeImmutable('2021-05-01 12:34:56 UTC')])]
+    public function testHtml5TimeWithoutMinutes(?\DateTimeImmutable $referenceDate)
+    {
+        $options = [
+            'input' => 'string',
+            'model_timezone' => 'UTC',
+            'view_timezone' => 'UTC',
+            'with_minutes' => false,
+            'reference_date' => $referenceDate,
+        ];
+
+        $view = $this->factory->create(static::TESTED_TYPE, '03:00:00', $options)->createView();
+
+        $this->assertSame('time', $view->vars['type']);
+        $this->assertSame('03:00', $view->vars['value']);
+        $this->assertSame(3600, $view->vars['attr']['step']);
+
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options);
+        $form->submit('03:00');
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame('03:00:00', $form->getData());
+
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options);
+        $form->submit('03:30');
+
+        $this->assertFalse($form->isSynchronized());
+        $this->assertSame('03:30', $form->createView()->vars['value']);
+    }
+
+    public function testTextTimeWithoutMinutes()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, '03:00:00', [
+            'input' => 'string',
+            'with_minutes' => false,
+            'html5' => false,
+        ]);
+
+        $this->assertSame('03', $form->createView()->vars['value']);
     }
 
     public function testSubmitArraySingleText()

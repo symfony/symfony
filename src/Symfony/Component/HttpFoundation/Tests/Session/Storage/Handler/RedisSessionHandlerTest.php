@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpFoundation\Tests\Session\Storage\Handler;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\SessionHandlerFactory;
 
 #[Group('integration')]
@@ -38,6 +39,27 @@ class RedisSessionHandlerTest extends AbstractRedisSessionHandlerTestCase
         $this->storage->shutdown();
 
         $this->assertTrue($this->redisClient->isConnected());
+    }
+
+    #[TestWith([null])]
+    #[TestWith(['app_'])]
+    #[TestWith(['app_', true])]
+    #[TestWith(['app[1]_'])]
+    public function testClear(?string $clientPrefix, bool $scanPrefix = false)
+    {
+        $this->redisClient->set('app_other', 'data');
+        $this->redisClient->setOption(\Redis::OPT_PREFIX, $clientPrefix);
+
+        if ($scanPrefix) {
+            $this->redisClient->setOption(\Redis::OPT_SCAN, \Redis::SCAN_PREFIX);
+        }
+
+        $this->storage->write('id', 'data');
+        $this->storage->clear();
+
+        $this->assertSame('', $this->storage->read('id'));
+        $this->redisClient->setOption(\Redis::OPT_PREFIX, null);
+        $this->assertSame(1, $this->redisClient->del('app_other'));
     }
 
     protected function createRedisClient(string $host): \Redis

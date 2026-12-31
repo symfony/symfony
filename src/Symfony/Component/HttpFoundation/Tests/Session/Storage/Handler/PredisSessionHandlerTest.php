@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpFoundation\Tests\Session\Storage\Handler;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Predis\Client;
 use Predis\ClientInterface;
 use Predis\Response\Error;
@@ -43,6 +44,18 @@ class PredisSessionHandlerTest extends AbstractRedisSessionHandlerTestCase
         } finally {
             $rawClient->del('my_session_prefix_test_id');
         }
+    }
+
+    #[TestWith([null])]
+    #[TestWith(['app_'])]
+    public function testClear(?string $clientPrefix)
+    {
+        $redis = new Client($this->redisClient->getConnection()->getParameters(), ['prefix' => $clientPrefix]);
+        $handler = new RedisSessionHandler($redis, ['prefix' => self::PREFIX]);
+        $handler->write('id', 'data');
+        $handler->clear();
+
+        $this->assertSame('', $handler->read('id'));
     }
 
     public function testReadFailure()

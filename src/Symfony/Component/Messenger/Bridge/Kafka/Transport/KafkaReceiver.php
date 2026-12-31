@@ -80,7 +80,7 @@ final class KafkaReceiver implements ReceiverInterface, CloseableTransportInterf
             throw new TransportException($e->getMessage(), 0, $e);
         }
 
-        if (\RD_KAFKA_RESP_ERR__TIMED_OUT === $message->err || \RD_KAFKA_RESP_ERR__PARTITION_EOF === $message->err) {
+        if (null === $message || \RD_KAFKA_RESP_ERR__TIMED_OUT === $message->err || \RD_KAFKA_RESP_ERR__PARTITION_EOF === $message->err) {
             return [];
         }
         if (\RD_KAFKA_RESP_ERR_NO_ERROR !== $message->err) {

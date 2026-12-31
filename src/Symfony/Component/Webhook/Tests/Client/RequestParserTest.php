@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Webhook\Tests\Client;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,6 +33,18 @@ class RequestParserTest extends TestCase
     {
         $this->expectException(RejectWebhookException::class);
         (new RequestParser())->parse(new Request(), '$ecret');
+    }
+
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
+    public function testCreateRejectedResponseIsDeprecated()
+    {
+        $this->expectUserDeprecationMessage('Since symfony/webhook 8.3: The "Symfony\Component\Webhook\Client\AbstractRequestParser::createRejectedResponse()" method is deprecated, throw a "Symfony\Component\Webhook\Exception\RejectWebhookException" from "parse()" instead.');
+
+        $response = new RequestParser()->createRejectedResponse('Rejected.');
+
+        $this->assertSame(406, $response->getStatusCode());
+        $this->assertSame('Rejected.', $response->getContent());
     }
 
     public function testParseRejectsAJsonBodyThatIsNotAnArray()

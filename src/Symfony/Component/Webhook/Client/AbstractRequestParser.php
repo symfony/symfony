@@ -39,8 +39,13 @@ abstract class AbstractRequestParser implements RequestParserInterface
         return new Response('', 202);
     }
 
+    /**
+     * @deprecated since Symfony 8.3, throw a RejectWebhookException from "parse()" instead
+     */
     public function createRejectedResponse(string $reason, ?Request $request = null): Response
     {
+        trigger_deprecation('symfony/webhook', '8.3', 'The "%s()" method is deprecated, throw a "%s" from "parse()" instead.', __METHOD__, RejectWebhookException::class);
+
         return new Response($reason, 406);
     }
 

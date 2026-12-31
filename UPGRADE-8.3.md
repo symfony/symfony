@@ -300,3 +300,16 @@ Validator
    #[Assert\Cascade(exclude: ['comments'])]
    ```
  * Deprecate not implementing `inLocale()` in classes implementing `ContextualValidatorInterface`; the method will be added to the interface in 9.0
+
+Webhook
+-------
+
+ * Deprecate `RequestParserInterface::createRejectedResponse()`, throw a `RejectWebhookException` from `parse()` instead.
+   Symfony doesn't call this method anymore, so overriding it has no effect.
+   Pass the status code and the headers of the response to the exception. Use a listener of the `kernel.exception` event if you need a custom body:
+
+   ```php
+   throw new RejectWebhookException(401, 'Invalid signature.', null, ['X-Reason' => 'signature']);
+   ```
+
+   Classes that implement the interface without extending `AbstractRequestParser` must keep the method until 9.0.

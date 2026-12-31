@@ -246,7 +246,8 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
                     continue;
                 }
 
-                $command[] = \sprintf('--request %s', $match[1]);
+                // with "--request HEAD", curl waits for a body that never comes, but "--head" can't be used with data
+                $command[] = 'HEAD' === $match[1] && null === $dataArg ? '--head' : \sprintf('--request %s', $match[1]);
                 $command[] = \sprintf('--url %s', $this->escapeArgument($url));
                 continue;
             }

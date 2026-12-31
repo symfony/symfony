@@ -514,6 +514,96 @@ class ScrollbackSkipTest extends TestCase
         $this->assertEquals($rect, $tui->getWidgetRect($c1));
     }
 
+    public function testBreakpointRevealsALiveRowAfterResizingACachedList()
+    {
+        $columns = 60;
+        $screen = new ScreenBuffer($columns, 4);
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $terminal->method('getColumns')->willReturnCallback(static function () use (&$columns): int {
+            return $columns;
+        });
+        $terminal->method('getRows')->willReturn(4);
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback($screen->write(...));
+        $styles = (new StyleSheet())->addBreakpoint(50, '.narrow', (new Style())->withHidden());
+        $tui = new Tui($styles, $terminal, null, null, null, null, true);
+        $tui->start();
+        $list = new ContainerWidget();
+        $list->add((new TextWidget('A'))->finalize());
+        $list->add((new TextWidget('H'))->addStyleClass('narrow'));
+        $list->add($live = new TextWidget("1\n2\n3\n4"));
+        $tui->add((new ContainerWidget())->setStyle((new Style())->withMaxColumns(20))->add($list));
+        $tui->processRender();
+        $live->setText("1\n2\n3\n5");
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame([['A'], ['1', '2', '3', '5']], $this->screens($screen));
+
+        $columns = 40;
+        $tui->requestRender(true);
+        $tui->processRender();
+        $live->setText("x\ny\nz");
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertSame([['A'], ['H', 'x', 'y', 'z']], $this->screens($screen));
+    }
+
+    public function testShowingACachedListRestoresItsSkippedRowsBeforeAHookChangesItsChildren()
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        $list = new ContainerWidget();
+        $list->add($head = (new TextWidget('A'))->finalize());
+        $list->add($live = new HookedTextWidget("1\n2\n3\n4"));
+        $list->add($hidden = (new TextWidget('hidden'))->setStyle((new Style())->withHidden()));
+        $wrapper = (new ContainerWidget())->add($list);
+        $other = (new ContainerWidget())->setStyle((new Style())->withHidden());
+        $other->add((new TextWidget('A'))->finalize());
+        $other->add(new TextWidget("1\n2\n3\n5"));
+        $tui->add($wrapper)->add($other);
+        $tui->processRender();
+        $live->setText("1\n2\n3\n5");
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame(-1, $tui->getWidgetRect($head)?->row);
+
+        $wrapper->setStyle((new Style())->withHidden());
+        $other->setStyle(null);
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertNull($tui->getWidgetRect($head));
+        $this->assertSame([['A'], ['1', '2', '3', '5']], $this->screens($screen));
+
+        $wrapper->setStyle(null);
+        $other->setStyle((new Style())->withHidden());
+        $live->hook = static function () use ($list, $hidden): void {
+            $list->remove($hidden);
+        };
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertSame([['A'], ['1', '2', '3', '5']], $this->screens($screen));
+        $this->assertSame(-1, $tui->getWidgetRect($head)?->row);
+    }
+
+    public function testSkippedRowKeepsTheWidthOfItsListAfterItNarrows()
+    {
+        [$tui] = $this->createScreenTui(4);
+        $list = new ContainerWidget();
+        $list->add($head = (new TextWidget('A'))->finalize());
+        $list->add(new TextWidget("1\n2\n3\n4"));
+        $tui->add($list);
+        $tui->processRender();
+        $this->assertSame(40, $tui->getWidgetRect($head)?->columns);
+
+        $list->setStyle((new Style())->withMaxColumns(20));
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertSame(20, $tui->getWidgetRect($head)?->columns);
+    }
+
     public function testASecondRendererOfTheSameTreeDoesNotHideAChangedRowFromTheFirst()
     {
         $root = new ContainerWidget();

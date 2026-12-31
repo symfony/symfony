@@ -216,15 +216,15 @@ final class LayoutEngine
                     $positionsTracked = $this->positionTracker->moveSubtree($child, $rect);
                 }
 
-                $this->positionTracker->setWidgetRect($child, $rect);
-
                 if ($child instanceof ParentInterface && !$positionsTracked) {
+                    // The renderer needs the previous placement to decide whether it can reuse the child's scrollback.
                     $child->clearRenderCache();
                     $this->positionTracker->push($childAbsRow, $childAbsCol);
                     $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
                     $this->positionTracker->pop();
-                    $this->positionTracker->setWidgetRect($child, new WidgetRect($childAbsRow, $childAbsCol, $columns, \count($childLines)));
+                    $rect = new WidgetRect($childAbsRow, $childAbsCol, $columns, \count($childLines));
                 }
+                $this->positionTracker->setWidgetRect($child, $rect);
             }
 
             $segments[] = $childLines;

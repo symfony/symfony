@@ -165,6 +165,10 @@ final class Renderer implements WidgetRendererInterface
     public function renderFrame(ContainerWidget $root, int $columns, int $rows, int $skipAbove = 0): LineBufferInterface
     {
         $context = new RenderContext($columns, $rows, null, $this->fontRegistry, fillRows: true);
+        if ($this->committedRegions && null !== $this->currentColumns && $columns !== $this->currentColumns) {
+            // Breakpoints can reveal skipped children even when a container keeps the same width.
+            $this->skippedPrefixes = new \WeakMap();
+        }
         $this->currentColumns = $columns;
         $this->styleCache = new \WeakMap();
         $this->positionTracker->reset();
@@ -681,7 +685,7 @@ final class Renderer implements WidgetRendererInterface
             $offset = $prefix->height + ($prefix->height > 0 ? $gap : 0);
             $rect = $tracker->getWidgetRect($child);
             // A row the last walk placed elsewhere, as an ancestor that aligned it then and does not any more, is placed again.
-            if (null === $rect || $rect->row !== $top + $offset || $rect->col !== $left || $rect->rows !== $height) {
+            if (null === $rect || $rect->row !== $top + $offset || $rect->col !== $left || $rect->columns !== $columns || $rect->rows !== $height) {
                 break;
             }
             if ($offset + $height > $skip) {

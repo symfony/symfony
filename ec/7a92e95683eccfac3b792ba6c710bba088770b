@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:30:58Z
+
+I moved this PR to 8.3. Some apps may render this field with `form_widget()` only, to avoid the duplicate. These apps would no longer show the errors, and I'd rather not change that in a patch release.

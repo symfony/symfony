@@ -59,7 +59,7 @@ trait ContractsTrait
         return $previousWrapper;
     }
 
-    private function doGet(AdapterInterface $pool, string $key, callable $callback, ?float $beta, ?array &$metadata = null): mixed
+    private function doGet(AdapterInterface $pool, string $key, callable $callback, ?float $beta, ?array &$metadata = null, ?\Closure $beforeCompute = null): mixed
     {
         if (0 > $beta ??= 1.0) {
             throw new InvalidArgumentException(\sprintf('Argument "$beta" provided to "%s::get()" must be a positive number, %f given.', static::class, $beta));
@@ -95,6 +95,7 @@ trait ContractsTrait
         }
 
         $this->computing[$key] = $key;
+        $beforeCompute?->__invoke($item);
         $startTime = microtime(true);
 
         if (!isset($this->callbackWrapper)) {

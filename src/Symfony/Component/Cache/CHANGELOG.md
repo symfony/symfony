@@ -11,6 +11,7 @@ CHANGELOG
  * Make `DeflateMarshaller` skip compression for small values and keep uncompressed values when compression does not reduce their size
  * Add an optional `$compressionLevel` argument to `DeflateMarshaller`
  * Deprecate nesting `DeflateMarshaller` decorators
+ * Make `TagAwareAdapter::get()` apply the invalidations that happen while the value is computed, for the tags whose version the pool already knows
 
 8.2
 ---

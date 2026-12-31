@@ -14,6 +14,7 @@ namespace Symfony\Bridge\Doctrine\Tests\Form\Type;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityRepository;
+use Doctrine\ORM\Event\PostLoadEventArgs;
 use Doctrine\ORM\Tools\SchemaTool;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -1047,6 +1048,58 @@ class EntityTypeTest extends BaseTypeTestCase
 
         $this->assertFalse($field->isSynchronized());
         $this->assertNull($field->getData());
+    }
+
+    public function testSingleAssocIdentifierWithLimit()
+    {
+        $innerEntity1 = new SingleIntIdNoToStringEntity(1, 'InFoo');
+        $innerEntity2 = new SingleIntIdNoToStringEntity(2, 'InBar');
+
+        $entity1 = new SingleAssociationToIntIdEntity($innerEntity1, 'Foo');
+        $entity2 = new SingleAssociationToIntIdEntity($innerEntity2, 'Bar');
+
+        $this->persist([$innerEntity1, $innerEntity2, $entity1, $entity2]);
+
+        $field = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
+            'em' => 'default',
+            'class' => self::SINGLE_ASSOC_IDENT_CLASS,
+            'query_builder' => $this->em->getRepository(self::SINGLE_ASSOC_IDENT_CLASS)->createQueryBuilder('e')
+                ->orderBy('e.name')
+                ->setMaxResults(1),
+            'choice_label' => 'name',
+        ]);
+
+        $field->submit('2');
+
+        $this->assertTrue($field->isSynchronized());
+        $this->assertSame($entity2, $field->getData());
+    }
+
+    public function testSingleAssocIdentifierDoesNotLoadTheAssociatedEntities()
+    {
+        $innerEntity = new SingleIntIdNoToStringEntity(1, 'InFoo');
+
+        $this->persist([$innerEntity, new SingleAssociationToIntIdEntity($innerEntity, 'Foo')]);
+        $this->em->clear();
+
+        $listener = new class {
+            public array $loaded = [];
+
+            public function postLoad(PostLoadEventArgs $args): void
+            {
+                $this->loaded[] = $args->getObject()::class;
+            }
+        };
+        $this->em->getEventManager()->addEventListener('postLoad', $listener);
+
+        $view = $this->factory->createNamed('name', static::TESTED_TYPE, null, [
+            'em' => 'default',
+            'class' => self::SINGLE_ASSOC_IDENT_CLASS,
+            'choice_label' => 'name',
+        ])->createView();
+
+        $this->assertSame('1', $view->vars['choices'][1]->value);
+        $this->assertSame([SingleAssociationToIntIdEntity::class], $listener->loaded);
     }
 
     public function testDisallowChoicesThatAreNotIncludedQueryBuilderAsClosureSingleIdentifier()

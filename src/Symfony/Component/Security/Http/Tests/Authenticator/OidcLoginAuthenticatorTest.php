@@ -25,6 +25,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -58,6 +59,7 @@ use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 #[AllowMockObjectsWithoutExpectations]
 class OidcLoginAuthenticatorTest extends TestCase
@@ -2178,6 +2180,130 @@ class OidcLoginAuthenticatorTest extends TestCase
         $params = [];
         parse_str(parse_url($response->getTargetUrl(), \PHP_URL_QUERY), $params);
         $this->assertArrayNotHasKey('dpop_jkt', $params);
+    }
+
+    /**
+     * RFC 9126, Section 4: the browser only carries the reference the provider answered the pushed request with.
+     */
+    public function testStartPushesTheAuthorizationRequestWhenConfiguredTo()
+    {
+        $pushed = null;
+        $this->oidcClient->expects($this->once())
+            ->method('request')
+            ->with('pushed_authorization_request_endpoint', $this->callback(static function (array $body) use (&$pushed): bool {
+                $pushed = $body;
+
+                return true;
+            }))
+            ->willReturn(self::createPushedAuthorizationResponse(['request_uri' => 'urn:ietf:params:oauth:request_uri:6esc_11ACC5bwc014ltc14eY22c', 'expires_in' => 60]));
+
+        $authenticator = $this->createAuthenticator(['pushed_authorization_requests' => true], authorizationParams: ['ui_locales' => 'fr']);
+        $request = Request::create('/protected');
+        $session = new Session(new MockArraySessionStorage());
+        $request->setSession($session);
+
+        $response = $authenticator->start($request);
+
+        $this->assertSame('https://provider.example.com/authorize?client_id=test-client-id&request_uri=urn%3Aietf%3Aparams%3Aoauth%3Arequest_uri%3A6esc_11ACC5bwc014ltc14eY22c', $response->getTargetUrl());
+        $this->assertArrayNotHasKey('client_id', $pushed);
+        $this->assertSame('code', $pushed['response_type']);
+        $this->assertSame('openid', $pushed['scope']);
+        $this->assertSame('fr', $pushed['ui_locales']);
+        $this->assertSame('S256', $pushed['code_challenge_method']);
+        $attempt = $session->get('_security.oidc_login.main.attempt.'.$pushed['state']);
+        $this->assertSame($pushed['nonce'], $attempt['nonce']);
+        $this->assertSame($pushed['redirect_uri'], $attempt['redirect_uri']);
+        $this->assertSame($pushed['code_challenge'], rtrim(strtr(base64_encode(hash('sha256', $attempt['code_verifier'], true)), '+/', '-_'), '='));
+    }
+
+    public function testStartPushesTheAuthorizationRequestWhenTheProviderRequiresIt()
+    {
+        $this->discovery = $this->createDiscovery([
+            'issuer' => 'https://provider.example.com',
+            'authorization_endpoint' => 'https://provider.example.com/authorize',
+            'pushed_authorization_request_endpoint' => 'https://provider.example.com/par',
+            'require_pushed_authorization_requests' => true,
+        ]);
+        $this->oidcClient->expects($this->once())
+            ->method('request')
+            ->with('pushed_authorization_request_endpoint')
+            ->willReturn(self::createPushedAuthorizationResponse(['request_uri' => 'urn:example:request', 'expires_in' => 60]));
+
+        $params = $this->parseAuthorizationParams($this->createAuthenticator()->start($this->createRequestWithSession('/protected')));
+
+        $this->assertSame(['client_id' => 'test-client-id', 'request_uri' => 'urn:example:request'], $params);
+    }
+
+    public function testStartSendsTheAuthorizationRequestInTheUrlWhenNothingAsksForAPush()
+    {
+        $this->discovery = $this->createDiscovery([
+            'issuer' => 'https://provider.example.com',
+            'authorization_endpoint' => 'https://provider.example.com/authorize',
+            'pushed_authorization_request_endpoint' => 'https://provider.example.com/par',
+            'require_pushed_authorization_requests' => false,
+        ]);
+        $this->oidcClient->expects($this->never())->method('request');
+
+        $params = $this->parseAuthorizationParams($this->createAuthenticator()->start($this->createRequestWithSession('/protected')));
+
+        $this->assertArrayNotHasKey('request_uri', $params);
+        $this->assertSame('code', $params['response_type']);
+    }
+
+    public function testReAuthenticationPushesTheParametersItForces()
+    {
+        $pushed = null;
+        $this->oidcClient->expects($this->once())
+            ->method('request')
+            ->with('pushed_authorization_request_endpoint', $this->callback(static function (array $body) use (&$pushed): bool {
+                $pushed = $body;
+
+                return true;
+            }))
+            ->willReturn(self::createPushedAuthorizationResponse(['request_uri' => 'urn:example:request', 'expires_in' => 60]));
+
+        $params = $this->startReAuthentication($this->createAuthenticator(['pushed_authorization_requests' => true]), 'previous.id.token');
+
+        $this->assertSame(['client_id' => 'test-client-id', 'request_uri' => 'urn:example:request'], $params);
+        $this->assertSame('login', $pushed['prompt']);
+        $this->assertSame('previous.id.token', $pushed['id_token_hint']);
+    }
+
+    #[DataProvider('provideRejectedPushedAuthorizationResponses')]
+    public function testStartFailsWhenThePushedAuthorizationRequestIsNotAccepted(\Closure $createResponse, string $expectedMessage)
+    {
+        $response = $createResponse();
+        $method = $this->oidcClient->expects($this->once())->method('request');
+        $response instanceof \Throwable ? $method->willThrowException($response) : $method->willReturn($response);
+
+        $request = Request::create('/protected');
+        $session = new Session(new MockArraySessionStorage());
+        $request->setSession($session);
+
+        try {
+            $this->createAuthenticator(['pushed_authorization_requests' => true])->start($request);
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException $e) {
+            $this->assertStringStartsWith($expectedMessage, $e->getMessage());
+        }
+
+        $this->assertSame([], array_filter(array_keys($session->all()), static fn (string $key): bool => str_starts_with($key, '_security.oidc_login.main.attempt.')));
+    }
+
+    public static function provideRejectedPushedAuthorizationResponses(): iterable
+    {
+        yield 'an error response, RFC 9126 Section 2.3' => [static fn () => self::createPushedAuthorizationResponse(['error' => 'invalid_request'], 400), 'The OIDC provider refused the pushed authorization request with HTTP 400 and the "invalid_request" error.'];
+        yield 'an error response without an error code' => [static fn () => self::createPushedAuthorizationResponse([], 503), 'The OIDC provider refused the pushed authorization request with HTTP 503.'];
+        yield 'a success that is not a creation' => [static fn () => self::createPushedAuthorizationResponse(['request_uri' => 'urn:example:request', 'expires_in' => 60], 200), 'The OIDC provider refused the pushed authorization request with HTTP 200.'];
+        yield 'no request URI' => [static fn () => self::createPushedAuthorizationResponse(['expires_in' => 60]), 'The OIDC provider answered the pushed authorization request without a "request_uri".'];
+        yield 'an empty request URI' => [static fn () => self::createPushedAuthorizationResponse(['request_uri' => '', 'expires_in' => 60]), 'The OIDC provider answered the pushed authorization request without a "request_uri".'];
+        yield 'a body that is not JSON' => [static fn () => (new MockHttpClient(new MockResponse('<html>', ['http_code' => 201])))->request('POST', 'https://provider.example.com/par'), 'The OIDC pushed authorization request failed: "Syntax error'];
+        yield 'the provider cannot be reached' => [static fn () => new TransportException('Connection refused'), 'The OIDC pushed authorization request failed: "Connection refused"'];
+    }
+
+    private static function createPushedAuthorizationResponse(array $body, int $statusCode = 201): ResponseInterface
+    {
+        return (new MockHttpClient(new JsonMockResponse($body, ['http_code' => $statusCode])))->request('POST', 'https://provider.example.com/par');
     }
 
     private function createRequestWithSession(string $uri): Request

@@ -279,6 +279,53 @@ class OidcLoginRouteLoaderTest extends AbstractWebTestCase
         $this->assertSame('access-123', $token->getAttribute('oauth2_access_token'));
     }
 
+    /**
+     * RFC 9126, Section 2.1: the request is pushed as authenticated as a token request, and RFC 9449, Section 10.1 adds a proof to it.
+     */
+    public function testTheAuthorizationRequestIsPushedWithTheClientAuthenticationAndADpopProof()
+    {
+        $client = $this->createClient(['test_case' => 'OidcLoginRouteLoader', 'root_config' => 'config_oidc_par.yml']);
+        $pushed = [];
+        $client->getContainer()->set(HttpClientInterface::class, new MockHttpClient(static function (string $method, string $url, array $options) use (&$pushed): MockResponse {
+            if (str_contains($url, '/.well-known/openid-configuration')) {
+                return new JsonMockResponse([
+                    'issuer' => 'https://accounts.example.com',
+                    'authorization_endpoint' => 'https://accounts.example.com/authorize',
+                    'token_endpoint' => 'https://accounts.example.com/token',
+                    'pushed_authorization_request_endpoint' => 'https://accounts.example.com/par',
+                    'userinfo_endpoint' => 'https://accounts.example.com/userinfo',
+                    'jwks_uri' => 'https://accounts.example.com/jwks',
+                ]);
+            }
+
+            if ('https://accounts.example.com/par' === $url) {
+                $pushed[] = [$method, $options];
+
+                return new JsonMockResponse(['request_uri' => 'urn:example:request', 'expires_in' => 60], ['http_code' => 201]);
+            }
+
+            throw new \LogicException(\sprintf('Unexpected request to "%s".', $url));
+        }));
+
+        $client->request('GET', '/oidc/start');
+
+        $this->assertSame('https://accounts.example.com/authorize?client_id=client_id&request_uri=urn%3Aexample%3Arequest', $client->getResponse()->headers->get('Location'));
+        $this->assertCount(1, $pushed);
+        [$method, $options] = $pushed[0];
+        $this->assertSame('POST', $method);
+        parse_str($options['body'], $body);
+        $this->assertSame('client_id', $body['client_id']);
+        $this->assertSame('client_secret', $body['client_secret']);
+        $this->assertSame('code', $body['response_type']);
+        $this->assertSame('http://localhost/oidc/callback', $body['redirect_uri']);
+        $this->assertSame(self::dpopKey()->thumbprint('sha256'), $body['dpop_jkt']);
+        $proofs = array_values(array_filter($options['headers'], static fn (string $header): bool => str_starts_with($header, 'DPoP: ')));
+        $this->assertCount(1, $proofs);
+        $proof = json_decode(base64_decode(strtr(explode('.', substr($proofs[0], 6))[1], '-_', '+/')), true);
+        $this->assertSame('POST', $proof['htm']);
+        $this->assertSame('https://accounts.example.com/par', $proof['htu']);
+    }
+
     private static function dpopKey(): JWK
     {
         return JWK::createFromJson('{"kty":"EC","crv":"P-256","x":"0QEAsI1wGI-dmYatdUZoWSRWggLEpyzopuhwk-YUnA4","y":"KYl-qyZ26HobuYwlQh-r0iHX61thfP82qqEku7i0woo","d":"iA_TV2zvftni_9aFAQwFO_9aypfJFCSpcCyevDvz220"}');

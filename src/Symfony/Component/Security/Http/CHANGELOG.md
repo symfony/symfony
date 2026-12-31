@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+ * Push the authorization request of `OidcLoginAuthenticator` to the provider (RFC 9126) when its `pushed_authorization_requests` option is set, or when the provider announces `require_pushed_authorization_requests`
 
 8.2
 ---

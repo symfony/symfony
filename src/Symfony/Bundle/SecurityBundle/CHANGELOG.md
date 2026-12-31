@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Add the `pushed_authorization_requests` option to the `oidc_login` authenticator, pushing the authorization request to the provider (RFC 9126); the request is pushed anyway when the provider requires it
 
 8.2
 ---

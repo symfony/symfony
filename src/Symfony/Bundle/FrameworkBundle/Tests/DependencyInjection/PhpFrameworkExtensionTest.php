@@ -469,6 +469,23 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         yield ['loose'];
     }
 
+    public function testValidatorTranslationDomainWhenValidationIsDisabled()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'annotations' => false,
+                'http_method_override' => false,
+                'handle_all_throwables' => true,
+                'php_errors' => ['log' => true],
+                'serializer' => ['enabled' => true],
+                'validation' => ['enabled' => false],
+            ]);
+        });
+
+        $this->assertSame('%validator.translation_domain%', (string) $container->getDefinition('argument_resolver.request_payload')->getArgument(3));
+        $this->assertSame('validators', $container->getParameter('validator.translation_domain'));
+    }
+
     public function testMessengerSigningSerializerWiring()
     {
         $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {

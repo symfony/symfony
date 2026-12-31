@@ -138,6 +138,7 @@ class IsbnValidator extends ConstraintValidator
         // 1. ERROR_INVALID_CHARACTERS
         // 2. ERROR_TOO_SHORT/ERROR_TOO_LONG
         // 3. ERROR_CHECKSUM_FAILED
+        // 4. ERROR_TYPE_NOT_RECOGNIZED
 
         if (!ctype_digit($isbn)) {
             return Isbn::INVALID_CHARACTERS_ERROR;
@@ -163,7 +164,12 @@ class IsbnValidator extends ConstraintValidator
             $checkSum += $isbn[$i] * 3;
         }
 
-        return 0 === $checkSum % 10 ? true : Isbn::CHECKSUM_FAILED_ERROR;
+        if (0 !== $checkSum % 10) {
+            return Isbn::CHECKSUM_FAILED_ERROR;
+        }
+
+        // other prefixes are used by the barcodes of other products
+        return str_starts_with($isbn, '978') || str_starts_with($isbn, '979') ? true : Isbn::TYPE_NOT_RECOGNIZED_ERROR;
     }
 
     protected function getMessage(Isbn $constraint, ?string $type = null): string

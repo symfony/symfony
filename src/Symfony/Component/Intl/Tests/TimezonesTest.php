@@ -927,6 +927,12 @@ class TimezonesTest extends ResourceBundleTestCase
         $this->addToAssertionCount(1);
     }
 
+    #[DataProvider('provideCountries')]
+    public function testForCountryCodeReturnsKnownTimezones(string $country)
+    {
+        $this->assertSame([], array_diff(Timezones::forCountryCode($country), Timezones::getIds()));
+    }
+
     public static function provideCountries(): iterable
     {
         return self::COUNTRIES;

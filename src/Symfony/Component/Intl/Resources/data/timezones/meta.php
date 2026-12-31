@@ -443,7 +443,6 @@ return [
         'Pacific/Wallis',
     ],
     'ZoneToCountry' => [
-        '' => 'MX',
         'Africa/Abidjan' => 'CI',
         'Africa/Accra' => 'GH',
         'Africa/Addis_Ababa' => 'ET',
@@ -1454,7 +1453,6 @@ return [
             'Africa/Blantyre',
         ],
         'MX' => [
-            '',
             'America/Bahia_Banderas',
             'America/Cancun',
             'America/Chihuahua',

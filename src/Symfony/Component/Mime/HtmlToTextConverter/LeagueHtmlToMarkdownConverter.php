@@ -23,7 +23,7 @@ class LeagueHtmlToMarkdownConverter implements HtmlToTextConverterInterface
         private HtmlConverterInterface $converter = new HtmlConverter([
             'hard_break' => true,
             'strip_tags' => true,
-            'remove_nodes' => 'head style',
+            'remove_nodes' => 'head style script',
         ]),
     ) {
     }

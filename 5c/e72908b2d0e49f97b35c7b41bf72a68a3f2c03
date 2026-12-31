@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T06:51:52Z
+
+I set the time zones in the new test: the Windows job uses America/Los_Angeles as the default one, so the test failed there. The rest is unchanged.

@@ -48,7 +48,7 @@ class ArrayShapeGeneratorTest extends TestCase
             ->beforeNormalization()->ifArray()->then(static fn (array $v) => implode('|', $v))->end()
             ->getNode();
 
-        yield [$node, 'array|scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
+        yield [$node, 'array<mixed>|scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
 
         $node = (new ArrayNodeDefinition('node'))
             ->canBeUnset()

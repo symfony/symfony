@@ -193,16 +193,31 @@ class Terminal
      */
     private static function getSttyColumns(): ?string
     {
-        return self::readFromProcess(['stty', '-a']);
+        // stty reads the size from the terminal of its input: use the one of an output when data is piped to the command
+        return self::readFromProcess(['stty', '-a'], ($tty = self::getTty()) ? [$tty] : []);
     }
 
-    private static function readFromProcess(string|array $command): ?string
+    /**
+     * @return resource|null
+     */
+    private static function getTty()
+    {
+        foreach (['STDIN', 'STDOUT', 'STDERR'] as $stream) {
+            if (\defined($stream) && \is_resource($stream = \constant($stream)) && @stream_isatty($stream)) {
+                return $stream;
+            }
+        }
+
+        return null;
+    }
+
+    private static function readFromProcess(string|array $command, array $stdin = []): ?string
     {
         if (!\function_exists('proc_open')) {
             return null;
         }
 
-        $descriptorspec = [
+        $descriptorspec = $stdin + [
             1 => ['pipe', 'w'],
             2 => ['pipe', 'w'],
         ];

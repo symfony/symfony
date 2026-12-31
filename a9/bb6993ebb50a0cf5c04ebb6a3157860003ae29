@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:32:34Z
+
+I agree that a stateful schedule shouldn't lose this run. But the exception also stops the worker, and the failed run is now the first one after each restart. I tried a schedule with two tasks that run every minute, where the provider of the first task always fails. In ten minutes, the other task ran 9 times without this PR, and never with it. So one broken provider stops the whole schedule.
+
+What about running the other due tasks first, and throwing the exception at the end? A failed run could then wait until a later run is due. Then the schedule goes on. WDYT?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T19:30:50Z
+
+Thanks, the other tasks run now, and each message is still sent only once.
+
+One problem is left. The supervisor starts the worker again right after it stops, and the failed run is still due. I tried a daily task whose provider always fails, with a restart after one second. The worker stopped 6930 times in two hours, and only once without this PR.
+
+So I pushed a commit that tries a failed run only once more. If the provider fails again, the run is skipped, like today.

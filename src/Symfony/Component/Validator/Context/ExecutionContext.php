@@ -133,6 +133,11 @@ class ExecutionContext implements ExecutionContextInterface
         $this->locale = $locale;
     }
 
+    public function getLocale(): ?string
+    {
+        return $this->locale;
+    }
+
     public function setNode(mixed $value, ?object $object, ?MetadataInterface $metadata, string $propertyPath): void
     {
         $this->value = $value;

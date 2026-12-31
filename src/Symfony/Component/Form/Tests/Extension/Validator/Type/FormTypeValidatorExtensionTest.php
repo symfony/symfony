@@ -34,6 +34,7 @@ use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\Translation\Loader\ArrayLoader;
 use Symfony\Component\Translation\Translator;
 use Symfony\Component\Validator\Constraints\All;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\Constraints\Length;
@@ -675,6 +676,48 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $this->assertSame('The reference is unknown.', $form['reference']->getErrors()[0]->getMessage());
     }
 
+    public function testTheFormLocaleDoesNotChangeTheLocaleOfTheSurroundingContext()
+    {
+        if (!method_exists(RecursiveContextualValidator::class, 'inLocale')) {
+            $this->markTestSkipped('Translating the violations in a given locale requires symfony/validator 8.3 or higher.');
+        }
+
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['This value should not be blank.' => 'Bitte ausfüllen.'], 'de', 'validators');
+        $translator->addResource('array', ['This value should not be blank.' => 'Champ obligatoire.'], 'fr', 'validators');
+        $validator = Validation::createValidatorBuilder()->setTranslator($translator)->setTranslationDomain('validators')->getValidator();
+        $factory = Forms::createFormFactoryBuilder()->addExtension(new ValidatorExtension($validator))->getFormFactory();
+        $createForm = static fn (array $options) => $factory->createBuilder(FormTypeTest::TESTED_TYPE, null, $options)
+            ->add('name', TextTypeTest::TESTED_TYPE, ['constraints' => [new NotBlank()]])
+            ->getForm()->submit(['name' => '']);
+
+        $violations = $validator->startContext()->inLocale('fr')->validate([$createForm(['error_translation_locale' => 'de']), $createForm([])])->getViolations();
+
+        $this->assertSame('Bitte ausfüllen.', $violations[0]->getMessage());
+        $this->assertSame('Champ obligatoire.', $violations[1]->getMessage());
+    }
+
+    public function testMissingConstructorArgumentsUseTheFormLocale()
+    {
+        if (!method_exists(RecursiveContextualValidator::class, 'inLocale')) {
+            $this->markTestSkipped('Translating the violations in a given locale requires symfony/validator 8.3 or higher.');
+        }
+
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['This value should not be blank.' => 'Bitte ausfüllen.'], 'de', 'validators');
+        $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->setTranslator($translator)->setTranslationDomain('validators')->getValidator();
+        $form = Forms::createFormFactoryBuilder()->addExtension(new ValidatorExtension($validator))->getFormFactory()
+            ->createBuilder(FormTypeTest::TESTED_TYPE, null, ['data_class' => LocalizedFormData::class, 'error_translation_locale' => 'de'])
+            ->add('name', TextTypeTest::TESTED_TYPE)
+            ->getForm();
+
+        $form->submit(['name' => '']);
+
+        $this->assertStringContainsString('Bitte ausfüllen.', $form['name']->getErrors()[0]->getMessage());
+    }
+
     public function testTheErrorTranslationLocaleWorksWithTheTraceableValidator()
     {
         if (!method_exists(RecursiveContextualValidator::class, 'inLocale')) {
@@ -701,5 +744,14 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $this->assertSame('Dieser Wert sollte nicht leer sein.', $form['name']->getErrors()[0]->getMessage());
         $this->assertSame($form, $root);
         $this->assertCount(1, $validator->getCollectedData());
+    }
+}
+
+final class LocalizedFormData
+{
+    public function __construct(
+        #[AtLeastOneOf([new NotBlank(), new NotNull()])]
+        public string $name,
+    ) {
     }
 }

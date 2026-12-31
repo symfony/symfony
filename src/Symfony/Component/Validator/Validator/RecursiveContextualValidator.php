@@ -828,9 +828,10 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                 $value = $value->getPropertyValue();
             }
 
-            $previousCascadedGroups = null;
+            $previousLocale = $previousCascadedGroups = null;
 
             if ($context instanceof ExecutionContext) {
+                $previousLocale = $context->getLocale();
                 $previousCascadedGroups = $context->getCascadedGroups();
                 $context->setCascadedGroups($cascadedGroups);
             }
@@ -848,6 +849,7 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                     ->addViolation();
             } finally {
                 if ($context instanceof ExecutionContext) {
+                    $context->setLocale($previousLocale);
                     $context->setCascadedGroups($previousCascadedGroups);
                 }
             }

@@ -204,4 +204,18 @@ class BrevoApiTransportTest extends TestCase
         $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['sender']);
         $this->assertSame([['email' => 'bar@example.com', 'name' => '0']], $payload['to']);
     }
+
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(BrevoApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new BrevoApiTransport('ACCESS_KEY'), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['attachment'][0]['content'], true));
+    }
 }

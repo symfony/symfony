@@ -150,4 +150,18 @@ class ScalewayApiTransportTest extends TestCase
         $this->assertSame(['email' => 'foo@example.com', 'name' => '0'], $payload['from']);
         $this->assertSame([['email' => 'bar@example.com', 'name' => '0']], $payload['to']);
     }
+
+    public function testAttachmentWithQuotedPrintableEncoding()
+    {
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to('bar@example.com')
+            ->text('foo')
+            ->addPart(new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', 'quoted-printable'));
+
+        $method = new \ReflectionMethod(ScalewayApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new ScalewayApiTransport('PROJECT_ID', 'TOKEN'), $email, Envelope::create($email));
+
+        $this->assertSame('SUMMARY:Café', base64_decode($payload['attachments'][0]['content'], true));
+    }
 }

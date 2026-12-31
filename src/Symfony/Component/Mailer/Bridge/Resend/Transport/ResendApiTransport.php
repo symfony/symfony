@@ -133,7 +133,7 @@ final class ResendApiTransport extends AbstractApiTransport
 
             $att = [
                 'filename' => $filename,
-                'content' => str_replace("\r\n", '', $attachment->bodyToString()),
+                'content' => base64_encode($attachment->getBody()),
             ];
 
             if ('inline' === $headers->getHeaderBody('Content-Disposition')) {

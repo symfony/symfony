@@ -116,7 +116,7 @@ final class ScalewayApiTransport extends AbstractApiTransport
             $attachments[] = [
                 'name' => $filename,
                 'type' => $headers->get('Content-Type')->getBody(),
-                'content' => str_replace("\r\n", '', $attachment->bodyToString()),
+                'content' => base64_encode($attachment->getBody()),
             ];
         }
 

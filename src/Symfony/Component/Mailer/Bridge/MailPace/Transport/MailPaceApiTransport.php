@@ -132,7 +132,7 @@ final class MailPaceApiTransport extends AbstractApiTransport
 
             $att = [
                 'name' => $filename,
-                'content' => $attachment->bodyToString(),
+                'content' => base64_encode($attachment->getBody()),
                 'content_type' => $headers->get('Content-Type')->getBody(),
             ];
 

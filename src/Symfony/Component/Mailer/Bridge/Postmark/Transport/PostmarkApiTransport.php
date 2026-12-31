@@ -163,7 +163,7 @@ class PostmarkApiTransport extends AbstractApiTransport
 
             $att = [
                 'Name' => $filename,
-                'Content' => $attachment->bodyToString(),
+                'Content' => base64_encode($attachment->getBody()),
                 'ContentType' => $headers->get('Content-Type')->getBody(),
             ];
 

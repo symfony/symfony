@@ -948,6 +948,35 @@ class SessionListenerTest extends TestCase
     }
 
     #[RunInSeparateProcess]
+    #[DataProvider('provideCookieLifetimes')]
+    public function testCookieLifetimeGivenToMigrateAppliesToTheCurrentSessionOnly(array $sessionOptions, string $expectedLifetimeAfterReset)
+    {
+        $request = new Request();
+        $listener = $this->createListener($request, new NativeSessionStorageFactory($sessionOptions), $sessionOptions);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+
+        $listener->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+        $session = $request->getSession();
+        $session->set('hello', 'world');
+        $session->migrate(false, 300);
+
+        $response = new Response();
+        $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+        $this->assertEqualsWithDelta(time() + 300, $response->headers->getCookies()[0]->getExpiresTime(), 5);
+
+        $listener->reset();
+
+        $this->assertSame($expectedLifetimeAfterReset, \ini_get('session.cookie_lifetime'));
+    }
+
+    public static function provideCookieLifetimes(): iterable
+    {
+        yield 'php.ini' => [[], '0'];
+        yield 'configured' => [['cookie_lifetime' => 7200], '7200'];
+    }
+
+    #[RunInSeparateProcess]
     public function testResetUnclosedSession()
     {
         session_start();
@@ -966,7 +995,7 @@ class SessionListenerTest extends TestCase
         $this->assertSame(\PHP_SESSION_NONE, session_status());
     }
 
-    private function createListener(Request $request, SessionStorageFactoryInterface $sessionFactory)
+    private function createListener(Request $request, SessionStorageFactoryInterface $sessionFactory, array $sessionOptions = [])
     {
         $requestStack = new RequestStack();
         $request = new Request();
@@ -978,9 +1007,7 @@ class SessionListenerTest extends TestCase
         $container->set('request_stack', $requestStack);
         $container->set('session_factory', $sessionFactory);
 
-        $listener = new SessionListener($container);
-
-        return new SessionListener($container);
+        return new SessionListener($container, false, $sessionOptions);
     }
 
     private function createValidSessionId(): string

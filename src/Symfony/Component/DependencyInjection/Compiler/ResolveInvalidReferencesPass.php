@@ -81,6 +81,7 @@ class ResolveInvalidReferencesPass implements CompilerPassInterface
                     }
                 } catch (RuntimeException $e) {
                     if ($rootLevel < $level || ($rootLevel && !$level)) {
+                        $this->container->resolveEnvPlaceholders($v);
                         unset($value[$k]);
                     } elseif ($rootLevel) {
                         throw $e;

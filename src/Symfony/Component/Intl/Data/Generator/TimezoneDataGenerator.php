@@ -255,7 +255,7 @@ class TimezoneDataGenerator extends AbstractDataGenerator
         foreach ($windowsZoneBundle['mapTimezones'] as $zoneInfo) {
             foreach ($zoneInfo as $region => $zones) {
                 if (RegionDataGenerator::isValidCountryCode($region)) {
-                    foreach (explode(' ', $zones) as $zone) {
+                    foreach (explode(' ', trim($zones)) as $zone) {
                         $mapping[$zone] = $region;
 
                         if (isset($this->ianaMap[$zone])) {

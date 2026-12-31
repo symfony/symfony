@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mime\Tests;
 
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Mime\Exception\RuntimeException;
 use Symfony\Component\Mime\MimeTypeGuesserInterface;
 use Symfony\Component\Mime\MimeTypes;
@@ -60,6 +61,23 @@ class MimeTypesTest extends AbstractMimeTypeGuesserTestCase
         $this->assertContains('image/svg+xml', $mt->getMimeTypes('svg'));
         $this->assertContains('image/svg', $mt->getMimeTypes('svg'));
         $this->assertSame([], $mt->getMimeTypes('symfony'));
+    }
+
+    #[TestWith(['mp4', 'video/mp4'])]
+    #[TestWith(['mpg4', 'video/mpg4'])]
+    #[TestWith(['mp3', 'audio/mpeg'])]
+    #[TestWith(['jpg', 'image/jpeg'])]
+    public function testPreferredMimeType(string $extension, string $mimeType)
+    {
+        $this->assertSame($mimeType, (new MimeTypes())->getMimeTypes($extension)[0]);
+    }
+
+    #[TestWith(['audio/aac', 'aac'])]
+    #[TestWith(['application/yaml', 'yaml'])]
+    #[TestWith(['image/jpeg', 'jpg'])]
+    public function testPreferredExtension(string $mimeType, string $extension)
+    {
+        $this->assertSame($extension, (new MimeTypes())->getExtensions($mimeType)[0]);
     }
 
     public function testCustomMimeTypes()

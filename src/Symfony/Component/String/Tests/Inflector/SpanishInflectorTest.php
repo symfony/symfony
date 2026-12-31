@@ -36,10 +36,53 @@ class SpanishInflectorTest extends TestCase
             ['burós', 'buró'],
             ['tisús', 'tisú'],
             ['carmesíes', 'carmesí'],
+            ['tabúes', 'tabú'],
 
             // ending in -ión
             ['aviones', 'avión'],
             ['camiones', 'camión'],
+
+            // ending in -n with an accented last vowel
+            ['alemanes', 'alemán'],
+            ['almacenes', 'almacén'],
+            ['jardines', 'jardín'],
+            ['botones', 'botón'],
+            ['leones', 'león'],
+            ['atunes', 'atún'],
+            ['mohínes', 'mohín'],
+
+            // ending in -n, accented in the plural only
+            ['imágenes', 'imagen'],
+            ['Órdenes', 'Orden'],
+            ['ordenes', 'orden'],
+
+            // one syllable
+            ['planes', 'plan'],
+            ['bienes', 'bien'],
+            ['fines', 'fin'],
+            ['gases', 'gas'],
+            ['meses', 'mes'],
+            ['dioses', 'dios'],
+
+            // ending in -e after a consonant that needs it
+            ['nombres', 'nombre'],
+            ['detalles', 'detalle'],
+            ['noches', 'noche'],
+            ['romances', 'romance'],
+            ['estadounidenses', 'estadounidense'],
+            ['mensajes', 'mensaje'],
+            ['aires', 'aire'],
+            ['bailes', 'baile'],
+            ['clases', 'clase'],
+            ['asteroides', 'asteroide'],
+            ['pirámides', 'pirámide'],
+            ['índices', 'índice'],
+            ['enlaces', 'enlace'],
+            ['lápices', 'lápiz'],
+
+            // loanwords
+            ['clubes', 'club'],
+            ['robots', 'robot'],
 
             // ending in some letters (RAE 3.2k)
             ['amores', 'amor'],
@@ -60,6 +103,8 @@ class SpanishInflectorTest extends TestCase
             ['autobuses', 'autobús'],
             ['kermeses', 'kermés'],
             ['palmareses', 'palmarés'],
+            ['compases', 'compás'],
+            ['países', 'país'],
             ['toses', 'tos'],
 
             // Special
@@ -104,6 +149,11 @@ class SpanishInflectorTest extends TestCase
             ['mohín', 'mohínes'],
             ['saín', 'saínes'],
 
+            // ending in -n, accented in the plural only
+            ['imagen', 'imágenes'],
+            ['Orden', 'Órdenes'],
+            ['almacen', 'almacenes'],
+
             // ending in some letters (RAE 3.2k)
             ['amor', 'amores'],
             ['antifaz', 'antifaces'],
@@ -123,6 +173,7 @@ class SpanishInflectorTest extends TestCase
             ['autobús', 'autobuses'],
             ['kermés', 'kermeses'],
             ['palmarés', 'palmareses'],
+            ['país', 'países'],
             ['tos', 'toses'],
 
             // Specials
@@ -140,6 +191,8 @@ class SpanishInflectorTest extends TestCase
             ['miércoles'],
             ['tórax'],
             ['pies'],
+            ['crisis'],
+            ['virus'],
         ];
     }
 
@@ -167,6 +220,10 @@ class SpanishInflectorTest extends TestCase
         $this->assertSame(
             [$word],
             (new SpanishInflector())->pluralize($word)
+        );
+        $this->assertSame(
+            [$word],
+            (new SpanishInflector())->singularize($word)
         );
     }
 }

@@ -41,6 +41,10 @@ class CssAssetUrlCompilerTest extends TestCase
                         publicPathWithoutDigest: '/assets/images/foo bar.png',
                         publicPath: '/assets/images/foo bar.123456.png',
                     ),
+                    '/project/assets/images/foo#1.png' => new MappedAsset('images/foo#1.png',
+                        publicPathWithoutDigest: '/assets/images/foo#1.png',
+                        publicPath: '/assets/images/foo#1.123456.png',
+                    ),
                     '/project/assets/data/foo.png' => new MappedAsset('data/foo.png',
                         publicPathWithoutDigest: '/assets/data/foo.png',
                         publicPath: '/assets/data/foo.123456.png',
@@ -178,6 +182,18 @@ class CssAssetUrlCompilerTest extends TestCase
             'input' => 'body { background: url(images/foo bar.png); }',
             'expectedOutput' => 'body { background: url(images/foo bar.png); }',
             'expectedDependencies' => [],
+        ];
+
+        yield 'encoded_space_in_unquoted_path' => [
+            'input' => 'body { background: url(images/foo%20bar.png?v=1); }',
+            'expectedOutput' => 'body { background: url("images/foo%20bar.123456.png?v=1"); }',
+            'expectedDependencies' => ['images/foo bar.png'],
+        ];
+
+        yield 'encoded_fragment_delimiter_in_double_quoted_path' => [
+            'input' => 'body { background: url("images/foo%231.png#icon"); }',
+            'expectedOutput' => 'body { background: url("images/foo%231.123456.png#icon"); }',
+            'expectedDependencies' => ['images/foo#1.png'],
         ];
 
         yield 'single_quotes_in_double_quoted_query' => [

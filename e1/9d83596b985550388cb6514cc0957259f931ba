@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T20:22:40Z
+
+Thanks! I changed the collector a bit, so that it works like the one for inbound webhooks. Webhooks sent after the response, for example in a `kernel.terminate` listener, now show up too.

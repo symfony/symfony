@@ -14,6 +14,7 @@ namespace Symfony\Component\Messenger\Middleware;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\SentStamp;
@@ -36,7 +37,14 @@ final class DeduplicateMiddleware implements MiddlewareInterface
             // a Key keeps the token of the lock it acquired, so a stamp that is dispatched again needs a new Key
             $stamp = new DeduplicateStamp((string) $stamp->getKey(), $stamp->getTtl(), $stamp->onlyDeduplicateInQueue());
             $envelope = $envelope->withoutAll(DeduplicateStamp::class)->with($stamp);
-            $lock = $this->lockFactory->createLockFromKey($stamp->getKey(), $stamp->getTtl(), false);
+            $ttl = $stamp->getTtl();
+
+            // the lock must still be held when the delay of the message ends
+            if (null !== $ttl && $delayStamp = $envelope->last(DelayStamp::class)) {
+                $ttl += max(0, $delayStamp->getDelay()) / 1000;
+            }
+
+            $lock = $this->lockFactory->createLockFromKey($stamp->getKey(), $ttl, false);
 
             if (!$lock->acquire()) {
                 return $envelope;

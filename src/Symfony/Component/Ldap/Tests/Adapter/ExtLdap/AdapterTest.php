@@ -159,6 +159,22 @@ class AdapterTest extends LdapTestCase
         $this->assertEquals(['Ldap'], $one_level_result[0]->getAttribute('ou'));
     }
 
+    public function testFailedPagedQueryIsNotCached()
+    {
+        $ldap = new Adapter($this->getLdapConfig());
+        $ldap->getConnection()->bind('cn=admin,dc=symfony,dc=com', 'symfony');
+        $query = $ldap->createQuery('ou=Missing,dc=symfony,dc=com', '(objectClass=*)', ['pageSize' => 1]);
+
+        for ($i = 0; $i < 2; ++$i) {
+            try {
+                $query->execute();
+                $this->fail('Expected an exception for a missing search base.');
+            } catch (LdapException $e) {
+                $this->assertSame(32, $e->getCode());
+            }
+        }
+    }
+
     public function testLdapPagination()
     {
         $ldap = new Adapter($this->getLdapConfig());

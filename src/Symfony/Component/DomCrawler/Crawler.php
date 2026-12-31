@@ -153,7 +153,13 @@ class Crawler implements \Countable, \IteratorAggregate
 
         // as in browsers, the charset of the content type wins over the one of the meta tags, unless the content is not the UTF-8 it claims to be
         if ($isDeclared = preg_match('/charset *= *["\']?([a-zA-Z\-0-9_:.]+)/i', $type, $m) && $this->supportsCharset($m[1]) && ('UTF-8' === $charset || !preg_match('/^utf-?8$/i', $m[1]))) {
-            $charset = $m[1];
+            $charset = match (strtolower($m[1])) {
+                // parseXhtml() turns the characters of scripts into entities for any other spelling
+                'utf-8', 'utf8' => 'UTF-8',
+                // these are other names of windows-1252 in browsers
+                'iso-8859-1', 'latin1', 'us-ascii' => 'windows-1252',
+                default => $m[1],
+            };
         }
 
         // http://www.w3.org/TR/encoding/#encodings

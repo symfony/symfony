@@ -13,6 +13,7 @@ namespace Symfony\Component\Serializer\Normalizer;
 
 use Doctrine\Persistence\Proxy as DoctrineProxy;
 use PHPStan\PhpDocParser\Parser\PhpDocParser;
+use Symfony\Component\PropertyAccess\Exception\InvalidPropertyPathException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchIndexException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
 use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
@@ -40,11 +41,13 @@ use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException as TypeInfoInvalidArgumentException;
 use Symfony\Component\TypeInfo\Exception\LogicException as TypeInfoLogicException;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
 use Symfony\Component\TypeInfo\Type\NullableType;
+use Symfony\Component\TypeInfo\Type\ObjectShapeType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\Type\TemplateType;
 use Symfony\Component\TypeInfo\Type\UnionType;
@@ -149,6 +152,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
      * @var array<string, Type|false>
      */
     private array $typeCache = [];
+    /**
+     * @var array<string, array{string, string}|false>
+     */
+    private array $propertyPathTargets = [];
     private array $attributesCache = [];
     private array $typePropertiesCache = [];
     private array $discriminatorTypesCache = [];
@@ -647,7 +654,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     $attributeContext[self::OBJECT_TO_POPULATE] = $attribute === $discriminatorMapping?->getTypeProperty()
                         ? $discriminatorMapping
                         : $this->getAttributeValue($object, $attribute, $format, $attributeContext);
-                } catch (NoSuchPropertyException) {
+                } catch (NoSuchPropertyException|NoSuchIndexException) {
                 } catch (UninitializedPropertyException $e) {
                     if (!($context[self::SKIP_UNINITIALIZED_VALUES] ?? $this->defaultContext[self::SKIP_UNINITIALIZED_VALUES] ?? true)) {
                         throw $e;
@@ -655,7 +662,9 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            if (null === $value && null !== $type && !$type->isNullable() && $this->isNullAllowed($resolvedClass, $attribute)) {
+            $target = $this->propertyPathTargets[$resolvedClass.'::'.$attribute] ?? [$resolvedClass, $attribute];
+
+            if (null === $value && null !== $type && !$type->isNullable() && false !== $target && $this->isNullAllowed($target[0], $target[1])) {
                 $type = null;
             }
 
@@ -665,7 +674,9 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                         $type = $this->replaceTemplateTypes($type, $templateTypes);
                     }
 
-                    $type = $this->adaptTypeToWriteTarget($type, $resolvedClass, $attribute, $attributeContext);
+                    if (false !== $target) {
+                        $type = $this->adaptTypeToWriteTarget($type, $target[0], $target[1], $attributeContext);
+                    }
 
                     try {
                         $value = $this->validateAndDenormalize($type, $resolvedClass, $attribute, $value, $format, $attributeContext);
@@ -1570,6 +1581,21 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         if (1000 < \count($this->typeCache)) {
             // stop memory leak if there are many keys
             $this->typeCache = \array_slice($this->typeCache, 500, null, true);
+            $this->propertyPathTargets = array_intersect_key($this->propertyPathTargets, $this->typeCache);
+        }
+
+        // the paths that the class metadata doesn't declare can come from the input
+        if ((str_contains($attribute, '.') || str_contains($attribute, '[')) && isset($this->classMetadataFactory?->getMetadataFor($currentClass)->getAttributesMetadata()[$attribute])) {
+            $target = false;
+            if (null !== $type = $this->getPropertyPathType($currentClass, $attribute, $target)) {
+                $this->propertyPathTargets[$key] = $target;
+
+                return $this->typeCache[$key] = $type;
+            }
+
+            $this->typeCache[$key] = false;
+
+            return null;
         }
 
         // asking PropertyInfo about attributes that the class doesn't have would fill its cache with each unknown key
@@ -1801,6 +1827,99 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return isset($this->typePropertiesCache[$class][$attribute]);
+    }
+
+    /**
+     * Returns the type of the last element of a property path, by following the declared types.
+     *
+     * @param array{string, string}|false $target The class and the name of the property that the path writes, false when the path ends with an index
+     */
+    private function getPropertyPathType(string $class, string $path, array|false &$target = false): ?Type
+    {
+        if (!class_exists(PropertyPath::class)) {
+            return null;
+        }
+
+        try {
+            $propertyPath = new PropertyPath($path);
+        } catch (InvalidPropertyPathException) {
+            return null;
+        }
+
+        $type = null;
+        $nullSafe = false;
+        $target = false;
+
+        foreach ($propertyPath->getElements() as $i => $element) {
+            $nullSafe = $nullSafe || $propertyPath->isNullSafe($i);
+
+            while ($type instanceof NullableType || $type instanceof TemplateType) {
+                $type = $type->getWrappedType();
+            }
+
+            if ($propertyPath->isIndex($i)) {
+                if ($type instanceof ArrayShapeType) {
+                    if (null === $type = $type->getShape()[$element]['type'] ?? $type->getExtraValueType()) {
+                        return null;
+                    }
+                } elseif ($type instanceof CollectionType) {
+                    $type = $type->getCollectionValueType();
+                } else {
+                    return null;
+                }
+
+                $target = false;
+                continue;
+            }
+
+            if (str_contains($element, '.') || str_contains($element, '[')) {
+                return null;
+            }
+
+            $templateTypes = [];
+            if (null !== $type) {
+                if ($type instanceof ObjectShapeType) {
+                    if (null === $type = $type->getShape()[$element]['type'] ?? null) {
+                        return null;
+                    }
+
+                    $target = false;
+                    continue;
+                }
+
+                $genericType = null;
+                if ($type instanceof GenericType) {
+                    $genericType = $type;
+                    $type = $type->getWrappedType();
+                }
+
+                if (!$type instanceof ObjectType) {
+                    return null;
+                }
+
+                $class = $type->getClassName();
+                if (!class_exists($class) && !interface_exists($class, false)) {
+                    return null;
+                }
+
+                if (null !== $genericType) {
+                    $templateTypes = $this->getTemplateTypes($class, $genericType);
+                }
+            }
+
+            // the classes of a discriminator map can declare the same property with different types
+            if (null === $this->getDeclaredAttribute($class, $element) || null === $type = $this->getType($class, $element)) {
+                return null;
+            }
+
+            if ($templateTypes) {
+                $type = $this->replaceTemplateTypes($type, $templateTypes);
+            }
+
+            $target = [$class, $element];
+        }
+
+        return null !== $type && $nullSafe ? Type::nullable($type) : $type;
     }
 
     /**

@@ -1,0 +1,115 @@
+Symfony\Component\Serializer\Tests\Normalizer\PropertyPathPerson:
+    attributes:
+        name:
+            groups: [ 'api' ]
+        company.name:
+            serialized_name: company_name
+            groups: [ 'api' ]
+        company.secret:
+            serialized_name: company_secret
+            groups: [ 'api' ]
+        company.year:
+            serialized_name: company_year
+            groups: [ 'api' ]
+        company.nullableLabel:
+            serialized_name: company_nullable_label
+            groups: [ 'api' ]
+        company.foundedAt:
+            serialized_name: company_founded_at
+            groups: [ 'api' ]
+            contexts:
+                - denormalization_context:
+                      datetime_format: '!Y-m-d'
+        company.address:
+            serialized_name: company_address
+            groups: [ 'api' ]
+        company.address.city:
+            serialized_name: company_city
+            groups: [ 'api' ]
+        company.tags:
+            serialized_name: company_tags
+            groups: [ 'api' ]
+        company.arrayTags:
+            serialized_name: company_array_tags
+            groups: [ 'api' ]
+        company?.name:
+            serialized_name: nullsafe_company_name
+            groups: [ 'nullsafe' ]
+        company?.foundedAt:
+            serialized_name: nullsafe_company_founded_at
+            groups: [ 'nullsafe' ]
+        companyInterface.foundedAt:
+            serialized_name: interface_founded_at
+            groups: [ 'interface' ]
+        companyInterface.extra:
+            serialized_name: interface_extra
+            groups: [ 'interface' ]
+        companyUnion.name:
+            serialized_name: union_name
+            groups: [ 'union' ]
+        companies[primary].foundedAt:
+            serialized_name: primary_founded_at
+            groups: [ 'collection' ]
+        companyCollection[0].foundedAt:
+            serialized_name: collection_founded_at
+            groups: [ 'collection' ]
+        tagGroups[primary]:
+            serialized_name: primary_tags
+            groups: [ 'collection' ]
+        data[a][y]:
+            serialized_name: nested_y
+            groups: [ 'array' ]
+        stdCompany.name:
+            serialized_name: std_name
+            groups: [ 'dynamic' ]
+        arrayObjectCompany[name]:
+            serialized_name: array_object_name
+            groups: [ 'dynamic' ]
+        meta[foundedAt]:
+            serialized_name: meta_founded_at
+            groups: [ 'shape' ]
+        meta[unknown]:
+            serialized_name: meta_unknown
+            groups: [ 'shape' ]
+        shapedCompany.foundedAt:
+            serialized_name: shaped_founded_at
+            groups: [ 'shape' ]
+        box.item.foundedAt:
+            serialized_name: box_founded_at
+            groups: [ 'generic' ]
+        boundedBox.item.foundedAt:
+            serialized_name: bounded_box_founded_at
+            groups: [ 'generic' ]
+        pet.size:
+            serialized_name: pet_size
+            groups: [ 'pet' ]
+        dates[first]:
+            serialized_name: first_date
+            groups: [ 'dates' ]
+        undocumented.name:
+            serialized_name: undocumented_name
+            groups: [ 'undocumented' ]
+        company..invalid:
+            serialized_name: invalid_path
+            groups: [ 'invalid' ]
+        'foo\.bar':
+            serialized_name: escaped_path
+            groups: [ 'invalid' ]
+
+Symfony\Component\Serializer\Tests\Normalizer\PropertyPathPersonWithDefaultCompany:
+    attributes:
+        company?.foundedAt:
+            serialized_name: company_founded_at
+            groups: [ 'api' ]
+
+Symfony\Component\Serializer\Tests\Normalizer\PropertyPathAddress:
+    attributes:
+        city:
+            groups: [ 'api' ]
+        zip:
+            groups: [ 'api' ]
+
+Symfony\Component\Serializer\Tests\Normalizer\PropertyPathTag:
+    attributes:
+        label:
+            groups: [ 'api', 'collection' ]

@@ -11,6 +11,7 @@ CHANGELOG
  * Add a `--group` option to `debug:serializer`
  * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
  * Add support for `AbstractNormalizer::IGNORED_ATTRIBUTES` in `ConstraintViolationListNormalizer`
+ * Resolve the type of mapped property paths when denormalizing
 
 8.2
 ---

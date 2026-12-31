@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\PropertyAccess\Exception\InvalidTypeException;
 use Symfony\Component\PropertyAccess\Exception\UnexpectedTypeException;
+use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyAccess\PropertyAccessorBuilder;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\PropertyInfo\Attribute\WithAccessors;
@@ -46,6 +47,7 @@ use Symfony\Component\Serializer\Mapping\ClassDiscriminatorFromClassMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
+use Symfony\Component\Serializer\Mapping\Loader\LoaderChain;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
@@ -2706,6 +2708,517 @@ class ObjectNormalizerTest extends TestCase
 
         $this->assertSame([5], $object->calls);
     }
+
+    public function testDenormalizePropertyPathResolvesLeafTypes()
+    {
+        $serializer = $this->createPropertyPathTypeSerializer();
+
+        $person = new PropertyPathPerson();
+        $person->company = new PropertyPathCompany();
+        $person->company->address = new PropertyPathAddress();
+        $person->company->address->zip = '75001';
+
+        $serializer->denormalize([
+            'name' => 'Jane Doe',
+            'company_name' => 'Acme Inc.',
+            'company_secret' => 'top-secret',
+            'company_year' => 2001,
+            'company_founded_at' => '2001-02-03',
+            'company_city' => 'Paris',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+            AbstractNormalizer::CALLBACKS => [
+                'company.name' => static fn (string $value) => strtoupper($value),
+            ],
+        ]);
+
+        $this->assertSame('Jane Doe', $person->name);
+        $this->assertSame('ACME INC.', $person->company->name);
+        $this->assertSame('top-secret', $person->company->secret);
+        $this->assertSame(2001, $person->company->year);
+        $this->assertEquals(new \DateTimeImmutable('2001-02-03'), $person->company->foundedAt);
+        $this->assertSame('Paris', $person->company->address->city);
+        $this->assertSame('75001', $person->company->address->zip);
+    }
+
+    public function testDenormalizePropertyPathObjectLeafAndDeepObjectToPopulate()
+    {
+        $serializer = $this->createPropertyPathTypeSerializer();
+
+        $person = new PropertyPathPerson();
+        $person->company = new PropertyPathCompany();
+        $existingAddress = new PropertyPathAddress();
+        $existingAddress->city = 'Old';
+        $existingAddress->zip = '75001';
+        $person->company->address = $existingAddress;
+
+        $serializer->denormalize([
+            'company_address' => ['city' => 'Lyon'],
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+            AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true,
+        ]);
+
+        $this->assertSame($existingAddress, $person->company->address);
+        $this->assertSame('Lyon', $person->company->address->city);
+        $this->assertSame('75001', $person->company->address->zip);
+    }
+
+    public function testDenormalizePropertyPathDoesNotReDenormalizeExistingParent()
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new YamlFileLoader(__DIR__.'/../Fixtures/property-path-type-mapping.yaml'));
+        $extractor = new PropertyInfoExtractor([new ReflectionExtractor()], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $normalizer = new ObjectNormalizer($classMetadataFactory, new MetadataAwareNameConverter($classMetadataFactory), null, $extractor);
+        $parentDenormalizerCalled = false;
+        $parentDenormalizer = new class($parentDenormalizerCalled) implements DenormalizerInterface {
+            public function __construct(private bool &$called)
+            {
+            }
+
+            public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
+            {
+                $this->called = true;
+
+                return new PropertyPathCompany();
+            }
+
+            public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
+            {
+                return PropertyPathCompany::class === $type;
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return [PropertyPathCompany::class => true];
+            }
+        };
+
+        $serializer = new Serializer([$parentDenormalizer, new DateTimeNormalizer(), new ArrayDenormalizer(), $normalizer]);
+
+        $person = new PropertyPathPerson();
+        $existingCompany = new PropertyPathCompany();
+        $person->company = $existingCompany;
+
+        $serializer->denormalize([
+            'company_founded_at' => '2001-02-03',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+        ]);
+
+        $this->assertFalse($parentDenormalizerCalled);
+        $this->assertSame($existingCompany, $person->company);
+        $this->assertEquals(new \DateTimeImmutable('2001-02-03'), $person->company->foundedAt);
+    }
+
+    public function testDenormalizePropertyPathPreservesExistingParentsAcrossTypes()
+    {
+        $serializer = $this->createPropertyPathTypeSerializer();
+
+        // Interface-typed parent: typed member declared on interface + extra member on concrete class
+        $person = new PropertyPathPerson();
+        $concrete = new PropertyPathCompany();
+        $person->companyInterface = $concrete;
+        $serializer->denormalize([
+            'interface_founded_at' => '2020-05-06T00:00:00+00:00',
+            'interface_extra' => 'kept',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['interface'],
+        ]);
+        $this->assertSame($concrete, $person->companyInterface);
+        $this->assertEquals(new \DateTimeImmutable('2020-05-06T00:00:00+00:00'), $concrete->foundedAt);
+        $this->assertSame('kept', $concrete->extra);
+
+        // Union-typed parent holding second member
+        $person = new PropertyPathPerson();
+        $other = new PropertyPathOther();
+        $person->companyUnion = $other;
+        $serializer->denormalize([
+            'union_name' => 'Other Corp',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['union'],
+        ]);
+        $this->assertSame($other, $person->companyUnion);
+        $this->assertSame('Other Corp', $other->name);
+
+        // Deep array parent preserves existing sibling keys
+        $person = new PropertyPathPerson();
+        $person->data = ['a' => ['keep' => 1, 'y' => 2]];
+        $serializer->denormalize([
+            'nested_y' => 99,
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['array'],
+        ]);
+        $this->assertSame(['a' => ['keep' => 1, 'y' => 99]], $person->data);
+
+        // stdClass and ArrayObject parents
+        $person = new PropertyPathPerson();
+        $person->stdCompany = (object) ['name' => 'Old'];
+        $person->arrayObjectCompany = new \ArrayObject();
+        $serializer->denormalize([
+            'std_name' => 'Std Corp',
+            'array_object_name' => 'Arr Corp',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['dynamic'],
+        ]);
+        $this->assertSame('Std Corp', $person->stdCompany->name);
+        $this->assertSame('Arr Corp', $person->arrayObjectCompany['name']);
+    }
+
+    public function testDenormalizePropertyPathNullSafe()
+    {
+        $serializer = $this->createPropertyPathTypeSerializer();
+
+        // Null company + null input for non-nullable leaf string does not throw
+        $person = new PropertyPathPerson();
+        $serializer->denormalize([
+            'nullsafe_company_name' => null,
+            'nullsafe_company_founded_at' => null,
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['nullsafe'],
+        ]);
+        $this->assertNull($person->company);
+
+        // Existing company still denormalizes leaf date through nullsafe path
+        $person = new PropertyPathPerson();
+        $person->company = new PropertyPathCompany();
+        $serializer->denormalize([
+            'nullsafe_company_name' => 'Acme',
+            'nullsafe_company_founded_at' => '2021-01-02T00:00:00+00:00',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['nullsafe'],
+        ]);
+        $this->assertSame('Acme', $person->company->name);
+        $this->assertEquals(new \DateTimeImmutable('2021-01-02T00:00:00+00:00'), $person->company->foundedAt);
+
+        // Default constructor instance is kept when nullsafe leaf receives null
+        $defaultPerson = $serializer->denormalize([
+            'company_founded_at' => null,
+        ], PropertyPathPersonWithDefaultCompany::class, 'json', [
+            AbstractNormalizer::GROUPS => ['api'],
+        ]);
+        $this->assertInstanceOf(PropertyPathCompany::class, $defaultPerson->company);
+        $this->assertNull($defaultPerson->company->foundedAt);
+    }
+
+    public function testDenormalizePropertyPathCollectionsAndWriteTargetAdaptation()
+    {
+        if (!class_exists(PhpDocParser::class)) {
+            $this->markTestSkipped('phpstan/phpdoc-parser required for this test');
+        }
+
+        $serializer = $this->createPropertyPathTypeSerializer(true);
+
+        $person = new PropertyPathPerson();
+        $person->company = new PropertyPathCompany();
+        $person->companies = ['primary' => new PropertyPathCompany()];
+        $person->companyCollection = new \ArrayObject([new PropertyPathCompany()]);
+
+        $serializer->denormalize([
+            'primary_founded_at' => '2019-03-04T00:00:00+00:00',
+            'collection_founded_at' => '2018-07-08T00:00:00+00:00',
+            'company_tags' => [['label' => 'php'], ['label' => 'symfony']],
+            'company_array_tags' => [['label' => 'array-tag']],
+            'primary_tags' => [['label' => 'grouped']],
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api', 'collection'],
+        ]);
+
+        $this->assertEquals(new \DateTimeImmutable('2019-03-04T00:00:00+00:00'), $person->companies['primary']->foundedAt);
+        $this->assertEquals(new \DateTimeImmutable('2018-07-08T00:00:00+00:00'), $person->companyCollection[0]->foundedAt);
+
+        $this->assertInstanceOf(PropertyPathTagCollection::class, $person->company->tags);
+        $this->assertCount(2, $person->company->tags);
+        $this->assertInstanceOf(PropertyPathTag::class, $person->company->tags[0]);
+        $this->assertSame('php', $person->company->tags[0]->label);
+
+        $this->assertIsArray($person->company->getArrayTags());
+        $this->assertCount(1, $person->company->getArrayTags());
+        $this->assertSame('array-tag', $person->company->getArrayTags()[0]->label);
+
+        $this->assertInstanceOf(PropertyPathTagCollection::class, $person->tagGroups['primary']);
+        $this->assertSame('grouped', $person->tagGroups['primary'][0]->label);
+    }
+
+    public function testDenormalizePropertyPathShapesAndGenerics()
+    {
+        if (!class_exists(PhpDocParser::class)) {
+            $this->markTestSkipped('phpstan/phpdoc-parser required for this test');
+        }
+
+        $serializer = $this->createPropertyPathTypeSerializer(true);
+
+        $person = new PropertyPathPerson();
+        $person->shapedCompany = (object) ['foundedAt' => null];
+        $person->box = new PropertyPathBox();
+        $person->box->item = new PropertyPathCompany();
+        $person->boundedBox = new PropertyPathBoundedBox();
+        $person->boundedBox->item = new PropertyPathCompany();
+
+        $serializer->denormalize([
+            'meta_founded_at' => '2022-09-10T00:00:00+00:00',
+            'meta_unknown' => 'raw-value',
+            'shaped_founded_at' => '2023-11-12T00:00:00+00:00',
+            'box_founded_at' => '2024-01-15T00:00:00+00:00',
+            'bounded_box_founded_at' => '2025-02-16T00:00:00+00:00',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['shape', 'generic'],
+        ]);
+
+        $this->assertEquals(new \DateTimeImmutable('2022-09-10T00:00:00+00:00'), $person->meta['foundedAt']);
+        $this->assertSame('raw-value', $person->meta['unknown']);
+        $this->assertEquals(new \DateTimeImmutable('2023-11-12T00:00:00+00:00'), $person->shapedCompany->foundedAt);
+        $this->assertEquals(new \DateTimeImmutable('2024-01-15T00:00:00+00:00'), $person->box->item->foundedAt);
+        $this->assertEquals(new \DateTimeImmutable('2025-02-16T00:00:00+00:00'), $person->boundedBox->item->foundedAt);
+    }
+
+    public function testDenormalizePropertyPathHonorsLeafIsNullAllowed()
+    {
+        $serializer = $this->createPropertyPathTypeSerializer();
+
+        $person = new PropertyPathPerson();
+        $person->company = new PropertyPathCompany();
+
+        $serializer->denormalize([
+            'company_nullable_label' => null,
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+        ]);
+
+        $this->assertNull($person->company->nullableLabel);
+    }
+
+    public function testDenormalizePropertyPathTypeEnforcementAndContextOptions()
+    {
+        $serializer = $this->createPropertyPathTypeSerializer();
+
+        // Type mismatch throws with deserialization_path
+        $person = new PropertyPathPerson();
+        $person->company = new PropertyPathCompany();
+        try {
+            $serializer->denormalize([
+                'company_year' => '2020',
+            ], PropertyPathPerson::class, 'json', [
+                AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+                AbstractNormalizer::GROUPS => ['api'],
+            ]);
+            $this->fail('Expected NotNormalizableValueException.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame('company.year', $e->getPath());
+        }
+
+        // DISABLE_TYPE_ENFORCEMENT allows PHP coercion
+        $serializer->denormalize([
+            'company_year' => '2020',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+            AbstractObjectNormalizer::DISABLE_TYPE_ENFORCEMENT => true,
+        ]);
+        $this->assertSame(2020, $person->company->year);
+
+        // SKIP_INVALID_ATTRIBUTES skips bad leaf while applying valid ones
+        $serializer->denormalize([
+            'company_name' => 'Valid',
+            'company_founded_at' => 'not-a-date',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+            AbstractNormalizer::SKIP_INVALID_ATTRIBUTES => true,
+        ]);
+        $this->assertSame('Valid', $person->company->name);
+        $this->assertNull($person->company->foundedAt);
+
+        // COLLECT_DENORMALIZATION_ERRORS collects leaf error
+        try {
+            $serializer->denormalize([
+                'company_founded_at' => 'not-a-date',
+            ], PropertyPathPerson::class, 'json', [
+                AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+                AbstractNormalizer::GROUPS => ['api'],
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+            $this->fail('Expected PartialDenormalizationException.');
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(1, $e->getNotNormalizableValueErrors());
+            $this->assertSame('company.foundedAt', $e->getNotNormalizableValueErrors()[0]->getPath());
+        }
+
+        // groups, ignored_groups, attributes, allow_extra_attributes apply as usual
+        $person->company->name = 'Before';
+        $serializer->denormalize([
+            'company_name' => 'IgnoredByGroup',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::IGNORED_GROUPS => ['api'],
+        ]);
+        $this->assertSame('Before', $person->company->name);
+
+        $serializer->denormalize([
+            'name' => 'AllowedOnly',
+            'company_name' => 'FilteredOut',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+            AbstractNormalizer::ATTRIBUTES => ['name'],
+        ]);
+        $this->assertSame('AllowedOnly', $person->name);
+        $this->assertSame('Before', $person->company->name);
+
+        $this->expectException(ExtraAttributesException::class);
+        $serializer->denormalize([
+            'company_name' => 'Rejected',
+            'unknown' => 'nope',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['api'],
+            AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+        ]);
+    }
+
+    public function testDenormalizePropertyPathIgnoresInvalidOrEscapedPathsInTypeResolution()
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new YamlFileLoader(__DIR__.'/../Fixtures/property-path-type-mapping.yaml'));
+        $extractor = new PropertyInfoExtractor([new ReflectionExtractor()], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $written = [];
+        $normalizer = new class($written, $classMetadataFactory, new MetadataAwareNameConverter($classMetadataFactory), $extractor) extends AbstractObjectNormalizer {
+            public function __construct(private array &$written, ClassMetadataFactoryInterface $classMetadataFactory, NameConverterInterface $nameConverter, PropertyTypeExtractorInterface $extractor)
+            {
+                parent::__construct($classMetadataFactory, $nameConverter, $extractor);
+            }
+
+            protected function extractAttributes(object $object, ?string $format = null, array $context = []): array
+            {
+                return [];
+            }
+
+            protected function getAttributeValue(object $object, string $attribute, ?string $format = null, array $context = []): mixed
+            {
+                return null;
+            }
+
+            protected function setAttributeValue(object $object, string $attribute, mixed $value, ?string $format = null, array $context = []): void
+            {
+                $this->written[$attribute] = $value;
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return [PropertyPathPerson::class => true];
+            }
+        };
+
+        $normalizer->denormalize([
+            'invalid_path' => 'raw-invalid',
+            'escaped_path' => 'raw-escaped',
+        ], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::GROUPS => ['invalid'],
+        ]);
+
+        $this->assertSame([
+            'company..invalid' => 'raw-invalid',
+            'foo\.bar' => 'raw-escaped',
+        ], $written);
+    }
+
+    public function testDenormalizePropertyPathOfMappedClassKeepsTheTypeOfTheExistingObject()
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new LoaderChain([new AttributeLoader(), new YamlFileLoader(__DIR__.'/../Fixtures/property-path-type-mapping.yaml')]));
+        $extractor = new PropertyInfoExtractor([new ReflectionExtractor()], [new ReflectionExtractor()]);
+        $normalizer = new ObjectNormalizer($classMetadataFactory, new MetadataAwareNameConverter($classMetadataFactory), null, $extractor, new ClassDiscriminatorFromClassMetadata($classMetadataFactory));
+
+        $person = new PropertyPathPerson();
+        $person->pet = new PropertyPathDog();
+
+        (new Serializer([$normalizer]))->denormalize(['pet_size' => 'big'], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['pet'],
+        ]);
+
+        $this->assertSame('big', $person->pet->size);
+    }
+
+    public function testDenormalizePropertyPathWithMissingIndexAndDeepObjectToPopulate()
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new YamlFileLoader(__DIR__.'/../Fixtures/property-path-type-mapping.yaml'));
+        $extractor = new PropertyInfoExtractor([new ReflectionExtractor()], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $propertyAccessor = PropertyAccess::createPropertyAccessorBuilder()->enableExceptionOnInvalidIndex()->getPropertyAccessor();
+        $normalizer = new ObjectNormalizer($classMetadataFactory, new MetadataAwareNameConverter($classMetadataFactory), $propertyAccessor, $extractor);
+
+        $person = (new Serializer([new DateTimeNormalizer(), $normalizer]))->denormalize(['first_date' => '2020-01-02T00:00:00+00:00'], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::GROUPS => ['dates'],
+            AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true,
+        ]);
+
+        $this->assertEquals(['first' => new \DateTimeImmutable('2020-01-02T00:00:00+00:00')], $person->dates);
+    }
+
+    public function testDenormalizeDoesNotFollowUndeclaredPropertyPaths()
+    {
+        $normalizer = new class(null, null, new PropertyInfoExtractor([], [new ReflectionExtractor()])) extends AbstractObjectNormalizer {
+            public array $written = [];
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return ['object' => true];
+            }
+
+            protected function extractAttributes(object $object, ?string $format = null, array $context = []): array
+            {
+                return [];
+            }
+
+            protected function getAttributeValue(object $object, string $attribute, ?string $format = null, array $context = []): mixed
+            {
+                return null;
+            }
+
+            protected function setAttributeValue(object $object, string $attribute, mixed $value, ?string $format = null, array $context = []): void
+            {
+                $this->written[$attribute] = $value;
+            }
+        };
+
+        $normalizer->denormalize(['company.name' => 123], PropertyPathPerson::class, 'json');
+
+        $this->assertSame(['company.name' => 123], $normalizer->written);
+    }
+
+    public function testDenormalizePropertyPathWithUnknownClassInPhpDoc()
+    {
+        $person = new PropertyPathPerson();
+        $person->undocumented = new PropertyPathOther();
+
+        $this->createPropertyPathTypeSerializer()->denormalize(['undocumented_name' => 'Acme'], PropertyPathPerson::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $person,
+            AbstractNormalizer::GROUPS => ['undocumented'],
+        ]);
+
+        $this->assertSame('Acme', $person->undocumented->name);
+    }
+
+    private function createPropertyPathTypeSerializer(bool $withPhpStan = false): Serializer
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new YamlFileLoader(__DIR__.'/../Fixtures/property-path-type-mapping.yaml'));
+        $typeExtractors = $withPhpStan
+            ? [new PhpStanExtractor(), new PhpDocExtractor(), new ReflectionExtractor()]
+            : [new PhpDocExtractor(), new ReflectionExtractor()];
+        $extractor = new PropertyInfoExtractor([new ReflectionExtractor()], $typeExtractors);
+        $normalizer = new ObjectNormalizer($classMetadataFactory, new MetadataAwareNameConverter($classMetadataFactory), null, $extractor);
+
+        return new Serializer([new DateTimeNormalizer(), new ArrayDenormalizer(), $normalizer]);
+    }
 }
 
 class ProxyObjectDummy extends ObjectDummy
@@ -3889,5 +4402,145 @@ class ObjectWithEmail
     public function setEmail(string $email): void
     {
         $this->email = $email;
+    }
+}
+
+interface PropertyPathCompanyInterface
+{
+    public function getFoundedAt(): ?\DateTimeImmutable;
+
+    public function setFoundedAt(?\DateTimeImmutable $foundedAt): void;
+}
+
+class PropertyPathAddress
+{
+    public string $city = '';
+    public string $zip = '';
+}
+
+class PropertyPathTag
+{
+    public string $label = '';
+}
+
+/**
+ * @template TKey of array-key
+ * @template TValue
+ *
+ * @extends \ArrayObject<TKey, TValue>
+ */
+class PropertyPathTagCollection extends \ArrayObject
+{
+}
+
+class PropertyPathCompany implements PropertyPathCompanyInterface
+{
+    public string $name = '';
+    #[Ignore]
+    public string $secret = '';
+    public ?int $year = null;
+    /** @var string Contradicts the native type on purpose */
+    public ?string $nullableLabel = 'initial';
+    public ?\DateTimeImmutable $foundedAt = null;
+    public ?PropertyPathAddress $address = null;
+    public string $extra = '';
+    /** @var PropertyPathTagCollection<int, PropertyPathTag>|null */
+    public ?PropertyPathTagCollection $tags = null;
+    /** @var PropertyPathTagCollection<int, PropertyPathTag> */
+    private array $arrayTags = [];
+
+    public function getFoundedAt(): ?\DateTimeImmutable
+    {
+        return $this->foundedAt;
+    }
+
+    public function setFoundedAt(?\DateTimeImmutable $foundedAt): void
+    {
+        $this->foundedAt = $foundedAt;
+    }
+
+    public function getArrayTags(): array
+    {
+        return $this->arrayTags;
+    }
+
+    public function setArrayTags(array $tags): void
+    {
+        $this->arrayTags = $tags;
+    }
+}
+
+class PropertyPathOther
+{
+    public string $name = '';
+}
+
+/**
+ * @template T
+ */
+class PropertyPathBox
+{
+    /** @var T */
+    public mixed $item = null;
+}
+
+/**
+ * @template T of PropertyPathCompany
+ */
+class PropertyPathBoundedBox
+{
+    /** @var T */
+    public mixed $item = null;
+}
+
+#[DiscriminatorMap(typeProperty: 'type', mapping: ['cat' => PropertyPathCat::class, 'dog' => PropertyPathDog::class])]
+abstract class PropertyPathPet
+{
+}
+
+class PropertyPathCat extends PropertyPathPet
+{
+    public int $size = 0;
+}
+
+class PropertyPathDog extends PropertyPathPet
+{
+    public string $size = '';
+}
+
+class PropertyPathPerson
+{
+    public string $name = '';
+    public ?PropertyPathCompany $company = null;
+    public ?PropertyPathCompanyInterface $companyInterface = null;
+    public PropertyPathCompany|PropertyPathOther|null $companyUnion = null;
+    /** @var array<string, PropertyPathCompany> */
+    public array $companies = [];
+    /** @var \ArrayObject<int, PropertyPathCompany> */
+    public \ArrayObject $companyCollection;
+    /** @var array<string, PropertyPathTagCollection<int, PropertyPathTag>> */
+    public array $tagGroups = [];
+    public array $data = [];
+    public ?\stdClass $stdCompany = null;
+    public ?\ArrayObject $arrayObjectCompany = null;
+    /** @var array{foundedAt: \DateTimeImmutable, name: string} */
+    public array $meta = [];
+    /** @var object{foundedAt: \DateTimeImmutable} */
+    public ?\stdClass $shapedCompany = null;
+    /** @var PropertyPathBox<PropertyPathCompany> */
+    public ?PropertyPathBox $box = null;
+    public ?PropertyPathBoundedBox $boundedBox = null;
+    public ?PropertyPathPet $pet = null;
+    /** @var array<string, \DateTimeImmutable> */
+    public array $dates = [];
+    /** @var UnknownClass */
+    public ?object $undocumented = null;
+}
+
+class PropertyPathPersonWithDefaultCompany
+{
+    public function __construct(
+        public ?PropertyPathCompany $company = new PropertyPathCompany(),
+    ) {
     }
 }

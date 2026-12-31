@@ -13,12 +13,14 @@ namespace Symfony\Component\Notifier\Bridge\Firebase\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Firebase\FirebaseOptions;
 use Symfony\Component\Notifier\Bridge\Firebase\FirebaseTransport;
 use Symfony\Component\Notifier\Bridge\Firebase\TargetType;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\TransportException;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -107,6 +109,47 @@ final class FirebaseTransportTest extends TransportTestCase
         $transport = self::createTransport($client);
 
         $transport->send(new ChatMessage('Hello!', $options));
+    }
+
+    public function testSendWithOtherErrorKeepsTheRecipient()
+    {
+        $client = new MockHttpClient(new JsonMockResponse([
+            'error' => [
+                'code' => 400,
+                'message' => 'The registration token is not a valid FCM registration token',
+                'status' => 'INVALID_ARGUMENT',
+                'details' => [
+                    ['@type' => 'type.googleapis.com/google.firebase.fcm.v1.FcmError', 'errorCode' => 'INVALID_ARGUMENT'],
+                    ['@type' => 'type.googleapis.com/google.rpc.BadRequest', 'fieldViolations' => [['field' => 'message.token']]],
+                ],
+            ],
+        ], ['http_code' => 400]));
+
+        try {
+            self::createTransport($client)->send(new ChatMessage('Hello!', new FirebaseOptions('registration-token', [], [], TargetType::Token)));
+            $this->fail('The message should not have been sent.');
+        } catch (TransportException $e) {
+            $this->assertNotInstanceOf(UnregisteredRecipientException::class, $e);
+        }
+    }
+
+    public function testSendToUnregisteredRecipient()
+    {
+        $client = new MockHttpClient(new JsonMockResponse([
+            'error' => [
+                'code' => 404,
+                'message' => 'Requested entity was not found.',
+                'status' => 'NOT_FOUND',
+                'details' => [
+                    ['@type' => 'type.googleapis.com/google.firebase.fcm.v1.FcmError', 'errorCode' => 'UNREGISTERED'],
+                ],
+            ],
+        ], ['http_code' => 404]));
+
+        $this->expectException(UnregisteredRecipientException::class);
+        $this->expectExceptionMessage('Firebase server responded with error "Requested entity was not found."');
+
+        self::createTransport($client)->send(new ChatMessage('Hello!', new FirebaseOptions('registration-token', [], [], TargetType::Token)));
     }
 
     #[DataProvider('notificationBodyProvider')]

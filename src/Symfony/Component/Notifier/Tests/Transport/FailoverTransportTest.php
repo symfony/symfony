@@ -19,6 +19,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\FailoverTransport;
@@ -322,6 +323,29 @@ class FailoverTransportTest extends TestCase
         yield 'network error' => [new MockResponse('', ['error' => 'Could not resolve host.'])];
         yield 'server error' => [new MockResponse('{}', ['http_code' => 503])];
         yield 'response that is not JSON' => [new MockResponse('<h1>Bad Gateway</h1>')];
+    }
+
+    public function testUnregisteredRecipientDoesNotMakeTheTransportDead()
+    {
+        $message = new DummyMessage();
+        $exception = new UnregisteredRecipientException('Unable to send the message.', (new MockHttpClient())->request('POST', 'https://example.com'));
+
+        $t1 = $this->createMock(TransportInterface::class);
+        $t1->method('supports')->willReturn(true);
+        $t1->expects($this->exactly(2))->method('send')->with($message)->willReturnOnConsecutiveCalls($this->throwException($exception), new SentMessage($message, 'n1'));
+        $t2 = $this->createMock(TransportInterface::class);
+        $t2->expects($this->never())->method('send');
+
+        $t = new FailoverTransport([$t1, $t2]);
+
+        try {
+            $t->send($message);
+            $this->fail('The send to an unregistered recipient should not have succeeded.');
+        } catch (UnregisteredRecipientException $e) {
+            $this->assertSame($exception, $e);
+        }
+
+        $this->assertSame('n1', $t->send($message)->getTransport());
     }
 
     public function testSendAllDeadWithinRetryPeriod()

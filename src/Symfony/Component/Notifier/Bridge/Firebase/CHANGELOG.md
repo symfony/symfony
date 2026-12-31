@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `TargetType::Fid` to send messages to a Firebase installation ID
+ * Throw an `UnregisteredRecipientException` when the registration of the recipient no longer exists
 
 8.2
 ---

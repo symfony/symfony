@@ -12,7 +12,9 @@
 namespace Symfony\Component\Notifier\Messenger;
 
 use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Notifier\Exception\TransportException;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\TransportInterface;
@@ -32,6 +34,8 @@ final class MessageHandler
     {
         try {
             return $this->transport->send($message);
+        } catch (UnregisteredRecipientException $e) {
+            throw new UnrecoverableMessageHandlingException($e->getMessage(), 0, $e);
         } catch (TransportException $e) {
             if (null === $delay = $this->getRetryDelay($e->getResponse())) {
                 throw $e;

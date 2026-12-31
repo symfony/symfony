@@ -16,6 +16,7 @@ use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
 use Symfony\Component\Notifier\Exception\TransportGroupException;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
@@ -96,6 +97,9 @@ class RoundRobinTransport implements TransportInterface
 
             try {
                 return $transport->send($message);
+            } catch (UnregisteredRecipientException $e) {
+                // the transport works, only the recipient is gone
+                throw $e;
             } catch (TransportExceptionInterface|HttpClientExceptionInterface|RuntimeException $e) {
                 if (!$e instanceof TransportExceptionInterface && !$e instanceof HttpClientExceptionInterface && !$e->getPrevious() instanceof HttpClientExceptionInterface) {
                     throw $e;

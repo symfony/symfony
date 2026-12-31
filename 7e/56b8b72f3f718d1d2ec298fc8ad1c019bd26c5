@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T22:35:13Z
+
+Thanks @seb-jean. I pushed a small change. The id of the label now ends with `-label` instead of `_label`.
+
+In an embedded form, `_label` is also the id of a field named "label". The page then had the same id twice, and clicking the label of this field didn't focus the input anymore.

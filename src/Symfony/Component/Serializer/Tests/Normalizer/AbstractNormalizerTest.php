@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\Serializer\Attribute\NotDenormalizable;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -427,8 +428,17 @@ class AbstractNormalizerTest extends TestCase
             yield $name.' SplFileInfo' => [$normalizer, \SplFileInfo::class, ['filename' => __FILE__]];
             yield $name.' SplFileObject' => [$normalizer, \SplFileObject::class, ['filename' => __FILE__]];
 
-            if (\extension_loaded('curl')) {
-                yield $name.' CURLFile' => [$normalizer, \CURLFile::class, ['filename' => __FILE__]];
+            foreach ([
+                \CURLFile::class => ['filename' => __FILE__],
+                \mysqli::class => ['hostname' => 'localhost'],
+                \PDO::class => ['dsn' => 'sqlite::memory:'],
+                \SimpleXMLElement::class => ['data' => '<a/>'],
+                \SoapClient::class => ['wsdl' => __FILE__],
+                \SQLite3::class => ['filename' => ':memory:'],
+            ] as $class => $data) {
+                if (class_exists($class, false) && $normalizer->supportsDenormalization($data, $class)) {
+                    yield $name.' '.$class => [$normalizer, $class, $data];
+                }
             }
         }
 
@@ -484,6 +494,122 @@ class AbstractNormalizerTest extends TestCase
             unlink($file);
         }
     }
+
+    public function testDenormalizeUploadedFileIntoExistingObject()
+    {
+        $serializer = new Serializer([new PropertyNormalizer(null, null, new ReflectionExtractor())]);
+        $dummy = new DummyWithUploadedFile(new UploadedFile(__FILE__, 'test.txt', null, \UPLOAD_ERR_PARTIAL));
+
+        try {
+            $serializer->denormalize(['file' => ['originalName' => '../other.txt', 'error' => \UPLOAD_ERR_OK, 'test' => true]], DummyWithUploadedFile::class, null, [AbstractNormalizer::OBJECT_TO_POPULATE => $dummy, AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true]);
+            $this->fail('A file object must not be populated from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame([UploadedFile::class], $e->getExpectedTypes());
+            $this->assertSame('test.txt', $dummy->file->getClientOriginalName());
+            $this->assertFalse($dummy->file->isValid());
+        }
+    }
+
+    #[DataProvider('provideObjectNormalizers')]
+    public function testDenormalizeNotDenormalizableClassFromData(AbstractNormalizer $normalizer)
+    {
+        $serializer = new Serializer([$normalizer]);
+
+        try {
+            $serializer->denormalize(['path' => __FILE__], NotDenormalizableDummy::class, null, ['deserialization_path' => 'handle']);
+            $this->fail('A class that has the NotDenormalizable attribute must not be built from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame(\sprintf('Data expected to be an instance of "%s" ("array" given).', NotDenormalizableDummy::class), $e->getMessage());
+            $this->assertSame([NotDenormalizableDummy::class], $e->getExpectedTypes());
+            $this->assertSame('handle', $e->getPath());
+            $this->assertTrue($e->canUseMessageForUser());
+        }
+    }
+
+    public static function provideObjectNormalizers(): iterable
+    {
+        yield [new ObjectNormalizer()];
+        yield [new GetSetMethodNormalizer()];
+        yield [new PropertyNormalizer()];
+    }
+
+    public function testDenormalizeChildOfNotDenormalizableClass()
+    {
+        $serializer = new Serializer([new ObjectNormalizer()]);
+
+        $this->assertEquals(new NotDenormalizableDummyChild('file.txt'), $serializer->denormalize(['path' => 'file.txt'], NotDenormalizableDummyChild::class));
+    }
+
+    public function testDenormalizeNestedNotDenormalizableClassFromData()
+    {
+        $serializer = new Serializer([new ObjectNormalizer()]);
+
+        $this->expectException(NotNormalizableValueException::class);
+        $this->expectExceptionMessage(\sprintf('Data expected to be an instance of "%s" ("array" given).', NotDenormalizableDummy::class));
+
+        $serializer->denormalize(['handle' => ['path' => __FILE__]], DummyWithNotDenormalizable::class);
+    }
+
+    public function testDenormalizeNotDenormalizableClassIntoExistingObject()
+    {
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+        $dummy = new DummyWithNotDenormalizable(new NotDenormalizableDummy(__FILE__));
+
+        try {
+            $serializer->denormalize(['handle' => ['path' => 'other.txt']], DummyWithNotDenormalizable::class, null, [AbstractNormalizer::OBJECT_TO_POPULATE => $dummy, AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true]);
+            $this->fail('An object whose class has the NotDenormalizable attribute must not be populated from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame([NotDenormalizableDummy::class], $e->getExpectedTypes());
+            $this->assertSame(__FILE__, $dummy->handle->path);
+        }
+    }
+
+    public function testDenormalizeNotDenormalizableCollectionFromData()
+    {
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new PhpDocExtractor())]);
+
+        try {
+            $serializer->denormalize(['paths' => ['file.txt']], DummyWithNotDenormalizableCollection::class);
+            $this->fail('A collection whose class has the NotDenormalizable attribute must not be built from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame(\sprintf('Data expected to be an instance of "%s" ("array" given).', NotDenormalizableCollection::class), $e->getMessage());
+            $this->assertSame([NotDenormalizableCollection::class], $e->getExpectedTypes());
+            $this->assertSame('paths', $e->getPath());
+            $this->assertTrue($e->canUseMessageForUser());
+        }
+    }
+}
+
+#[NotDenormalizable]
+class NotDenormalizableDummy
+{
+    public function __construct(public string $path)
+    {
+    }
+}
+
+class NotDenormalizableDummyChild extends NotDenormalizableDummy
+{
+}
+
+class DummyWithNotDenormalizable
+{
+    public function __construct(public ?NotDenormalizableDummy $handle = null)
+    {
+    }
+}
+
+#[NotDenormalizable]
+class NotDenormalizableCollection extends \ArrayObject
+{
+}
+
+class DummyWithNotDenormalizableCollection
+{
+    /**
+     * @var NotDenormalizableCollection<int, string>
+     */
+    public NotDenormalizableCollection $paths;
 }
 
 class DummyWithCurlFile

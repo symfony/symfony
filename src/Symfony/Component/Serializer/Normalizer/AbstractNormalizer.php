@@ -12,6 +12,7 @@
 namespace Symfony\Component\Serializer\Normalizer;
 
 use Symfony\Component\PropertyAccess\PropertyPath;
+use Symfony\Component\Serializer\Attribute\NotDenormalizable;
 use Symfony\Component\Serializer\Exception\CircularReferenceException;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\LogicException;
@@ -167,6 +168,19 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         self::CIRCULAR_REFERENCE_HANDLER => null,
         self::CIRCULAR_REFERENCE_LIMIT => 1,
         self::IGNORED_ATTRIBUTES => [],
+    ];
+
+    /**
+     * Data must not choose the file, the database or the URL that these objects open.
+     */
+    private const RESOURCE_CLASSES = [
+        \CURLFile::class,
+        \mysqli::class,
+        \PDO::class,
+        \SimpleXMLElement::class,
+        \SoapClient::class,
+        \SplFileInfo::class,
+        \SQLite3::class,
     ];
 
     /**
@@ -373,9 +387,9 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
      */
     protected function instantiateObject(array &$data, string $class, array &$context, \ReflectionClass $reflectionClass, array|bool $allowedAttributes, ?string $format = null): object
     {
-        $isCurlFile = is_a($class, \CURLFile::class, true);
+        $notDenormalizable = $reflectionClass->getAttributes(NotDenormalizable::class) || array_any(self::RESOURCE_CLASSES, static fn (string $resourceClass) => is_a($class, $resourceClass, true));
 
-        if (!$isCurlFile && null !== $object = $this->extractObjectToPopulate($class, $context, self::OBJECT_TO_POPULATE)) {
+        if (!$notDenormalizable && null !== $object = $this->extractObjectToPopulate($class, $context, self::OBJECT_TO_POPULATE)) {
             unset($context[self::OBJECT_TO_POPULATE]);
 
             return $object;
@@ -383,8 +397,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         // clean up even if no match
         unset($context[static::OBJECT_TO_POPULATE]);
 
-        if ($isCurlFile || is_a($class, \SplFileInfo::class, true)) {
-            // data would choose the file the object points at
+        if ($notDenormalizable) {
             throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
         }
 

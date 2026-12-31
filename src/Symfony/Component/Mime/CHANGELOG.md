@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the `EmailHasAttachment` test constraint
+ * Add `#[NotDenormalizable]` to `File` so that the serializer doesn't create or populate it from data
 
 8.2
 ---

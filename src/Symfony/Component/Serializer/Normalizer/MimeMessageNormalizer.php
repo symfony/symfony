@@ -160,8 +160,15 @@ final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerIn
                 (new \ReflectionProperty(AbstractMultipartPart::class, 'parts'))->setValue($part, $parts);
                 unset($data['parts']);
             } elseif ($part instanceof TextPart && \is_array($data['body'] ?? null)) {
-                $body = $this->serializer->denormalize($data['body'], File::class, $format, $context);
-                (new \ReflectionProperty(TextPart::class, 'body'))->setValue($part, $body);
+                $path = $data['body']['path'] ?? null;
+                $filename = $data['body']['filename'] ?? null;
+
+                if (!\is_string($path) || (null !== $filename && !\is_string($filename))) {
+                    throw NotNormalizableValueException::createForUnexpectedDataType('The body of a part must be a string, or an array with a "path" string and an optional "filename" string.', $data['body'], ['string', 'array'], $context['deserialization_path'] ?? null);
+                }
+
+                // the serializer doesn't create File objects
+                (new \ReflectionProperty(TextPart::class, 'body'))->setValue($part, new File($path, $filename));
                 unset($data['body']);
             }
 

@@ -11,6 +11,8 @@ CHANGELOG
  * Add a `--group` option to `debug:serializer`
  * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
  * Add support for `AbstractNormalizer::IGNORED_ATTRIBUTES` in `ConstraintViolationListNormalizer`
+ * Add `#[NotDenormalizable]` to prevent the serializer from creating or populating instances of a class from data
+ * Don't populate existing `\SplFileInfo` objects from data in the object normalizers
 
 8.2
 ---

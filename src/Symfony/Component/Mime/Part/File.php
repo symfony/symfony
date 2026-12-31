@@ -12,10 +12,12 @@
 namespace Symfony\Component\Mime\Part;
 
 use Symfony\Component\Mime\MimeTypes;
+use Symfony\Component\Serializer\Attribute\NotDenormalizable;
 
 /**
  * @author Fabien Potencier <fabien@symfony.com>
  */
+#[NotDenormalizable]
 class File
 {
     private static MimeTypes $mimeTypes;

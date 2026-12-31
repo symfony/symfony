@@ -1803,6 +1803,95 @@ class WorkerTest extends TestCase
         $this->assertSame($expectedMessages, $handler->processedMessages);
     }
 
+    #[TestWith([2, 2])]
+    #[TestWith([35, 30])]
+    public function testSkippedIdleFlushIsForcedOnStopOrAfterInactivity(int $timeLimit, int $expectedTime)
+    {
+        $clock = new MockClock('@0');
+        $handler = new class($clock) extends DummyBatchHandler {
+            public array $flushedAt = [];
+
+            public function __construct(private MockClock $clock)
+            {
+                parent::__construct();
+            }
+
+            public function flush(bool $force): void
+            {
+                if ($force) {
+                    $this->flushedAt[] = $this->clock->now()->getTimestamp();
+                    parent::flush(true);
+                }
+            }
+        };
+        $receiver = new DummyReceiver([[new Envelope(new DummyMessage('Hey'))]]);
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [$handler]]))]);
+
+        try {
+            (new Worker([$receiver], $bus, null, null, null, $clock))->run(['time_limit' => $timeLimit]);
+
+            $this->assertSame([$expectedTime], $handler->flushedAt);
+            $this->assertSame(1, $receiver->getAcknowledgeCount());
+        } finally {
+            $handler->flush(true);
+        }
+    }
+
+    #[TestWith([false, 0])]
+    #[TestWith([true, 30])]
+    public function testCompletedBatchKeepsTheOtherMessagesOfTheHandlerPending(bool $skipIdleFlush, int $expectedTime)
+    {
+        $clock = new MockClock('@0');
+        // completes a batch for each pair of equal messages
+        $handler = new class($clock, $skipIdleFlush) implements BatchHandlerInterface {
+            public array $handled = [];
+            private array $jobs = [];
+
+            public function __construct(
+                private MockClock $clock,
+                private bool $skipIdleFlush,
+            ) {
+            }
+
+            public function __invoke(DummyMessage $message, ?Acknowledger $ack = null): int
+            {
+                $this->jobs[$message->getMessage()][] = $ack;
+                if (2 === \count($this->jobs[$message->getMessage()])) {
+                    $this->process($message->getMessage());
+                }
+
+                return \count($this->jobs);
+            }
+
+            public function flush(bool $force): void
+            {
+                if ($force || !$this->skipIdleFlush) {
+                    \array_map($this->process(...), array_keys($this->jobs));
+                }
+            }
+
+            private function process(string $key): void
+            {
+                foreach ($this->jobs[$key] as $ack) {
+                    $ack->ack();
+                    $this->handled[] = [$key, $this->clock->now()->getTimestamp()];
+                }
+                unset($this->jobs[$key]);
+            }
+        };
+        $receiver = new DummyReceiver(\array_map(static fn ($key) => [new Envelope(new DummyMessage($key))], ['a', 'b', 'b']));
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [$handler]]))]);
+
+        try {
+            (new Worker([$receiver], $bus, null, null, null, $clock))->run(['time_limit' => 35]);
+
+            $this->assertSame([['b', 0], ['b', 0], ['a', $expectedTime]], $handler->handled);
+            $this->assertSame(3, $receiver->getAcknowledgeCount());
+        } finally {
+            $handler->flush(true);
+        }
+    }
+
     public function testFlushBatchOnStop()
     {
         $expectedMessages = [
@@ -1961,7 +2050,7 @@ class WorkerTest extends TestCase
         $unacks->add($dummyHandler, 'transport', $envelopeWithNoAutoAck, $acked, 0.0);
         (new \ReflectionProperty($worker, 'unacks'))->setValue($worker, $unacks);
         $receipts = new \WeakMap();
-        $receipts[$dummyHandler] = new \stdClass();
+        $receipts[$envelopeWithNoAutoAck->last(NoAutoAckStamp::class)] = new \stdClass();
         (new \ReflectionProperty($worker, 'batchReceipts'))->setValue($worker, $receipts);
 
         $worker->run();

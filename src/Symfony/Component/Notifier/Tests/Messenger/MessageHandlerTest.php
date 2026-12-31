@@ -75,6 +75,8 @@ class MessageHandlerTest extends TestCase
     {
         yield 'no Retry-After header' => [new MockResponse('', ['http_code' => 429])];
         yield 'date in the past in the Retry-After header' => [new MockResponse('', ['http_code' => 429, 'response_headers' => ['Retry-After' => 'Wed, 21 Oct 2015 07:28:00 GMT']])];
+        yield 'nonexistent date in the Retry-After header' => [new MockResponse('', ['http_code' => 429, 'response_headers' => ['Retry-After' => \sprintf('Sun, 31 Feb %d 00:00:00 GMT', (int) gmdate('Y') + 1)]])];
+        yield 'invalid time in the Retry-After header' => [new MockResponse('', ['http_code' => 429, 'response_headers' => ['Retry-After' => gmdate('D, d M Y 25:00:00 \G\M\T')]])];
         yield 'invalid Retry-After header' => [new MockResponse('', ['http_code' => 429, 'response_headers' => ['Retry-After' => 'soon']])];
         yield 'negative Retry-After header' => [new MockResponse('', ['http_code' => 429, 'response_headers' => ['Retry-After' => '-1']])];
         yield 'other status code' => [new MockResponse('', ['http_code' => 503, 'response_headers' => ['Retry-After' => '30']])];

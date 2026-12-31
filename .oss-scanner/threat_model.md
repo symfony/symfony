@@ -31,7 +31,7 @@ What is trusted:
 
 - The router, the firewall map and `access_control` agree on the path and the method of a request. No encoding, dot segment, trailing slash, script name, host placeholder or `HEAD` request reaches a route that a rule denies, and a client never chooses the target of a sub-request, which the firewall does not check.
 - An authenticator authenticates a user only on valid credentials for its own firewall, runs the user checker and migrates the session. A session, a remember-me cookie or a login link stops authenticating once what it is bound to changes (`signature_properties`, `EquatableInterface`, `user_checker_on_refresh`).
-- Secrets and the values derived from them are compared in constant time, and a signed value is accepted only for its purpose and until it expires: signed and fragment URIs, login links, remember-me cookies, CSRF tokens, webhook and Messenger signatures.
+- A signed value is accepted only for its purpose and until it expires: signed and fragment URIs, login links, remember-me cookies, CSRF tokens, webhook and Messenger signatures.
 - OIDC and OAuth2: a token is accepted only when the configured provider issued it, signed with an allowed algorithm when it is a JWT, for the expected `iss` and `aud`, and before `exp`; `oidc_login` checks `state`, `nonce` and PKCE; a DPoP proof is bound to the method, the URL and the access token of its request, and is used once.
 - A webhook request parser rejects a request whose signature is missing or wrong once a secret is configured, and never reads the HMAC algorithm from the request. A `SigningSerializer` refuses a message without a valid signature before decoding it.
 - Absolute URLs and redirects take the host, scheme and port from forwarded headers only when a trusted proxy sent them, and from `Host` only when it matches `trusted_hosts`, when the application sets it. A redirect target read from the request (`_target_path`, `_failure_path`, the referer) stays on the host of the request or the domain of the session cookie (`HttpUtils`).
@@ -59,9 +59,9 @@ What is trusted:
 - `Messenger`: `SigningSerializer`, `InteropSerializer` and `ClaimCheckSerializer`.
 - The parsers: `Yaml`, the lexer and the parser of `ExpressionLanguage`, `JsonPath`, `Config\Util\XmlUtils`.
 - `KeyManagement`, experimental: `EnvelopeEncrypter`, `StoredEnvelopeEncrypter`, the local services (`SodiumKms`, `OpenSslKms`, `SealedBoxKms`), the blind indexes and the bridges.
-- The Twig bridge (form themes, the `is_safe` declarations of the extensions, `HtmlSanitizerExtension`) and the Doctrine bridge (`EntityValueResolver`, `UniqueEntityValidator`, `DoctrineTokenProvider`, `EntityUserProvider`).
+- The Twig bridge (form themes, and the output declared safe of `trans_html`, `sanitize_html`, `path`, `url` and `impersonation_button`) and the Doctrine bridge (`EntityValueResolver`, `UniqueEntityValidator`, `DoctrineTokenProvider`, `EntityUserProvider`).
 
-Less important but in scope: `Cache` (key validation, the SQL of `PdoAdapter` and `DoctrineDbalAdapter`, `PhpFilesAdapter` with values that come from requests), `Lock`, `RateLimiter`, `Translation`, `String`, `Uid`, `Intl`, `AssetMapper` in production, `Workflow`, `Runtime` (an environment read from the request), `Process`, `Filesystem`, the PSR-7 and Monolog bridges, `DomCrawler`, `CssSelector`. Deprecated code paths are in scope as long as they ship.
+Less important but in scope: `Cache` (key validation, the SQL of `PdoAdapter` and `DoctrineDbalAdapter`, `PhpFilesAdapter` with values that come from requests), `Lock`, `RateLimiter`, `Translation`, `String`, `Uid`, `Intl`, `AssetMapper` in production, `Workflow`, `Runtime` (an environment read from the request), `Process`, `Filesystem`, the other functions and filters of the Twig bridge, the PSR-7 and Monolog bridges, `DomCrawler`, `CssSelector`. Deprecated code paths are in scope as long as they ship.
 
 ## How to exercise it
 

@@ -28,6 +28,7 @@ use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Render\RenderRequestorInterface;
 use Symfony\Component\Tui\Render\ScreenWriter;
 use Symfony\Component\Tui\Render\WidgetRect;
+use Symfony\Component\Tui\Style\ColorScheme;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\Terminal;
 use Symfony\Component\Tui\Terminal\TerminalInterface;
@@ -73,6 +74,9 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
 
     /** @var (\Closure(TickEvent): mixed)|null */
     private ?\Closure $onTick = null;
+    /** @var (\Closure(ColorScheme): mixed)|null */
+    private ?\Closure $onColorScheme = null;
+    private ?ColorScheme $colorScheme = null;
 
     private bool $renderRequested = false;
     private bool $running = false;
@@ -206,9 +210,9 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     {
         $this->renderer->addStyleSheet($styleSheet);
         $this->widgetTree->refreshStyles();
-        // The new styles can change committed rows, which only a full render writes again. Before the first
-        // frame there is nothing to redraw, and the full render would clear the scrollback the user had.
-        $this->requestRender($this->renderer->isCommittedRegionsEnabled() && $this->firstFrameRendered);
+        // The new styles can change committed rows, which only a full render writes again in the scrollback. Before the
+        // first one gets there, the full render would only clear the scrollback the user had.
+        $this->requestRender($this->renderer->isCommittedRegionsEnabled() && $this->firstFrameRendered && $this->screenWriter->hasScrollback());
 
         return $this;
     }
@@ -257,6 +261,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $this->resizeColumns = $this->terminal->getColumns();
         $this->resizeRows = $this->terminal->getRows();
         $this->terminal->hideCursor();
+        $this->queryBackgroundColor();
         $this->requestRender();
 
         if (!$this->restoresOnShutdown) {
@@ -375,6 +380,32 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $this->lastTickAt = null;
         $this->lastTickBusyHint = null;
         $this->refreshLoopDriver();
+
+        return $this;
+    }
+
+    /**
+     * Asks the terminal for its background color, to choose colors that are readable on it.
+     *
+     * The callback is called once the terminal answers, usually after the first frame, and when the answer changes
+     * after a restart. Some terminals never answer, so the default colors must be readable without it.
+     *
+     *     $tui->onColorScheme(static function (ColorScheme $scheme) use ($tui, $lightTheme, $darkTheme): void {
+     *         $tui->addStyleSheet(ColorScheme::Light === $scheme ? $lightTheme : $darkTheme);
+     *     });
+     *
+     * @param (callable(ColorScheme): mixed)|null $onColorScheme null to stop asking
+     *
+     * @return $this
+     */
+    public function onColorScheme(?callable $onColorScheme): static
+    {
+        $this->onColorScheme = null === $onColorScheme ? null : $onColorScheme(...);
+        $this->colorScheme = null;
+
+        if ($this->running) {
+            $this->queryBackgroundColor();
+        }
 
         return $this;
     }
@@ -579,6 +610,12 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      */
     public function handleInput(string $data): void
     {
+        if (null !== $this->onColorScheme && preg_match('/^\x1b\]11;(.*?)(?:\x07|\x1b\\\\)$/Ds', $data, $match)) {
+            $this->handleBackgroundColor($match[1]);
+
+            return;
+        }
+
         $event = $this->eventDispatcher->dispatch(new InputEvent($data));
         if ($event->isPropagationStopped()) {
             return;
@@ -619,6 +656,32 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         }
 
         return null;
+    }
+
+    private function queryBackgroundColor(): void
+    {
+        // The Linux console draws the queries it does not know
+        if (null !== $this->onColorScheme && !$this->terminal->isVirtual() && 'linux' !== getenv('TERM')) {
+            $this->terminal->write("\x1b]11;?\x1b\\");
+        }
+    }
+
+    /**
+     * @param string $color An X11 color, like "rgb:ffff/ffff/ffff", with 1 to 4 digits by channel
+     */
+    private function handleBackgroundColor(string $color): void
+    {
+        if (!preg_match('{^rgba?:([\da-f]{1,4})/([\da-f]{1,4})/([\da-f]{1,4})(?:/[\da-f]{1,4})?$}Di', $color, $channels)) {
+            return;
+        }
+
+        [$red, $green, $blue] = array_map(static fn (string $channel): float => hexdec($channel) / (16 ** \strlen($channel) - 1), \array_slice($channels, 1));
+        $colorScheme = 0.299 * $red + 0.587 * $green + 0.114 * $blue > 0.5 ? ColorScheme::Light : ColorScheme::Dark;
+
+        if ($colorScheme !== $this->colorScheme) {
+            $this->colorScheme = $colorScheme;
+            ($this->onColorScheme)($colorScheme);
+        }
     }
 
     private function refreshLoopDriver(): void

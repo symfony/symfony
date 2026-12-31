@@ -127,6 +127,14 @@ final class ScreenWriter
         return $row < $this->committedLineCount ? $row - $this->scrollbackLineCount : $row + $this->liveRowOffset;
     }
 
+    /**
+     * Whether rows of the last frame are in the scrollback.
+     */
+    public function hasScrollback(): bool
+    {
+        return 0 < $this->scrollbackLineCount;
+    }
+
     public function writeFrame(LineBufferInterface $lines, int $committedLineCount = 0, int $transientRowCount = 0): void
     {
         if ($this->committedRegions) {

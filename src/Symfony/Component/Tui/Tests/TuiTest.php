@@ -24,6 +24,7 @@ use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
+use Symfony\Component\Tui\Style\ColorScheme;
 use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Style\Direction;
 use Symfony\Component\Tui\Style\Style;
@@ -1503,6 +1504,23 @@ class TuiTest extends TestCase
         $this->assertSame(['', 'T4', '', 'T5'], array_map('rtrim', $screen->getLines()));
     }
 
+    public function testAddingAStyleSheetBeforeCommittedRowsScrollKeepsTheUserScrollback()
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        $screen->write("user 1\r\nuser 2\r\nuser 3\r\nuser 4\r\nuser 5\r\n\x1b[H");
+        foreach (['T1', 'T2'] as $text) {
+            $tui->add((new TextWidget($text))->addStyleClass('message')->finalize());
+        }
+        $tui->start();
+        $tui->processRender();
+
+        $tui->addStyleSheet(new StyleSheet(['.message' => new Style()->withPadding([1, 0, 0, 0])]));
+        $tui->processRender();
+
+        $this->assertSame(['user 1', 'user 2'], array_map('rtrim', $screen->getScrollback()));
+        $this->assertSame(['', 'T1', '', 'T2'], array_map('rtrim', $screen->getLines()));
+    }
+
     public function testAForcedRenderBeforeTheFirstFrameStillClearsTheUserScrollback()
     {
         [$tui, $screen] = $this->createScreenTui(4);
@@ -2274,6 +2292,94 @@ class TuiTest extends TestCase
         yield 'height change in GNU screen in Termux' => ['0.118', 'STY=1234.pts-0.localhost', 40, 12, true];
         yield 'height change in zellij in Termux' => ['0.118', 'ZELLIJ=0', 40, 12, true];
         yield 'height change elsewhere' => [null, null, 40, 12, true];
+    }
+
+    #[DataProvider('provideBackgroundColors')]
+    public function testOnColorScheme(string $color, ?ColorScheme $expected)
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($input = new InputWidget());
+        $tui->setFocus($input);
+        $events = $schemes = [];
+        $tui->addListener(static function (InputEvent $event) use (&$events): void {
+            $events[] = $event->getData();
+        });
+        $tui->onColorScheme(static function (ColorScheme $scheme) use (&$schemes): void {
+            $schemes[] = $scheme;
+        });
+        $tui->start();
+
+        $terminal->simulateInput('a');
+        $terminal->simulateInput("\x1b]11;".$color."\x1b\\");
+        $terminal->simulateInput("\x1b]11;".$color."\x07");
+        $terminal->simulateInput('b');
+        $tui->stop();
+
+        $this->assertSame(null === $expected ? [] : [$expected], $schemes, 'The same answer is given once.');
+        $this->assertSame(['a', 'b'], $events, 'The answer is no input.');
+        $this->assertSame('ab', $input->getValue());
+    }
+
+    public static function provideBackgroundColors(): iterable
+    {
+        yield 'white' => ['rgb:ffff/ffff/ffff', ColorScheme::Light];
+        yield 'black' => ['rgb:0000/0000/0000', ColorScheme::Dark];
+        yield 'one digit by channel' => ['rgb:f/f/e', ColorScheme::Light];
+        yield 'two digits by channel' => ['rgb:1e/1e/1e', ColorScheme::Dark];
+        yield 'with transparency' => ['rgba:fdfd/f6f6/e3e3/ffff', ColorScheme::Light];
+        yield 'green is brighter than blue' => ['rgb:0000/ffff/0000', ColorScheme::Light];
+        yield 'blue is darker than green' => ['rgb:0000/0000/ffff', ColorScheme::Dark];
+        yield 'unknown format' => ['white', null];
+    }
+
+    public function testOnlyATuiWithAColorSchemeCallbackAsksForTheBackground()
+    {
+        $output = '';
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$output): void {
+            $output .= $data;
+        });
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $query = "\x1b]11;?\x1b\\";
+        $term = getenv('TERM');
+        putenv('TERM=xterm');
+
+        try {
+            $tui = new Tui(null, $terminal);
+            $tui->start();
+            $this->assertStringNotContainsString($query, $output);
+
+            $tui->onColorScheme(static fn () => null);
+            $this->assertSame(1, substr_count($output, $query), 'Asked at once when running.');
+
+            $tui->stop();
+            $tui->start();
+            $this->assertSame(2, substr_count($output, $query), 'Asked again, as the terminal can be another one.');
+            $tui->stop();
+
+            putenv('TERM=linux');
+            $tui->start();
+            $tui->stop();
+            $this->assertSame(2, substr_count($output, $query));
+        } finally {
+            putenv(false === $term ? 'TERM' : 'TERM='.$term);
+        }
+    }
+
+    public function testBackgroundColorIsAnInputWithoutColorSchemeCallback()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $events = [];
+        $tui->addListener(static function (InputEvent $event) use (&$events): void {
+            $events[] = $event->getData();
+        });
+        $tui->start();
+        $terminal->simulateInput("\x1b]11;rgb:ffff/ffff/ffff\x07");
+        $tui->stop();
+
+        $this->assertSame(["\x1b]11;rgb:ffff/ffff/ffff\x07"], $events);
     }
 
     public function testExitDuringRunRestoresTheTerminal()

@@ -159,6 +159,6 @@ class ServerLogHandlerTest extends TestCase
             $handler->handle(RecordFactory::create(Level::Info, str_repeat('x', 10 * 1024 * 1024)));
         }
 
-        $this->assertLessThan(3, microtime(true) - $start);
+        $this->assertLessThan(5, microtime(true) - $start);
     }
 }

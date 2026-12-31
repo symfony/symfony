@@ -232,6 +232,8 @@ class CidrValidatorTest extends ConstraintValidatorTestCase
             ['10.0.0.0/24', 20, Ip::V4, 10, 20],
             ['10.0.0.0/128', 32],
             ['2001:0DB8:85A3:0000:0000:8A2E:0370:7334/24', 20, Ip::V6, 10, 20],
+            ['10.0.0.0/'.str_repeat('9', 400), 32],
+            ['2001:0DB8:85A3:0000:0000:8A2E:0370:7334/'.str_repeat('9', 400), 128, Ip::V6],
         ];
     }
 

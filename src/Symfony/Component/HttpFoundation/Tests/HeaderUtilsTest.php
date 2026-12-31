@@ -252,6 +252,26 @@ class HeaderUtilsTest extends TestCase
         $this->assertSame($query, http_build_query(HeaderUtils::parseQuery($query, false, ';'), '', '; '));
     }
 
+    #[DataProvider('provideParseQueryWithCustomSeparatorAndArgSeparator')]
+    public function testParseQueryWithCustomSeparatorAndAnotherArgSeparator(string $argSeparator, string $query, string $separator, array $expected)
+    {
+        $output = shell_exec(\sprintf('%s -d %s %s %s %s', escapeshellarg(\PHP_BINARY), escapeshellarg('arg_separator.input='.$argSeparator), escapeshellarg(__DIR__.'/Fixtures/parse_query.php'), bin2hex($query), bin2hex($separator)));
+
+        $this->assertSame($expected, unserialize($output));
+    }
+
+    public static function provideParseQueryWithCustomSeparatorAndArgSeparator(): iterable
+    {
+        yield 'semicolon arg separator and semicolon separator' => [';', 'a.b=c; def%5Bg%5D=h', ';', ['a.b' => 'c', 'def' => ['g' => 'h']]];
+        yield 'semicolon arg separator and multi-char separator' => [';', 'a=1;2; b=3', '; ', ['a' => '1;2', 'b' => '3']];
+        yield 'multiple arg separators as the separator' => [';&', 'a=one;two;&b=three', ';&', ['a' => 'one;two', 'b' => 'three']];
+        yield 'multiple arg separators and pipe separator' => [';&', 'a=one;two&three|b=four', '|', ['a' => 'one;two&three', 'b' => 'four']];
+        yield 'multiple arg separators prevent key injection' => [';&', 'a[b]=x;646566=injected%3B1|a[c]=two&three', '|', ['a' => ['b' => 'x;646566=injected;1', 'c' => 'two&three']]];
+        yield 'multiple arg separators and semicolon separator' => [';&', 'a=one&two; b=three', ';', ['a' => 'one&two', 'b' => 'three']];
+        yield 'reversed arg separators and semicolon separator' => ['&;', 'a=one&two; b=three', ';', ['a' => 'one&two', 'b' => 'three']];
+        yield 'ampersand arg separator and semicolon separator' => ['&', 'a=one&two; b=three', ';', ['a' => 'one&two', 'b' => 'three']];
+    }
+
     #[DataProvider('provideParseQueryWithCustomSeparator')]
     public function testParseQueryWithCustomSeparator(string $query, string $separator, array $expected)
     {

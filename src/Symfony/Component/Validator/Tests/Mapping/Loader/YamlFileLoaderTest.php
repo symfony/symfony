@@ -171,6 +171,20 @@ class YamlFileLoaderTest extends TestCase
         $this->assertEquals($expected, $metadata);
     }
 
+    public function testLoadClassMetadataWithGroupsAsString()
+    {
+        $loader = new YamlFileLoader(__DIR__.'/constraint-mapping-groups-as-string.yml');
+        $metadata = new ClassMetadata(Entity::class);
+
+        $loader->loadClassMetadata($metadata);
+
+        $expected = new ClassMetadata(Entity::class);
+        $expected->addPropertyConstraint('firstName', new NotBlank(groups: ['registration']));
+        $expected->addPropertyConstraint('firstName', new All(constraints: [new NotNull(groups: ['registration'])], groups: ['registration']));
+
+        $this->assertEquals($expected, $metadata);
+    }
+
     public function testLoadGroupSequenceCascadingTheCurrentGroup()
     {
         $loader = new YamlFileLoader(__DIR__.'/constraint-mapping.yml');

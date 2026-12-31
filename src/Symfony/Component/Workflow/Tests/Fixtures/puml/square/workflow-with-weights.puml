@@ -1,0 +1,26 @@
+@startuml
+allow_mixing
+title WeightsDiagram
+skinparam titleBorderRoundCorner 15
+skinparam titleBorderThickness 2
+skinparam state {
+    BackgroundColor<<initial>> #87b741
+    BackgroundColor<<marked>> #3887C6
+    BorderColor #3887C6
+    BorderColor<<marked>> Black
+    FontColor<<marked>> White
+}
+skinparam agent {
+    BackgroundColor #ffffff
+    BorderColor #3887C6
+}
+state "ingredient" <<initial>>
+state "dough"
+state "cake"
+agent "mix"
+agent "bake"
+"ingredient" --> "mix": 3
+"mix" --> "dough"
+"dough" --> "bake": "Bake it"
+"bake" --> "cake": "Bake it" (2)
+@enduml

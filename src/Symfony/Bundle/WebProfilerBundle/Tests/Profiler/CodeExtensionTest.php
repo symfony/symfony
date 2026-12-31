@@ -26,6 +26,13 @@ class CodeExtensionTest extends TestCase
         $this->assertEquals($expected, $this->getExtension()->formatFile(__FILE__, 25));
     }
 
+    public function testFormatFileInProjectDir()
+    {
+        $file = \DIRECTORY_SEPARATOR.'project'.\DIRECTORY_SEPARATOR.'file.txt';
+
+        $this->assertStringEndsWith('<abbr title="/project/file.txt">file.txt</abbr> at line 25</a>', $this->getExtension()->formatFile($file, 25));
+    }
+
     public function testFileRelative()
     {
         $this->assertEquals('file.txt', $this->getExtension()->getFileRelative(\DIRECTORY_SEPARATOR.'project'.\DIRECTORY_SEPARATOR.'file.txt'));

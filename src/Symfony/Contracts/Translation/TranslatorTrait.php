@@ -139,8 +139,9 @@ trait TranslatorTrait
     private function getPluralizationRule(float $number, string $locale): int
     {
         $number = abs($number);
+        $locale = strtr($locale, '-', '_');
 
-        return match ('pt_BR' !== $locale && 'en_US_POSIX' !== $locale && \strlen($locale) > 3 ? substr($locale, 0, strrpos($locale, '_')) : $locale) {
+        return match ('pt_BR' === $locale ? $locale : substr($locale, 0, strcspn($locale, '_'))) {
             'af',
             'bn',
             'bg',
@@ -149,7 +150,6 @@ trait TranslatorTrait
             'de',
             'el',
             'en',
-            'en_US_POSIX',
             'eo',
             'es',
             'et',

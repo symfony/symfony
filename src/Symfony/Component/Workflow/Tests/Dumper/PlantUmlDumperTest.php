@@ -13,6 +13,7 @@ namespace Symfony\Component\Workflow\Tests\Dumper;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Workflow\Arc;
 use Symfony\Component\Workflow\Definition;
 use Symfony\Component\Workflow\Dumper\PlantUmlDumper;
 use Symfony\Component\Workflow\Marking;
@@ -91,6 +92,25 @@ class PlantUmlDumperTest extends TestCase
         $dump = $dumper->dump($definition, null, ['title' => 'SimpleDiagram']);
         $dump = str_replace(\PHP_EOL, "\n", $dump.\PHP_EOL);
         $file = $this->getFixturePath('simple-workflow-with-spaces', PlantUmlDumper::WORKFLOW_TRANSITION);
+        $this->assertStringEqualsFile($file, $dump);
+    }
+
+    public function testDumpWorkflowWithWeights()
+    {
+        $places = ['ingredient', 'dough', 'cake'];
+
+        $transitions = [
+            new Transition('mix', [new Arc('ingredient', 3)], ['dough']),
+            $bake = new Transition('bake', ['dough'], [new Arc('cake', 2)]),
+        ];
+
+        $transitionsMetadata = new \SplObjectStorage();
+        $transitionsMetadata[$bake] = ['label' => 'Bake it'];
+        $definition = new Definition($places, $transitions, null, new InMemoryMetadataStore([], [], $transitionsMetadata));
+
+        $dump = (new PlantUmlDumper(PlantUmlDumper::WORKFLOW_TRANSITION))->dump($definition, null, ['title' => 'WeightsDiagram']);
+        $dump = str_replace(\PHP_EOL, "\n", $dump.\PHP_EOL);
+        $file = $this->getFixturePath('workflow-with-weights', PlantUmlDumper::WORKFLOW_TRANSITION);
         $this->assertStringEqualsFile($file, $dump);
     }
 

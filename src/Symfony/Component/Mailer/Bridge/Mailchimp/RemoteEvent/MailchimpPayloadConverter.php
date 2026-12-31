@@ -49,22 +49,22 @@ final class MailchimpPayloadConverter implements PayloadConverterInterface
         }
         $event->setDate($date);
         $event->setRecipientEmail($payload['msg']['email']);
-        $event->setMetadata($payload['msg']['metadata']);
-        $event->setTags($payload['msg']['tags']);
+        $event->setMetadata($payload['msg']['metadata'] ?? []);
+        $event->setTags($payload['msg']['tags'] ?? []);
 
         return $event;
     }
 
     private function getReason(array $payload): string
     {
-        if (null !== $payload['msg']['diag']) {
+        if (isset($payload['msg']['diag'])) {
             return $payload['msg']['diag'];
         }
-        if (null !== $payload['msg']['bounce_description']) {
+        if (isset($payload['msg']['bounce_description'])) {
             return $payload['msg']['bounce_description'];
         }
 
-        if (null !== $payload['msg']['smtp_events'] && [] !== $payload['msg']['smtp_events']) {
+        if ($payload['msg']['smtp_events'] ?? []) {
             $reasons = [];
             foreach ($payload['msg']['smtp_events'] as $event) {
                 $reasons[] = \sprintf('type: %s diag: %s', $event['type'], $event['diag']);

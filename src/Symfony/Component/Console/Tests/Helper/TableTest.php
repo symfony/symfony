@@ -173,6 +173,24 @@ class TableTest extends TestCase
                     TABLE,
             ],
             [
+                ['Title', 'Price'],
+                [
+                    ['Divine Comedy', '10'],
+                    ['A Tale of Two Cities', '12'],
+                    new TableSeparator(),
+                    ['Total', '22'],
+                ],
+                'markdown',
+                <<<'TABLE'
+                    | Title                | Price |
+                    |----------------------|-------|
+                    | Divine Comedy        | 10    |
+                    | A Tale of Two Cities | 12    |
+                    | Total                | 22    |
+
+                    TABLE,
+            ],
+            [
                 [new TableCell('Books', ['colspan' => 2])],
                 [
                     ['Divine Comedy', 'Dante Alighieri'],

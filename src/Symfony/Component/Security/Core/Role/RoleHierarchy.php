@@ -87,7 +87,6 @@ class RoleHierarchy implements RoleHierarchyInterface
         $this->rolePlaceholdersPatterns = [];
         foreach ($this->hierarchy as $main => $roles) {
             $map = [];
-            $visited = [];
             $additionalRoles = $roles;
             while (null !== $role = key($additionalRoles)) {
                 $role = $additionalRoles[$role];
@@ -98,14 +97,11 @@ class RoleHierarchy implements RoleHierarchyInterface
                     continue;
                 }
 
-                $visited[] = $role;
-
                 foreach ($this->hierarchy[$role] as $roleToAdd) {
-                    $map[$roleToAdd] = $roleToAdd;
-                }
-
-                foreach (array_diff($this->hierarchy[$role], $visited) as $additionalRole) {
-                    $additionalRoles[] = $additionalRole;
+                    if (!isset($map[$roleToAdd])) {
+                        $map[$roleToAdd] = $roleToAdd;
+                        $additionalRoles[] = $roleToAdd;
+                    }
                 }
 
                 next($additionalRoles);

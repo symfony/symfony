@@ -93,6 +93,26 @@ class RedisProxiesTest extends TestCase
                 {
                 }
 
+                public function isConnected(): bool
+                {
+                    return true;
+                }
+
+                public function getMode(): int
+                {
+                    return \Redis::ATOMIC;
+                }
+
+                public function getDbNum(): int
+                {
+                    return 0;
+                }
+
+                public function getLastError(): ?string
+                {
+                    return null;
+                }
+
                 public function _digest($value): string
                 {
                     return 'digest:'.$value;
@@ -104,6 +124,52 @@ class RedisProxiesTest extends TestCase
         $this->assertSame('digest:first', $proxy->_digest('first'));
         $this->assertSame('digest:second', $proxy->_digest('second'));
         $this->assertSame(1, $calls);
+    }
+
+    #[RequiresPhpExtension('redis')]
+    #[TestWith([false, 2])]
+    #[TestWith([true, 1])]
+    public function testRedisLazyProxyConnectsAgainWhenServerIsReadOnly(bool $inTransaction, int $expectedConnections)
+    {
+        $connections = 0;
+        $proxy = RedisProxy::createLazyProxy(static function () use (&$connections, $inTransaction) {
+            return new class(1 === ++$connections ? "READONLY You can't write against a read only replica." : null, $inTransaction) extends \Redis {
+                public function __construct(private ?string $error, private bool $inTransaction)
+                {
+                }
+
+                public function isConnected(): bool
+                {
+                    return true;
+                }
+
+                public function getMode(): int
+                {
+                    return $this->inTransaction ? \Redis::MULTI : \Redis::ATOMIC;
+                }
+
+                public function getOption($option): mixed
+                {
+                    return null;
+                }
+
+                public function getDbNum(): int
+                {
+                    return 0;
+                }
+
+                public function getLastError(): ?string
+                {
+                    return $this->error;
+                }
+            };
+        });
+
+        $proxy->isConnected();
+        $this->assertSame(1, $connections);
+
+        $proxy->isConnected();
+        $this->assertSame($expectedConnections, $connections);
     }
 
     #[RequiresPhpExtension('redis')]

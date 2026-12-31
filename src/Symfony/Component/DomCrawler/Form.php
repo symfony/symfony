@@ -399,8 +399,8 @@ class Form extends Link implements \ArrayAccess
             if ($node->hasAttribute('form')) {
                 // if the node has the HTML5-compliant 'form' attribute, use it
                 $formId = $node->getAttribute('form');
-                $form = $node->ownerDocument->getElementById($formId);
-                if (null === $form) {
+                $form = self::findElementById($node->ownerDocument, $formId);
+                if ('form' !== $form?->nodeName) {
                     throw new \LogicException(\sprintf('The selected node has an invalid form attribute (%s).', $formId));
                 }
                 $this->node = $form;
@@ -464,11 +464,11 @@ class Form extends Link implements \ArrayAccess
         if (!$root instanceof \DOMDocument) {
             // the HTML5 form attribute is ignored outside of a document, so the elements of a detached form are its descendants
             $fieldNodes = $xpath->query('( descendant::input | descendant::button | descendant::textarea | descendant::select )[not(ancestor::datalist) and (not(ancestor::template) or ancestor::turbo-stream)]', $this->node, false);
-        } elseif ($this->node->hasAttribute('id')) {
+        } elseif ($this->node === self::findElementById($this->node->ownerDocument, $this->node->getAttribute('id'))) {
             // corresponding elements are either descendants or have a matching HTML5 form attribute
             $formId = Crawler::xpathLiteral($this->node->getAttribute('id'));
 
-            $fieldNodes = $xpath->query(\sprintf('( descendant::input[@form=%s] | descendant::button[@form=%1$s] | descendant::textarea[@form=%1$s] | descendant::select[@form=%1$s] | /descendant::form[@id=%1$s]/descendant::input[not(@form)] | /descendant::form[@id=%1$s]/descendant::button[not(@form)] | /descendant::form[@id=%1$s]/descendant::textarea[not(@form)] | /descendant::form[@id=%1$s]/descendant::select[not(@form)] )[not(ancestor::datalist) and (not(ancestor::template) or ancestor::turbo-stream)]', $formId), null, false);
+            $fieldNodes = $xpath->query(\sprintf('( /descendant::input[@form=%s] | /descendant::button[@form=%1$s] | /descendant::textarea[@form=%1$s] | /descendant::select[@form=%1$s] | descendant::input[not(@form)] | descendant::button[not(@form)] | descendant::textarea[not(@form)] | descendant::select[not(@form)] )[not(ancestor::datalist) and (not(ancestor::template) or ancestor::turbo-stream)]', $formId), $this->node, false);
         } else {
             // do the xpath query with $this->node as the context node, to only find descendant elements
             // however, descendant elements with form attribute are not part of this form
@@ -524,5 +524,19 @@ class Form extends Link implements \ArrayAccess
         }
 
         $this->set($field);
+    }
+
+    /**
+     * Finds the element that HTML5 form attributes with the given value refer to.
+     *
+     * This is the first element that has the id, even when it is not a form.
+     */
+    private static function findElementById(\DOMDocument $document, string $id): ?\DOMElement
+    {
+        if ('' === $id) {
+            return null;
+        }
+
+        return (new \DOMXPath($document))->query(\sprintf('/descendant::*[@id=%s][not(ancestor::template) or ancestor::turbo-stream][1]', Crawler::xpathLiteral($id)), null, false)->item(0);
     }
 }

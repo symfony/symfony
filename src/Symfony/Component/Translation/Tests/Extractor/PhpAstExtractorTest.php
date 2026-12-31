@@ -214,12 +214,15 @@ final class PhpAstExtractorTest extends TestCase
                 'custom Length exact message from attribute from named argument' => 'prefixcustom Length exact message from attribute from named argument',
                 'custom Length exact message from attribute from named argument 1/2' => 'prefixcustom Length exact message from attribute from named argument 1/2',
                 'custom Length min message from attribute from named argument 2/2' => 'prefixcustom Length min message from attribute from named argument 2/2',
+                'custom Positive message from attribute' => 'prefixcustom Positive message from attribute',
                 // 'custom Isbn message' => 'prefixcustom Isbn message',
                 'custom Isbn message with options as array' => 'prefixcustom Isbn message with options as array',
                 'custom Isbn message from named argument' => 'prefixcustom Isbn message from named argument',
                 'custom Length exact message from named argument' => 'prefixcustom Length exact message from named argument',
                 'custom Length exact message from named argument 1/2' => 'prefixcustom Length exact message from named argument 1/2',
                 'custom Length min message from named argument 2/2' => 'prefixcustom Length min message from named argument 2/2',
+                'custom Length min message with options as array' => 'prefixcustom Length min message with options as array',
+                'custom Length max message with options as array' => 'prefixcustom Length max message with options as array',
             ],
         ];
         $actualCatalogue = $catalogue->all();

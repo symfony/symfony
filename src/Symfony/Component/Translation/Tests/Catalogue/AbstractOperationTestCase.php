@@ -14,6 +14,7 @@ namespace Symfony\Component\Translation\Tests\Catalogue;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\Catalogue\AbstractOperation;
+use Symfony\Component\Translation\Dumper\PoFileDumper;
 use Symfony\Component\Translation\Exception\LogicException;
 use Symfony\Component\Translation\MessageCatalogue;
 use Symfony\Component\Translation\MessageCatalogueInterface;
@@ -116,9 +117,11 @@ abstract class AbstractOperationTestCase extends TestCase
             'messages' => ['existing_plain' => 'Existing Plain'],
             'messages+intl-icu' => ['existing_intl' => 'Existing ICU'],
         ]);
+        $source->setMetadata('existing_plain', ['sources' => ['src/Existing.php:1']]);
         $target = new MessageCatalogue('en', [
             'messages' => ['existing_plain' => 'Existing Plain', 'existing_intl' => 'Existing ICU', 'new_msg' => 'New Message'],
         ]);
+        $target->setMetadata('new_msg', ['sources' => ['src/Checkout.php:3']]);
 
         $operation = $this->createOperation($source, $target);
         $operation->moveMessagesToIntlDomainsIfPossible(AbstractOperation::NEW_BATCH);
@@ -126,6 +129,8 @@ abstract class AbstractOperationTestCase extends TestCase
 
         $this->assertSame(['existing_intl' => 'Existing ICU', 'new_msg' => 'New Message'], $result->all('messages+intl-icu'));
         $this->assertSame(['existing_intl' => 'Existing ICU', 'new_msg' => 'New Message', 'existing_plain' => 'Existing Plain'], $result->all('messages'));
+        $this->assertNull($result->getMetadata('existing_plain', 'messages+intl-icu'));
+        $this->assertStringContainsString("#: src/Checkout.php:3\nmsgid \"new_msg\"", (new PoFileDumper())->formatCatalogue($result, 'messages+intl-icu'));
     }
 
     abstract protected function createOperation(MessageCatalogueInterface $source, MessageCatalogueInterface $target): AbstractOperation;

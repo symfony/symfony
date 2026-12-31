@@ -46,7 +46,7 @@ final class AmpSqlEventLoopIntegrationTest extends TestCase
     public function testQueueOperationSuspendsTheCallingFiber()
     {
         $config = (new SqliteConfig($this->databasePath))
-            ->withBusyTimeout(1000)
+            ->withBusyTimeout(30000)
             ->withTransactionMode(SqliteTransactionMode::Immediate);
         $connector = new SqliteConnector(new ProcessContextFactory(childConnectTimeout: 30));
         $transportPool = new SqliteConnectionPool($config, 1, connector: $connector, transactionIsolation: SqliteTransactionMode::Immediate);

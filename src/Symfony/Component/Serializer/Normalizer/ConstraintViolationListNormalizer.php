@@ -118,10 +118,16 @@ final class ConstraintViolationListNormalizer implements NormalizerInterface
             return $this->nameConverter->normalize($propertyPath, $class, $format, $context);
         }
 
+        // A custom path can end with unmatched brackets. Avoid searching for a closing bracket from each one.
+        $lastOpenBracket = strrpos($propertyPath, '[');
+        $segments = false !== $lastOpenBracket && false !== strpos($propertyPath, ']', $lastOpenBracket)
+            ? preg_split('/\[[^]]*+\](*SKIP)(*F)|\./', $propertyPath)
+            : explode('.', $propertyPath);
+
         $result = [];
         $currentClass = $class;
 
-        foreach (explode('.', $propertyPath) as $segment) {
+        foreach ($segments as $segment) {
             $subscript = '';
             $propertyName = $segment;
             if (false !== $bracketPos = strpos($segment, '[')) {

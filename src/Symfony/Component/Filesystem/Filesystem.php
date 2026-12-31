@@ -167,7 +167,7 @@ class Filesystem
     {
         $files = array_reverse($files);
         foreach ($files as $file) {
-            if (is_link($link = rtrim($file, '\\' === \DIRECTORY_SEPARATOR ? '/\\' : '/'))) {
+            if (is_link($link = rtrim($file, '\\' === \DIRECTORY_SEPARATOR ? '/\\' : '/')) || self::isJunction($link)) {
                 $file = $link;
                 // See https://bugs.php.net/52176
                 if (!(self::box('unlink', $file) || '\\' !== \DIRECTORY_SEPARATOR || self::box('rmdir', $file)) && file_exists($file)) {
@@ -586,7 +586,10 @@ class Filesystem
             $targetDirLen = \strlen($targetDir);
             foreach ($deleteIterator as $file) {
                 $origin = $originDir.substr($file->getPathname(), $targetDirLen);
-                if (!$this->exists($origin)) {
+                // PHP doesn't see junctions as directories while the lstat() of the iterator is cached
+                clearstatcache(false, $file->getPathname());
+                // a file can't be replaced by a directory, nor the other way around
+                if (!$this->exists($origin) || is_dir($file) !== is_dir($origin)) {
                     $this->remove($file);
                 }
             }
@@ -886,5 +889,13 @@ class Filesystem
     public static function handleError(int $type, string $msg): void
     {
         self::$lastError = $msg;
+    }
+
+    /**
+     * PHP doesn't report junctions as links, but lstat() returns no file type for them.
+     */
+    private static function isJunction(string $file): bool
+    {
+        return '\\' === \DIRECTORY_SEPARATOR && ($stat = @lstat($file)) && 0 === ($stat['mode'] & 0o170000);
     }
 }

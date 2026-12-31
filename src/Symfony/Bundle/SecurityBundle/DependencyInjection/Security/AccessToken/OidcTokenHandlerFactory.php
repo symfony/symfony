@@ -120,7 +120,7 @@ class OidcTokenHandlerFactory implements TokenHandlerFactoryInterface
             ;
         }
 
-        $firewall = substr($id, \strlen('security.access_token_handler.'));
+        $firewall = substr(ltrim($id, '.'), \strlen('security.access_token_handler.'));
         $container->getDefinition('security.access_token_handler.oidc.command.generate')
             ->addMethodCall('addGenerator', [
                 $firewall,

@@ -148,8 +148,9 @@ class MoneyType extends AbstractType
 
             // the regex also considers non-break spaces (0xC2 or 0xA0 in UTF-8)
             // and digits of any script, as used by Persian or Bengali locales
+            // the currency symbol itself can contain spaces, as in "F CFA"
 
-            preg_match('/^([^\s\xc2\xa0\p{Nd}]*)[\s\xc2\xa0]*\p{Nd}(?:[^\s\xc2\xa0]*\p{Nd})?[\s\xc2\xa0]*([^\s\xc2\xa0\p{Nd}]*)$/u', $pattern, $matches);
+            preg_match('/^(\P{Nd}*?)[\s\xc2\xa0]*\p{Nd}(?:[^\s\xc2\xa0]*\p{Nd})?[\s\xc2\xa0]*(\P{Nd}*)$/u', $pattern, $matches);
 
             if (!empty($matches[1])) {
                 self::$patterns[$locale][$currency] = $matches[1].' {{ widget }}';

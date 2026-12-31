@@ -24,9 +24,12 @@ use Symfony\Component\Serializer\Normalizer\ConstraintViolationListNormalizer;
 use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassOne;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassTwo;
+use Symfony\Component\Validator\Constraints\All;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Validation;
 
 /**
  * @author Grégoire Pineau <lyrixx@lyrixx.info>
@@ -239,9 +242,21 @@ error',
         $list = new ConstraintViolationList([
             new ConstraintViolation('too long', 'a', [], new DummyClassOne(), 'code[0]', ''),
             new ConstraintViolation('too short', 'b', [], new DummyClassTwo(), 'child[fooBar][0]', ''),
+            new ConstraintViolation('too short', 'c', [], null, 'messages[checkout.payNow].shortDescription', ''),
         ]);
 
-        $this->assertSame(['identifier[0]', 'nested[fooBar][0]'], array_column($normalizer->normalize($list)['violations'], 'propertyPath'));
+        $this->assertSame(['identifier[0]', 'nested[fooBar][0]', 'messages[checkout.payNow].short_description'], array_column($normalizer->normalize($list)['violations'], 'propertyPath'));
+    }
+
+    public function testNormalizeWithDotsInArrayKeys()
+    {
+        $normalizer = new ConstraintViolationListNormalizer([], new CamelCaseToSnakeCaseNameConverter());
+        $violations = Validation::createValidator()->startContext()->atPath('messageTexts')->validate([
+            'checkout.payNow' => '',
+            'checkout.pay_now' => 'Ready',
+        ], new All([new NotBlank()]))->getViolations();
+
+        $this->assertSame(['message_texts[checkout.payNow]'], array_column($normalizer->normalize($violations)['violations'], 'propertyPath'));
     }
 
     public function testNormalizeWithMetadataAwareNameConverterAndNestedPath()

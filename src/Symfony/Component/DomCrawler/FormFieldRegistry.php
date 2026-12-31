@@ -159,9 +159,9 @@ class FormFieldRegistry
     }
 
     /**
-     * Splits a field name into segments as a web browser would do.
+     * Splits a field name into segments as PHP does.
      *
-     *     getSegments('base[foo][3][]') = ['base', 'foo, '3', ''];
+     *     getSegments('base[foo][3][]') = ['base', 'foo', '3', ''];
      *
      * @return string[]
      */
@@ -171,20 +171,11 @@ class FormFieldRegistry
             return [$name];
         }
 
-        if (preg_match('/^(?P<base>[^[]+)(?P<extra>(\[.*)|$)/', $name, $m)) {
-            $segments = [$m['base']];
-            while (!empty($m['extra'])) {
-                $extra = $m['extra'];
-                if (preg_match('/^\[(?P<segment>.*?)\](?P<extra>.*)$/', $extra, $m)) {
-                    $segments[] = $m['segment'];
-                } else {
-                    $segments[] = $extra;
-                }
-            }
-
-            return $segments;
+        // like PHP, ignore what follows the brackets, and only split names that have a closing one
+        if (!preg_match('/^([^[]++)((?:\[[^]]*+\])++)/', $name, $m)) {
+            return [$name];
         }
 
-        return [$name];
+        return [$m[1], ...explode('][', substr($m[2], 1, -1))];
     }
 }

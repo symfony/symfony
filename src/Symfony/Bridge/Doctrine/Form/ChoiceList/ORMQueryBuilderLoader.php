@@ -45,10 +45,11 @@ class ORMQueryBuilderLoader implements EntityLoaderInterface
             // an offset or a limit would apply on results including the where clause with submitted id values
             // that could make invalid choices valid
             $choices = [];
-            $metadata = $this->queryBuilder->getEntityManager()->getClassMetadata(current($this->queryBuilder->getRootEntities()));
+            $em = $this->queryBuilder->getEntityManager();
+            $idReader = new IdReader($em, $em->getClassMetadata(current($this->queryBuilder->getRootEntities())));
 
             foreach ($this->getEntities() as $entity) {
-                if (\in_array((string) current($metadata->getIdentifierValues($entity)), $values, true)) {
+                if (\in_array($idReader->getIdValue($entity), $values, true)) {
                     $choices[] = $entity;
                 }
             }
@@ -65,6 +66,10 @@ class ORMQueryBuilderLoader implements EntityLoaderInterface
         // Guess type
         $entity = current($qb->getRootEntities());
         $metadata = $qb->getEntityManager()->getClassMetadata($entity);
+        while ($metadata->hasAssociation($identifier)) {
+            $metadata = $qb->getEntityManager()->getClassMetadata($metadata->getAssociationTargetClass($identifier));
+            $identifier = current($metadata->getIdentifierFieldNames());
+        }
         // doctrine/dbal 4.5 deprecates the static registry for a provider on the configuration
         $config = $qb->getEntityManager()->getConnection()->getConfiguration();
         $types = method_exists($config, 'getTypeProvider') ? $config->getTypeProvider() : Type::getTypeRegistry();

@@ -148,7 +148,7 @@ final class MailtrapApiTransport extends AbstractApiTransport implements RemoteT
             $disposition = $headers->getHeaderBody('Content-Disposition');
 
             $att = [
-                'content' => $attachment->bodyToString(),
+                'content' => base64_encode($attachment->getBody()),
                 'type' => $headers->get('Content-Type')->getBody(),
                 'filename' => $filename,
                 'disposition' => $disposition,

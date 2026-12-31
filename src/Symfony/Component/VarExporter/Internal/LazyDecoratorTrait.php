@@ -88,11 +88,13 @@ trait LazyDecoratorTrait
         $instance = $this->lazyObjectState->realInstance;
         $class = $this::class;
 
-        $propertyScopes = Registry::$propertyScopes[$class] ??= Registry::getPropertyScopes($class);
-        $notByRef = 0;
+        // The real object can restrict its properties more than the proxied type does
+        $access = (Registry::$propertyScopes[$instance::class] ??= Registry::getPropertyScopes($instance::class))[$name][3] ?? 0;
+        $notByRef = $access & Registry::PROPERTY_NOT_BY_REF || ($access >> 2) & \ReflectionProperty::IS_PRIVATE_SET;
 
-        if ([, , , $access] = $propertyScopes[$name] ?? null) {
-            $notByRef = $access & Registry::PROPERTY_NOT_BY_REF || ($access >> 2) & \ReflectionProperty::IS_PRIVATE_SET;
+        if (!$notByRef && ($access >> 2) & \ReflectionProperty::IS_PROTECTED_SET) {
+            $access = (Registry::$propertyScopes[$class] ??= Registry::getPropertyScopes($class))[$name][3] ?? 0;
+            $notByRef = !(($access >> 2) & \ReflectionProperty::IS_PROTECTED_SET);
         }
 
         if ($notByRef || 2 !== ((Registry::$parentGet[$class] ??= Registry::getParentGet($class)) ?: 2)) {
@@ -134,7 +136,7 @@ trait LazyDecoratorTrait
 
     public function __unset($name): void
     {
-        if ($this->lazyObjectState->initializer) {
+        if ($this->lazyObjectState->initializer || isset($this->lazyObjectState->realInstance)) {
             unset($this->lazyObjectState->realInstance->$name);
         }
     }
@@ -147,6 +149,10 @@ trait LazyDecoratorTrait
     public function __unserialize($data): void
     {
         $this->lazyObjectState = new LazyObjectState();
+
+        foreach (Registry::$classResetters[$this::class] ??= Registry::getClassResetters($this::class) as $reset) {
+            $reset($this, ["\0".self::class."\0lazyObjectState" => true]);
+        }
         $this->lazyObjectState->realInstance = $data[0];
     }
 

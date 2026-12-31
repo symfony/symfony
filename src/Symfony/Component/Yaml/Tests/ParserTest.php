@@ -13,6 +13,7 @@ namespace Symfony\Component\Yaml\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Parser;
@@ -2111,6 +2112,16 @@ class ParserTest extends TestCase
             ],
         ];
 
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    #[TestWith(["- foo: 'bar\n    #123'\n- foo: baz", [['foo' => 'bar #123'], ['foo' => 'baz']]])]
+    #[TestWith(["- foo: \"bar\n    #123\"\n- foo: baz", [['foo' => 'bar #123'], ['foo' => 'baz']]])]
+    #[TestWith(["- foo: \"bar \\\n    #123\"", [['foo' => 'bar #123']]])]
+    #[TestWith(["- foo: &ref 'it''s\n\n    #123'\n- foo: *ref", [['foo' => "it's\n#123"], ['foo' => "it's\n#123"]]])]
+    #[TestWith(["- foo: 'bar'\n    # 'comment'\n- foo: baz", [['foo' => 'bar'], ['foo' => 'baz']]])]
+    public function testCommentCharactersInMultiLineQuotedStringsInSequences(string $yaml, array $expected)
+    {
         $this->assertSame($expected, $this->parser->parse($yaml));
     }
 

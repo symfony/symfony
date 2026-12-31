@@ -138,7 +138,7 @@ final class SweegoApiTransport extends AbstractApiTransport
             $disposition = $headers->getHeaderBody('Content-Disposition');
 
             $att = [
-                'content' => $attachment->bodyToString(),
+                'content' => base64_encode($attachment->getBody()),
                 'filename' => $filename,
                 'disposition' => $disposition,
             ];

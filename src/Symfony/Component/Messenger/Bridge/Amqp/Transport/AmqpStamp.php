@@ -51,7 +51,7 @@ final class AmqpStamp implements SenderStampInterface
         // stamps are encoded again by the serializer: copying them would bring back the ones removed from the envelope
         $attr['headers'] ??= array_filter(
             array_diff_key($amqpEnvelope->getHeaders(), ['CC' => true]),
-            static fn (string $name): bool => !str_starts_with($name, 'X-Message-Stamp-'),
+            static fn (string $name): bool => !str_starts_with($name, 'X-Message-Stamp-') && !str_starts_with($name, 'X-Symfony-Messenger-Claim-Check'),
             \ARRAY_FILTER_USE_KEY
         );
         $attr['content_type'] ??= $amqpEnvelope->getContentType();

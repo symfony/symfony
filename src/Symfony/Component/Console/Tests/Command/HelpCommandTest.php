@@ -14,8 +14,10 @@ namespace Symfony\Component\Console\Tests\Command;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\HelpCommand;
 use Symfony\Component\Console\Command\ListCommand;
+use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -60,6 +62,23 @@ class HelpCommandTest extends TestCase
         $this->assertStringContainsString('list [options] [--] [<namespace>]', $commandTester->getDisplay(), '->execute() returns a text help for the given command');
         $this->assertStringContainsString('format=FORMAT', $commandTester->getDisplay(), '->execute() returns a text help for the given command');
         $this->assertStringContainsString('raw', $commandTester->getDisplay(), '->execute() returns a text help for the given command');
+    }
+
+    public function testExecuteWithRawOptionKeepsAngleBrackets()
+    {
+        $command = (new Command('app:mail'))
+            ->addArgument('recipient', InputArgument::REQUIRED, 'The <user@host> address')
+            ->setHelp('Run <info>%command.name% \\<recipient></info> with a size <10MB');
+
+        $application = new Application();
+        $application->addCommand($command);
+        $commandTester = new CommandTester($application->get('help'));
+        $commandTester->execute(['command_name' => 'app:mail', '--raw' => true], ['decorated' => true]);
+        $display = $commandTester->getDisplay(true);
+
+        $this->assertStringContainsString("Usage:\n  app:mail <recipient>\n", $display);
+        $this->assertStringContainsString("  recipient             The <user@host> address\n", $display);
+        $this->assertStringContainsString("Help:\n  Run app:mail <recipient> with a size <10MB\n", $display);
     }
 
     public function testExecuteForApplicationCommandWithXmlOption()

@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\HttpFoundation\Session\Storage\Handler;
 
+use Predis\Command\Processor\KeyPrefixProcessor;
 use Predis\Response\ErrorInterface;
+use Relay\Cluster as RelayCluster;
 use Relay\Relay;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -46,7 +48,7 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
      * @throws \InvalidArgumentException When unsupported client or options are passed
      */
     public function __construct(
-        private \Redis|Relay|\RedisArray|\RedisCluster|\Predis\ClientInterface $redis,
+        private \Redis|Relay|RelayCluster|\RedisArray|\RedisCluster|\Predis\ClientInterface $redis,
         array $options = [],
     ) {
         if ($diff = array_diff(array_keys($options), ['prefix', 'ttl'])) {
@@ -147,25 +149,47 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
 
     public function clear(): void
     {
+        // SCAN returns full keys, while the client adds its own prefix to the keys to delete
+        if ($this->redis instanceof \Predis\ClientInterface) {
+            $processor = $this->redis->getOptions()->prefix;
+            $clientPrefix = $processor instanceof KeyPrefixProcessor ? $processor->getPrefix() : '';
+            $scanPrefix = false;
+        } else {
+            $isRelay = $this->redis instanceof Relay || $this->redis instanceof RelayCluster;
+            $clientPrefix = $this->redis->getOption($isRelay ? Relay::OPT_PREFIX : \Redis::OPT_PREFIX);
+            $scanOption = $this->redis->getOption($isRelay ? Relay::OPT_SCAN : \Redis::OPT_SCAN);
+
+            if ($this->redis instanceof \RedisArray) {
+                $clientPrefix = current($clientPrefix);
+                $scanOption = current($scanOption);
+            }
+
+            // Relay\Cluster ignores the SCAN_PREFIX option
+            $scanPrefix = !$this->redis instanceof RelayCluster && ($isRelay ? Relay::SCAN_PREFIX : \Redis::SCAN_PREFIX) & $scanOption;
+        }
+
+        $clientPrefixLength = \strlen($clientPrefix ?? '');
+        $pattern = addcslashes(($scanPrefix ? '' : $clientPrefix).$this->prefix, '*?[]\\').'*';
+
         if ($this->redis instanceof \Predis\ClientInterface) {
             $cursor = 0;
             do {
-                [$cursor, $keys] = $this->redis->scan($cursor, 'MATCH', $this->prefix.'*', 'COUNT', 1000);
+                [$cursor, $keys] = $this->redis->scan($cursor, 'MATCH', $pattern, 'COUNT', 1000);
                 if ($keys) {
-                    $this->redis->del($keys);
+                    $this->redis->del(substr_replace($keys, '', 0, $clientPrefixLength));
                 }
             } while ($cursor);
 
             return;
         }
 
-        if ($this->redis instanceof \RedisCluster) {
+        if ($this->redis instanceof \RedisCluster || $this->redis instanceof RelayCluster) {
             foreach ($this->redis->_masters() as $master) {
                 $cursor = null;
                 do {
-                    $keys = $this->redis->scan($cursor, $master, $this->prefix.'*', 1000);
+                    $keys = $this->redis->scan($cursor, $master, $pattern, 1000);
                     if ($keys) {
-                        $this->redis->del(...$keys);
+                        $this->redis->del(...substr_replace($keys, '', 0, $clientPrefixLength));
                     }
                 } while ($cursor);
             }
@@ -178,9 +202,9 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
                 $instance = $this->redis->_instance($host);
                 $cursor = null;
                 do {
-                    $keys = $instance->scan($cursor, $this->prefix.'*', 1000);
+                    $keys = $instance->scan($cursor, $pattern, 1000);
                     if ($keys) {
-                        $instance->del(...$keys);
+                        $instance->del(...substr_replace($keys, '', 0, $clientPrefixLength));
                     }
                 } while ($cursor);
             }
@@ -190,9 +214,9 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
 
         $cursor = null;
         do {
-            $keys = $this->redis->scan($cursor, $this->prefix.'*', 1000);
+            $keys = $this->redis->scan($cursor, $pattern, 1000);
             if ($keys) {
-                $this->redis->del(...$keys);
+                $this->redis->del(...substr_replace($keys, '', 0, $clientPrefixLength));
             }
         } while ($cursor);
     }

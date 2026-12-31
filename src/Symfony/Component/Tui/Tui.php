@@ -78,6 +78,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     private bool $running = false;
     private bool $stopped = false;
     private bool $restoresOnShutdown = false;
+    private ?\Closure $signalHandler = null;
     private bool $ticking = false;
     private bool $firstFrameRendered = false;
     private ?float $lastTickAt = null;
@@ -277,6 +278,8 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
                 }
             });
         }
+
+        $this->watchTerminationSignals();
     }
 
     /**
@@ -332,6 +335,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             return;
         }
         $this->stopped = true;
+        $this->unwatchTerminationSignals();
 
         // Move cursor to end of content
         $state = $this->screenWriter->getState();
@@ -667,5 +671,60 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
 
         // A resize forces a full repaint
         $this->requestRender(true);
+    }
+
+    /**
+     * Restores the terminal when a signal ends the process, which skips the shutdown functions.
+     */
+    private function watchTerminationSignals(): void
+    {
+        if (null !== $this->signalHandler || $this->terminal->isVirtual() || !\function_exists('pcntl_signal') || !\function_exists('posix_kill')) {
+            return;
+        }
+
+        $tui = \WeakReference::create($this);
+        $pid = getmypid();
+        $this->signalHandler = $handler = static function (int $signal) use ($tui, $pid, &$handler): void {
+            if ($handler !== pcntl_signal_get_handler($signal)) {
+                // Called by the handler that replaced this one, which decides what happens
+                return;
+            }
+
+            try {
+                // A forked child must not restore the terminal its parent still uses
+                if (getmypid() === $pid) {
+                    $tui->get()?->stop();
+                }
+            } finally {
+                // End like without this handler, with the same status for the parent process
+                pcntl_signal($signal, \SIG_DFL);
+                posix_kill(getmypid(), $signal);
+            }
+        };
+
+        foreach ([\SIGHUP, \SIGINT, \SIGQUIT, \SIGTERM] as $signal) {
+            // The application may handle the signal itself, or ignore it
+            if (\SIG_DFL === pcntl_signal_get_handler($signal)) {
+                pcntl_signal($signal, $this->signalHandler);
+            }
+        }
+
+        // The event loop only dispatches signals between two callbacks, so one that never returns could not be ended
+        pcntl_async_signals(true);
+    }
+
+    private function unwatchTerminationSignals(): void
+    {
+        if (null === $this->signalHandler) {
+            return;
+        }
+
+        foreach ([\SIGHUP, \SIGINT, \SIGQUIT, \SIGTERM] as $signal) {
+            if ($this->signalHandler === pcntl_signal_get_handler($signal)) {
+                pcntl_signal($signal, \SIG_DFL);
+            }
+        }
+
+        $this->signalHandler = null;
     }
 }

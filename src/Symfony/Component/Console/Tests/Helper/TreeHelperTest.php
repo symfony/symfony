@@ -286,6 +286,35 @@ class TreeHelperTest extends TestCase
         $tree->render();
     }
 
+    public function testRenderTreeWithNodeUsedSeveralTimes()
+    {
+        $shared = new TreeNode('psr/log', ['php']);
+
+        $output = new BufferedOutput();
+        TreeHelper::createTree($output, 'app', [
+            new TreeNode('messenger', [$shared]),
+            new TreeNode('http-kernel', [$shared, new TreeNode('error-handler', [$shared])]),
+            $shared,
+        ])->render();
+
+        $this->assertSame(<<<TREE
+            app
+            ├── messenger
+            │   └── psr/log
+            │       └── php
+            ├── http-kernel
+            │   ├── psr/log
+            │   │   └── php
+            │   └── error-handler
+            │       └── psr/log
+            │           └── php
+            └── psr/log
+                └── php
+            TREE,
+            self::normalizeLineBreaks(trim($output->fetch()))
+        );
+    }
+
     public function testRenderWideTree()
     {
         $rootNode = new TreeNode('Root');

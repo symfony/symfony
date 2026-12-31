@@ -92,7 +92,8 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('endpoints whose mutual-TLS alias is checked the same way'),
             ])
 
-        ->set('security.authenticator.oidc_login.client', OidcClient::class)
+        // not named "security.authenticator.oidc_login.client", which is the authenticator of a firewall named "client"
+        ->set('security.authenticator.abstract_oidc_client', OidcClient::class)
             ->abstract()
             ->args([
                 service('http_client'),

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Intl\Util\IntlTestHelper;
@@ -89,6 +90,24 @@ class MoneyTypeTest extends BaseTypeTestCase
             ->createView();
 
         $this->assertSame('{{ widget }} €', $view->vars['money_pattern']);
+    }
+
+    #[DataProvider('provideCurrencySymbolsWithSpaces')]
+    public function testMoneyPatternWorksForCurrencySymbolsWithSpaces(string $locale, string $currency, string $expectedPattern)
+    {
+        \Locale::setDefault($locale);
+
+        $view = $this->factory->create(static::TESTED_TYPE, null, ['currency' => $currency])
+            ->createView();
+
+        $this->assertSame($expectedPattern, $view->vars['money_pattern']);
+    }
+
+    public static function provideCurrencySymbolsWithSpaces(): iterable
+    {
+        yield 'before the amount' => ['en_US', 'XOF', "F\u{202F}CFA {{ widget }}"];
+        yield 'after the amount' => ['fr_FR', 'XOF', "{{ widget }} F\u{202F}CFA"];
+        yield 'after the amount, with a non-breaking space' => ['fr_CA', 'USD', "{{ widget }} \$\u{00A0}US"];
     }
 
     public function testSubmitNull($expected = null, $norm = null, $view = null)

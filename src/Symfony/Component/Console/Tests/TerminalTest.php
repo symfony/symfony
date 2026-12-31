@@ -12,6 +12,7 @@
 namespace Symfony\Component\Console\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\AnsiColorMode;
 use Symfony\Component\Console\Terminal;
@@ -109,6 +110,32 @@ class TerminalTest extends TestCase
 
         $terminal = new Terminal();
         $this->assertSame((int) $matches[1], $terminal->getWidth());
+    }
+
+    #[TestWith(['STDOUT', ''])]
+    #[TestWith(['STDERR', '2>&1 >/dev/null'])]
+    public function testDimensionsWhenStdinIsPiped(string $output, string $redirection)
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR || !shell_exec('command -v stty')) {
+            $this->markTestSkipped('Must have stty support');
+        }
+
+        $dir = \dirname((new \ReflectionClass(Terminal::class))->getFileName());
+        $code = \sprintf('require %s; require %s; $terminal = new %s(); fwrite(%s, "size: ".$terminal->getWidth()."x".$terminal->getHeight());', var_export($dir.'/Output/AnsiColorMode.php', true), var_export($dir.'/Terminal.php', true), Terminal::class, $output);
+        $command = \sprintf('stty cols 123 rows 45 <&1 && echo data | %s -r %s %s', escapeshellarg(\PHP_BINARY), escapeshellarg($code), $redirection);
+        $env = array_diff_key(getenv(), ['COLUMNS' => true, 'LINES' => true]);
+
+        if (!$process = @proc_open($command, [['pipe', 'r'], ['pty'], ['pipe', 'w']], $pipes, null, $env)) {
+            $this->markTestSkipped('Must have pty support');
+        }
+
+        $display = '';
+        while (!str_contains($display, 'size: 123x45') && false !== ($line = @fread($pipes[1], 1024)) && '' !== $line) {
+            $display .= $line;
+        }
+        proc_close($process);
+
+        $this->assertStringContainsString('size: 123x45', $display);
     }
 
     #[DataProvider('provideTerminalColorEnv')]

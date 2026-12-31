@@ -245,15 +245,17 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $localAttributes = __DIR__.'/../../../../Component/HttpKernel/Attribute';
         $r = new \ReflectionClass(Lock::class);
         foreach (glob(\dirname($r->getFileName()).'/*.php') as $file) {
-            // A newer HttpKernel can provide attributes unknown to this version of FrameworkBundle.
-            if (is_dir($localAttributes) && !is_file($localAttributes.'/'.basename($file))) {
+            // A newer HttpKernel can provide attributes and properties unknown to this version of FrameworkBundle.
+            $localFile = is_dir($localAttributes) ? $localAttributes.'/'.basename($file) : $file;
+            if (!is_file($localFile)) {
                 continue;
             }
 
+            $localCode = file_get_contents($localFile);
             $class = $r->getNamespaceName().'\\'.basename($file, '.php');
 
             foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
-                if (\in_array(Expression::class, preg_split('/[?|]/', (string) $property->getType()), true)) {
+                if (preg_match('/\$'.$property->name.'\b/', $localCode) && \in_array(Expression::class, preg_split('/[?|]/', (string) $property->getType()), true)) {
                     $expressionProperties[] = $class.'::$'.$property->name;
                 }
             }

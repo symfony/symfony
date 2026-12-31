@@ -25,13 +25,14 @@ use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\Mapping\CascadingStrategy;
 use Symfony\Component\Validator\Mapping\ClassMetadataInterface;
 use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
+use Symfony\Contracts\Service\ResetInterface;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @author Bernhard Schussek <bschussek@gmail.com>
  */
-class ViolationMapper implements ViolationMapperInterface
+class ViolationMapper implements ViolationMapperInterface, ResetInterface
 {
     private bool $allowNonSynchronized = false;
     private ?FormInterface $root = null;
@@ -233,6 +234,12 @@ class ViolationMapper implements ViolationMapperInterface
                 $violation
             ));
         }
+    }
+
+    public function reset(): void
+    {
+        $this->root = null;
+        $this->children = $this->camelizedChildren = [];
     }
 
     /**

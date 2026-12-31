@@ -12,6 +12,7 @@
 namespace Symfony\Component\BrowserKit\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\BrowserKit\Exception\InvalidArgumentException;
@@ -195,6 +196,15 @@ class CookieTest extends TestCase
         $cookie = Cookie::fromString('foo=bar; expires=Flursday July 31st 2020, 08:49:37 GMT');
 
         $this->assertFalse($cookie->isExpired());
+    }
+
+    #[TestWith(['Flursday July 31st 2020, 08:49:37 GMT'])]
+    #[TestWith([''])]
+    #[TestWith(["''"])]
+    public function testFromStringIgnoresInvalidExpiresAttributes(string $expires)
+    {
+        $this->assertNull(Cookie::fromString('foo=bar; Expires='.$expires)->getExpiresTime());
+        $this->assertSame('1305905152', Cookie::fromString('foo=bar; Expires=Fri, 20 May 2011 15:25:52 GMT; Expires='.$expires)->getExpiresTime());
     }
 
     public function testFromStringThrowsAnExceptionIfUrlIsNotValid()

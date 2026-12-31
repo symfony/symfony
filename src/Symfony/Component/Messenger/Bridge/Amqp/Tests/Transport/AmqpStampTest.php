@@ -100,6 +100,20 @@ class AmqpStampTest extends TestCase
         $this->assertSame(['CC' => ['explicit_queue']], $stamp->getAttributes()['headers']);
     }
 
+    public function testCreateFromAmqpEnvelopeDoesNotCopyTheClaimCheckHeaders()
+    {
+        $amqpEnvelope = $this->createStub(\AMQPEnvelope::class);
+        $amqpEnvelope->method('getHeaders')->willReturn([
+            'X-Symfony-Messenger-Claim-Check' => '1',
+            'X-Symfony-Messenger-Claim-Check-Type' => 'App\Message\Foo',
+            'X-Symfony-Messenger-Claim-Check-Bus' => 'event.bus',
+            'x-some-header' => 'foo',
+        ]);
+
+        $this->assertSame(['x-some-header' => 'foo'], AmqpStamp::createFromAmqpEnvelope($amqpEnvelope)->getAttributes()['headers']);
+        $this->assertSame(['x-some-header' => 'foo'], AmqpStamp::createFromAmqpEnvelope($amqpEnvelope, null, 'original_queue')->getAttributes()['headers']);
+    }
+
     public function testCreateFromAmqpEnvelopeWithPreviousStamp()
     {
         $amqpEnvelope = $this->createStub(\AMQPEnvelope::class);

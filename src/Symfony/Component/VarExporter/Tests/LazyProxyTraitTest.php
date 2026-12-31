@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\VarExporter\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
@@ -18,10 +19,14 @@ use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\VarExporter\Exception\LogicException;
 use Symfony\Component\VarExporter\ProxyHelper;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AbstractHooked;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AbstractProperties;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\AsymmetricVisibility;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\BaseProperties;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\ConcreteReadOnlyClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\FinalPublicClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\Hooked;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\Properties;
+use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\PropertiesInterface;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\ReadOnlyClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\RegularClass;
 use Symfony\Component\VarExporter\Tests\Fixtures\LazyProxy\StringMagicGetClass;
@@ -415,6 +420,106 @@ class LazyProxyTraitTest extends TestCase
         $this->assertSame(123, $object->foo);
     }
 
+    #[DataProvider('provideProxiedTypesWithInterfaceProperties')]
+    public function testInterfaceProperties(string $class, array $interfaces)
+    {
+        $real = new Properties();
+        $object = $this->createLazyProxy($class, static fn () => $real, $interfaces);
+
+        $this->assertTrue(isset($object->number));
+        $this->assertSame(123, $object->number);
+        $this->assertSame(['real'], $object->list);
+
+        $object->list[] = 'appended';
+        $this->assertSame(['real', 'appended'], $real->list);
+
+        $object->list = ['written'];
+        $this->assertSame(['written'], $real->list);
+        $this->assertSame(['written'], $object->list);
+    }
+
+    public static function provideProxiedTypesWithInterfaceProperties(): iterable
+    {
+        yield 'interface' => [PropertiesInterface::class, []];
+        yield 'class and interface' => [BaseProperties::class, [PropertiesInterface::class]];
+        yield 'abstract class' => [AbstractProperties::class, []];
+    }
+
+    #[DataProvider('provideProxiedTypesWithInterfaceProperties')]
+    public function testPropertiesThatTheRealObjectRestricts(string $class, array $interfaces)
+    {
+        $object = $this->createLazyProxy($class, static fn () => new Properties(), $interfaces);
+
+        $this->assertSame(1, $object->readOnly);
+        $this->assertSame(2, $object->privateSet);
+        $this->assertSame(3, $object->protectedSet);
+        $this->assertSame(4, $object->getHook);
+        $this->assertSame(5, $object->setHook);
+        $this->assertSame(6, $object->undeclared);
+
+        ++$object->setHook;
+        $this->assertSame(6, $object->setHook);
+    }
+
+    #[DataProvider('provideProxiedTypesWithInterfaceProperties')]
+    public function testPropertiesOfUnserializedProxy(string $class, array $interfaces)
+    {
+        $object = unserialize(serialize($this->createLazyProxy($class, static fn () => new Properties(), $interfaces)));
+
+        $this->assertSame(123, $object->number);
+        $this->assertSame(['real'], $object->list);
+
+        $object->list = ['written'];
+        $this->assertSame(['written'], $object->initializeLazyObject()->list);
+
+        unset($object->list);
+        $this->assertFalse(isset($object->list));
+        $this->assertFalse($object->resetLazyObject());
+    }
+
+    public function testBackedPropertiesWithOnlyOneHook()
+    {
+        $real = new Properties();
+        $object = $this->createLazyProxy(BaseProperties::class, static fn () => $real);
+
+        $this->assertSame('base', $object->getHookOnly);
+        $this->assertSame('base', $object->setHookOnly);
+
+        $object->getHookOnly = 'written';
+        $object->setHookOnly = 'written';
+        $this->assertSame('written', $real->getHookOnly);
+        $this->assertSame('written', $real->setHookOnly);
+        $this->assertSame('written', $object->getHookOnly);
+        $this->assertSame('written', $object->setHookOnly);
+
+        $object->byRefHookOnly[] = 'appended';
+        $this->assertSame(['base', 'appended'], $real->byRefHookOnly);
+        $this->assertSame(['base', 'appended'], $object->byRefHookOnly);
+    }
+
+    public function testIndirectModificationInProtectedScope()
+    {
+        $real = new Properties();
+        $object = $this->createLazyProxy(BaseProperties::class, static fn () => $real);
+
+        (new Properties())->appendTo($object);
+
+        $this->assertSame(['appended'], $real->protectedList);
+    }
+
+    public function testReadOnlyPropertyThatTheProxiedTypeDoesNotDeclare()
+    {
+        $real = new class(123) extends SimpleObject {
+            public function __construct(
+                public readonly int $foo,
+            ) {
+            }
+        };
+        $object = $this->createLazyProxy(SimpleObject::class, static fn () => $real);
+
+        $this->assertSame(123, $object->foo);
+    }
+
     public function testInternalClass()
     {
         $now = new \DateTimeImmutable();
@@ -432,19 +537,21 @@ class LazyProxyTraitTest extends TestCase
     /**
      * @template T
      *
-     * @param class-string<T> $class
+     * @param class-string<T>    $class
+     * @param list<class-string> $interfaces
      *
      * @return T
      */
-    protected function createLazyProxy(string $class, \Closure $initializer): object
+    protected function createLazyProxy(string $class, \Closure $initializer, array $interfaces = []): object
     {
         $r = new \ReflectionClass($class);
+        $interfaces = array_map(static fn ($interface) => new \ReflectionClass($interface), $interfaces);
 
         if (str_contains($class, "\0")) {
             $class = __CLASS__.'\\'.debug_backtrace(\DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'].'_L'.$r->getStartLine();
             class_alias($r->name, $class);
         }
-        $proxy = str_replace($r->name, $class, ProxyHelper::generateLazyProxy($r));
+        $proxy = str_replace($r->name, $class, $r->isInterface() ? ProxyHelper::generateLazyProxy(null, [$r, ...$interfaces]) : ProxyHelper::generateLazyProxy($r, $interfaces));
         $class = str_replace('\\', '_', $class).'_'.md5($proxy);
 
         if (!class_exists($class, false)) {

@@ -43,7 +43,7 @@ final class FrenchInflector implements InflectorInterface
         // Words finishing with "eu" are pluralized with a "x" excepted "pneu", "bleu", "émeu"
         // Les mots finissant en "eu" prennent un "x" au pluriel sauf "pneu", "bleu", "émeu"
         ['/^(pneu|bleu|émeu)$/i', '\1s'],
-        ['/(eu)$/i', '\1x'],
+        ['/(eu|œu)$/i', '\1x'],
 
         // Words finishing with "al" are pluralized with a "aux" excepted
         // Les mots finissant en "al" se terminent en "aux" sauf
@@ -88,7 +88,7 @@ final class FrenchInflector implements InflectorInterface
 
         // Words finishing with "eu" are pluralized with a "x" excepted "pneu", "bleu", "émeu"
         // Les mots finissant en "eu" prennent un "x" au pluriel sauf "pneu", "bleu", "émeu"
-        ['/(eu)x$/i', '\1'],
+        ['/(eu|œu)x$/i', '\1'],
 
         //  Words finishing with "ou" are pluralized with a "s" excepted bijou, caillou, chou, genou, hibou, joujou, pou
         // Les mots finissant par "ou" prennent un "s" sauf bijou, caillou, chou, genou, hibou, joujou, pou

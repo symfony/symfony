@@ -11,12 +11,14 @@
 
 namespace Symfony\Component\Config\Tests\Definition\Dumper;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Dumper\XmlReferenceDumper;
 use Symfony\Component\Config\Tests\Fixtures\Configuration\ExampleConfiguration;
 use Symfony\Component\Config\Tests\Fixtures\StringBackedTestEnum;
 use Symfony\Component\Config\Tests\Fixtures\TestEnum;
+use Symfony\Component\Config\Util\XmlUtils;
 
 class XmlReferenceDumperTest extends TestCase
 {
@@ -58,6 +60,39 @@ class XmlReferenceDumperTest extends TestCase
         $this->assertStringContainsString(' options="true,a,b"', $reference);
         $this->assertStringContainsString('<!-- options: Example: c,d -->', $reference);
         $this->assertStringContainsString('<features name="features name">true</features>', $reference);
+    }
+
+    #[TestWith([['endpoint' => 'https://example.org/search?q=symfony&page=2']])]
+    #[TestWith([['label' => '<a title="A &amp; B">', 'lines' => "one\ttwo\nthree\rfour"]])]
+    public function testDumpEscapesAttributeValues(array $attributes)
+    {
+        $treeBuilder = new TreeBuilder('acme_root');
+        $children = $treeBuilder->getRootNode()->children();
+        foreach ($attributes as $name => $value) {
+            $children->scalarNode($name)->defaultValue($value);
+        }
+
+        $reference = (new XmlReferenceDumper())->dumpNode($treeBuilder->buildTree());
+        $root = XmlUtils::parse($reference)->documentElement;
+
+        foreach ($attributes as $name => $value) {
+            $this->assertSame($value, $root->getAttribute($name));
+        }
+    }
+
+    public function testDumpEscapesPrototypeValues()
+    {
+        $treeBuilder = new TreeBuilder('acme_root');
+        $treeBuilder->getRootNode()
+            ->children()
+                ->arrayNode('urls')->scalarPrototype()->defaultValue('https://example.org/?a=1&b=<b>')->end()->end()
+                ->arrayNode('operators')->enumPrototype()->values(['<', '&'])->end()->end()
+            ->end();
+
+        $root = XmlUtils::parse((new XmlReferenceDumper())->dumpNode($treeBuilder->buildTree()))->documentElement;
+
+        $this->assertSame('https://example.org/?a=1&b=<b>', $root->getElementsByTagName('urls')->item(0)->textContent);
+        $this->assertSame('"<"|"&"', $root->getElementsByTagName('operators')->item(0)->textContent);
     }
 
     public function testDumpExamplesThatAreFalsy()

@@ -26,7 +26,7 @@ return [
         'Pacific/Midway', 'Pacific/Nauru', 'Pacific/Niue', 'Pacific/Norfolk', 'Pacific/Noumea', 'Pacific/Pago_Pago', 'Pacific/Palau', 'Pacific/Pitcairn', 'Pacific/Pohnpei', 'Pacific/Ponape', 'Pacific/Port_Moresby', 'Pacific/Rarotonga', 'Pacific/Saipan', 'Pacific/Tahiti', 'Pacific/Tarawa', 'Pacific/Tongatapu', 'Pacific/Truk', 'Pacific/Wake', 'Pacific/Wallis',
     ],
     'ZoneToCountry' => [
-        '' => 'MX', 'Africa/Abidjan' => 'CI', 'Africa/Accra' => 'GH', 'Africa/Addis_Ababa' => 'ET', 'Africa/Algiers' => 'DZ', 'Africa/Asmara' => 'ER', 'Africa/Asmera' => 'ER', 'Africa/Bamako' => 'ML', 'Africa/Bangui' => 'CF', 'Africa/Banjul' => 'GM',
+        'Africa/Abidjan' => 'CI', 'Africa/Accra' => 'GH', 'Africa/Addis_Ababa' => 'ET', 'Africa/Algiers' => 'DZ', 'Africa/Asmara' => 'ER', 'Africa/Asmera' => 'ER', 'Africa/Bamako' => 'ML', 'Africa/Bangui' => 'CF', 'Africa/Banjul' => 'GM',
         'Africa/Bissau' => 'GW', 'Africa/Blantyre' => 'MW', 'Africa/Brazzaville' => 'CG', 'Africa/Bujumbura' => 'BI', 'Africa/Cairo' => 'EG', 'Africa/Casablanca' => 'MA', 'Africa/Ceuta' => 'ES', 'Africa/Conakry' => 'GN', 'Africa/Dakar' => 'SN', 'Africa/Dar_es_Salaam' => 'TZ',
         'Africa/Djibouti' => 'DJ', 'Africa/Douala' => 'CM', 'Africa/El_Aaiun' => 'EH', 'Africa/Freetown' => 'SL', 'Africa/Gaborone' => 'BW', 'Africa/Harare' => 'ZW', 'Africa/Johannesburg' => 'ZA', 'Africa/Juba' => 'SS', 'Africa/Kampala' => 'UG', 'Africa/Khartoum' => 'SD',
         'Africa/Kigali' => 'RW', 'Africa/Kinshasa' => 'CD', 'Africa/Lagos' => 'NG', 'Africa/Libreville' => 'GA', 'Africa/Lome' => 'TG', 'Africa/Luanda' => 'AO', 'Africa/Lubumbashi' => 'CD', 'Africa/Lusaka' => 'ZM', 'Africa/Malabo' => 'GQ', 'Africa/Maputo' => 'MZ',
@@ -229,7 +229,7 @@ return [
         'MU' => ['Indian/Mauritius'],
         'MV' => ['Indian/Maldives'],
         'MW' => ['Africa/Blantyre'],
-        'MX' => ['', 'America/Bahia_Banderas', 'America/Cancun', 'America/Chihuahua', 'America/Ciudad_Juarez', 'America/Hermosillo', 'America/Matamoros', 'America/Mazatlan', 'America/Merida', 'America/Mexico_City', 'America/Monterrey', 'America/Ojinaga', 'America/Tijuana'],
+        'MX' => ['America/Bahia_Banderas', 'America/Cancun', 'America/Chihuahua', 'America/Ciudad_Juarez', 'America/Hermosillo', 'America/Matamoros', 'America/Mazatlan', 'America/Merida', 'America/Mexico_City', 'America/Monterrey', 'America/Ojinaga', 'America/Tijuana'],
         'MY' => ['Asia/Kuala_Lumpur', 'Asia/Kuching'],
         'MZ' => ['Africa/Maputo'],
         'NA' => ['Africa/Windhoek'],

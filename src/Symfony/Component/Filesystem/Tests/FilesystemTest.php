@@ -483,6 +483,33 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileDoesNotExist($basePath.'file');
     }
 
+    public function testRemoveDeletesJunctionsButNotTheirTarget()
+    {
+        if ('\\' !== \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test is specific to Windows.');
+        }
+
+        $basePath = $this->workspace.\DIRECTORY_SEPARATOR;
+
+        mkdir($basePath.'target');
+        touch($basePath.'target'.\DIRECTORY_SEPARATOR.'file');
+        mkdir($basePath.'dir'.\DIRECTORY_SEPARATOR.'sub', 0o777, true);
+        mkdir($basePath.'missing');
+
+        foreach (['junction' => 'target', 'slash' => 'target', 'dir\sub\junction' => 'target', 'dir\dangling' => 'missing'] as $junction => $target) {
+            exec(\sprintf('mklink /J "%s" "%s"', $basePath.$junction, $basePath.$target), $output, $exitCode);
+            $this->assertSame(0, $exitCode);
+        }
+
+        rmdir($basePath.'missing');
+
+        $this->filesystem->remove([$basePath.'junction', $basePath.'slash'.\DIRECTORY_SEPARATOR, $basePath.'dir']);
+
+        clearstatcache();
+        $this->assertSame(['.', '..', 'target'], scandir($this->workspace));
+        $this->assertFileExists($basePath.'target'.\DIRECTORY_SEPARATOR.'file');
+    }
+
     public function testRemoveIgnoresNonExistingFiles()
     {
         $basePath = $this->workspace.\DIRECTORY_SEPARATOR;
@@ -1412,6 +1439,19 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertFileExists($newPath);
     }
 
+    public function testRenameOverwritesADirectoryWhereAFileBecameADirectory()
+    {
+        mkdir($this->workspace.'/new/foo', 0o777, true);
+        file_put_contents($this->workspace.'/new/foo/file', 'FOO');
+        mkdir($this->workspace.'/current');
+        file_put_contents($this->workspace.'/current/foo', 'OLD FOO');
+
+        $this->filesystem->rename($this->workspace.'/new', $this->workspace.'/current', true);
+
+        $this->assertStringEqualsFile($this->workspace.'/current/foo/file', 'FOO');
+        $this->assertDirectoryDoesNotExist($this->workspace.'/new');
+    }
+
     public function testRenameThrowsExceptionOnError()
     {
         $this->expectException(IOException::class);
@@ -1835,6 +1875,48 @@ class FilesystemTest extends FilesystemTestCase
         $this->assertStringEqualsFile($sourcePath.'file1', 'FILE1');
         $this->assertStringEqualsFile($targetPath.'file1', 'FILE1');
         $this->assertFileDoesNotExist($targetPath.'obsolete');
+    }
+
+    public function testMirrorWithDeleteOptionReplacesFilesWithDirectoriesAndDirectoriesWithFiles()
+    {
+        $sourcePath = $this->workspace.\DIRECTORY_SEPARATOR.'source'.\DIRECTORY_SEPARATOR;
+        $targetPath = $this->workspace.\DIRECTORY_SEPARATOR.'target'.\DIRECTORY_SEPARATOR;
+
+        mkdir($sourcePath.'foo', 0o777, true);
+        file_put_contents($sourcePath.'foo'.\DIRECTORY_SEPARATOR.'file', 'FOO');
+        file_put_contents($sourcePath.'bar', 'BAR');
+
+        mkdir($targetPath.'bar', 0o777, true);
+        file_put_contents($targetPath.'bar'.\DIRECTORY_SEPARATOR.'file', 'OLD BAR');
+        file_put_contents($targetPath.'foo', 'OLD FOO');
+
+        $this->filesystem->mirror($sourcePath, $targetPath, null, ['delete' => true]);
+
+        $this->assertStringEqualsFile($targetPath.'foo'.\DIRECTORY_SEPARATOR.'file', 'FOO');
+        $this->assertStringEqualsFile($targetPath.'bar', 'BAR');
+    }
+
+    public function testMirrorWithDeleteOptionKeepsLinksToDirectories()
+    {
+        $basePath = $this->workspace.\DIRECTORY_SEPARATOR;
+        mkdir($basePath.'source'.\DIRECTORY_SEPARATOR.'uploads', 0o777, true);
+        file_put_contents($basePath.'source'.\DIRECTORY_SEPARATOR.'uploads'.\DIRECTORY_SEPARATOR.'new', 'NEW');
+        mkdir($basePath.'shared');
+        file_put_contents($basePath.'shared'.\DIRECTORY_SEPARATOR.'old', 'OLD');
+        mkdir($basePath.'target');
+        $link = $basePath.'target'.\DIRECTORY_SEPARATOR.'uploads';
+
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            exec(\sprintf('mklink /J "%s" "%s"', $link, $basePath.'shared'), $output, $exitCode);
+            $this->assertSame(0, $exitCode, implode("\n", $output));
+        } else {
+            symlink($basePath.'shared', $link);
+        }
+
+        $this->filesystem->mirror($basePath.'source', $basePath.'target', null, ['delete' => true]);
+
+        $this->assertStringEqualsFile($basePath.'shared'.\DIRECTORY_SEPARATOR.'new', 'NEW');
+        $this->assertStringEqualsFile($basePath.'shared'.\DIRECTORY_SEPARATOR.'old', 'OLD');
     }
 
     public function testMirrorRejectsAFileBeforeCleaningTheDestination()

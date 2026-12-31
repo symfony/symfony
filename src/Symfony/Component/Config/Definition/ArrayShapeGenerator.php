@@ -50,7 +50,7 @@ final class ArrayShapeGenerator
             }
 
             if ($node instanceof BaseNode && \in_array(ExprBuilder::TYPE_ARRAY, $node->getNormalizedTypes(), true)) {
-                $typeString = 'array|'.$typeString;
+                $typeString = 'array<mixed>|'.$typeString;
             }
 
             if ($node instanceof StringNode && $node->hasDefaultValue() && null === $node->getDefaultValue()) {

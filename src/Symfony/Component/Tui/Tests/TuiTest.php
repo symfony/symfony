@@ -2343,6 +2343,64 @@ class TuiTest extends TestCase
         $this->assertStringNotContainsString("\x1b[?2004l", $whileParentRuns, 'The child leaves the terminal of its parent alone.');
     }
 
+    #[DataProvider('provideTerminationSignals')]
+    #[RequiresFunction('pcntl_signal')]
+    #[RequiresFunction('posix_kill')]
+    public function testATerminationSignalRestoresTheTerminal(int $signal, string $case)
+    {
+        [$output, $status] = $this->runFixture('signal_during_run.php', (string) $signal, $case);
+
+        // The status has one more bit when the signal also dumps the core, like SIGQUIT
+        $this->assertSame($signal, $status & 0x7F, $output);
+        [, $afterSignal] = explode('[signal]', $output, 2) + [1 => ''];
+        $this->assertStringContainsString("\x1b[?25h", $afterSignal, 'The cursor is shown again.');
+        $this->assertStringContainsString("\x1b[?2004l", $afterSignal, 'Bracketed paste is disabled again.');
+        $this->assertStringNotContainsString('[still busy]', $output);
+    }
+
+    public static function provideTerminationSignals(): iterable
+    {
+        yield 'SIGHUP' => [1, ''];
+        yield 'SIGINT' => [2, ''];
+        yield 'SIGQUIT' => [3, ''];
+        yield 'SIGTERM' => [15, ''];
+        yield 'SIGTERM while a callback does not return' => [15, 'busy'];
+    }
+
+    #[TestWith(['handled', '[signal][handled]'])]
+    #[TestWith(['chained', '[signal][handled]'])]
+    #[TestWith(['ignored', '[signal]'])]
+    #[RequiresFunction('pcntl_signal')]
+    #[RequiresFunction('posix_kill')]
+    public function testATerminationSignalThatTheApplicationHandlesIsLeftToIt(string $case, string $expected)
+    {
+        [$output, $status] = $this->runFixture('signal_during_run.php', '15', $case);
+
+        $this->assertSame(0, $status, $output);
+        $this->assertStringContainsString($expected, $output);
+        $this->assertStringEndsWith('[run returned]', $output);
+    }
+
+    #[RequiresFunction('pcntl_fork')]
+    #[RequiresFunction('posix_kill')]
+    public function testATerminationSignalInAForkedChildDoesNotRestoreTheTerminal()
+    {
+        [$output, $status] = $this->runFixture('signal_during_run.php', '15', 'fork');
+
+        $this->assertSame(0, $status, $output);
+        $this->assertStringContainsString('[fork][child ended by 15]', $output);
+    }
+
+    #[RequiresFunction('pcntl_signal')]
+    #[RequiresFunction('posix_kill')]
+    public function testSignalHandlersAreRestoredOnStop()
+    {
+        [$output, $status] = $this->runFixture('signal_during_run.php', '15', 'stopped');
+
+        $this->assertSame(15, $status, $output);
+        $this->assertStringEndsWith('[signal][default handler]', $output);
+    }
+
     public function testATuiStartedAndDroppedWithoutStoppingIsCollected()
     {
         $tui = new Tui(null, new VirtualTerminal(40, 10));

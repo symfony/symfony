@@ -53,4 +53,18 @@ class RedisTagAwareClusterAdapterTest extends RedisClusterAdapterTest
         $this->assertTrue($pool->invalidateTags(['tag']));
         $this->assertFalse($pool->getItem('foo')->isHit());
     }
+
+    public function testInvalidateTagsFinishesInterruptedInvalidation()
+    {
+        $namespace = str_replace('\\', '.', __CLASS__);
+        $pool = new RedisTagAwareAdapter(self::$redis, $namespace);
+        $pool->save($pool->getItem('foo')->set('bar')->tag('tag'));
+
+        // The links of the items that are on other nodes are kept in a temporary set until all these items are deleted
+        $tagId = $namespace.":\1tags\1tag";
+        $this->assertTrue(self::$redis->rename($tagId, '{'.self::$redis->_prefix($tagId).'}'.$tagId));
+
+        $this->assertTrue($pool->invalidateTags(['tag']));
+        $this->assertFalse($pool->getItem('foo')->isHit());
+    }
 }

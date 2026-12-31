@@ -59,6 +59,7 @@ class TwigExtractorTest extends TestCase
         return [
             ['{{ "new key" | trans() }}', ['new key' => 'messages']],
             ['{{ "new key" | trans() | upper }}', ['new key' => 'messages']],
+            ['{{ "new key: " | trans }}{{ " new key" | trans({}, "domain") }}', ['new key: ' => 'messages', ' new key' => 'domain']],
             ['{{ "new key" | trans({}, "domain") }}', ['new key' => 'domain']],
             ['{% trans %}new key{% endtrans %}', ['new key' => 'messages']],
             ['{% trans %}  new key  {% endtrans %}', ['new key' => 'messages']],
@@ -71,6 +72,7 @@ class TwigExtractorTest extends TestCase
             ['{{ 1 ? "new key" | trans : "another key" | trans }}', ['new key' => 'messages', 'another key' => 'messages']],
             ['{{ t("new key") | trans() }}', ['new key' => 'messages']],
             ['{% set foo = t("new key") %}', ['new key' => 'messages']],
+            ['{{ t("new key: ") | trans() }}', ['new key: ' => 'messages']],
             ['{{ t("new key", {}, "domain") | trans() }}', ['new key' => 'domain']],
             ['{{ 1 ? t("new key") | trans : t("another key") | trans }}', ['new key' => 'messages', 'another key' => 'messages']],
 

@@ -22,7 +22,7 @@ _sf_{{ COMMAND_NAME }}() {
     # We need to trigger completion from the $CURRENT location, so we need
     # to truncate the command-line ($words) up to the $CURRENT location.
     # (We cannot use $CURSOR as its value does not work when a command is an alias.)
-    words=("${=words[1,CURRENT]}") lastParam=${words[-1]}
+    words=("${(@)words[1,CURRENT]}") lastParam=${words[-1]}
 
     # For zsh, when completing a flag with an = (e.g., {{ COMMAND_NAME }} -n=<TAB>)
     # completions must be prefixed with the flag
@@ -43,17 +43,14 @@ _sf_{{ COMMAND_NAME }}() {
 
     requestComp+=(_complete --no-interaction -szsh -a{{ VERSION }} "-c$((CURRENT-1))")
 
-    for w in ${words[@]}; do
-        w=$(printf -- '%b' "$w")
-        # remove quotes from typed values
-        quote="${w:0:1}"
-        if [ "$quote" = \' ]; then
-            w="${w%\'}"
-            w="${w#\'}"
-        elif [ "$quote" = \" ]; then
-            w="${w%\"}"
-            w="${w#\"}"
+    local w quote
+    for w in "${words[@]}"; do
+        # remove the quoting of typed values, the last one may miss its closing quote
+        quote="${w[1]}"
+        if [[ "$quote" = [\'\"] && "${(Q)w}" = "$w" ]]; then
+            w+="$quote"
         fi
+        w="${(Q)w}"
         # empty values are ignored
         if [ ! -z "$w" ]; then
             inputs+=("-i$w")
@@ -94,7 +91,8 @@ _sf_{{ COMMAND_NAME }}() {
             # If requested, completions are returned with a description.
             # The description is preceded by a TAB character.
             # For zsh's _describe, we need to use a : instead of a TAB.
-            # We first need to escape any : as part of the completion itself.
+            # We first need to escape any \ and : as part of the completion itself.
+            comp=${comp//\\/\\\\}
             comp=${comp//:/\\:}
             local tab=$(printf '\t')
             comp=${comp//$tab/:}

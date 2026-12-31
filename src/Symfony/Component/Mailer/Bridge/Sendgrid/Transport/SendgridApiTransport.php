@@ -127,10 +127,15 @@ class SendgridApiTransport extends AbstractApiTransport implements RemoteTemplat
         if ($emails = \array_map($addressStringifier, $email->getBcc())) {
             $personalization['bcc'] = $emails;
         }
-        if ($emails = \array_map($addressStringifier, $email->getReplyTo())) {
-            // Email class supports an array of reply-to addresses,
-            // but SendGrid only supports a single address
-            $payload['reply_to'] = $emails[0];
+        $emails = [];
+        foreach ($email->getReplyTo() as $address) {
+            $emails[$address->getAddress()] ??= $addressStringifier($address);
+        }
+        if (1 === \count($emails)) {
+            $payload['reply_to'] = reset($emails);
+        } elseif ($emails) {
+            // SendGrid does not accept "reply_to" and "reply_to_list" together, and the items of the list must be unique
+            $payload['reply_to_list'] = array_values($emails);
         }
 
         $customArguments = [];
@@ -211,7 +216,7 @@ class SendgridApiTransport extends AbstractApiTransport implements RemoteTemplat
             $disposition = $headers->getHeaderBody('Content-Disposition');
 
             $att = [
-                'content' => str_replace("\r\n", '', $attachment->bodyToString()),
+                'content' => base64_encode($attachment->getBody()),
                 'type' => $headers->get('Content-Type')->getBody(),
                 'filename' => $filename,
                 'disposition' => $disposition,

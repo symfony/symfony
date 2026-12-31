@@ -906,6 +906,30 @@ abstract class AbstractAsciiTestCase extends TestCase
         $this->assertEquals(static::createFromString('abc'), $str->ignoreCase()->trimSuffix('.DEF'));
     }
 
+    #[DataProvider('provideTrimSuffixIgnoreCaseOrder')]
+    public function testTrimSuffixIgnoreCaseOrder(string $expected, string $string, iterable $suffix)
+    {
+        $str = static::createFromString($string)->ignoreCase();
+        $this->assertSame($expected, $str->trimSuffix($suffix)->toString());
+    }
+
+    public static function provideTrimSuffixIgnoreCaseOrder(): iterable
+    {
+        yield 'shorter suffix first' => ['report.tar', 'report.tar.gz', ['.gz', '.tar.gz']];
+        yield 'longer suffix first' => ['report', 'report.tar.gz', ['.tar.gz', '.gz']];
+        yield 'case differences' => ['report.TAR', 'report.TAR.GZ', ['.gz', '.tar.gz']];
+        yield 'skip non-matching and empty' => ['report.tar', 'report.tar.gz', ['.zip', '', '.gz', '.tar.gz']];
+        yield 'zero suffix' => ['prefixx', 'prefixx0', ['0', 'x0']];
+        yield 'iterator' => ['report.tar', 'report.tar.gz', new \ArrayIterator(['.gz', '.tar.gz'])];
+        yield 'generator' => ['report.tar', 'report.tar.gz', (static function (): iterable {
+            yield '.gz';
+            yield '.tar.gz';
+        })()];
+        yield 'multibyte suffix' => ['café', 'caféBAR', ['bar', 'ébar']];
+        yield 'no matching suffix' => ['report.tar.gz', 'report.tar.gz', ['.zip', '']];
+        yield 'empty candidates' => ['report.tar.gz', 'report.tar.gz', []];
+    }
+
     public static function provideTrimStart()
     {
         return [

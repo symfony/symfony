@@ -719,6 +719,27 @@ class ProgressBarTest extends TestCase
         );
     }
 
+    public function testOverwriteMessageWiderThanTheTerminal()
+    {
+        putenv('COLUMNS=20');
+        $bar = new ProgressBar($output = $this->getOutputStream(), 5, 0);
+        $bar->setFormat("%message%\n%current%");
+        $bar->setMessage('<info>'.str_repeat('x', 20).'</info>');
+        $bar->start();
+        $bar->setMessage(str_repeat('y', 41));
+        $bar->advance();
+        $bar->setMessage('z');
+        $bar->advance();
+
+        rewind($output->getStream());
+        $this->assertSame(
+            "\x1b[32m".str_repeat('x', 20)."\x1b[39m\n0".$this->osc(1, 0).
+            $this->generateOutput(str_repeat('y', 41)."\n1").$this->osc(1, 20).
+            str_repeat("\x1b[1G\x1b[2K\x1b[1A", 3)."\x1b[1G\x1b[2Kz\n2".$this->osc(1, 40),
+            stream_get_contents($output->getStream())
+        );
+    }
+
     public function testOverwritWithNewlinesInMessage()
     {
         ProgressBar::setFormatDefinition('test', '%current%/%max% [%bar%] %percent:3s%% %message% Fruitcake marzipan toffee. Cupcake gummi bears tart dessert ice cream chupa chups cupcake chocolate bar sesame snaps. Croissant halvah cookie jujubes powder macaroon. Fruitcake bear claw bonbon jelly beans oat cake pie muffin Fruitcake marzipan toffee.');
@@ -734,8 +755,8 @@ class ProgressBarTest extends TestCase
 
         rewind($output->getStream());
         $this->assertEquals(
-            ' 0/50 [>]   0% %message% Fruitcake marzipan toffee. Cupcake gummi bears tart dessert ice cream chupa chups cupcake chocolate bar sesame snaps. Croissant halvah cookie jujubes powder macaroon. Fruitcake bear claw bonbon jelly beans oat cake pie muffin Fruitcake marzipan toffee.'.$this->osc(1, 0)."\x1b[1G\x1b[2K 1/50 [>]   2% Twas brillig, and the slithy toves. Did gyre and gimble in the wabe: All mimsy were the borogoves, And the mome raths outgrabe.
-Beware the Jabberwock, my son! The jaws that bite, the claws that catch! Beware the Jubjub bird, and shun The frumious Bandersnatch! Fruitcake marzipan toffee. Cupcake gummi bears tart dessert ice cream chupa chups cupcake chocolate bar sesame snaps. Croissant halvah cookie jujubes powder macaroon. Fruitcake bear claw bonbon jelly beans oat cake pie muffin Fruitcake marzipan toffee.".$this->osc(1, 2)."\x1b[1G\x1b[2K\x1b[1A\x1b[1G\x1b[2K 2/50 [>]   4% He took his vorpal sword in hand; Long time the manxome foe he sought— So rested he by the Tumtum tree And stood awhile in thought.
+            ' 0/50 [>]   0% %message% Fruitcake marzipan toffee. Cupcake gummi bears tart dessert ice cream chupa chups cupcake chocolate bar sesame snaps. Croissant halvah cookie jujubes powder macaroon. Fruitcake bear claw bonbon jelly beans oat cake pie muffin Fruitcake marzipan toffee.'.$this->osc(1, 0).str_repeat("\x1b[1G\x1b[2K\x1b[1A", 2)."\x1b[1G\x1b[2K 1/50 [>]   2% Twas brillig, and the slithy toves. Did gyre and gimble in the wabe: All mimsy were the borogoves, And the mome raths outgrabe.
+Beware the Jabberwock, my son! The jaws that bite, the claws that catch! Beware the Jubjub bird, and shun The frumious Bandersnatch! Fruitcake marzipan toffee. Cupcake gummi bears tart dessert ice cream chupa chups cupcake chocolate bar sesame snaps. Croissant halvah cookie jujubes powder macaroon. Fruitcake bear claw bonbon jelly beans oat cake pie muffin Fruitcake marzipan toffee.".$this->osc(1, 2).str_repeat("\x1b[1G\x1b[2K\x1b[1A", 5)."\x1b[1G\x1b[2K 2/50 [>]   4% He took his vorpal sword in hand; Long time the manxome foe he sought— So rested he by the Tumtum tree And stood awhile in thought.
 And, as in uffish thought he stood, The Jabberwock, with eyes of flame, Came whiffling through the tulgey wood, And burbled as it came! Fruitcake marzipan toffee. Cupcake gummi bears tart dessert ice cream chupa chups cupcake chocolate bar sesame snaps. Croissant halvah cookie jujubes powder macaroon. Fruitcake bear claw bonbon jelly beans oat cake pie muffin Fruitcake marzipan toffee.".$this->osc(1, 4),
             stream_get_contents($output->getStream())
         );

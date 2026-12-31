@@ -312,8 +312,9 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
                 $curlopts[\CURLOPT_READFUNCTION] = static function ($ch, $fd, $length) use ($body) {
                     static $eof = false;
                     static $buffer = '';
+                    static $offset = 0;
 
-                    return self::readRequestBody($length, $body, $buffer, $eof);
+                    return self::readRequestBody($length, $body, $buffer, $offset, $eof);
                 };
             }
 
@@ -477,19 +478,21 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
      *
      * @param-immediately-invoked-callable $body
      */
-    private static function readRequestBody(int $length, \Closure $body, string &$buffer, bool &$eof): string
+    private static function readRequestBody(int $length, \Closure $body, string &$buffer, int &$offset, bool &$eof): string
     {
-        if (!$eof && \strlen($buffer) < $length) {
+        // the buffer is read from an offset, copying the rest of a large chunk each time would be quadratic
+        if (!$eof && \strlen($buffer) - $offset < $length) {
             if (!\is_string($data = $body($length))) {
                 throw new TransportException(\sprintf('The return value of the "body" option callback must be a string, "%s" returned.', get_debug_type($data)));
             }
 
-            $buffer .= $data;
+            $buffer = substr($buffer, $offset).$data;
+            $offset = 0;
             $eof = '' === $data;
         }
 
-        $data = substr($buffer, 0, $length);
-        $buffer = substr($buffer, $length);
+        $data = substr($buffer, $offset, $length);
+        $offset += \strlen($data);
 
         return $data;
     }

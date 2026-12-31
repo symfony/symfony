@@ -60,6 +60,14 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         $this->assertSame('abc', (new UnicodeString('abc'.$edge))->trimSuffix($suffix)->toString());
     }
 
+    public function testTrimPrefixAndTrimSuffixNormalizeListsWhenIgnoringCase()
+    {
+        $str = (new UnicodeString("\u{e9}abc\u{e9}"))->ignoreCase();
+
+        $this->assertSame("abc\u{e9}", $str->trimPrefix(['x', "E\u{301}"])->toString());
+        $this->assertSame("\u{e9}abc", $str->trimSuffix(['x', "E\u{301}"])->toString());
+    }
+
     public static function provideTrimNormalization(): iterable
     {
         $nfc = "\u{00E9}";

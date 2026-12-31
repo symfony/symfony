@@ -15,6 +15,8 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Expo\ExpoOptions;
 use Symfony\Component\Notifier\Bridge\Expo\ExpoTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -52,6 +54,36 @@ final class ExpoTransportTest extends TransportTestCase
     public function testMessageWithForeignOptionsIsNotSupported()
     {
         $this->assertFalse(self::createTransport()->supports(new PushMessage('Hello!', 'Symfony Notifier', new TestOptions())));
+    }
+
+    public function testSendWithOtherErrorKeepsTheRecipient()
+    {
+        $client = new MockHttpClient(new JsonMockResponse(['data' => [
+            'status' => 'error',
+            'message' => 'Too many messages were sent to "ExponentPushToken[xxx]"',
+            'details' => ['error' => 'MessageRateExceeded'],
+        ]]));
+
+        try {
+            self::createTransport($client)->send(new PushMessage('Hello!', 'Symfony Notifier', new ExpoOptions('ExponentPushToken[xxx]')));
+            $this->fail('The message should not have been sent.');
+        } catch (TransportException $e) {
+            $this->assertNotInstanceOf(UnregisteredRecipientException::class, $e);
+        }
+    }
+
+    public function testSendToUnregisteredRecipient()
+    {
+        $client = new MockHttpClient(new JsonMockResponse(['data' => [
+            'status' => 'error',
+            'message' => '"ExponentPushToken[xxx]" is not a registered push notification recipient',
+            'details' => ['error' => 'DeviceNotRegistered'],
+        ]]));
+
+        $this->expectException(UnregisteredRecipientException::class);
+        $this->expectExceptionMessage('Unable to post the Expo message: ""ExponentPushToken[xxx]" is not a registered push notification recipient" (DeviceNotRegistered)');
+
+        self::createTransport($client)->send(new PushMessage('Hello!', 'Symfony Notifier', new ExpoOptions('ExponentPushToken[xxx]')));
     }
 
     public function testSendKeepsZeroValuedOptions()

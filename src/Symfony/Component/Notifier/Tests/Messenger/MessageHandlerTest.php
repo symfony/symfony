@@ -16,7 +16,9 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Notifier\Exception\TransportException;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Messenger\MessageHandler;
 use Symfony\Component\Notifier\Transport\TransportInterface;
@@ -58,6 +60,20 @@ class MessageHandlerTest extends TestCase
             $this->assertSame($exception, $e->getPrevious());
             $this->assertGreaterThan(30000, $e->getRetryDelay());
             $this->assertLessThanOrEqual(60000, $e->getRetryDelay());
+        }
+    }
+
+    public function testSendToUnregisteredRecipientIsNotRetried()
+    {
+        $response = $this->createTransportException(new MockResponse('', ['http_code' => 429, 'response_headers' => ['Retry-After' => '30']]))->getResponse();
+        $exception = new UnregisteredRecipientException('Unable to send the message.', $response);
+
+        try {
+            $this->handle($exception);
+            $this->fail('The send to an unregistered recipient should not have succeeded.');
+        } catch (UnrecoverableMessageHandlingException $e) {
+            $this->assertSame($exception, $e->getPrevious());
+            $this->assertSame($exception->getMessage(), $e->getMessage());
         }
     }
 

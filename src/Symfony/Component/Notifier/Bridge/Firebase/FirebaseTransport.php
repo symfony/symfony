@@ -14,6 +14,7 @@ namespace Symfony\Component\Notifier\Bridge\Firebase;
 use Symfony\Component\Notifier\Exception\IncompleteDsnException;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\TransportException;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Exception\UnsupportedMessageTypeException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\MessageInterface;
@@ -112,7 +113,13 @@ final class FirebaseTransport extends AbstractTransport
         }
 
         if (null !== $errorMessage) {
-            throw new TransportException(\sprintf('Firebase server responded with error "%s"', $errorMessage), $response);
+            $errorMessage = \sprintf('Firebase server responded with error "%s"', $errorMessage);
+
+            if (\in_array('UNREGISTERED', array_column($jsonContents['error']['details'] ?? [], 'errorCode'), true)) {
+                throw new UnregisteredRecipientException($errorMessage, $response);
+            }
+
+            throw new TransportException($errorMessage, $response);
         }
 
         $success = $response->toArray(false);

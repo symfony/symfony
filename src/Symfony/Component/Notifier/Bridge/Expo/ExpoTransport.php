@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\Expo;
 
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\TransportException;
+use Symfony\Component\Notifier\Exception\UnregisteredRecipientException;
 use Symfony\Component\Notifier\Exception\UnsupportedMessageTypeException;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\PushMessage;
@@ -93,7 +94,13 @@ final class ExpoTransport extends AbstractTransport
         $result ??= $response->toArray(false);
 
         if ('error' === $result['data']['status']) {
-            throw new TransportException(\sprintf('Unable to post the Expo message: "%s" (%s)', $result['data']['message'], $result['data']['details']['error']), $response);
+            $errorMessage = \sprintf('Unable to post the Expo message: "%s" (%s)', $result['data']['message'], $result['data']['details']['error']);
+
+            if ('DeviceNotRegistered' === $result['data']['details']['error']) {
+                throw new UnregisteredRecipientException($errorMessage, $response);
+            }
+
+            throw new TransportException($errorMessage, $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);

@@ -6,6 +6,7 @@ CHANGELOG
 
  * Use the `Retry-After` header of rate limited responses as the delay before Messenger retries a message
  * Add a `$dispatcher` argument to `EmailChannel` to dispatch a queued Mailer `MessageEvent` before sending an email to the message bus
+ * Add `UnregisteredRecipientException` to know when a recipient no longer exists, and stop retrying the messages sent to it
 
 8.2
 ---

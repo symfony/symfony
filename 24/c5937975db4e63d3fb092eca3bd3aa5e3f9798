@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T00:52:56Z
+
+Thanks @skybleak333. I pushed two small changes:
+- The symbols of a locale are now read once, instead of for each number. A form with 150 numbers took 36 ms to submit with this PR, and 20 ms before. It takes 24 ms now.
+- Negative scales round like before. With `scale: -2`, `1250` gives `1300`.

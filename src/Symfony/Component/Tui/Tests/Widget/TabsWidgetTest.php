@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Event\TabChangeEvent;
 use Symfony\Component\Tui\Render\RenderContext;
+use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
@@ -899,5 +900,20 @@ class TabsWidgetTest extends TestCase
         $focused = $tabs->render(new RenderContext(40, 10));
         $this->assertStringContainsString("\x1b[39m\x1b[1m\x1b[7m First ", $focused[1]);
         $this->assertSame(1, substr_count($focused[1], "\x1b[7m"));
+    }
+
+    public function testAChangeInTheActiveContentRendersTheTabsAgain()
+    {
+        $tabs = new TabsWidget([new TabItem('first', 'First', $content = new TextWidget('first text'))]);
+        $tui = new Tui(null, new VirtualTerminal(80, 24));
+        $tui->add($root = new ContainerWidget());
+        $root->add($tabs);
+        $renderer = new Renderer();
+        $shows = static fn (string $text): bool => [] !== array_filter($renderer->renderFrame($root, 80, 24)->toArray(), static fn (string $line): bool => str_contains($line, $text));
+        $this->assertTrue($shows('first text'));
+
+        $content->setText('second text');
+
+        $this->assertTrue($shows('second text'));
     }
 }

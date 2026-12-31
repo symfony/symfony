@@ -45,12 +45,19 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
     private bool $verticallyExpanded = false;
     private ?bool $isVerticallyExpandedCache = null;
     private int $isVerticallyExpandedRevision = -1;
+    /** @var array<int, int> Child object id to first index in the list of children */
+    private array $childIndexes = [];
+    /** Highest prefix length a Renderer proved in the current generation */
+    private int $watchedPrefixLength = 0;
+    /** Bumped when a change touches a watched prefix or restructures the list */
+    private int $watchedPrefixGeneration = 0;
 
     /**
      * @return $this
      */
     public function add(AbstractWidget $widget): static
     {
+        $this->childIndexes[spl_object_id($widget)] ??= \count($this->children);
         $this->children[] = $widget;
         $this->attachChild($widget);
         $this->invalidate();
@@ -66,6 +73,12 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
         if (false !== $index = array_search($widget, $this->children, true)) {
             $this->detachChild($this->children[$index]);
             array_splice($this->children, $index, 1);
+            $this->childIndexes = [];
+            foreach ($this->children as $i => $child) {
+                $this->childIndexes[spl_object_id($child)] ??= $i;
+            }
+            ++$this->watchedPrefixGeneration;
+            $this->watchedPrefixLength = 0;
             $this->invalidate();
         }
 
@@ -84,6 +97,9 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
         }
         if ($this->children) {
             $this->children = [];
+            $this->childIndexes = [];
+            ++$this->watchedPrefixGeneration;
+            $this->watchedPrefixLength = 0;
             $this->invalidate();
         }
 
@@ -141,6 +157,48 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
         }
 
         return $this->isVerticallyExpandedCache = false;
+    }
+
+    /**
+     * Current generation of the watched prefix: changes whenever a watched child is invalidated or the list is restructured.
+     *
+     * @internal Used by the Renderer to tell whether rows it skipped still hold
+     */
+    public function getWatchedPrefixGeneration(): int
+    {
+        return $this->watchedPrefixGeneration;
+    }
+
+    /**
+     * Extends the watched prefix for the given generation, without reviving a stale generation or shortening another renderer's watch.
+     *
+     * @internal
+     */
+    public function watchPrefix(int $length, int $generation): void
+    {
+        if ($generation === $this->watchedPrefixGeneration && $length > $this->watchedPrefixLength) {
+            $this->watchedPrefixLength = $length;
+        }
+    }
+
+    /**
+     * A direct child was invalidated, so the container changes too; if it lies inside any watched prefix, the
+     * generation advances so every Renderer drops its skipped prefix.
+     *
+     * @internal Called by invalidate()
+     */
+    final protected function onChildInvalidated(AbstractWidget $child): void
+    {
+        if ($this->watchedPrefixLength > 0) {
+            $index = $this->childIndexes[spl_object_id($child)] ?? null;
+            // Verify the cached index still names this child (e.g. after unserialize() recycles object ids).
+            if (null === $index || ($this->children[$index] ?? null) !== $child || $index < $this->watchedPrefixLength) {
+                ++$this->watchedPrefixGeneration;
+                $this->watchedPrefixLength = 0;
+            }
+        }
+
+        $this->invalidate();
     }
 
     /**

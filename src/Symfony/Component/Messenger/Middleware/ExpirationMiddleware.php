@@ -16,6 +16,7 @@ use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\ExpirationStamp;
+use Symfony\Component\Messenger\Stamp\ExpiredStamp;
 
 /**
  * Discards the messages whose {@see ExpirationStamp} deadline has passed, instead of sending or handling them.
@@ -33,6 +34,11 @@ final class ExpirationMiddleware implements MiddlewareInterface
         $stamp = $envelope->last(ExpirationStamp::class);
 
         if (!$stamp?->isExpired(($this->clock ?? Clock::get())->now())) {
+            // an envelope that was discarded before can be dispatched again with a later deadline
+            if ($envelope->last(ExpiredStamp::class)) {
+                $envelope = $envelope->withoutAll(ExpiredStamp::class);
+            }
+
             return $stack->next()->handle($envelope, $stack);
         }
 
@@ -42,6 +48,6 @@ final class ExpirationMiddleware implements MiddlewareInterface
             'expiration' => \DateTimeImmutable::createFromTimestamp($stamp->getTimestamp())->format(\DateTimeInterface::RFC3339_EXTENDED),
         ]);
 
-        return $envelope;
+        return $envelope->with(new ExpiredStamp());
     }
 }

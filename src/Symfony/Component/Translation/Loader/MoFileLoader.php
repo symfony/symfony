@@ -70,6 +70,7 @@ class MoFileLoader extends FileLoader
         $this->readLong($stream, $isBigEndian);
 
         $messages = [];
+        $messagesWithContext = [];
 
         for ($i = 0; $i < $count; ++$i) {
             $pluralId = null;
@@ -116,12 +117,17 @@ class MoFileLoader extends FileLoader
                     $item['translated'] = str_replace('|', '||', $item['translated']);
                 }
                 $messages[$id] = implode('|', (array) $item['translated']);
+
+                // a context (msgctxt) is stored in front of the id: also provide the message without it, as when loading PO files
+                if (false !== $pos = strpos($id, "\004")) {
+                    $messagesWithContext[substr($id, $pos + 1)] ??= $messages[$id];
+                }
             }
         }
 
         fclose($stream);
 
-        return array_filter($messages, 'strlen');
+        return array_filter($messages, 'strlen') + array_filter($messagesWithContext, 'strlen');
     }
 
     /**

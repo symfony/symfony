@@ -67,6 +67,15 @@ class AssetMapperRepositoryTest extends TestCase
         $this->assertNull($repository->find('file4.js'));
     }
 
+    public function testNamespaceWithTrailingSlash()
+    {
+        $repository = new AssetMapperRepository(['dir1' => 'some_namespace/'], __DIR__.'/Fixtures');
+
+        $this->assertSame(realpath(__DIR__.'/Fixtures/dir1/file1.css'), $repository->find('some_namespace/file1.css'));
+        $this->assertSame('some_namespace/file1.css', $repository->findLogicalPath(__DIR__.'/Fixtures/dir1/file1.css'));
+        $this->assertArrayHasKey('some_namespace/file1.css', $repository->all());
+    }
+
     public function testFindLogicalPath()
     {
         $repository = new AssetMapperRepository([

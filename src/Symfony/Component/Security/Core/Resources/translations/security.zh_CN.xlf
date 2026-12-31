@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>登录尝试失败次数过多，请在 %minutes% 分钟后重试。</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">登录</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">请点击下方按钮确认登录。此链接将在 %count% 小时后失效。</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">请点击链接确认登录。此链接将在 %count% 小时后失效。</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">请点击下方按钮确认登录。此链接将在 %count% 分钟后失效。</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">请点击链接确认登录。此链接将在 %count% 分钟后失效。</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

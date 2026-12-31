@@ -42,4 +42,12 @@ final class NullMessage implements MessageInterface
     {
         return $this->decoratedMessage->getTransport() ?? null;
     }
+
+    /**
+     * @internal
+     */
+    public function getDecoratedMessage(): MessageInterface
+    {
+        return $this->decoratedMessage;
+    }
 }

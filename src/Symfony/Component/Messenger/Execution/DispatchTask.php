@@ -227,7 +227,8 @@ final class DispatchTask implements Task
             if (!$deferredMessage->acked && !$noAutoAckStamp) {
                 self::sendHandled($channel, $requestId, $envelope->withoutAll(AckStamp::class), null);
             } elseif ($noAutoAckStamp) {
-                $unacks->add($handler, $requestId, $envelope, $deferredMessage->acked, microtime(true));
+                // skipping an idle flush must not delay the forced one
+                $unacks->add($handler, $requestId, $envelope, $deferredMessage->acked, false === $force ? $deferredMessage->queuedAt : microtime(true));
             }
         }
     }

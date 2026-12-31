@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Shumë përpjekje të dështuara për identifikim, ju lutemi provoni përsëri pas %minutes% minutash.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Hyr</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Klikoni butonin më poshtë për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% ore.|Klikoni butonin më poshtë për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% orësh.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Klikoni lidhjen për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% ore.|Klikoni lidhjen për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% orësh.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Klikoni butonin më poshtë për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% minute.|Klikoni butonin më poshtë për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% minutash.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Klikoni lidhjen për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% minute.|Klikoni lidhjen për të konfirmuar se dëshironi të hyni. Kjo lidhje do të skadojë pas %count% minutash.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

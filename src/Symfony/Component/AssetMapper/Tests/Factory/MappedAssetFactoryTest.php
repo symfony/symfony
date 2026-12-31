@@ -205,6 +205,13 @@ class MappedAssetFactoryTest extends TestCase
         $this->assertTrue($asset->isVendor);
     }
 
+    public function testCreateMappedAssetInDirectoryWhoseNameStartsLikeVendor()
+    {
+        $assetMapper = $this->createFactory(null, self::FIXTURES_DIR.'/dir');
+        $asset = $assetMapper->createMappedAsset('file2.js', self::FIXTURES_DIR.'/dir1/file2.js');
+        $this->assertFalse($asset->isVendor);
+    }
+
     public function testCreateMappedAssetInMissingVendor()
     {
         $assetMapper = $this->createFactory(null, '/this-path-does-not-exist/');

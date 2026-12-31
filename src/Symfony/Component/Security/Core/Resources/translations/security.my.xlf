@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target state="needs-review-translation">ဝင်ရောက်မှု မအောင်မြင်သော ကြိုးပမ်းမှုများအတွက် တစ်ခါတည်း ပြန်လုပ်မည်။ ထပ်မံကြိုးစားကြည့်ပါ။ %minutes% မိနစ်အတွင်း|ဝင်ရောက်မှု မအောင်မြင်သော ကြိုးပမ်းမှုများအတွက် တစ်ခါတည်း ပြန်လုပ်မည်။ ထပ်မံကြိုးစားကြည့်ပါ။ %minutes% မိနစ်အတွင်း</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">အကောင့်ဝင်ရန်</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">အကောင့်ဝင်လိုကြောင်း အတည်ပြုရန် အောက်ပါခလုတ်ကို နှိပ်ပါ။ ဤလင့်ခ်သည် %count% နာရီ ကြာလျှင် သက်တမ်းကုန်ပါမည်။</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">အကောင့်ဝင်လိုကြောင်း အတည်ပြုရန် လင့်ခ်ကို နှိပ်ပါ။ ဤလင့်ခ်သည် %count% နာရီ ကြာလျှင် သက်တမ်းကုန်ပါမည်။</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">အကောင့်ဝင်လိုကြောင်း အတည်ပြုရန် အောက်ပါခလုတ်ကို နှိပ်ပါ။ ဤလင့်ခ်သည် %count% မိနစ် ကြာလျှင် သက်တမ်းကုန်ပါမည်။</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">အကောင့်ဝင်လိုကြောင်း အတည်ပြုရန် လင့်ခ်ကို နှိပ်ပါ။ ဤလင့်ခ်သည် %count% မိနစ် ကြာလျှင် သက်တမ်းကုန်ပါမည်။</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

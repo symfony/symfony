@@ -94,6 +94,24 @@ class TranslatorBagTest extends TestCase
         ], $this->getAllMessagesFromTranslatorBag($bagResult));
     }
 
+    public function testDiffKeepsMetadata()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => ['foo' => 'Foo', 'bar' => 'Bar'], 'messages+intl-icu' => ['baz' => '{n} baz']]);
+        $catalogue->setMetadata('foo', ['notes' => [['content' => 'Foo note']]]);
+        $catalogue->setMetadata('bar', ['notes' => [['content' => 'Bar note']]]);
+        $catalogue->setMetadata('baz', ['notes' => [['content' => 'Baz note']]], 'messages+intl-icu');
+        $bag = new TranslatorBag();
+        $bag->addCatalogue($catalogue);
+
+        $otherBag = new TranslatorBag();
+        $otherBag->addCatalogue(new MessageCatalogue('en', ['messages' => ['foo' => 'Foo']]));
+
+        $this->assertSame([
+            'baz' => ['notes' => [['content' => 'Baz note']]],
+            'bar' => ['notes' => [['content' => 'Bar note']]],
+        ], $bag->diff($otherBag)->getCatalogue('en')->getMetadata());
+    }
+
     public function testIntersect()
     {
         $catalogueA = new MessageCatalogue('en', ['domain1' => ['foo' => 'foo', 'bar' => 'bar'], 'domain2' => ['baz' => 'baz', 'qux' => 'qux']]);
@@ -125,6 +143,22 @@ class TranslatorBagTest extends TestCase
         $bagB->addCatalogue(new MessageCatalogue('en', ['messages' => ['foo' => 'old', 'bar' => 'same']]));
 
         $this->assertSame(['en' => ['messages' => ['foo' => 'same']]], $this->getAllMessagesFromTranslatorBag($bagA->intersect($bagB)));
+    }
+
+    public function testIntersectKeepsMetadata()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => ['foo' => 'Foo', 'bar' => 'Bar']]);
+        $catalogue->setMetadata('foo', ['notes' => [['content' => 'Foo note']]]);
+        $catalogue->setMetadata('bar', ['notes' => [['content' => 'Bar note']]]);
+        $bag = new TranslatorBag();
+        $bag->addCatalogue($catalogue);
+
+        $otherCatalogue = new MessageCatalogue('en', ['messages' => ['foo' => 'Old foo']]);
+        $otherCatalogue->setMetadata('foo', ['notes' => [['content' => 'Old note']]]);
+        $otherBag = new TranslatorBag();
+        $otherBag->addCatalogue($otherCatalogue);
+
+        $this->assertSame(['foo' => ['notes' => [['content' => 'Foo note']]]], $bag->intersect($otherBag)->getCatalogue('en')->getMetadata());
     }
 
     private function getAllMessagesFromTranslatorBag(TranslatorBag $translatorBag): array

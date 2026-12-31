@@ -78,6 +78,26 @@
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
                 <target>Занадта вялікая колькасць няўдалых спробаў уваходу. Калі ласка, паспрабуйце зноў праз %minutes% хвіліну.|Занадта вялікая колькасць няўдалых спробаў уваходу. Калі ласка, паспрабуйце зноў праз %minutes% хвіліны.|Занадта вялікая колькасць няўдалых спробаў уваходу. Калі ласка, паспрабуйце зноў праз %minutes% хвілін.</target>
             </trans-unit>
+            <trans-unit id="21">
+                <source>Sign in</source>
+                <target state="needs-review-translation">Увайсці</target>
+            </trans-unit>
+            <trans-unit id="22">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Націсніце кнопку ніжэй, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% гадзіну.|Націсніце кнопку ніжэй, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% гадзіны.|Націсніце кнопку ніжэй, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% гадзін.</target>
+            </trans-unit>
+            <trans-unit id="23">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
+                <target state="needs-review-translation">Перайдзіце па спасылцы, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% гадзіну.|Перайдзіце па спасылцы, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% гадзіны.|Перайдзіце па спасылцы, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% гадзін.</target>
+            </trans-unit>
+            <trans-unit id="24">
+                <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Націсніце кнопку ніжэй, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% хвіліну.|Націсніце кнопку ніжэй, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% хвіліны.|Націсніце кнопку ніжэй, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% хвілін.</target>
+            </trans-unit>
+            <trans-unit id="25">
+                <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
+                <target state="needs-review-translation">Перайдзіце па спасылцы, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% хвіліну.|Перайдзіце па спасылцы, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% хвіліны.|Перайдзіце па спасылцы, каб пацвердзіць, што вы хочаце ўвайсці. Тэрмін дзеяння гэтай спасылкі скончыцца праз %count% хвілін.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -659,15 +659,15 @@ class Table
             }
         }
 
-        // str_pad won't work properly with multi-byte strings, we need to fix the padding
-        $width += \strlen($cell) - Helper::width(Helper::removeDecoration($this->output->getFormatter(), $cell));
         $style = $this->getColumnStyle($column);
 
         if ($cell instanceof TableSeparator) {
             return \sprintf($style->getBorderFormat(), str_repeat($style->getBorderChars()[2], $width));
         }
 
-        $content = \sprintf($style->getCellRowContentFormat(), $cell);
+        $content = \sprintf($style->getCellRowContentFormat(), OutputFormatter::escapeTrailingBackslash($cell));
+        // str_pad won't work properly with multi-byte strings, we need to fix the padding
+        $width += \strlen($content) - Helper::width(Helper::removeDecoration($this->output->getFormatter(), $content));
 
         $padType = $style->getPadType();
         if ($cell instanceof TableCell && $cell->getStyle() instanceof TableCellStyle) {
@@ -709,6 +709,7 @@ class Table
         /** @var WrappableOutputFormatterInterface $formatter */
         $formatter = $this->output->getFormatter();
         $isMarkdown = self::$styles['markdown'] === $this->style;
+        $lengthColumnBorder = $this->getColumnSeparatorWidth() + $this->getContentFormatWidth($this->style);
         $unmergedRows = [];
         for ($rowKey = 0; $rowKey < \count($rows); ++$rowKey) {
             $rows = $this->fillNextRows($rows, $rowKey);
@@ -721,7 +722,6 @@ class Table
 
                 $minWrappedWidth = 0;
                 $widthApplied = [];
-                $lengthColumnBorder = $this->getColumnSeparatorWidth() + Helper::width($this->style->getCellRowContentFormat()) - 2;
                 for ($i = $firstColumn; $i < ($firstColumn + $colspan); ++$i) {
                     if (isset($this->columnMaxWidths[$i])) {
                         $minWrappedWidth += $this->columnMaxWidths[$i];
@@ -1064,13 +1064,21 @@ class Table
         }
 
         for ($column = 0; $column < $this->numberOfColumns; ++$column) {
-            $this->effectiveColumnWidths[$column] = $maxColumnWidths[$column] + Helper::width($this->getColumnStyle($column)->getCellRowContentFormat()) - 2;
+            $this->effectiveColumnWidths[$column] = $maxColumnWidths[$column] + $this->getContentFormatWidth($this->getColumnStyle($column));
         }
     }
 
     private function getColumnSeparatorWidth(): int
     {
-        return Helper::width(\sprintf($this->style->getBorderFormat(), $this->style->getBorderChars()[3]));
+        return Helper::width(Helper::removeDecoration($this->output->getFormatter(), $this->renderColumnSeparator(self::BORDER_INSIDE)));
+    }
+
+    /**
+     * Gets the number of columns that the cell content format adds around the content.
+     */
+    private function getContentFormatWidth(TableStyle $style): int
+    {
+        return Helper::width(Helper::removeDecoration($this->output->getFormatter(), \sprintf($style->getCellRowContentFormat(), '')));
     }
 
     private function getCellWidth(array $row, int $column, OutputFormatterInterface $formatter): int

@@ -60,4 +60,23 @@ class DeferredBatchMessageQueueTest extends TestCase
         $this->assertFalse($queue->hasPending());
         $this->assertEquals(new DeferredBatchMessage(2, $waitingEnvelope, $waitingAcked, 19.5), $remaining[$waitingHandler]);
     }
+
+    public function testItKeepsTheOtherEntriesOfAHandlerThatCanSkipTheFlush()
+    {
+        $queue = new DeferredBatchMessageQueue();
+        $batchHandler = new \stdClass();
+        $envelopes = [];
+        $acked = [false, false, false];
+        foreach ($acked as $i => $_) {
+            $envelopes[$i] = new Envelope(new DummyMessage('message '.$i));
+            $queue->add($batchHandler, 'transport', $envelopes[$i], $acked[$i], $i);
+        }
+
+        $acked[2] = true;
+
+        $this->assertSame($envelopes[1], $queue->popFlushable(false, 10.0)[$batchHandler]->envelope);
+        $this->assertCount(0, $queue->popFlushable(11.0, 10.0));
+        $this->assertSame($envelopes[0], $queue->popFlushable(10.0, 10.0)[$batchHandler]->envelope);
+        $this->assertFalse($queue->hasPending());
+    }
 }

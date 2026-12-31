@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\Vonage\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Vonage\VonageTransport;
@@ -45,6 +46,24 @@ final class VonageTransportTest extends TransportTestCase
         $sent = $transport->send(new SmsMessage('0611223344', 'Hello'));
 
         $this->assertSame('123', $sent->getMessageId());
+    }
+
+    #[TestWith(['Señor [Müller], it costs 5 €', 'text'])]
+    #[TestWith(['Привет', 'unicode'])]
+    #[TestWith(['Hello 👋', 'unicode'])]
+    public function testTypeDependsOnTheCharacters(string $text, string $expectedType)
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            parse_str($options['body'], $body);
+
+            return new JsonMockResponse(['messages' => [['status' => '0', 'message-id' => '123']]]);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('0611223344', $text));
+
+        $this->assertSame($text, $body['text']);
+        $this->assertSame($expectedType, $body['type']);
     }
 
     public static function toStringProvider(): iterable

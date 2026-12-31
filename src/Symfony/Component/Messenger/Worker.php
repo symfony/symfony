@@ -372,7 +372,7 @@ class Worker
         } elseif ($noAutoAckStamp) {
             $this->unacks ??= new DeferredBatchMessageQueue();
             foreach ($envelope->all(NoAutoAckStamp::class) as $stamp) {
-                $this->batchReceipts[$stamp->getHandlerDescriptor()->getBatchHandler()] = $receipt;
+                $this->batchReceipts[$stamp] = $receipt;
                 $this->unacks->add($stamp->getHandlerDescriptor()->getBatchHandler(), $transportName, $envelope, $acked, $this->now());
             }
         }
@@ -495,14 +495,9 @@ class Worker
 
         foreach ($unacks as $handler) {
             $deferredMessage = $unacks[$handler];
-            $receipt = $this->batchReceipts[$handler];
-            unset($this->batchReceipts[$handler]);
-
-            if ($deferredMessage->acked) {
-                continue;
-            }
             $transportName = $deferredMessage->context;
             $envelope = $deferredMessage->envelope;
+            $receipt = $this->batchReceipts[$envelope->last(NoAutoAckStamp::class)];
             $heldAcks = \count($this->acks);
             try {
                 $e = null;
@@ -539,8 +534,8 @@ class Worker
                 $this->acks[] = [$transportName, $envelope, $e, null, $receipt];
             } elseif ($noAutoAckStamp) {
                 $this->unacks ??= new DeferredBatchMessageQueue();
-                $this->batchReceipts[$handler] = $receipt;
-                $this->unacks->add($handler, $transportName, $envelope, $deferredMessage->acked, $this->now());
+                // skipping an idle flush must not delay the forced one
+                $this->unacks->add($handler, $transportName, $envelope, $deferredMessage->acked, $force ? $this->now() : $deferredMessage->queuedAt);
             }
         }
 

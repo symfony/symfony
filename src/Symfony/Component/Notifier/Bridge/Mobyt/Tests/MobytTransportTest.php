@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\Mobyt\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Mobyt\MobytOptions;
@@ -60,5 +61,24 @@ final class MobytTransportTest extends TransportTestCase
         self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
 
         $this->assertSame('0', $body['message'] ?? null);
+    }
+
+    #[TestWith(['Señor [Müller], it costs 5 €', [], 'gsm'])]
+    #[TestWith(['Привет', [], 'ucs2'])]
+    #[TestWith(['Hello 👋', [], 'ucs2'])]
+    #[TestWith(['Hello 👋', ['encoding' => 'gsm'], 'gsm'])]
+    public function testEncodingDependsOnTheCharacters(string $text, array $messageOptions, string $expectedEncoding)
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): JsonMockResponse {
+            $body = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['order_id' => '1'], ['http_code' => 201]);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', $text, '', new MobytOptions($messageOptions)));
+
+        $this->assertSame($text, $body['message']);
+        $this->assertSame($expectedEncoding, $body['encoding']);
     }
 }

@@ -57,6 +57,9 @@ final class MessageBirdTransport extends AbstractTransport
         $options['originator'] = $message->getFrom() ?: $this->from;
         $options['recipients'] = [$message->getPhone()];
         $options['body'] = $message->getSubject();
+        // The default is "plain", which has no characters like emojis or Cyrillic letters
+        $options['datacoding'] ??= $options['dataCoding'] ?? 'auto';
+        unset($options['dataCoding']);
 
         $endpoint = \sprintf('%s://%s/messages', $this->getHttpScheme(), $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [

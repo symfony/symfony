@@ -83,6 +83,7 @@ class IsbnValidatorTest extends ConstraintValidatorTestCase
             ['978-0321812704'],
             ['978-0451225245'],
             ['978-0471292319'],
+            ['979-1090636071'],
         ];
     }
 
@@ -96,6 +97,8 @@ class IsbnValidatorTest extends ConstraintValidatorTestCase
             ['978-0321513774', Isbn::CHECKSUM_FAILED_ERROR],
             ['979-0431225385', Isbn::CHECKSUM_FAILED_ERROR],
             ['980-0474292319', Isbn::CHECKSUM_FAILED_ERROR],
+            ['400-6381333931', Isbn::TYPE_NOT_RECOGNIZED_ERROR],
+            ['9771144875007', Isbn::TYPE_NOT_RECOGNIZED_ERROR],
             ['0-4X19-92619812', Isbn::INVALID_CHARACTERS_ERROR],
             ['978_2723442282', Isbn::INVALID_CHARACTERS_ERROR],
             ['978#2723442282', Isbn::INVALID_CHARACTERS_ERROR],

@@ -66,7 +66,7 @@ class Query extends AbstractQuery
                 throw new NotBoundException('Query execution is not possible without binding the connection first.');
             }
 
-            $this->results = [];
+            $results = [];
             $con = $this->connection->getResource();
 
             $func = match ($this->options['scope']) {
@@ -109,7 +109,7 @@ class Query extends AbstractQuery
                     throw new LdapException(\sprintf('Could not complete search with dn "%s", query "%s" and filters "%s".%s.', $this->dn, $this->query, implode(',', $this->options['filter']), $ldapError), $errno);
                 }
 
-                $this->results[] = $search;
+                $results[] = $search;
                 $itemsLeft -= min($itemsLeft, ldap_count_entries($con, $search));
 
                 if (0 !== $maxItems && 0 === $itemsLeft) {
@@ -125,6 +125,8 @@ class Query extends AbstractQuery
             if ($pageControl) {
                 $this->resetPagination();
             }
+
+            $this->results = $results;
         }
 
         return new Collection($this->connection, $this);

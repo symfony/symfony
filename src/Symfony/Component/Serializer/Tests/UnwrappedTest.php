@@ -14,6 +14,7 @@ namespace Symfony\Component\Serializer\Tests;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Serializer\Attribute\Unwrapped;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
@@ -63,6 +64,19 @@ class UnwrappedTest extends TestCase
         $serializer->denormalize($data, ProductWithOptions::class, null, [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false]);
     }
 
+    public function testNestedInputIsAnUnknownFieldWhenThePrefixMatchesThePropertyName()
+    {
+        $serializer = $this->createSerializer();
+        $data = ['billing' => ['city' => 'Paris']];
+
+        $this->assertNull($serializer->denormalize($data, OrderWithMatchingPrefix::class)->billing);
+
+        $this->expectException(ExtraAttributesException::class);
+        $this->expectExceptionMessage('"billing"');
+
+        $serializer->denormalize($data, OrderWithMatchingPrefix::class, null, [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false]);
+    }
+
     public function testNestedInputDoesNotFillTheUnwrappedProperties()
     {
         $address = ['city' => 'Paris', 'postcode' => '75001'];
@@ -73,7 +87,7 @@ class UnwrappedTest extends TestCase
             $this->createSerializer()->denormalize(['order_reference' => 'A-1', 'billing' => $address, 'shipping' => $address], OrderWithFlatAddresses::class, null, [AbstractNormalizer::COLLECT_DENORMALIZATION_ERRORS => true]);
             $this->fail('Expected denormalization errors.');
         } catch (PartialDenormalizationException $e) {
-            $this->assertSame(['billing', 'shipping'], array_map(static fn ($error) => $error->getPath(), $e->getNotNormalizableValueErrors()));
+            $this->assertSame(['billing', 'shipping'], \array_map(static fn ($error) => $error->getPath(), $e->getNotNormalizableValueErrors()));
         }
     }
 
@@ -119,6 +133,16 @@ class UnwrappedTest extends TestCase
                 'shipping_city' => 'Lyon',
                 'shipping_postcode' => '69001',
             ], OrderWithFlatAddresses::class, null, [AbstractNormalizer::COLLECT_DENORMALIZATION_ERRORS => true]);
+            $this->fail('Expected a denormalization error.');
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame('billing_postcode', $e->getNotNormalizableValueErrors()[0]->getPath());
+        }
+    }
+
+    public function testReportsTheFlatInputKeyWhenWritingAProperty()
+    {
+        try {
+            $this->createSerializer()->denormalize(['billing_postcode' => ['invalid']], OrderWithGroupedAddress::class, null, [AbstractNormalizer::COLLECT_DENORMALIZATION_ERRORS => true]);
             $this->fail('Expected a denormalization error.');
         } catch (PartialDenormalizationException $e) {
             $this->assertSame('billing_postcode', $e->getNotNormalizableValueErrors()[0]->getPath());
@@ -174,6 +198,33 @@ class UnwrappedTest extends TestCase
 
         $this->assertSame('jane@example.com', $order->email);
         $this->assertEquals(new FlatAddress('Paris', '75001'), $order->billing);
+        $this->assertSame($data, $serializer->normalize($order));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testParentFieldInAnotherGroupDoesNotHideAFlatField(bool $allowExtraAttributes)
+    {
+        $serializer = $this->createSerializer();
+        $context = [AbstractNormalizer::GROUPS => ['address'], AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => $allowExtraAttributes];
+        $order = new OrderWithGroupedAddress();
+        $order->billing = new WritableAddress();
+        $order->billing->city = 'Paris';
+
+        $data = $serializer->normalize($order, null, $context);
+
+        $this->assertSame(['billing_city' => 'Paris'], $data);
+        $this->assertEquals($order, $serializer->denormalize($data, OrderWithGroupedAddress::class, null, $context));
+    }
+
+    public function testFlatFieldsNamedAfterOtherUnwrappedProperties()
+    {
+        $serializer = $this->createSerializer();
+        $data = ['billing_city' => 'Paris', 'shipping_city' => 'Lyon'];
+        $order = $serializer->denormalize($data, OrderWithSwappedNames::class, null, [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false]);
+
+        $this->assertSame('Paris', $order->billing->city);
+        $this->assertSame('Lyon', $order->shipping->city);
         $this->assertSame($data, $serializer->normalize($order));
     }
 
@@ -253,6 +304,42 @@ class OrderWithWritableAddress
 
 class ChildOrderWithWritableAddress extends OrderWithWritableAddress
 {
+}
+
+class WritableAddress
+{
+    #[Groups('address')]
+    public ?string $city = null;
+
+    #[SerializedName('postcode')]
+    public ?string $postalCode;
+}
+
+class OrderWithGroupedAddress
+{
+    #[Groups('summary')]
+    public ?string $billing_city = null;
+
+    #[Groups('address')]
+    #[Unwrapped('billing_')]
+    public ?WritableAddress $billing = null;
+}
+
+class OrderWithMatchingPrefix
+{
+    #[Unwrapped('billing')]
+    public ?WritableAddress $billing = null;
+}
+
+class OrderWithSwappedNames
+{
+    #[SerializedName('shipping_city')]
+    #[Unwrapped('billing_')]
+    public WritableAddress $billing;
+
+    #[SerializedName('billing_city')]
+    #[Unwrapped('shipping_')]
+    public WritableAddress $shipping;
 }
 
 class OrderWithFileMappedAddress

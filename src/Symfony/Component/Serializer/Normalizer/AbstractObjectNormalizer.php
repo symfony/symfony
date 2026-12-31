@@ -570,7 +570,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $allowedAttributes = array_diff($allowedAttributes, array_keys($excludedTypeProperties));
         }
 
-        if ($unwrappedProperties = $this->wrapPrefixedFields($normalizedData, $extraAttributes, $mappedClass, $allowedAttributes, $format, $context)) {
+        $allowedAttributesMap = false === $allowedAttributes ? null : array_flip($allowedAttributes);
+        if ($unwrappedProperties = $this->wrapPrefixedFields($normalizedData, $extraAttributes, $mappedClass, $allowedAttributesMap, $format, $context)) {
             $context['_unwrapped_properties'] = $unwrappedProperties;
         }
         $originalNormalizedData = $normalizedData;
@@ -584,7 +585,6 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $denormalizedArguments = $context['_denormalized_constructor_arguments'] ?? [];
         unset($context['_denormalized_constructor_arguments']);
 
-        $allowedAttributesMap = $allowedAttributes ? array_flip($allowedAttributes) : [];
         $foldedAttributes = null;
 
         foreach ($normalizedData as $attribute => $value) {
@@ -641,8 +641,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
             $declaredAttribute = $this->getAttributeForMetadata($resolvedClass, $attribute, $context, $foldedAttributes);
             $attributeContext = $this->withExternalDiscriminator($this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $context), $originalNormalizedData, $resolvedClass, $format, $context);
-            // errors report the key as it was sent
-            $attributeContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? $context['deserialization_path'].'.'.$attribute : $attribute;
+            if (!isset($context['_unwrapped_path'])) {
+                // errors report the key as it was sent
+                $attributeContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? $context['deserialization_path'].'.'.$attribute : $attribute;
+            }
             $type = $this->getType($resolvedClass, $attribute);
             if (isset($attributeContext['_external_discriminator']) && null === $type) {
                 throw new InvalidArgumentException(\sprintf('The "%s" attribute requires a discriminator mapping when using "%s".', $attribute, self::EXTERNAL_DISCRIMINATOR));
@@ -2035,41 +2037,35 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         return false;
     }
 
-    private function wrapPrefixedFields(array &$data, array &$extraAttributes, string $class, array|bool $allowedAttributes, ?string $format, array $context): array
+    private function wrapPrefixedFields(array &$data, array &$extraAttributes, string $class, ?array $allowedAttributesMap, ?string $format, array $context): array
     {
         if (!$this->classMetadataFactory?->hasMetadataFor($class)) {
             return [];
         }
 
         $attributesMetadata = $this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata();
-        $folded = $consumed = $unwrappedProperties = [];
+        $folded = $consumed = $unwrappedProperties = $nestedKeys = [];
         $ownKeys = null;
         foreach ($attributesMetadata as $name => $metadata) {
             if (!$metadata instanceof AttributeMetadata || null === $prefix = $metadata->getUnwrappedPrefix()) {
                 continue;
             }
 
-            if ((false !== $allowedAttributes && !\in_array($name, $allowedAttributes, true)) || !$this->isAllowedAttribute($class, $name, $format, $context)) {
+            if ((null !== $allowedAttributesMap && !isset($allowedAttributesMap[$name])) || !$this->isAllowedAttribute($class, $name, $format, $context)) {
                 continue;
             }
 
             $key = $this->nameConverter?->normalize($name, $class, $format, $context) ?? $name;
+            $nestedKeys[$key] = $nestedKeys[$name] = true;
             if (null === $ownKeys) {
                 $ownKeys = [];
                 foreach ($attributesMetadata as $attribute => $attributeMetadata) {
+                    if ((null !== $allowedAttributesMap && !isset($allowedAttributesMap[$attribute])) || !$this->isAllowedAttribute($class, $attribute, $format, $context)) {
+                        continue;
+                    }
+
                     if (!$attributeMetadata instanceof AttributeMetadata || null === $attributeMetadata->getUnwrappedPrefix()) {
                         $ownKeys[$this->nameConverter?->normalize($attribute, $class, $format, $context) ?? $attribute] = true;
-                    }
-                }
-            }
-
-            // only the flat form is supported: the nested one is an unknown field
-            foreach ([$key, $name] as $nestedKey) {
-                if (\array_key_exists($nestedKey, $data) && !isset($ownKeys[$nestedKey]) && !str_starts_with($nestedKey, $prefix)) {
-                    unset($data[$nestedKey]);
-
-                    if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES])) {
-                        $extraAttributes[] = $nestedKey;
                     }
                 }
             }
@@ -2079,6 +2075,17 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     $folded[$key][substr($inputKey, \strlen($prefix))] = $value;
                     $consumed[$inputKey] = true;
                     $unwrappedProperties[$name] = [$prefix, $format];
+                }
+            }
+        }
+
+        // A nested key can also be a flat field of another unwrapped property.
+        foreach (array_keys($nestedKeys) as $nestedKey) {
+            if (\array_key_exists($nestedKey, $data) && !isset($ownKeys[$nestedKey]) && !isset($consumed[$nestedKey])) {
+                unset($data[$nestedKey]);
+
+                if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES])) {
+                    $extraAttributes[] = $nestedKey;
                 }
             }
         }

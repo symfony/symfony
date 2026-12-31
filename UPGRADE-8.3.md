@@ -50,6 +50,9 @@ DependencyInjection
 
  * Deprecate registering bundles that have constructor parameters, use the configuration of the bundle or container parameters instead.
    The kernel caches the list of its bundles, and creates them by itself on the next boots.
+ * Callable adapters are now checked when the container is compiled. Compilation fails when the target method is missing or not public, or when it needs more arguments than the interface method passes. It also fails when their parameter or return types can never match.
+   This also applies to adapters that are injected but never called. Adapters that no service uses are ignored. When only the methods of controllers or commands use a service, the error is thrown at runtime, like autowiring errors.
+   Check that the target method accepts the arguments declared by the interface and returns a compatible value.
 
 DoctrineBridge
 --------------

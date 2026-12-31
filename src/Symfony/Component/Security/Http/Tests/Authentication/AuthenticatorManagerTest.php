@@ -18,14 +18,17 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\AuthenticationEvents;
 use Symfony\Component\Security\Core\Exception\AccountExpiredException;
+use Symfony\Component\Security\Core\Exception\AuthenticationServiceException;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\Exception\LockedException;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
@@ -42,6 +45,7 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
 use Symfony\Component\Security\Http\Event\AuthenticationTokenCreatedEvent;
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
+use Symfony\Component\Security\Http\Event\LoginFailureEvent;
 use Symfony\Component\Security\Http\EventListener\UserCheckerListener;
 use Symfony\Component\Security\Http\Tests\Fixtures\DummySupportsAuthenticator;
 
@@ -367,6 +371,120 @@ class AuthenticatorManagerTest extends TestCase
         $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
         $response = $manager->authenticateRequest($this->request);
         $this->assertSame($this->response, $response);
+    }
+
+    public function testUnexpectedErrorIsReportedAsLoginFailureAndRethrown()
+    {
+        $error = new \RuntimeException('The LDAP server is unreachable.');
+        $authenticator = $this->createMock(TestInteractiveAuthenticator::class);
+        $this->request->attributes->set('_security_authenticators', [$authenticator]);
+
+        $authenticator->method('authenticate')->willThrowException($error);
+        $authenticator->expects($this->never())->method('onAuthenticationFailure');
+
+        $events = [];
+        $this->eventDispatcher->addListener(LoginFailureEvent::class, static function (LoginFailureEvent $event) use (&$events) {
+            $events[] = $event;
+            // a listener must not be able to turn the error into a response
+            $event->setResponse(new Response('Login failed'));
+        });
+
+        $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
+
+        try {
+            $manager->authenticateRequest($this->request);
+            $this->fail('The error of the authenticator must be rethrown.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame($error, $e);
+        }
+
+        $this->assertCount(1, $events);
+        $this->assertInstanceOf(AuthenticationServiceException::class, $events[0]->getException());
+        $this->assertSame($error, $events[0]->getException()->getPrevious());
+        $this->assertSame($this->request, $events[0]->getRequest());
+        $this->assertSame('main', $events[0]->getFirewallName());
+        $this->assertNull($events[0]->getPassport());
+        $this->assertNull($this->tokenStorage->getToken());
+    }
+
+    #[DataProvider('provideExceptionsAnsweredWithAnHttpError')]
+    public function testExceptionAnsweredWithAnHttpErrorIsNotReportedAsLoginFailure(\Throwable $exception)
+    {
+        $authenticator = $this->createMock(TestInteractiveAuthenticator::class);
+        $this->request->attributes->set('_security_authenticators', [$authenticator]);
+
+        $authenticator->method('authenticate')->willThrowException($exception);
+        $authenticator->expects($this->never())->method('onAuthenticationFailure');
+
+        $reported = false;
+        $this->eventDispatcher->addListener(LoginFailureEvent::class, static function () use (&$reported) {
+            $reported = true;
+        });
+
+        $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
+
+        try {
+            $manager->authenticateRequest($this->request);
+            $this->fail('The exception of the authenticator must be rethrown.');
+        } catch (\Throwable $e) {
+            $this->assertSame($exception, $e);
+        }
+
+        $this->assertFalse($reported);
+    }
+
+    public static function provideExceptionsAnsweredWithAnHttpError(): iterable
+    {
+        yield 'HTTP exception of HttpKernel' => [new BadRequestHttpException('Invalid JSON.')];
+        yield 'request exception of HttpFoundation' => [new BadRequestException('Input value "user" contains a non-scalar value.')];
+    }
+
+    public function testUnexpectedErrorIsRethrownWhenAListenerOfTheLoginFailureFails()
+    {
+        $error = new \RuntimeException('The LDAP server is unreachable.');
+        $authenticator = $this->createStub(TestInteractiveAuthenticator::class);
+        $this->request->attributes->set('_security_authenticators', [$authenticator]);
+
+        $authenticator->method('authenticate')->willThrowException($error);
+
+        $this->eventDispatcher->addListener(LoginFailureEvent::class, static function () {
+            throw new \LogicException('The database is down.');
+        });
+
+        $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
+
+        try {
+            $manager->authenticateRequest($this->request);
+            $this->fail('The error of the authenticator must be rethrown.');
+        } catch (\Throwable $e) {
+            $this->assertSame($error, $e);
+        }
+    }
+
+    public function testUnexpectedErrorAfterThePassportIsCreatedIsReportedWithThePassport()
+    {
+        $passport = new SelfValidatingPassport(new UserBadge('wouter', fn () => $this->user));
+        $authenticator = $this->createStub(TestInteractiveAuthenticator::class);
+        $this->request->attributes->set('_security_authenticators', [$authenticator]);
+
+        $authenticator->method('authenticate')->willReturn($passport);
+        $authenticator->method('createToken')->willThrowException(new \LogicException('A bug in the authenticator.'));
+
+        $reportedPassport = null;
+        $this->eventDispatcher->addListener(LoginFailureEvent::class, static function (LoginFailureEvent $event) use (&$reportedPassport) {
+            $reportedPassport = $event->getPassport();
+        });
+
+        $manager = $this->createManager([$authenticator], exposeSecurityErrors: ExposeSecurityLevel::None);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('A bug in the authenticator.');
+
+        try {
+            $manager->authenticateRequest($this->request);
+        } finally {
+            $this->assertSame($passport, $reportedPassport);
+        }
     }
 
     public function testAuthenticateRequestShowsAccountStatusException()

@@ -13,6 +13,7 @@ namespace Symfony\Component\Security\Http\EventListener;
 
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Security\Core\Exception\AuthenticationServiceException;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge;
 use Symfony\Component\Security\Http\Event\LoginFailureEvent;
 use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
@@ -26,7 +27,8 @@ use Symfony\Component\Security\Http\RememberMe\RememberMeHandlerInterface;
  * Upon login success or failure and support for remember me
  * in the firewall and authenticator, this listener will create
  * a remember-me cookie.
- * Upon login failure, all remember-me cookies are removed.
+ * Upon login failure, all remember-me cookies are removed,
+ * unless the failure is caused by a system problem.
  *
  * @author Wouter de Jong <wouter@wouterj.nl>
  *
@@ -65,6 +67,18 @@ class RememberMeListener implements EventSubscriberInterface
         $this->rememberMeHandler->createRememberMeCookie($event->getUser());
     }
 
+    public function onLoginFailure(LoginFailureEvent $event): void
+    {
+        if ($event->getException() instanceof AuthenticationServiceException) {
+            // the authentication could not be processed, as when the user provider is down: this tells nothing about the cookie
+            $this->logger?->debug('Remember-me cookie kept: the authentication failed because of a system problem.');
+
+            return;
+        }
+
+        $this->clearCookie();
+    }
+
     public function clearCookie(): void
     {
         $this->rememberMeHandler->clearRememberMeCookie();
@@ -74,7 +88,7 @@ class RememberMeListener implements EventSubscriberInterface
     {
         return [
             LoginSuccessEvent::class => ['onSuccessfulLogin', -64],
-            LoginFailureEvent::class => 'clearCookie',
+            LoginFailureEvent::class => 'onLoginFailure',
             LogoutEvent::class => 'clearCookie',
             TokenDeauthenticatedEvent::class => 'clearCookie',
         ];

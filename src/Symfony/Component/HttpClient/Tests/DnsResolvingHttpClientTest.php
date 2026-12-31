@@ -210,6 +210,24 @@ class DnsResolvingHttpClientTest extends TestCase
         $this->assertSame(2, $requests);
     }
 
+    public function testCrossOriginRedirectsCanBeDisabled()
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url) use (&$requests) {
+            $requests[] = $url;
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://example.com/' === $url ? 'https://example.com/foo' : 'https://example.com:8443/']);
+        });
+        $client = new DnsResolvingHttpClient($mockClient, static fn (string $host): ?string => null);
+
+        $response = $client->request('GET', 'https://example.com/', ['follow_cross_origin_redirects' => false]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('https://example.com:8443/', $response->getInfo('redirect_url'));
+        $this->assertSame(1, $response->getInfo('redirect_count'));
+        $this->assertSame(['https://example.com/', 'https://example.com/foo'], $requests);
+    }
+
     public function testRedirectsAreFollowedHereInFrontOfNoPrivateNetworkHttpClient()
     {
         $requests = [];

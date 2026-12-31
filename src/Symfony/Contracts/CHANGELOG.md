@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+3.9
+---
+
+ * Add support for the `follow_cross_origin_redirects` option in `HttpClientInterface`
+
 3.8
 ---
 

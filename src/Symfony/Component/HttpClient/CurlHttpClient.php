@@ -512,13 +512,17 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             }
         }
 
-        return static function ($ch, string $location, bool $noContent) use (&$redirectHeaders, $options, $noProxy, $preConnect, $multi) {
+        return static function ($ch, string $location, bool $noContent) use (&$redirectHeaders, $options, $noProxy, $preConnect, $multi): array {
             try {
                 $location = self::parseUrl($location);
-                $url = self::parseUrl(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL));
-                $url = self::resolveUrl($location, $url);
+                $previousUrl = self::parseUrl(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL));
+                $url = self::resolveUrl($location, $previousUrl);
             } catch (InvalidArgumentException) {
-                return null;
+                return [null, false];
+            }
+
+            if (!$options['follow_cross_origin_redirects'] && ($url['scheme'] !== $previousUrl['scheme'] || $url['authority'] !== $previousUrl['authority'])) {
+                return [implode('', $url), false];
             }
 
             if ($noContent && $redirectHeaders) {
@@ -550,7 +554,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
                 curl_setopt($ch, \CURLOPT_HTTP_VERSION, \defined('CURL_HTTP_VERSION_2_0') ? \CURL_HTTP_VERSION_2_0 : \CURL_HTTP_VERSION_1_1);
             }
 
-            return implode('', $url);
+            return [implode('', $url), true];
         };
     }
 

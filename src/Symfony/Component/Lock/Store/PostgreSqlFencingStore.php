@@ -12,6 +12,7 @@
 namespace Symfony\Component\Lock\Store;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -213,6 +214,9 @@ final class PostgreSqlFencingStore implements PersistingStoreInterface
         }
 
         if ($this->connection instanceof Connection) {
+            if ($this->connection instanceof PrimaryReadReplicaConnection) {
+                $this->connection->ensureConnectedToPrimary();
+            }
             if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
                 throw new InvalidArgumentException('Fencing requires a PostgreSQL connection.');
             }

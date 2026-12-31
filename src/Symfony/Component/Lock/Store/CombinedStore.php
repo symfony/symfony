@@ -30,6 +30,8 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
     use ExpiringStoreTrait;
     use LoggerAwareTrait;
 
+    private bool $hasFencingStore = false;
+
     /**
      * @param PersistingStoreInterface[] $stores The list of synchronized stores
      *
@@ -46,6 +48,14 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
         foreach ($stores as $store) {
             if (!$store instanceof PersistingStoreInterface) {
                 throw new InvalidArgumentException(\sprintf('The store must implement "%s". Got "%s".', PersistingStoreInterface::class, get_debug_type($store)));
+            }
+
+            if ($store instanceof PostgreSqlFencingStore || ($store instanceof self && $store->hasFencingStore)) {
+                if ($this->hasFencingStore) {
+                    throw new InvalidArgumentException('Only one fencing store can issue a token for the same key.');
+                }
+
+                $this->hasFencingStore = true;
             }
         }
     }

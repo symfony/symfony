@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Lock\Tests\Store;
 
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
@@ -166,6 +167,29 @@ class PostgreSqlFencingStoreTest extends TestCase
         } finally {
             $connection->rollBack();
         }
+    }
+
+    public function testLockIsHeldOnThePrimaryServer()
+    {
+        $params = ['host' => getenv('POSTGRES_HOST'), 'user' => 'postgres', 'password' => 'password', 'dbname' => 'postgres'];
+        $connection = DriverManager::getConnection([
+            'wrapperClass' => PrimaryReadReplicaConnection::class,
+            'driver' => 'pdo_pgsql',
+            'primary' => $params,
+            'replica' => [$params],
+            'keepReplica' => true,
+        ]);
+        $connection->executeStatement('SET search_path TO '.$this->schema);
+        $connection->ensureConnectedToReplica();
+        $connection->executeQuery('SET default_transaction_read_only = on');
+
+        $store = new PostgreSqlFencingStore($connection);
+        $store->save($key = new Key('result'));
+        self::assertTrue($connection->isConnectedToPrimary());
+
+        $connection->ensureConnectedToReplica();
+        self::assertTrue($store->exists($key));
+        self::assertTrue($connection->isConnectedToPrimary());
     }
 
     public function testCannotPublishAnUncommittedToken()

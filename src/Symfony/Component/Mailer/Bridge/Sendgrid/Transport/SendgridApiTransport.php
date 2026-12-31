@@ -181,7 +181,7 @@ class SendgridApiTransport extends AbstractApiTransport
             $disposition = $headers->getHeaderBody('Content-Disposition');
 
             $att = [
-                'content' => str_replace("\r\n", '', $attachment->bodyToString()),
+                'content' => base64_encode($attachment->getBody()),
                 'type' => $headers->get('Content-Type')->getBody(),
                 'filename' => $filename,
                 'disposition' => $disposition,

@@ -120,7 +120,7 @@ class MandrillApiTransport extends AbstractApiTransport
             $disposition = $headers->getHeaderBody('Content-Disposition');
 
             $att = [
-                'content' => $attachment->bodyToString(),
+                'content' => base64_encode($attachment->getBody()),
                 'type' => $headers->get('Content-Type')->getBody(),
             ];
 

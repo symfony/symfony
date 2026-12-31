@@ -180,7 +180,7 @@ class MailjetApiTransport extends AbstractApiTransport
             $formattedAttachment = [
                 'ContentType' => $attachment->getMediaType().'/'.$attachment->getMediaSubtype(),
                 'Filename' => $filename,
-                'Base64Content' => $attachment->bodyToString(),
+                'Base64Content' => base64_encode($attachment->getBody()),
             ];
             if ('inline' === $headers->getHeaderBody('Content-Disposition')) {
                 $formattedAttachment['ContentID'] = $attachment->hasContentId() ? $attachment->getContentId() : $filename;

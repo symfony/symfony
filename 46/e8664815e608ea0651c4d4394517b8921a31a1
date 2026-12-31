@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T08:33:55Z
+
+Thanks, this is a nice gain. I pushed a small change for Windows.
+
+There, `fwrite()` takes the whole input at once, and each call waits for about 15 ms when the pipe is full. With writes of 64 KB, sending 16 MB took 4 seconds instead of 0.6. Now the PR keeps the single write on Windows.

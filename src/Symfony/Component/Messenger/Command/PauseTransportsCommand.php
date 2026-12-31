@@ -46,9 +46,11 @@ class PauseTransportsCommand extends Command
 
                     <info>%command.invocation% async</info>
 
-                The workers finish the messages they already fetched and keep consuming their
-                other transports. The messages wait in the paused transports, also when a
-                worker is restarted, until you run <info>messenger:resume</info>.
+                The workers check the pause before each fetch, not before each message: they finish
+                the current fetch, which is up to <info>--fetch-size</info> messages, even when the transport
+                gets them from the queue one by one. They keep consuming their other transports.
+                The messages wait in the paused transports, also when a worker is restarted,
+                until you run <info>messenger:resume</info>.
 
                 The paused transports are stored in the <info>cache.messenger.restart_workers_signal</info>
                 cache pool, which uses the app cache. All the workers must share it, and they consume

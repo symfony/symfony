@@ -575,6 +575,18 @@ class MessengerPass implements CompilerPassInterface
             }
         }
 
+        if ($container->hasDefinition('messenger.transport_pauser')) {
+            // workers can consume a transport by any of its names, all of them must share the same pause
+            $receiverAliases = [];
+            foreach ($receiverMapping as $name => $reference) {
+                if ($name !== $receiverName = $receiverNames[(string) $reference]) {
+                    $receiverAliases[$name] = $receiverName;
+                }
+            }
+
+            $container->getDefinition('messenger.transport_pauser')->replaceArgument(2, $receiverAliases);
+        }
+
         $container->getDefinition('messenger.receiver_locator')->replaceArgument(0, $receiverMapping);
 
         $failureTransportsLocator = ServiceLocatorTagPass::register($container, $failureTransportsMap);

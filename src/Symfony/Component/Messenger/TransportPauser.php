@@ -25,11 +25,13 @@ final class TransportPauser
     private const PAUSED_TRANSPORT_KEY = 'workers.paused_transport';
 
     /**
-     * @param string[] $transportNames The names of the transports that can be paused
+     * @param string[]              $transportNames The names of the transports that can be paused
+     * @param array<string, string> $aliases        The names of the transports, indexed by their other names, like their service ids
      */
     public function __construct(
         private CacheItemPoolInterface $cachePool,
         private array $transportNames,
+        private array $aliases = [],
     ) {
     }
 
@@ -64,7 +66,7 @@ final class TransportPauser
     public function isPaused(string $transportName): bool
     {
         // not hasItem(), which can keep returning true in a worker after another process removed the file of the item
-        return $this->cachePool->getItem(self::getKey($transportName))->isHit();
+        return $this->cachePool->getItem($this->getKey($transportName))->isHit();
     }
 
     /**
@@ -72,15 +74,15 @@ final class TransportPauser
      */
     private function getKeys(string ...$transportNames): array
     {
-        if ($unknownNames = array_diff($transportNames, $this->transportNames)) {
+        if ($unknownNames = array_filter($transportNames, fn ($name) => !\in_array($this->aliases[$name] ?? $name, $this->transportNames, true))) {
             throw new InvalidArgumentException(\sprintf('The transport "%s" does not exist or is synchronous. Valid transports are: "%s".', implode('", "', $unknownNames), implode('", "', $this->transportNames)));
         }
 
-        return array_map(self::getKey(...), $transportNames);
+        return array_map($this->getKey(...), $transportNames);
     }
 
-    private static function getKey(string $transportName): string
+    private function getKey(string $transportName): string
     {
-        return self::PAUSED_TRANSPORT_KEY.'.'.rawurlencode($transportName);
+        return self::PAUSED_TRANSPORT_KEY.'.'.rawurlencode($this->aliases[$transportName] ?? $transportName);
     }
 }

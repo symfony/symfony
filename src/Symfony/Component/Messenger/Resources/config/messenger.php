@@ -385,6 +385,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 service('cache.messenger.restart_workers_signal'),
                 abstract_arg('Receivers names'),
+                abstract_arg('Receivers aliases'),
             ])
             ->tag('container.remove_if_missing', ['service' => 'cache.messenger.restart_workers_signal'])
         ->alias(TransportPauser::class, 'messenger.transport_pauser')

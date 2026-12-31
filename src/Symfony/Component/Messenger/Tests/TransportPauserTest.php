@@ -41,6 +41,25 @@ class TransportPauserTest extends TestCase
         $this->assertTrue($workerPauser->isPaused('app:emails'));
     }
 
+    public function testAllTheNamesOfATransportShareTheSamePause()
+    {
+        $pauser = new TransportPauser(new ArrayAdapter(), ['emails', 'payments'], ['messenger.transport.emails' => 'emails', 'messenger.transport.payments' => 'payments']);
+
+        $pauser->pause('emails');
+
+        $this->assertTrue($pauser->isPaused('emails'));
+        $this->assertTrue($pauser->isPaused('messenger.transport.emails'));
+        $this->assertFalse($pauser->isPaused('messenger.transport.payments'));
+
+        $pauser->resume('messenger.transport.emails');
+
+        $this->assertFalse($pauser->isPaused('emails'));
+
+        $pauser->pause('messenger.transport.emails');
+
+        $this->assertTrue($pauser->isPaused('emails'));
+    }
+
     public function testResumingATransportThatIsNotPausedDoesNothing()
     {
         $pauser = new TransportPauser(new ArrayAdapter(), ['async']);

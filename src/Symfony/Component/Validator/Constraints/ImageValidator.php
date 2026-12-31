@@ -81,6 +81,16 @@ class ImageValidator extends FileValidator
         $width = $size[0];
         $height = $size[1];
 
+        // Browsers apply the EXIF orientation of photos, so validate the displayed dimensions
+        if (\in_array($size['mime'] ?? null, ['image/jpeg', 'image/tiff'], true) && \function_exists('exif_read_data')) {
+            $exif = @exif_read_data($value);
+
+            // Values from 5 to 8 turn the image by a quarter
+            if (\in_array($exif['Orientation'] ?? null, [5, 6, 7, 8], true)) {
+                [$width, $height] = [$height, $width];
+            }
+        }
+
         if (!$isSvg && $constraint->minWidth) {
             if (!ctype_digit((string) $constraint->minWidth)) {
                 throw new ConstraintDefinitionException(\sprintf('"%s" is not a valid minimum width.', $constraint->minWidth));

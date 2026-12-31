@@ -371,6 +371,10 @@ class CrawlerTest extends TestCase
         $this->assertEquals('var foo = "bär";', $crawler->filterXPath('//script')->text(), '->addContent() does not interfere with script content');
 
         $crawler = $this->createCrawler();
+        $crawler->addContent($this->getDoctype().'<html><script>var foo = "bär";</script></html>', 'text/html; charset=utf-8');
+        $this->assertEquals('var foo = "bär";', $crawler->filterXPath('//script')->text(), '->addContent() does not interfere with script content when the charset is in lowercase');
+
+        $crawler = $this->createCrawler();
         $crawler->addContent($this->getDoctype().'<html><script>var foo = "charset=utf-16";</script></html>', 'text/html; charset=UTF-8');
         $this->assertEquals('var foo = "charset=utf-16";', $crawler->filterXPath('//script')->text(), '->addContent() does not rewrite charsets found outside meta tags');
     }
@@ -397,6 +401,7 @@ class CrawlerTest extends TestCase
         yield 'no meta tag' => ['Привет', "<p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=windows-1251'];
         yield 'quoted charset' => ['Привет', "<p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset="windows-1251"'];
         yield 'another charset in the meta tag' => ['Привет', '<meta charset="iso-8859-1"><p>Привет</p>', 'text/html; charset=utf-8'];
+        yield 'ISO-8859-1 for a windows-1252 page' => ['“café”', "<meta charset=\"windows-1252\"><p>\x93caf\xE9\x94</p>", 'text/html; charset=ISO-8859-1'];
         yield 'unknown charset' => ['Привет', "<meta charset=\"windows-1251\"><p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=foobar'];
         yield 'content that is not UTF-8 as claimed' => ['Привет', "<meta charset=\"windows-1251\"><p>\xCF\xF0\xE8\xE2\xE5\xF2</p>", 'text/html; charset=utf-8'];
         yield 'content that is not UTF-8 as claimed, no meta tag' => ['café', "<p>caf\xE9</p>", 'text/html; charset=utf-8'];

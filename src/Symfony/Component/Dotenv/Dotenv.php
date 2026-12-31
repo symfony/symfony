@@ -613,7 +613,8 @@ final class Dotenv
                 throw $this->createFormatException(\sprintf('Issue expanding a command (%s)', $process->getErrorOutput()));
             }
 
-            return $matches['backslashes'].rtrim($process->getOutput(), "\n\r");
+            // the output is not part of the .env file, so it is not expanded again
+            return $matches['backslashes'].str_replace(['\\', '$'], ['\\\\', "\x00"], rtrim($process->getOutput(), "\n\r"));
         }, $value);
     }
 

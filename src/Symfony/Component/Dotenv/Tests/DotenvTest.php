@@ -262,6 +262,9 @@ class DotenvTest extends TestCase
                 ['FOO="\\\\\\$(echo hi)"', ['FOO' => '\$(echo hi)']],
                 ['FOO=\\\\$(echo hi)', ['FOO' => '\hi']],
                 ['FOO="\\\\$((1+2))"', ['FOO' => '\3']],
+                ["BAR=bar\nFOO=\"\$(echo 'a\$BAR')\"", ['BAR' => 'bar', 'FOO' => 'a$BAR']],
+                ["BAR=bar\nFOO=\$(echo 'a\${BAR}b')", ['BAR' => 'bar', 'FOO' => 'a${BAR}b']],
+                ["BAR=bar\nFOO=\"\$(echo 'a\\')\$BAR\"", ['BAR' => 'bar', 'FOO' => 'a\bar']],
             ]);
         }
 
@@ -1019,6 +1022,37 @@ class DotenvTest extends TestCase
         unlink("$path.local");
         unlink($path);
         rmdir($tmpdir);
+    }
+
+    public function testLoadDoesNotExpandTheOutputOfCommands()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test cannot be run on Windows.');
+        }
+
+        $resetContext = static function (): void {
+            unset($_ENV['SYMFONY_DOTENV_VARS'], $_ENV['SECRET'], $_ENV['DSN']);
+            unset($_SERVER['SYMFONY_DOTENV_VARS'], $_SERVER['SECRET'], $_SERVER['DSN']);
+        };
+
+        $path = tempnam(sys_get_temp_dir(), 'sf-');
+        $secretPath = tempnam(sys_get_temp_dir(), 'sf-');
+
+        file_put_contents($secretPath, "pa\$word\$(echo PWNED)\n");
+        file_put_contents($path, "SECRET=\"\$(cat $secretPath)\"\nDSN=\"smtp://user:\${SECRET}@localhost\"");
+
+        $resetContext();
+
+        try {
+            (new Dotenv())->load($path);
+
+            $this->assertSame('pa$word$(echo PWNED)', $_ENV['SECRET']);
+            $this->assertSame('smtp://user:pa$word$(echo PWNED)@localhost', $_ENV['DSN']);
+        } finally {
+            $resetContext();
+            unlink($path);
+            unlink($secretPath);
+        }
     }
 
     public function testLoadEnvResolvesUnquotedCommandsWithOverriddenVars()

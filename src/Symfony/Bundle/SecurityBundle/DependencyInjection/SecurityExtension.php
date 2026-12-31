@@ -13,6 +13,7 @@ namespace Symfony\Bundle\SecurityBundle\DependencyInjection;
 
 use Composer\InstalledVersions;
 use Jose\Component\Core\Algorithm;
+use Symfony\Bridge\Doctrine\Security\ResetPassword\DoctrineResetPasswordRequestStorage;
 use Symfony\Bridge\Twig\Extension\LogoutUrlExtension;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\FirewallListenerFactoryInterface;
@@ -60,6 +61,8 @@ use Symfony\Component\Security\Core\Authorization\Strategy\ConsensusStrategy;
 use Symfony\Component\Security\Core\Authorization\Strategy\PriorityStrategy;
 use Symfony\Component\Security\Core\Authorization\Strategy\UnanimousStrategy;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
+use Symfony\Component\Security\Core\ResetPassword\ResetPasswordRequestStorageInterface;
+use Symfony\Component\Security\Core\ResetPassword\ResetPasswordTokenManagerInterface;
 use Symfony\Component\Security\Core\User\ChainUserChecker;
 use Symfony\Component\Security\Core\User\ChainUserProvider;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -225,6 +228,11 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
 
         $this->createAuthorization($config, $container);
         $this->createRoleHierarchy($config, $container);
+
+        if ($config['reset_password']['enabled']) {
+            $loader->load('reset_password.php');
+            $this->createResetPassword($config['reset_password'], $config['providers'], $container);
+        }
 
         if ($config['password_hashers']) {
             $this->createHashers($config['password_hashers'], $container);
@@ -1421,5 +1429,70 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
         }
 
         $locator->replaceArgument(0, $tokenManagers + [$tokenId => new ServiceClosureArgument(new Reference($tokenManagerId))]);
+    }
+
+    private function createResetPassword(array $config, array $providers, ContainerBuilder $container): void
+    {
+        if (!$providers) {
+            throw new InvalidConfigurationException('The "security.reset_password" option requires a user provider, configure one under "security.providers".');
+        }
+
+        $providerIds = [];
+        foreach ($providers as $name => $provider) {
+            $providerIds[str_replace('-', '_', $name)] = $this->getUserProviderId($name);
+        }
+
+        $isDoctrineBridgeAvailable = class_exists(DoctrineResetPasswordRequestStorage::class);
+        $storages = [];
+
+        foreach (['default' => $config] + $config['named_managers'] as $name => $managerConfig) {
+            $isDefault = 'default' === $name;
+            $path = 'security.reset_password'.($isDefault ? '' : '.named_managers.'.$name);
+
+            if (isset($managerConfig['provider'])) {
+                $providerId = $providerIds[str_replace('-', '_', $managerConfig['provider'])] ?? throw new InvalidConfigurationException(\sprintf('Invalid "%s.provider" option: user provider "%s" not found.', $path, $managerConfig['provider']));
+            } elseif (1 < \count($providerIds)) {
+                throw new InvalidConfigurationException(\sprintf('Set the "%s.provider" option to one of the configured user providers: "%s".', $path, implode('", "', array_keys($providers))));
+            } else {
+                $providerId = current($providerIds);
+            }
+
+            if (isset($managerConfig['storage'])) {
+                $storageId = $managerConfig['storage'];
+            } elseif ($isDoctrineBridgeAvailable) {
+                $container->setDefinition($storageId = 'security.reset_password.doctrine_storage.'.$name, new ChildDefinition('security.reset_password.doctrine_storage'))
+                    ->replaceArgument(1, $name);
+            } else {
+                throw new InvalidConfigurationException(\sprintf('The "%s" option stores its data with Doctrine by default. Try running "composer require symfony/doctrine-bridge:^8.3", or set the "storage" option to a service that implements "%s".', $path, ResetPasswordRequestStorageInterface::class));
+            }
+
+            $storages[] = new Reference($storageId);
+
+            // changing the password must always invalidate the tokens, so that they can only be used once
+            $container->setDefinition($signatureHasherId = 'security.reset_password.signature_hasher.'.$name, new ChildDefinition('security.reset_password.signature_hasher'))
+                ->replaceArgument(1, array_values(array_unique(['password', ...$managerConfig['signature_properties']])))
+                ->replaceArgument(2, $managerConfig['secret'])
+                ->replaceArgument(6, 'reset_password'.($isDefault ? '' : ':'.$name));
+
+            $container->setDefinition($managerId = 'security.reset_password.token_manager.'.$name, new ChildDefinition('security.reset_password.token_manager'))
+                ->replaceArgument(0, new Reference($providerId))
+                ->replaceArgument(1, new Reference($storageId))
+                ->replaceArgument(2, new Reference($signatureHasherId))
+                ->replaceArgument(3, $managerConfig['lifetime'])
+                ->replaceArgument(4, $managerConfig['throttle_limit']);
+
+            if ($isDefault) {
+                $container->setAlias(ResetPasswordTokenManagerInterface::class, $managerId);
+            } else {
+                $container->registerAliasForArgument($managerId, ResetPasswordTokenManagerInterface::class, $name.'.reset_password_token_manager', $name);
+            }
+        }
+
+        if ($isDoctrineBridgeAvailable) {
+            $container->getDefinition('security.reset_password.doctrine_schema_listener')->replaceArgument(0, new IteratorArgument($storages));
+        } else {
+            $container->removeDefinition('security.reset_password.doctrine_storage');
+            $container->removeDefinition('security.reset_password.doctrine_schema_listener');
+        }
     }
 }

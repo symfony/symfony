@@ -1,0 +1,35 @@
+imports:
+    - { resource: ./config.yml }
+
+security:
+    providers:
+        admins:
+            id: app.admin_provider
+
+    reset_password:
+        provider: customers
+        named_managers:
+            admins:
+                provider: admins
+            # shares the requests of the default manager on purpose, so that only the signature tells the links apart
+            partners:
+                provider: admins
+                storage: app.default_reset_password_storage
+
+services:
+    Symfony\Component\Security\Core\User\UserProviderInterface: '@Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Security\UserProvider'
+
+    app.admin_provider:
+        class: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Security\UserProvider
+
+    app.default_reset_password_storage:
+        class: Symfony\Bridge\Doctrine\Security\ResetPassword\DoctrineResetPasswordRequestStorage
+        arguments: ['@database_connection']
+
+    app.admins_token_manager:
+        alias: 'Symfony\Component\Security\Core\ResetPassword\ResetPasswordTokenManagerInterface $adminsResetPasswordTokenManager'
+        public: true
+
+    app.partners_token_manager:
+        alias: 'Symfony\Component\Security\Core\ResetPassword\ResetPasswordTokenManagerInterface $partnersResetPasswordTokenManager'
+        public: true

@@ -19,7 +19,7 @@ use Symfony\Component\Security\Core\Signature\Exception\InvalidSignatureExceptio
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
- * Creates and validates secure hashes used in login links and remember-me cookies.
+ * Creates and validates secure hashes used in login links, remember-me cookies and reset password tokens.
  *
  * @author Wouter de Jong <wouter@wouterj.nl>
  * @author Ryan Weaver <ryan@symfonycasts.com>

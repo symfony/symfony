@@ -1,0 +1,33 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+security:
+    password_hashers:
+        Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Security\User: plaintext
+
+    providers:
+        customers:
+            id: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Security\UserProvider
+
+    firewalls:
+        main:
+            lazy: true
+
+    reset_password: ~
+
+services:
+    _defaults:
+        autowire: true
+        public: true
+
+    Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Security\UserProvider: ~
+
+    Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\ResetPasswordBundle\Controller\ResetPasswordController:
+        tags: [controller.service_arguments]
+
+    database_connection:
+        class: Doctrine\DBAL\Connection
+        autowire: false
+        factory: [Doctrine\DBAL\DriverManager, getConnection]
+        arguments:
+            - { driver: pdo_sqlite, memory: true }

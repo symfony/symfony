@@ -27,7 +27,9 @@ use Symfony\Bridge\Doctrine\SchemaListener\MessengerInboxDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\MessengerTransportDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\PdoSessionHandlerSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\RememberMeTokenProviderDoctrineSchemaListener;
+use Symfony\Bridge\Doctrine\SchemaListener\ResetPasswordDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\Security\RememberMe\DoctrineTokenProvider;
+use Symfony\Bridge\Doctrine\Security\ResetPassword\DoctrineResetPasswordRequestStorage;
 use Symfony\Bridge\Doctrine\Tests\DoctrineTestHelper;
 use Symfony\Bridge\Doctrine\Tests\Fixtures\SingleIntIdEntity;
 use Symfony\Bridge\Doctrine\Tests\Fixtures\SingleStringIdEntity;
@@ -39,6 +41,7 @@ use Symfony\Component\Messenger\Bridge\Doctrine\Inbox\DoctrineInbox;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection as MessengerConnection;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
+use Symfony\Component\Security\Core\ResetPassword\ResetPasswordRequestStorageInterface;
 use Symfony\Component\Security\Core\User\InMemoryUserProvider;
 use Symfony\Component\Security\Http\RememberMe\PersistentRememberMeHandler;
 
@@ -116,6 +119,13 @@ class SchemaToolTest extends TestCase
 
             return new RememberMeTokenProviderDoctrineSchemaListener([new PersistentRememberMeHandler(new DoctrineTokenProvider($connection), new InMemoryUserProvider(), new RequestStack(), [])]);
         }, 'rememberme_token'];
+        yield 'reset password' => [static function (Connection $connection) {
+            if (!interface_exists(ResetPasswordRequestStorageInterface::class)) {
+                self::markTestSkipped('This test requires symfony/security-core 8.3 or higher.');
+            }
+
+            return new ResetPasswordDoctrineSchemaListener([new DoctrineResetPasswordRequestStorage($connection)]);
+        }, 'reset_password_token'];
     }
 
     private static function createEntityManager(\Closure $createListener): EntityManager

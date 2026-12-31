@@ -23,6 +23,7 @@
         "symfony/service-contracts": "^2.5|^3"
     },
     "require-dev": {
+        "egulias/email-validator": "^2.1.10|^3.1|^4",
         "symfony/clock": "^7.4|^8.0",
         "psr/container": "^1.1|^2.0",
         "psr/cache": "^1.0|^2.0|^3.0",
@@ -33,10 +34,15 @@
         "symfony/expression-language": "^8.2",
         "symfony/http-foundation": "^7.4|^8.0",
         "symfony/ldap": "^7.4|^8.0",
+        "symfony/mime": "^7.4|^8.0",
+        "symfony/notifier": "^7.4|^8.0",
         "symfony/property-access": "^7.4|^8.0",
         "symfony/string": "^7.4|^8.0",
         "symfony/translation": "^7.4|^8.0",
-        "symfony/validator": "^7.4|^8.0"
+        "symfony/twig-bridge": "^7.4|^8.0",
+        "symfony/validator": "^7.4|^8.0",
+        "twig/cssinliner-extra": "^3",
+        "twig/inky-extra": "^3"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Security\\Core\\": "" },

@@ -329,6 +329,35 @@ class TranslatorTest extends TestCase
     }
 
     /**
+     * @dataProvider getLocalesWithSubtags
+     */
+    #[DataProvider('getLocalesWithSubtags')]
+    public function testPluralsOfLocalesWithSubtags(string $expected, float $number, string $locale)
+    {
+        $this->assertSame($expected, $this->getTranslator()->trans('one|few|many', ['%count%' => $number], null, $locale));
+    }
+
+    public static function getLocalesWithSubtags(): iterable
+    {
+        foreach (['sr', 'sr_RS', 'sr_Latn', 'sr_Latn_RS', 'sr-Latn-RS', 'sr_RS.UTF-8'] as $locale) {
+            yield ['one', 21, $locale];
+            yield ['few', 2, $locale];
+            yield ['many', 5, $locale];
+        }
+
+        foreach (['ca_ES_VALENCIA', 'en-US', 'pa_Guru_IN', 'pt-PT'] as $locale) {
+            yield ['few', 0, $locale];
+            yield ['one', 1, $locale];
+            yield ['few', 2, $locale];
+        }
+
+        foreach (['fr-FR', 'pt_BR', 'pt-BR'] as $locale) {
+            yield ['one', 0, $locale];
+            yield ['few', 2, $locale];
+        }
+    }
+
+    /**
      * @dataProvider failingLangcodes
      */
     #[DataProvider('failingLangcodes')]

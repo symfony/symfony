@@ -50,7 +50,8 @@ final class KafkaTransportFactory implements TransportFactoryInterface
                 if (\in_array($key, ['bootstrap.servers', 'metadata.broker.list', 'group.id', 'enable.auto.commit', 'auto.commit.enable', 'enable.auto.offset.store', 'delivery.report.only.error', 'transactional.id'], true)) {
                     throw new InvalidArgumentException(\sprintf('The Kafka transport manages the "%s" property.', $key));
                 }
-                if (\in_array($key, ['acks', 'request.required.acks'], true) && !\in_array((string) $value, ['all', '-1', '1'], true)) {
+                $topicKey = str_starts_with($key, 'topic.') ? substr($key, 6) : $key;
+                if (\in_array($topicKey, ['acks', 'request.required.acks'], true) && !\in_array((string) $value, ['all', '-1', '1'], true)) {
                     throw new InvalidArgumentException('The Kafka transport requires delivery acknowledgements.');
                 }
                 $options[$name][$key] = \is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;

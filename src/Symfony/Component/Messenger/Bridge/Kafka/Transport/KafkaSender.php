@@ -17,6 +17,7 @@ use RdKafka\Producer;
 use RdKafka\ProducerTopic;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
+use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
@@ -58,8 +59,8 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
                 throw new LogicException('Kafka does not support delayed messages. Set the retry delay to zero.');
             }
 
+            $stamp = $this->getStamp($envelope);
             $encoded = $this->serializer->encode($envelope);
-            $stamp = $envelope->last(KafkaStamp::class) ?? $this->getRetryStamp($envelope);
 
             $records[$key] = [$stamp->partition ?? \RD_KAFKA_PARTITION_UA, $encoded['body'], $stamp?->key, ($encoded['headers'] ?? []) + ($stamp->headers ?? [])];
         }
@@ -113,8 +114,18 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
         $this->reports = [];
     }
 
-    private function getRetryStamp(Envelope $envelope): ?KafkaStamp
+    private function getStamp(Envelope $envelope): ?KafkaStamp
     {
+        if ($stamp = $envelope->last(KafkaStamp::class)) {
+            foreach ($stamp->headers as $name => $value) {
+                if (self::isSerializerHeader($name)) {
+                    throw new InvalidArgumentException(\sprintf('The Kafka header "%s" is reserved for the serializer.', $name));
+                }
+            }
+
+            return $stamp;
+        }
+
         if (!$envelope->last(RedeliveryStamp::class) || $this->topicName !== ($received = $envelope->last(KafkaReceivedStamp::class))?->topic) {
             return null;
         }
@@ -122,11 +133,7 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
         // A retry can switch between an inline message and a claim. Let the serializer rebuild its headers.
         $headers = [];
         foreach ($received->headers as $name => $value) {
-            if (null === $value
-                || \in_array($name, ['type', 'Content-Type', 'Body-Sign', 'Sign-Algo', 'Sign-Trust', 'Sign-Headers'], true)
-                || str_starts_with($name, 'X-Message-Stamp-')
-                || str_starts_with($name, 'X-Symfony-Messenger-Claim-Check')
-            ) {
+            if (null === $value || self::isSerializerHeader($name)) {
                 continue;
             }
 
@@ -134,6 +141,13 @@ final class KafkaSender implements BatchSenderInterface, CloseableTransportInter
         }
 
         return new KafkaStamp($received->key, $received->partition, $headers);
+    }
+
+    private static function isSerializerHeader(string $name): bool
+    {
+        return \in_array($name, ['type', 'Content-Type', 'Body-Sign', 'Sign-Algo', 'Sign-Trust', 'Sign-Headers'], true)
+            || str_starts_with($name, 'X-Message-Stamp-')
+            || str_starts_with($name, 'X-Symfony-Messenger-Claim-Check');
     }
 
     private function connect(): void

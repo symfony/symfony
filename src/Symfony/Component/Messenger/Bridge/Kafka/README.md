@@ -7,7 +7,9 @@ Use a DSN such as `kafka://localhost:9092/orders`. A comma-separated broker list
 Use `producer` and `consumer` to override properties for each client.
 
 The transport supports batches and passes the serialized body and headers to Kafka. A `KafkaStamp` can select the key, partition and additional headers.
-Serializer headers take precedence.
+The transport rejects a `KafkaStamp` that sets a header reserved for the serializer, even when the message fits inline.
+Reserved headers are `type`, `Content-Type`, `Body-Sign`, `Sign-Algo`, `Sign-Trust`, `Sign-Headers` and names starting with `X-Message-Stamp-` or `X-Symfony-Messenger-Claim-Check`.
+For other headers, the serializer takes precedence.
 
 Each consumer processes one record at a time. Both acknowledgement and final rejection commit the next offset.
 Set `max.poll.interval.ms` above the longest handling time.

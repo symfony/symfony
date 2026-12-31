@@ -75,6 +75,26 @@ class RedisAdapterTest extends AbstractRedisAdapterTestCase
         }
     }
 
+    public function testLazyConnectionIsReplacedAfterFailedReconnection()
+    {
+        $redis = RedisAdapter::createConnection('redis://'.getenv('REDIS_HOST').'/2', ['lazy' => true]);
+        $redis->select(3);
+        $redis->setOption(\Redis::OPT_PREFIX, 'lost_');
+        $redis->setOption(\Redis::OPT_MAX_RETRIES, 0);
+
+        $this->assertSame(1, RedisAdapter::createConnection('redis://'.getenv('REDIS_HOST'))->rawCommand('CLIENT', 'KILL', 'ID', $redis->client('id')));
+
+        try {
+            $redis->ping();
+            $this->fail('The connection should be lost.');
+        } catch (\RedisException) {
+        }
+
+        $this->assertTrue($redis->ping());
+        $this->assertSame(3, $redis->getDbNum());
+        $this->assertSame('lost_', $redis->getOption(\Redis::OPT_PREFIX));
+    }
+
     public function testCreateHostConnection()
     {
         $redis = RedisAdapter::createConnection('redis:?host[h1]&host[h2]&host[/foo:]');

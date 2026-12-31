@@ -24,6 +24,7 @@ use Symfony\Component\Mailer\Transport\AbstractApiTransport;
 use Symfony\Component\Mailer\Transport\RemoteTemplateTransportInterface;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
+use Symfony\Component\Mime\Part\TextPart;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -176,7 +177,10 @@ class MailgunApiTransport extends AbstractApiTransport implements RemoteTemplate
     private function prepareAttachments(Email $email, ?string $html): array
     {
         $attachments = $inlines = $replacements = [];
+        $encoding = new \ReflectionProperty(TextPart::class, 'encoding');
         foreach ($email->getAttachments() as $attachment) {
+            // the encoding of the part is for emails only, Mailgun doesn't decode the fields of the form
+            $encoding->setValue($attachment = clone $attachment, '8bit');
             $headers = $attachment->getPreparedHeaders();
             if ('inline' === $headers->getHeaderBody('Content-Disposition')) {
                 // replace the cid with just a file name (the only supported way by Mailgun)

@@ -14,6 +14,7 @@ namespace Symfony\Component\Mailer\Bridge\Mailgun\Tests\Transport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ExpectUserDeprecationMessageTrait;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -362,6 +363,36 @@ class MailgunApiTransportTest extends TestCase
 
         $this->assertStringContainsString("name=\"inline[0]\"; filename=\"my logo.png\"\r\n", $content);
         $this->assertStringContainsString("\r\n\r\n<img src=\"cid:my logo.png\">\r\n", $content);
+    }
+
+    #[TestWith(['base64'])]
+    #[TestWith(['quoted-printable'])]
+    public function testSendWithAttachmentsThatHaveAnExplicitEncoding(string $encoding)
+    {
+        $content = '';
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$content): ResponseInterface {
+            while ($chunk = $options['body']()) {
+                $content .= $chunk;
+            }
+
+            return new JsonMockResponse(['id' => 'foobar'], [
+                'http_code' => 200,
+            ]);
+        });
+        $transport = new MailgunApiTransport('ACCESS_KEY', 'symfony', 'us-east-1', $client);
+        $mail = (new Email())
+            ->to('saif.gmati@symfony.com')
+            ->from('fabpot@symfony.com')
+            ->subject('Hello!')
+            ->html('<img src="cid:logo.svg">')
+            ->addPart($attachment = new DataPart('SUMMARY:Café', 'invite.ics', 'text/calendar', $encoding))
+            ->addPart((new DataPart('<svg title="Café"/>', 'logo.svg', 'image/svg+xml', $encoding))->asInline());
+
+        $transport->send($mail);
+
+        $this->assertStringContainsString("name=\"attachment[0]\"; filename=\"invite.ics\"\r\n\r\nSUMMARY:Café\r\n", $content);
+        $this->assertStringContainsString("name=\"inline[0]\"; filename=\"logo.svg\"\r\n\r\n<svg title=\"Café\"/>\r\n", $content);
+        $this->assertSame($encoding, $attachment->getPreparedHeaders()->getHeaderBody('Content-Transfer-Encoding'));
     }
 
     public function testSendThrowsForErrorResponse()

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T01:50:12Z
+
+Thanks, I can reproduce this with a real cluster and only the Relay extension.
+
+I pushed a small addition. The `StoreFactory` classes of Lock and Semaphore also reject `Relay\Cluster` objects, so this PR now fixes them too.

@@ -140,13 +140,22 @@ final class SendoraApiTransport extends AbstractApiTransport
         }
 
         foreach ($email->getAttachments() as $attachment) {
+            // The API refuses an attachment without content and one without a name; over SMTP, Sendora leaves out the first and names the second
+            if ('' === $content = $attachment->getBody()) {
+                continue;
+            }
+
+            if ('' === $name = $attachment->getFilename() ?? $attachment->getName() ?? '') {
+                $name = str_starts_with($attachment->getContentType(), 'text/calendar') ? 'invite.ics' : 'attachment-'.(\count($payload['attachments'] ?? []) + 1);
+            }
+
             $part = [
-                'name' => $attachment->getFilename(),
-                'content' => base64_encode($attachment->getBody()),
+                'name' => $name,
+                'content' => base64_encode($content),
                 'contentType' => $attachment->getContentType(),
             ];
 
-            if (null !== $contentId = $this->getContentId($attachment, $html)) {
+            if ('' !== $contentId = $this->getContentId($attachment, $html) ?? '') {
                 $part['contentId'] = $contentId;
             }
 

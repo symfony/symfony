@@ -78,9 +78,9 @@ final class TranslationNodeVisitor implements NodeVisitorInterface
                 ];
             }
         } elseif ($node instanceof TransNode) {
-            // extract trans nodes
+            // extract trans nodes, their message is trimmed when they are compiled
             $this->messages[] = [
-                str_replace('%%', '%', $node->getNode('body')->getAttribute('data')),
+                str_replace('%%', '%', trim($node->getNode('body')->getAttribute('data'))),
                 $node->hasNode('domain') ? $this->getReadDomainFromNode($node->getNode('domain')) : null,
             ];
         } elseif (

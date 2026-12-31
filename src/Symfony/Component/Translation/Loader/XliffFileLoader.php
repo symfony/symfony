@@ -113,23 +113,24 @@ class XliffFileLoader implements LoaderInterface
                     continue;
                 }
 
-                $source = (string) (isset($attributes['resname']) && $attributes['resname'] ? $attributes['resname'] : $translation->source);
+                $sourceText = isset($translation->source) ? $this->getText($translation->source) : '';
+                $source = isset($attributes['resname']) && $attributes['resname'] ? (string) $attributes['resname'] : $sourceText;
 
                 if (isset($translation->target)
                     && 'needs-translation' === (string) $translation->target->attributes()['state']
-                    && \in_array((string) $translation->target, [$source, (string) $translation->source], true)
+                    && \in_array($this->getText($translation->target), [$source, $sourceText], true)
                 ) {
                     continue;
                 }
 
                 // If the xlf file has another encoding specified, try to convert it because
                 // simple_xml will always return utf-8 encoded values
-                $target = $this->utf8ToCharset((string) ($translation->target ?? $translation->source), $encoding);
+                $target = $this->utf8ToCharset(isset($translation->target) ? $this->getText($translation->target) : $sourceText, $encoding);
 
                 $catalogue->set($source, $target, $domain);
 
                 $metadata = [
-                    'source' => (string) $translation->source,
+                    'source' => $sourceText,
                     'file' => [
                         'original' => (string) $fileAttributes['original'],
                     ],
@@ -173,11 +174,11 @@ class XliffFileLoader implements LoaderInterface
 
             foreach ($children->segment as $segment) {
                 $attributes = $unit->attributes();
-                $source = $attributes['name'] ?? $segment->source;
+                $source = $attributes['name'] ?? $this->getText($segment->source);
 
                 // If the xlf file has another encoding specified, try to convert it because
                 // simple_xml will always return utf-8 encoded values
-                $target = $this->utf8ToCharset((string) ($segment->target ?? $segment->source), $encoding);
+                $target = $this->utf8ToCharset($this->getText($segment->target ?? $segment->source), $encoding);
 
                 $catalogue->set((string) $source, $target, $domain);
 
@@ -211,6 +212,14 @@ class XliffFileLoader implements LoaderInterface
                 $catalogue->setMetadata((string) $source, $metadata, $domain);
             }
         }
+    }
+
+    /**
+     * Gets the text of an element, including the text inside its inline elements (e.g. <g>, <mrk> or <pc>).
+     */
+    private function getText(\SimpleXMLElement $element): string
+    {
+        return dom_import_simplexml($element)->textContent;
     }
 
     /**

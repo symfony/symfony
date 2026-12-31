@@ -17,6 +17,7 @@ use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Event\CancelEvent;
 use Symfony\Component\Tui\Event\ChangeEvent;
 use Symfony\Component\Tui\Event\SubmitEvent;
+use Symfony\Component\Tui\Input\Keybindings;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Style\CursorShape;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
@@ -903,6 +904,32 @@ class InputTest extends TestCase
             $this->assertSame($i + 1, AnsiUtils::visibleWidth($line));
             $this->assertSame($expected, rtrim(AnsiUtils::stripAnsiCodes($line)));
         }
+    }
+
+    public function testWidgetKeybindingsTakePrecedenceOverGlobalBindingsAndDefaults()
+    {
+        $tui = new Tui(null, new VirtualTerminal(), new Keybindings(['undo' => ['ctrl+u'], 'delete_to_line_start' => ['ctrl+-']]));
+        $input = new InputWidget(new Keybindings(['delete_char_backward' => ['ctrl+u']]));
+        $tui->add($input);
+        $tui->setFocus($input);
+
+        $input->setValue('one');
+        $input->handleInput("\x15");
+        $this->assertSame('on', $input->getValue());
+        $input->handleInput("\x1f");
+        $this->assertSame('', $input->getValue());
+    }
+
+    public function testExplicitKeybindingsTakePrecedenceOverUndoAndRedo()
+    {
+        $input = new InputWidget(new Keybindings(['delete_to_line_start' => ['ctrl+-', 'ctrl+shift+z']]))->setFocused(true);
+        $input->setValue('one');
+        $input->handleInput("\x1f");
+        $this->assertSame('', $input->getValue());
+
+        $input->setValue('two');
+        $input->handleInput("\x1b[122;6u");
+        $this->assertSame('', $input->getValue());
     }
 
     #[DataProvider('undoneEditProvider')]

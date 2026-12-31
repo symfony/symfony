@@ -46,11 +46,21 @@ trait KeybindingsTrait
     public function getKeybindings(): Keybindings
     {
         $context = $this->getContext()?->keybindings();
-        $bindings = array_merge(
-            static::getDefaultKeybindings(),
-            $context?->all() ?? [],
-            $this->keybindings?->all() ?? [],
-        );
+        $defaults = static::getDefaultKeybindings();
+        $bindings = $this->keybindings?->all() ?? [];
+
+        foreach ([$context?->all() ?? [], $defaults] as $layer) {
+            if (!$layer || !$bindings) {
+                $bindings += $layer;
+                continue;
+            }
+
+            // Only actions handled by this widget can displace another binding.
+            $assigned = array_merge(...array_values(array_intersect_key($bindings, $defaults)));
+            foreach ($layer as $action => $keys) {
+                $bindings[$action] ??= array_values(array_diff($keys, $assigned));
+            }
+        }
 
         return new Keybindings($bindings, $context?->getParser());
     }

@@ -276,7 +276,12 @@ class ConsoleSectionOutput extends StreamOutput
         return implode('', array_reverse($erasedContent));
     }
 
-    private function getDisplayHeight(string $line, int $width): int
+    /**
+     * Returns the number of rows that a line takes in a terminal.
+     *
+     * @internal
+     */
+    public static function getDisplayHeight(string $line, int $width): int
     {
         if ($width <= 0) {
             return 1;

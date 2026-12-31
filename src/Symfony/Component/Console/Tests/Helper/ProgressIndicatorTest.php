@@ -67,6 +67,33 @@ class ProgressIndicatorTest extends TestCase
         );
     }
 
+    public function testMessageWiderThanTheTerminal()
+    {
+        $columns = getenv('COLUMNS');
+        putenv('COLUMNS=20');
+
+        try {
+            $bar = new ProgressIndicator($output = $this->getOutputStream());
+            $bar->start('<info>'.str_repeat('x', 40).'</info>');
+            usleep(101000);
+            $bar->advance();
+            $bar->finish('Done');
+            $bar->start('Again');
+        } finally {
+            putenv($columns ? 'COLUMNS='.$columns : 'COLUMNS');
+        }
+
+        rewind($output->getStream());
+
+        $this->assertSame(
+            $this->generateOutput(" - \x1b[32m".str_repeat('x', 40)."\x1b[39m").
+            str_repeat("\x0D\x1B[2K\x1B[1A", 2).$this->generateOutput(" \\ \x1b[32m".str_repeat('x', 40)."\x1b[39m").
+            str_repeat("\x0D\x1B[2K\x1B[1A", 2).$this->generateOutput(' ✔ Done').\PHP_EOL.
+            $this->generateOutput(' - Again'),
+            stream_get_contents($output->getStream())
+        );
+    }
+
     public function testNonDecoratedOutput()
     {
         $bar = new ProgressIndicator($output = $this->getOutputStream(false));

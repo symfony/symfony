@@ -13,10 +13,14 @@ namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\ChoiceList\Loader\CallbackChoiceLoader;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
+use Symfony\Component\Form\Extension\Core\Type\PolymorphicCollectionType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\Forms;
+use Symfony\Component\Form\Tests\Fixtures\NumericEntryTypeProvider;
 
 class CollectionEntryPrototypeTest extends TestCase
 {
@@ -40,6 +44,48 @@ class CollectionEntryPrototypeTest extends TestCase
         $this->assertSame('[12]', (string) $form->get('12')->getPropertyPath());
         $this->assertNotSame($form->get('8')->get('choice'), $form->get('12')->get('choice'));
         $this->assertSame($form->get('12'), $form->get('12')->get('choice')->getParent());
+    }
+
+    public function testNestedLazyChoicesOnlyShowTheSelectionOfTheirRow()
+    {
+        $type = new PrototypeChoiceEntryType();
+        $type->choiceOptions = [
+            'choice_lazy' => true,
+            'choice_loader' => new CallbackChoiceLoader(static fn () => ['A' => 'a', 'B' => 'b']),
+        ];
+        $factory = Forms::createFormFactoryBuilder()->addType($type)->getFormFactory();
+        $form = $factory->create(CollectionType::class, [], [
+            'entry_type' => PrototypeChoiceEntryType::class,
+            'allow_add' => true,
+            'prototype' => false,
+            'reuse_entry_prototype' => true,
+        ]);
+        $form->submit([['choice' => 'a'], ['choice' => 'b']]);
+        $view = $form->createView();
+
+        $this->assertSame(['a'], array_column($view[0]['choice']->vars['choices'], 'value'));
+        $this->assertSame(['b'], array_column($view[1]['choice']->vars['choices'], 'value'));
+    }
+
+    public function testPolymorphicPrototypesKeepTheirOwnRowAsParent()
+    {
+        $form = Forms::createFormFactory()->create(CollectionType::class, [], [
+            'entry_type' => PolymorphicCollectionType::class,
+            'entry_options' => [
+                'allow_add' => true,
+                'entry_types' => ['text' => TextType::class],
+                'entry_type_provider' => new NumericEntryTypeProvider(),
+            ],
+            'allow_add' => true,
+            'prototype' => false,
+            'reuse_entry_prototype' => true,
+        ]);
+        $form->submit([['first'], ['second']]);
+        $form->createView();
+
+        foreach ($form as $row) {
+            $this->assertSame($row, $row->getConfig()->getAttribute('prototypes')['text']->getParent());
+        }
     }
 
     public function testInvalidChoiceDoesNotAffectOtherRowsOrTheNextForm()
@@ -66,11 +112,12 @@ class CollectionEntryPrototypeTest extends TestCase
 class PrototypeChoiceEntryType extends AbstractType
 {
     public int $builds = 0;
+    public array $choiceOptions = ['choices' => ['A' => 'a', 'B' => 'b']];
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         ++$this->builds;
 
-        $builder->add('choice', ChoiceType::class, ['choices' => ['A' => 'a', 'B' => 'b']]);
+        $builder->add('choice', ChoiceType::class, $this->choiceOptions);
     }
 }

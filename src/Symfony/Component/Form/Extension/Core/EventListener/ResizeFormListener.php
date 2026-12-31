@@ -315,7 +315,12 @@ class ResizeFormListener implements EventSubscriberInterface
      */
     private function getEntryPrototype(FormInterface $form): ?array
     {
-        if (Form::class !== $form::class || $form->getConfig()->hasAttribute('prototype')) {
+        if (Form::class !== $form::class) {
+            return null;
+        }
+
+        $config = $form->getConfig();
+        if ($config->hasAttribute('prototype') || $config->hasAttribute('prototypes') || $config->getOption('choice_lazy')) {
             return null;
         }
 
@@ -328,7 +333,7 @@ class ResizeFormListener implements EventSubscriberInterface
             $children[] = $childPrototype;
         }
 
-        return [$form->getConfig(), $children];
+        return [$config, $children];
     }
 
     /**

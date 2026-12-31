@@ -530,6 +530,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $normalizedData[$typeKey] = (string) $external['value'];
         }
 
+        /** @var string[]|false $allowedAttributes */
         $allowedAttributes = $this->getAllowedAttributes($mappedClass, $context, true);
         $excludedTypeProperties = [];
 

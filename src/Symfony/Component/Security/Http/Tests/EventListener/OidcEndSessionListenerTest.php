@@ -20,6 +20,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
@@ -185,6 +186,24 @@ class OidcEndSessionListenerTest extends TestCase
 
         $this->assertInstanceOf(RedirectResponse::class, $event->getResponse());
         $this->assertStringContainsString('id_token_hint=my-id-token', $event->getResponse()->getTargetUrl());
+    }
+
+    public function testOnLogoutRedirectsWhenAUserIsImpersonated()
+    {
+        $discovery = $this->createDiscovery([
+            'end_session_endpoint' => 'https://provider.example.com/logout',
+        ]);
+        $listener = new OidcEndSessionListener($discovery, new HttpUtils(), '/', null, 'main');
+
+        $originalToken = new PostAuthenticationToken(new InMemoryUser('admin', null), 'main', ['ROLE_ADMIN']);
+        $originalToken->setAttribute('oidc_id_token', 'admin-id-token');
+        $token = new SwitchUserToken(new InMemoryUser('john', null), 'main', ['ROLE_USER'], $originalToken);
+
+        $event = new LogoutEvent(Request::create('/logout'), $token);
+        $listener->onLogout($event);
+
+        $this->assertInstanceOf(RedirectResponse::class, $event->getResponse());
+        $this->assertStringContainsString('id_token_hint=admin-id-token', $event->getResponse()->getTargetUrl());
     }
 
     public function testOnLogoutReplacesTheDefaultLogoutResponse()

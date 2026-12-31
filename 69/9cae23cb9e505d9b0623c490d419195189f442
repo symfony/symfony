@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T20:21:10Z
+
+Thanks, this is a big gain. I tried 2,000 messages with batches of 100. The worker needs 0.4 s instead of 5.4 s on PostgreSQL, and 0.9 s instead of 15.3 s on MySQL.
+
+I pushed one change. `ack()` still deletes the message by id, and `ackBatch()` now does the same. With the check of `delivered_at`, messages that take longer than `redeliver_timeout` can come back forever. I tried it with four workers, a timeout of 2 seconds and batches of 5 seconds. The same messages were handled 12 times in 40 seconds, and they were still in the table. When messages are deleted by id, they are handled twice.

@@ -19,9 +19,13 @@ use Symfony\Component\Messenger\Handler\HandlerDescriptor;
  */
 final class HandlerSuccessEvent
 {
+    /**
+     * @param float|null $duration Elapsed time in seconds, including the wait for batch acknowledgement
+     */
     public function __construct(
         public readonly Envelope $envelope,
         public readonly HandlerDescriptor $handlerDescriptor,
+        public readonly ?float $duration = null,
     ) {
     }
 }

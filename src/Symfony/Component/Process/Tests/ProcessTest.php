@@ -1214,7 +1214,9 @@ class ProcessTest extends TestCase
 
     #[RequiresPhpExtension('posix')]
     #[RequiresPhpExtension('pcntl')]
-    public function testStopChildrenUsesTheFinalSignalAfterTheParentExits()
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testStopChildrenSendsTheFinalSignalToDescendants(bool $stopImmediately)
     {
         $file = tmpfile();
         $process = $this->getProcess([self::$phpBin, '-r', <<<'PHP'
@@ -1232,10 +1234,15 @@ class ProcessTest extends TestCase
             sleep(10);
             PHP, stream_get_meta_data($file)['uri']]);
         $process->setOptions(['stop_children' => true]);
+        if ($stopImmediately) {
+            $process->setIgnoredSignals([\SIGTERM]);
+        }
         $process->start();
-        $this->assertTrue($process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')));
+        if (!$stopImmediately) {
+            $this->assertTrue($process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')));
+        }
 
-        $process->stop(0.1, \SIGUSR1);
+        $process->stop($stopImmediately ? 1 : 0.1, \SIGUSR1);
         $deadline = microtime(true) + 2;
         while (!fstat($file)['size'] && microtime(true) < $deadline) {
             usleep(1000);
@@ -1270,6 +1277,37 @@ class ProcessTest extends TestCase
         $process->mustRun();
 
         $this->assertSame($argument.'input', $process->getOutput());
+    }
+
+    #[RequiresPhpExtension('posix')]
+    public function testStopChildrenRunsExecutableScriptWithoutShebang()
+    {
+        $script = tempnam(sys_get_temp_dir(), 'process');
+        try {
+            file_put_contents($script, 'printf "%s" "$1"');
+            chmod($script, 0o700);
+            $process = $this->getProcess([$script, 'a "$b" ; *']);
+            $process->setOptions(['stop_children' => true]);
+            $process->mustRun();
+
+            $this->assertSame('a "$b" ; *', $process->getOutput());
+            $this->assertSame('', $process->getErrorOutput());
+        } finally {
+            unlink($script);
+        }
+    }
+
+    #[RequiresPhpExtension('posix')]
+    #[TestWith(['missing-process-command'])]
+    #[TestWith([__DIR__.'/missing-process-command'])]
+    public function testStopChildrenReportsMissingCommandOnStderr(string $command)
+    {
+        $process = $this->getProcess([$command]);
+        $process->setOptions(['stop_children' => true]);
+
+        $this->assertNotSame(0, $process->run());
+        $this->assertSame('', $process->getOutput());
+        $this->assertStringContainsString($command, $process->getErrorOutput());
     }
 
     #[RequiresPhpExtension('posix')]

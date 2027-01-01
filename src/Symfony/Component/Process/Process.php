@@ -976,6 +976,8 @@ class Process implements \IteratorAggregate
 
     /**
      * Checks if the process is currently running.
+     *
+     * @phpstan-impure
      */
     public function isRunning(): bool
     {
@@ -1030,19 +1032,19 @@ class Process implements \IteratorAggregate
     {
         $timeoutMicro = microtime(true) + $timeout;
         if ($this->isRunning()) {
-            $group = null;
-            if ('\\' !== \DIRECTORY_SEPARATOR && ($this->options['stop_children'] ?? false)) {
-                $pid = $this->processInformation['pid'];
-                if (1 < $pid && $pid === @posix_getpgid($pid)) {
-                    $group = $pid;
-                }
-            }
+            $group = $this->getProcessGroup();
 
             // given SIGTERM may not be defined and that "proc_terminate" uses the constant value and not the constant itself, we use the same here
             $this->doSignal(15, false, $group);
             do {
                 usleep(1000);
-            } while ($this->isRunning() && microtime(true) < $timeoutMicro);
+                if (!$this->isRunning()) {
+                    break;
+                }
+
+                // stop() can run before the launcher has called setsid().
+                $group ??= $this->getProcessGroup();
+            } while (microtime(true) < $timeoutMicro);
 
             if ($this->isRunning()) {
                 // Avoid exception here: process is supposed to be running, but it might have stopped just
@@ -1735,6 +1737,17 @@ class Process implements \IteratorAggregate
         return true;
     }
 
+    private function getProcessGroup(): ?int
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR || !($this->options['stop_children'] ?? false)) {
+            return null;
+        }
+
+        $pid = $this->processInformation['pid'];
+
+        return 1 < $pid && $pid === @posix_getpgid($pid) ? $pid : null;
+    }
+
     /**
      * @param string|list<string> $commandline
      *
@@ -1776,10 +1789,16 @@ class Process implements \IteratorAggregate
                     }
                 }
                 if (!str_contains($command, '/')) {
+                    fwrite(STDERR, $command.": command not found\n");
                     exit(127);
                 }
             }
-            pcntl_exec($command, array_slice($argv, 2));
+            $arguments = array_slice($argv, 2);
+            @pcntl_exec($command, $arguments);
+            if (PCNTL_ENOEXEC === pcntl_get_last_error()) {
+                @pcntl_exec('/bin/sh', ['--', $command, ...$arguments]);
+            }
+            fwrite(STDERR, $command.': '.pcntl_strerror(pcntl_get_last_error())."\n");
             exit(126);
             PHP, '--', ...$commandline];
     }

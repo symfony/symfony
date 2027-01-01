@@ -14,6 +14,7 @@ namespace Symfony\Component\Serializer\Normalizer;
 use Doctrine\Persistence\Proxy as DoctrineProxy;
 use Symfony\Component\PropertyAccess\Exception\NoSuchIndexException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
+use Symfony\Component\PropertyAccess\Exception\UnexpectedTypeException;
 use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
@@ -410,6 +411,25 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 $originalNestedData[$property] = $value;
                 $normalizedData = $this->removeNestedValue($serializedPath->getElements(), $normalizedData);
             } catch (NoSuchIndexException) {
+            } catch (UnexpectedTypeException $e) {
+                $invalidPath = [];
+                $invalidValue = $normalizedData;
+                foreach ($serializedPath->getElements() as $element) {
+                    $invalidPath[] = $element;
+                    $invalidValue = $invalidValue[$element] ?? null;
+                    if (!\is_array($invalidValue)) {
+                        break;
+                    }
+                }
+
+                $path = '['.implode('][', $invalidPath).']';
+                $exception = NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The value at path "%s" must be an array ("%s" given).', $path, get_debug_type($invalidValue)), $invalidValue, ['array'], ($context['deserialization_path'] ?? '').$path, true, 0, $e);
+                if (!isset($context['not_normalizable_value_exceptions'])) {
+                    throw $exception;
+                }
+
+                $context['not_normalizable_value_exceptions'][] = $exception;
+                $normalizedData = $this->removeNestedValue($invalidPath, $normalizedData);
             }
         }
 

@@ -1625,6 +1625,21 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertFalse((new \ReflectionProperty($obj, 'bar'))->isInitialized($obj));
     }
 
+    public function testDenormalizeInvalidNestedValue()
+    {
+        $normalizer = new AbstractObjectNormalizerWithMetadata();
+
+        $obj = new class {
+            #[SerializedPath('[data][foo]')]
+            public ?string $foo;
+        };
+
+        $this->expectException(NotNormalizableValueException::class);
+        $this->expectExceptionMessage('The value at path "[data]" must be an array ("string" given).');
+
+        $normalizer->denormalize(['data' => 'foo'], $obj::class);
+    }
+
     public function testDenormalizeNullCoalescingValues()
     {
         if (!method_exists(PropertyPath::class, 'isNullSafe')) {

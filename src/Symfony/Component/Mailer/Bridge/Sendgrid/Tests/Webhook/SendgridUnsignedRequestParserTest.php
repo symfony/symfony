@@ -40,7 +40,7 @@ class SendgridUnsignedRequestParserTest extends AbstractRequestParserTestCase
 
     public function testUnsupportedEventDoesNotDiscardTheOtherEventsOfTheBatch()
     {
-        $events = $this->createRequestParser()->parse($this->createBatchRequest('group_unsubscribe', 'delivered', 'open'), '');
+        $events = $this->createRequestParser()->parse($this->createBatchRequest('group_resubscribe', 'delivered', 'open'), '');
 
         $this->assertSame(['delivered', 'open'], \array_map(static fn ($event) => $event->getName(), $events));
     }
@@ -48,9 +48,9 @@ class SendgridUnsignedRequestParserTest extends AbstractRequestParserTestCase
     public function testBatchWithUnsupportedEventsOnly()
     {
         $this->expectException(RejectWebhookException::class);
-        $this->expectExceptionMessage('Unsupported event "group_unsubscribe".');
+        $this->expectExceptionMessage('Unsupported event "group_resubscribe".');
 
-        $this->createRequestParser()->parse($this->createBatchRequest('group_unsubscribe', 'group_resubscribe'), '');
+        $this->createRequestParser()->parse($this->createBatchRequest('group_resubscribe', 'group_resubscribe'), '');
     }
 
     private function createBatchRequest(string ...$events): Request

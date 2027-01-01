@@ -177,6 +177,22 @@ class GenericTypePropertyMetadataLoaderTest extends TestCase
         ], $metadata);
     }
 
+    public function testReplaceGenericsByTheirBoundsWithoutTypeArguments()
+    {
+        $loader = new GenericTypePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new TypeContextFactory(new StringTypeResolver()));
+
+        foreach ([Type::object(DummyWithInheritedGenerics::class), Type::nullable(Type::object(DummyWithInheritedGenerics::class))] as $type) {
+            $this->assertEquals([
+                'extra' => new PropertyMetadata('extra', Type::mixed()),
+                'dummies' => new PropertyMetadata('dummies', Type::list(Type::object())),
+            ], $loader->load(DummyWithInheritedGenerics::class, [], ['original_type' => $type]));
+        }
+
+        $this->assertEquals([
+            'dummies' => new PropertyMetadata('dummies', Type::list(Type::object())),
+        ], $loader->load(DummyWithUndeclaredInheritedGenerics::class, [], ['original_type' => Type::object(DummyWithUndeclaredInheritedGenerics::class)]));
+    }
+
     /**
      * @param array<string, PropertyMetadata> $propertiesMetadata
      */

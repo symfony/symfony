@@ -36,6 +36,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\CamelCaseDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBackedEnumValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBcMathNumber;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBoundGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithConcreteInheritedGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithConstructor;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateIntervals;
@@ -47,7 +48,6 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenericDummies;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGmpNumber;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics;
-use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidTypeAliasImport;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithIterable;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNestedDictDummies;
@@ -380,6 +380,18 @@ class JsonStreamReaderTest extends TestCase
             $this->assertSame(10, $read->dummies[0]->id);
             $this->assertSame('dummy name', $read->dummies[0]->name);
         }, '{"dummies":[{"id":10,"name":"dummy name"}]}', Type::generic(Type::object(DummyWithGenerics::class), Type::object(ClassicDummy::class)));
+    }
+
+    public function testReadGenericObjectWithoutTypeArguments()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(DummyWithBoundGenerics::class, $read);
+            $this->assertInstanceOf(ClassicDummy::class, $read->dummies[0]);
+            $this->assertSame(10, $read->dummies[0]->id);
+            $this->assertSame('dummy name', $read->dummies[0]->name);
+        }, '{"dummies":[{"id":10,"name":"dummy name"}]}', Type::object(DummyWithBoundGenerics::class));
     }
 
     public function testReadObjectWithConcreteInheritedGenerics()
@@ -1560,7 +1572,6 @@ class JsonStreamReaderTest extends TestCase
         yield [DummyWithUnresolvableType::class, \sprintf('"%s::$value"', DummyWithUnresolvableType::class)];
         yield [DummyWithInvalidGenerics::class, \sprintf('but 0 templates are defined in "%s"', ClassicDummy::class)];
         yield [DummyWithUnresolvableValueTransformerType::class, \sprintf('"%s::$value"', DummyWithUnresolvableValueTransformerType::class)];
-        yield [DummyWithInvalidTypeAliasImport::class, '"T" type is not supported.'];
     }
 
     #[DataProvider('throwWhenReadingValueObjectFromNonScalarDataProvider')]

@@ -117,7 +117,7 @@ class GenericMetadata implements MetadataInterface
         }
 
         if (\in_array('*', $constraint->groups ?? [], true)) {
-            trigger_deprecation('symfony/validator', '8.3', 'Using "*" as a validation group name in the "%s" constraint is deprecated. This name is reserved for future use.', get_debug_type($constraint));
+            throw new ConstraintDefinitionException(\sprintf('The group "*" is not allowed in the "%s" constraint.', get_debug_type($constraint)));
         }
 
         if ($constraint instanceof Valid && (null === $constraint->groups || !$constraint->restrictGroups)) {

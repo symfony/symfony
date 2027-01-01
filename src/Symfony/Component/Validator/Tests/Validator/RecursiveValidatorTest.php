@@ -12,8 +12,6 @@
 namespace Symfony\Component\Validator\Tests\Validator;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Translation\IdentityTranslator;
@@ -1162,19 +1160,106 @@ class RecursiveValidatorTest extends TestCase
     }
 
     #[DataProvider('provideStarGroups')]
-    #[Group('legacy')]
-    #[IgnoreDeprecations]
-    public function testLegacyValidateStarGroupIsDeprecated(string|array $groups)
+    public function testValidateAllGroups(string|array $groups)
     {
-        $this->expectUserDeprecationMessage('Since symfony/validator 8.3: Passing "*" as a validation group is deprecated. This name is reserved for future use.');
+        $this->metadata->addConstraint(new Callback(static fn ($value, ExecutionContextInterface $context) => $context->addViolation($context->getGroup())));
+        $this->metadata->addPropertyConstraint('firstName', new NotNull(groups: ['create', 'edit']));
+        $this->metadata->addGetterConstraint('lastName', new NotBlank(groups: ['other']));
 
-        $this->validate(new Entity(), null, $groups);
+        $violations = $this->validate(new Entity(), null, $groups);
+
+        $this->assertCount(3, $violations);
+        $this->assertSame('*', $violations[0]->getMessage());
+        $this->assertSame('firstName', $violations[1]->getPropertyPath());
+        $this->assertSame('lastName', $violations[2]->getPropertyPath());
     }
 
     public static function provideStarGroups(): iterable
     {
         yield 'string' => ['*'];
-        yield 'array' => [['Default', '*']];
+        yield 'array' => [['*']];
+        yield 'with other groups' => [['Default', '*', 'create']];
+    }
+
+    public function testValidateAllGroupsOnPropertyAndPropertyValue()
+    {
+        $this->metadata->addPropertyConstraint('firstName', new NotNull());
+        $this->metadata->addPropertyConstraint('firstName', new NotBlank(groups: ['create']));
+
+        $this->assertCount(2, $this->validateProperty(new Entity(), 'firstName', ['*']));
+        $this->assertCount(2, $this->validatePropertyValue(Entity::class, 'firstName', null, '*'));
+    }
+
+    public function testValidateAllGroupsOnExplicitConstraintsOnlyOnce()
+    {
+        $constraints = [new NotBlank(groups: ['create', 'edit']), new NotNull()];
+
+        $this->assertCount(2, $this->validate(null, $constraints, ['create', '*', '*']));
+    }
+
+    public function testValidateAllGroupsSkipsConstraintsThatBelongToNoGroup()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $this->metadata->addPropertyConstraint('firstName', new NotNull(groups: []));
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: [], restrictGroups: false));
+        $this->referenceMetadata->addPropertyConstraint('value', new NotNull());
+
+        $this->assertCount(0, $this->validate($entity, null, '*'));
+    }
+
+    public function testValidateAllGroupsSkipsTheDefaultGroupSequence()
+    {
+        $this->metadata->setGroupSequence(['Entity', 'second']);
+        $this->metadata->addPropertyConstraint('firstName', new NotNull());
+        $this->metadata->addPropertyConstraint('firstName', new NotBlank(groups: ['second']));
+        $this->metadata->addPropertyConstraint('lastName', new NotNull(groups: ['other']));
+
+        $this->assertCount(1, $this->validate(new Entity()));
+        $this->assertCount(3, $this->validate(new Entity(), null, ['*']));
+    }
+
+    public function testValidateAllGroupsCascadesToGroupsOnlyDefinedOnTheChild()
+    {
+        $entity = new Entity();
+        $entity->reference = [new Reference()];
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+        $this->referenceMetadata->addPropertyConstraint('value', new NotNull(groups: ['child']));
+
+        $violations = $this->validate($entity, null, ['*']);
+
+        $this->assertCount(1, $violations);
+        $this->assertSame('reference[0].value', $violations[0]->getPropertyPath());
+    }
+
+    #[DataProvider('provideCascadeRestrictions')]
+    public function testValidateAllGroupsRespectsCascadeRestrictions(bool $restrictGroups, int $expected)
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: ['trigger'], restrictGroups: $restrictGroups));
+        $this->referenceMetadata->addPropertyConstraint('value', new NotNull(groups: ['trigger']));
+        $this->referenceMetadata->addPropertyConstraint('value', new NotBlank(groups: ['other']));
+
+        $this->assertCount($expected, $this->validate($entity, null, '*'));
+    }
+
+    public static function provideCascadeRestrictions(): iterable
+    {
+        yield 'restricted' => [true, 1];
+        yield 'unrestricted' => [false, 2];
+    }
+
+    public function testValidateAllGroupsChecksNestedAlternatives()
+    {
+        $constraint = new AtLeastOneOf([
+            new IsTrue(groups: ['first']),
+            new IsFalse(groups: ['second']),
+            new NotNull(groups: []),
+        ]);
+
+        $this->assertCount(0, $this->validate(false, $constraint, '*'));
+        $this->assertCount(1, $this->validate('invalid', $constraint, '*'));
     }
 
     #[DataProvider('getInvalidGroups')]

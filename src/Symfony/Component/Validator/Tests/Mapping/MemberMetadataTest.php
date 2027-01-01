@@ -11,8 +11,6 @@
 
 namespace Symfony\Component\Validator\Tests\Mapping;
 
-use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Constraints\Collection;
 use Symfony\Component\Validator\Constraints\Composite;
@@ -74,20 +72,18 @@ class MemberMetadataTest extends TestCase
         $this->assertSame($this->metadata->getConstraints(), [$constraint]);
     }
 
-    #[Group('legacy')]
-    #[IgnoreDeprecations]
-    public function testLegacyConstraintInStarGroupIsDeprecated()
+    public function testConstraintInStarGroupIsNotAllowed()
     {
-        $this->expectUserDeprecationMessage('Since symfony/validator 8.3: Using "*" as a validation group name in the "Symfony\\Component\\Validator\\Tests\\Fixtures\\ConstraintB" constraint is deprecated. This name is reserved for future use.');
+        $this->expectException(ConstraintDefinitionException::class);
+        $this->expectExceptionMessage(\sprintf('The group "*" is not allowed in the "%s" constraint.', ConstraintB::class));
 
         $this->metadata->addConstraint(new ConstraintB(null, ['Group 1', '*']));
     }
 
-    #[Group('legacy')]
-    #[IgnoreDeprecations]
-    public function testLegacyValidInStarGroupIsDeprecated()
+    public function testValidInStarGroupIsNotAllowed()
     {
-        $this->expectUserDeprecationMessage('Since symfony/validator 8.3: Using "*" as a validation group name in the "Symfony\\Component\\Validator\\Constraints\\Valid" constraint is deprecated. This name is reserved for future use.');
+        $this->expectException(ConstraintDefinitionException::class);
+        $this->expectExceptionMessage(\sprintf('The group "*" is not allowed in the "%s" constraint.', Valid::class));
 
         $this->metadata->addConstraint(new Valid(groups: ['*']));
     }

@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+9.0
+---
+
+ * Allow passing `*` to the validator to validate all groups
+ * Disallow `*` as a group name in constraints and group sequences
+
 8.3
 ---
 

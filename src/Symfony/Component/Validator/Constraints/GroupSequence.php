@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Validator\Constraints;
 
+use Symfony\Component\Validator\Exception\GroupDefinitionException;
+
 /**
  * A sequence of validation groups.
  *
@@ -90,8 +92,7 @@ class GroupSequence
     {
         foreach ($groups as $group) {
             if ('*' === $group || (\is_array($group) && \in_array('*', $group, true))) {
-                trigger_deprecation('symfony/validator', '8.3', 'Using "*" as a validation group name in a group sequence is deprecated. This name is reserved for future use.');
-                break;
+                throw new GroupDefinitionException('The group "*" is not allowed in group sequences.');
             }
         }
 

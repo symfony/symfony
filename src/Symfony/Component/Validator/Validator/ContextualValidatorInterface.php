@@ -42,7 +42,7 @@ interface ContextualValidatorInterface
      *
      * @param mixed                                                 $value       The value to validate
      * @param Constraint|Constraint[]|null                          $constraints The constraint(s) to validate against
-     * @param string|GroupSequence|array<string|GroupSequence>|null $groups      The validation groups to validate. If none is given, "Default" is assumed
+     * @param string|GroupSequence|array<string|GroupSequence>|null $groups      The groups to validate, or "*" for all groups. Defaults to the current group or "Default"
      *
      * @return $this
      */
@@ -53,7 +53,7 @@ interface ContextualValidatorInterface
      * for this property.
      *
      * @param string                                                $propertyName The name of the validated property
-     * @param string|GroupSequence|array<string|GroupSequence>|null $groups       The validation groups to validate. If none is given, "Default" is assumed
+     * @param string|GroupSequence|array<string|GroupSequence>|null $groups       The groups to validate, or "*" for all groups. Defaults to the current group or "Default"
      *
      * @return $this
      */
@@ -66,7 +66,7 @@ interface ContextualValidatorInterface
      * @param object|string                                         $objectOrClass The object or its class name
      * @param string                                                $propertyName  The name of the property
      * @param mixed                                                 $value         The value to validate against the property's constraints
-     * @param string|GroupSequence|array<string|GroupSequence>|null $groups        The validation groups to validate. If none is given, "Default" is assumed
+     * @param string|GroupSequence|array<string|GroupSequence>|null $groups        The groups to validate, or "*" for all groups. Defaults to the current group or "Default"
      *
      * @return $this
      */

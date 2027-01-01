@@ -295,10 +295,6 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
     protected function normalizeGroups(string|GroupSequence|array $groups): array
     {
         if (!\is_array($groups)) {
-            if ('*' === $groups) {
-                trigger_deprecation('symfony/validator', '8.3', 'Passing "*" as a validation group is deprecated. This name is reserved for future use.');
-            }
-
             return [$groups];
         }
 
@@ -312,13 +308,9 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
             }
 
             $groups[$key] = (string) $group;
-
-            if ('*' === $groups[$key]) {
-                trigger_deprecation('symfony/validator', '8.3', 'Passing "*" as a validation group is deprecated. This name is reserved for future use.');
-            }
         }
 
-        return $groups;
+        return \in_array('*', $groups, true) ? ['*'] : $groups;
     }
 
     /**
@@ -673,7 +665,7 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
 
         // A Valid constraint carrying groups only cascades when one of them is being validated
         if ($metadata instanceof GenericMetadata && null !== $cascadeGroups = $metadata->getCascadeGroups()) {
-            if (!array_intersect($groups, $cascadeGroups)) {
+            if (!$cascadeGroups || (!\in_array('*', $groups, true) && !array_intersect($groups, $cascadeGroups))) {
                 return;
             }
         }
@@ -794,8 +786,9 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
     {
         $context->setGroup($group);
 
-        foreach ($metadata->findConstraints($group) as $constraint) {
-            if ($constraint instanceof Existence) {
+        $constraints = '*' === $group ? $metadata->getConstraints() : $metadata->findConstraints($group);
+        foreach ($constraints as $constraint) {
+            if ($constraint instanceof Existence || ('*' === $group && [] === $constraint->groups)) {
                 continue;
             }
 

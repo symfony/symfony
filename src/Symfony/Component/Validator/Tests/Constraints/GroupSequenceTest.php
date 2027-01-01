@@ -11,10 +11,9 @@
 
 namespace Symfony\Component\Validator\Tests\Constraints;
 
-use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Constraints\GroupSequence;
+use Symfony\Component\Validator\Exception\GroupDefinitionException;
 
 /**
  * @author Bernhard Schussek <bschussek@gmail.com>
@@ -40,20 +39,18 @@ class GroupSequenceTest extends TestCase
         $this->assertFalse($sequence->cascadeCurrentGroup);
     }
 
-    #[Group('legacy')]
-    #[IgnoreDeprecations]
-    public function testLegacyStarGroupIsDeprecated()
+    public function testStarGroupIsNotAllowed()
     {
-        $this->expectUserDeprecationMessage('Since symfony/validator 8.3: Using "*" as a validation group name in a group sequence is deprecated. This name is reserved for future use.');
+        $this->expectException(GroupDefinitionException::class);
+        $this->expectExceptionMessage('The group "*" is not allowed in group sequences.');
 
         new GroupSequence(['Group 1', '*']);
     }
 
-    #[Group('legacy')]
-    #[IgnoreDeprecations]
-    public function testLegacyStarGroupInNestedGroupsIsDeprecated()
+    public function testStarGroupInNestedGroupsIsNotAllowed()
     {
-        $this->expectUserDeprecationMessage('Since symfony/validator 8.3: Using "*" as a validation group name in a group sequence is deprecated. This name is reserved for future use.');
+        $this->expectException(GroupDefinitionException::class);
+        $this->expectExceptionMessage('The group "*" is not allowed in group sequences.');
 
         new GroupSequence(['Group 1', ['Group 2', '*']]);
     }

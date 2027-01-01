@@ -34,15 +34,16 @@ class AtLeastOneOfValidator extends ConstraintValidator
         $baseViolations = $baseMessageContext->getViolations();
         $messages = [(string) $baseViolations->get(\count($baseViolations) - 1)->getMessage()];
 
+        $group = $this->context->getGroup();
         foreach ($constraint->constraints as $key => $item) {
-            if (!\in_array($this->context->getGroup(), $item->groups, true)) {
+            if ([] === $item->groups || ('*' !== $group && !\in_array($group, $item->groups, true))) {
                 continue;
             }
 
             $context = $this->context;
             $executionContext = clone $this->context;
             $executionContext->setNode($value, $this->context->getObject(), $this->context->getMetadata(), $this->context->getPropertyPath());
-            $violations = $validator->inContext($executionContext)->validate($value, $item, $this->context->getGroup())->getViolations();
+            $violations = $validator->inContext($executionContext)->validate($value, $item, $group)->getViolations();
             $this->context = $context;
 
             if (\count($this->context->getViolations()) === \count($violations)) {

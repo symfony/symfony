@@ -30,9 +30,14 @@ class ValidValidator extends ConstraintValidator
             return;
         }
 
+        $groups = $this->context->getGroup();
+        if ('*' === $groups && $constraint->restrictGroups && null !== $constraint->groups) {
+            $groups = $constraint->groups;
+        }
+
         $this->context
             ->getValidator()
             ->inContext($this->context)
-            ->validate($value, $constraint->traverse ? null : new Valid(traverse: false), $this->context->getGroup());
+            ->validate($value, $constraint->traverse ? null : new Valid(traverse: false), $groups);
     }
 }

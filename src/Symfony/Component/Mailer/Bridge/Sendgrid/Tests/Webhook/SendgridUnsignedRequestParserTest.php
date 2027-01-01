@@ -45,6 +45,26 @@ class SendgridUnsignedRequestParserTest extends AbstractRequestParserTestCase
         $this->assertSame(['delivered', 'open'], \array_map(static fn ($event) => $event->getName(), $events));
     }
 
+    public function testAccountEventDoesNotDiscardTheOtherEventsOfTheBatch()
+    {
+        $account = ['event' => 'account_status_change', 'sg_event_id' => 'account-event-id', 'timestamp' => 1709142428, 'type' => 'compliance_suspend'];
+        $bounce = ['email' => 'hello@world.com', 'event' => 'bounce', 'sg_event_id' => 'event-id', 'sg_message_id' => 'message-id', 'timestamp' => 1709142428];
+
+        foreach ([[$account, $bounce], [$bounce, $account]] as $batch) {
+            $events = $this->createRequestParser()->parse($this->createRequest(json_encode($batch)), '');
+
+            $this->assertSame(['bounce'], \array_map(static fn ($event) => $event->getName(), $events));
+        }
+    }
+
+    public function testEmptyBatch()
+    {
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Payload is malformed.');
+
+        $this->createRequestParser()->parse($this->createRequest('[]'), '');
+    }
+
     public function testBatchWithUnsupportedEventsOnly()
     {
         $this->expectException(RejectWebhookException::class);

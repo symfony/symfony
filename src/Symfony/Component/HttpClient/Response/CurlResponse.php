@@ -448,7 +448,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
         $length = \strlen($data);
 
         // A single line feed is a valid line terminator too, see RFC 9112 section 2.2
-        $data = rtrim($data, "\r\n")."\r\n";
+        $data = rtrim($data, "\r\n");
 
         $waitFor = @curl_getinfo($ch, \CURLINFO_PRIVATE) ?: '_0';
 
@@ -463,16 +463,16 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
 
         $statusCode = curl_getinfo($ch, \CURLINFO_RESPONSE_CODE);
 
-        if ($statusCode !== $info['http_code'] && !preg_match("#^HTTP/\d+(?:\.\d+)? {$statusCode}(?: |\r\n$)#", $data)) {
+        if ($statusCode !== $info['http_code'] && !preg_match("#^HTTP/\d+(?:\.\d+)? {$statusCode}(?: |$)#", $data)) {
             return $length; // Ignore headers from responses to CONNECT requests
         }
 
-        if ("\r\n" !== $data) {
+        if ('' !== $data) {
             // Regular header line: add it to the list
-            self::addResponseHeaders([substr($data, 0, -2)], $info, $headers);
+            self::addResponseHeader($data, $info, $headers);
 
             if (!str_starts_with($data, 'HTTP/')) {
-                if (null === $location && 0 === stripos($data, 'Location:') && '' !== $value = trim(substr($data, 9, -2))) {
+                if (null === $location && 0 === stripos($data, 'Location:') && '' !== $value = trim(substr($data, 9))) {
                     // curl ignores empty Location headers
                     $location = $value;
                 }

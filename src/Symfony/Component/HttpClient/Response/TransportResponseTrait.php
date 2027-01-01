@@ -114,24 +114,35 @@ trait TransportResponseTrait
      */
     abstract protected static function select(ClientState $multi, float $timeout): int;
 
-    private static function addResponseHeaders(array $responseHeaders, array &$info, array &$headers, string &$debug = ''): void
+    private static function addResponseHeaders(array $responseHeaders, array &$info, array &$headers, ?string &$debug = null): void
     {
-        foreach ($responseHeaders as $h) {
-            if (11 <= \strlen($h) && '/' === $h[4] && preg_match('#^HTTP/\d+(?:\.\d+)? (\d\d\d)(?: |$)#', $h, $m)) {
-                if ($headers) {
-                    $debug .= "< \r\n";
-                    $headers = [];
-                }
-                $info['http_code'] = (int) $m[1];
-            } elseif (2 === \count($m = explode(':', $h, 2))) {
-                $headers[strtolower($m[0])][] = ltrim($m[1]);
-            }
-
-            $debug .= "< {$h}\r\n";
-            $info['response_headers'][] = $h;
+        foreach ($responseHeaders as $header) {
+            self::addResponseHeader($header, $info, $headers, $debug);
         }
 
-        $debug .= "< \r\n";
+        if (null !== $debug) {
+            $debug .= "< \r\n";
+        }
+    }
+
+    private static function addResponseHeader(string $header, array &$info, array &$headers, ?string &$debug = null): void
+    {
+        if (11 <= \strlen($header) && '/' === $header[4] && preg_match('#^HTTP/\d+(?:\.\d+)? (\d\d\d)(?: |$)#', $header, $m)) {
+            if ($headers) {
+                if (null !== $debug) {
+                    $debug .= "< \r\n";
+                }
+                $headers = [];
+            }
+            $info['http_code'] = (int) $m[1];
+        } elseif (2 === \count($m = explode(':', $header, 2))) {
+            $headers[strtolower($m[0])][] = ltrim($m[1]);
+        }
+
+        if (null !== $debug) {
+            $debug .= "< {$header}\r\n";
+        }
+        $info['response_headers'][] = $header;
     }
 
     /**

@@ -31,6 +31,14 @@ class NativeHttpClientTest extends HttpClientTestCase
         return new NativeHttpClient([], 'testBackpressureDuringInterleavedRequests' === $testCase ? 1 : 6);
     }
 
+    public function testDebugIncludesResponseHeaders()
+    {
+        $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'http://localhost:'.self::port().'/');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('< '.implode("\r\n< ", $response->getInfo('response_headers'))."\r\n< \r\n", $response->getInfo('debug'));
+    }
+
     #[TestWith(['/body', false])]
     #[TestWith(['/chunked', false])]
     #[TestWith(['/body', true])]

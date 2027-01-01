@@ -12,6 +12,7 @@ CHANGELOG
  * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
  * Add support for `AbstractNormalizer::IGNORED_ATTRIBUTES` in `ConstraintViolationListNormalizer`
  * Resolve the type of mapped property paths when denormalizing
+ * Replace the current value of a property when `deep_object_to_populate` is enabled and the data name another type of its discriminator map
 
 8.2
 ---

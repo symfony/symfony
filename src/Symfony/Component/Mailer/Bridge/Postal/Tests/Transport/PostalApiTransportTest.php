@@ -87,6 +87,21 @@ class PostalApiTransportTest extends TestCase
         $this->assertSame('foobar', $message->getMessageId());
     }
 
+    public function testCustomHeadersAndSeveralReplyTo()
+    {
+        $email = (new Email())->replyTo(new Address('foo@example.com', 'Foo'), 'bar@example.com');
+        $email->getHeaders()
+            ->addIdHeader('In-Reply-To', 'first@example.com')
+            ->addTextHeader('X-Custom', 'value');
+        $envelope = new Envelope(new Address('alice@example.com'), [new Address('bob@example.com')]);
+
+        $method = new \ReflectionMethod(PostalApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new PostalApiTransport('TOKEN', 'postal.localhost'), $email, $envelope);
+
+        $this->assertSame(['In-Reply-To' => '<first@example.com>', 'X-Custom' => 'value'], $payload['headers']);
+        $this->assertSame('"Foo" <foo@example.com>, bar@example.com', $payload['reply_to']);
+    }
+
     public function testSendThrowsWhenPostalReportsAnErrorInTheBody()
     {
         $client = new MockHttpClient(new JsonMockResponse(['status' => 'error', 'data' => ['message' => 'No recipients']]));

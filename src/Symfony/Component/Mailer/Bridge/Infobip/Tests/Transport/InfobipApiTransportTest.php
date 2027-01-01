@@ -388,6 +388,24 @@ class InfobipApiTransportTest extends TestCase
         );
     }
 
+    public function testSendEmailWithCustomHeaders()
+    {
+        $email = $this->basicValidEmail()->replyTo('reply@example.com')->returnPath('bounces@example.com');
+        $email->getHeaders()
+            ->addIdHeader('In-Reply-To', 'first@example.com')
+            ->addTextHeader('X-Custom', str_repeat('é', 50))
+            ->addTextHeader('X-Infobip-Track', 'false');
+
+        $this->transport->send($email);
+
+        $this->assertSame(1, preg_match('/name="headers"\r\n\r\n(.*)\r\n--/', $this->response->getRequestOptions()['body'], $matches));
+        $headers = json_decode($matches[1], true);
+        $this->assertSame(['In-Reply-To', 'X-Custom'], array_keys($headers));
+        $this->assertSame('<first@example.com>', $headers['In-Reply-To']);
+        $this->assertStringNotContainsString("\r\n", $headers['X-Custom']);
+        $this->assertStringStartsWith('=?utf-8?Q?', $headers['X-Custom']);
+    }
+
     public function testSendMinimalEmailWithSuccess()
     {
         $email = (new Email())

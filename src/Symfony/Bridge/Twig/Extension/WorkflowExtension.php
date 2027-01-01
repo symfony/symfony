@@ -74,9 +74,9 @@ final class WorkflowExtension extends AbstractExtension
      * Returns true if the place is marked.
      */
     #[AsTwigFunction('workflow_has_marked_place')]
-    public function hasMarkedPlace(object $subject, string $placeName, ?string $name = null): bool
+    public function hasMarkedPlace(object $subject, \BackedEnum|string $placeName, ?string $name = null): bool
     {
-        return $this->workflowRegistry->get($subject, $name)->getMarking($subject)->has($placeName);
+        return $this->workflowRegistry->get($subject, $name)->getMarking($subject)->has($placeName instanceof \BackedEnum ? $placeName->value : $placeName);
     }
 
     /**
@@ -99,18 +99,18 @@ final class WorkflowExtension extends AbstractExtension
     /**
      * Returns the metadata for a specific subject.
      *
-     * @param string|Transition|null $metadataSubject Use null to get workflow metadata
-     *                                                Use a string (the place name) to get place metadata
-     *                                                Use a Transition instance to get transition metadata
+     * @param \BackedEnum|string|Transition|null $metadataSubject Use null to get workflow metadata
+     *                                                            Use a string (the place name) or an enum case to get place metadata
+     *                                                            Use a Transition instance to get transition metadata
      */
     #[AsTwigFunction('workflow_metadata')]
-    public function getMetadata(object $subject, string $key, string|Transition|null $metadataSubject = null, ?string $name = null): mixed
+    public function getMetadata(object $subject, string $key, \BackedEnum|string|Transition|null $metadataSubject = null, ?string $name = null): mixed
     {
         return $this
             ->workflowRegistry
             ->get($subject, $name)
             ->getMetadataStore()
-            ->getMetadata($key, $metadataSubject)
+            ->getMetadata($key, $metadataSubject instanceof \BackedEnum ? $metadataSubject->value : $metadataSubject)
         ;
     }
 

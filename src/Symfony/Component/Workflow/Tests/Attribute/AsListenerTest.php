@@ -14,6 +14,7 @@ namespace Symfony\Component\Workflow\Tests\Attribute;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Workflow\Attribute;
+use Symfony\Component\Workflow\Tests\Fixtures\Places;
 
 class AsListenerTest extends TestCase
 {
@@ -88,6 +89,14 @@ class AsListenerTest extends TestCase
         $attribute = new $class(place: 'some');
 
         $this->assertSame(\sprintf('workflow.%s.%s.some', Attribute\AsWorkflow::NAME_PLACEHOLDER, $keyword), $attribute->event);
+    }
+
+    #[DataProvider('providePlaceWithoutWorkflow')]
+    public function testPlaceCanBeAnEnumCase(string $class, string $keyword)
+    {
+        $attribute = new $class('w', Places::A);
+
+        $this->assertSame(\sprintf('workflow.w.%s.a', $keyword), $attribute->event);
     }
 
     public static function providePlaceWithoutWorkflow(): iterable

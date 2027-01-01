@@ -335,6 +335,28 @@ class Connection implements ResetInterface
         }
     }
 
+    public function getQueueWaitingTime(array $message): ?int
+    {
+        if (null === $receivedAt = $this->deliveredAt[$message['id']] ?? null) {
+            return null;
+        }
+
+        // A negative delay can put available_at before created_at.
+        $start = $message['delivered_at'] ?? max($message['created_at'], $message['available_at']);
+        try {
+            $availableAt = (new \DateTimeImmutable($start, $receivedAt->getTimezone()))->getTimestamp();
+        } catch (\DateMalformedStringException|\DateRangeError) {
+            return null;
+        }
+
+        if (isset($message['delivered_at'])) {
+            // A redelivery becomes possible only after the previous delivery or keepalive times out.
+            $availableAt += $this->configuration['redeliver_timeout'];
+        }
+
+        return max(0, $receivedAt->getTimestamp() - $availableAt);
+    }
+
     public function ack(string $id): bool
     {
         unset($this->deliveredAt[$id]);

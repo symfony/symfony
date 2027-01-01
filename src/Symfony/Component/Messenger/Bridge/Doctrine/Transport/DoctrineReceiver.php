@@ -87,7 +87,7 @@ class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInte
             return [];
         }
 
-        return array_map($this->createEnvelopeFromData(...), $doctrineEnvelopes);
+        return \array_map(fn (array $data) => $this->createEnvelopeFromData($data, $this->connection->getQueueWaitingTime($data)), $doctrineEnvelopes);
     }
 
     public function ack(Envelope $envelope): void
@@ -179,10 +179,10 @@ class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInte
         return $envelope->last(DoctrineReceivedStamp::class)?->getId() ?? throw new LogicException('No DoctrineReceivedStamp found on the Envelope.');
     }
 
-    private function createEnvelopeFromData(array $data): Envelope
+    private function createEnvelopeFromData(array $data, ?int $queueWaitingTime = null): Envelope
     {
         $stamps = [
-            new DoctrineReceivedStamp($data['id']),
+            new DoctrineReceivedStamp($data['id'], $queueWaitingTime),
             new TransportMessageIdStamp($data['id']),
         ];
 

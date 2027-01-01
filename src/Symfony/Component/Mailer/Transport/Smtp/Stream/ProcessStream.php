@@ -260,59 +260,61 @@ final class ProcessStream extends AbstractStream
         $timedOut = $this->timedOut;
         $deadline = $this->deadline ?? (microtime(true) + $this->timeout);
         $errIsTempFile = $this->errIsTempFile;
+        $process = $this->stream;
+        $in = $this->in;
+        $outPipe = $this->out;
+        $errHandle = $this->err;
         $this->timedOut = false;
         $this->deadline = null;
         $this->errIsTempFile = false;
+        parent::terminate();
 
         if ($timedOut) {
-            if (\is_resource($this->in)) {
-                fclose($this->in);
+            if (\is_resource($in)) {
+                fclose($in);
             }
-            if (\is_resource($this->out)) {
-                fclose($this->out);
+            if (\is_resource($outPipe)) {
+                fclose($outPipe);
             }
-            if (\is_resource($this->err)) {
-                fclose($this->err);
+            if (\is_resource($errHandle)) {
+                fclose($errHandle);
             }
-            $this->forceTerminate($this->stream);
-            parent::terminate();
+            $this->forceTerminate($process);
 
             return;
         }
 
-        if (\is_resource($this->in)) {
-            fclose($this->in);
+        if (\is_resource($in)) {
+            fclose($in);
         }
 
         $out = '';
         $err = '';
-        $status = null;
 
         while (true) {
             if ('\\' !== \DIRECTORY_SEPARATOR) {
-                if (\is_resource($this->out)) {
-                    $out .= $this->drainPipe($this->out);
+                if (\is_resource($outPipe)) {
+                    $out .= $this->drainPipe($outPipe);
                 }
-                if (!$errIsTempFile && \is_resource($this->err)) {
-                    $err .= $this->drainPipe($this->err);
+                if (!$errIsTempFile && \is_resource($errHandle)) {
+                    $err .= $this->drainPipe($errHandle);
                 }
             }
 
-            $status = proc_get_status($this->stream);
+            $status = proc_get_status($process);
             if (!$status['running']) {
                 break;
             }
 
             $remaining = $deadline - microtime(true);
             if ($remaining <= 0) {
-                if (\is_resource($this->out)) {
-                    fclose($this->out);
+                if (\is_resource($outPipe)) {
+                    fclose($outPipe);
                 }
-                if (\is_resource($this->err)) {
-                    fclose($this->err);
+                if (\is_resource($errHandle)) {
+                    fclose($errHandle);
                 }
-                $this->forceTerminate($this->stream);
-                parent::terminate();
+                $this->forceTerminate($process);
 
                 throw $this->createTimeoutException();
             }
@@ -320,11 +322,11 @@ final class ProcessStream extends AbstractStream
             $wait = min($remaining, 0.01);
             $read = [];
             if ('\\' !== \DIRECTORY_SEPARATOR) {
-                if (\is_resource($this->out) && !feof($this->out)) {
-                    $read[] = $this->out;
+                if (\is_resource($outPipe) && !feof($outPipe)) {
+                    $read[] = $outPipe;
                 }
-                if (!$errIsTempFile && \is_resource($this->err) && !feof($this->err)) {
-                    $read[] = $this->err;
+                if (!$errIsTempFile && \is_resource($errHandle) && !feof($errHandle)) {
+                    $read[] = $errHandle;
                 }
             }
             if ([] !== $read) {
@@ -337,29 +339,27 @@ final class ProcessStream extends AbstractStream
             }
         }
 
-        if (\is_resource($this->out)) {
-            $out .= $this->drainPipe($this->out);
-            fclose($this->out);
+        if (\is_resource($outPipe)) {
+            $out .= $this->drainPipe($outPipe);
+            fclose($outPipe);
         }
-        if (!$errIsTempFile && \is_resource($this->err)) {
-            $err .= $this->drainPipe($this->err);
-            fclose($this->err);
+        if (!$errIsTempFile && \is_resource($errHandle)) {
+            $err .= $this->drainPipe($errHandle);
+            fclose($errHandle);
         }
 
-        $closeCode = proc_close($this->stream);
-        $exitCode = 0 <= ($status['exitcode'] ?? -1) ? $status['exitcode'] : $closeCode;
+        $closeCode = proc_close($process);
+        $exitCode = 0 <= $status['exitcode'] ? $status['exitcode'] : $closeCode;
 
-        if ($errIsTempFile && \is_resource($this->err)) {
-            rewind($this->err);
-            $err = stream_get_contents($this->err);
-            fclose($this->err);
+        if ($errIsTempFile && \is_resource($errHandle)) {
+            rewind($errHandle);
+            $err = stream_get_contents($errHandle);
+            fclose($errHandle);
         }
 
         if (0 !== $exitCode && !$this->interactive) {
             $errorMessage = 'Process failed with exit code '.$exitCode.': '.$out.$err;
         }
-
-        parent::terminate();
 
         if (isset($errorMessage)) {
             throw new TransportException($errorMessage);

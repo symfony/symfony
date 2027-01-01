@@ -260,7 +260,7 @@ class SendmailTransportTest extends TestCase
         $sendmailTransport = new SendmailTransport();
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf('The "timeout" option is not valid: it must be a positive number of seconds, "%s" given.', $timeout));
+        $this->expectExceptionMessage(\sprintf('The "timeout" option is not valid: it must be a positive number of seconds, "%s" given.', is_nan($timeout) ? 'NAN' : $timeout));
 
         $sendmailTransport->setTimeout($timeout);
     }

@@ -83,7 +83,7 @@ class SendmailTransport extends AbstractTransport
     public function setTimeout(?float $timeout): static
     {
         if (null !== $timeout && (!is_finite($timeout) || $timeout <= 0)) {
-            throw new InvalidArgumentException(\sprintf('The "timeout" option is not valid: it must be a positive number of seconds, "%s" given.', $timeout));
+            throw new InvalidArgumentException(\sprintf('The "timeout" option is not valid: it must be a positive number of seconds, "%s" given.', is_nan($timeout) ? 'NAN' : $timeout));
         }
 
         $this->stream->setTimeout($timeout);

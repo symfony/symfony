@@ -45,7 +45,7 @@ final class OneSignalTransport extends AbstractTransport
             return \sprintf('onesignal://%s@%s', urlencode($this->appId), $this->getEndpoint());
         }
 
-        return \sprintf('onesignal://%s@%s?recipientId=%s', urlencode($this->appId), $this->getEndpoint(), $this->defaultRecipientId);
+        return \sprintf('onesignal://%s@%s?defaultRecipientId=%s', urlencode($this->appId), $this->getEndpoint(), $this->defaultRecipientId);
     }
 
     public function supports(MessageInterface $message): bool

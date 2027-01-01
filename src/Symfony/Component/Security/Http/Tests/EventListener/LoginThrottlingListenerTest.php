@@ -26,15 +26,18 @@ use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\RateLimiter\Storage\StorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Symfony\Component\Security\Http\Authenticator\RememberMeAuthenticator;
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
 use Symfony\Component\Security\Http\Event\LoginFailureEvent;
 use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 use Symfony\Component\Security\Http\EventListener\LoginThrottlingListener;
 use Symfony\Component\Security\Http\RateLimiter\DefaultLoginRateLimiter;
+use Symfony\Component\Security\Http\RememberMe\RememberMeHandlerInterface;
 use Symfony\Component\Security\Http\Tests\Fixtures\DummyAuthenticator;
 
 class LoginThrottlingListenerTest extends TestCase
@@ -445,6 +448,58 @@ class LoginThrottlingListenerTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testRememberMeCookiesAreNotThrottled()
+    {
+        $this->requestStack->push($this->createRequest());
+        $passport = $this->createPassport('wouter');
+
+        for ($i = 0; $i < 3; ++$i) {
+            $this->listener->checkPassport($this->createCheckPassportEvent($passport));
+            $this->listener->onFailedLogin($this->createLoginFailedEvent($passport));
+        }
+
+        $this->listener->checkPassport(new CheckPassportEvent($this->createRememberMeAuthenticator(), $passport));
+
+        $this->expectException(TooManyLoginAttemptsAuthenticationException::class);
+        $this->listener->checkPassport($this->createCheckPassportEvent($passport));
+    }
+
+    public function testRememberMeCookiesAreNotCounted()
+    {
+        $this->requestStack->push($this->createRequest());
+        $passport = $this->createPassport('wouter');
+        $authenticator = $this->createRememberMeAuthenticator();
+
+        for ($i = 0; $i < 6; ++$i) {
+            $this->listener->checkPassport(new CheckPassportEvent($authenticator, $passport));
+            $this->listener->onFailedLogin(new LoginFailureEvent(new AuthenticationException(), $authenticator, $this->requestStack->getCurrentRequest(), null, 'main', $passport));
+        }
+
+        for ($i = 0; $i < 3; ++$i) {
+            $this->listener->checkPassport($this->createCheckPassportEvent($passport));
+        }
+
+        $this->expectException(TooManyLoginAttemptsAuthenticationException::class);
+        $this->listener->checkPassport($this->createCheckPassportEvent($passport));
+    }
+
+    public function testRememberMeCookiesDoNotResetThrottling()
+    {
+        $this->requestStack->push($this->createRequest());
+        $passport = $this->createPassport('wouter');
+        $authenticator = $this->createRememberMeAuthenticator();
+
+        for ($i = 0; $i < 3; ++$i) {
+            $this->listener->checkPassport($this->createCheckPassportEvent($passport));
+            $this->listener->onFailedLogin($this->createLoginFailedEvent($passport));
+        }
+
+        $this->listener->onSuccessfulLogin(new LoginSuccessEvent($authenticator, $passport, new NullToken(), $this->requestStack->getCurrentRequest(), null, 'main'));
+
+        $this->expectException(TooManyLoginAttemptsAuthenticationException::class);
+        $this->listener->checkPassport($this->createCheckPassportEvent($passport));
+    }
+
     private function createPassport($username)
     {
         return new SelfValidatingPassport(new UserBadge($username));
@@ -463,6 +518,11 @@ class LoginThrottlingListenerTest extends TestCase
     private function createCheckPassportEvent($passport)
     {
         return new CheckPassportEvent(new DummyAuthenticator(), $passport);
+    }
+
+    private function createRememberMeAuthenticator()
+    {
+        return new RememberMeAuthenticator($this->createStub(RememberMeHandlerInterface::class), new TokenStorage(), 'REMEMBERME');
     }
 
     private function createRequest($ip = '192.168.1.0')

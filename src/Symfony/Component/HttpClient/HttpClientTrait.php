@@ -277,6 +277,11 @@ trait HttpClientTrait
             $options['extra']['on_default_trace_content']($defaultOptions['extra']['trace_content']);
         }
 
+        if (isset($options['extra']['on_default_timeout'], $defaultOptions['timeout']) && !\array_key_exists('timeout', $options)) {
+            // Set by QueueingHttpClient, to know about the idle timeout that the client it decorates sets by default
+            $options['extra']['on_default_timeout']((float) $defaultOptions['timeout']);
+        }
+
         $defaultCredentials += array_diff_key(array_filter(array_intersect_key($defaultOptions, ['auth_basic' => true, 'auth_bearer' => true, 'auth_ntlm' => true])), $options);
         $options += $defaultOptions;
 

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Messenger\Bridge\Doctrine\Transport;
 
+use Doctrine\DBAL\Connection as DBALConnection;
 use Doctrine\DBAL\Exception as DBALException;
 
 /**
@@ -24,7 +25,17 @@ use Doctrine\DBAL\Exception as DBALException;
  */
 final class PostgreSqlConnection extends Connection
 {
+    /**
+     * Whether the queues that are read were notified, by table.
+     *
+     * PostgreSQL sends a notification once per session, so the transports that share a connection have to share what they read.
+     *
+     * @var \WeakMap<DBALConnection, array<array<bool>>>
+     */
+    private static \WeakMap $notifiedQueues;
+
     private bool $listening = false;
+    private ?\WeakReference $listeningConnection = null;
 
     /**
      * * check_delayed_interval: The interval to check for delayed messages, in milliseconds. Set to 0 to disable checks. Default: 60000 (1 minute)
@@ -78,8 +89,10 @@ final class PostgreSqlConnection extends Connection
         /** @var \PDO|\PgSql\Connection $nativeConnection */
         $nativeConnection = $this->driverConnection->getNativeConnection();
 
-        if (!$this->listening) {
+        // closing the connection ends the LISTEN, the previous statement started a new one
+        if (!$this->listening || $nativeConnection !== $this->listeningConnection?->get()) {
             $this->listening = true;
+            $this->listeningConnection = \WeakReference::create($nativeConnection);
 
             // Let libpq detect a disconnect before starting another transaction.
             if ($nativeConnection instanceof \PgSql\Connection && !pg_consume_input($nativeConnection)) {
@@ -92,14 +105,8 @@ final class PostgreSqlConnection extends Connection
             }
         }
 
-        $notification = match (true) {
-            $nativeConnection instanceof \PgSql\Connection => $this->getPgSqlNotification($nativeConnection, $this->configuration['get_notify_timeout']),
-            \PHP_VERSION_ID >= 80400 => $nativeConnection->getNotify(\PDO::FETCH_ASSOC, $this->configuration['get_notify_timeout']),
-            default => $nativeConnection->pgsqlGetNotify(\PDO::FETCH_ASSOC, $this->configuration['get_notify_timeout']),
-        };
         if (
-            // no notifications, or for another table or queue
-            (false === $notification || $notification['message'] !== $this->configuration['table_name'] || $notification['payload'] !== $this->configuration['queue_name'])
+            !$this->isNotified($nativeConnection)
             // delayed messages
             && (microtime(true) * 1000 - $this->queueEmptiedAt < $this->configuration['check_delayed_interval'])
         ) {
@@ -109,6 +116,37 @@ final class PostgreSqlConnection extends Connection
         }
 
         return parent::get();
+    }
+
+    /**
+     * @param \PDO|\PgSql\Connection $nativeConnection
+     */
+    private function isNotified(object $nativeConnection): bool
+    {
+        self::$notifiedQueues ??= new \WeakMap();
+        $notifiedQueues = self::$notifiedQueues[$this->driverConnection] ?? [];
+        $tableName = $this->configuration['table_name'];
+        $queueName = $this->configuration['queue_name'];
+        $timeoutMs = ($notifiedQueues[$tableName][$queueName] ??= false) ? 0 : $this->configuration['get_notify_timeout'];
+
+        while (false !== $notification = match (true) {
+            $nativeConnection instanceof \PgSql\Connection => $this->getPgSqlNotification($nativeConnection, $timeoutMs),
+            \PHP_VERSION_ID >= 80400 => $nativeConnection->getNotify(\PDO::FETCH_ASSOC, $timeoutMs),
+            default => $nativeConnection->pgsqlGetNotify(\PDO::FETCH_ASSOC, $timeoutMs),
+        }) {
+            $timeoutMs = 0;
+            // PDO doesn't return the payload when it is empty
+            $payload = $notification['payload'] ?? '';
+            if (isset($notifiedQueues[$notification['message']][$payload])) {
+                $notifiedQueues[$notification['message']][$payload] = true;
+            }
+        }
+
+        $isNotified = $notifiedQueues[$tableName][$queueName];
+        $notifiedQueues[$tableName][$queueName] = false;
+        self::$notifiedQueues[$this->driverConnection] = $notifiedQueues;
+
+        return $isNotified;
     }
 
     private function unlisten(): void

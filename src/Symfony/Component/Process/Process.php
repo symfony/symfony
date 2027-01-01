@@ -1743,7 +1743,7 @@ class Process implements \IteratorAggregate
             return null;
         }
 
-        $pid = $this->processInformation['pid'];
+        $pid = (int) $this->processInformation['pid'];
 
         return 1 < $pid && $pid === @posix_getpgid($pid) ? $pid : null;
     }

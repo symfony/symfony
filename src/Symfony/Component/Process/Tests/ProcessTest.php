@@ -1216,10 +1216,22 @@ class ProcessTest extends TestCase
     #[RequiresPhpExtension('pcntl')]
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testStopChildrenSendsTheFinalSignalToDescendants(bool $stopImmediately)
+    public function testStopChildrenSendsTheFinalSignalToDescendants(bool $lateGroup)
     {
         $file = tmpfile();
         $process = $this->getProcess([self::$phpBin, '-r', <<<'PHP'
+            if ($argv[2]) {
+                pcntl_async_signals(true);
+                pcntl_signal(SIGTERM, static function () {
+                    if (-1 === posix_setsid()) {
+                        exit(1);
+                    }
+                });
+                echo 'ready';
+                while (posix_getpgrp() !== getmypid()) {
+                    usleep(1000);
+                }
+            }
             if (pcntl_fork()) {
                 sleep(10);
                 exit;
@@ -1230,19 +1242,22 @@ class ProcessTest extends TestCase
                 file_put_contents($argv[1], 'stopped');
                 exit;
             });
-            echo 'ready';
+            if (!$argv[2]) {
+                echo 'ready';
+            }
             sleep(10);
-            PHP, stream_get_meta_data($file)['uri']]);
-        $process->setOptions(['stop_children' => true]);
-        if ($stopImmediately) {
-            $process->setIgnoredSignals([\SIGTERM]);
+            PHP, stream_get_meta_data($file)['uri'], (int) $lateGroup]);
+        if (!$lateGroup) {
+            $process->setOptions(['stop_children' => true]);
         }
         $process->start();
-        if (!$stopImmediately) {
-            $this->assertTrue($process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')));
+        $this->assertTrue($process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')));
+        if ($lateGroup) {
+            // Simulate a launcher that only creates its session after stop() sends SIGTERM.
+            (new \ReflectionProperty(Process::class, 'options'))->setValue($process, ['stop_children' => true]);
         }
 
-        $process->stop($stopImmediately ? 1 : 0.1, \SIGUSR1);
+        $process->stop($lateGroup ? 1 : 0.1, \SIGUSR1);
         $deadline = microtime(true) + 2;
         while (!fstat($file)['size'] && microtime(true) < $deadline) {
             usleep(1000);

@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Make `DoctrineReceiver` and `DoctrineTransport` implement `BatchKeepaliveReceiverInterface` to renew several deliveries per statement on PostgreSQL
  * Report the number of messages awaiting acknowledgement in `getQueueStats()`
  * Implement `QueueStatsAwareInterface` to report queue statistics for the Doctrine transport
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`

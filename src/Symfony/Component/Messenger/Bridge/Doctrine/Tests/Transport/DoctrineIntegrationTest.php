@@ -133,6 +133,74 @@ class DoctrineIntegrationTest extends TestCase
         $this->assertEqualsCanonicalizing(['101', '102'], \array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $redelivered));
     }
 
+    #[Group('time-sensitive')]
+    public function testBatchKeepaliveRenewsEachDelivery()
+    {
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $transport->send(new Envelope(new DummyMessage('first')));
+        $transport->send(new Envelope(new DummyMessage('second')));
+        $envelopes = $transport->get(2);
+
+        sleep(3600);
+        $transport->keepaliveBatch($envelopes, 5);
+        sleep(1);
+        $this->assertSame([], $transport->get(2));
+
+        foreach ($envelopes as $envelope) {
+            $transport->release($envelope);
+        }
+        $this->assertCount(2, $transport->get(2));
+    }
+
+    #[Group('time-sensitive')]
+    public function testBatchKeepaliveContinuesAfterAnIndividualUpdateFails()
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $this->driverConnection->getConfiguration());
+        $connection = new Connection([], $db);
+        $first = $connection->send('first', []);
+        $second = $connection->send('second', []);
+        $connection->get(2);
+        $db->executeStatement("CREATE TRIGGER fail_first_update BEFORE UPDATE ON messenger_messages WHEN OLD.id = 1 BEGIN SELECT RAISE(ABORT, 'Update failed'); END");
+
+        sleep(3600);
+        try {
+            $connection->keepaliveBatch([$first, $second]);
+            $this->fail('The first update should have failed.');
+        } catch (TransportException $e) {
+            $this->assertStringContainsString('Update failed', $e->getMessage());
+        }
+
+        sleep(1);
+        $db->executeStatement('DROP TRIGGER fail_first_update');
+        $this->assertSame(['first'], array_column($connection->get(2), 'body'));
+    }
+
+    public function testBatchKeepaliveRespectsOverriddenKeepalive()
+    {
+        $transport = new class($this->connection, new PhpSerializer()) extends DoctrineTransport {
+            public array $keptAlive = [];
+
+            public function keepalive(Envelope $envelope, ?int $seconds = null): void
+            {
+                $this->keptAlive[] = [$envelope, $seconds];
+                if (1 === \count($this->keptAlive)) {
+                    throw new TransportException('First keepalive failed.');
+                }
+            }
+        };
+        $first = new Envelope(new DummyMessage('first'));
+        $second = new Envelope(new DummyMessage('second'));
+
+        try {
+            $transport->keepaliveBatch([$first, $second], 5);
+            $this->fail('The first keepalive should have failed.');
+        } catch (TransportException $e) {
+            $this->assertSame('First keepalive failed.', $e->getMessage());
+        }
+
+        $this->assertSame([[$first, 5], [$second, 5]], $transport->keptAlive);
+    }
+
     public function testBatchAcknowledgementsRespectOverriddenAck()
     {
         $transport = new class($this->connection, new PhpSerializer()) extends DoctrineTransport {

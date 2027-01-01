@@ -150,6 +150,32 @@ class DoctrinePostgreSqlIntegrationTest extends TestCase
         $this->assertNull($this->getDeliveredAt($id));
     }
 
+    #[Group('time-sensitive')]
+    public function testBatchKeepaliveOnlyRenewsDeliveriesStillOwnedByTheWorker()
+    {
+        $first = $this->connection->send('first', []);
+        $this->connection->get();
+
+        sleep(3601);
+        $other = new PostgreSqlConnection(['table_name' => 'queue_table'], $this->driverConnection);
+        $this->assertSame($first, (string) $other->get()[0]['id']);
+        $redeliveredAt = $this->getDeliveredAt($first);
+        $second = $this->connection->send('second', []);
+        $this->connection->get();
+
+        sleep(1);
+        $this->connection->keepaliveBatch([$first, $second]);
+        $this->assertSame($redeliveredAt, $this->getDeliveredAt($first));
+        $this->assertGreaterThan($redeliveredAt, $this->getDeliveredAt($second));
+
+        // Both rows now have the same timestamp, but only the second belongs to this worker.
+        $other->keepalive($first);
+        $this->connection->release($first);
+        $this->connection->release($second);
+        $this->assertNotNull($this->getDeliveredAt($first));
+        $this->assertNull($this->getDeliveredAt($second));
+    }
+
     public function testReleaseNotifiesTheWorkersThatWaitForAMessage()
     {
         $waitingConnection = new PostgreSqlConnection(['table_name' => 'queue_table'], DriverManager::getConnection($this->driverConnection->getParams(), $this->driverConnection->getConfiguration()));

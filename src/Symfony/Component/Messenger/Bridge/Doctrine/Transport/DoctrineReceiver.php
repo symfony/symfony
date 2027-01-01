@@ -20,7 +20,7 @@ use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
-use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
@@ -30,7 +30,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
  */
-class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface
+class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInterface, BatchKeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface
 {
     private const MAX_RETRIES = 3;
     // How long, in seconds, ack() and reject() wait for a lost connection to come back: less than the 10 seconds supervisor gives a worker to stop by default
@@ -116,6 +116,28 @@ class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInte
     public function keepalive(Envelope $envelope, ?int $seconds = null): void
     {
         $this->connection->keepalive($this->findDoctrineReceivedStampId($envelope), $seconds);
+    }
+
+    public function keepaliveBatch(array $envelopes, ?int $seconds = null): void
+    {
+        if (self::class !== static::class && self::class !== (new \ReflectionMethod($this, 'keepalive'))->class) {
+            $failure = null;
+            foreach ($envelopes as $envelope) {
+                try {
+                    $this->keepalive($envelope, $seconds);
+                } catch (\Throwable $e) {
+                    $failure ??= $e;
+                }
+            }
+
+            if ($failure) {
+                throw $failure;
+            }
+
+            return;
+        }
+
+        $this->connection->keepaliveBatch(\array_map($this->findDoctrineReceivedStampId(...), $envelopes), $seconds);
     }
 
     public function release(Envelope $envelope): void

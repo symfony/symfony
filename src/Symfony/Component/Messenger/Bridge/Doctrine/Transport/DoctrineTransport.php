@@ -16,7 +16,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
-use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
@@ -28,7 +28,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
  */
-class DoctrineTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, QueueStatsAwareInterface, ListableReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface
+class DoctrineTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, QueueStatsAwareInterface, ListableReceiverInterface, BatchKeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface
 {
     private DoctrineReceiver $receiver;
     private DoctrineSender $sender;
@@ -75,6 +75,28 @@ class DoctrineTransport implements TransportInterface, BatchSenderInterface, Set
     public function keepalive(Envelope $envelope, ?int $seconds = null): void
     {
         $this->getReceiver()->keepalive($envelope, $seconds);
+    }
+
+    public function keepaliveBatch(array $envelopes, ?int $seconds = null): void
+    {
+        if (self::class !== static::class && self::class !== (new \ReflectionMethod($this, 'keepalive'))->class) {
+            $failure = null;
+            foreach ($envelopes as $envelope) {
+                try {
+                    $this->keepalive($envelope, $seconds);
+                } catch (\Throwable $e) {
+                    $failure ??= $e;
+                }
+            }
+
+            if ($failure) {
+                throw $failure;
+            }
+
+            return;
+        }
+
+        $this->getReceiver()->keepaliveBatch($envelopes, $seconds);
     }
 
     public function release(Envelope $envelope): void

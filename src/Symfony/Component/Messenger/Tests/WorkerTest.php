@@ -93,6 +93,7 @@ use Symfony\Component\Messenger\Tests\Fixtures\ThirdMessage;
 use Symfony\Component\Messenger\TraceableMessageBus;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
@@ -4273,6 +4274,50 @@ class WorkerTest extends TestCase
         $worker->keepalive(2);
 
         $this->assertCount(0, $receiver->keepaliveEnvelopes);
+    }
+
+    public function testBatchKeepaliveIncludesWaitingMessagesUntilTheyAreAcknowledged()
+    {
+        $first = new Envelope(new DummyMessage('first'));
+        $second = new Envelope(new DummyMessage('second'));
+        $receiver = $this->createMock(BatchKeepaliveReceiverInterface::class);
+        $receiver->method('get')->willReturn([$first, $second]);
+        $receiver->expects($this->once())->method('keepaliveBatch')->with([$first, $second], 5);
+        $receiver->expects($this->once())->method('keepalive')->with($second, 5);
+
+        $dispatcher = $this->createStoppingDispatcher(2);
+        $worker = new Worker([$receiver], new MessageBus(), $dispatcher, null, null, new MockClock());
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static fn () => $worker->keepalive(5));
+        $worker->run(['fetch_size' => 2]);
+        $worker->keepalive(5);
+    }
+
+    public function testFailedBatchKeepaliveDoesNotPreventKeepingAnotherReceiverAlive()
+    {
+        $first = new Envelope(new DummyMessage('first'));
+        $second = new Envelope(new DummyMessage('second'));
+        $receiver = $this->createMock(BatchKeepaliveReceiverInterface::class);
+        $receiver->method('get')->willReturn([$first], [$second], []);
+        $receiver->expects($this->once())->method('keepaliveBatch')->with([$first, $second], 2)->willThrowException(new TransportException('Connection lost.'));
+        $receiver->expects($this->never())->method('keepalive');
+        $third = new Envelope(new DummyMessage('third'));
+        $other = new DummyKeepaliveReceiver([[$third]]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with('Keepalive request failed: {error}');
+
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor(new DummyBatchHandler(null, 3))],
+        ]))]);
+        $dispatcher = $this->createStoppingDispatcher(3);
+        $worker = new Worker(['first' => $receiver, 'second' => $other], $bus, $dispatcher, $logger, null, new MockClock());
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) use ($worker) {
+            if ('second' === $event->getReceiverName()) {
+                $worker->keepalive(2);
+            }
+        });
+        $worker->run();
+
+        $this->assertSame([$third], $other->keepaliveEnvelopes);
     }
 
     public function testKeepaliveIsSentForTheFetchedMessagesThatWaitForTheirTurn()

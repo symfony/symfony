@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-01T17:11:00Z
+
+I simplified the helper a bit. Only its first value was used, so `findGraphemes()` now returns the position directly.

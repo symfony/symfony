@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\OneSignal\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\OneSignal\OneSignalOptions;
@@ -56,6 +57,7 @@ final class OneSignalTransportTest extends TransportTestCase
 
     public static function toStringProvider(): iterable
     {
+        yield ['onesignal://9fb175f0-0b32-4e99-ae97-bd228b9eb246@api.onesignal.com', new OneSignalTransport('9fb175f0-0b32-4e99-ae97-bd228b9eb246', 'os_v2_app_z4akfa25', null, new MockHttpClient())];
         yield ['onesignal://9fb175f0-0b32-4e99-ae97-bd228b9eb246@onesignal.com', self::createTransport()];
         yield ['onesignal://9fb175f0-0b32-4e99-ae97-bd228b9eb246@onesignal.com?defaultRecipientId=ea345989-d273-4f21-a33b-0c006efc5edb', self::createTransport(null, 'ea345989-d273-4f21-a33b-0c006efc5edb')];
     }
@@ -122,6 +124,27 @@ final class OneSignalTransportTest extends TransportTestCase
         $sentMessage = $transport->send(new PushMessage('Hello', 'World'));
 
         $this->assertSame('b98881cc-1e94-4366-bbd9-db8f3429292b', $sentMessage->getMessageId());
+    }
+
+    #[DataProvider('apiKeyProvider')]
+    public function testUrlAndAuthorizationDependOnTheApiKey(string $apiKey, string $expectedUrl, string $expectedAuthorization)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []) use ($expectedUrl, $expectedAuthorization): ResponseInterface {
+            $this->assertSame($expectedUrl, $url);
+            $this->assertContains($expectedAuthorization, $options['headers']);
+
+            return new JsonMockResponse(['id' => 'b98881cc-1e94-4366-bbd9-db8f3429292b']);
+        });
+
+        $transport = new OneSignalTransport('9fb175f0-0b32-4e99-ae97-bd228b9eb246', $apiKey, 'ea345989-d273-4f21-a33b-0c006efc5edb', $client);
+
+        $this->assertSame('b98881cc-1e94-4366-bbd9-db8f3429292b', $transport->send(new PushMessage('Hello', 'World'))->getMessageId());
+    }
+
+    public static function apiKeyProvider(): iterable
+    {
+        yield 'legacy key' => ['ZGYxNjQ4MTUtZjM5Zi00', 'https://onesignal.com/api/v1/notifications', 'Authorization: Basic ZGYxNjQ4MTUtZjM5Zi00'];
+        yield 'App API key' => ['os_v2_app_z4akfa25', 'https://api.onesignal.com/notifications', 'Authorization: Key os_v2_app_z4akfa25'];
     }
 
     public function testSendExternalIds()

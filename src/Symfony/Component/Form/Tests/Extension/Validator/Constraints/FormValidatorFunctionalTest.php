@@ -33,6 +33,7 @@ use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Valid;
+use Symfony\Component\Validator\Context\ExecutionContext;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Mapping\Factory\LazyLoadingMetadataFactory;
 use Symfony\Component\Validator\Mapping\Loader\StaticMethodLoader;
@@ -115,6 +116,14 @@ class FormValidatorFunctionalTest extends TestCase
         $form->submit(['bar' => '']);
 
         $violations = $this->validator->validate($form);
+
+        // Before Validator 9.0, "*" is a literal group and "first" must still apply.
+        if (!method_exists(ExecutionContext::class, 'getWildcardGroups')) {
+            $this->assertCount(1, $violations);
+            $this->assertSame('children[bar].data', $violations[0]->getPropertyPath());
+
+            return;
+        }
 
         $this->assertCount(3, $violations);
         $this->assertSame('data.bar', $violations[0]->getPropertyPath());

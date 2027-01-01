@@ -119,7 +119,8 @@ class FormValidator extends ConstraintValidator
                     $validator->atPath('data')->validate($data, null, $groups);
                 }
 
-                $allGroups = false !== $groups && \in_array('*', $groups, true);
+                // Earlier versions of Validator treat "*" as a literal group.
+                $allGroups = false !== $groups && \in_array('*', $groups, true) && method_exists($this->context, 'getWildcardGroups');
                 $groupedConstraints = [];
 
                 foreach ($constraints as $constraint) {

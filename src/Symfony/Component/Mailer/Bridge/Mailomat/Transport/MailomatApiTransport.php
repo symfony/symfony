@@ -27,6 +27,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 final class MailomatApiTransport extends AbstractApiTransport
 {
     private const HOST = 'api.mailomat.swiss';
+    private const HEADERS_TO_BYPASS = ['from', 'sender', 'return-path', 'to', 'cc', 'bcc', 'subject', 'reply-to', 'date', 'mime-version', 'content-type', 'content-transfer-encoding', 'x-csa-complaints'];
 
     public function __construct(
         #[\SensitiveParameter] private readonly string $key,
@@ -104,6 +105,20 @@ final class MailomatApiTransport extends AbstractApiTransport
 
         if ($email->getReplyTo()) {
             $payload['replyTo'] = \array_map([$this, 'addressToPayload'], $email->getReplyTo());
+        }
+
+        foreach ($email->getHeaders()->all() as $name => $header) {
+            if (\in_array($name, self::HEADERS_TO_BYPASS, true) || str_starts_with($name, 'x-mom-')) {
+                continue;
+            }
+
+            // the API doesn't accept empty values
+            if ('' !== $value = str_replace("\r\n", '', $header->getBodyAsString())) {
+                $payload['headers'][] = [
+                    'name' => $header->getName(),
+                    'value' => $value,
+                ];
+            }
         }
 
         return $payload;

@@ -44,4 +44,17 @@ class ClassDiscriminatorMappingTest extends TestCase
         $this->assertNull($mapping->getMappedObjectType(new AbstractDummySecondChild()));
         $this->assertSame('third', $mapping->getMappedObjectType(new AbstractDummyThirdChild()));
     }
+
+    public function testMappedObjectTypeDoesNotDependOnTheOrderOfTheMap()
+    {
+        $mapping = new ClassDiscriminatorMapping('type', [
+            'first' => AbstractDummyFirstChild::class,
+            'second' => AbstractDummySecondChild::class,
+            'third' => AbstractDummyThirdChild::class,
+        ]);
+
+        $this->assertSame('first', $mapping->getMappedObjectType(new AbstractDummyFirstChild()));
+        $this->assertSame('second', $mapping->getMappedObjectType(new AbstractDummySecondChild()));
+        $this->assertSame('third', $mapping->getMappedObjectType(new AbstractDummyThirdChild()));
+    }
 }

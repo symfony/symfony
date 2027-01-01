@@ -62,6 +62,7 @@
         "symfony/asset-mapper": "self.version",
         "symfony/browser-kit": "self.version",
         "symfony/cache": "self.version",
+        "symfony/circuit-breaker": "self.version",
         "symfony/clock": "self.version",
         "symfony/config": "self.version",
         "symfony/console": "self.version",

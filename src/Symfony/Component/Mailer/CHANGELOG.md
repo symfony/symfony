@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the repeatable `--attach` option to `mailer:test` to send files with a test email
+ * Add `StoppableTransportInterface` to let custom transports and decorators close their connections
  * Allow env var processors in `mailer.envelope.recipients` to resolve lists of addresses
  * Add the `unix_socket` DSN option to connect to an SMTP server through a Unix socket
  * Add `UnconfirmedDeliveryException`, thrown when an SMTP server doesn't reply after receiving a whole message

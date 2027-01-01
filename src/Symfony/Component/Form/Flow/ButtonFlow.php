@@ -46,6 +46,10 @@ class ButtonFlow extends SubmitButton implements ButtonFlowInterface
 
     public function handle(): void
     {
+        if ($this->handled) {
+            return;
+        }
+
         /** @var FormInterface $form */
         $form = $this->getParent();
         $data = $form->getData();

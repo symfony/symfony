@@ -27,9 +27,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class ThreadsTransportTest extends TransportTestCase
 {
-    public static function createTransport(?HttpClientInterface $client = null, int $pollAttempts = ThreadsTransport::POLL_ATTEMPTS): ThreadsTransport
+    public static function createTransport(?HttpClientInterface $client = null, int $pollAttempts = ThreadsTransport::POLL_ATTEMPTS, float $pollDelay = 0.0): ThreadsTransport
     {
-        return new ThreadsTransport('threads-access-token', '1234567890', 'v1.0', $client ?? new MockHttpClient(), null, $pollAttempts, 0.0);
+        return new ThreadsTransport('threads-access-token', '1234567890', 'v1.0', $client ?? new MockHttpClient(), null, $pollAttempts, $pollDelay);
     }
 
     public static function toStringProvider(): iterable
@@ -138,6 +138,33 @@ final class ThreadsTransportTest extends TransportTestCase
 
         self::assertSame('post-img', $sentMessage->getMessageId());
         self::assertSame(3, $statusCalls);
+    }
+
+    public function testSendPausesEachStatusRequestAfterTheFirst()
+    {
+        $statusCalls = 0;
+        $pauses = [];
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$statusCalls, &$pauses): MockResponse {
+            if (str_contains($url, '/threads_publish')) {
+                return new MockResponse(json_encode(['id' => 'post-img'], \JSON_THROW_ON_ERROR));
+            }
+
+            if ('GET' === $method) {
+                $call = ++$statusCalls;
+
+                return new MockResponse(json_encode([
+                    'id' => 'container-img',
+                    'status' => $call < 3 ? 'IN_PROGRESS' : 'FINISHED',
+                ], \JSON_THROW_ON_ERROR), ['pause_handler' => static function (float $duration) use ($call, &$pauses) { $pauses[$call] = $duration; }]);
+            }
+
+            return new MockResponse(json_encode(['id' => 'container-img'], \JSON_THROW_ON_ERROR));
+        });
+
+        $message = (new ChatMessage('With image'))->options((new ThreadsOptions())->imageUrl('https://cdn.example.com/a.jpg'));
+
+        self::assertSame('post-img', self::createTransport($client, 5, 1.5)->send($message)->getMessageId());
+        self::assertSame([2 => 1.5, 3 => 1.5], $pauses);
     }
 
     public function testSendThrowsWhenTheContainerFailsToProcess()

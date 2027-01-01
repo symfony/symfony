@@ -68,7 +68,7 @@ final class ThreadsTransport extends AbstractTransport
     /**
      * @return array{id: string, status: string, error_message: ?string, raw: array<string, mixed>, response: ResponseInterface}
      */
-    private function getContainerStatus(string $containerId): array
+    private function getContainerStatus(string $containerId, float $delay = 0): array
     {
         $containerId = trim($containerId);
         if ('' === $containerId) {
@@ -81,6 +81,11 @@ final class ThreadsTransport extends AbstractTransport
                 'fields' => 'id,status,error_message',
             ],
         ]);
+
+        if ($delay) {
+            // let the client drive the wait when it can, so the loop does not block the process
+            ($response->getInfo('pause_handler') ?? sleep(...))($delay);
+        }
 
         $data = $this->decodeSuccessfulResponse($response, 'Unable to fetch the Threads container status');
 
@@ -168,7 +173,7 @@ final class ThreadsTransport extends AbstractTransport
     {
         $status = null;
         for ($attempt = 0; $attempt < $this->pollAttempts; ++$attempt) {
-            $status = $this->getContainerStatus($containerId);
+            $status = $this->getContainerStatus($containerId, $attempt ? $this->pollDelay : 0);
             $code = $status['status'];
 
             if (\in_array($code, ['FINISHED', 'PUBLISHED'], true)) {
@@ -178,9 +183,6 @@ final class ThreadsTransport extends AbstractTransport
             if (\in_array($code, ['ERROR', 'EXPIRED'], true)) {
                 throw new TransportException(\sprintf('Threads container processing failed (status "%s"): "%s"', $code, $status['error_message'] ?? 'unknown error'), $status['response']);
             }
-
-            // let the client drive the wait when it can, so the loop does not block the process
-            ($status['response']->getInfo('pause_handler') ?? sleep(...))($this->pollDelay);
         }
 
         $status ??= $this->getContainerStatus($containerId);

@@ -527,19 +527,23 @@ class Cookie
     /**
      * Rejects prefixed names combined with attributes that make browsers discard the cookie.
      *
+     * @see https://www.rfc-editor.org/rfc/rfc10025.html#section-5.4
      * @see https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-layered-cookies-02#section-4.1.3
      */
     private static function validateNamePrefix(string $name, ?bool $secure, ?string $domain, string $path, bool $httpOnly): void
     {
-        if (false === $secure && (str_starts_with($name, '__Secure-') || str_starts_with($name, '__Host-') || str_starts_with($name, '__Http-'))) {
+        // browsers ignore the case of the prefixes
+        $prefix = strtolower($name);
+
+        if (false === $secure && (str_starts_with($prefix, '__secure-') || str_starts_with($prefix, '__host-') || str_starts_with($prefix, '__http-'))) {
             throw new \InvalidArgumentException(\sprintf('The cookie name "%s" uses a reserved prefix, which requires the "secure" flag to be enabled.', $name));
         }
 
-        if (!$httpOnly && (str_starts_with($name, '__Http-') || str_starts_with($name, '__Host-Http-'))) {
+        if (!$httpOnly && (str_starts_with($prefix, '__http-') || str_starts_with($prefix, '__host-http-'))) {
             throw new \InvalidArgumentException(\sprintf('The cookie name "%s" uses a reserved prefix, which requires the "httpOnly" flag to be enabled.', $name));
         }
 
-        if (!str_starts_with($name, '__Host-')) {
+        if (!str_starts_with($prefix, '__host-')) {
             return;
         }
 

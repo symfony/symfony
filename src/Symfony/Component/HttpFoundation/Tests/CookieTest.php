@@ -451,13 +451,24 @@ class CookieTest extends TestCase
         return [['__Http-foo'], ['__Host-Http-foo']];
     }
 
-    public function testHttpPrefixMatchingIsCaseSensitive()
+    #[DataProvider('provideInvalidPrefixedCookies')]
+    public function testPrefixMatchingIsCaseInsensitive(string $name, string $path, ?string $domain, ?bool $secure, bool $httpOnly, string $message)
     {
-        foreach (['__http-foo', '__host-http-foo'] as $name) {
-            $cookie = Cookie::create($name, 'bar', 0, '/admin', 'example.com', false, false);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The cookie name "%s" uses %s', $name, $message));
 
-            $this->assertSame($name, $cookie->getName());
-        }
+        Cookie::create($name, 'bar', 0, $path, $domain, $secure, $httpOnly);
+    }
+
+    public static function provideInvalidPrefixedCookies(): iterable
+    {
+        yield ['__secure-foo', '/', null, false, true, 'a reserved prefix, which requires the "secure" flag to be enabled.'];
+        yield ['__HOST-foo', '/', null, false, true, 'a reserved prefix, which requires the "secure" flag to be enabled.'];
+        yield ['__HTTP-foo', '/', null, false, true, 'a reserved prefix, which requires the "secure" flag to be enabled.'];
+        yield ['__http-foo', '/', null, null, false, 'a reserved prefix, which requires the "httpOnly" flag to be enabled.'];
+        yield ['__host-HTTP-foo', '/', null, null, false, 'a reserved prefix, which requires the "httpOnly" flag to be enabled.'];
+        yield ['__host-foo', '/', 'example.com', null, true, 'the "__Host-" prefix, which requires the cookie to have no "domain" attribute.'];
+        yield ['__hOsT-foo', '/admin', null, null, true, 'the "__Host-" prefix, which requires the cookie path to be "/".'];
     }
 
     public function testParsingAHeaderWithoutSecureDefersInsteadOfFailing()

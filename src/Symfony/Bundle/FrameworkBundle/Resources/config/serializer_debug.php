@@ -22,6 +22,7 @@ return static function (ContainerConfigurator $container) {
                 service('debug.serializer.inner'),
                 service('serializer.data_collector'),
                 'default',
+                service('profiler.is_disabled_state_checker')->nullOnInvalid(),
             ])
 
         ->set('serializer.data_collector', SerializerDataCollector::class)

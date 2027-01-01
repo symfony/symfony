@@ -226,4 +226,19 @@ class TraceableMiddlewareTest extends MiddlewareTestCase
         $clonedStack->next();
         $clonedStack->next();
     }
+
+    public function testNothingIsTimedWhileDisabled()
+    {
+        $disabled = true;
+        $stopwatch = new Stopwatch();
+        $middleware = new TraceableMiddleware($stopwatch, 'command_bus', 'messenger.middleware', static function () use (&$disabled) { return $disabled; });
+        $envelope = new Envelope(new DummyMessage('Hello'));
+
+        $middleware->handle($envelope, new StackMiddleware());
+        $this->assertSame([], $stopwatch->getSectionEvents('__root__'));
+
+        $disabled = false;
+        $middleware->handle($envelope, new StackMiddleware());
+        $this->assertCount(1, $stopwatch->getSectionEvents('__root__'));
+    }
 }

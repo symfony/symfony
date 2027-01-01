@@ -11,15 +11,20 @@
 
 namespace Symfony\Bundle\FrameworkBundle\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
+use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Form\Extension\DataCollector\EventListener\DataCollectorListener;
 use Symfony\Component\HttpKernel\Profiler\Profile;
+use Symfony\Component\Serializer\Debug\TraceableSerializer;
+use Symfony\Component\Translation\DataCollectorTranslator;
 
 class ConsoleProfilerTest extends AbstractWebTestCase
 {
@@ -179,6 +184,50 @@ class ConsoleProfilerTest extends AbstractWebTestCase
         $this->assertSame($parentProfile->getToken(), $childProfile->getParentToken());
         $this->assertStringContainsString('app:parent', $parentProfile->getUrl());
         $this->assertStringContainsString('app:profiled', $childProfile->getUrl());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDataIsCollectedOnlyWhenTheCommandIsProfiled(bool $profile)
+    {
+        foreach ([DataCollectorListener::class, TraceableSerializer::class, DataCollectorTranslator::class] as $class) {
+            if (!property_exists($class, 'disabled')) {
+                $this->markTestSkipped('The installed versions of symfony/form, symfony/serializer and symfony/translation collect data when the profiler is disabled.');
+            }
+        }
+
+        // the state of the profiler comes from the command line as long as the profiler is not instantiated
+        static::bootKernel(['test_case' => 'ConsoleProfiler', 'debug' => true]);
+        $container = static::getContainer();
+        $application = $this->createApplication();
+
+        $command = new Command('app:collected');
+        $command->setCode(static function () use ($container): int {
+            $container->get('public_serializer')->serialize(['foo'], 'json');
+            $container->get('translator')->trans('foo');
+            $container->get('public_form_factory')->createNamed('foo')->submit([]);
+
+            return Command::SUCCESS;
+        });
+        $application->addCommand($command);
+
+        $app = $GLOBALS['app'] ?? null;
+        $argv = $_SERVER['argv'];
+        $GLOBALS['app'] = $application;
+        $_SERVER['argv'] = $profile ? ['console', 'app:collected', '--profile'] : ['console', 'app:collected'];
+
+        try {
+            $application->run(new ArgvInput(), new NullOutput());
+        } finally {
+            $GLOBALS['app'] = $app;
+            $_SERVER['argv'] = $argv;
+        }
+
+        $container->get('serializer.data_collector')->lateCollect();
+
+        $this->assertSame((int) $profile, $container->get('serializer.data_collector')->getHandledCount());
+        $this->assertCount((int) $profile, $container->get('data_collector.form')->getData()['forms']);
+        $this->assertSame($profile, [] !== $container->get('translator.data_collector')->getCollectedMessages());
     }
 
     private function createApplication(): Application

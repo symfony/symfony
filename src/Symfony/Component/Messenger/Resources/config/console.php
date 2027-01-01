@@ -16,6 +16,8 @@ use Symfony\Component\Messenger\Command\DebugCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRemoveCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRetryCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesShowCommand;
+use Symfony\Component\Messenger\Command\PauseTransportsCommand;
+use Symfony\Component\Messenger\Command\ResumeTransportsCommand;
 use Symfony\Component\Messenger\Command\SetupTransportsCommand;
 use Symfony\Component\Messenger\Command\ShowMessagesCommand;
 use Symfony\Component\Messenger\Command\StatsCommand;
@@ -36,6 +38,7 @@ return static function (ContainerConfigurator $container) {
                 null,
                 param('kernel.project_dir').'/bin/console',
                 service('messenger.cooldown_strategy_locator'),
+                service('messenger.transport_pauser')->nullOnInvalid(),
             ])
             ->tag('console.command')
             ->tag('monolog.logger', ['channel' => 'messenger'])
@@ -56,6 +59,22 @@ return static function (ContainerConfigurator $container) {
         ->set('console.command.messenger_stop_workers', StopWorkersCommand::class)
             ->args([
                 service('cache.messenger.restart_workers_signal'),
+            ])
+            ->tag('console.command')
+            ->tag('container.remove_if_missing', ['service' => 'cache.messenger.restart_workers_signal'])
+
+        ->set('console.command.messenger_pause_transports', PauseTransportsCommand::class)
+            ->args([
+                service('messenger.transport_pauser'),
+                abstract_arg('Receivers names'),
+            ])
+            ->tag('console.command')
+            ->tag('container.remove_if_missing', ['service' => 'cache.messenger.restart_workers_signal'])
+
+        ->set('console.command.messenger_resume_transports', ResumeTransportsCommand::class)
+            ->args([
+                service('messenger.transport_pauser'),
+                abstract_arg('Receivers names'),
             ])
             ->tag('console.command')
             ->tag('container.remove_if_missing', ['service' => 'cache.messenger.restart_workers_signal'])
@@ -96,6 +115,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 service('messenger.receiver_locator'),
                 abstract_arg('Receivers names'),
+                service('messenger.transport_pauser')->nullOnInvalid(),
             ])
             ->tag('console.command')
 

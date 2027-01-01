@@ -25,6 +25,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
+use Symfony\Component\Messenger\TransportPauser;
 
 /**
  * @author Kévin Thérage <therage.kevin@gmail.com>
@@ -35,6 +36,7 @@ class StatsCommand extends Command
     public function __construct(
         private ContainerInterface $transportLocator,
         private array $transportNames = [],
+        private ?TransportPauser $transportPauser = null,
     ) {
         parent::__construct();
     }
@@ -82,6 +84,7 @@ class StatsCommand extends Command
 
         $outputTable = [];
         $uncountableTransports = [];
+        $pausedTransports = [];
         foreach ($transportNames as $transportName) {
             if (!$this->transportLocator->has($transportName)) {
                 if ($this->formatSupportsWarnings($format)) {
@@ -89,6 +92,9 @@ class StatsCommand extends Command
                 }
 
                 continue;
+            }
+            if ($this->transportPauser?->isPaused($transportName)) {
+                $pausedTransports[] = $transportName;
             }
             $transport = $this->transportLocator->get($transportName);
             if (!$transport instanceof MessageCountAwareInterface) {
@@ -100,14 +106,14 @@ class StatsCommand extends Command
         }
 
         match ($format) {
-            'txt' => $this->outputText($io, $errorIo, $outputTable, $uncountableTransports),
-            'json' => $this->outputJson($io, $outputTable, $uncountableTransports),
+            'txt' => $this->outputText($io, $errorIo, $outputTable, $uncountableTransports, $pausedTransports),
+            'json' => $this->outputJson($io, $outputTable, $uncountableTransports, $pausedTransports),
         };
 
         return 0;
     }
 
-    private function outputText(SymfonyStyle $io, SymfonyStyle $errorIo, array $outputTable, array $uncountableTransports): void
+    private function outputText(SymfonyStyle $io, SymfonyStyle $errorIo, array $outputTable, array $uncountableTransports, array $pausedTransports): void
     {
         $rows = [];
         foreach ($outputTable as [$name, $stats]) {
@@ -124,9 +130,13 @@ class StatsCommand extends Command
         if ($uncountableTransports) {
             $errorIo->note(\sprintf('Unable to get message count for the following transports: "%s".', implode('", "', $uncountableTransports)));
         }
+
+        if ($pausedTransports) {
+            $errorIo->note(\sprintf('The workers skip the following paused transports: "%s".', implode('", "', $pausedTransports)));
+        }
     }
 
-    private function outputJson(SymfonyStyle $io, array $outputTable, array $uncountableTransports): void
+    private function outputJson(SymfonyStyle $io, array $outputTable, array $uncountableTransports, array $pausedTransports): void
     {
         $output = ['transports' => []];
         foreach ($outputTable as [$transportName, $stats]) {
@@ -135,6 +145,10 @@ class StatsCommand extends Command
 
         if ($uncountableTransports) {
             $output['uncountable_transports'] = $uncountableTransports;
+        }
+
+        if ($pausedTransports) {
+            $output['paused_transports'] = $pausedTransports;
         }
 
         $io->writeln(json_encode($output, \JSON_PRETTY_PRINT | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);

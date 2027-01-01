@@ -12,12 +12,14 @@
 namespace Symfony\Component\Messenger\Tests\Command;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Command\StatsCommand;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
+use Symfony\Component\Messenger\TransportPauser;
 
 /**
  * @author Kévin Thérage <therage.kevin@gmail.com>
@@ -95,6 +97,29 @@ class StatsCommandTest extends TestCase
         $this->assertStringContainsString('message_countable           6', $display);
         $this->assertStringContainsString('another_message_countable   6', $display);
         $this->assertStringContainsString('! [NOTE] Unable to get message count for the following transports: "simple".', $display);
+    }
+
+    public function testPausedTransports()
+    {
+        $transportLocator = new ServiceLocator([
+            'async' => fn () => $this->createStub(MessageCountAwareInterface::class),
+            'emails' => fn () => $this->createStub(MessageCountAwareInterface::class),
+        ]);
+        $pauser = new TransportPauser(new ArrayAdapter(), ['async', 'emails']);
+        $pauser->pause('emails');
+
+        $tester = new CommandTester(new StatsCommand($transportLocator, ['async', 'emails'], $pauser));
+        $tester->execute([]);
+        $this->assertStringContainsString('! [NOTE] The workers skip the following paused transports: "emails".', $tester->getDisplay());
+
+        $tester->execute(['--format' => 'json']);
+        $this->assertSame([
+            'transports' => ['async' => ['count' => 0], 'emails' => ['count' => 0]],
+            'paused_transports' => ['emails'],
+        ], json_decode($tester->getDisplay(), true));
+
+        $tester->execute(['transport_names' => ['async']]);
+        $this->assertStringNotContainsString('paused', $tester->getDisplay());
     }
 
     public function testWithoutArgumentJsonFormat()

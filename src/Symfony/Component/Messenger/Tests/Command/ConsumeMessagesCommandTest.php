@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LoggerTrait;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -43,6 +44,7 @@ use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyReceiver;
 use Symfony\Component\Messenger\Tests\Fixtures\ResettableDummyReceiver;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
+use Symfony\Component\Messenger\TransportPauser;
 use Symfony\Component\Messenger\Worker;
 
 class ConsumeMessagesCommandTest extends TestCase
@@ -242,6 +244,28 @@ class ConsumeMessagesCommandTest extends TestCase
         $tester->execute([
             'receivers' => ['dummy-receiver'],
             '--limit' => 1,
+        ]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    public function testRunSkipsPausedTransports()
+    {
+        $receiver = $this->createMock(ReceiverInterface::class);
+        $receiver->expects($this->never())->method('get');
+
+        $receiverLocator = new Container();
+        $receiverLocator->set('dummy-receiver', $receiver);
+
+        $pauser = new TransportPauser(new ArrayAdapter(), ['dummy-receiver']);
+        $pauser->pause('dummy-receiver');
+
+        $command = new ConsumeMessagesCommand(new RoutableMessageBus(new Container()), $receiverLocator, new EventDispatcher(), transportPauser: $pauser);
+
+        $tester = new CommandTester($command);
+        $tester->execute([
+            'receivers' => ['dummy-receiver'],
+            '--stop-when-empty' => true,
         ]);
 
         $tester->assertCommandIsSuccessful();

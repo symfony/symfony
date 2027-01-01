@@ -82,6 +82,9 @@ class RemoveMissingDependenciesPassTest extends TestCase
 
         $this->assertFalse($container->hasDefinition('messenger.listener.stop_worker_on_restart_signal_listener'));
         $this->assertFalse($container->hasDefinition('console.command.messenger_stop_workers'));
+        $this->assertFalse($container->hasDefinition('messenger.transport_pauser'));
+        $this->assertFalse($container->hasDefinition('console.command.messenger_pause_transports'));
+        $this->assertFalse($container->hasDefinition('console.command.messenger_resume_transports'));
 
         $container = $this->process(static function (ContainerBuilder $container) {
             $container->register('cache.app', \stdClass::class);
@@ -90,6 +93,9 @@ class RemoveMissingDependenciesPassTest extends TestCase
 
         $this->assertTrue($container->hasDefinition('messenger.listener.stop_worker_on_restart_signal_listener'));
         $this->assertTrue($container->hasDefinition('console.command.messenger_stop_workers'));
+        $this->assertTrue($container->hasDefinition('messenger.transport_pauser'));
+        $this->assertTrue($container->hasDefinition('console.command.messenger_pause_transports'));
+        $this->assertTrue($container->hasDefinition('console.command.messenger_resume_transports'));
     }
 
     public function testTheServicesResetListenerIsRemovedWithoutTheConsumeCommand()

@@ -14,6 +14,7 @@ namespace Symfony\Component\Messenger\Tests\DependencyInjection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -23,6 +24,7 @@ use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveClassPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
 use Symfony\Component\DependencyInjection\Reference;
@@ -74,6 +76,7 @@ use Symfony\Component\Messenger\Tests\Fixtures\UnionTypeTwoMessage;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
+use Symfony\Component\Messenger\TransportPauser;
 
 class MessengerPassTest extends TestCase
 {
@@ -1085,6 +1088,52 @@ class MessengerPassTest extends TestCase
         (new MessengerPass())->process($container);
 
         $this->assertSame(['amqp', 'dummy'], $container->getDefinition('console.command.messenger_show')->getArgument(1));
+    }
+
+    public function testOnlyTransportsThatWorkersCanConsumeCanBePaused()
+    {
+        $container = $this->getContainerBuilder();
+        $ids = ['messenger.transport_pauser', 'console.command.messenger_pause_transports', 'console.command.messenger_resume_transports'];
+
+        foreach ($ids as $id) {
+            $container->register($id, \stdClass::class)->setArguments([null, null, null]);
+        }
+
+        $container->register(AmqpReceiver::class, AmqpReceiver::class)->addTag('messenger.receiver', ['alias' => 'amqp']);
+        $container->register(DummyReceiver::class, DummyReceiver::class)->addTag('messenger.receiver', ['alias' => 'dummy']);
+        $container->register('messenger.transport.sync', DummyReceiver::class)->addTag('messenger.receiver', ['alias' => 'sync', 'is_sync' => true, 'is_consumable' => false]);
+        // a worker can still consume it when it is given by name
+        $container->register('messenger.transport.other_application', DummyReceiver::class)->addTag('messenger.receiver', ['alias' => 'other_application', 'is_consumable' => false]);
+
+        (new MessengerPass())->process($container);
+
+        foreach ($ids as $id) {
+            $this->assertSame(['amqp', 'dummy', 'other_application'], $container->getDefinition($id)->getArgument(1));
+        }
+    }
+
+    public function testATransportIsPausedUnderAllTheNamesThatWorkersCanConsume()
+    {
+        $container = $this->getContainerBuilder();
+        $container->register('messenger.transport_pauser', TransportPauser::class)->setArguments([new Definition(ArrayAdapter::class), null, null])->setPublic(true);
+        $container->register('messenger.transport.emails', DummyReceiver::class)
+            ->addTag('messenger.receiver', ['alias' => 'mails'])
+            ->addTag('messenger.receiver', ['alias' => 'emails']);
+        $container->register('app.receiver', DummyReceiver::class)->addTag('messenger.receiver');
+
+        (new MessengerPass())->process($container);
+
+        $pauser = $container->get('messenger.transport_pauser');
+        $pauser->pause('emails');
+
+        $this->assertTrue($pauser->isPaused('emails'));
+        $this->assertTrue($pauser->isPaused('mails'));
+        $this->assertTrue($pauser->isPaused('messenger.transport.emails'));
+        $this->assertFalse($pauser->isPaused('app.receiver'));
+
+        $pauser->pause('app.receiver');
+
+        $this->assertTrue($pauser->isPaused('app.receiver'));
     }
 
     public function testOnlyConsumableTransportsAreAddedToConsumeCommand()

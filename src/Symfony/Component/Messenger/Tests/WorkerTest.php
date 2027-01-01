@@ -23,6 +23,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Revolt\EventLoop;
 use Symfony\Bridge\PhpUnit\ClockMock;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\DependencyInjection\ServicesResetter;
@@ -99,6 +100,7 @@ use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
+use Symfony\Component\Messenger\TransportPauser;
 use Symfony\Component\Messenger\Worker;
 use Symfony\Component\RateLimiter\Policy\TokenBucketLimiter;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
@@ -1866,6 +1868,118 @@ class WorkerTest extends TestCase
         ], $cooldownEvents);
     }
 
+    public function testWorkerSkipsAPausedTransportUntilItIsResumed()
+    {
+        $pausedReceiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('paused'))],
+        ]);
+        $otherReceiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('other 1'))],
+            [new Envelope(new DummyMessage('other 2'))],
+        ]);
+
+        $pauser = new TransportPauser(new ArrayAdapter(), ['paused']);
+        $pauser->pause('paused');
+
+        $clock = new MockClock('2026-12-27 10:00:00+00:00');
+        $handled = [];
+        $coolingDownEvents = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
+        $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) use (&$handled) {
+            $handled[] = $event->getEnvelope()->getMessage()->getMessage();
+        });
+        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$coolingDownEvents) {
+            $coolingDownEvents[] = [$event->getTransportName(), $event->getStatus()->getEnd()];
+        });
+        $dispatcher->addListener(WorkerRunningEvent::class, static function () use ($clock, $pauser) {
+            if ($clock->now() >= new \DateTimeImmutable('2026-12-27 10:00:05+00:00')) {
+                $pauser->resume('paused');
+            }
+        });
+
+        $worker = new Worker(['paused' => $pausedReceiver, 'other' => $otherReceiver], new MessageBus(), $dispatcher, null, null, $clock, null, [], $pauser);
+        $worker->run(['sleep' => 1000000]);
+
+        // the first transport has the highest priority, but its message waits until it is resumed
+        $this->assertSame(['other 1', 'other 2', 'paused'], $handled);
+        $this->assertCount(1, $pausedReceiver->getFetchSizes());
+        $this->assertSame([['paused', null]], $coolingDownEvents);
+    }
+
+    public function testWorkerLogsWhenATransportIsPausedAndWhenItsConsumptionStartsAgain()
+    {
+        $pauser = new TransportPauser(new ArrayAdapter(), ['transport']);
+        $pauser->pause('transport');
+
+        // the transport is still cooling down for a while after it is resumed
+        $clock = new MockClock('2026-12-27 10:00:00+00:00');
+        $cooldownStrategy = $this->createStub(CooldownStrategyInterface::class);
+        $cooldownStrategy->method('checkStatus')->willReturnCallback(static fn () => $clock->now() < new \DateTimeImmutable('2026-12-27 10:00:06+00:00') ? CooldownStatus::indefinite() : CooldownStatus::inactive());
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function () use ($clock, $pauser) {
+            if ($clock->now() >= new \DateTimeImmutable('2026-12-27 10:00:03+00:00')) {
+                $pauser->resume('transport');
+            }
+        });
+
+        $logs = [];
+        $logger = $this->createStub(LoggerInterface::class);
+        $logger->method('info')->willReturnCallback(static function (string $message, array $context = []) use ($clock, &$logs) {
+            if (isset($context['transport'])) {
+                $logs[] = [$clock->now()->format('s'), $message, $context];
+            }
+        });
+
+        $worker = new Worker(['transport' => new DummyReceiver([])], new MessageBus(), $dispatcher, $logger, null, $clock, null, ['transport' => $cooldownStrategy], $pauser);
+        $worker->run(['sleep' => 1000000, 'time_limit' => 10]);
+
+        // each change is logged once, not for each fetch the worker skips
+        $this->assertSame([
+            ['00', 'Transport {transport} is paused, skipping it until it is resumed.', ['transport' => 'transport']],
+            ['06', 'Transport {transport} is not paused anymore, consuming it again.', ['transport' => 'transport']],
+        ], $logs);
+    }
+
+    public function testWorkerDoesNotAskTheCooldownStrategyOfAPausedTransport()
+    {
+        $pauser = new TransportPauser(new ArrayAdapter(), ['transport']);
+        $pauser->pause('transport');
+
+        $cooldownStrategy = $this->createMock(CooldownStrategyInterface::class);
+        $cooldownStrategy->expects($this->never())->method('checkStatus');
+
+        $receiver = new DummyReceiver([[new Envelope(new DummyMessage('waits'))]]);
+        $worker = new Worker(['transport' => $receiver], new MessageBus(), null, null, null, new MockClock(), null, ['transport' => $cooldownStrategy], $pauser);
+        $worker->run(['stop_when_empty' => true]);
+
+        $this->assertCount(0, $receiver->getFetchSizes());
+    }
+
+    public function testWorkerReportsATransportPausedDuringItsCooldown()
+    {
+        $pauser = new TransportPauser(new ArrayAdapter(), ['transport']);
+        $end = new \DateTimeImmutable('2026-12-27 11:00:00+00:00');
+
+        $cooldownStrategy = $this->createStub(CooldownStrategyInterface::class);
+        $cooldownStrategy->method('checkStatus')->willReturn(CooldownStatus::until($end));
+
+        $coolingDownEvents = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerTransportCoolingDownEvent::class, static function (WorkerTransportCoolingDownEvent $event) use (&$coolingDownEvents) {
+            $coolingDownEvents[] = $event->getStatus()->getEnd();
+        });
+        $dispatcher->addListener(WorkerRunningEvent::class, static function () use ($pauser) {
+            $pauser->pause('transport');
+        });
+
+        $worker = new Worker(['transport' => new DummyReceiver([])], new MessageBus(), $dispatcher, null, null, new MockClock('2026-12-27 10:00:00+00:00'), null, ['transport' => $cooldownStrategy], $pauser);
+        $worker->run(['time_limit' => 5]);
+
+        $this->assertSame([$end, null], $coolingDownEvents);
+    }
+
     public function testWorkerReportsOutcomesToTheCooldownStrategy()
     {
         $receiver = new DummyReceiver([
@@ -1982,7 +2096,7 @@ class WorkerTest extends TestCase
         $this->assertCount(1, $receiver->getFetchSizes());
         $this->assertSame([
             ['Starting worker.', ['transport_names' => ['transport']]],
-            ['Worker stopped because no message was available outside of the transports that are cooling down: {transports}', ['transports' => 'transport']],
+            ['Worker stopped because no message was available outside of the transports that are cooling down or paused: {transports}', ['transports' => 'transport']],
         ], $logs);
     }
 

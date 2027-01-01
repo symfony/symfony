@@ -64,6 +64,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 use Symfony\Component\Messenger\Transport\Sync\SyncTransportFactory;
 use Symfony\Component\Messenger\Transport\TransportFactory;
+use Symfony\Component\Messenger\TransportPauser;
 use Symfony\Component\Messenger\WorkerRestarter;
 use Symfony\Component\String\LazyString;
 use Symfony\Component\Uid\Uuid;
@@ -379,6 +380,15 @@ return static function (ContainerConfigurator $container) {
             ])
             ->tag('container.remove_if_missing', ['service' => 'cache.messenger.restart_workers_signal'])
         ->alias(WorkerRestarter::class, 'messenger.worker_restarter')
+
+        ->set('messenger.transport_pauser', TransportPauser::class)
+            ->args([
+                service('cache.messenger.restart_workers_signal'),
+                abstract_arg('Receivers names'),
+                abstract_arg('Receivers aliases'),
+            ])
+            ->tag('container.remove_if_missing', ['service' => 'cache.messenger.restart_workers_signal'])
+        ->alias(TransportPauser::class, 'messenger.transport_pauser')
 
         ->set('messenger.listener.stop_worker_on_restart_signal_listener', StopWorkerOnRestartSignalListener::class)
             ->args([

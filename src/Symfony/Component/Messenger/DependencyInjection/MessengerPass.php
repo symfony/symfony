@@ -499,6 +499,7 @@ class MessengerPass implements CompilerPassInterface
         // them keeps that order, "messenger:consume --all" included
         $tagsById = $container->findTaggedServiceIds('messenger.receiver');
         $consumableReceiverNames = [];
+        $syncReceiverNames = [];
         foreach ($this->findAndSortTaggedServices('messenger.receiver', $container) as $reference) {
             $id = (string) $reference;
             $receiverClass = $this->getServiceClass($container, $id);
@@ -518,6 +519,9 @@ class MessengerPass implements CompilerPassInterface
                 }
                 if (!isset($tag['is_consumable']) || false !== $tag['is_consumable']) {
                     $consumableReceiverNames[] = $tag['alias'] ?? $id;
+                }
+                if ($tag['is_sync'] ?? false) {
+                    $syncReceiverNames[] = $tag['alias'] ?? $id;
                 }
             }
         }
@@ -561,6 +565,26 @@ class MessengerPass implements CompilerPassInterface
         if ($container->hasDefinition('console.command.messenger_show')) {
             $container->getDefinition('console.command.messenger_show')
                 ->replaceArgument(1, array_values($receiverNames));
+        }
+
+        // no worker consumes the synchronous transports, so pausing them would do nothing
+        $pausableReceiverNames = array_values(array_diff($receiverNames, $syncReceiverNames));
+        foreach (['messenger.transport_pauser', 'console.command.messenger_pause_transports', 'console.command.messenger_resume_transports'] as $id) {
+            if ($container->hasDefinition($id)) {
+                $container->getDefinition($id)->replaceArgument(1, $pausableReceiverNames);
+            }
+        }
+
+        if ($container->hasDefinition('messenger.transport_pauser')) {
+            // workers can consume a transport by any of its names, all of them must share the same pause
+            $receiverAliases = [];
+            foreach ($receiverMapping as $name => $reference) {
+                if ($name !== $receiverName = $receiverNames[(string) $reference]) {
+                    $receiverAliases[$name] = $receiverName;
+                }
+            }
+
+            $container->getDefinition('messenger.transport_pauser')->replaceArgument(2, $receiverAliases);
         }
 
         $container->getDefinition('messenger.receiver_locator')->replaceArgument(0, $receiverMapping);

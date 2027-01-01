@@ -433,15 +433,26 @@ class Connection implements ResetInterface
 
         // A failed request should not prevent the worker from renewing the remaining deliveries.
         $failure = null;
-        foreach ($postgres ? array_chunk($ids, self::MAX_BATCH_ROWS) : $ids as $batch) {
-            try {
-                if ($postgres) {
+        foreach ($postgres ? array_chunk($ids, self::MAX_BATCH_ROWS) : [$ids] as $batch) {
+            if ($postgres) {
+                try {
                     $this->keepalivePostgreSqlBatch($batch);
-                } else {
-                    $this->keepalive($batch, $seconds);
+                    continue;
+                } catch (\Throwable $e) {
+                    $failure ??= $e;
+                    // A failed UPDATE rolls back the whole batch. Give the other deliveries a chance to renew.
+                    if (1 === \count($batch) || !$e instanceof DBALException || $this->driverConnection->isTransactionActive()) {
+                        continue;
+                    }
                 }
-            } catch (\Throwable $e) {
-                $failure ??= $e;
+            }
+
+            foreach ($batch as $id) {
+                try {
+                    $this->keepalive($id, $seconds);
+                } catch (\Throwable $e) {
+                    $failure ??= $e;
+                }
             }
         }
 

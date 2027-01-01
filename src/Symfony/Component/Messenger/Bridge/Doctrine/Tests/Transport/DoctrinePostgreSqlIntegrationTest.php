@@ -27,6 +27,7 @@ use Symfony\Component\Messenger\Bridge\Doctrine\Transport\PostgreSqlConnection;
 use Symfony\Component\Messenger\Cooldown\MultiplierCooldownStrategy;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
+use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
@@ -148,6 +149,25 @@ class DoctrinePostgreSqlIntegrationTest extends TestCase
         $this->assertGreaterThan($deliveredAt, $this->getDeliveredAt($id));
         $otherConnection->release($id);
         $this->assertNull($this->getDeliveredAt($id));
+    }
+
+    #[Group('time-sensitive')]
+    public function testBatchKeepaliveRenewsOtherDeliveriesAfterAnUpdateFails()
+    {
+        $first = $this->connection->send('first', []);
+        $second = $this->connection->send('second', []);
+        $this->connection->get(2);
+        $deliveredAt = $this->getDeliveredAt($first);
+        $this->driverConnection->executeStatement("ALTER TABLE queue_table ADD CHECK (body <> 'first') NOT VALID");
+
+        sleep(1);
+        try {
+            $this->connection->keepaliveBatch([$first, $second]);
+            $this->fail('The failed update should be reported.');
+        } catch (TransportException) {
+            $this->assertSame($deliveredAt, $this->getDeliveredAt($first));
+            $this->assertGreaterThan($deliveredAt, $this->getDeliveredAt($second));
+        }
     }
 
     #[Group('time-sensitive')]

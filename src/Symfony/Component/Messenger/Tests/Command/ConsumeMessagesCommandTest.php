@@ -102,13 +102,14 @@ class ConsumeMessagesCommandTest extends TestCase
         $tester = new CommandTester(new ConsumeMessagesCommand(new RoutableMessageBus(new Container()), $locator, new EventDispatcher()));
 
         $this->expectException(InvalidOptionException::class);
-        $tester->execute(['receivers' => ['a'], '--priority' => ['a:1:0'], '--stop-when-empty' => true]);
+        $this->expectExceptionMessage('an integer priority and a positive weight, got "a=1:0"');
+        $tester->execute(['receivers' => ['a'], '--priority' => ['a=1:0'], '--stop-when-empty' => true]);
     }
 
     public function testReceiverPriorities()
     {
         $locator = new Container();
-        foreach (['low', 'a', 'b'] as $name) {
+        foreach (['low', 'a:1', 'a'] as $name) {
             $envelope = new Envelope(new \stdClass(), [new BusNameStamp('bus')]);
             $locator->set($name, new DummyReceiver([[$envelope], [$envelope], [$envelope]]));
         }
@@ -121,10 +122,10 @@ class ConsumeMessagesCommandTest extends TestCase
             $order[] = $event->getReceiverName();
         });
         $tester = new CommandTester(new ConsumeMessagesCommand(new RoutableMessageBus($buses), $locator, $dispatcher));
-        $tester->execute(['receivers' => ['low', 'a', 'b'], '--priority' => ['a:1:2', 'b:1'], '--stop-when-empty' => true]);
+        $tester->execute(['receivers' => ['low', 'a:1', 'a'], '--priority' => ['a:1=1:2', 'a=1'], '--stop-when-empty' => true]);
 
         $tester->assertCommandIsSuccessful();
-        $this->assertSame(['a', 'a', 'b', 'a', 'b', 'b', 'low', 'low', 'low'], $order);
+        $this->assertSame(['a:1', 'a:1', 'a', 'a:1', 'a', 'a', 'low', 'low', 'low'], $order);
     }
 
     public function testRunWithBusOption()

@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpFoundation\Tests\Session\Storage\Handler;
 
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Marshaller\MarshallerInterface;
@@ -101,7 +102,7 @@ class MarshallingSessionHandlerTest extends TestCase
 
         $this->handler->expects($this->once())->method('read')->with('session_id')
             ->willReturn('data');
-        $marshaller->expects($this->once())->method('unmarshall')->with('data')
+        $marshaller->expects($this->once())->method('unmarshall')->with('data', 'session_id')
             ->willReturn('unmarshalled_data')
         ;
 
@@ -116,7 +117,7 @@ class MarshallingSessionHandlerTest extends TestCase
 
         $this->handler->expects($this->once())->method('read')->with('session_id')
             ->willReturn('data');
-        $marshaller->expects($this->once())->method('unmarshall')->with('data')
+        $marshaller->expects($this->once())->method('unmarshall')->with('data', 'session_id')
             ->willThrowException(new \DomainException('Failed to decrypt value.'))
         ;
 
@@ -141,14 +142,30 @@ class MarshallingSessionHandlerTest extends TestCase
         $marshallingSessionHandler = new MarshallingSessionHandler($this->handler, $marshaller);
 
         $marshaller->expects($this->once())->method('marshall')
-            ->with(['data' => 'data'], [])
-            ->willReturn(['data' => 'marshalled_data']);
+            ->with(['session_id' => 'data'], [])
+            ->willReturn(['session_id' => 'marshalled_data']);
 
         $this->handler->expects($this->once())->method('write')
             ->with('session_id', 'marshalled_data')
         ;
 
         $marshallingSessionHandler->write('session_id', 'data');
+    }
+
+    #[TestWith(['write'])]
+    #[TestWith(['updateTimestamp'])]
+    public function testDataThatCannotBeMarshalledIsNotWritten(string $method)
+    {
+        $marshaller = $this->createStub(MarshallerInterface::class);
+        $marshaller->method('marshall')->willReturnCallback(static function (array $values, ?array &$failed) {
+            $failed = array_keys($values);
+
+            return [];
+        });
+
+        $this->handler->expects($this->never())->method($method);
+
+        $this->assertFalse((new MarshallingSessionHandler($this->handler, $marshaller))->$method('session_id', 'data'));
     }
 
     public function testWriteDoesNotMarshallEmptyData()
@@ -199,8 +216,8 @@ class MarshallingSessionHandlerTest extends TestCase
         $marshallingSessionHandler = new MarshallingSessionHandler($this->handler, $marshaller);
 
         $marshaller->expects($this->once())->method('marshall')
-            ->with(['data' => 'data'], [])
-            ->willReturn(['data' => 'marshalled_data']);
+            ->with(['session_id' => 'data'], [])
+            ->willReturn(['session_id' => 'marshalled_data']);
 
         $this->handler->expects($this->once())->method('updateTimestamp')
             ->with('session_id', 'marshalled_data')->willReturn(true);

@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 use Symfony\Component\Cache\Tests\Fixtures\StrictKeysRedis;
 use Symfony\Component\Cache\Traits\RedisProxy;
 
@@ -41,6 +42,18 @@ class RedisTagAwareAdapterTest extends RedisAdapterTest
         $adapter = new RedisTagAwareAdapter(self::$redis, str_replace('\\', '.', __CLASS__), $defaultLifetime);
 
         return $adapter;
+    }
+
+    public function testDeletedSignedItemIsNotInvalidatedByItsFormerTags()
+    {
+        $pool = new RedisTagAwareAdapter(self::$redis, str_replace('\\', '.', __CLASS__), 0, new SigningMarshaller(str_repeat('k', 32)));
+        $pool->save($pool->getItem('signed_item')->set('foo')->tag('former_tag'));
+        $pool->deleteItem('signed_item');
+
+        $pool->save($pool->getItem('signed_item')->set('bar'));
+        $pool->invalidateTags(['former_tag']);
+
+        $this->assertSame('bar', $pool->getItem('signed_item')->get());
     }
 
     public function testInvalidateTagsOnlyAccessesDeclaredKeys()

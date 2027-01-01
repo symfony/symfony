@@ -20,6 +20,7 @@ use Symfony\Component\Cache\Exception\InvalidArgumentException;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
 use Symfony\Component\Cache\Marshaller\DeflateMarshaller;
 use Symfony\Component\Cache\Marshaller\MarshallerInterface;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 
 #[RequiresPhpExtension('zlib')]
 class DeflateMarshallerTest extends TestCase
@@ -167,5 +168,16 @@ class DeflateMarshallerTest extends TestCase
 
         $this->assertSame([23 => serialize('cache value')], $result);
         $this->assertSame(['failed'], $failed);
+    }
+
+    public function testKeyIsPassedToTheDecoratedMarshaller()
+    {
+        $marshaller = new DeflateMarshaller(new SigningMarshaller(str_repeat('k', 32), new DefaultMarshaller(false)));
+        $serialized = $marshaller->marshall(['a' => str_repeat('x', 100)], $failed);
+
+        $this->assertSame(str_repeat('x', 100), $marshaller->unmarshall($serialized['a'], 'a'));
+
+        $this->expectException(\DomainException::class);
+        $marshaller->unmarshall($serialized['a'], 'b');
     }
 }

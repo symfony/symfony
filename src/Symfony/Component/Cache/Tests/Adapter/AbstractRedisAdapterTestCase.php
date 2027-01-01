@@ -17,6 +17,7 @@ use Relay\Cluster as RelayCluster;
 use Relay\Relay;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 
 abstract class AbstractRedisAdapterTestCase extends AdapterTestCase
 {
@@ -55,6 +56,14 @@ abstract class AbstractRedisAdapterTestCase extends AdapterTestCase
 
         $cache->clear();
         $this->assertFalse($cache->hasItem('foo'));
+    }
+
+    public function testSignedValuesAreRead()
+    {
+        $cache = new RedisAdapter(self::$redis, str_replace('\\', '.', __CLASS__), 0, new SigningMarshaller(str_repeat('k', 32)));
+        $cache->save($cache->getItem('foo')->set('bar'));
+
+        $this->assertSame('bar', $cache->getItem('foo')->get());
     }
 
     public function testDeleteItemsWhenKeyHoldsAnotherType()

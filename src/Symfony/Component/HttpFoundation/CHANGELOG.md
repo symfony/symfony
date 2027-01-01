@@ -10,6 +10,7 @@ CHANGELOG
  * Add `SigningSessionHandler` to sign session data with HMAC-SHA256 for its session ID and to reject data that fails verification
  * Make `PdoSessionHandler` create the lifetime and time columns as 64-bit integers on MySQL, PostgreSQL and SQL Server, so that sessions can expire after January 2038
  * Reject a `Cookie` with a `__Http-` or `__Host-Http-` prefix unless its attributes satisfy the prefix requirements
+ * Make `MarshallingSessionHandler` pass the session ID as key to the marshaller
 
 8.2
 ---

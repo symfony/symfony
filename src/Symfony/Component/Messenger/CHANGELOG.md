@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `MessageRateLimitMiddleware` to defer received messages by key without blocking the worker
  * Show the number of in-flight messages in `messenger:stats` for transports that provide it
  * Add `--format=json` to `debug:messenger`
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops

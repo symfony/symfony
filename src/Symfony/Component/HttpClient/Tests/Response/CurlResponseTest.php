@@ -14,12 +14,51 @@ namespace Symfony\Component\HttpClient\Tests\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\Chunk\FirstChunk;
 use Symfony\Component\HttpClient\Internal\CurlClientState;
 use Symfony\Component\HttpClient\Response\CurlResponse;
 
 #[RequiresPhpExtension('curl')]
 class CurlResponseTest extends TestCase
 {
+    public function testInterleavedStreamsTrackTheirOwnResponses()
+    {
+        $multi = new CurlClientState(0, 0);
+        $responses = [];
+
+        for ($i = 0; $i < 4; ++$i) {
+            $ch = curl_init('http://localhost/');
+            $responses[$i] = new CurlResponse($multi, $ch, ['on_progress' => null, 'timeout' => 60]);
+            curl_multi_remove_handle($multi->handle, $ch);
+            curl_setopt($ch, \CURLOPT_PRIVATE, 'C0');
+            $ids[$i] = (int) $ch;
+        }
+
+        try {
+            $outer = CurlResponse::stream([$responses[0], $responses[1]]);
+            $inner = CurlResponse::stream([$responses[2], $responses[3]]);
+            $multi->handlesActivity[$ids[1]] = [new FirstChunk()];
+            $multi->handlesActivity[$ids[2]] = [new FirstChunk()];
+
+            $this->assertSame($responses[1], $outer->key());
+            $this->assertSame([$ids[0], $ids[1]], array_keys($multi->streamingResponses));
+            $this->assertSame($responses[2], $inner->key());
+            $this->assertSame([$ids[2], $ids[3]], array_keys($multi->streamingResponses));
+
+            $multi->handlesActivity[$ids[0]] = [new FirstChunk(), null, null];
+            $outer->next();
+            $this->assertSame($responses[0], $outer->key());
+            $this->assertSame([$ids[0], $ids[1]], array_keys($multi->streamingResponses));
+            $outer->next();
+            $this->assertTrue($outer->current()->isLast());
+            $this->assertSame([$ids[1]], array_keys($multi->streamingResponses));
+        } finally {
+            foreach ($responses as $response) {
+                $response->cancel();
+            }
+        }
+    }
+
     #[DataProvider('provideTimeoutsAboveWhatCurlAccepts')]
     public function testSelectCapsTheTimeoutCurlAccepts(float $timeout)
     {

@@ -19,6 +19,7 @@ use Symfony\Component\HttpClient\Chunk\LastChunk;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\Canary;
 use Symfony\Component\HttpClient\Internal\ClientState;
+use Symfony\Component\HttpClient\Internal\CurlClientState;
 use Symfony\Component\HttpClient\Internal\UrlRedactor;
 
 /**
@@ -157,6 +158,7 @@ trait TransportResponseTrait
     public static function stream(iterable $responses, ?float $timeout = null): \Generator
     {
         $runningResponses = [];
+        $streamingResponses = [];
 
         foreach ($responses as $response) {
             self::schedule($response, $runningResponses);
@@ -185,6 +187,12 @@ trait TransportResponseTrait
 
             /** @var ClientState $multi */
             foreach ($runningResponses as $i => [$multi, &$responses]) {
+                if ($multi instanceof CurlClientState && !$multi->performing) {
+                    // Only pause responses read by this iterator. Another stream may have run while yielding.
+                    $streamingResponses[$i] ??= array_fill_keys(array_keys($responses), true);
+                    $multi->streamingResponses = &$streamingResponses[$i];
+                }
+
                 self::perform($multi, $responses);
 
                 foreach ($responses as $j => $response) {
@@ -209,7 +217,7 @@ trait TransportResponseTrait
                         $elapsedTimeout = 0;
                     } elseif (!isset($multi->openHandles[$j])) {
                         $hasActivity = true;
-                        unset($responses[$j]);
+                        unset($responses[$j], $streamingResponses[$i][$j]);
                         continue;
                     } elseif (($idleTime = null === $timeout && $response->pauseExpiry ? min($elapsedTimeout, hrtime(true) / 1E9 - $response->pauseExpiry) : $elapsedTimeout) >= $timeoutMax) {
                         $response->didTimeout = true;
@@ -257,7 +265,7 @@ trait TransportResponseTrait
                             $response->offset += $chunkLen;
                         } elseif (null === $chunk) {
                             $e = $multi->handlesActivity[$j][1 + $k];
-                            unset($responses[$j], $multi->handlesActivity[$j]);
+                            unset($responses[$j], $streamingResponses[$i][$j], $multi->handlesActivity[$j]);
                             $response->close();
 
                             if (null !== $e) {
@@ -277,7 +285,7 @@ trait TransportResponseTrait
                                 $chunk = new LastChunk($response->offset);
                             }
                         } elseif ($chunk instanceof ErrorChunk) {
-                            unset($responses[$j]);
+                            unset($responses[$j], $streamingResponses[$i][$j]);
 
                             if (!$multi->handlesActivity[$j]) {
                                 unset($multi->handlesActivity[$j]);
@@ -338,7 +346,7 @@ trait TransportResponseTrait
 
                 if (!$responses) {
                     $hasActivity = true;
-                    unset($runningResponses[$i]);
+                    unset($runningResponses[$i], $streamingResponses[$i]);
                 }
 
                 // Prevent memory leaks

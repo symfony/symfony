@@ -323,12 +323,6 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
 
         try {
             $multi->performing = true;
-            $responses ??= [];
-            // Pausing unread responses can block queued requests when every connection is busy.
-            if (\count($responses) !== \count($multi->streamingResponses) || (1 === \count($responses) ? !isset($multi->streamingResponses[array_key_first($responses)]) : array_diff_key($responses, $multi->streamingResponses))) {
-                $multi->streamingResponses = array_fill_keys(array_keys($responses), true);
-            }
-
             foreach ($multi->pausedHandles as $id => $ch) {
                 if ((!($multi->handlesActivity[$id] ?? []) || !isset($multi->streamingResponses[$id])) && !isset($multi->pauseExpiries[$id])) {
                     unset($multi->pausedHandles[$id]);

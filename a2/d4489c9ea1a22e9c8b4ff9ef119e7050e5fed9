@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-01T00:15:09Z
+
+Very useful, thanks for checking the types against real configs. I only added `JSON_THROW_ON_ERROR`, so that Psalm knows that `json_encode()` returns a string.

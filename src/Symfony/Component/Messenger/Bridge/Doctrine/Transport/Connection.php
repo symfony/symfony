@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Bridge\Doctrine\Transport;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection as DBALConnection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
@@ -243,6 +244,10 @@ class Connection implements ResetInterface
     {
         if (!$this->driverConnection->isTransactionActive() && $this->driverConnection->getDatabasePlatform() instanceof SQLitePlatform) {
             return $this->getFromSqlite($fetchSize);
+        }
+
+        if ($this->driverConnection->getDatabasePlatform() instanceof PostgreSQLPlatform && !$this->driverConnection->isTransactionActive()) {
+            return $this->getFromPostgreSql($fetchSize);
         }
 
         get:
@@ -683,6 +688,46 @@ class Connection implements ResetInterface
         }
 
         return \array_map($this->decodeEnvelopeHeaders(...), array_values($taken));
+    }
+
+    private function getFromPostgreSql(int $fetchSize): ?array
+    {
+        if ($this->driverConnection instanceof PrimaryReadReplicaConnection) {
+            $this->driverConnection->ensureConnectedToPrimary();
+        }
+
+        $query = $this->createAvailableMessagesQueryBuilder()
+            ->orderBy('available_at', 'ASC')
+            ->setMaxResults($fetchSize)
+            ->forUpdate(ConflictResolutionMode::SKIP_LOCKED);
+        $now = \DateTimeImmutable::createFromTimestamp(microtime(true));
+
+        // Pass the locked ids as an array so the update can use the primary key even for a long queue.
+        // RETURNING does not guarantee order. Read the original rows to preserve their previous delivery times.
+        $sql = \sprintf(<<<'SQL'
+            WITH batch AS (%s), claimed AS (
+                UPDATE %s SET delivered_at = ?
+                WHERE id = ANY(ARRAY(SELECT id FROM batch))
+                RETURNING id
+            )
+            SELECT batch.* FROM batch JOIN claimed USING (id) ORDER BY available_at, id
+            SQL, $query->getSQL(), $this->configuration['table_name']);
+
+        $messages = $this->executeQuery($sql, [...$query->getParameters(), $now], [...$query->getParameterTypes(), Types::DATETIME_IMMUTABLE])->fetchAllAssociative();
+        if (!$messages) {
+            $this->queueEmptiedAt = microtime(true) * 1000;
+
+            return null;
+        }
+        // Postgres can "group" notifications having the same channel and payload
+        // We need to be sure to empty the queue before blocking again
+        $this->queueEmptiedAt = null;
+
+        foreach ($messages as $message) {
+            $this->deliveredAt[$message['id']] = $now;
+        }
+
+        return \array_map($this->decodeEnvelopeHeaders(...), $messages);
     }
 
     private function createAvailableMessagesQueryBuilder(): QueryBuilder

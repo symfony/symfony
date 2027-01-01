@@ -20,6 +20,7 @@ use Symfony\Component\Mailer\Bridge\Amazon\Transport\SesTransportFactory;
 use Symfony\Component\Mailer\Bridge\Azure\Transport\AzureTransportFactory;
 use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
 use Symfony\Component\Mailer\Bridge\Cloudflare\Transport\CloudflareTransportFactory;
+use Symfony\Component\Mailer\Bridge\Galantis\Transport\GalantisTransportFactory;
 use Symfony\Component\Mailer\Bridge\Google\Transport\GmailTransportFactory;
 use Symfony\Component\Mailer\Bridge\Groundmail\Transport\GroundmailTransportFactory;
 use Symfony\Component\Mailer\Bridge\Infobip\Transport\InfobipTransportFactory;
@@ -59,6 +60,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             AzureTransportFactory::class => false,
             BrevoTransportFactory::class => false,
             CloudflareTransportFactory::class => false,
+            GalantisTransportFactory::class => false,
             GmailTransportFactory::class => false,
             GroundmailTransportFactory::class => false,
             InfobipTransportFactory::class => false,
@@ -110,6 +112,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['azure', 'symfony/azure-mailer'];
         yield ['brevo', 'symfony/brevo-mailer'];
         yield ['cloudflare', 'symfony/cloudflare-mailer'];
+        yield ['galantis', 'symfony/galantis-mailer'];
         yield ['gmail', 'symfony/google-mailer'];
         yield ['groundmail', 'symfony/groundmail-mailer'];
         yield ['infobip', 'symfony/infobip-mailer'];

@@ -380,6 +380,7 @@ class MailerBundle extends AbstractBundle
             Bridge\Azure\Transport\AzureTransportFactory::class => ['symfony/azure-mailer', 'mailer.transport_factory.azure'],
             Bridge\Brevo\Transport\BrevoTransportFactory::class => ['symfony/brevo-mailer', 'mailer.transport_factory.brevo'],
             Bridge\Cloudflare\Transport\CloudflareTransportFactory::class => ['symfony/cloudflare-mailer', 'mailer.transport_factory.cloudflare'],
+            Bridge\Galantis\Transport\GalantisTransportFactory::class => ['symfony/galantis-mailer', 'mailer.transport_factory.galantis'],
             Bridge\Google\Transport\GmailTransportFactory::class => ['symfony/google-mailer', 'mailer.transport_factory.gmail'],
             Bridge\Groundmail\Transport\GroundmailTransportFactory::class => ['symfony/groundmail-mailer', 'mailer.transport_factory.groundmail'],
             Bridge\Infobip\Transport\InfobipTransportFactory::class => ['symfony/infobip-mailer', 'mailer.transport_factory.infobip'],

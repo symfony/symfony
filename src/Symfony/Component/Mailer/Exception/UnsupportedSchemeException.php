@@ -36,6 +36,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Cloudflare\Transport\CloudflareTransportFactory::class,
             'package' => 'symfony/cloudflare-mailer',
         ],
+        'galantis' => [
+            'class' => Bridge\Galantis\Transport\GalantisTransportFactory::class,
+            'package' => 'symfony/galantis-mailer',
+        ],
         'gmail' => [
             'class' => Bridge\Google\Transport\GmailTransportFactory::class,
             'package' => 'symfony/google-mailer',

@@ -61,6 +61,7 @@
         "azure-mailer": "src/Symfony/Component/Mailer/Bridge/Azure",
         "brevo-mailer": "src/Symfony/Component/Mailer/Bridge/Brevo",
         "cloudflare-mailer": "src/Symfony/Component/Mailer/Bridge/Cloudflare",
+        "galantis-mailer": "src/Symfony/Component/Mailer/Bridge/Galantis",
         "google-mailer": "src/Symfony/Component/Mailer/Bridge/Google",
         "groundmail-mailer": "src/Symfony/Component/Mailer/Bridge/Groundmail",
         "infobip-mailer": "src/Symfony/Component/Mailer/Bridge/Infobip",

@@ -14,6 +14,7 @@ namespace Symfony\Component\Mime\Tests\Part;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Encoder\ContentEncoderInterface;
 use Symfony\Component\Mime\Exception\InvalidArgumentException;
@@ -282,6 +283,21 @@ class TextPartTest extends TestCase
     {
         $this->expectException(\TypeError::class);
         new TextPart(new \stdClass());
+    }
+
+    #[TestWith([0])]
+    #[TestWith([57])]
+    #[TestWith([100])]
+    #[TestWith([16416])]
+    #[TestWith([16417])]
+    #[TestWith([100000])]
+    public function testLargeBase64StringsAreEncodedByChunks(int $length)
+    {
+        $part = new TextPart(substr(str_repeat('Symfony', 15000), 0, $length), null, 'plain', 'base64');
+        $chunks = iterator_to_array($part->bodyToIterable(), false);
+
+        $this->assertSame($part->bodyToString(), implode('', $chunks));
+        $this->assertLessThan(25000, max([0, ...\array_map('strlen', $chunks)]));
     }
 
     public function testHeaders()

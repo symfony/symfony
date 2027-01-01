@@ -66,8 +66,10 @@ class DenormalizeArrayShapeTest extends TestCase
         yield 'nested' => ['nested', ['user' => $userData, 'inner' => ['address' => $addressData, 'users' => [$userData]]], ['user' => $user, 'inner' => ['address' => $address, 'users' => [$user]]]];
         yield 'date and string' => ['date', ['at' => '2027-01-01T10:00:00+00:00', 'title' => '2027-01-02T10:00:00+00:00'], ['at' => new \DateTimeImmutable('2027-01-01T10:00:00+00:00'), 'title' => '2027-01-02T10:00:00+00:00']];
         yield 'object and array' => ['withArray', ['user' => $userData, 'meta' => ['name' => 'foo']], ['user' => $user, 'meta' => ['name' => 'foo']]];
-        yield 'scalars with the type of another key' => ['date', ['at' => null, 'title' => null], ['at' => null, 'title' => null]];
-        yield 'string instead of an object' => ['objectAndString', ['user' => 'foo', 'title' => 'bar'], ['user' => 'foo', 'title' => 'bar']];
+        yield 'mixed value' => ['withMixed', ['user' => $userData, 'meta' => $addressData], ['user' => $user, 'meta' => $addressData]];
+        yield 'only a nested shape' => ['onlyNested', ['inner' => ['user' => $userData, 'address' => $addressData]], ['inner' => ['user' => $user, 'address' => $address]]];
+        yield 'list of shapes' => ['list', [['user' => $userData, 'address' => $addressData], ['user' => $userData]], [['user' => $user, 'address' => $address], ['user' => $user]]];
+        yield 'nested collections of nullable shapes' => ['map', ['foo' => [['user' => $userData, 'page' => 3], null]], ['foo' => [['user' => $user, 'page' => 3], null]]];
         yield 'extra keys' => ['unsealed', ['user' => $userData, 'page' => 3, 'filter' => $addressData], ['user' => $user, 'page' => 3, 'filter' => $addressData]];
         yield 'extra keys next to a scalar' => ['unsealedScalar', ['id' => 1, 'name' => 'foo'], ['id' => 1, 'name' => 'foo']];
         yield 'numeric extra key' => ['unsealedScalars', ['id' => 1, '2026' => 2], ['id' => 1, 2026 => 2]];
@@ -100,12 +102,20 @@ class DenormalizeArrayShapeTest extends TestCase
         $this->assertSame(['id' => 7, 'code' => '007'], $dummy->scalars);
     }
 
-    public function testDenormalizeArrayShapeChecksTheTypeOfEachKey()
+    #[DataProvider('provideInvalidArrayShapes')]
+    public function testDenormalizeArrayShapeChecksTheTypeOfEachKey(array $data, string $expectedType, string $actualType)
     {
         $this->expectException(NotNormalizableValueException::class);
-        $this->expectExceptionMessage('The type of the "objectAndString" attribute for class "'.ArrayShapesDummy::class.'" must be one of "string" ("array" given).');
+        $this->expectExceptionMessage(\sprintf('The type of the "objectAndString" attribute for class "%s" must be one of "%s" ("%s" given).', ArrayShapesDummy::class, $expectedType, $actualType));
 
-        $this->serializer->denormalize(['objectAndString' => ['user' => ['name' => 'Jane'], 'title' => ['name' => 'Joan']]], ArrayShapesDummy::class);
+        $this->serializer->denormalize(['objectAndString' => $data], ArrayShapesDummy::class);
+    }
+
+    public static function provideInvalidArrayShapes(): iterable
+    {
+        yield 'array instead of a string' => [['user' => ['name' => 'Jane'], 'title' => ['name' => 'Joan']], 'string', 'array'];
+        yield 'string instead of an object' => [['user' => 'foo', 'title' => 'bar'], ArrayShapeUser::class, 'string'];
+        yield 'null instead of a string' => [['user' => ['name' => 'Jane'], 'title' => null], 'string', 'null'];
     }
 
     public function testDenormalizeArrayShapeWithAllowedAttributes()
@@ -138,6 +148,18 @@ class DenormalizeArrayShapeTest extends TestCase
             $this->fail(\sprintf('A "%s" should have been thrown.', PartialDenormalizationException::class));
         } catch (PartialDenormalizationException $e) {
             $this->assertSame(['nested[user].name', 'nested[inner][address].city', 'nested[inner][users]'], \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
+        }
+    }
+
+    public function testDenormalizeListOfArrayShapesCollectsTheErrorsOfEachShape()
+    {
+        try {
+            $this->serializer->denormalize(['list' => [['user' => ['name' => 1]], 'foo', ['address' => ['city' => 2]]]], ArrayShapesDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+            $this->fail(\sprintf('A "%s" should have been thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame(['list[0][user].name', 'list[1]', 'list[2][address].city'], \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
         }
     }
 
@@ -188,6 +210,18 @@ class ArrayShapesDummy
 
     /** @var array{user: ArrayShapeUser, ...<string, ArrayShapeAddress>} */
     public array $unsealedObjects;
+
+    /** @var array{user: ArrayShapeUser, meta: mixed} */
+    public array $withMixed;
+
+    /** @var array{inner: array{user: ArrayShapeUser, address: ArrayShapeAddress}} */
+    public array $onlyNested;
+
+    /** @var list<array{user: ArrayShapeUser, address?: ArrayShapeAddress}> */
+    public array $list;
+
+    /** @var array<string, list<array{user: ArrayShapeUser, ...}|null>> */
+    public array $map;
 
     /** @var array{address: ArrayShapeAddress}|array{user: ArrayShapeUser} */
     public array $union;

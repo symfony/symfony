@@ -862,7 +862,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             // A type is skipped when a nested union skipped one, or when too many nested values were denormalized again
             $skip = $redo && ($work[3] > $start[3] || $work[2] - $start[2] > max(self::MAX_UNION_REDO_RATIO, \count($types)) * ($work[1] - $start[1] - $work[2] + $start[2]));
 
-            $shapeType = $t instanceof ArrayShapeType && self::hasTypePerKey($t) ? $t : null;
+            $shapeType = $t instanceof CollectionType && self::hasArrayShape($t) ? $t : null;
             $collectionKeyType = $collectionValueType = null;
             $isList = false;
             if ($t instanceof CollectionType) {
@@ -1173,7 +1173,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                         }
                     } elseif ($shapeType || $this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
                         $errorCounts = $isUnionType ? \array_map(\count(...), array_intersect_key($context, ['not_normalizable_value_exceptions' => true, 'extra_attributes_exceptions' => true])) : [];
-                        $value = $shapeType ? $this->denormalizeArrayShape($shapeType, $currentClass, $attribute, $data, $format, $context) : $this->serializer->denormalize($data, $class, $format, $childContext);
+                        $value = $shapeType ? $this->denormalizeValues($shapeType, $currentClass, $attribute, $data, $format, $context) : $this->serializer->denormalize($data, $class, $format, $childContext);
 
                         if ($isUnionType) {
                             // the errors that a type of a union collects make it fail, so that the next types are tried
@@ -2179,14 +2179,22 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     }
 
     /**
-     * Denormalizes the values of an array shape with the types of their keys.
+     * Denormalizes the values of an array shape with the types of their keys, or the array shapes of a collection.
      */
-    private function denormalizeArrayShape(ArrayShapeType $type, string $currentClass, string $attribute, array $data, ?string $format, array $context): array
+    private function denormalizeValues(CollectionType $type, string $currentClass, string $attribute, array $data, ?string $format, array $context): array
     {
-        $shape = $type->getShape();
-        $anyValueType = $type->getCollectionValueType();
-        $extraKeyType = $type->getExtraKeyType() ?? $type->getCollectionKeyType();
-        $extraValueType = $type->getExtraValueType() ?? $anyValueType;
+        $isSealed = true;
+        $shape = [];
+        $extraKeyType = $type->getCollectionKeyType();
+        $extraValueType = $type->getCollectionValueType();
+
+        if ($type instanceof ArrayShapeType) {
+            $isSealed = $type->isSealed();
+            $shape = $type->getShape();
+            $extraKeyType = $type->getExtraKeyType() ?? $extraKeyType;
+            $extraValueType = $type->getExtraValueType() ?? $extraValueType;
+        }
+
         $collectErrors = isset($context['not_normalizable_value_exceptions']) && !($context[self::SKIP_INVALID_ATTRIBUTES] ?? $this->defaultContext[self::SKIP_INVALID_ATTRIBUTES] ?? false);
         $objectsToPopulate = $context[self::OBJECT_TO_POPULATE] ?? null;
         unset($context[self::OBJECT_TO_POPULATE]);
@@ -2219,28 +2227,18 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             }
 
             $isScalar = !\is_array($value) && !\is_object($value);
-            // scalars are also accepted when they have the type of another key
-            if ($tryAnyType = $isScalar && $anyValueType instanceof UnionType) {
+            if ($isScalar && isset($shape[$key])) {
                 // as in unions, object normalizers must not build an empty object from a scalar
                 $valueContext['_union_member'] = $valueType->isNullable();
             }
 
             try {
                 // as for other collections of scalars, a numeric string that PHP turned into an integer is a valid key
-                if (!isset($shape[$key]) && !$extraKeyType->accepts($key) && (!$isScalar || $type->isSealed())) {
+                if (!isset($shape[$key]) && !$extraKeyType->accepts($key) && (!$isScalar || $isSealed)) {
                     throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The type of the key "%s" must be "%s" ("%s" given).', $key, $extraKeyType, get_debug_type($key)), $key, [(string) $extraKeyType], $valueContext['deserialization_path'], true);
                 }
 
-                try {
-                    $result[$key] = $this->validateAndDenormalize($valueType, $currentClass, $attribute, $value, $format, $valueContext);
-                } catch (NotNormalizableValueException $exception) {
-                    if (!$tryAnyType) {
-                        throw $exception;
-                    }
-
-                    unset($valueContext['_union_member']);
-                    $result[$key] = $this->validateAndDenormalize($anyValueType, $currentClass, $attribute, $value, $format, $valueContext);
-                }
+                $result[$key] = $this->validateAndDenormalize($valueType, $currentClass, $attribute, $value, $format, $valueContext);
             } catch (NotNormalizableValueException $exception) {
                 if (!$collectErrors) {
                     throw $exception;
@@ -2254,23 +2252,25 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     }
 
     /**
-     * Tells whether the type of the collection values is not enough to denormalize the values of an array shape.
+     * Tells whether the type is an array shape, or a collection that contains some.
      */
-    private static function hasTypePerKey(ArrayShapeType $type): bool
+    private static function hasArrayShape(Type $type): bool
     {
-        $valueType = $type->getCollectionValueType();
-        $isNested = false;
-        while ($valueType instanceof CollectionType || $valueType instanceof NullableType) {
-            $isNested = $isNested || $valueType instanceof CollectionType;
-            $valueType = $valueType instanceof CollectionType ? $valueType->getCollectionValueType() : $valueType->getWrappedType();
+        while (!$type instanceof ArrayShapeType && ($type instanceof CollectionType || $type instanceof NullableType)) {
+            $type = $type instanceof CollectionType ? $type->getCollectionValueType() : $type->getWrappedType();
         }
 
-        if ($valueType->isIdentifiedBy(TypeIdentifier::MIXED)) {
+        if (!$type instanceof ArrayShapeType) {
             return false;
         }
 
-        // nested collections of unions are returned as they are
-        return $valueType instanceof UnionType ? !$isNested : !$type->isSealed();
+        $valueType = $type->getCollectionValueType();
+        if ($valueType instanceof NullableType) {
+            $valueType = $valueType->getWrappedType();
+        }
+
+        // when all the keys have the same type, the one of the collection values is enough
+        return !$type->isSealed() || $valueType instanceof CollectionType || $valueType instanceof UnionType || $valueType->isIdentifiedBy(TypeIdentifier::MIXED);
     }
 
     /**

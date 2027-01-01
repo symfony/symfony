@@ -347,6 +347,11 @@ Serializer
  * The values of mapped property paths, for example `company.foundedAt`, are now denormalized to the declared type of the last property
    instead of being written as they are. Values that don't match this type throw a `NotNormalizableValueException`, unless the
    `disable_type_enforcement` context option is `true`. Callbacks that are registered for such a path now get the denormalized value
+ * Array shapes that have a `mixed` value or that are in a collection or in another shape, for example
+   `list<array{user: User, address: Address}>`, are now denormalized to the types of their keys instead of being returned as raw data
+ * Each value of an array shape must now have the type of its own key. A scalar that has the type of another key was accepted before,
+   for example `'foo'` as `id` in `array{id: int, name: string}`, and now throws a `NotNormalizableValueException`, unless the
+   `disable_type_enforcement` context option is `true`
 
 Validator
 ---------

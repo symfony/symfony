@@ -12,6 +12,8 @@ CHANGELOG
  * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
  * Add support for `AbstractNormalizer::IGNORED_ATTRIBUTES` in `ConstraintViolationListNormalizer`
  * Resolve the type of mapped property paths when denormalizing
+ * Denormalize array shapes that have a `mixed` value or that are in a collection, e.g. `list<array{user: User, address: Address}>`
+ * Require each value of an array shape to have the type of its own key when denormalizing
 
 8.2
 ---

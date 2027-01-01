@@ -27,6 +27,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\BatchRejectingReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Serializer as SerializerComponent;
@@ -415,6 +416,46 @@ class DoctrineReceiverTest extends TestCase
 
         $this->expectException($exception::class);
         $receiver->reject($envelope);
+    }
+
+    public function testBatchRejectionUsesAnOverriddenReject()
+    {
+        $receiver = new class($this->createStub(Connection::class)) extends DoctrineReceiver {
+            public array $rejected = [];
+
+            public function reject(Envelope $envelope): void
+            {
+                $this->rejected[] = $envelope;
+            }
+        };
+        $envelopes = [new Envelope(new \stdClass()), new Envelope(new \stdClass())];
+        $this->assertInstanceOf(BatchRejectingReceiverInterface::class, $receiver);
+        $receiver->rejectBatch($envelopes);
+
+        $this->assertSame($envelopes, $receiver->rejected);
+    }
+
+    public function testBatchRejectionRetriesADeadlock()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $failure = new TransportException('Delete failed.', 0, $this->createDeadlockException());
+        $connection->expects($this->exactly(2))->method('rejectBatch')->with(['1', '2'])->willReturnOnConsecutiveCalls($this->throwException($failure), null);
+
+        (new DoctrineReceiver($connection))->rejectBatch([new Envelope(new \stdClass(), [new DoctrineReceivedStamp('1')]), new Envelope(new \stdClass(), [new DoctrineReceivedStamp('2')])]);
+    }
+
+    public function testBatchRejectionDoesNotRetryInsideATransaction()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $failure = new TransportException('Delete failed.', 0, $this->createDeadlockException());
+        $connection->expects($this->once())->method('rejectBatch')->with(['1', '2'])->willThrowException($failure);
+        $connection->expects($this->never())->method('closeIfDisconnected');
+        $receiver = new DoctrineReceiver($connection);
+
+        $this->expectExceptionObject($failure);
+        $receiver->rejectBatch([new Envelope(new \stdClass(), [new DoctrineReceivedStamp('1')]), new Envelope(new \stdClass(), [new DoctrineReceivedStamp('2')])]);
     }
 
     public function testKeepalive()

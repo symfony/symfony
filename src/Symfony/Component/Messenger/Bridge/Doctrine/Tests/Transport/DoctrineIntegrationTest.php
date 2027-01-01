@@ -18,18 +18,21 @@ use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\Doctrine\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection;
+use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineReceivedStamp;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Transport\Receiver\BatchRejectingReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Worker;
 
@@ -78,6 +81,72 @@ class DoctrineIntegrationTest extends TestCase
 
         sleep(16);
         $this->assertSame(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 3616, 'in_flight' => 0], $transport->getQueueStats());
+    }
+
+    #[TestWith([1, 1])]
+    #[TestWith([100, 1])]
+    #[TestWith([101, 2])]
+    public function testBatchRejectionOnlyDeletesTheSelectedMessages(int $size, int $queries)
+    {
+        $statements = [];
+        $transport = new DoctrineTransport($this->createLoggedConnection($statements), new PhpSerializer());
+        $transport->sendBatch(\array_map(static fn (int $i) => new Envelope(new DummyMessage((string) $i)), range(1, $size + 1)));
+        $envelopes = $transport->get($size + 1);
+        $other = array_pop($envelopes);
+
+        $statements = [];
+        $transport->rejectBatch($envelopes);
+
+        $this->assertCount($queries, $statements);
+        $this->assertSame([$other->last(DoctrineReceivedStamp::class)->getId()], \array_map('strval', $this->driverConnection->fetchFirstColumn('SELECT id FROM messenger_messages')));
+    }
+
+    #[TestWith([1, true])]
+    #[TestWith([102, false])]
+    #[TestWith([102, true])]
+    public function testBatchRejectionLeavesUndeletedMessagesAvailableForRelease(int $size, bool $transactional)
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $this->driverConnection->getConfiguration());
+        $transport = new DoctrineTransport(new Connection([], $db), new PhpSerializer());
+        $transport->sendBatch(\array_map(static fn (int $i) => new Envelope(new DummyMessage((string) $i)), range(1, $size)));
+        $envelopes = $transport->get($size);
+        $db->executeStatement("CREATE TRIGGER fail_delete BEFORE DELETE ON messenger_messages WHEN OLD.id = $size BEGIN SELECT RAISE(ABORT, 'Delete failed'); END");
+
+        if ($transactional) {
+            $db->beginTransaction();
+        }
+
+        try {
+            $transport->rejectBatch($envelopes);
+            $this->fail('The delete should have failed.');
+        } catch (TransportException $e) {
+            $this->assertStringContainsString('Delete failed', $e->getMessage());
+        }
+
+        if ($transactional) {
+            $db->rollBack();
+        }
+        foreach ($envelopes as $envelope) {
+            $transport->release($envelope);
+        }
+        $this->assertCount($transactional ? $size : 2, $transport->get($size));
+    }
+
+    public function testBatchRejectionRespectsOverriddenReject()
+    {
+        $transport = new class($this->connection, new PhpSerializer()) extends DoctrineTransport {
+            public array $rejected = [];
+
+            public function reject(Envelope $envelope): void
+            {
+                $this->rejected[] = $envelope;
+            }
+        };
+        $envelopes = [new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second'))];
+        $this->assertInstanceOf(BatchRejectingReceiverInterface::class, $transport);
+        $transport->rejectBatch($envelopes);
+
+        $this->assertSame($envelopes, $transport->rejected);
     }
 
     public function testBatchAcknowledgementsSplitLargeBatches()

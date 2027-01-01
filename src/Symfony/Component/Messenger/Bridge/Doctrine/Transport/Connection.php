@@ -124,6 +124,11 @@ class Connection implements ResetInterface
         }
     }
 
+    public function isTransactionActive(): bool
+    {
+        return $this->driverConnection->isTransactionActive();
+    }
+
     public function getConfiguration(): array
     {
         return $this->configuration;
@@ -351,21 +356,15 @@ class Connection implements ResetInterface
      */
     public function ackBatch(array $ids): void
     {
-        foreach (array_chunk($ids, self::MAX_BATCH_ROWS) as $chunk) {
-            $queryBuilder = $this->driverConnection->createQueryBuilder()
-                ->delete($this->configuration['table_name'])
-                ->where('id IN (?)');
+        $this->deleteBatch($ids);
+    }
 
-            try {
-                $this->driverConnection->executeStatement($queryBuilder->getSQL(), [$chunk], [ArrayParameterType::STRING]);
-            } catch (DBALException $exception) {
-                throw new TransportException($exception->getMessage(), 0, $exception);
-            }
-
-            foreach ($chunk as $id) {
-                unset($this->deliveredAt[$id]);
-            }
-        }
+    /**
+     * @param list<string> $ids
+     */
+    public function rejectBatch(array $ids): void
+    {
+        $this->deleteBatch($ids, $this->driverConnection->isTransactionActive());
     }
 
     public function reject(string $id): bool
@@ -694,6 +693,37 @@ class Connection implements ResetInterface
             }
 
             $this->autoSetup = false;
+        }
+    }
+
+    /**
+     * @param list<string> $ids
+     */
+    private function deleteBatch(array $ids, bool $transactional = false): void
+    {
+        foreach (array_chunk($ids, self::MAX_BATCH_ROWS) as $chunk) {
+            $queryBuilder = $this->driverConnection->createQueryBuilder()
+                ->delete($this->configuration['table_name'])
+                ->where('id IN (?)');
+
+            try {
+                $this->driverConnection->executeStatement($queryBuilder->getSQL(), [$chunk], [ArrayParameterType::STRING]);
+            } catch (DBALException $exception) {
+                throw new TransportException($exception->getMessage(), 0, $exception);
+            }
+
+            if (!$transactional) {
+                foreach ($chunk as $id) {
+                    unset($this->deliveredAt[$id]);
+                }
+            }
+        }
+
+        // If a later statement fails, the caller can roll back and release the entire batch.
+        if ($transactional) {
+            foreach ($ids as $id) {
+                unset($this->deliveredAt[$id]);
+            }
         }
     }
 

@@ -20,6 +20,7 @@ use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchRejectingReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
@@ -30,7 +31,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
  */
-class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface
+class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface, BatchRejectingReceiverInterface
 {
     private const MAX_RETRIES = 3;
     // How long, in seconds, ack() and reject() wait for a lost connection to come back: less than the 10 seconds supervisor gives a worker to stop by default
@@ -127,6 +128,29 @@ class DoctrineReceiver implements ListableReceiverInterface, QueueStatsAwareInte
     {
         $this->withRetryableExceptionRetry(function () use ($envelope) {
             $this->connection->reject($this->findDoctrineReceivedStampId($envelope));
+        });
+    }
+
+    public function rejectBatch(array $envelopes): void
+    {
+        if (self::class !== static::class && self::class !== (new \ReflectionMethod($this, 'reject'))->class) {
+            foreach ($envelopes as $envelope) {
+                $this->reject($envelope);
+            }
+
+            return;
+        }
+
+        $ids = \array_map($this->findDoctrineReceivedStampId(...), $envelopes);
+        // A failed statement can leave the transaction aborted. Reconnecting would replay the delete outside it.
+        if ($this->connection->isTransactionActive()) {
+            $this->connection->rejectBatch($ids);
+
+            return;
+        }
+
+        $this->withRetryableExceptionRetry(function () use ($ids) {
+            $this->connection->rejectBatch($ids);
         });
     }
 

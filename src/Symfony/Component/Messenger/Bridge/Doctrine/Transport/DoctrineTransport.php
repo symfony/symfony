@@ -16,6 +16,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchRejectingReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
@@ -28,7 +29,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
  */
-class DoctrineTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, QueueStatsAwareInterface, ListableReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface
+class DoctrineTransport implements TransportInterface, BatchSenderInterface, SetupableTransportInterface, QueueStatsAwareInterface, ListableReceiverInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, BatchAcknowledgingReceiverInterface, BatchRejectingReceiverInterface
 {
     private DoctrineReceiver $receiver;
     private DoctrineSender $sender;
@@ -70,6 +71,19 @@ class DoctrineTransport implements TransportInterface, BatchSenderInterface, Set
     public function reject(Envelope $envelope): void
     {
         $this->getReceiver()->reject($envelope);
+    }
+
+    public function rejectBatch(array $envelopes): void
+    {
+        if (self::class !== static::class && self::class !== (new \ReflectionMethod($this, 'reject'))->class) {
+            foreach ($envelopes as $envelope) {
+                $this->reject($envelope);
+            }
+
+            return;
+        }
+
+        $this->getReceiver()->rejectBatch($envelopes);
     }
 
     public function keepalive(Envelope $envelope, ?int $seconds = null): void

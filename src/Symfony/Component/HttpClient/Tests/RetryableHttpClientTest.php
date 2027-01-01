@@ -45,6 +45,45 @@ class RetryableHttpClientTest extends TestCase
 {
     use TestServerPortTrait;
 
+    public function testResolveRotatesAddressesIndependentlyForEachRequest()
+    {
+        $client = new RetryableHttpClient(new MockHttpClient([
+            $first = new MockResponse('', ['http_code' => 503]),
+            $second = new MockResponse('second'),
+            $retry = new MockResponse('', ['http_code' => 503]),
+            $last = new MockResponse('first'),
+        ]), new GenericRetryStrategy([503], 0));
+        $client = $client->withOptions(['resolve' => ['example.org' => ['192.0.2.1', '2001:db8::1']]]);
+
+        $a = $client->request('GET', 'https://example.org/a');
+        $b = $client->request('GET', 'https://example.org/b');
+        $this->assertSame('second', $b->getContent());
+        $this->assertSame('first', $a->getContent());
+        $this->assertSame('192.0.2.1', $first->getRequestOptions()['resolve']['example.org']);
+        $this->assertSame('192.0.2.1', $second->getRequestOptions()['resolve']['example.org']);
+        $this->assertSame('2001:db8::1', $retry->getRequestOptions()['resolve']['example.org']);
+        $this->assertSame('192.0.2.1', $last->getRequestOptions()['resolve']['example.org']);
+    }
+
+    public function testResolveOverridesAndDisabledRetries()
+    {
+        $client = new RetryableHttpClient(new MockHttpClient([$first = new MockResponse(), $second = new MockResponse()]));
+        $client = $client->withOptions(['resolve' => ['example.org' => ['192.0.2.1', '192.0.2.2']]]);
+        $client->request('GET', 'https://example.org/', ['resolve' => ['example.org' => '192.0.2.3']])->getContent();
+        $client->request('GET', 'https://example.org/', ['resolve' => ['example.org' => ['192.0.2.4']], 'max_retries' => 0])->getContent();
+
+        $this->assertSame('192.0.2.3', $first->getRequestOptions()['resolve']['example.org']);
+        $this->assertSame('192.0.2.4', $second->getRequestOptions()['resolve']['example.org']);
+    }
+
+    public function testInvalidResolveList()
+    {
+        $client = new RetryableHttpClient(new MockHttpClient());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $client->request('GET', 'https://example.org/', ['resolve' => ['example.org' => ['192.0.2.1', 'invalid']]]);
+    }
+
     public function testLongRetryAfterWithoutPauseHandler()
     {
         $GLOBALS['recorded_pauses'] = [];

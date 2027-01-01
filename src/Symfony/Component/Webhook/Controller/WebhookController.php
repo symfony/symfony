@@ -32,7 +32,7 @@ use Symfony\Component\Webhook\Messenger\WebhookDeliveryStamp;
 final class WebhookController
 {
     public function __construct(
-        /** @var array<string, array{parser: RequestParserInterface, secret: string}> $parsers */
+        /** @var array<string, array{parser: RequestParserInterface, secret: string, bus?: MessageBusInterface}> $parsers */
         private readonly array $parsers,
         private readonly MessageBusInterface $bus,
         private readonly ?EventDispatcherInterface $dispatcher = null,
@@ -66,8 +66,9 @@ final class WebhookController
         // the event is dispatched before the bus, so that its listeners know about the delivery even when a sync consumer fails
         $this->dispatcher?->dispatch(new WebhookReceivedEvent($type, $deliveryId, $request, $events));
 
+        $bus = $this->parsers[$type]['bus'] ?? $this->bus;
         foreach ($events as $event) {
-            $this->bus->dispatch(new ConsumeRemoteEventMessage($type, $event), [new WebhookDeliveryStamp($type, $deliveryId)]);
+            $bus->dispatch(new ConsumeRemoteEventMessage($type, $event), [new WebhookDeliveryStamp($type, $deliveryId)]);
         }
 
         return $parser->createSuccessfulResponse($request);

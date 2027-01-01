@@ -9,6 +9,7 @@ CHANGELOG
  * Add `WebhookDeliveryStamp` to the `ConsumeRemoteEventMessage` messages dispatched by the webhook controller, to identify the delivery they come from
  * Add `InboundWebhookDataCollector` to show inbound webhook deliveries in the profiler
  * Deprecate `RequestParserInterface::createRejectedResponse()`, throw a `RejectWebhookException` from `parse()` instead
+ * Add `routing.<type>.message_bus` to select the message bus for each incoming webhook
 
 8.2
 ---

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the missing relations of the IANA registry to `Link` and fix the value of `Link::REL_SIPTRUNKINGCAPABILITY`
+
 8.2
 ---
 

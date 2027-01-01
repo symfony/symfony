@@ -25,6 +25,7 @@ use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\StreamerDumper;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type\BackedEnumType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
@@ -218,11 +219,35 @@ final class StreamWriterGenerator
 
         if ($type instanceof CollectionType) {
             ++$context['depth'];
+            $itemNode = $this->createDataModel($type->getCollectionValueType(), '$value'.$context['depth'], $options, $context);
+            $shapeNodes = [];
+
+            if ($type instanceof ArrayShapeType) {
+                $itemNodes = [];
+                foreach ($itemNode instanceof CompositeNode ? $itemNode->getNodes() : [$itemNode] as $n) {
+                    $itemNodes[$n->getIdentifier()] = $n;
+                }
+
+                $hasSeveralCollections = 1 < \count(array_filter($itemNodes, static fn (DataModelNodeInterface $n): bool => $n instanceof CollectionNode));
+
+                // the key tells the type of the values that the item node cannot tell apart from the other ones
+                foreach ($type->getShape() as $key => ['type' => $shapeType]) {
+                    foreach ($shapeType instanceof UnionType ? $shapeType->getTypes() : [$shapeType] as $t) {
+                        if ($t instanceof CollectionType && $hasSeveralCollections || !$t instanceof BuiltinType && !isset($itemNodes[(string) $t])) {
+                            $shapeNodes[$key] = $this->createDataModel($shapeType, '$value'.$context['depth'], $options, $context);
+
+                            break;
+                        }
+                    }
+                }
+            }
+
             $node = new CollectionNode(
                 $accessor,
                 $type,
-                $this->createDataModel($type->getCollectionValueType(), '$value'.$context['depth'], $options, $context),
+                $itemNode,
                 $this->createDataModel($type->getCollectionKeyType(), '$key'.$context['depth'], $options, $context),
+                $shapeNodes,
             );
             --$context['depth'];
 

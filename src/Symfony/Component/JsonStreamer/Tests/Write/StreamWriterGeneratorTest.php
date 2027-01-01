@@ -132,6 +132,8 @@ class StreamWriterGeneratorTest extends TestCase
         yield ['nested_array', Type::list(Type::object(DummyWithArray::class))];
         yield ['double_nested_array', Type::list(Type::object(DummyWithNestedArray::class))];
 
+        yield ['array_shape_with_objects', Type::arrayShape(['dummy' => Type::object(ClassicDummy::class), 'otherDummy' => Type::object(DummyWithNameAttributes::class), 'extra' => Type::mixed()])];
+
         yield ['dict', Type::dict()];
         yield ['scalar_dict', Type::dict(Type::int())];
         yield ['scalar_dict_list', Type::list(Type::dict(Type::int()))];

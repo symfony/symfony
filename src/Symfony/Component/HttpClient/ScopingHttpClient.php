@@ -100,7 +100,6 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
             unset($options['base_uri']);
         }
 
-        $e = null;
         $url = self::parseUrl($url, $options['query'] ?? []);
         $resolved = false;
 
@@ -109,13 +108,20 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
             $resolved = true;
         }
 
-        try {
-            $url = implode('', self::resolveUrl($url, $options['base_uri'] ?? null, $this->configuredOptions['query'] ?? []));
-        } catch (InvalidArgumentException $e) {
-            if (null === $this->defaultRegexp) {
-                throw $e;
-            }
+        $useDefaultScope = null !== $this->defaultRegexp && null === $url['scheme'] && !isset($options['base_uri']);
+        if (!$useDefaultScope) {
+            try {
+                $url = implode('', self::resolveUrl($url, $options['base_uri'] ?? null, $this->configuredOptions['query'] ?? []));
+            } catch (InvalidArgumentException $e) {
+                if (null === $this->defaultRegexp) {
+                    throw $e;
+                }
 
+                $useDefaultScope = true;
+            }
+        }
+
+        if ($useDefaultScope) {
             $requestOptions = $options;
             $defaultOptions = $this->defaultOptionsByRegexp[$this->defaultRegexp];
             if (null !== $scopeBaseUri) {
@@ -132,7 +138,7 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
             $resolvedUrl = self::parseUrl($url);
             if ($resolvedUrl['scheme'].$resolvedUrl['authority'] !== $options['base_uri']['scheme'].$options['base_uri']['authority']) {
                 $options = $requestOptions;
-                $e = null;
+                $useDefaultScope = false;
             }
         }
 
@@ -142,7 +148,7 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
 
         foreach ($this->defaultOptionsByRegexp as $regexp => $defaultOptions) {
             if (preg_match("{{$regexp}}A", self::removeUserinfo($url))) {
-                if (null === $e || $regexp !== $this->defaultRegexp) {
+                if (!$useDefaultScope || $regexp !== $this->defaultRegexp) {
                     $options = self::mergeDefaultOptions($options, $defaultOptions, true);
                 }
                 break;

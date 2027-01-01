@@ -43,6 +43,15 @@ class ScopingHttpClientTest extends TestCase
         $this->assertSame('http://example.com/foo?f=g&a=b', $client->request('GET', '/foo?f=g')->getInfo('url'));
     }
 
+    public function testRelativeUrlWithDefaultScopeAndRequestQuery()
+    {
+        $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://example.com/api/', ['query' => ['page' => 1], 'headers' => ['X-App' => 'demo']]);
+        $response = $client->request('GET', 'orders?sort=id', ['query' => ['page' => 2]]);
+
+        $this->assertSame('https://example.com/api/orders?sort=id&page=2', $response->getInfo('url'));
+        $this->assertSame(['X-App: demo'], $response->getRequestOptions()['normalized_headers']['x-app']);
+    }
+
     public function testQueryPairs()
     {
         $mockClient = new MockHttpClient();

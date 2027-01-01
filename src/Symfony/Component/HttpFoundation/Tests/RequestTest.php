@@ -664,7 +664,7 @@ b'])]
             ['problem', ['application/problem+json']],
             ['hal', ['application/hal+json', 'application/hal+xml']],
             ['jsonapi', ['application/vnd.api+json']],
-            ['yaml', ['text/yaml', 'application/x-yaml']],
+            ['yaml', ['text/yaml', 'application/x-yaml', 'application/yaml', 'text/x-yaml']],
             ['wbxml', ['application/vnd.wap.wbxml']],
         ];
     }

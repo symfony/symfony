@@ -780,6 +780,47 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([$first, $a, $b, $last], iterator_to_array($generator->getMessages(), false));
     }
 
+    public function testRestartDoesNotLoseARunWithJitter()
+    {
+        for ($i = 0; $i < 20; ++$i) {
+            $clock = new MockClock(self::makeDateTime('22:12:00'));
+            $cache = new ArrayAdapter();
+            $jittered = (object) ['id' => $i];
+            $createGenerator = static fn () => new MessageGenerator((new Schedule())
+                ->add(RecurringMessage::every('1 hour', $jittered, self::makeDateTime('22:13:00'))->withJitter(300), RecurringMessage::every(10, (object) ['id' => 'other']))
+                ->stateful($cache), 'dummy', $clock);
+
+            $runs = 0;
+            // the run is planned at 22:13:00 and must be done until 22:18:00
+            foreach ([0, 70, 30, 240, 60] as $seconds) {
+                $clock->sleep($seconds);
+                foreach ($createGenerator()->getMessages() as $message) {
+                    $runs += $message === $jittered;
+                }
+            }
+
+            $this->assertSame(1, $runs);
+        }
+    }
+
+    public function testRestartDoesNotRepeatARunWithJitter()
+    {
+        for ($i = 0; $i < 50; ++$i) {
+            $clock = new MockClock(self::makeDateTime('22:12:00'));
+            $cache = new ArrayAdapter();
+            $message = (object) ['id' => $i];
+            $createGenerator = static fn () => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 hour', $message, self::makeDateTime('22:13:00'))->withJitter(1))->stateful($cache), 'dummy', $clock);
+
+            $generator = $createGenerator();
+            $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+            $clock->sleep(61);
+            $this->assertSame([$message], iterator_to_array($generator->getMessages(), false));
+
+            $clock->sleep(60);
+            $this->assertSame([], iterator_to_array($createGenerator()->getMessages(), false));
+        }
+    }
+
     public function testInterruptedRunResumesFromAnIndexOnlyCheckpoint()
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));

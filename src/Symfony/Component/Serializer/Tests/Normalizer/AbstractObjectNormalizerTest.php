@@ -82,6 +82,7 @@ use Symfony\Component\Serializer\Tests\Normalizer\Features\ObjectDummyWithContex
 use Symfony\Component\Serializer\Tests\Normalizer\Features\ObjectInner;
 use Symfony\Component\Serializer\Tests\Normalizer\Features\ObjectOuter;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 
 class AbstractObjectNormalizerTest extends TestCase
 {
@@ -2703,6 +2704,36 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertSame('dummy', $denormalizedData->values[0]->type);
     }
 
+    public function testDenormalizeExtraKeysOfArrayShape()
+    {
+        if (!method_exists(PropertyInfoExtractor::class, 'getType') || !class_exists(ArrayShapeType::class)) {
+            $this->markTestSkipped('The PropertyInfo and TypeInfo components before Symfony 7.3 do not support array shapes.');
+        }
+
+        $normalizer = new ObjectNormalizer(null, null, null, new PropertyInfoExtractor([], [new PhpStanExtractor(), new ReflectionExtractor()]));
+        $serializer = new Serializer([new ArrayDenormalizer(), $normalizer]);
+
+        $dummy = $serializer->denormalize([
+            'mixedExtraKeys' => ['page' => 3, 'first' => ['type' => 'foo'], 'filter' => ['bar']],
+            'typedExtraKeys' => ['first' => ['type' => 'foo'], 'other' => ['name' => 'bar']],
+            'nestedCollection' => ['total' => 1, 'items' => [['type' => 'foo']]],
+        ], UnsealedArrayShapesDummy::class);
+
+        $foo = new ArrayShapeFooDummy();
+        $foo->type = 'foo';
+        $bar = new ArrayShapeBarDummy();
+        $bar->name = 'bar';
+
+        $this->assertEquals(['first' => $foo, 'page' => 3, 'filter' => ['bar']], $dummy->mixedExtraKeys);
+        $this->assertSame(['page', 'first', 'filter'], array_keys($dummy->mixedExtraKeys));
+        $this->assertEquals(['first' => $foo, 'other' => $bar], $dummy->typedExtraKeys);
+        $this->assertEquals(['items' => [$foo], 'total' => 1], $dummy->nestedCollection);
+
+        $dummy = $serializer->denormalize(['typedExtraKeys' => ['first' => ['type' => 'foo'], 'other' => ['name' => 'bar']]], UnsealedArrayShapesDummy::class, 'xml');
+
+        $this->assertEquals(['first' => $foo, 'other' => $bar], $dummy->typedExtraKeys);
+    }
+
     public function testDenormalizeIntersectionTypes()
     {
         if (!method_exists(PropertyInfoExtractor::class, 'getType')) {
@@ -4020,4 +4051,26 @@ class CustomerWithWriteGroups
     {
         $this->vip = $vip;
     }
+}
+
+class ArrayShapeFooDummy
+{
+    public string $type;
+}
+
+class ArrayShapeBarDummy
+{
+    public string $name;
+}
+
+class UnsealedArrayShapesDummy
+{
+    /** @var array{first: ArrayShapeFooDummy, ...} */
+    public array $mixedExtraKeys;
+
+    /** @var array{first: ArrayShapeFooDummy, ...<array-key, ArrayShapeBarDummy>} */
+    public array $typedExtraKeys;
+
+    /** @var array{items: list<ArrayShapeFooDummy>, ...} */
+    public array $nestedCollection;
 }

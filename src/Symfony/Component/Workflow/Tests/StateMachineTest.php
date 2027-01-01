@@ -13,14 +13,44 @@ namespace Symfony\Component\Workflow\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Workflow\Arc;
+use Symfony\Component\Workflow\Definition;
 use Symfony\Component\Workflow\Event\GuardEvent;
 use Symfony\Component\Workflow\Exception\NotEnabledTransitionException;
 use Symfony\Component\Workflow\StateMachine;
+use Symfony\Component\Workflow\Transition;
 use Symfony\Component\Workflow\TransitionBlocker;
 
 class StateMachineTest extends TestCase
 {
     use WorkflowBuilderTrait;
+
+    public function testConditionsAfterTheFirstMatchAreNotEvaluated()
+    {
+        $transition = new Transition('submit', 'draft', [new Arc('approved', 1, 'true'), new Arc('review', 1, 'subject.shouldNotBeCalled()')]);
+        $machine = new StateMachine(new Definition([], [$transition]));
+        $subject = new Subject('draft');
+
+        $this->assertTrue($machine->can($subject, 'submit'));
+        $this->assertSame(['approved' => 1], $machine->apply($subject, 'submit')->getPlaces());
+    }
+
+    public function testNoMatchingTargetLeavesTheStateUnchanged()
+    {
+        $transition = new Transition('submit', 'draft', [new Arc('approved', 1, 'false'), new Arc('review', 1, 'false')]);
+        $machine = new StateMachine(new Definition([], [$transition]));
+        $subject = new Subject('draft');
+
+        $this->assertFalse($machine->can($subject, 'submit'));
+        $this->assertTrue($machine->buildTransitionBlockerList($subject, 'submit')->has(TransitionBlocker::BLOCKED_BY_NO_MATCHING_TARGET));
+
+        try {
+            $machine->apply($subject, 'submit');
+            $this->fail('The transition should be blocked.');
+        } catch (NotEnabledTransitionException) {
+            $this->assertSame('draft', $subject->getMarking());
+        }
+    }
 
     public function testCan()
     {

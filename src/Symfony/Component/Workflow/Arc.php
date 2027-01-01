@@ -16,9 +16,13 @@ namespace Symfony\Component\Workflow;
  */
 final class Arc
 {
+    // Arcs serialized before conditions were introduced are unconditional.
+    public private(set) ?string $condition = null;
+
     public function __construct(
         public readonly string $place,
         public readonly int $weight,
+        ?string $condition = null,
     ) {
         if ($weight < 1) {
             throw new \InvalidArgumentException(\sprintf('The weight must be greater than 0, %d given.', $weight));
@@ -26,5 +30,7 @@ final class Arc
         if ('' === $place) {
             throw new \InvalidArgumentException('The place name cannot be empty.');
         }
+
+        $this->condition = $condition;
     }
 }

@@ -76,13 +76,21 @@ final class WorkflowServiceRegistrar
         // Create transitions
         $transitions = [];
         $guardsConfiguration = [];
+        $conditions = [];
         $transitionsMetadataDefinition = new Definition(\SplObjectStorage::class);
         // Global transition counter per workflow
         $transitionCounter = 0;
         foreach ($workflow['transitions'] as $transition) {
+            $hasConditionalTargets = false;
             foreach (['from', 'to'] as $direction) {
                 foreach ($transition[$direction] as $k => $arc) {
-                    $transition[$direction][$k] = new Definition(Arc::class, [$arc['place'], $arc['weight'] ?? 1]);
+                    $arcDefinition = new Definition(Arc::class, [$arc['place'], $arc['weight'] ?? 1]);
+                    if (isset($arc['condition'])) {
+                        $hasConditionalTargets = true;
+                        $conditions[] = $arc['condition'];
+                        $arcDefinition->addArgument($arc['condition']);
+                    }
+                    $transition[$direction][$k] = $arcDefinition;
                 }
             }
             if ('workflow' === $type) {
@@ -98,11 +106,12 @@ final class WorkflowServiceRegistrar
                     $transitionsMetadataDefinition->addMethodCall('offsetSet', [new Reference($transitionId), $transition['metadata']]);
                 }
             } elseif ('state_machine' === $type) {
+                $targets = $hasConditionalTargets ? [$transition['to']] : array_chunk($transition['to'], 1);
                 foreach ($transition['from'] as $from) {
-                    foreach ($transition['to'] as $to) {
+                    foreach ($targets as $tos) {
                         $transitionId = \sprintf('.%s.transition.%s', $workflowId, $transitionCounter++);
                         $container->register($transitionId, Transition::class)
-                            ->setArguments([$transition['name'], [$from], [$to]]);
+                            ->setArguments([$transition['name'], [$from], $tos]);
                         $transitions[] = new Reference($transitionId);
                         if (isset($transition['guard'])) {
                             $eventName = \sprintf('workflow.%s.guard.%s', $name, $transition['name']);
@@ -156,6 +165,20 @@ final class WorkflowServiceRegistrar
         $workflowDefinition->replaceArgument(1, $markingStoreDefinition);
         $workflowDefinition->replaceArgument(3, $name);
         $workflowDefinition->replaceArgument(4, $workflow['events_to_dispatch']);
+
+        if ($conditions) {
+            if (!class_exists(ExpressionLanguage::class)) {
+                throw new LogicException('Using conditional output arcs requires the ExpressionLanguage component. Try running "composer require symfony/expression-language".');
+            }
+
+            $workflowDefinition->addArgument(new Reference('.workflow.expression_language'));
+            $container->getDefinition('.workflow.expression_language')
+                ->addTag('expression_language.compiled', [
+                    'expressions' => array_values(array_unique($conditions)),
+                    'variables' => ['subject'],
+                    'source' => \sprintf('the output arc conditions of the "%s" workflow', $name),
+                ]);
+        }
 
         $workflowDefinition->addTag('workflow', [
             'name' => $name,

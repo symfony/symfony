@@ -71,7 +71,10 @@ final class AttributeReader
                     'to' => $this->createArcs($transition->to, $transitionName, $className, $enums),
                     'metadata' => $transition->metadata,
                 ];
-                if (WorkflowType::StateMachine === $attribute->type && (1 < \count($transitionConfig['from']) || 1 < \count($transitionConfig['to']))) {
+                if (WorkflowType::StateMachine === $attribute->type && (
+                    1 < \count($transitionConfig['from'])
+                    || 1 < \count($transitionConfig['to']) && !array_column($transitionConfig['to'], 'condition')
+                )) {
                     throw new LogicException(\sprintf('The "%s" transition of the state machine defined by "%s" must have exactly one input and one output place; repeat the "#[%s]" attribute to define several transitions with the same name.', $transitionName, $className, Transition::class));
                 }
                 if (null !== $transition->guard) {
@@ -162,14 +165,18 @@ final class AttributeReader
      * @param \BackedEnum|Arc|string|array<\BackedEnum|Arc|string>        $places
      * @param array<class-string<\BackedEnum>, class-string<\BackedEnum>> $enums
      *
-     * @return list<array{place: string, weight?: int}>
+     * @return list<array{place: string, weight?: int, condition?: string}>
      */
     private function createArcs(\BackedEnum|Arc|string|array $places, string $transition, string $class, array &$enums): array
     {
         $arcs = [];
         foreach (\is_array($places) ? $places : [$places] as $place) {
             $arcs[] = match (true) {
-                $place instanceof Arc => ['place' => $place->place, 'weight' => $place->weight],
+                $place instanceof Arc => [
+                    'place' => $place->place,
+                    'weight' => $place->weight,
+                    ...(null !== $place->condition ? ['condition' => $place->condition] : []),
+                ],
                 $place instanceof \BackedEnum, \is_string($place) => ['place' => $this->getPlaceName($place, $class, $enums)],
                 default => throw new LogicException(\sprintf('The places of the "%s" transition of the workflow defined by "%s" must be "%s" instances, enum cases or strings, "%s" given.', $transition, $class, Arc::class, get_debug_type($place))),
             };

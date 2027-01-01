@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add a `condition` to output arcs to select all matching places in a workflow or the first match in a state machine
+
 8.2
 ---
 

@@ -37,6 +37,10 @@ class Transition
         string|array $tos,
     ) {
         $this->fromArcs = \array_map($this->normalize(...), (array) $froms);
+        if (array_any($this->fromArcs, static fn (Arc $arc) => null !== $arc->condition)) {
+            throw new \InvalidArgumentException('Only output arcs can have a condition.');
+        }
+
         $this->toArcs = \array_map($this->normalize(...), (array) $tos);
     }
 

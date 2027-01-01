@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Workflow\Validator;
 
+use Symfony\Component\Workflow\Arc;
 use Symfony\Component\Workflow\Definition;
 use Symfony\Component\Workflow\Exception\InvalidDefinitionException;
 
@@ -23,9 +24,9 @@ class StateMachineValidator implements DefinitionValidatorInterface
     {
         $transitionFromNames = [];
         foreach ($definition->getTransitions() as $transition) {
-            // Make sure that each transition has exactly one TO
-            if (1 !== \count($transition->getTos(true))) {
-                throw new InvalidDefinitionException(\sprintf('A transition in StateMachine can only have one output. But the transition "%s" in StateMachine "%s" has %d outputs.', $transition->getName(), $name, \count($transition->getTos(true))));
+            $toArcs = $transition->getTos(true);
+            if (1 !== \count($toArcs) && !array_any($toArcs, static fn (Arc $arc) => null !== $arc->condition)) {
+                throw new InvalidDefinitionException(\sprintf('A transition in StateMachine can only have one output. But the transition "%s" in StateMachine "%s" has %d outputs.', $transition->getName(), $name, \count($toArcs)));
             }
             foreach ($transition->getFroms(true) as $arc) {
                 if (1 < $arc->weight) {
@@ -38,7 +39,10 @@ class StateMachineValidator implements DefinitionValidatorInterface
             if (1 !== \count($fromArcs)) {
                 throw new InvalidDefinitionException(\sprintf('A transition in StateMachine can only have one input. But the transition "%s" in StateMachine "%s" has %d inputs.', $transition->getName(), $name, \count($fromArcs)));
             }
-            foreach ($transition->getTos(true) as $arc) {
+            foreach ($toArcs as $key => $arc) {
+                if (null === $arc->condition && $key !== array_key_last($toArcs)) {
+                    throw new InvalidDefinitionException(\sprintf('Only the last output of transition "%s" in StateMachine "%s" can be unconditional.', $transition->getName(), $name));
+                }
                 if (1 !== $arc->weight) {
                     throw new InvalidDefinitionException(\sprintf('A transition in StateMachine can only have arc with weight equals to one. But the transition "%s" in StateMachine "%s" has an arc from the transition to "%s" with a weight equals to %d.', $transition->getName(), $name, $arc->place, $arc->weight));
                 }

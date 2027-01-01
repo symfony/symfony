@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
+use Symfony\Component\Workflow\Arc;
 use Symfony\Component\Workflow\Attribute\AsWorkflow;
 use Symfony\Component\Workflow\Attribute\Transition;
 use Symfony\Component\Workflow\Metadata\InMemoryMetadataStore;
@@ -116,6 +117,85 @@ class WorkflowServiceRegistrarTest extends TestCase
         yield ['workflow'];
     }
 
+    public function testConditionalTargets()
+    {
+        $container = $this->createContainer(['orders' => [
+            'type' => 'workflow',
+            'transitions' => [
+                'submit' => [
+                    'from' => 'draft',
+                    'to' => [
+                        ['place' => 'approved', 'condition' => 'subject.amount < 1000'],
+                        ['place' => 'pending_review', 'condition' => 'subject.amount >= 1000'],
+                    ],
+                ],
+            ],
+        ]]);
+        $container->setAlias('test.orders', 'workflow.orders')->setPublic(true);
+        $container->compile();
+        $workflow = $container->get('test.orders');
+
+        foreach ([999 => 'approved', 1000 => 'pending_review'] as $amount => $place) {
+            $subject = (object) ['amount' => $amount, 'marking' => ['draft' => 1]];
+            $this->assertTrue($workflow->can($subject, 'submit'));
+            $this->assertSame([$place => 1], $workflow->apply($subject, 'submit')->getPlaces());
+        }
+    }
+
+    public function testStateMachineUsesTheFirstMatchingTarget()
+    {
+        $container = $this->createContainer(['orders' => [
+            'type' => 'state_machine',
+            'transitions' => [
+                'submit' => [
+                    'from' => ['draft', 'revised'],
+                    'to' => [
+                        ['place' => 'approved', 'condition' => 'subject.amount < 1000'],
+                        ['place' => 'pending_review', 'condition' => 'subject.amount < 5000'],
+                        'escalated',
+                    ],
+                ],
+            ],
+        ]]);
+        $container->setAlias('test.orders', 'state_machine.orders')->setPublic(true);
+        $container->compile();
+        $machine = $container->get('test.orders');
+
+        foreach ([999 => 'approved', 1000 => 'pending_review', 5000 => 'escalated'] as $amount => $place) {
+            $subject = (object) ['amount' => $amount, 'marking' => 'draft'];
+            $this->assertTrue($machine->can($subject, 'submit'));
+            $this->assertSame([$place => 1], $machine->apply($subject, 'submit')->getPlaces());
+            $this->assertSame($place, $subject->marking);
+        }
+
+        $subject = (object) ['amount' => 999, 'marking' => 'revised'];
+        $this->assertSame(['approved' => 1], $machine->apply($subject, 'submit')->getPlaces());
+    }
+
+    public function testConditionalStateMachineFromAttribute()
+    {
+        $container = $this->createContainer([], [ConditionalStateMachine::class]);
+        $container->setAlias('test.conditional', 'state_machine.conditional')->setPublic(true);
+        $container->compile();
+        $machine = $container->get('test.conditional');
+
+        $subject = (object) ['amount' => 999, 'marking' => 'draft'];
+        $this->assertSame(['approved' => 1], $machine->apply($subject, 'submit')->getPlaces());
+    }
+
+    public function testConditionalTargetFromAttribute()
+    {
+        $container = $this->createContainer([], [ConditionalWorkflow::class]);
+        $container->setAlias('test.language', '.workflow.expression_language')->setPublic(true);
+        $container->setAlias('test.conditional', 'workflow.conditional')->setPublic(true);
+        $container->compile();
+        $container->get('test.language')->register('needs_review', static fn () => 'false', static fn () => false);
+        $workflow = $container->get('test.conditional');
+
+        $subject = (object) ['marking' => ['draft' => 1]];
+        $this->assertSame(['submitted' => 1], $workflow->apply($subject, 'submit')->getPlaces());
+    }
+
     public function testTheAppCanOverrideAServiceOfAConfiguredWorkflow()
     {
         $container = $this->createContainer(['foo' => $this->createWorkflow('state_machine')]);
@@ -149,6 +229,20 @@ class WorkflowServiceRegistrarTest extends TestCase
             'transitions' => ['go' => ['from' => 'a', 'to' => 'b']],
         ];
     }
+}
+
+#[AsWorkflow(type: WorkflowType::Workflow)]
+class ConditionalWorkflow
+{
+    #[Transition(from: 'draft', to: ['submitted', new Arc('review', 1, 'needs_review()')])]
+    public const SUBMIT = 'submit';
+}
+
+#[AsWorkflow]
+class ConditionalStateMachine
+{
+    #[Transition(from: 'draft', to: [new Arc('approved', 1, 'subject.amount < 1000'), 'pending_review'])]
+    public const SUBMIT = 'submit';
 }
 
 trait CollisionTransitions

@@ -226,6 +226,7 @@ class GraphvizDumper implements DumperInterface
                     'from' => $transitionName,
                     'to' => $arc->place,
                     'direction' => 'to',
+                    'condition' => $arc->condition,
                     'transition_number' => $i,
                     'weight' => $arc->weight,
                 ];
@@ -250,10 +251,14 @@ class GraphvizDumper implements DumperInterface
                     $edge['weight'] > 1 ? \sprintf(',label="%s"', $this->escape($edge['weight'])) : '',
                 );
             } else {
+                $label = $edge['weight'] > 1 ? (string) $edge['weight'] : '';
+                if (null !== $edge['condition']) {
+                    $label = ('' !== $label ? $label.' ' : '').'['.$edge['condition'].']';
+                }
                 $code .= \sprintf("  transition_%s -> place_%s [style=\"solid\"%s];\n",
                     $this->dotize($edge['transition_number']),
                     $this->dotize($edge['to']),
-                    $edge['weight'] > 1 ? \sprintf(',label="%s"', $this->escape($edge['weight'])) : '',
+                    '' !== $label ? \sprintf(',label="%s"', $this->escape($label)) : '',
                 );
             }
         }

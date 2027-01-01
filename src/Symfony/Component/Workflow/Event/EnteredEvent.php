@@ -27,13 +27,25 @@ final class EnteredEvent extends Event
     }
     use HasContextTrait;
 
+    private array $targetPlaces;
+
     /**
-     * @param T $subject
+     * @param T             $subject
+     * @param string[]|null $targetPlaces
      */
-    public function __construct(object $subject, Marking $marking, ?Transition $transition = null, ?WorkflowInterface $workflow = null, array $context = [])
+    public function __construct(object $subject, Marking $marking, ?Transition $transition = null, ?WorkflowInterface $workflow = null, array $context = [], ?array $targetPlaces = null)
     {
         parent::__construct($subject, $marking, $transition, $workflow);
 
         $this->context = $context;
+        $this->targetPlaces = $targetPlaces ?? $transition?->getTos() ?? [];
+    }
+
+    /**
+     * @return string[] The places selected after evaluating the output arc conditions
+     */
+    public function getTargetPlaces(): array
+    {
+        return $this->targetPlaces;
     }
 }

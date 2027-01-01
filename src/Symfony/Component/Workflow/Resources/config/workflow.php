@@ -11,8 +11,9 @@
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\Workflow\Command\WorkflowDumpCommand;
-use Symfony\Component\Workflow\EventListener\ExpressionLanguage;
+use Symfony\Component\Workflow\EventListener\ExpressionLanguage as SecurityExpressionLanguage;
 use Symfony\Component\Workflow\MarkingStore\MethodMarkingStore;
 use Symfony\Component\Workflow\Registry;
 use Symfony\Component\Workflow\StateMachine;
@@ -42,7 +43,9 @@ return static function (ContainerConfigurator $container) {
             ->abstract()
         ->set('workflow.registry', Registry::class)
         ->alias(Registry::class, 'workflow.registry')
-        ->set('workflow.security.expression_language', ExpressionLanguage::class)
+        ->set('.workflow.expression_language', ExpressionLanguage::class)
+            ->args([service('cache.workflow_expression_language')->nullOnInvalid()])
+        ->set('workflow.security.expression_language', SecurityExpressionLanguage::class)
             ->args([service('cache.workflow_expression_language')->nullOnInvalid()])
 
         ->set('cache.workflow_expression_language')

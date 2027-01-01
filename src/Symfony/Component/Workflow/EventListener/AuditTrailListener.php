@@ -13,6 +13,7 @@ namespace Symfony\Component\Workflow\EventListener;
 
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Workflow\Event\EnterEvent;
 use Symfony\Component\Workflow\Event\Event;
 
 /**
@@ -39,8 +40,9 @@ class AuditTrailListener implements EventSubscriberInterface
 
     public function onEnter(Event $event): void
     {
-        foreach ($event->getTransition()->getTos(true) as $arc) {
-            $this->logger->info(\sprintf('Entering "%s" for subject of class "%s" in workflow "%s".', $arc->place, $event->getSubject()::class, $event->getWorkflowName()));
+        $places = $event instanceof EnterEvent ? $event->getTargetPlaces() : $event->getTransition()->getTos();
+        foreach ($places as $place) {
+            $this->logger->info(\sprintf('Entering "%s" for subject of class "%s" in workflow "%s".', $place, $event->getSubject()::class, $event->getWorkflowName()));
         }
     }
 

@@ -341,13 +341,7 @@ class WorkflowBundle extends AbstractBundle
                                             ->beforeNormalization()
                                                 ->ifArray()
                                                 ->then($workflowNormalizeArcs = static function ($arcs) {
-                                                    // Fix XML parsing, when only one arc is defined
-                                                    if (\array_key_exists('value', $arcs) && \array_key_exists('weight', $arcs)) {
-                                                        $arcs = [[
-                                                            'place' => $arcs['value'],
-                                                            'weight' => $arcs['weight'],
-                                                        ]];
-                                                    } elseif (\array_key_exists('place', $arcs)) {
+                                                    if (\array_key_exists('place', $arcs) || \array_key_exists('value', $arcs) && (isset($arcs['weight']) || isset($arcs['condition']))) {
                                                         $arcs = [$arcs];
                                                     }
 
@@ -357,12 +351,10 @@ class WorkflowBundle extends AbstractBundle
                                                             $arc = ['place' => $arc];
                                                         } elseif (!\is_array($arc)) {
                                                             throw new InvalidConfigurationException('The "from" arcs must be a list of strings or arrays in workflow configuration.');
-                                                        } elseif (\array_key_exists('value', $arc) && \array_key_exists('weight', $arc)) {
+                                                        } elseif (\array_key_exists('value', $arc) && (isset($arc['weight']) || isset($arc['condition']))) {
                                                             // Fix XML parsing
-                                                            $arc = [
-                                                                'place' => $arc['value'],
-                                                                'weight' => $arc['weight'],
-                                                            ];
+                                                            $arc['place'] = $arc['value'];
+                                                            unset($arc['value']);
                                                         }
 
                                                         if (($arc['place'] ?? null) instanceof \BackedEnum) {
@@ -404,6 +396,12 @@ class WorkflowBundle extends AbstractBundle
                                                     ->stringNode('place')
                                                         ->isRequired()
                                                         ->cannotBeEmpty()
+                                                    ->end()
+                                                    ->stringNode('condition')
+                                                        ->resolvesAtCompileTime()
+                                                        ->cannotBeEmpty()
+                                                        ->info('An expression that must be true to enter this place. A state machine enters the first matching place.')
+                                                        ->example('subject.amount < 1000')
                                                     ->end()
                                                     ->integerNode('weight')
                                                         ->defaultValue(1)

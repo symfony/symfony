@@ -58,6 +58,16 @@ class ConfigurationTest extends TestCase
         $this->assertSame([['place' => 'c', 'weight' => 1]], $transitions[1]['to']);
     }
 
+    public function testWeightedTargetKeepsItsCondition()
+    {
+        $config = $this->process(['orders' => [
+            'type' => 'workflow',
+            'transitions' => ['submit' => ['from' => 'draft', 'to' => ['value' => 'review', 'weight' => 2, 'condition' => 'subject.needsReview()']]],
+        ]]);
+
+        $this->assertSame('subject.needsReview()', $config['workflows']['orders']['transitions']['submit']['to'][0]['condition']);
+    }
+
     public function testWorkflowPlacesAndTransitionsGivenAsMaps()
     {
         $config = $this->process([

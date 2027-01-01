@@ -90,13 +90,13 @@ class PlantUmlDumper implements DumperInterface
             }
         }
         foreach ($definition->getTransitions() as $i => $transition) {
-            $transitionEscaped = $this->escape($transition->getName());
+            $label = $this->getTransitionLabel($workflowMetadata, $transition);
+            $escapedLabel = $this->escape($label);
+            $transitionLabel = $this->isWorkflowTransitionType() && $escapedLabel === $this->escape($transition->getName()) ? '' : ': '.$escapedLabel;
             foreach ($transition->getFroms(true) as $fromArc) {
                 $fromEscaped = $this->escape($fromArc->place);
                 foreach ($transition->getTos(true) as $toArc) {
                     $toEscaped = $this->escape($toArc->place);
-
-                    $transitionEscapedWithStyle = $this->getTransitionEscapedWithStyle($workflowMetadata, $transition, $transitionEscaped);
 
                     $arrowColor = $workflowMetadata->getMetadata('arrow_color', $transition);
 
@@ -105,15 +105,15 @@ class PlantUmlDumper implements DumperInterface
                         $transitionColor = $this->getTransitionColor($arrowColor) ?? '';
                     }
 
-                    if ($this->isWorkflowTransitionType()) {
-                        $transitionLabel = '';
-                        // Add label only if it has a style
-                        if ($transitionEscapedWithStyle != $transitionEscaped) {
-                            $transitionLabel = ": $transitionEscapedWithStyle";
-                        }
+                    $targetLabel = $transitionLabel;
+                    if (null !== $toArc->condition) {
+                        $condition = str_replace(["\r", "\n", '"'], [' ', ' ', '<U+0022>'], $toArc->condition);
+                        $targetLabel = ': '.$this->escape(('' !== $transitionLabel ? $label.' ' : '').'['.$condition.']');
+                    }
 
+                    if ($this->isWorkflowTransitionType()) {
                         $fromLabel = $this->addWeight($transitionLabel, $fromArc->weight);
-                        $toLabel = $this->addWeight($transitionLabel, $toArc->weight);
+                        $toLabel = $this->addWeight($targetLabel, $toArc->weight);
 
                         $lines = [
                             "{$fromEscaped} -{$transitionColor}-> {$transitionIds[$i]}{$fromLabel}",
@@ -125,7 +125,7 @@ class PlantUmlDumper implements DumperInterface
                             }
                         }
                     } else {
-                        $code[] = "{$fromEscaped} -{$transitionColor}-> {$toEscaped}: {$transitionEscapedWithStyle}";
+                        $code[] = "{$fromEscaped} -{$transitionColor}-> {$toEscaped}{$targetLabel}";
                     }
                 }
             }
@@ -227,9 +227,9 @@ class PlantUmlDumper implements DumperInterface
         return $output;
     }
 
-    private function getTransitionEscapedWithStyle(MetadataStoreInterface $workflowMetadata, Transition $transition, string $to): string
+    private function getTransitionLabel(MetadataStoreInterface $workflowMetadata, Transition $transition): string
     {
-        $to = $workflowMetadata->getMetadata('label', $transition) ?? $to;
+        $to = (string) ($workflowMetadata->getMetadata('label', $transition) ?? $transition->getName());
         // Change new lines symbols to actual '\n' string,
         // PUML will render them as new lines
         $to = str_replace("\n", '\n', $to);
@@ -248,7 +248,7 @@ class PlantUmlDumper implements DumperInterface
             );
         }
 
-        return $this->escape($to);
+        return $to;
     }
 
     private function addWeight(string $label, int $weight): string

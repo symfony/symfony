@@ -18,7 +18,8 @@ use Symfony\Component\Workflow\Arc;
  *
  * Use it on the constants of the class, whose values are the names of the transitions.
  * Repeat it on a constant to define several transitions with the same name.
- * A transition of a state machine has exactly one input and one output place.
+ * A state machine has one input per transition and enters the first matching output place.
+ * An unconditional output can be used as the last choice.
  *
  * @author Grégoire Pineau <lyrixx@lyrixx.info>
  */
@@ -36,7 +37,7 @@ class Transition
 
     /**
      * @param \BackedEnum|Arc|string|non-empty-list<\BackedEnum|Arc|string> $from        The input place(s) of the transition, using an Arc to set a weight
-     * @param \BackedEnum|Arc|string|non-empty-list<\BackedEnum|Arc|string> $to          The output place(s) of the transition, using an Arc to set a weight
+     * @param \BackedEnum|Arc|string|non-empty-list<\BackedEnum|Arc|string> $to          The output place(s) of the transition, using an Arc to set a weight or a condition
      * @param string|null                                                   $description The description of the transition, stored under the "description" key of its metadata
      * @param string|null                                                   $guard       An expression that must be true to enable the transition
      * @param array<string, mixed>                                          $metadata    The metadata of the transition

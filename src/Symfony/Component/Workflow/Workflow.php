@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Workflow;
 
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\Workflow\Event\AnnounceEvent;
 use Symfony\Component\Workflow\Event\CompletedEvent;
 use Symfony\Component\Workflow\Event\EnteredEvent;
@@ -92,11 +93,20 @@ class Workflow implements WorkflowInterface
         private ?EventDispatcherInterface $dispatcher = null,
         private string $name = 'unnamed',
         private ?array $eventsToDispatch = null,
+        private ?ExpressionLanguage $expressionLanguage = null,
     ) {
         $this->markingStore = $markingStore ?? new MethodMarkingStore();
 
         foreach ($definition->getTransitions() as $transition) {
             $this->transitionsByName[$transition->getName()][] = $transition;
+
+            if (null === $this->expressionLanguage && array_any($transition->getTos(true), static fn (Arc $arc) => null !== $arc->condition)) {
+                if (!class_exists(ExpressionLanguage::class)) {
+                    throw new LogicException('Using conditional output arcs requires the ExpressionLanguage component. Try running "composer require symfony/expression-language".');
+                }
+
+                $this->expressionLanguage = new ExpressionLanguage();
+            }
         }
 
         if (null !== $this->eventsToDispatch && [] !== $this->eventsToDispatch) {
@@ -185,20 +195,19 @@ class Workflow implements WorkflowInterface
         $bestTransitionBlockerList = null;
 
         foreach ($this->transitionsByName[$transitionName] ?? [] as $transition) {
-            $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
-
-            if ($transitionBlockerList->isEmpty()) {
-                return $transitionBlockerList;
+            $result = $this->resolveTransition($subject, $marking, $transition);
+            if (!$result instanceof TransitionBlockerList) {
+                return new TransitionBlockerList();
             }
 
             if (!$bestTransitionBlockerList) {
-                $bestTransitionBlockerList = $transitionBlockerList;
+                $bestTransitionBlockerList = $result;
                 continue;
             }
 
             // Prefer transitions blocked by something other than marking, matching apply()
-            if (!$transitionBlockerList->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
-                $bestTransitionBlockerList = $transitionBlockerList;
+            if (!$result->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
+                $bestTransitionBlockerList = $result;
             }
         }
 
@@ -220,15 +229,14 @@ class Workflow implements WorkflowInterface
         foreach ($this->transitionsByName[$transitionName] ?? [] as $transition) {
             $transitionExist = true;
 
-            $tmpTransitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
-
-            if ($tmpTransitionBlockerList->isEmpty()) {
-                $approvedTransitions[] = $transition;
+            $result = $this->resolveTransition($subject, $marking, $transition);
+            if (!$result instanceof TransitionBlockerList) {
+                $approvedTransitions[] = [$transition, $result];
                 continue;
             }
 
             if (!$bestTransitionBlockerList) {
-                $bestTransitionBlockerList = $tmpTransitionBlockerList;
+                $bestTransitionBlockerList = $result;
                 continue;
             }
 
@@ -236,8 +244,8 @@ class Workflow implements WorkflowInterface
             // marking. Because it means the marking was OK. Transitions with
             // the same name never share a "from" place (see
             // WorkflowValidator), so many of them can be enabled at the same time.
-            if (!$tmpTransitionBlockerList->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
-                $bestTransitionBlockerList = $tmpTransitionBlockerList;
+            if (!$result->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
+                $bestTransitionBlockerList = $result;
             }
         }
 
@@ -249,16 +257,16 @@ class Workflow implements WorkflowInterface
             throw new NotEnabledTransitionException($subject, $transitionName, $this, $bestTransitionBlockerList, $context);
         }
 
-        foreach ($approvedTransitions as $transition) {
+        foreach ($approvedTransitions as [$transition, $toArcs]) {
             $this->leave($subject, $transition, $marking, $context);
 
             $context = $this->transition($subject, $transition, $marking, $context);
 
-            $this->enter($subject, $transition, $marking, $context);
+            $this->enter($subject, $transition, $marking, $context, $toArcs);
 
             $this->markingStore->setMarking($subject, $marking, $context);
 
-            $this->entered($subject, $transition, $marking, $context);
+            $this->entered($subject, $transition, $marking, $context, $toArcs);
 
             $this->completed($subject, $transition, $marking, $context);
 
@@ -325,14 +333,17 @@ class Workflow implements WorkflowInterface
             return false;
         }
 
-        if (null === $this->dispatcher) {
-            return true;
+        if ($this->guardTransition($subject, $marking, $transition)?->isBlocked()) {
+            return false;
         }
 
-        return !$this->guardTransition($subject, $marking, $transition)->isBlocked();
+        return null === $this->expressionLanguage || null !== $this->resolveTargetArcs($subject, $transition);
     }
 
-    private function buildTransitionBlockerListForTransition(object $subject, Marking $marking, Transition $transition): TransitionBlockerList
+    /**
+     * @return Arc[]|TransitionBlockerList The selected output arcs or the reasons the transition is blocked
+     */
+    private function resolveTransition(object $subject, Marking $marking, Transition $transition): array|TransitionBlockerList
     {
         if (!$this->isMarkingEnablingTransition($marking, $transition)) {
             return new TransitionBlockerList([
@@ -340,17 +351,39 @@ class Workflow implements WorkflowInterface
             ]);
         }
 
-        if (null === $this->dispatcher) {
-            return new TransitionBlockerList();
-        }
-
         $event = $this->guardTransition($subject, $marking, $transition);
-
-        if ($event->isBlocked()) {
+        if ($event?->isBlocked()) {
             return $event->getTransitionBlockerList();
         }
 
-        return new TransitionBlockerList();
+        if (null === $toArcs = $this->resolveTargetArcs($subject, $transition)) {
+            return new TransitionBlockerList([
+                new TransitionBlocker('No target place matches the transition conditions.', TransitionBlocker::BLOCKED_BY_NO_MATCHING_TARGET),
+            ]);
+        }
+
+        return $toArcs;
+    }
+
+    /**
+     * @return Arc[]|null Null when all output arcs were excluded
+     */
+    private function resolveTargetArcs(object $subject, Transition $transition): ?array
+    {
+        $arcs = $transition->getTos(true);
+        if (null === $this->expressionLanguage || !$arcs) {
+            return $arcs;
+        }
+
+        foreach ($arcs as $key => $arc) {
+            if (null !== $arc->condition && !$this->expressionLanguage->evaluate($arc->condition, ['subject' => $subject])) {
+                unset($arcs[$key]);
+            } elseif ($this instanceof StateMachine) {
+                return [$arc];
+            }
+        }
+
+        return $arcs ?: null;
     }
 
     private function isMarkingEnablingTransition(Marking $marking, Transition $transition): bool
@@ -414,18 +447,16 @@ class Workflow implements WorkflowInterface
         return $event->getContext();
     }
 
-    private function enter(object $subject, Transition $transition, Marking $marking, array $context): void
+    private function enter(object $subject, Transition $transition, Marking $marking, array $context, array $arcs): void
     {
-        $arcs = $transition->getTos(true);
-
         if ($this->shouldDispatchEvent(WorkflowEvents::ENTER, $context)) {
-            $event = new EnterEvent($subject, $marking, $transition, $this, $context);
+            $event = new EnterEvent($subject, $marking, $transition, $this, $context, array_column($arcs, 'place'));
 
             $this->dispatcher->dispatch($event, WorkflowEvents::ENTER);
             $this->dispatcher->dispatch($event, \sprintf('workflow.%s.enter', $this->name));
 
-            foreach ($arcs as $arc) {
-                $this->dispatcher->dispatch($event, \sprintf('workflow.%s.enter.%s', $this->name, $arc->place));
+            foreach ($event->getTargetPlaces() as $place) {
+                $this->dispatcher->dispatch($event, \sprintf('workflow.%s.enter.%s', $this->name, $place));
             }
         }
 
@@ -434,23 +465,18 @@ class Workflow implements WorkflowInterface
         }
     }
 
-    private function entered(object $subject, ?Transition $transition, Marking $marking, array $context): void
+    private function entered(object $subject, ?Transition $transition, Marking $marking, array $context, array $arcs = []): void
     {
         if (!$this->shouldDispatchEvent(WorkflowEvents::ENTERED, $context)) {
             return;
         }
 
-        $event = new EnteredEvent($subject, $marking, $transition, $this, $context);
+        $placeNames = $transition ? array_column($arcs, 'place') : $this->definition->getInitialPlaces();
+        $event = new EnteredEvent($subject, $marking, $transition, $this, $context, $placeNames);
 
         $this->dispatcher->dispatch($event, WorkflowEvents::ENTERED);
         $this->dispatcher->dispatch($event, \sprintf('workflow.%s.entered', $this->name));
 
-        $placeNames = [];
-        if ($transition) {
-            $placeNames = array_column($transition->getTos(true), 'place');
-        } elseif ($this->definition->getInitialPlaces()) {
-            $placeNames = $this->definition->getInitialPlaces();
-        }
         foreach ($placeNames as $placeName) {
             $this->dispatcher->dispatch($event, \sprintf('workflow.%s.entered.%s', $this->name, $placeName));
         }

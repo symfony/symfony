@@ -67,19 +67,15 @@ final class SendgridRequestParser extends AbstractRequestParser
             );
         }
 
-        $content = $request->toArray();
-        if (
-            !isset($content[0]['email'])
-            || !isset($content[0]['timestamp'])
-            || !isset($content[0]['event'])
-            || !isset($content[0]['sg_event_id'])
-        ) {
-            throw new RejectWebhookException(406, 'Payload is malformed.');
-        }
-
         $events = [];
         $exception = null;
-        foreach ($content as $payload) {
+        foreach ($request->toArray() as $payload) {
+            // the "account_status_change" events have no email
+            if (!isset($payload['email'], $payload['timestamp'], $payload['event'], $payload['sg_event_id'])) {
+                $exception ??= new ParseException('Payload is malformed.');
+                continue;
+            }
+
             try {
                 $events[] = $this->converter->convert($payload);
             } catch (ParseException $e) {
@@ -88,7 +84,7 @@ final class SendgridRequestParser extends AbstractRequestParser
         }
 
         if (!$events) {
-            throw new RejectWebhookException(406, $exception->getMessage(), $exception);
+            throw new RejectWebhookException(406, $exception?->getMessage() ?? 'Payload is malformed.', $exception);
         }
 
         return $events;

@@ -1499,6 +1499,48 @@ class WorkerTest extends TestCase
         $this->assertSame(['handler'], \array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $receiver->getRejectedEnvelopes()[0]->all(HandledStamp::class)));
     }
 
+    public function testFailedFlushDropsTheHandledStampOfTheBatchHandlersThatAMiddlewarePreventedFromRunning()
+    {
+        $receiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('Hey'))],
+        ]);
+
+        $failToBegin = new class implements MiddlewareInterface {
+            public function handle(Envelope $envelope, StackInterface $stack): Envelope
+            {
+                if ($envelope->last(FlushBatchHandlersStamp::class)) {
+                    throw new \RuntimeException('Database is down.');
+                }
+
+                return $stack->next()->handle($envelope, $stack);
+            }
+        };
+
+        $batchHandler = new DummyBatchHandler();
+        $bus = new MessageBus([$failToBegin, new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [
+                new HandlerDescriptor($batchHandler),
+                new HandlerDescriptor(static fn () => 'handler result', ['alias' => 'handler']),
+            ],
+        ]))]);
+
+        $failures = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+            $failures[] = $event->getThrowable()->getMessage();
+        });
+
+        $worker = new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock());
+        $worker->run();
+        // the batch handler still has the message
+        $batchHandler->flush(true);
+
+        $this->assertSame(1, $receiver->getRejectCount());
+        $this->assertSame(['Database is down.'], $failures);
+        $this->assertSame(['handler result'], \array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $receiver->getRejectedEnvelopes()[0]->all(HandledStamp::class)));
+    }
+
     public function testFailedFlushRejectsTheMessageWhenNoBatchHandlerReported()
     {
         $receiver = new DummyReceiver([

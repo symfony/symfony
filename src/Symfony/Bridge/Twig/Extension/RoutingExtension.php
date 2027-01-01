@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Twig\Extension;
 
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Attribute\AsTwigFunction;
 use Twig\Extension\AbstractExtension;
@@ -28,6 +29,7 @@ final class RoutingExtension extends AbstractExtension
 {
     public function __construct(
         private UrlGeneratorInterface $generator,
+        private ?RequestStack $requestStack = null,
     ) {
     }
 
@@ -36,6 +38,7 @@ final class RoutingExtension extends AbstractExtension
         return [
             new TwigFunction('url', $this->getUrl(...), ['is_safe_callback' => self::isUrlGenerationSafe(...)]),
             new TwigFunction('path', $this->getPath(...), ['is_safe_callback' => self::isUrlGenerationSafe(...)]),
+            new TwigFunction('current_path', $this->getCurrentPath(...)),
         ];
     }
 
@@ -49,6 +52,47 @@ final class RoutingExtension extends AbstractExtension
     public function getUrl(string $name, array $parameters = [], bool $schemeRelative = false): string
     {
         return $this->generator->generate($name, $parameters, $schemeRelative ? UrlGeneratorInterface::NETWORK_PATH : UrlGeneratorInterface::ABSOLUTE_URL);
+    }
+
+    /**
+     * Returns the path of the page being visited, query string included, after changing some of its parameters.
+     *
+     * The main request is used, so that the result is the same in embedded controllers.
+     *
+     * @param array<string, mixed> $parameters The route or query parameters to change; null removes a parameter
+     */
+    #[AsTwigFunction('current_path')]
+    public function getCurrentPath(array $parameters = []): string
+    {
+        if (null === $this->requestStack) {
+            throw new \LogicException(\sprintf('The "current_path()" function requires an instance of "%s".', RequestStack::class));
+        }
+
+        $request = $this->requestStack->getMainRequest();
+
+        if (null === $route = $request?->attributes->get('_route')) {
+            throw new \RuntimeException('The "current_path()" function can only be used when the main request matched a route.');
+        }
+
+        $routeParameters = $request->attributes->get('_route_params', []);
+        $query = $request->query->all();
+
+        foreach ($parameters as $name => $value) {
+            if ('_query' === $name) {
+                $query = array_replace($query, $value);
+            } elseif ('_fragment' === $name) {
+                $routeParameters[$name] = $value;
+            } elseif (\array_key_exists($name, $routeParameters)) {
+                // when the parameter isn't in the path of the route, its current value can come from the query string
+                $routeParameters[$name] = $value;
+                unset($query[$name]);
+            } else {
+                $query[$name] = $value;
+            }
+        }
+
+        // the query string is user input: passing it as "_query" prevents it from changing the route parameters
+        return $this->generator->generate($route, ['_query' => $query] + $routeParameters);
     }
 
     /**

@@ -11,6 +11,7 @@ CHANGELOG
  * Add default blocks for the `FormFlow` navigator and buttons to all form themes
  * Add the `form_flow_stepper()` function to render the steps of a `FormFlow`
  * Add the `junit` format to the `lint:twig` command
+ * Add the `current_path()` function to generate the path of the current page with some of its route or query parameters changed
 
 8.2
 ---

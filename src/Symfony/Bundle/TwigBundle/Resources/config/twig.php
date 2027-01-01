@@ -138,7 +138,7 @@ return static function (ContainerConfigurator $container) {
             ->tag('container.remove_if_missing', ['class' => Packages::class])
 
         ->set('twig.extension.routing', RoutingExtension::class)
-            ->args([service('router')])
+            ->args([service('router'), service('request_stack')->nullOnInvalid()])
             ->tag('container.remove_if_missing', ['class' => UrlGeneratorInterface::class])
 
         ->set('twig.extension.yaml', YamlExtension::class)

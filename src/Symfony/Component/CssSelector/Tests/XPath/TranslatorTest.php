@@ -366,6 +366,9 @@ class TranslatorTest extends TestCase
         yield ['a[foo|="" i]', ['e']];
         yield ['a[foo!="BAR" i]', ['c', 'd', 'e', 'f']];
         yield ['a:not([foo="BAR" i])', ['c', 'd', 'e', 'f']];
+        yield ['a:is([foo="BAR" i]:first-of-type)', ['a']];
+        yield ['a:where(:nth-of-type(-n+3)[foo^="ba" i])', ['a', 'b', 'c']];
+        yield ['a:not([foo="BAR" i]:first-of-type)', ['b', 'c', 'd', 'e', 'f']];
     }
 
     public function testRequiredAndOptional()

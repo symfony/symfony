@@ -36,6 +36,7 @@ class Connection
     private const AWS_SQS_FIFO_SUFFIX = '.fifo';
     private const MESSAGE_ATTRIBUTE_NAME = 'X-Symfony-Messenger';
     private const RECEIVE_GRACE_PERIOD = 10;
+    private const KEEPALIVE_GRACE_PERIOD = 30;
 
     private const DEFAULT_OPTIONS = [
         'buffer_size' => 9,
@@ -390,12 +391,14 @@ class Connection
             throw new TransportException(\sprintf('SQS visibility_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $visibilityTimeout, $seconds));
         }
 
-        // the timeout the queue applies on its own is not known here, so a transport that
-        // configures none hides the message for the time it takes to reach the next keepalive
-        $visibilityTimeout ??= $seconds;
-
         if (null === $visibilityTimeout) {
-            throw new TransportException('Cannot keep an Amazon SQS message alive without a "visibility_timeout" option on the transport.');
+            if (null === $seconds) {
+                throw new TransportException('Cannot keep an Amazon SQS message alive without a "visibility_timeout" option on the transport.');
+            }
+
+            // the timeout the queue applies on its own is not known here, so a transport that configures
+            // none hides the message until the next keepalive, which always arrives a bit late
+            $visibilityTimeout = $seconds + self::KEEPALIVE_GRACE_PERIOD;
         }
 
         $this->holdSignals(fn () => $this->client->changeMessageVisibility([

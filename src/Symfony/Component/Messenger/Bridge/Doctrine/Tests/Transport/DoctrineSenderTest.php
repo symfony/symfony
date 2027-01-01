@@ -12,6 +12,7 @@
 namespace Symfony\Component\Messenger\Bridge\Doctrine\Tests\Transport;
 
 use Doctrine\DBAL\Exception as DBALException;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Bridge\Doctrine\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection;
@@ -21,6 +22,7 @@ use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 
 class DoctrineSenderTest extends TestCase
 {
@@ -42,6 +44,21 @@ class DoctrineSenderTest extends TestCase
         $transportMessageIdStamp = $actualEnvelope->last(TransportMessageIdStamp::class);
         $this->assertNotNull($transportMessageIdStamp);
         $this->assertSame('15', $transportMessageIdStamp->getId());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDeduplicationDoesNotInvokeACustomSerializerTwice(bool $signed)
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getConfiguration')->willReturn(['deduplicate' => true]);
+        $serializer = $this->createMock(SerializerInterface::class);
+        $serializer->expects($this->once())->method('encode')->willReturn(['body' => '...', 'headers' => []]);
+        if ($signed) {
+            $serializer = new SigningSerializer($serializer, 'secret');
+        }
+
+        (new DoctrineSender($connection, $serializer))->send(new Envelope(new DummyMessage('Oy'), [new TransportMessageIdStamp(42)]));
     }
 
     public function testSendWithDelay()

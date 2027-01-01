@@ -11,12 +11,12 @@
 
 namespace Symfony\Component\Messenger\Bridge\Doctrine\Transport;
 
-use Symfony\Component\Messenger\Stamp\NonSendableStampInterface;
+use Symfony\Component\Messenger\Stamp\SenderStampInterface;
 
 /**
  * Overrides the default message class and encoded body key on a deduplicating Doctrine transport.
  */
-final class DoctrineDeduplicationStamp implements NonSendableStampInterface
+final class DoctrineDeduplicationStamp implements SenderStampInterface
 {
     public function __construct(
         public readonly string $key,

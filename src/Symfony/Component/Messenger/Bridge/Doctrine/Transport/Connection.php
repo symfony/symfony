@@ -981,8 +981,8 @@ class Connection implements ResetInterface
         $table->addIndex(['queue_name', 'available_at', 'delivered_at', 'id']);
 
         if ($this->configuration['deduplicate']) {
-            $table->addColumn('deduplication_id', Types::STRING, ['length' => 64, 'notnull' => false]);
-            $table->addUniqueIndex(['deduplication_id']);
+            $table->addColumn('deduplication_id', Types::STRING, ['length' => 64, 'notnull' => false]); // @phpstan-ignore method.deprecated (Only called on DBAL < 4.5, before the schema editor was available.)
+            $table->addUniqueIndex(['deduplication_id']); // @phpstan-ignore method.deprecated (Only called on DBAL < 4.5, before the schema editor was available.)
         }
     }
 

@@ -14,13 +14,17 @@ namespace Symfony\Component\Messenger\Bridge\Doctrine\Transport;
 use Doctrine\DBAL\Exception as DBALException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\CausationStamp;
+use Symfony\Component\Messenger\Stamp\CorrelationStamp;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
-use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\MessageIdStamp;
+use Symfony\Component\Messenger\Stamp\OutboxStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
@@ -77,11 +81,29 @@ class DoctrineSender implements BatchSenderInterface
         $message = [$encoded['body'], $encoded['headers'] ?? [], $envelope->last(DelayStamp::class)?->getDelay() ?? 0];
 
         // A retry can be sent before the worker removes the original row.
-        if (($this->connection->getConfiguration()['deduplicate'] ?? false) && !$envelope->last(ReceivedStamp::class) && !$envelope->last(RedeliveryStamp::class)) {
+        if (($this->connection->getConfiguration()['deduplicate'] ?? false) && !$envelope->last(RedeliveryStamp::class)) {
+            $target = $envelope->last(OutboxStamp::class)?->getTransportName();
             $stamp = $envelope->last(DoctrineDeduplicationStamp::class);
-            $message[] = $stamp ? 'key:'.$stamp->key : $envelope->getMessage()::class."\0".$encoded['body'];
+            $message[] = $stamp ? serialize([$target, $stamp->key]) : serialize([$target, $envelope->getMessage()::class, $this->getDeduplicationBody($envelope, $encoded['body'])]);
         }
 
         return $message;
+    }
+
+    private function getDeduplicationBody(Envelope $envelope, string $body): string
+    {
+        // Calling a custom encoder again can have side effects, e.g. storing another claim check.
+        if (PhpSerializer::class !== $this->serializer::class && !($this->serializer instanceof SigningSerializer && $this->serializer->usesPhpSerializer())) {
+            return $body;
+        }
+
+        $withoutIds = $envelope;
+        foreach ([TransportMessageIdStamp::class, MessageIdStamp::class, CorrelationStamp::class, CausationStamp::class] as $class) {
+            if ($envelope->last($class)) {
+                $withoutIds = $withoutIds->withoutAll($class);
+            }
+        }
+
+        return $withoutIds === $envelope ? $body : $this->serializer->encode($withoutIds)['body'];
     }
 }

@@ -254,6 +254,46 @@ class MessageGeneratorTest extends TestCase
         $this->assertFalse($messages->valid());
     }
 
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function testRunThatTakesLongerThanTheLockIsNotRepeatedInTurns(int $batchSize)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $batch = \array_slice([(object) ['id' => 'first'], (object) ['id' => 'second']], 0, $batchSize);
+        $next = (object) ['id' => 'next'];
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', new StaticMessageProvider($batch, 'batch')), RecurringMessage::every('1 minute', $next))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+
+        $worker = $createGenerator($key = new Key('scheduler'));
+        $other = $createGenerator($otherKey = new Key('scheduler'));
+        $this->assertSame([], iterator_to_array($worker->getMessages(), false));
+
+        $clock->sleep(60);
+        $messages = $worker->getMessages();
+        $this->assertSame($batch[0], $messages->current());
+
+        // the lock expires, and the other worker starts the same run
+        $store->delete($key);
+        $key->reduceLifetime(0);
+        $otherMessages = $other->getMessages();
+        $this->assertSame($batch[0], $otherMessages->current());
+        $messages->next();
+        $this->assertFalse($messages->valid());
+
+        // the lock expires again before the other worker is done
+        $store->delete($otherKey);
+        $otherKey->reduceLifetime(0);
+        $this->assertSame([...\array_slice($batch, 1), $next], iterator_to_array($worker->getMessages(), false));
+        $otherMessages->next();
+        $this->assertFalse($otherMessages->valid());
+
+        $worker = null;
+        $this->assertSame([], iterator_to_array($other->getMessages(), false));
+        $other = null;
+        $this->assertSame([], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
+    }
+
     #[TestWith([2])]
     #[TestWith([3])]
     public function testStoppingAfterLosingTheLockPreservesBatchProgress(int $sent)

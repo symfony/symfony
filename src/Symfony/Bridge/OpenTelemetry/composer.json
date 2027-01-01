@@ -1,0 +1,43 @@
+{
+    "name": "symfony/opentelemetry-bridge",
+    "type": "symfony-bridge",
+    "description": "OpenTelemetry instrumentation for Symfony applications",
+    "keywords": [
+        "opentelemetry",
+        "metrics",
+        "tracing"
+    ],
+    "homepage": "https://symfony.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Fabien Potencier",
+            "email": "fabien@symfony.com"
+        },
+        {
+            "name": "Symfony Community",
+            "homepage": "https://symfony.com/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.4.1",
+        "open-telemetry/api": "^1.14",
+        "open-telemetry/context": "^1.7"
+    },
+    "require-dev": {
+        "monolog/monolog": "^3.0",
+        "open-telemetry/sdk": "^1.21",
+        "symfony/http-client": "^8.2",
+        "symfony/http-kernel": "^8.2",
+        "symfony/messenger": "^8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "Symfony\\Bridge\\OpenTelemetry\\": ""
+        },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "minimum-stability": "dev"
+}

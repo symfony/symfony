@@ -70,6 +70,7 @@ class SendgridPayloadConverterTest extends TestCase
     {
         yield ['click', MailerEngagementEvent::CLICK];
         yield ['unsubscribe', MailerEngagementEvent::UNSUBSCRIBE];
+        yield ['group_unsubscribe', MailerEngagementEvent::UNSUBSCRIBE];
         yield ['open', MailerEngagementEvent::OPEN];
         yield ['spamreport', MailerEngagementEvent::SPAM];
     }

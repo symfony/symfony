@@ -34,7 +34,7 @@ final class NotificationSubjectContains extends Constraint
      */
     protected function matches($message): bool
     {
-        return false !== mb_strpos($message->getSubject(), $this->expectedText);
+        return str_contains($message->getSubject(), $this->expectedText);
     }
 
     /**

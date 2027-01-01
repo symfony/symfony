@@ -25,11 +25,16 @@ class TraceableMiddleware implements MiddlewareInterface
         private Stopwatch $stopwatch,
         private string $busName,
         private string $eventCategory = 'messenger.middleware',
+        private ?\Closure $disabled = null,
     ) {
     }
 
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
+        if ($this->disabled?->__invoke()) {
+            return $stack->next()->handle($envelope, $stack);
+        }
+
         $stack = new TraceableStack($stack, $this->stopwatch, $this->busName, $this->eventCategory);
 
         try {

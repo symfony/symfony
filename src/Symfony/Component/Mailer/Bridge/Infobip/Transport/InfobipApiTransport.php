@@ -46,6 +46,8 @@ final class InfobipApiTransport extends AbstractApiTransport
         'x-infobip-ippoolid' => 'ipPoolId',
     ];
 
+    private const HEADERS_TO_BYPASS = ['from', 'sender', 'return-path', 'to', 'cc', 'bcc', 'subject', 'reply-to', 'message-id', 'date', 'mime-version', 'content-type', 'content-transfer-encoding', 'dkim-signature', 'x-track'];
+
     public function __construct(
         #[\SensitiveParameter] private string $key,
         ?HttpClientInterface $client = null,
@@ -151,10 +153,17 @@ final class InfobipApiTransport extends AbstractApiTransport
             }
         }
 
+        $headers = [];
         foreach ($email->getHeaders()->all() as $name => $header) {
             if ($convertConf = self::HEADER_TO_MESSAGE[$name] ?? false) {
                 $fields[$convertConf] = $header->getBodyAsString();
+            } elseif (!\in_array($name, self::HEADERS_TO_BYPASS, true)) {
+                $headers[$header->getName()] = str_replace("\r\n", '', $header->getBodyAsString());
             }
+        }
+
+        if ($headers) {
+            $fields['headers'] = json_encode($headers, \JSON_THROW_ON_ERROR);
         }
 
         return new FormDataPart($fields);

@@ -13,6 +13,8 @@ namespace Symfony\Component\Translation\Tests\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\ConfigCache;
+use Symfony\Component\Config\ConfigCacheFactoryInterface;
 use Symfony\Component\Config\Resource\DirectoryResource;
 use Symfony\Component\Config\Resource\FileExistenceResource;
 use Symfony\Component\Config\Resource\FileResource;
@@ -386,6 +388,37 @@ class TranslatorTest extends TestCase
         $translator->setLocale('fr');
         $translator->setFallbackLocales(['fr']);
         $this->assertEquals('répertoire', $translator->trans('folder'));
+    }
+
+    public function testWarmupReleasesTheCatalogues()
+    {
+        $loader = $this->createStub(LoaderInterface::class);
+        $loader->method('load')->willReturnCallback(static fn ($resource, $locale) => new MessageCatalogue($locale, ['messages' => ['foo' => 'foo ('.$locale.')']]));
+
+        $translator = $this->getTranslator($loader, ['cache_dir' => $this->tmpDir], 'loader', Translator::class, 'fr', ['es', 'pt_BR', 'en', 'pt-PT', 'fr']);
+        $translator->setFallbackLocales(['en']);
+
+        $catalogues = $loaded = [];
+        $configCacheFactory = $this->createStub(ConfigCacheFactoryInterface::class);
+        $configCacheFactory->method('cache')->willReturnCallback(static function ($file, $callback) use ($translator, &$catalogues, &$loaded) {
+            $callback($cache = new ConfigCache($file, false));
+
+            $locales = [];
+            foreach ($translator->getCatalogues() as $catalogue) {
+                $catalogues[] = \WeakReference::create($catalogue);
+                $locales[] = $catalogue->getLocale();
+            }
+            $loaded[] = $locales;
+
+            return $cache;
+        });
+        $translator->setConfigCacheFactory($configCacheFactory);
+        $translator->warmUp($this->tmpDir);
+
+        $this->assertSame([['es', 'en'], ['en', 'pt_BR', 'pt'], ['pt', 'en'], ['pt', 'en', 'pt-PT'], ['en', 'fr']], $loaded);
+        $this->assertSame([], array_filter($catalogues, static fn ($catalogue) => null !== $catalogue->get()));
+        $this->assertSame('foo (fr)', $translator->trans('foo'));
+        $this->assertSame('foo (es)', $translator->trans('foo', [], null, 'es'));
     }
 
     public function testEnabledLocales()

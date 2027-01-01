@@ -81,6 +81,26 @@ class TwilioRequestParserTest extends AbstractRequestParserTestCase
         $this->assertSame('SM1234', $event->getId());
     }
 
+    public function testReadReceiptIsIgnored()
+    {
+        $secret = 's3cret-token';
+        $params = [
+            'ChannelPrefix' => 'whatsapp',
+            'EventType' => 'READ',
+            'MessageSid' => 'SM1234',
+            'MessageStatus' => 'read',
+            'To' => 'whatsapp:+15555550100',
+        ];
+        $url = 'https://example.com/webhook';
+
+        $request = Request::create($url, 'POST', $params, [], [], [
+            'Content-Type' => 'application/x-www-form-urlencoded',
+            'HTTP_X-Twilio-Signature' => $this->computeTwilioSignature($url, $params, $secret),
+        ]);
+
+        $this->assertNull((new TwilioRequestParser())->parse($request, $secret));
+    }
+
     public function testQueryStringIsSignedAsSent()
     {
         $secret = 's3cret-token';

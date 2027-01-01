@@ -138,7 +138,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $root = new ArrayNodeDefinition('root');
         $root->append($proto);
 
-        $expected = "array{\n *     proto?: \BackedEnum|\Symfony\Component\Config\Loader\ParamConfigurator|string|array<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,\n * }";
+        $expected = "array{\n *     proto?: \BackedEnum|\Symfony\Component\Config\Loader\ParamConfigurator|null|string|true|array<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,\n * }";
 
         $this->assertStringContainsString($expected, ArrayShapeGenerator::generate($root->getNode()));
     }
@@ -154,7 +154,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $root = new ArrayNodeDefinition('root');
         $root->append($proto);
 
-        $expected = 'proto?: \Symfony\Component\Config\Loader\ParamConfigurator|string|array<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,';
+        $expected = 'proto?: \Symfony\Component\Config\Loader\ParamConfigurator|null|string|true|array<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,';
 
         $this->assertStringContainsString($expected, ArrayShapeGenerator::generate($root->getNode()));
     }
@@ -171,7 +171,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $root = new ArrayNodeDefinition('root');
         $root->append($child);
 
-        $expected = 'child?: \Symfony\Component\Config\Loader\ParamConfigurator|string|array{';
+        $expected = 'child?: \Symfony\Component\Config\Loader\ParamConfigurator|null|string|true|array{';
 
         $this->assertStringContainsString($expected, ArrayShapeGenerator::generate($root->getNode()));
     }
@@ -189,7 +189,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $root = new ArrayNodeDefinition('root');
         $root->append($proto);
 
-        $expected = "array{\n *     proto?: list<array{ // Default: []\n *         nested?: bool|\Symfony\Component\Config\Loader\ParamConfigurator,\n *     }>,\n * }";
+        $expected = "array{\n *     proto?: null|true|list<null|true|array{ // Default: []\n *         nested?: bool|\Symfony\Component\Config\Loader\ParamConfigurator,\n *     }>,\n * }";
 
         $this->assertStringContainsString($expected, ArrayShapeGenerator::generate($root->getNode()));
     }
@@ -404,7 +404,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $this->assertStringContainsString(<<<'CODE'
             array{
              *     name?: scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null,
-             *     stores?: array<array{ // Default: []
+             *     stores?: null|true|array<null|true|array{ // Default: []
              *         host?: scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null,
              *     }>,
              * }|array{
@@ -472,6 +472,56 @@ class ArrayShapeGeneratorTest extends TestCase
              *     host?: scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null,
              * }
             CODE, $shape);
+    }
+
+    public function testArrayNodesAcceptTheValuesThatAreTreatedLikeArrays()
+    {
+        $root = new ArrayNodeDefinition('root');
+        $root
+            ->children()
+                ->arrayNode('list')->scalarPrototype()->end()->end()
+                ->arrayNode('no_children')->end()
+                ->arrayNode('not_empty')->requiresAtLeastOneElement()->scalarPrototype()->end()->end()
+                ->arrayNode('null_by_default')->defaultNull()->treatTrueLike(true)->scalarPrototype()->end()->end()
+                ->arrayNode('false_like')->treatFalseLike([])->scalarPrototype()->end()->end()
+                ->arrayNode('unsettable')->canBeUnset()->children()->booleanNode('child')->end()->end()->end()
+                ->arrayNode('enableable')->canBeEnabled()->end()
+            ->end();
+
+        $this->assertSame(<<<'CODE'
+            array{
+             *     list?: null|true|list<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,
+             *     no_children?: null|true|array<mixed>,
+             *     not_empty?: list<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,
+             *     null_by_default?: null|list<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,
+             *     false_like?: bool|null|list<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,
+             *     unsettable?: bool|null|array{
+             *         child?: bool|\Symfony\Component\Config\Loader\ParamConfigurator,
+             *     },
+             *     enableable?: bool|null|array{
+             *         enabled?: bool|\Symfony\Component\Config\Loader\ParamConfigurator, // Resolved at compile time // Default: false
+             *     },
+             * }
+            CODE, ArrayShapeGenerator::generate($root->getNode()));
+    }
+
+    public function testBeforeNormalizationIfTrueMakesArrayNodesAcceptScalars()
+    {
+        $root = new ArrayNodeDefinition('root');
+        $root
+            ->children()
+                ->arrayNode('child')
+                    ->beforeNormalization()
+                        ->ifTrue(static fn ($v) => !\is_array($v))
+                        ->then(static fn ($v) => ['value' => $v])
+                    ->end()
+                    ->children()
+                        ->variableNode('value')->end()
+                    ->end()
+                ->end()
+            ->end();
+
+        $this->assertStringContainsString('child?: null|scalar|\Symfony\Component\Config\Loader\ParamConfigurator|array{', ArrayShapeGenerator::generate($root->getNode()));
     }
 
     #[DataProvider('provideQuotedNodes')]

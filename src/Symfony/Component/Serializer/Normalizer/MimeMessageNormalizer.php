@@ -156,7 +156,7 @@ final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerIn
 
             // the types of these private properties cannot be read from the child classes
             if ($part instanceof AbstractMultipartPart) {
-                $parts = array_map(fn ($part) => $this->serializer->denormalize($part, AbstractPart::class, $format, $context), $data['parts'] ?? []);
+                $parts = \array_map(fn ($part) => $this->serializer->denormalize($part, AbstractPart::class, $format, $context), $data['parts'] ?? []);
                 (new \ReflectionProperty(AbstractMultipartPart::class, 'parts'))->setValue($part, $parts);
                 unset($data['parts']);
             } elseif ($part instanceof TextPart && \is_array($data['body'] ?? null)) {

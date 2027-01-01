@@ -299,6 +299,7 @@ class TypeFactoryTest extends TestCase
         yield [Type::int(), 1];
         yield [Type::float(), 1.1];
         yield [Type::string(), 'string'];
+        yield [Type::string(), 'date'];
         yield [Type::callable(), strtoupper(...)];
         yield [Type::resource(), fopen('php://temp', 'r')];
 
@@ -332,6 +333,7 @@ class TypeFactoryTest extends TestCase
 
         yield [Type::array(Type::mixed()), []];
         yield [Type::list(Type::int()), [1, 2, 3]];
+        yield [Type::list(Type::string()), ['min', 'max']];
         yield [Type::dict(Type::bool()), ['a' => true, 'b' => false]];
         yield [Type::array(Type::string()), [1 => 'foo', 'bar' => 'baz']];
         yield [Type::array(Type::nullable(Type::bool()), Type::int()), [1 => true, 2 => null, 3 => false]];

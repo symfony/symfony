@@ -22,6 +22,7 @@ use Symfony\Component\DependencyInjection\Compiler\AttributeAutoconfigurationPas
 use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveClassPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
+use Symfony\Component\DependencyInjection\Compiler\ResolveNamedArgumentsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
@@ -47,6 +48,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
+use Symfony\Component\Messenger\Middleware\TraceableMiddleware;
 use Symfony\Component\Messenger\Tests\Fixtures\ChildDummyMessage;
 use Symfony\Component\Messenger\Tests\Fixtures\DnfTypeArgumentHandler;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyCommand;
@@ -1345,6 +1347,23 @@ class MessengerPassTest extends TestCase
         $this->assertTrue($container->hasDefinition($debuggedFooBusId = 'debug.traced.'.$fooBusId));
         $this->assertSame([$fooBusId, null, 0], $container->getDefinition($debuggedFooBusId)->getDecoratedService());
         $this->assertEquals([['registerBus', [$fooBusId, new Reference($debuggedFooBusId)]]], $container->getDefinition('data_collector.messenger')->getMethodCalls());
+    }
+
+    public function testTraceableMiddlewareIsDisabledWithTheProfiler()
+    {
+        $container = $this->getContainerBuilder($fooBusId = 'messenger.bus.foo');
+        $container->register('messenger.middleware.traceable', TraceableMiddleware::class)->setArguments([new Reference('debug.stopwatch')])->setAbstract(true);
+        $container->setParameter($fooBusId.'.middleware', [['id' => 'traceable', 'arguments' => [$fooBusId]]]);
+
+        (new MessengerPass())->process($container);
+        (new ResolveChildDefinitionsPass())->process($container);
+        (new ResolveNamedArgumentsPass())->process($container);
+
+        $this->assertEquals([
+            new Reference('debug.stopwatch'),
+            $fooBusId,
+            'disabled' => new Reference('profiler.is_disabled_state_checker', ContainerBuilder::IGNORE_ON_INVALID_REFERENCE),
+        ], $container->getDefinition($fooBusId.'.middleware.traceable')->getArguments());
     }
 
     public function testRegistersMiddlewareFromServices()

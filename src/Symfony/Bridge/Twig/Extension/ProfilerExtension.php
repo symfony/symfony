@@ -34,6 +34,7 @@ final class ProfilerExtension extends BaseProfilerExtension
     public function __construct(
         Profile $profile,
         private ?Stopwatch $stopwatch = null,
+        private ?\Closure $disabled = null,
     ) {
         parent::__construct($profile);
 
@@ -42,6 +43,10 @@ final class ProfilerExtension extends BaseProfilerExtension
 
     public function enter(Profile $profile): void
     {
+        if ($this->disabled?->__invoke()) {
+            return;
+        }
+
         if ($this->stopwatch && $profile->isTemplate()) {
             $this->events[$profile] = $this->stopwatch->start($profile->getName(), 'template');
         }
@@ -52,6 +57,10 @@ final class ProfilerExtension extends BaseProfilerExtension
 
     public function leave(Profile $profile): void
     {
+        if (!\in_array($profile, $this->activeProfiles, true)) {
+            return;
+        }
+
         array_pop($this->activeProfiles);
         parent::leave($profile);
 

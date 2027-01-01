@@ -219,15 +219,20 @@ class XliffFileLoader implements LoaderInterface
                 continue;
             }
 
-            $attributes = $unit->attributes();
+            $name = $unit->attributes()['name'];
             foreach ($children->segment as $segment) {
-                $sourceText = isset($segment->source) ? $this->getText($segment->source) : '';
-                $source = isset($attributes['name']) ? (string) $attributes['name'] : $sourceText;
                 $targetNode = $segment->target ?? null;
+                if (null !== $name) {
+                    [$sourceText, $target] = $this->getUnitTexts($children);
+                } else {
+                    $sourceText = isset($segment->source) ? $this->getText($segment->source) : '';
+                    $target = null !== $targetNode ? $this->getText($targetNode) : $sourceText;
+                }
+                $source = (string) ($name ?? $sourceText);
 
                 // If the xlf file has another encoding specified, try to convert it because
                 // simple_xml will always return utf-8 encoded values
-                $messages[$source] = $this->utf8ToCharset(null !== $targetNode ? $this->getText($targetNode) : $sourceText, $encoding);
+                $messages[$source] = $this->utf8ToCharset($target, $encoding);
 
                 $metadata = [
                     'source' => $sourceText,
@@ -259,10 +264,36 @@ class XliffFileLoader implements LoaderInterface
                 }
 
                 $catalogue->setMetadata($source, $metadata, $domain);
+
+                if (null !== $name) {
+                    break;
+                }
             }
         }
 
         $catalogue->add($messages, $domain);
+    }
+
+    /**
+     * Joins the segments of an XLIFF 2 unit, e.g. its sentences, and the ignorable content between them.
+     *
+     * @return array{string, string} The source and the target
+     */
+    private function getUnitTexts(\SimpleXMLElement $children): array
+    {
+        $source = '';
+        $targets = [];
+        $position = 0;
+        foreach ($children as $name => $part) {
+            if ('segment' === $name || 'ignorable' === $name) {
+                ++$position;
+                $source .= $sourceText = isset($part->source) ? $this->getText($part->source) : '';
+                $targets[] = [(int) ($part->target->attributes()['order'] ?? $position), isset($part->target) ? $this->getText($part->target) : $sourceText];
+            }
+        }
+        usort($targets, static fn ($a, $b) => $a[0] <=> $b[0]);
+
+        return [$source, implode('', array_column($targets, 1))];
     }
 
     private function extractXliff2PgsUnit(\SimpleXMLElement $unit, \SimpleXMLElement $children, MessageCatalogue $catalogue, string $domain, string $pgsSwitch, ?string $encoding): void

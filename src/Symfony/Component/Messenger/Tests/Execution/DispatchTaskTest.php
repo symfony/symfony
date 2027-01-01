@@ -102,6 +102,20 @@ class DispatchTaskTest extends TestCase
         }
     }
 
+    public function testABatchHandlerIsCalledAgainOnRetryWhenAMiddlewarePreventedItsFlush()
+    {
+        BatchHandlingMiddleware::$log = [];
+
+        // the batch handler still has the first message when the second one completes the batch
+        $sent = $this->runTaskWith(new DispatchEnvelopeMessage(1, new Envelope(new DummyMessage('no flush'))), new FlushBatchHandlersMessage(true), new DispatchEnvelopeMessage(2, new Envelope(new DummyMessage('Hey'))));
+
+        $this->assertSame(['begin no flush', 'end no flush', 'begin flush', 'begin Hey', 'end Hey', 'begin flush', 'process no flush,Hey', 'end flush'], BatchHandlingMiddleware::$log);
+        $this->assertSame([DeferredEnvelopeMessage::class, HandledEnvelopeMessage::class, FlushBatchHandlersMessage::class, HandledEnvelopeMessage::class], array_map(get_debug_type(...), $sent));
+        $this->assertSame([1, 2], [$sent[1]->requestId, $sent[3]->requestId]);
+        $this->assertNotNull($sent[1]->error);
+        $this->assertSame([], $sent[1]->envelope->all(HandledStamp::class));
+    }
+
     public function testItStopsAfterAFailedDispatchOnceItsMemoryLimitIsReached()
     {
         $this->memoryLimit = 1;

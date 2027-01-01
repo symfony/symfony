@@ -946,7 +946,7 @@ class ConnectionTest extends TestCase
         $expectedParams = [
             'QueueUrl' => $queueUrl = 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue',
             'ReceiptHandle' => $id = 'abc',
-            'VisibilityTimeout' => 5,
+            'VisibilityTimeout' => 35,
         ];
 
         $client = $this->createMock(SqsClient::class);

@@ -150,10 +150,9 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
             $unicodeString = $unicodeString->replace($char, ' '.$replace.' ');
         }
 
-        return $unicodeString
-            ->replaceMatches('/[^A-Za-z0-9]++/', $separator)
-            ->trim($separator)
-        ;
+        $words = preg_split('/[^A-Za-z0-9]++/', (string) $unicodeString, -1, \PREG_SPLIT_NO_EMPTY);
+
+        return (new UnicodeString($separator))->join($words);
     }
 
     private function createTransliterator(string $locale): ?\Transliterator

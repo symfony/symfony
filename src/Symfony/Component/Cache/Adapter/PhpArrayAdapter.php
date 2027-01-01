@@ -321,15 +321,16 @@ class PhpArrayAdapter implements AdapterInterface, CacheInterface, PruneableInte
             $dump .= var_export($key, true)." => {$id},\n";
         }
 
-        $dump .= "\n], [\n\n{$dumpedValues}\n]];\n";
+        $dump .= "\n], [\n\n";
+        $dumpedValues .= "\n]];\n";
 
         if (false === $tmpFile = @tempnam(\dirname($this->file), basename($this->file))) {
             throw new CacheException(\sprintf('Failed to create a temporary file for "%s".', $this->file));
         }
 
-        $written = @file_put_contents($tmpFile, $dump);
+        $written = @file_put_contents($tmpFile, [$dump, $dumpedValues]);
         @chmod($tmpFile, 0o666 & ~umask());
-        if (\strlen($dump) !== $written || !@rename($tmpFile, $this->file)) {
+        if (\strlen($dump) + \strlen($dumpedValues) !== $written || !@rename($tmpFile, $this->file)) {
             @unlink($tmpFile);
 
             throw new CacheException(\sprintf('Failed to write cache file "%s".', $this->file));
@@ -338,7 +339,7 @@ class PhpArrayAdapter implements AdapterInterface, CacheInterface, PruneableInte
 
         unset(self::$valuesCache[$this->file]);
 
-        $this->initialize();
+        unset($this->keys, $this->values);
 
         return $preload;
     }

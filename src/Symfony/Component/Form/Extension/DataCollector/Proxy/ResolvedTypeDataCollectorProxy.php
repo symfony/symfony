@@ -30,6 +30,7 @@ class ResolvedTypeDataCollectorProxy implements ResolvedFormTypeInterface
     public function __construct(
         private ResolvedFormTypeInterface $proxiedType,
         private FormDataCollectorInterface $dataCollector,
+        private ?\Closure $disabled = null,
     ) {
     }
 
@@ -81,6 +82,10 @@ class ResolvedTypeDataCollectorProxy implements ResolvedFormTypeInterface
     public function finishView(FormView $view, FormInterface $form, array $options): void
     {
         $this->proxiedType->finishView($view, $form, $options);
+
+        if ($this->disabled?->__invoke()) {
+            return;
+        }
 
         // Remember which view belongs to which form instance, so that we can
         // get the collected data for a view when its form instance is not

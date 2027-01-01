@@ -93,7 +93,9 @@ final class ExpoTransport extends AbstractTransport
         $result ??= $response->toArray(false);
 
         if ('error' === $result['data']['status']) {
-            throw new TransportException(\sprintf('Unable to post the Expo message: "%s" (%s)', $result['data']['message'], $result['data']['details']['error']), $response);
+            $errorCode = $result['data']['details']['error'] ?? null;
+
+            throw new TransportException(\sprintf('Unable to post the Expo message: "%s"', $result['data']['message']).(null !== $errorCode ? \sprintf(' (%s)', $errorCode) : ''), $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);

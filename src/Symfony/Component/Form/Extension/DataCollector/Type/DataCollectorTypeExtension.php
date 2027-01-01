@@ -27,9 +27,9 @@ class DataCollectorTypeExtension extends AbstractTypeExtension
 {
     private DataCollectorListener $listener;
 
-    public function __construct(FormDataCollectorInterface $dataCollector)
+    public function __construct(FormDataCollectorInterface $dataCollector, ?\Closure $disabled = null)
     {
-        $this->listener = new DataCollectorListener($dataCollector);
+        $this->listener = new DataCollectorListener($dataCollector, $disabled);
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void

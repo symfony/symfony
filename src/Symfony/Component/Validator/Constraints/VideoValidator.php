@@ -24,6 +24,12 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
  */
 class VideoValidator extends FileValidator
 {
+    // Common names that ffprobe reports under another one
+    private const FFPROBE_NAMES = [
+        'h265' => 'hevc',
+        'mkv' => 'matroska',
+    ];
+
     public function validate(mixed $value, Constraint $constraint): void
     {
         if (!$constraint instanceof Video) {
@@ -127,9 +133,10 @@ class VideoValidator extends FileValidator
         }
 
         if ($constraint->allowedCodecs) {
+            $allowedCodecs = self::getFfprobeNames($constraint->allowedCodecs);
             foreach ($streams as $stream) {
                 $codec = strtolower($stream['codec_name'] ?? 'unknown');
-                if (!\in_array($codec, $constraint->allowedCodecs, true)) {
+                if (!\in_array($codec, $allowedCodecs, true)) {
                     $this->context->buildViolation($constraint->unsupportedCodecMessage)
                         ->setParameter('{{ codec }}', $codec)
                         ->setCode(Video::UNSUPPORTED_VIDEO_CODEC_ERROR)
@@ -140,7 +147,7 @@ class VideoValidator extends FileValidator
             }
         }
 
-        if ($constraint->allowedContainers && !array_intersect($formats, $constraint->allowedContainers)) {
+        if ($constraint->allowedContainers && !array_intersect($formats, self::getFfprobeNames($constraint->allowedContainers))) {
             $this->context->buildViolation($constraint->unsupportedContainerMessage)
                 ->setParameter('{{ container }}', implode(', ', $formats))
                 ->setCode(Video::UNSUPPORTED_VIDEO_CONTAINER_ERROR)
@@ -298,5 +305,15 @@ class VideoValidator extends FileValidator
                 ->setCode(Video::PORTRAIT_NOT_ALLOWED_ERROR)
                 ->addViolation();
         }
+    }
+
+    /**
+     * @param string[] $names
+     *
+     * @return string[]
+     */
+    private static function getFfprobeNames(array $names): array
+    {
+        return \array_map(static fn (string $name) => self::FFPROBE_NAMES[$name] ?? $name, $names);
     }
 }

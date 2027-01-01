@@ -327,6 +327,8 @@
 {%- block form_row_render -%}
     {%- if compound is defined and compound -%}
         {%- set element = 'fieldset' -%}
+        {# the legend already names the fieldset #}
+        {%- set widget_attr = {attr: widget_attr.attr|filter((value, name) => name not in ['role', 'aria-labelledby'])} -%}
     {%- endif -%}
     {%- set row_class = row_class|default(row_attr.class|default('mb-3')|trim) -%}
     <{{ element|default('div') }}{% with {attr: row_attr|merge({class: row_class})} %}{{ block('attributes') }}{% endwith %}>

@@ -169,8 +169,13 @@ class TextPart extends AbstractPart
         } elseif (null !== $this->seekable) {
             $this->rewindBody();
             yield from $this->getEncoder()->encodeByteStream($this->body);
+        } elseif (($encoder = $this->getEncoder()) instanceof Base64ContentEncoder) {
+            // encode whole lines of 57 bytes by chunks, as the next steps copy them several times
+            for ($i = 0; $i < \strlen($this->body); $i += 16416) {
+                yield ($i ? "\r\n" : '').$encoder->encodeString(substr($this->body, $i, 16416));
+            }
         } else {
-            yield $this->getEncoder()->encodeString($this->body);
+            yield $encoder->encodeString($this->body);
         }
     }
 

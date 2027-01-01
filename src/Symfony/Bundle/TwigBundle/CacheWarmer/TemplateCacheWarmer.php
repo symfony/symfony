@@ -61,6 +61,7 @@ final class TemplateCacheWarmer implements CacheWarmerInterface, ServiceSubscrib
 
         try {
             $loader = $this->twig->getLoader();
+            $cache = $this->twig->getCache(false);
             $cacheKeys = [];
 
             foreach ($this->iterator as $template) {
@@ -68,7 +69,13 @@ final class TemplateCacheWarmer implements CacheWarmerInterface, ServiceSubscrib
                     // a template listed under several names is compiled once, even when its compilation fails
                     if (!isset($cacheKeys[$cacheKey = $loader->getCacheKey($template)])) {
                         $cacheKeys[$cacheKey] = true;
-                        $this->twig->load($template);
+                        $key = $cache->generateKey($template, $this->twig->getTemplateClass($template));
+                        $timestamp = $cache->getTimestamp($key);
+
+                        // only write the files, loading the templates would keep all their classes in memory
+                        if (!$timestamp || ($this->twig->isAutoReload() && !$this->twig->isTemplateFresh($template, $timestamp))) {
+                            $cache->write($key, $this->twig->compileSource($loader->getSourceContext($template)));
+                        }
                     }
                 } catch (Error) {
                     /*

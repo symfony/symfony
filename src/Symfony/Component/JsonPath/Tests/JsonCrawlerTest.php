@@ -599,6 +599,23 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([['s' => 'abc'], ['s' => 'xy']], $crawler->find('$.o[?match(@.s, "a.*"),1]'));
     }
 
+    #[DataProvider('provideIntegerLiteralsBeyondIntMax')]
+    public function testFilterWithIntegerLiteralBeyondIntMax(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('[9223372036854775807, 1e19, 1e20, -1e20]');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideIntegerLiteralsBeyondIntMax(): iterable
+    {
+        yield 'equal' => ['$[?@ == 100000000000000000000]', [1.0E+20]];
+        yield 'greater' => ['$[?@ > 100000000000000000000]', []];
+        yield 'less' => ['$[?@ < 100000000000000000000]', [9223372036854775807, 1.0E+19, -1.0E+20]];
+        yield 'negative' => ['$[?@ == -100000000000000000000]', [-1.0E+20]];
+        yield 'int max' => ['$[?@ == 9223372036854775807]', [9223372036854775807]];
+    }
+
     #[DataProvider('provideInvalidEscapesInFilters')]
     public function testInvalidEscapeSequenceInUnevaluatedFilterThrows(string $path, string $expectedMessage)
     {

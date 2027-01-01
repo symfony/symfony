@@ -21,6 +21,7 @@ return static function (ContainerConfigurator $container) {
             ->decorate('security.access.decision_manager')
             ->args([
                 service('debug.security.access.decision_manager.inner'),
+                service('profiler.is_disabled_state_checker')->nullOnInvalid(),
             ])
             ->tag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore'])
 

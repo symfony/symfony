@@ -18,6 +18,7 @@ use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Symfony\Bridge\PhpUnit\ClockMock;
@@ -399,6 +400,53 @@ class DoctrineIntegrationTest extends TestCase
         $this->expectExceptionMessage('readonly database');
 
         (new Connection([], $driverConnection))->send('the body', []);
+    }
+
+    #[TestWith(['DELETE'])]
+    #[TestWith(['WAL'])]
+    public function testGetWhileAnotherSqliteWorkerTakesTheSameMessage(string $journalMode)
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_messenger_');
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $params = ['driver' => 'pdo_sqlite', 'path' => $file, 'driverOptions' => [\PDO::ATTR_TIMEOUT => 1]];
+        $driverConnection = DriverManager::getConnection($params, $config);
+        $otherDriverConnection = DriverManager::getConnection($params, $config);
+
+        try {
+            $driverConnection->executeQuery('PRAGMA journal_mode = '.$journalMode)->free();
+            $otherWorker = new Connection([], $otherDriverConnection);
+            $otherWorker->send('first', []);
+            $otherWorker->send('second', []);
+
+            $worker = new class([], $driverConnection) extends Connection {
+                public ?Connection $otherWorker = null;
+                public array $takenByOtherWorker = [];
+
+                protected function executeStatement(string $sql, array $parameters = [], array $types = []): int|string
+                {
+                    if ($otherWorker = $this->otherWorker) {
+                        $this->otherWorker = null;
+                        $this->takenByOtherWorker = $otherWorker->get();
+                    }
+
+                    return parent::executeStatement($sql, $parameters, $types);
+                }
+            };
+            $worker->otherWorker = $otherWorker;
+
+            $this->assertSame('second', $worker->get()[0]['body']);
+            $this->assertSame('first', $worker->takenByOtherWorker[0]['body']);
+            $this->assertNull($worker->get());
+        } finally {
+            $driverConnection->close();
+            $otherDriverConnection->close();
+            unset($worker, $otherWorker);
+
+            foreach ([$file, $file.'-wal', $file.'-shm'] as $path) {
+                @unlink($path);
+            }
+        }
     }
 
     public function testSetupReplacesTheIndexesOfATableCreatedBeforeTheCompositeIndex()

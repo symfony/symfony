@@ -50,10 +50,11 @@ class ClassDiscriminatorMapping
     public function getMappedObjectType(object|string $object): ?string
     {
         $mappedType = null;
+
+        // the map can list unrelated classes between a class and its parent, so the first match isn't always the closest one
         foreach ($this->typesMapping as $type => $typeClass) {
-            if (is_a($object, $typeClass, true)) {
+            if (is_a($object, $typeClass, true) && (null === $mappedType || is_subclass_of($typeClass, $this->typesMapping[$mappedType]))) {
                 $mappedType = $type;
-                break;
             }
         }
 

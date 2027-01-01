@@ -340,6 +340,38 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         );
     }
 
+    public static function provideIndexOf(): array
+    {
+        return array_merge(
+            parent::provideIndexOf(),
+            [
+                [null, 'ab', "\u{200B}", 0],
+                [null, 'ab', "\u{200D}", 0],
+                [null, 'xab', "a\u{00AD}b", 0],
+                [2, "ab\u{200B}é", "\u{200B}", 0],
+                [1, "\u{200B}\u{200B}éa", "\u{200B}é", 0],
+                [2, "ab\u{FE0F}a\u{FE0F}", "a\u{FE0F}", 1],
+                [null, "a\u{200B}bab\u{0301}", 'ab', 0],
+                [null, "a\u{FE0F}", "\u{FE0F}", 0],
+            ]
+        );
+    }
+
+    public static function provideIndexOfLast(): array
+    {
+        return array_merge(
+            parent::provideIndexOfLast(),
+            [
+                [null, 'ab', "\u{FE0F}", 0],
+                [null, 'ab', "\u{200B}", -1],
+                [0, "a\u{200B}bab", "a\u{200B}b", 0],
+                [1, "\u{200B}\u{200B}éa", "\u{200B}é", 0],
+                [null, "a\u{200B}bab\u{0301}", 'ab', 0],
+                [null, "a\u{FE0F}", "\u{FE0F}", 0],
+            ]
+        );
+    }
+
     public static function provideBeforeAfter(): array
     {
         return array_merge(
@@ -347,6 +379,10 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
             [
                 ['द foo अनुच्छेद', 'द', 'अनुच्छेद foo अनुच्छेद', 0, false],
                 ['अनुच्छे', 'द', 'अनुच्छेद foo अनुच्छेद', 0, true],
+                ['ab', "\u{200B}", 'ab', 0, true],
+                ['ab', "\u{200B}", 'ab', 0, false],
+                ['a', "\u{200B}", "a\u{200B}b", 0, true],
+                ["\u{200B}b", "\u{200B}", "a\u{200B}b", 0, false],
             ]
         );
     }

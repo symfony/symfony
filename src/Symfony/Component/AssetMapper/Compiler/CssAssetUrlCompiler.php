@@ -114,7 +114,7 @@ final class CssAssetUrlCompiler implements AssetCompilerInterface
             $relativePath = Path::makeRelative($dependentAsset->publicPath, \dirname($asset->publicPathWithoutDigest));
 
             if ($isEncoded) {
-                $relativePath = implode('/', array_map('rawurlencode', explode('/', $relativePath)));
+                $relativePath = implode('/', \array_map('rawurlencode', explode('/', $relativePath)));
             }
 
             // keep the query string and the fragment, e.g. "sprite.svg#icon" selects a part of the file

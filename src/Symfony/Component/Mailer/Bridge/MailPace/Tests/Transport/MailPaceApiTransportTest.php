@@ -67,6 +67,24 @@ final class MailPaceApiTransportTest extends TestCase
         $this->assertEquals(['Name' => 'foo', 'Value' => 'bar'], $payload['Headers'][0]);
     }
 
+    public function testThreadingAndUnsubscribeHeaders()
+    {
+        $email = new Email();
+        $email->getHeaders()
+            ->addIdHeader('In-Reply-To', 'second@example.com')
+            ->addIdHeader('References', ['first@example.com', 'second@example.com'])
+            ->addTextHeader('List-Unsubscribe', '<https://example.com/unsubscribe>');
+        $envelope = new Envelope(new Address('alice@system.com'), [new Address('bob@system.com')]);
+
+        $method = new \ReflectionMethod(MailPaceApiTransport::class, 'getPayload');
+        $payload = $method->invoke(new MailPaceApiTransport('ACCESS_KEY'), $email, $envelope);
+
+        $this->assertSame('<second@example.com>', $payload['inreplyto']);
+        $this->assertSame('<first@example.com> <second@example.com>', $payload['references']);
+        $this->assertSame('<https://example.com/unsubscribe>', $payload['list_unsubscribe']);
+        $this->assertArrayNotHasKey('Headers', $payload);
+    }
+
     public function testSend()
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {

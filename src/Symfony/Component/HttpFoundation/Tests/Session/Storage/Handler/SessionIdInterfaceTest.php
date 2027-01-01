@@ -17,6 +17,7 @@ use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\MarshallingSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\MigratingSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\NullSessionHandler;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\SigningSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\StrictSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Proxy\SessionHandlerProxy;
 
@@ -34,6 +35,7 @@ class SessionIdInterfaceTest extends TestCase
         yield 'strict' => [new StrictSessionHandler(new \SessionHandler())];
         yield 'migrating' => [new MigratingSessionHandler(new NullSessionHandler(), new NullSessionHandler())];
         yield 'proxy' => [new SessionHandlerProxy(new NullSessionHandler())];
+        yield 'signing' => [new SigningSessionHandler(new NullSessionHandler(), str_repeat('k', 32))];
 
         if (class_exists(DefaultMarshaller::class)) {
             yield 'marshalling' => [new MarshallingSessionHandler(new NullSessionHandler(), new DefaultMarshaller())];

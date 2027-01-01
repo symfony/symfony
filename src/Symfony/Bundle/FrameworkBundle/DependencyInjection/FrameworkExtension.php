@@ -18,6 +18,7 @@ use Doctrine\ORM\Mapping\MappedSuperclass;
 use Symfony\Bridge\Monolog\Processor\DebugProcessor;
 use Symfony\Bridge\Twig\Extension\CsrfExtension;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Routing\RouteLoaderInterface;
 use Symfony\Bundle\FullStack;
 use Symfony\Component\BrowserKit\AbstractBrowser;
@@ -49,6 +50,7 @@ use Symfony\Component\Form\FormTypeExtensionInterface;
 use Symfony\Component\Form\FormTypeGuesserInterface;
 use Symfony\Component\Form\FormTypeInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\SigningSessionHandler;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Attribute\AsTargetedValueResolver;
 use Symfony\Component\HttpKernel\CacheClearer\CacheClearerInterface;
@@ -626,6 +628,20 @@ class FrameworkExtension extends Extension
         }
 
         $container->setParameter('session.save_path', $config['save_path']);
+
+        if ($config['signing_secret']) {
+            $container->register('.session.signing_keys', 'array')
+                ->setFactory([FrameworkBundle::class, 'deriveSessionSigningKeys'])
+                ->setArguments($config['signing_secret']);
+
+            // -1 to wrap "session.marshalling_handler", which can only decorate an AbstractSessionHandler
+            $container->register('session.signing_handler', SigningSessionHandler::class)
+                ->setDecoratedService('session.handler', null, -1)
+                ->setArguments([
+                    new Reference('session.signing_handler.inner'),
+                    new ServiceClosureArgument(new Reference('.session.signing_keys')),
+                ]);
+        }
 
         $container->setParameter('session.metadata.update_threshold', $config['metadata_update_threshold']);
 

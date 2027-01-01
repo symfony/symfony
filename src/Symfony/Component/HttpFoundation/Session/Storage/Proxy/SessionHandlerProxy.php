@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpFoundation\Session\Storage\Proxy;
 
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\SigningSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\StrictSessionHandler;
 
 /**
@@ -30,7 +31,7 @@ class SessionHandlerProxy extends AbstractProxy implements \SessionHandlerInterf
             self::$nativeSaveHandlerName = $saveHandlerName;
         }
 
-        $this->saveHandlerName = $this->wrapper || ($handler instanceof StrictSessionHandler && $handler->isWrapper()) ? self::$nativeSaveHandlerName ?? $saveHandlerName : 'user';
+        $this->saveHandlerName = $this->wrapper || (($handler instanceof StrictSessionHandler || $handler instanceof SigningSessionHandler) && $handler->isWrapper()) ? self::$nativeSaveHandlerName ?? $saveHandlerName : 'user';
     }
 
     public function getHandler(): \SessionHandlerInterface

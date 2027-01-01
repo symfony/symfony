@@ -1637,6 +1637,35 @@ class TableTest extends TestCase
         $this->assertEquals($expected, $this->getOutputContent($output));
     }
 
+    public function testColumnMinWidthDoesNotWrapSpanningCells()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setHeaders(['ISBN', 'Title', 'Author'])
+            ->setRows([
+                ['99921-58-10-7', 'Divine Comedy', 'Dante Alighieri'],
+                [new TableCell('This value spans 2 columns', ['colspan' => 2]), 'John'],
+                ['John', new TableCell('This value spans 2 columns', ['colspan' => 2])],
+            ])
+            ->setColumnWidths([10, 10]);
+
+        $table->render();
+
+        $expected =
+            <<<TABLE
+                +---------------+---------------+-----------------+
+                | ISBN          | Title         | Author          |
+                +---------------+---------------+-----------------+
+                | 99921-58-10-7 | Divine Comedy | Dante Alighieri |
+                | This value spans 2 columns    | John            |
+                | John          | This value spans 2 columns      |
+                +---------------+---------------------------------+
+
+                TABLE;
+
+        $this->assertEquals($expected, $this->getOutputContent($output));
+    }
+
     public function testColumnWidthComputedForASpanningRowIsNotReusedByTheNextOne()
     {
         $table = new Table($output = $this->getOutputStream());

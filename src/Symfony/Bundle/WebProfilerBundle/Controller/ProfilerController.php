@@ -14,6 +14,7 @@ namespace Symfony\Bundle\WebProfilerBundle\Controller;
 use Symfony\Bundle\FullStack;
 use Symfony\Bundle\WebProfilerBundle\Csp\ContentSecurityPolicyHandler;
 use Symfony\Bundle\WebProfilerBundle\Profiler\TemplateManager;
+use Symfony\Component\Config\Util\XmlUtils;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,6 +43,8 @@ class ProfilerController
         private array $templates,
         private ?ContentSecurityPolicyHandler $cspHandler = null,
         private ?string $baseDir = null,
+        private string|false $containerDump = false,
+        private ?\Closure $getRemovedIds = null,
     ) {
     }
 
@@ -181,6 +184,56 @@ class ProfilerController
                 'Cache-Control' => 'max-age=600, private',
             ],
         );
+    }
+
+    public function servicesAction(Request $request): Response
+    {
+        $this->denyAccessIfProfilerDisabled();
+
+        if (!$this->containerDump || !is_readable($this->containerDump)) {
+            throw new NotFoundHttpException('The debug container is not available.');
+        }
+
+        $this->cspHandler?->disableCsp();
+
+        $query = trim($request->query->getString('q'));
+        $visibility = $request->query->getString('visibility');
+        if (!\in_array($visibility, ['public', 'private'], true)) {
+            $visibility = '';
+        }
+
+        $id = $request->query->getString('service');
+        $context = [
+            'request' => $request,
+            'profile_type' => 'request',
+            'query' => $query,
+            'visibility' => $visibility,
+            'page' => max(1, $request->query->getInt('page', 1)),
+        ];
+
+        if ('' !== $id) {
+            $services = $this->findServices($this->containerDump, '', '', $id);
+            if (!isset($services[$id])) {
+                throw new NotFoundHttpException('Service not found.');
+            }
+
+            return $this->renderWithCspNonces($request, '@WebProfiler/Profiler/service.html.twig', $context + [
+                'id' => $id,
+                'service' => $services[$id],
+                'removed' => $this->getRemovedIds && isset(($this->getRemovedIds)()[$id]),
+            ]);
+        }
+
+        $services = $this->findServices($this->containerDump, $query, $visibility);
+        $limit = 100;
+        $pages = (int) ceil(\count($services) / $limit);
+        $context['page'] = min($context['page'], max(1, $pages));
+
+        return $this->renderWithCspNonces($request, '@WebProfiler/Profiler/services.html.twig', $context + [
+            'total' => \count($services),
+            'services' => \array_slice($services, ($context['page'] - 1) * $limit, $limit, true),
+            'pages' => $pages,
+        ]);
     }
 
     /**
@@ -407,6 +460,61 @@ class ProfilerController
     }
 
     /**
+     * @return array<string, array{class: string, alias: string, visibility: string, tags: array<string, string>, options?: array<string, bool>}>
+     */
+    private function findServices(string $file, string $query, string $visibility, string $serviceId = ''): array
+    {
+        $services = [];
+        $container = XmlUtils::loadFile($file);
+        foreach ($container->getElementsByTagName('service') as $service) {
+            $id = $service->getAttribute('id');
+            if ('' === $id || str_starts_with($id, '.') || 'services' !== $service->parentNode->localName) {
+                continue;
+            }
+
+            $access = 'true' === $service->getAttribute('public') ? 'public' : 'private';
+            if (('' !== $serviceId && $serviceId !== $id) || ('' !== $visibility && $access !== $visibility)) {
+                continue;
+            }
+
+            $class = $service->getAttribute('class');
+            $alias = $service->getAttribute('alias');
+            $tags = [];
+            foreach ($service->childNodes as $tag) {
+                if ($tag instanceof \DOMElement && 'tag' === $tag->localName) {
+                    // When a tag has a "name" attribute of its own, XmlDumper writes the tag name as text.
+                    $name = !$tag->childElementCount && '' !== $tag->textContent ? $tag->textContent : $tag->getAttribute('name');
+                    $tags[$name] = $name;
+                }
+            }
+
+            if (isset($tags['container.excluded']) || ('' !== $query && false === stripos(implode("\n", [$id, $class, $alias, ...$tags]), $query))) {
+                continue;
+            }
+
+            $services[$id] = ['class' => $class, 'alias' => $alias, 'visibility' => $access, 'tags' => $tags];
+            if ('' !== $serviceId) {
+                if ('' === $alias) {
+                    $services[$id]['options'] = [
+                        'Shared' => 'false' !== $service->getAttribute('shared'),
+                        'Lazy' => 'true' === $service->getAttribute('lazy'),
+                        'Synthetic' => 'true' === $service->getAttribute('synthetic'),
+                        'Abstract' => 'true' === $service->getAttribute('abstract'),
+                        'Autowired' => 'true' === $service->getAttribute('autowire'),
+                        'Autoconfigured' => 'true' === $service->getAttribute('autoconfigure'),
+                    ];
+                }
+
+                break;
+            }
+        }
+
+        ksort($services, \SORT_NATURAL | \SORT_FLAG_CASE);
+
+        return $services;
+    }
+
+    /**
      * @return list<string>
      */
     private function getMethods(Request $request): array
@@ -435,6 +543,7 @@ class ProfilerController
 
         $nonces = $this->cspHandler ? $this->cspHandler->getNonces($request, $response) : [];
 
+        $variables['has_services'] = (bool) $this->containerDump;
         $variables['csp_script_nonce'] = $nonces['csp_script_nonce'] ?? null;
         $variables['csp_style_nonce'] = $nonces['csp_style_nonce'] ?? null;
 

@@ -31,6 +31,11 @@
                                         <a class="btn btn-link" href="{{ path('_profiler_search', {limit: 10, type: profile_type}) }}">{{ source('@WebProfiler/Icon/search.svg') }} Search profiles</a>
                                         <a class="btn btn-link" href="{{ path('_profiler', {token: 'latest', type: profile_type}|merge(request.query.all)) }}">Latest</a>
                                     </div>
+                                    {% if has_services|default(false) %}
+                                        <div class="shortcuts">
+                                            <a class="btn btn-link" href="{{ path('_profiler_services') }}">{{ source('@WebProfiler/Icon/config.svg') }} Container services</a>
+                                        </div>
+                                    {% endif %}
                                 {% endblock sidebar_shortcuts_links %}
                             </div>
 

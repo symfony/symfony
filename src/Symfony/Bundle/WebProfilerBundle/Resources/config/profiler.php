@@ -19,10 +19,11 @@ use Symfony\Bundle\WebProfilerBundle\Csp\NonceGenerator;
 use Symfony\Bundle\WebProfilerBundle\EventListener\ProfilerLinkLogListener;
 use Symfony\Bundle\WebProfilerBundle\Profiler\CodeExtension;
 use Symfony\Bundle\WebProfilerBundle\Twig\WebProfilerExtension;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\ErrorHandler\ErrorRenderer\FileLinkFormatter;
 use Symfony\Component\VarDumper\Dumper\HtmlDumper;
 
-return static function (ContainerConfigurator $container) {
+return static function (ContainerConfigurator $container, ContainerBuilder $builder) {
     $container->services()
 
         ->set('web_profiler.controller.profiler', ProfilerController::class)
@@ -34,6 +35,8 @@ return static function (ContainerConfigurator $container) {
                 param('data_collector.templates'),
                 service('web_profiler.csp.handler'),
                 param('kernel.project_dir'),
+                $builder->getParameter('kernel.debug') ? param('debug.container.dump') : false,
+                closure([service('service_container'), 'getRemovedIds']),
             ])
 
         ->set('web_profiler.controller.router', RouterController::class)

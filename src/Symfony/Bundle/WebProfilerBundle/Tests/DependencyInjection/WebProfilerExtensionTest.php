@@ -75,6 +75,7 @@ class WebProfilerExtensionTest extends TestCase
         $this->container->setParameter('kernel.project_dir', __DIR__);
         $this->container->setParameter('kernel.charset', 'UTF-8');
         $this->container->setParameter('debug.file_link_format', null);
+        $this->container->setParameter('debug.container.dump', false);
         $this->container->setParameter('profiler.class', [Profiler::class]);
         $this->container->register('profiler', Profiler::class)
             ->setPublic(true)

@@ -21,6 +21,9 @@ return static function (RoutingConfigurator $routes): void {
     $routes->add('_profiler_search_bar', '/search_bar')
         ->controller('web_profiler.controller.profiler::searchBarAction')
     ;
+    $routes->add('_profiler_services', '/services')
+        ->controller('web_profiler.controller.profiler::servicesAction')
+    ;
     $routes->add('_profiler_phpinfo', '/phpinfo')
         ->controller('web_profiler.controller.profiler::phpinfoAction')
     ;

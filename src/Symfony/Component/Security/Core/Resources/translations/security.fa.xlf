@@ -80,23 +80,23 @@
             </trans-unit>
             <trans-unit id="21">
                 <source>Sign in</source>
-                <target state="needs-review-translation">ورود</target>
+                <target>ورود</target>
             </trans-unit>
             <trans-unit id="22">
                 <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
-                <target state="needs-review-translation">برای تأیید اینکه می‌خواهید وارد شوید، روی دکمهٔ زیر کلیک کنید. این پیوند پس از %count% ساعت منقضی می‌شود.</target>
+                <target>برای تأیید ورود، روی دکمهٔ زیر کلیک کنید. این لینک %count% ساعت دیگر منقضی می‌شود.</target>
             </trans-unit>
             <trans-unit id="23">
                 <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
-                <target state="needs-review-translation">برای تأیید اینکه می‌خواهید وارد شوید، روی پیوند کلیک کنید. این پیوند پس از %count% ساعت منقضی می‌شود.</target>
+                <target>برای تأیید ورود، روی لینک کلیک کنید. این لینک %count% ساعت دیگر منقضی می‌شود.</target>
             </trans-unit>
             <trans-unit id="24">
                 <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
-                <target state="needs-review-translation">برای تأیید اینکه می‌خواهید وارد شوید، روی دکمهٔ زیر کلیک کنید. این پیوند پس از %count% دقیقه منقضی می‌شود.</target>
+                <target>برای تأیید ورود، روی دکمهٔ زیر کلیک کنید. این لینک %count% دقیقه دیگر منقضی می‌شود.</target>
             </trans-unit>
             <trans-unit id="25">
                 <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
-                <target state="needs-review-translation">برای تأیید اینکه می‌خواهید وارد شوید، روی پیوند کلیک کنید. این پیوند پس از %count% دقیقه منقضی می‌شود.</target>
+                <target>برای تأیید ورود، روی لینک کلیک کنید. این لینک %count% دقیقه دیگر منقضی می‌شود.</target>
             </trans-unit>
         </body>
     </file>

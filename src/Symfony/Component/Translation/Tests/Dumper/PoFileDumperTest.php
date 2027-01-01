@@ -135,7 +135,10 @@ class PoFileDumperTest extends TestCase
             'japanese (single form default)' => ['ja', 'nplurals=1; plural=0;'],
             'french region is stripped to its prefix' => ['fr_FR', 'nplurals=2; plural=(n > 1);'],
             'pt_BR is not stripped to pt' => ['pt_BR', 'nplurals=2; plural=(n > 1);'],
-            'en_US_POSIX is kept as-is' => ['en_US_POSIX', 'nplurals=2; plural=(n != 1);'],
+            'pt-BR is not stripped to pt' => ['pt-BR', 'nplurals=2; plural=(n > 1);'],
+            'hyphenated region is stripped' => ['fr-FR', 'nplurals=2; plural=(n > 1);'],
+            'script and region are stripped' => ['sr_Latn_RS', 'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);'],
+            'region and variant are stripped' => ['en_US_POSIX', 'nplurals=2; plural=(n != 1);'],
             'unknown locale falls back to a single form' => ['xx', 'nplurals=1; plural=0;'],
         ];
     }

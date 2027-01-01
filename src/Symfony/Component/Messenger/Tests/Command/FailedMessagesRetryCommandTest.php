@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\Clock;
+use Symfony\Component\Clock\ClockInterface as SymfonyClockInterface;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -533,6 +534,79 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
         $this->assertSame(['a'], $handled);
+    }
+
+    public function testRedispatchRateAppliesAcrossWorkersAndIncludesFailedAttempts()
+    {
+        $clock = new MockClock('2026-01-01 12:00:00 UTC');
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->method('find')->willReturnCallback(static fn ($id) => new Envelope(new \stdClass(), [new TransportMessageIdStamp($id)]));
+        $receiver->expects($this->exactly(2))->method('ack');
+        $receiver->expects($this->never())->method('reject');
+
+        $times = [];
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(static function (Envelope $envelope) use ($clock, &$times) {
+            $times[] = $clock->now()->format('s.v');
+            if (1 === \count($times)) {
+                $clock->sleep(0.1);
+                throw new \RuntimeException('Transport is down');
+            }
+            if (2 === \count($times)) {
+                $clock->sleep(0.8);
+            }
+
+            return $envelope;
+        });
+
+        $tester = new CommandTester(new FailedMessagesRetryCommand('failed', new ServiceLocator(['failed' => static fn () => $receiver]), $bus, new EventDispatcher(), null, null, null, $clock));
+        $tester->execute(['id' => ['a', 'b', 'c'], '--force' => true, '--redispatch' => true, '--max-rate' => '2']);
+
+        $this->assertSame(['00.000', '00.500', '01.300'], $times);
+        $this->assertSame('01.300', $clock->now()->format('s.v'));
+    }
+
+    #[TestWith([['--max-rate' => '1'], 'The "--max-rate" option requires "--redispatch".'])]
+    #[TestWith([['--redispatch' => true, '--max-rate' => '0'], 'The "--max-rate" option must be a positive integer.'])]
+    #[TestWith([['--redispatch' => true, '--max-rate' => '1.5'], 'The "--max-rate" option must be a positive integer.'])]
+    public function testInvalidMaxRate(array $options, string $message)
+    {
+        $tester = new CommandTester(new FailedMessagesRetryCommand('failed', new ServiceLocator([]), new MessageBus(), new EventDispatcher()));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $tester->execute($options);
+    }
+
+    public function testRedispatchRateSurvivesInterruptedSleep()
+    {
+        $clock = new MockClock('2026-01-01 12:00:00 UTC');
+        $interruptedClock = $this->createStub(SymfonyClockInterface::class);
+        $interruptedClock->method('now')->willReturnCallback($clock->now(...));
+        $interruptedClock->method('sleep')->willReturnCallback(static fn ($seconds) => $clock->sleep(min($seconds, 0.3)));
+        $tester = $this->createCommandTester([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(1)]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(2)]),
+        ], [1, 2], $interruptedClock);
+
+        $tester->execute(['--redispatch' => true, '--force' => true, '--max-rate' => '2', '--max' => '2']);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertSame('00.500', $clock->now()->format('s.v'));
+    }
+
+    public function testMaxRateWithLimitedSelection()
+    {
+        $clock = new MockClock('2026-01-01 12:00:00 UTC');
+        $tester = $this->createCommandTester([
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(1)]),
+            new Envelope(new \stdClass(), [new TransportMessageIdStamp(2)]),
+        ], [1, 2], $clock);
+        $tester->execute(['--redispatch' => true, '--force' => true, '--max-rate' => '100', '--max' => '10000']);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertSame('00.010', $clock->now()->format('s.v'));
     }
 
     public function testRedispatchKeepsTheMessageWhenTheBusThrows()

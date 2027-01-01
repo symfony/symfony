@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Command;
 
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Clock\Clock;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\SignalableCommandInterface;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -54,6 +55,9 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
     private bool $shouldStop = false;
     private bool $forceExit = false;
     private bool $redispatchFailed = false;
+    private ?float $redispatchInterval = null;
+    private ?float $lastRedispatch = null;
+    private Clock $redispatchClock;
     private ?Worker $worker = null;
     private ScopedEventDispatcher $scopedDispatcher;
 
@@ -67,6 +71,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
         private ?array $signals = null,
         ?ClockInterface $clock = null,
     ) {
+        $this->redispatchClock = new Clock($clock);
         parent::__construct($globalReceiverName, $failureTransports, $phpSerializer, $clock);
     }
 
@@ -77,6 +82,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
                 new InputArgument('id', InputArgument::IS_ARRAY, 'Specific message id(s) to retry'),
                 new InputOption('force', null, InputOption::VALUE_NONE, 'Force action without confirmation'),
                 new InputOption('redispatch', null, InputOption::VALUE_NONE, 'Redispatch messages to their configured transport instead of handling them synchronously'),
+                new InputOption('max-rate', null, InputOption::VALUE_REQUIRED, 'Maximum number of redispatch attempts per second'),
                 new InputOption('transport', null, InputOption::VALUE_REQUIRED, 'Use a specific failure transport', self::DEFAULT_TRANSPORT_OPTION),
                 new InputOption('keepalive', null, InputOption::VALUE_REQUIRED, 'Whether to use the transport\'s keepalive mechanism if implemented', self::DEFAULT_KEEPALIVE_INTERVAL),
                 new InputOption('max', null, InputOption::VALUE_REQUIRED, 'Maximum number of matching messages to select for retry'),
@@ -107,6 +113,11 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
                 their configured transport to process them instead of this command:
 
                     <info>%command.invocation% {id1} {id2} --force --redispatch</info>
+
+                Use "--max-rate" with "--redispatch" to space out attempts, including failed ones.
+                The limit applies to this command only:
+
+                    <info>%command.invocation% --redispatch --force --max-rate=100 --max=10000</info>
 
                 Instead of ids, messages can be selected by class name, exception class, original receiver and failure time:
 
@@ -143,6 +154,18 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
     {
         $ids = $input->getArgument('id');
         $filter = $this->getFilter($input, (bool) $ids);
+
+        $this->lastRedispatch = $this->redispatchInterval = null;
+        if (null !== $maxRate = $input->getOption('max-rate')) {
+            if (!$input->getOption('redispatch')) {
+                throw new RuntimeException('The "--max-rate" option requires "--redispatch".');
+            }
+            if (false === $maxRate = filter_var($maxRate, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+                throw new RuntimeException('The "--max-rate" option must be a positive integer.');
+            }
+
+            $this->redispatchInterval = 1 / $maxRate;
+        }
 
         $max = $input->getOption('max');
         if (null !== $max) {
@@ -328,6 +351,8 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
                 if ($shouldRedispatch) {
                     $messageReceivedEvent->shouldHandle(false);
 
+                    $this->waitForRedispatch();
+
                     try {
                         $this->messageBus->dispatch(FailedMessageRepository::prepareForRedispatch($envelope));
                     } catch (\Throwable $e) {
@@ -381,6 +406,28 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
         }
 
         return $count;
+    }
+
+    private function waitForRedispatch(): void
+    {
+        if (null === $this->redispatchInterval) {
+            return;
+        }
+
+        $now = (float) $this->redispatchClock->now()->format('U.u');
+        if (null !== $this->lastRedispatch) {
+            $deadline = min($this->lastRedispatch, $now) + $this->redispatchInterval;
+            // A keepalive signal can interrupt the sleep.
+            while ($now < $deadline) {
+                $this->redispatchClock->sleep($deadline - $now);
+                $before = $now;
+                $now = (float) $this->redispatchClock->now()->format('U.u');
+                if ($now <= $before) {
+                    break;
+                }
+            }
+        }
+        $this->lastRedispatch = $now;
     }
 
     private function retrySpecificIds(string $failureTransportName, array $ids, SymfonyStyle $io, SymfonyStyle $errorIo, bool $shouldForce, bool $shouldRedispatch): void

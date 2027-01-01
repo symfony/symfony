@@ -292,6 +292,11 @@ final class AhaSendApiTransport extends AbstractApiTransport
                 $att['content_id'] = $attachment->getFilename();
             }
 
+            // without angle brackets, the v2 API sends inline images as regular attachments
+            if (!$this->legacy && isset($att['content_id'])) {
+                $att['content_id'] = '<'.$att['content_id'].'>';
+            }
+
             $attachments[] = $att;
         }
 

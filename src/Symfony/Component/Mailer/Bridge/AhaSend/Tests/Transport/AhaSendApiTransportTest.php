@@ -579,7 +579,7 @@ class AhaSendApiTransportTest extends TestCase
         $payload = $method->invoke($transport, $email, $envelope);
 
         $this->assertCount(2, $payload['attachments']);
-        $this->assertSame('content-identifier@symfony', $payload['attachments'][0]['content_id']);
+        $this->assertSame('<content-identifier@symfony>', $payload['attachments'][0]['content_id']);
         $this->assertTrue($payload['attachments'][1]['base64']);
         $this->assertSame(base64_encode('image-contents'), $payload['attachments'][1]['data']);
     }

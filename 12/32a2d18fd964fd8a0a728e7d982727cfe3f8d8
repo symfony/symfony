@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-01T00:57:31Z
+
+I only changed the new test in FrameworkBundle. It's now skipped when the installed Form, Serializer or Translation component doesn't have the new argument yet. That's why the low-deps and high-deps jobs were red.

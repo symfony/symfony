@@ -31,7 +31,7 @@ final class OneSignalOptions implements MessageOptionsInterface
     {
         $options = new self();
         $options->headings(['en' => $notification->getSubject()]);
-        $options->contents(['en' => $notification->getContent()]);
+        $options->contents(['en' => '' === $notification->getContent() ? $notification->getSubject() : $notification->getContent()]);
 
         return $options;
     }

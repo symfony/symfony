@@ -113,4 +113,28 @@ final class PushoverTransportTest extends TransportTestCase
 
         $this->assertSame('uuid', $sentMessage->getMessageId());
     }
+
+    public function testSendNotificationWithoutContent()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            $this->assertSame('message=Backup+failed&token=appToken&user=userKey', $options['body']);
+
+            return new MockResponse(json_encode(['status' => 1, 'request' => 'uuid']));
+        });
+
+        $sentMessage = self::createTransport($client)->send(PushMessage::fromNotification(new Notification('Backup failed')));
+
+        $this->assertSame('uuid', $sentMessage->getMessageId());
+    }
+
+    public function testSendWithTitleOptionAndWithoutContent()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            $this->assertSame('title=Production&message=Backup+failed&token=appToken&user=userKey', $options['body']);
+
+            return new MockResponse(json_encode(['status' => 1, 'request' => 'uuid']));
+        });
+
+        self::createTransport($client)->send(new PushMessage('Backup failed', '', (new PushoverOptions())->title('Production')));
+    }
 }

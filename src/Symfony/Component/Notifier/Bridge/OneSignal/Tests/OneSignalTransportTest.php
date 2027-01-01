@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\OneSignal\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\OneSignal\OneSignalOptions;
@@ -20,6 +21,7 @@ use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
+use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\Test\TransportTestCase;
 use Symfony\Component\Notifier\Tests\Transport\DummyMessage;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -142,5 +144,28 @@ final class OneSignalTransportTest extends TransportTestCase
         $sentMessage = $transport->send(new PushMessage('Hello', 'World', $options));
 
         $this->assertSame('b98881cc-1e94-4366-bbd9-db8f3429292b', $sentMessage->getMessageId());
+    }
+
+    #[DataProvider('messageWithoutContentProvider')]
+    public function testSendMessageWithoutContent(PushMessage $message, string $expectedContent)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []) use ($expectedContent): ResponseInterface {
+            $body = json_decode($options['body'], true);
+            $this->assertSame(['en' => 'Backup failed'], $body['headings']);
+            $this->assertSame(['en' => $expectedContent], $body['contents']);
+
+            return new JsonMockResponse(['id' => 'b98881cc-1e94-4366-bbd9-db8f3429292b']);
+        });
+
+        self::createTransport($client, 'ea345989-d273-4f21-a33b-0c006efc5edb')->send($message);
+    }
+
+    public static function messageWithoutContentProvider(): iterable
+    {
+        yield 'notification' => [PushMessage::fromNotification(new Notification('Backup failed')), 'Backup failed'];
+        yield 'message' => [new PushMessage('Backup failed', ''), 'Backup failed'];
+        yield 'message with options' => [new PushMessage('Backup failed', '', (new OneSignalOptions())->url('https://example.com')), 'Backup failed'];
+        yield 'template' => [new PushMessage('Backup failed', '', new OneSignalOptions(['template_id' => 'be4a8044-bbd6-11e4-a581-000c2940e62c'])), ''];
+        yield 'silent notification' => [new PushMessage('Backup failed', '', new OneSignalOptions(['content_available' => true])), ''];
     }
 }

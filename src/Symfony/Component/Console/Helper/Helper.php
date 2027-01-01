@@ -148,7 +148,7 @@ abstract class Helper implements HelperInterface
                 continue;
             }
 
-            $unitCount = ($milliSeconds / $format[0]);
+            $unitCount = $milliSeconds / $format[0];
             $times[$index] = $unitCount.' '.$format[1];
 
             if ($ms === $milliSeconds) {

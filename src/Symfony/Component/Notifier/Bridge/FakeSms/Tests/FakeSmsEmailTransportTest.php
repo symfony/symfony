@@ -25,7 +25,7 @@ final class FakeSmsEmailTransportTest extends TransportTestCase
 {
     public static function createTransport(?HttpClientInterface $client = null, ?string $transportName = null): FakeSmsEmailTransport
     {
-        $transport = (new FakeSmsEmailTransport(new DummyMailer(), 'recipient@email.net', 'sender@email.net', $client ?? new MockHttpClient()));
+        $transport = new FakeSmsEmailTransport(new DummyMailer(), 'recipient@email.net', 'sender@email.net', $client ?? new MockHttpClient());
 
         if (null !== $transportName) {
             $transport->setHost($transportName);
@@ -60,7 +60,7 @@ final class FakeSmsEmailTransportTest extends TransportTestCase
 
         $mailer = new DummyMailer();
 
-        $transport = (new FakeSmsEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net'));
+        $transport = new FakeSmsEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net');
         $transport->setHost($transportName);
 
         $transport->send($message);
@@ -83,7 +83,7 @@ final class FakeSmsEmailTransportTest extends TransportTestCase
 
         $mailer = new DummyMailer();
 
-        $transport = (new FakeSmsEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net'));
+        $transport = new FakeSmsEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net');
         $transport->setHost($transportName);
 
         $transport->send($message);

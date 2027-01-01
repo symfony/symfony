@@ -11,7 +11,7 @@
 
 pcntl_signal(\SIGUSR1, static function () {
     echo 'SIGUSR1';
-    exit;
+    exit();
 });
 
 echo 'Caught ';

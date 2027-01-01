@@ -1268,7 +1268,7 @@ class ApplicationTest extends TestCase
         // We can assume here that some other test asserts that the event is dispatched at all
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use (&$passedRightValue) {
-            $passedRightValue = (4 === $event->getExitCode());
+            $passedRightValue = 4 === $event->getExitCode();
         });
 
         $application = new Application();
@@ -1307,7 +1307,7 @@ class ApplicationTest extends TestCase
         // We can assume here that some other test asserts that the event is dispatched at all
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener('console.terminate', static function (ConsoleTerminateEvent $event) use (&$passedRightValue) {
-            $passedRightValue = (1 === $event->getExitCode());
+            $passedRightValue = 1 === $event->getExitCode();
         });
 
         $application = new Application();

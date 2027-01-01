@@ -487,7 +487,7 @@ class MailjetApiTransportTest extends TestCase
 
     public function testInlineWithCustomContentId()
     {
-        $imagePart = (new DataPart('text-contents', 'text.txt'));
+        $imagePart = new DataPart('text-contents', 'text.txt');
         $imagePart->asInline();
         $imagePart->setContentId('content-identifier@symfony');
 
@@ -508,7 +508,7 @@ class MailjetApiTransportTest extends TestCase
 
     public function testInlineWithoutCustomContentId()
     {
-        $imagePart = (new DataPart('text-contents', 'text.txt'));
+        $imagePart = new DataPart('text-contents', 'text.txt');
         $imagePart->asInline();
 
         $email = new Email();

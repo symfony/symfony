@@ -200,7 +200,7 @@ class PostmarkApiTransportTest extends TestCase
             ->from(new Address('fabpot@symfony.com', 'Fabien'))
             ->text('Hello There!');
 
-        $expectedEvent = (new PostmarkDeliveryEvent('Inactive recipient', 406, $mail->getHeaders()));
+        $expectedEvent = new PostmarkDeliveryEvent('Inactive recipient', 406, $mail->getHeaders());
 
         $dispatcher = $this->createStub(EventDispatcherInterface::class);
         $dispatcher

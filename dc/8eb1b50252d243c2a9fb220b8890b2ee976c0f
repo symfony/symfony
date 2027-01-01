@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-01T07:57:26Z
+
+Good catch. I pushed a small change to your branch:
+
+- With `['--', 'since' => '-1 day']`, the string contained `--` twice, so `since` received `--`. Some apps may already use this form to avoid the bug.
+- With `['since' => '-1 day', '--force']`, `--force` is an option again, not an argument. @AdityaPagare619 found this one too.
+- `(array) $val` failed on some `Stringable` objects.
+
+---------------------------------------------------------------------------
+
+by AdityaPagare619 at 2027-01-01T08:02:17Z
+
+Thanks @nicolas-grekas — glad the mixed case was useful, and nice catch on the double `--` form too.

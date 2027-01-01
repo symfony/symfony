@@ -158,7 +158,7 @@ class StatsCommand extends Command
         }
 
         foreach ([
-            'count' => 'symfony_messenger_messages_ready',
+            'count' => 'symfony_messenger_messages',
             'delayed' => 'symfony_messenger_messages_delayed',
             'in_flight' => 'symfony_messenger_messages_in_flight',
             'oldest_ready_age' => 'symfony_messenger_oldest_message_age_seconds',

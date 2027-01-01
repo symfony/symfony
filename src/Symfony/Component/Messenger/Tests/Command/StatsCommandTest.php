@@ -15,7 +15,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Command\StatsCommand;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
@@ -97,9 +100,9 @@ class StatsCommandTest extends TestCase
         $tester->execute(['--format' => 'openmetrics']);
 
         $this->assertSame(<<<'EOF'
-            # TYPE symfony_messenger_messages_ready gauge
-            symfony_messenger_messages_ready{transport="orders"} 3
-            symfony_messenger_messages_ready{transport="empty"} 0
+            # TYPE symfony_messenger_messages gauge
+            symfony_messenger_messages{transport="orders"} 3
+            symfony_messenger_messages{transport="empty"} 0
             # TYPE symfony_messenger_messages_delayed gauge
             symfony_messenger_messages_delayed{transport="orders"} 0
             # TYPE symfony_messenger_messages_in_flight gauge
@@ -109,6 +112,18 @@ class StatsCommandTest extends TestCase
             # EOF
 
             EOF, $tester->getDisplay());
+    }
+
+    public function testOpenMetricsMessageCountCanIncludeDelayedMessages()
+    {
+        $transport = new InMemoryTransport();
+        $transport->send(new Envelope(new \stdClass(), [new DelayStamp(3600000)]));
+        $tester = new CommandTester(new StatsCommand(new ServiceLocator(['queue' => static fn () => $transport]), ['queue']));
+
+        $tester->execute(['--format' => 'openmetrics']);
+
+        $this->assertSame([], $transport->get());
+        $this->assertStringContainsString('symfony_messenger_messages{transport="queue"} 1', $tester->getDisplay());
     }
 
     public function testOpenMetricsEscapesTransportLabelsAndOmitsDuplicates()
@@ -121,8 +136,8 @@ class StatsCommandTest extends TestCase
         $tester->execute(['--format' => 'openmetrics', 'transport_names' => [$name, $name]], ['decorated' => true]);
 
         $this->assertSame(<<<'EOF'
-            # TYPE symfony_messenger_messages_ready gauge
-            symfony_messenger_messages_ready{transport="<info>\"jobs\\\n</info>"} 6
+            # TYPE symfony_messenger_messages gauge
+            symfony_messenger_messages{transport="<info>\"jobs\\\n</info>"} 6
             # EOF
 
             EOF, $tester->getDisplay());

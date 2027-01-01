@@ -24,12 +24,14 @@ use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\Doctrine\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection;
+use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineReceivedStamp;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Worker;
 
@@ -78,6 +80,87 @@ class DoctrineIntegrationTest extends TestCase
 
         sleep(16);
         $this->assertSame(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 3616, 'in_flight' => 0], $transport->getQueueStats());
+    }
+
+    #[Group('time-sensitive')]
+    public function testQueueWaitingTimeExcludesTheDelayAndStopsWhenTheBatchIsFetched()
+    {
+        ClockMock::withClockMock(1000000000);
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $transport->send(new Envelope(new DummyMessage('delayed'), [new DelayStamp(10000)]));
+        sleep(15);
+        $transport->send(new Envelope(new DummyMessage('ready')));
+
+        [$delayed, $ready] = $transport->get(2);
+        sleep(3);
+
+        $this->assertSame(5, $delayed->last(DoctrineReceivedStamp::class)->getQueueWaitingTime());
+        $this->assertSame(0, $ready->last(DoctrineReceivedStamp::class)->getQueueWaitingTime());
+    }
+
+    #[Group('time-sensitive')]
+    public function testQueueWaitingTimeStartsAgainAfterTheRedeliveryTimeout()
+    {
+        ClockMock::withClockMock(1000000000);
+        $transport = new DoctrineTransport(new Connection(['redeliver_timeout' => 60], $this->driverConnection), new PhpSerializer());
+        $transport->send(new Envelope(new DummyMessage('first attempt')));
+        sleep(7);
+        [$first] = $transport->get();
+        sleep(10);
+        $transport->keepalive($first);
+        sleep(63);
+        [$second] = $transport->get();
+
+        $this->assertSame(7, $first->last(DoctrineReceivedStamp::class)->getQueueWaitingTime());
+        $this->assertSame(3, $second->last(DoctrineReceivedStamp::class)->getQueueWaitingTime());
+    }
+
+    #[Group('time-sensitive')]
+    public function testQueueWaitingTimeCannotStartBeforeTheMessageWasSent()
+    {
+        ClockMock::withClockMock(1000000000);
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $transport->send(new Envelope(new DummyMessage('ready'), [new DelayStamp(-60000)]));
+        sleep(2);
+
+        $this->assertSame(2, $transport->get()[0]->last(DoctrineReceivedStamp::class)->getQueueWaitingTime());
+    }
+
+    #[Group('time-sensitive')]
+    public function testQueueWaitingTimeUsesTheNewDelayWhenRetrying()
+    {
+        ClockMock::withClockMock(1000000000);
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $transport->send(new Envelope(new DummyMessage('retry')));
+        sleep(7);
+        [$first] = $transport->get();
+        $transport->send($first->with(new DelayStamp(10000)));
+        $transport->ack($first);
+        sleep(12);
+
+        [$retry] = $transport->get();
+        $this->assertCount(1, $retry->all(DoctrineReceivedStamp::class));
+        $this->assertSame(2, $retry->last(DoctrineReceivedStamp::class)->getQueueWaitingTime());
+    }
+
+    public function testQueueWaitingTimeIsUnknownForAnInvalidDate()
+    {
+        $this->connection->send('body', []);
+        [$row] = $this->connection->get();
+        $row['available_at'] = 'unknown';
+
+        $this->assertNull($this->connection->getQueueWaitingTime($row));
+    }
+
+    public function testQueueWaitingTimeIsUnknownWhenInspectingAMessage()
+    {
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $transport->send(new Envelope(new DummyMessage('ready')));
+        $stamp = iterator_to_array($transport->all())[0]->last(DoctrineReceivedStamp::class);
+        $this->assertNull($stamp->getQueueWaitingTime());
+
+        $transport->get();
+        $this->assertNull($transport->find($stamp->getId())->last(DoctrineReceivedStamp::class)->getQueueWaitingTime());
     }
 
     public function testBatchAcknowledgementsSplitLargeBatches()

@@ -20,11 +20,20 @@ class DoctrineReceivedStamp implements NonSendableStampInterface
 {
     public function __construct(
         private string $id,
+        private ?int $queueWaitingTime = null,
     ) {
     }
 
     public function getId(): string
     {
         return $this->id;
+    }
+
+    /**
+     * Returns the number of seconds the message waited for delivery after becoming available, or null when unknown.
+     */
+    public function getQueueWaitingTime(): ?int
+    {
+        return $this->queueWaitingTime;
     }
 }

@@ -928,8 +928,9 @@ class Connection implements ResetInterface
         $table->addColumn('queue_name', Types::STRING, ['length' => 190, 'notnull' => true]);
         $table->addColumn('created_at', Types::DATETIME_IMMUTABLE, ['notnull' => true]);
         $table->addColumn('available_at', Types::DATETIME_IMMUTABLE, ['notnull' => true]);
-        $table->addColumn('delivered_at', Types::DATETIME_IMMUTABLE, ['notnull' => false]);
-        $table->addColumn('acknowledged_at', Types::DATETIME_IMMUTABLE, ['notnull' => false]);
+        foreach (['delivered_at', 'acknowledged_at'] as $column) {
+            $table->addColumn($column, Types::DATETIME_IMMUTABLE, ['notnull' => false]);
+        }
         $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted('id'))], true));
         $table->addIndex(['queue_name', 'acknowledged_at', 'available_at', 'delivered_at', 'id']);
     }

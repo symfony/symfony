@@ -117,7 +117,27 @@ class Hydrator
         }
 
         if (!$classReflector->isInternal()) {
-            return $baseHydrator->bindTo(null, $class);
+            $baseHydrator = $baseHydrator->bindTo(null, $class);
+            $rawSetters = [];
+            foreach (\PHP_VERSION_ID >= 80400 ? $classReflector->getProperties() : [] as $propertyReflector) {
+                if (!$propertyReflector->isAbstract() && $propertyReflector->hasHook(\PropertyHookType::Set)) {
+                    $rawSetters[$propertyReflector->name] = $propertyReflector->setRawValue(...);
+                }
+            }
+
+            if (!$rawSetters) {
+                return $baseHydrator;
+            }
+
+            return static function ($properties, $objects) use ($baseHydrator, $rawSetters) {
+                foreach (array_intersect_key($rawSetters, $properties) as $name => $setRawValue) {
+                    foreach ($properties[$name] as $i => $v) {
+                        $setRawValue($objects[$i], $v);
+                    }
+                    unset($properties[$name]);
+                }
+                $baseHydrator($properties, $objects);
+            };
         }
 
         if ($classReflector->name !== $class) {

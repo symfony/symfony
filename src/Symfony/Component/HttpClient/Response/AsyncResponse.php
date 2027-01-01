@@ -272,18 +272,11 @@ class AsyncResponse implements ResponseInterface, StreamableInterface
             foreach ($client->stream($wrappedResponses, $timeout) as $response => $chunk) {
                 $r = $asyncMap[$response];
 
-                if (null === $chunk->getError()) {
-                    if ($chunk->isFirst()) {
-                        // Ensure no exception is thrown on destruct for the wrapped response
-                        $r->response->getStatusCode();
-                    } elseif (0 === $r->offset && null === $r->content && $chunk->isLast()) {
-                        $r->content = fopen('php://memory', 'w+');
-                    }
-                }
-
                 if (null !== $chunk->getError()) {
                     // no-op
                 } elseif ($chunk->isFirst()) {
+                    // Ensure no exception is thrown on destruct for the wrapped response
+                    $r->response->getStatusCode();
                     $r->yieldedState = self::FIRST_CHUNK_YIELDED;
                 } elseif (null === $r->yieldedState && null === $chunk->getInformationalStatus()) {
                     throw new \LogicException(\sprintf('Instance of "%s" is already consumed and cannot be managed by "%s". A decorated client should not call any of the response\'s methods in its "request()" method.', get_debug_type($response), $class ?? static::class));
@@ -441,6 +434,9 @@ class AsyncResponse implements ResponseInterface, StreamableInterface
                     $r->info['error'] = $chunk->getError();
                     $r->response->cancel();
                 }
+            } elseif (0 === $r->offset && null === $r->content && $chunk->isLast()) {
+                // Only the last chunk emitted by the passthru can confirm an empty body.
+                $r->content = fopen('php://memory', 'w+');
             }
 
             if (null !== $chunk->getError() || $chunk->isLast()) {

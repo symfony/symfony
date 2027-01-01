@@ -91,7 +91,7 @@ final class ProxyHelper
 
             foreach ($p->getHooks() as $hook => $method) {
                 if ('get' === $hook) {
-                    $ref = ($method->returnsReference() ? '&' : '');
+                    $ref = $method->returnsReference() ? '&' : '';
                     $hooks .= "        {$ref}get { \$this->initializeLazyObject(); return parent::\${$name}::get(); }\n";
                 } elseif ('set' === $hook) {
                     $parameters = self::exportParameters($method, true);

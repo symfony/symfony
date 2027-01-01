@@ -784,7 +784,7 @@ class JsDelivrEsmResolverTest extends TestCase
         $provider = new JsDelivrEsmResolver($httpClient);
         $packages = $provider->resolvePackages([new PackageRequireOptions('editor')]);
 
-        $this->assertSame(['editor', 'editor/css.js'], array_map(static fn ($package) => $package->requireOptions->packageModuleSpecifier, $packages));
+        $this->assertSame(['editor', 'editor/css.js'], \array_map(static fn ($package) => $package->requireOptions->packageModuleSpecifier, $packages));
     }
 
     #[DataProvider('provideFailingUrls')]
@@ -829,7 +829,7 @@ class JsDelivrEsmResolverTest extends TestCase
         $provider = new JsDelivrEsmResolver($httpClient);
         $packages = $provider->resolvePackages([new PackageRequireOptions('charts')]);
 
-        $this->assertSame(['charts', 'colors', 'bar', 'pie', 'shapes'], array_map(static fn ($package) => $package->requireOptions->packageModuleSpecifier, $packages));
+        $this->assertSame(['charts', 'colors', 'bar', 'pie', 'shapes'], \array_map(static fn ($package) => $package->requireOptions->packageModuleSpecifier, $packages));
         $this->assertSame(array_unique($urls), $urls);
     }
 

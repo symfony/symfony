@@ -34,9 +34,9 @@ class SimplePhpunitTest extends TestCase
         $project = $this->tmpDir.'/project';
         $vendor = $this->tmpDir.'/vendor';
 
-        mkdir($project, 0777, true);
-        mkdir($vendor.'/bin', 0777, true);
-        mkdir($vendor.'/symfony/phpunit-bridge/bin', 0777, true);
+        mkdir($project, 0o777, true);
+        mkdir($vendor.'/bin', 0o777, true);
+        mkdir($vendor.'/symfony/phpunit-bridge/bin', 0o777, true);
         file_put_contents($project.'/composer.json', '{}');
 
         foreach (['composer.json', 'DeprecationErrorHandler.php', 'bin/simple-phpunit', 'bin/simple-phpunit.php'] as $file) {
@@ -94,10 +94,10 @@ class SimplePhpunitTest extends TestCase
         $phpunitDir = $this->tmpDir.'/.phpunit';
         $project = $this->tmpDir.'/project';
 
-        mkdir($phpunitDir.'/phpunit-9.6-0', 0777, true);
-        mkdir($project.'/running', 0777, true);
+        mkdir($phpunitDir.'/phpunit-9.6-0', 0o777, true);
+        mkdir($project.'/running', 0o777, true);
         foreach (['A', 'B', 'C', 'Fail'] as $component) {
-            mkdir($project.'/src/'.$component, 0777, true);
+            mkdir($project.'/src/'.$component, 0o777, true);
             touch($project.'/src/'.$component.'/phpunit.xml.dist');
         }
 

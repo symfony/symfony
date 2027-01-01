@@ -27,7 +27,7 @@ final class SocketCaster
         $info = stream_get_meta_data(socket_export_stream($socket));
 
         if (\PHP_VERSION_ID >= 80300) {
-            $uri = ($info['uri'] ?? '//');
+            $uri = $info['uri'] ?? '//';
             if (str_starts_with($uri, 'unix://')) {
                 $uri .= $addr;
             } else {

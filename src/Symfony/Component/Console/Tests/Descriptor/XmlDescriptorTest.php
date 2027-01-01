@@ -41,7 +41,7 @@ class XmlDescriptorTest extends AbstractDescriptorTestCase
         $this->assertCount(2, $defaults);
 
         foreach ($defaults as $node) {
-            $this->assertSame($expected, array_map(static fn ($default) => $default->textContent, iterator_to_array($node->getElementsByTagName('default'))));
+            $this->assertSame($expected, \array_map(static fn ($default) => $default->textContent, iterator_to_array($node->getElementsByTagName('default'))));
         }
     }
 

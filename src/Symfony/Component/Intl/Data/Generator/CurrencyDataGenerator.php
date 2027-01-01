@@ -238,7 +238,7 @@ class CurrencyDataGenerator extends AbstractDataGenerator
         [$highBits32, $lowBits32] = $pair;
 
         // Recompose a 64-bit unsigned integer from two 32-bit chunks.
-        $unsigned64 = ((($highBits32 & 0xFFFFFFFF) << 32) | ($lowBits32 & 0xFFFFFFFF));
+        $unsigned64 = (($highBits32 & 0xFFFFFFFF) << 32) | ($lowBits32 & 0xFFFFFFFF);
 
         // Split into seconds and milliseconds.
         $seconds = intdiv($unsigned64, 1000);

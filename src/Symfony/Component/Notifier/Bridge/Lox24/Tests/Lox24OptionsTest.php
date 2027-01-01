@@ -55,7 +55,7 @@ class Lox24OptionsTest extends TestCase
 
     public function testRecipientId()
     {
-        $options = (new Lox24Options());
+        $options = new Lox24Options();
         $this->assertNull($options->getRecipientId());
     }
 

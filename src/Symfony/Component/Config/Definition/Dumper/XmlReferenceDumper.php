@@ -48,8 +48,8 @@ class XmlReferenceDumper
 
     private function writeNode(NodeInterface $node, int $depth = 0, bool $root = false, ?string $namespace = null): void
     {
-        $rootName = ($root ? 'config' : $node->getName());
-        $rootNamespace = ($namespace ?: ($root ? 'http://example.org/schema/dic/'.$node->getName() : null));
+        $rootName = $root ? 'config' : $node->getName();
+        $rootNamespace = $namespace ?: ($root ? 'http://example.org/schema/dic/'.$node->getName() : null);
 
         // xml remapping
         if ($node->getParent()) {
@@ -137,7 +137,7 @@ class XmlReferenceDumper
                 }
 
                 if ($child instanceof BaseNode && null !== ($example = $child->getExample()) && [] !== $example) {
-                    $comments[] = 'Example: '.(\is_array($example) ? implode(', ', array_map($this->writeValue(...), $example)) : $example);
+                    $comments[] = 'Example: '.(\is_array($example) ? implode(', ', \array_map($this->writeValue(...), $example)) : $example);
                 }
 
                 if ($child->isRequired()) {
@@ -180,7 +180,7 @@ class XmlReferenceDumper
             foreach ($rootAttributeComments as $attrName => $comment) {
                 $commentDepth = $depth + 4 + \strlen($attrName) + 2;
                 $commentLines = explode("\n", $comment);
-                $multiline = (\count($commentLines) > 1);
+                $multiline = \count($commentLines) > 1;
                 $comment = implode(\PHP_EOL.str_repeat(' ', $commentDepth), $commentLines);
 
                 if ($multiline) {
@@ -195,7 +195,7 @@ class XmlReferenceDumper
 
         // render start tag + attributes
         $rootIsVariablePrototype = isset($prototypeValue);
-        $rootIsEmptyTag = (!$rootChildren && !$rootIsVariablePrototype);
+        $rootIsEmptyTag = !$rootChildren && !$rootIsVariablePrototype;
         $rootOpenTag = '<'.$rootName;
         if (1 >= ($attributesCount = \count($rootAttributes))) {
             if (1 === $attributesCount) {
@@ -298,7 +298,7 @@ class XmlReferenceDumper
         }
 
         if (\is_array($value)) {
-            return implode(',', array_map($this->writeValue(...), $value));
+            return implode(',', \array_map($this->writeValue(...), $value));
         }
 
         return '';

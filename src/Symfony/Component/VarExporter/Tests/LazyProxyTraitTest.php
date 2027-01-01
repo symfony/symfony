@@ -561,7 +561,7 @@ class LazyProxyTraitTest extends TestCase
     protected function createLazyProxy(string $class, \Closure $initializer, array $interfaces = []): object
     {
         $r = new \ReflectionClass($class);
-        $interfaces = array_map(static fn ($interface) => new \ReflectionClass($interface), $interfaces);
+        $interfaces = \array_map(static fn ($interface) => new \ReflectionClass($interface), $interfaces);
 
         if (str_contains($class, "\0")) {
             $class = __CLASS__.'\\'.debug_backtrace(\DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'].'_L'.$r->getStartLine();

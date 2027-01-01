@@ -74,7 +74,7 @@ class ByteString extends AbstractString
                 // While we have enough bits to select a character from the alphabet, keep
                 // consuming the random data
                 for (; $unpackedBits >= $bits && $length > 0; $unpackedBits -= $bits) {
-                    $index = ($unpackedData & ((1 << $bits) - 1));
+                    $index = $unpackedData & ((1 << $bits) - 1);
                     $unpackedData >>= $bits;
                     // Unfortunately, the alphabet size is not necessarily a power of two.
                     // Worst case, it is 2^k + 1, which means we need (k+1) bits and we

@@ -57,6 +57,7 @@ final class TwilioRequestParser extends AbstractRequestParser
             'receiving' => null,
             'received' => null,
             'scheduled' => null,
+            'read' => null,
             default => throw new RejectWebhookException(406, \sprintf('Unsupported event "%s".', $payload['MessageStatus'])),
         };
         if (!$name) {

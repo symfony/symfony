@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\Telegram\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -178,6 +179,24 @@ final class TelegramTransportTest extends TransportTestCase
             'testMessage',
             (new TelegramOptions())->answerCallbackQuery('123', true, 1)
         ));
+    }
+
+    #[TestWith([null])]
+    #[TestWith([TelegramOptions::PARSE_MODE_MARKDOWN_V2])]
+    public function testAnswerToCallbackQueryIsPlainText(?string $parseMode)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            $this->assertSame('Saved! See order #1042 (2 items).', json_decode($options['body'], true)['text']);
+
+            return new JsonMockResponse(['ok' => true, 'result' => true]);
+        });
+
+        $options = (new TelegramOptions())->answerCallbackQuery('123');
+        if (null !== $parseMode) {
+            $options->parseMode($parseMode);
+        }
+
+        self::createTransport($client, 'testChannel')->send(new ChatMessage('Saved! See order #1042 (2 items).', $options));
     }
 
     public function testSendWithChannelOverride()

@@ -17,6 +17,7 @@ use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Query\ForUpdate\ConflictResolutionMode;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
@@ -180,6 +181,10 @@ class Connection implements ResetInterface
 
     public function get(): ?array
     {
+        if (!$this->driverConnection->isTransactionActive() && $this->driverConnection->getDatabasePlatform() instanceof SQLitePlatform) {
+            return $this->getFromSqlite();
+        }
+
         get:
         $this->driverConnection->beginTransaction();
         try {
@@ -407,6 +412,41 @@ class Connection implements ResetInterface
     public function getExtraSetupSqlForTable(Table $createdTable): array
     {
         return [];
+    }
+
+    /**
+     * SQLite has no row locks, and a transaction that has read fails instead of waiting when another one is writing.
+     * So read without a transaction, then take the message only if no other worker did in the meantime.
+     */
+    private function getFromSqlite(): ?array
+    {
+        do {
+            $query = $this->createAvailableMessagesQueryBuilder()
+                ->orderBy('available_at', 'ASC')
+                ->setMaxResults(1);
+
+            if (!$doctrineEnvelopes = $this->executeQuery($query->getSQL(), $query->getParameters(), $query->getParameterTypes())->fetchAllAssociative()) {
+                return null;
+            }
+
+            $now = new \DateTimeImmutable('UTC');
+            $queryBuilder = $this->driverConnection->createQueryBuilder()
+                ->update($this->configuration['table_name'])
+                ->set('delivered_at', '?')
+                ->where('id = ?')
+                ->andWhere('delivered_at is null OR delivered_at < ?');
+            $taken = $this->executeStatement($queryBuilder->getSQL(), [
+                $now,
+                $doctrineEnvelopes[0]['id'],
+                $now->modify(\sprintf('-%d seconds', $this->configuration['redeliver_timeout'])),
+            ], [
+                Types::DATETIME_IMMUTABLE,
+                Types::STRING,
+                Types::DATETIME_IMMUTABLE,
+            ]);
+        } while (!$taken);
+
+        return $this->decodeEnvelopeHeaders($doctrineEnvelopes[0]);
     }
 
     private function createAvailableMessagesQueryBuilder(): QueryBuilder

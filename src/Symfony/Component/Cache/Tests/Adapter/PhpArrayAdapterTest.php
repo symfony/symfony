@@ -159,6 +159,23 @@ class PhpArrayAdapterTest extends AdapterTestCase
         $this->assertSame($expected, $values, 'Warm up should create a PHP file that OPCache can load in memory');
     }
 
+    public function testWarmUpDoesNotLoadTheFile()
+    {
+        $dir = sys_get_temp_dir().'/symfony-cache';
+        (new Filesystem())->mkdir($dir);
+        $file = realpath($dir).'/not-loaded.php';
+
+        $adapter = new PhpArrayAdapter($file, new NullAdapter());
+        $adapter->warmUp(['foo' => 'bar']);
+
+        $this->assertNotContains($file, get_included_files());
+        $this->assertSame('bar', $adapter->getItem('foo')->get());
+
+        $adapter->warmUp(['foo' => 'baz']);
+
+        $this->assertSame('baz', $adapter->getItem('foo')->get());
+    }
+
     public function testDeleteItemsOnUninitializedAdapter()
     {
         // A stored (read-only) key must be handled the same way whether the

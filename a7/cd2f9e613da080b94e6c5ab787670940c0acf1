@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T17:32:35Z
+
+The fix of `getMappedObjectType()` is good for 7.4, since an `Amex` must not be serialized as a `card`. Could you keep only this part here, and open another PR on 8.3 for the rest?
+
+I agree that the IBAN shouldn't be lost without any error. But `deep_object_to_populate` updates the current object instead of creating it again, and apps can rely on this. With this PR, the client can make the app drop the object, with the values that the client can't write. For example, with `groups: ['write']`, an `amount` or a `status` in the `admin` group goes back to its default value.
+
+The PR also replaces the objects that the app chose. When a custom denormalizer finds the payment in the database and passes it as `object_to_populate`, it now gets a new payment back.
+
+On 8.3, what about replacing only the current value of a property, with a note in `UPGRADE-8.3.md`?

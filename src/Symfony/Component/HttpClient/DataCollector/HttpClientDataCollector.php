@@ -215,6 +215,9 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
         if (isset($trace['options']['resolve'])) {
             $port = parse_url($url, \PHP_URL_PORT) ?: (str_starts_with($url, 'http:') ? 80 : 443);
             foreach ($trace['options']['resolve'] as $host => $ip) {
+                if (\is_array($ip)) {
+                    $ip = $ip[0] ?? null;
+                }
                 if (null !== $ip) {
                     $command[] = '--resolve '.$this->escapeArgument("$host:$port:$ip");
                 }

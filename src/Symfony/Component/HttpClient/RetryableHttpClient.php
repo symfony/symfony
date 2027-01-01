@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpClient;
 
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\Exception\BlockedHostException;
+use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Internal\ArrayBodyCaster;
 use Symfony\Component\HttpClient\Internal\HttpDateTrait;
 use Symfony\Component\HttpClient\Response\AsyncContext;
@@ -34,10 +35,12 @@ use Symfony\Contracts\Service\ResetInterface;
 class RetryableHttpClient implements HttpClientInterface, ResetInterface
 {
     use AsyncDecoratorTrait;
+    use HttpClientTrait;
     use HttpDateTrait;
 
     private RetryStrategyInterface $strategy;
     private array $baseUris = [];
+    private array $resolveLists = [];
     private array $defaultBody = [];
 
     /**
@@ -72,6 +75,19 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
             $clone->defaultBody = ['body' => $options['body']];
         }
 
+        if (isset($options['resolve'])) {
+            $options['resolve'] = $this->normalizeResolveHosts($options['resolve']);
+        }
+
+        foreach ($options['resolve'] ?? [] as $host => $addresses) {
+            if (\is_array($addresses)) {
+                $clone->resolveLists[$host] = $addresses;
+                unset($options['resolve'][$host]);
+            } else {
+                unset($clone->resolveLists[$host]);
+            }
+        }
+
         $clone->maxRetries = (int) ($options['max_retries'] ?? $this->maxRetries);
         unset($options['max_retries']);
 
@@ -80,11 +96,38 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
         return $clone;
     }
 
+    /**
+     * The "resolve" option also accepts a non-empty list of IP addresses per host.
+     * Each retry uses the next address, cycling back to the first one when exhausted.
+     */
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
         $baseUris = \array_key_exists('base_uri', $options) ? $options['base_uri'] : $this->baseUris;
         $baseUris = \is_array($baseUris) ? $baseUris : [];
         $options = self::shiftBaseUri($options, $baseUris);
+
+        if (isset($options['resolve'])) {
+            $options['resolve'] = $this->normalizeResolveHosts($options['resolve']);
+        }
+
+        $resolveLists = [];
+        foreach (($options['resolve'] ?? []) + $this->resolveLists as $host => $addresses) {
+            if (!\is_array($addresses)) {
+                continue;
+            }
+
+            if (!$addresses || !array_is_list($addresses)) {
+                throw new InvalidArgumentException(\sprintf('Expected a non-empty list of IP addresses for host "%s".', $host));
+            }
+            foreach ($addresses as $address) {
+                if (!\is_string($address) || !filter_var($address, \FILTER_VALIDATE_IP)) {
+                    throw new InvalidArgumentException(\sprintf('Expected a valid IP address for host "%s".', $host));
+                }
+            }
+
+            $resolveLists[$host] = $addresses;
+            $options['resolve'][$host] = $addresses[0];
+        }
 
         $maxRetries = (int) ($options['max_retries'] ?? $this->maxRetries);
         unset($options['max_retries']);
@@ -96,7 +139,7 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
         $options += $this->defaultBody;
         $rewindBody = self::createBodyRewinder($options);
 
-        return new AsyncResponse($this->client, $method, $url, $options, function (ChunkInterface $chunk, AsyncContext $context) use ($method, $url, $options, $maxRetries, &$baseUris, $rewindBody) {
+        return new AsyncResponse($this->client, $method, $url, $options, function (ChunkInterface $chunk, AsyncContext $context) use ($method, $url, $options, $maxRetries, &$baseUris, $resolveLists, $rewindBody) {
             static $retryCount = 0;
             static $content = '';
             static $firstChunk;
@@ -191,6 +234,10 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
             ]);
 
             $context->setInfo('retry_count', $retryCount);
+            foreach ($resolveLists as $host => $addresses) {
+                $options['resolve'][$host] = $addresses[$retryCount % \count($addresses)];
+            }
+
             $context->replaceRequest($method, $url, self::shiftBaseUri($options, $baseUris));
             $context->pause($delay / 1000);
 
@@ -198,6 +245,20 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
                 $context->passthru();
             }
         });
+    }
+
+    private function normalizeResolveHosts(array $resolve): array
+    {
+        if (!$this->resolveLists && !array_any($resolve, static fn ($ip) => \is_array($ip))) {
+            return $resolve;
+        }
+
+        $normalized = [];
+        foreach ($resolve as $host => $addresses) {
+            $normalized[substr(self::parseUrl('http://'.$host)['authority'], 2)] = $addresses;
+        }
+
+        return $normalized;
     }
 
     private function getDelayFromHeader(array $headers): ?int

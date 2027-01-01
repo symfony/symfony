@@ -59,6 +59,9 @@ trait HttpClientTrait
         }
 
         $options = self::mergeDefaultOptions($options, $defaultOptions, $allowExtraOptions, $defaultCredentials);
+        if (!$allowExtraOptions && !empty($options['resolve']) && array_any($options['resolve'], static fn ($ip) => \is_array($ip))) {
+            throw new InvalidArgumentException('Lists of IP addresses in the "resolve" option require a RetryableHttpClient.');
+        }
 
         if (isset($options['max_response_size']) && (!\is_int($options['max_response_size']) || 0 > $options['max_response_size'])) {
             throw new InvalidArgumentException('Option "max_response_size" must be a non-negative integer or null.');
@@ -118,7 +121,7 @@ trait HttpClientTrait
                     $options['body'] = self::dechunk($options['body']);
                 }
 
-                $options['normalized_headers']['content-length'] = [substr_replace($h ?: 'Content-Length: ', \strlen($options['body']), 16)];
+                $options['normalized_headers']['content-length'] = [substr_replace($h ?: 'Content-Length: ', (string) \strlen($options['body']), 16)];
             }
         }
 
@@ -249,13 +252,7 @@ trait HttpClientTrait
         if ($resolve = $options['resolve'] ?? false) {
             $options['resolve'] = [];
             foreach ($resolve as $k => $v) {
-                if ('' === $v = (string) $v) {
-                    $v = null;
-                } elseif ('[' === $v[0] && ']' === substr($v, -1) && str_contains($v, ':')) {
-                    $v = substr($v, 1, -1);
-                }
-
-                $options['resolve'][substr(self::parseUrl('http://'.$k)['authority'], 2)] = $v;
+                $options['resolve'][substr(self::parseUrl('http://'.$k)['authority'], 2)] = self::normalizeResolveValue($v);
             }
         }
 
@@ -280,7 +277,7 @@ trait HttpClientTrait
         $defaultCredentials += array_diff_key(array_filter(array_intersect_key($defaultOptions, ['auth_basic' => true, 'auth_bearer' => true, 'auth_ntlm' => true])), $options);
         $options += $defaultOptions;
 
-        if (isset(self::$emptyDefaults)) {
+        if (property_exists(self::class, 'emptyDefaults') && isset(self::$emptyDefaults)) {
             foreach (self::$emptyDefaults as $k => $v) {
                 if (!isset($options[$k])) {
                     $options[$k] = $v;
@@ -294,13 +291,7 @@ trait HttpClientTrait
 
         if ($resolve = $defaultOptions['resolve'] ?? false) {
             foreach ($resolve as $k => $v) {
-                if ('' === $v = (string) $v) {
-                    $v = null;
-                } elseif ('[' === $v[0] && ']' === substr($v, -1) && str_contains($v, ':')) {
-                    $v = substr($v, 1, -1);
-                }
-
-                $options['resolve'] += [substr(self::parseUrl('http://'.$k)['authority'], 2) => $v];
+                $options['resolve'] += [substr(self::parseUrl('http://'.$k)['authority'], 2) => self::normalizeResolveValue($v)];
             }
         }
 
@@ -345,6 +336,22 @@ trait HttpClientTrait
         }
 
         return $options;
+    }
+
+    private static function normalizeResolveValue(mixed $ip): array|string|null
+    {
+        // A decorated RetryableHttpClient selects the address for each attempt.
+        if (\is_array($ip)) {
+            return $ip;
+        }
+        if ('' === $ip = (string) $ip) {
+            return null;
+        }
+        if ('[' === $ip[0] && ']' === substr($ip, -1) && str_contains($ip, ':')) {
+            return substr($ip, 1, -1);
+        }
+
+        return $ip;
     }
 
     /**

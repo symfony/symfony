@@ -53,7 +53,10 @@ final class GenericTypePropertyMetadataLoader implements PropertyMetadataLoaderI
                     $type = $this->replaceVariableTypes($type, $this->typeContextFactory->createFromClassName($className, $declaringClassName)->inheritedTemplateTypes);
                 }
 
-                $metadata = $metadata->withType($this->replaceVariableTypes($type, $variableTypes));
+                $type = $this->replaceVariableTypes($type, $variableTypes);
+
+                // the templates that don't get a type have the one of their bound
+                $metadata = $metadata->withType($type->map(static fn (Type $t): Type => $t instanceof TemplateType ? $t->getBound() : $t));
             }
         } catch (ExceptionInterface $e) {
             throw new UnsupportedException(\sprintf('Cannot resolve the generic types of "%s": %s', $className, $e->getMessage()), 0, $e);
@@ -100,11 +103,11 @@ final class GenericTypePropertyMetadataLoader implements PropertyMetadataLoaderI
             return null;
         };
 
-        if (null === $classType = $findTypeWithClassName($className, $type)) {
+        if (!($classType = $findTypeWithClassName($className, $type)) instanceof GenericType) {
             return [];
         }
 
-        $variableTypes = $classType instanceof GenericType ? $classType->getVariableTypes() : [];
+        $variableTypes = $classType->getVariableTypes();
         $templates = $this->typeContextFactory->createFromClassName($className)->templates;
 
         if (\count($templates) !== \count($variableTypes)) {

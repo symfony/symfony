@@ -30,6 +30,11 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 final class MailPaceApiTransport extends AbstractApiTransport
 {
     private const HOST = 'app.mailpace.com/api/v1';
+    private const HEADER_TO_FIELD = [
+        'in-reply-to' => 'inreplyto',
+        'references' => 'references',
+        'list-unsubscribe' => 'list_unsubscribe',
+    ];
 
     public function __construct(
         #[\SensitiveParameter] private string $key,
@@ -110,6 +115,11 @@ final class MailPaceApiTransport extends AbstractApiTransport
 
             if ($header instanceof TagHeader) {
                 $payload['tags'][] = $header->getValue();
+                continue;
+            }
+
+            if ($field = self::HEADER_TO_FIELD[$name] ?? null) {
+                $payload[$field] = str_replace("\r\n", '', $header->getBodyAsString());
                 continue;
             }
 

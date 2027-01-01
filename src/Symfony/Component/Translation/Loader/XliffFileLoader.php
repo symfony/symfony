@@ -172,6 +172,7 @@ class XliffFileLoader implements LoaderInterface
 
         foreach ($xml->xpath('//xliff:unit') as $unit) {
             $children = $unit->children($namespace);
+            $name = $unit->attributes()['name'];
 
             if (null !== $pgsSwitch = $unit->attributes('urn:oasis:names:tc:xliff:pgs:1.0')['switch'] ?? null) {
                 $this->extractXliff2PgsUnit($unit, $children, $catalogue, $domain, (string) $pgsSwitch, $encoding);
@@ -179,12 +180,11 @@ class XliffFileLoader implements LoaderInterface
             }
 
             foreach ($children->segment as $segment) {
-                $attributes = $unit->attributes();
-                $source = $attributes['name'] ?? $this->getText($segment->source);
+                $source = $name ?? $this->getText($segment->source);
 
                 // If the xlf file has another encoding specified, try to convert it because
                 // simple_xml will always return utf-8 encoded values
-                $target = $this->utf8ToCharset($this->getText($segment->target ?? $segment->source), $encoding);
+                $target = $this->utf8ToCharset(null !== $name ? $this->getUnitTarget($children) : $this->getText($segment->target ?? $segment->source), $encoding);
 
                 $catalogue->set((string) $source, $target, $domain);
 
@@ -216,6 +216,10 @@ class XliffFileLoader implements LoaderInterface
                 }
 
                 $catalogue->setMetadata((string) $source, $metadata, $domain);
+
+                if (null !== $name) {
+                    break;
+                }
             }
         }
     }
@@ -378,6 +382,25 @@ class XliffFileLoader implements LoaderInterface
     private function formatIcuCase(int|string $caseValue, string $switchType): string
     {
         return (\in_array($switchType, ['plural', 'ordinal'], true) && is_numeric($caseValue) ? '=' : '').$caseValue;
+    }
+
+    /**
+     * Joins the segments of an XLIFF 2 unit, e.g. its sentences, and the ignorable content between them.
+     */
+    private function getUnitTarget(\SimpleXMLElement $children): string
+    {
+        $parts = [];
+        $position = 0;
+        foreach ($children as $name => $part) {
+            if ('segment' === $name || 'ignorable' === $name) {
+                ++$position;
+                $order = (int) ($part->target->attributes()['order'] ?? $position);
+                $parts[] = [$order, $this->getText($part->target ?? $part->source)];
+            }
+        }
+        usort($parts, static fn ($a, $b) => $a[0] <=> $b[0]);
+
+        return implode('', array_column($parts, 1));
     }
 
     /**

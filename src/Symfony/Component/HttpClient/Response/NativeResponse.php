@@ -275,7 +275,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
 
             // Read incoming buffer and dechunk it when needed
             try {
-                if ($remaining && '' !== $data = (string) fread($h, 0 > $remaining ? 16372 : $remaining)) {
+                if ($remaining && '' !== $data = (string) fread($h, 0 > $remaining ? 16372 : min(16372, $remaining))) {
                     $hasActivity = true;
                     $multi->sleep = false;
 

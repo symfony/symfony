@@ -11,7 +11,7 @@ MAILER_DSN=azure+api://ACS_RESOURCE_NAME:KEY@default
 
 #API with options
 
-MAILER_DSN=azure+api://ACS_RESOURCE_NAME:KEY@default?api_version=2023-03-31&disable_tracking=false
+MAILER_DSN=azure+api://ACS_RESOURCE_NAME:KEY@default?api_version=2025-09-01&disable_tracking=false
 ```
 
 where:

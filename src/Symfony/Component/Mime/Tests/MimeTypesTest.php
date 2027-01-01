@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mime\Tests;
 
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Mime\Exception\RuntimeException;
 use Symfony\Component\Mime\MimeTypeGuesserInterface;
 use Symfony\Component\Mime\MimeTypes;
@@ -62,6 +63,23 @@ class MimeTypesTest extends AbstractMimeTypeGuesserTestCase
         $this->assertSame([], $mt->getMimeTypes('symfony'));
     }
 
+    #[TestWith(['mp4', 'video/mp4'])]
+    #[TestWith(['mpg4', 'video/mpg4'])]
+    #[TestWith(['mp3', 'audio/mpeg'])]
+    #[TestWith(['jpg', 'image/jpeg'])]
+    public function testPreferredMimeType(string $extension, string $mimeType)
+    {
+        $this->assertSame($mimeType, (new MimeTypes())->getMimeTypes($extension)[0]);
+    }
+
+    #[TestWith(['audio/aac', 'aac'])]
+    #[TestWith(['application/yaml', 'yaml'])]
+    #[TestWith(['image/jpeg', 'jpg'])]
+    public function testPreferredExtension(string $mimeType, string $extension)
+    {
+        $this->assertSame($extension, (new MimeTypes())->getExtensions($mimeType)[0]);
+    }
+
     public function testCustomMimeTypes()
     {
         $mt = new MimeTypes([
@@ -80,5 +98,17 @@ class MimeTypesTest extends AbstractMimeTypeGuesserTestCase
         $mime = $mt->guessMimeType(__DIR__.'/Fixtures/mimetypes/abc.csv');
         $this->assertContains($mime, ['application/csv', 'text/csv']);
         $this->assertSame(['csv'], $mt->getExtensions($mime));
+    }
+
+    public function testFontTypes()
+    {
+        $mt = new MimeTypes();
+
+        $this->assertSame(['ttf', 'otf'], $mt->getExtensions('font/sfnt'));
+        $this->assertSame(['otf'], $mt->getExtensions('application/vnd.ms-opentype'));
+        $this->assertContains('font/sfnt', $mt->getMimeTypes('ttf'));
+        $this->assertContains('font/sfnt', $mt->getMimeTypes('otf'));
+        $this->assertContains('application/vnd.ms-opentype', $mt->getMimeTypes('otf'));
+        $this->assertSame('font/otf', $mt->getMimeTypes('otf')[0]);
     }
 }

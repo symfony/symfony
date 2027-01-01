@@ -40,17 +40,37 @@ class SendgridUnsignedRequestParserTest extends AbstractRequestParserTestCase
 
     public function testUnsupportedEventDoesNotDiscardTheOtherEventsOfTheBatch()
     {
-        $events = $this->createRequestParser()->parse($this->createBatchRequest('group_unsubscribe', 'delivered', 'open'), '');
+        $events = $this->createRequestParser()->parse($this->createBatchRequest('group_resubscribe', 'delivered', 'open'), '');
 
         $this->assertSame(['delivered', 'open'], \array_map(static fn ($event) => $event->getName(), $events));
+    }
+
+    public function testAccountEventDoesNotDiscardTheOtherEventsOfTheBatch()
+    {
+        $account = ['event' => 'account_status_change', 'sg_event_id' => 'account-event-id', 'timestamp' => 1709142428, 'type' => 'compliance_suspend'];
+        $bounce = ['email' => 'hello@world.com', 'event' => 'bounce', 'sg_event_id' => 'event-id', 'sg_message_id' => 'message-id', 'timestamp' => 1709142428];
+
+        foreach ([[$account, $bounce], [$bounce, $account]] as $batch) {
+            $events = $this->createRequestParser()->parse($this->createRequest(json_encode($batch)), '');
+
+            $this->assertSame(['bounce'], \array_map(static fn ($event) => $event->getName(), $events));
+        }
+    }
+
+    public function testEmptyBatch()
+    {
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Payload is malformed.');
+
+        $this->createRequestParser()->parse($this->createRequest('[]'), '');
     }
 
     public function testBatchWithUnsupportedEventsOnly()
     {
         $this->expectException(RejectWebhookException::class);
-        $this->expectExceptionMessage('Unsupported event "group_unsubscribe".');
+        $this->expectExceptionMessage('Unsupported event "group_resubscribe".');
 
-        $this->createRequestParser()->parse($this->createBatchRequest('group_unsubscribe', 'group_resubscribe'), '');
+        $this->createRequestParser()->parse($this->createBatchRequest('group_resubscribe', 'group_resubscribe'), '');
     }
 
     private function createBatchRequest(string ...$events): Request

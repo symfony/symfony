@@ -21,9 +21,11 @@ final class AhaSendPayloadConverter implements PayloadConverterInterface
 {
     public function convert(array $payload): AbstractMailerEvent
     {
-        if (\in_array($payload['type'], ['message.clicked', 'message.opened'], true)) {
+        if (\in_array($payload['type'], ['message.clicked', 'message.opened', 'message.complained', 'message.unsubscribed'], true)) {
             $name = match ($payload['type']) {
                 'message.clicked' => MailerEngagementEvent::CLICK,
+                'message.complained' => MailerEngagementEvent::SPAM,
+                'message.unsubscribed' => MailerEngagementEvent::UNSUBSCRIBE,
                 'message.opened' => MailerEngagementEvent::OPEN,
                 default => throw new ParseException(\sprintf('Unsupported event "%s".', $payload['type'])),
             };

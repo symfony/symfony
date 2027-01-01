@@ -97,15 +97,27 @@ final class Translator extends BaseTranslator implements WarmableInterface
             return [];
         }
 
-        $localesToWarmUp = $this->enabledLocales ?: array_merge($this->getFallbackLocales(), [$this->getLocale()], $this->resourceLocales);
+        $localesToWarmUp = array_unique($this->enabledLocales ?: array_merge($this->getFallbackLocales(), [$this->getLocale()], $this->resourceLocales));
 
-        foreach (array_unique($localesToWarmUp) as $locale) {
+        while (null !== $locale = array_shift($localesToWarmUp)) {
             // reset catalogue in case it's already loaded during the dump of the other locales.
             if (isset($this->catalogues[$locale])) {
                 unset($this->catalogues[$locale]);
             }
 
             $this->loadCatalogue($locale);
+
+            // only keep the catalogues that the next locales fall back to
+            $fallbackLocales = [];
+            foreach ($localesToWarmUp as $nextLocale) {
+                $fallbackLocales += array_flip($this->computeFallbackLocales($nextLocale));
+            }
+            $this->catalogues = array_intersect_key($this->catalogues, $fallbackLocales);
+
+            // catalogues and their fallbacks reference each other, and collecting them for each locale would be slow
+            if (0 === \count($localesToWarmUp) % 10) {
+                gc_collect_cycles();
+            }
         }
 
         return [];

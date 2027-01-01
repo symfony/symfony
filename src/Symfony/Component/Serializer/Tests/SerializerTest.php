@@ -18,6 +18,7 @@ use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
+use Symfony\Component\Serializer\Attribute\SerializedPath;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
@@ -1759,8 +1760,58 @@ class SerializerTest extends TestCase
         }
 
         $this->assertSame(0, VariadicIntDummy::$constructed);
-        $this->assertSame([['ints', 'float']], \array_map(static fn (NotNormalizableValueException $e) => [$e->getPath(), $e->getCurrentType()], $e->getNotNormalizableValueErrors()));
+        $this->assertSame([['ints[1]', 'float'], ['ints[3]', 'bool']], \array_map(static fn (NotNormalizableValueException $e) => [$e->getPath(), $e->getCurrentType()], $e->getNotNormalizableValueErrors()));
         $this->assertSame([0 => 1, 2 => 3], $e->getData()->ints);
+    }
+
+    public function testCollectDenormalizationErrorsOfVariadicObjects()
+    {
+        $serializer = new Serializer([new UidNormalizer(), new ObjectNormalizer()]);
+
+        try {
+            $serializer->denormalize(['variadic' => ['foo', '018c0b6e-7a3c-7b8a-9c6e-3f2b1a0d4e5f', 'named' => 'bar']], DummyWithVariadicParameter::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(['variadic[0]', 'variadic[named]'], \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
+    }
+
+    #[DataProvider('provideInvalidNestedValues')]
+    public function testCollectDenormalizationErrorsOfInvalidNestedValues(array $data, string $expectedPath, string $expectedType)
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer($classMetadataFactory, new MetadataAwareNameConverter($classMetadataFactory), null, $extractor)]);
+
+        try {
+            $serializer->denormalize($data, SerializedPathDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertCount(1, $e->getNotNormalizableValueErrors());
+        $this->assertSame($expectedPath, $e->getNotNormalizableValueErrors()[0]->getPath());
+        $this->assertSame($expectedType, $e->getNotNormalizableValueErrors()[0]->getCurrentType());
+        $this->assertSame(['array'], $e->getNotNormalizableValueErrors()[0]->getExpectedTypes());
+        $this->assertTrue($e->getNotNormalizableValueErrors()[0]->canUseMessageForUser());
+        $this->assertSame('bar', $e->getData()->name);
+    }
+
+    public static function provideInvalidNestedValues(): iterable
+    {
+        yield 'null' => [['name' => 'bar', 'one' => null], '[one]', 'null'];
+        yield 'string' => [['name' => 'bar', 'one' => 'foo'], '[one]', 'string'];
+        yield 'int' => [['name' => 'bar', 'one' => 1], '[one]', 'int'];
+        yield 'deeper level' => [['name' => 'bar', 'one' => ['two' => 'foo']], '[one][two]', 'string'];
+        yield 'nested object' => [['name' => 'bar', 'children' => [['name' => 'baz', 'one' => 'foo']]], 'children[0][one]', 'string'];
     }
 
     public function testInvalidVariadicArgumentThrowsNotNormalizableValueException()
@@ -2498,7 +2549,7 @@ class SerializerTest extends TestCase
 
         $paths = [];
         for ($i = 0; $i < 10; ++$i) {
-            $paths[] = str_repeat('children.', $i).'name';
+            $paths[] = str_repeat('children[0].', $i).'name';
         }
         yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
     }
@@ -2536,6 +2587,20 @@ class SerializerTest extends TestCase
 
         $this->assertSame($expectedPaths, \array_map(static fn (NotNormalizableValueException $e) => $e->getPath(), $e->getNotNormalizableValueErrors()));
     }
+}
+
+class SerializedPathDummy
+{
+    public ?string $name = null;
+
+    #[SerializedPath('[one][two][three]')]
+    public ?string $three = null;
+
+    #[SerializedPath('[one][two][four]')]
+    public ?string $four = null;
+
+    /** @var SerializedPathDummy[] */
+    public array $children = [];
 }
 
 class VariadicIntDummy

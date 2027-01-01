@@ -13,6 +13,9 @@ namespace Symfony\Component\Scheduler\Generator;
 
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\Clock;
+use Symfony\Component\Lock\Exception\LockAcquiringException;
+use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\LockInterface;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -27,6 +30,8 @@ final class MessageGenerator implements MessageGeneratorInterface
     private bool $heapInitialized = false;
     /** @var array<string, \DateTimeImmutable|null> */
     private array $addedAt = [];
+    /** @var array{\DateTimeImmutable, string, int|true}|null */
+    private ?array $unsavedRun = null;
     private ?\DateTimeImmutable $waitUntil;
 
     public function __construct(
@@ -78,6 +83,7 @@ final class MessageGenerator implements MessageGeneratorInterface
         }
         $heap = $this->heap($lastTime, $startTime, $lastIndex, $now, $previousHeap, $done);
         $lock = $this->getSchedule()->getLock();
+        $lockTtl = $lock?->getRemainingLifetime();
         $failure = null;
 
         while (!$heap->isEmpty() && $heap->top()[0] <= $now) {
@@ -117,12 +123,14 @@ final class MessageGenerator implements MessageGeneratorInterface
             } else {
                 $context = new MessageContext($this->name, $id, $trigger, $time, $nextTime);
                 $lockLost = false;
-                $sent = $done[$id] ?? 0;
+                // this worker might have done this run already, but it couldn't save it because another one had the lock
+                $unsaved = $this->unsavedRun && $id === $this->unsavedRun[1] && $time == $this->unsavedRun[0] ? $this->unsavedRun[2] : 0;
+                $sent = true === $unsaved ? 0 : max($unsaved, $done[$id] ?? 0);
                 $size = 0;
                 $started = $failed = false;
                 $retried = 0 === ($done[$id] ?? null);
                 try {
-                    $messages = $recurringMessage->getMessages($context);
+                    $messages = true === $unsaved ? [] : $recurringMessage->getMessages($context);
                     // other providers might not return the same messages after a restart
                     if ($recurringMessage->getProvider() instanceof StaticMessageProvider) {
                         $size = \count($messages);
@@ -131,7 +139,7 @@ final class MessageGenerator implements MessageGeneratorInterface
 
                     foreach ($messages as $message) {
                         $started = true;
-                        if ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] >= [$time, $index])) {
+                        if ($lock && !$this->keepLock($lock, $lockTtl) && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] >= [$time, $index])) {
                             $lockLost = true;
                             break;
                         }
@@ -151,6 +159,9 @@ final class MessageGenerator implements MessageGeneratorInterface
                     // Rebuild from the checkpoint on the next poll instead of retrying in this loop.
                     unset($this->triggerHeap);
                 } finally {
+                    // only static providers tell which messages are left when the lock is lost between two of them
+                    $resumable = !$failed && (!$lockLost || $size);
+
                     // when the lock expired during the run and another worker acquired it, that worker continues from the checkpoint
                     if (!$lockLost && $lock?->isExpired()) {
                         $lockLost = !$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] > [$time, $index];
@@ -163,6 +174,8 @@ final class MessageGenerator implements MessageGeneratorInterface
                     // a run whose provider failed is tried only once more, so that a broken provider doesn't stop the worker again and again
                     $done[$id] = ($failed && !$retried) || $sent < $size ? $sent : true;
                     $isLast = ($heap->isEmpty() || $heap->top()[0] > $time) && !\in_array(0, $done, true);
+                    // without this, workers would repeat a run that takes longer than the TTL of the lock in turns
+                    $this->unsavedRun = $lockLost && $resumable ? [$time, $id, $done[$id]] : null;
 
                     if ($lockLost || $sent < $size) {
                         $heap->insert([$time, $index, $recurringMessage]);
@@ -252,6 +265,25 @@ final class MessageGenerator implements MessageGeneratorInterface
         $this->addedAt = $addedAt;
 
         return $this->triggerHeap = $heap;
+    }
+
+    /**
+     * Extends the lock between two messages, so that its TTL only has to outlast the longest one instead of all those that are due.
+     */
+    private function keepLock(LockInterface $lock, ?float $ttl): bool
+    {
+        // don't call the store for each message when they are fast
+        if ($ttl && !$lock->isExpired() && $lock->getRemainingLifetime() < $ttl - 1) {
+            try {
+                $lock->refresh($ttl);
+            } catch (LockConflictedException) {
+                return false;
+            } catch (LockAcquiringException) {
+                // the store failed, the lock is kept until it expires
+            }
+        }
+
+        return !$lock->isExpired();
     }
 
     private function justBefore(\DateTimeImmutable $time): \DateTimeImmutable

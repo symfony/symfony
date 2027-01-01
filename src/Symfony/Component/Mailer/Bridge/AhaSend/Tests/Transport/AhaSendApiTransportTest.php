@@ -117,7 +117,7 @@ class AhaSendApiTransportTest extends TestCase
             ->subject('An email')
             ->text('Test email body');
 
-        $expectedEvent = (new AhaSendDeliveryEvent('someone@gmil.com: Invalid recipient'));
+        $expectedEvent = new AhaSendDeliveryEvent('someone@gmil.com: Invalid recipient');
 
         $dispatcher = $this->createStub(EventDispatcherInterface::class);
         $dispatcher
@@ -238,7 +238,7 @@ class AhaSendApiTransportTest extends TestCase
 
     public function testInlineWithCustomContentId()
     {
-        $imagePart = (new DataPart('text-contents', 'text.txt'));
+        $imagePart = new DataPart('text-contents', 'text.txt');
         $imagePart->asInline();
         $imagePart->setContentId('content-identifier@symfony');
 
@@ -259,7 +259,7 @@ class AhaSendApiTransportTest extends TestCase
 
     public function testInlineWithoutCustomContentId()
     {
-        $imagePart = (new DataPart('text-contents', 'text.txt'));
+        $imagePart = new DataPart('text-contents', 'text.txt');
         $imagePart->asInline();
 
         $email = new Email();
@@ -279,7 +279,7 @@ class AhaSendApiTransportTest extends TestCase
 
     public function testAttachmentWithBase64Encoding()
     {
-        $textPart = (new DataPart('image-contents', 'image.png'));
+        $textPart = new DataPart('image-contents', 'image.png');
 
         $email = new Email();
         $email->addPart($textPart);
@@ -299,7 +299,7 @@ class AhaSendApiTransportTest extends TestCase
 
     public function testAttachmentWithoutBase64Encoding()
     {
-        $textPart = (new DataPart('text-contents', 'text.txt', 'text/plain'));
+        $textPart = new DataPart('text-contents', 'text.txt', 'text/plain');
 
         $email = new Email();
         $email->addPart($textPart);

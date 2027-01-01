@@ -45,6 +45,11 @@ class PrototypedArrayNode extends ArrayNode
         $this->minNumberOfElements = $number;
     }
 
+    public function getMinNumberOfElements(): int
+    {
+        return $this->minNumberOfElements;
+    }
+
     /**
      * Sets the attribute which value is to be used as key.
      *
@@ -251,10 +256,16 @@ class PrototypedArrayNode extends ArrayNode
             }
 
             $prototype = $this->getPrototypeForChild($k);
+            try {
+                $v = $prototype->normalize($v);
+            } catch (UnsetKeyException) {
+                continue;
+            }
+
             if (null !== $this->keyAttribute || !$isList) {
-                $normalized[$k] = $prototype->normalize($v);
+                $normalized[$k] = $v;
             } else {
-                $normalized[] = $prototype->normalize($v);
+                $normalized[] = $v;
             }
         }
 

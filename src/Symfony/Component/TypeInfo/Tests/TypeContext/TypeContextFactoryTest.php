@@ -343,7 +343,7 @@ class TypeContextFactoryTest extends TestCase
         $extraTypeAliases = [
             'Email' => 'non-empty-string',
             'Money' => 'App\NoSuchClass',
-            'Flags' => 'int-mask-of<1|2|4>',
+            'Flags' => 'key-of<int>',
             'Map' => 'array<mixed, string>',
             'A' => 'B',
             'B' => 'A',

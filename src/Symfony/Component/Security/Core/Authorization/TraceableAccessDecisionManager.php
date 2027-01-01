@@ -34,11 +34,16 @@ class TraceableAccessDecisionManager implements AccessDecisionManagerInterface, 
 
     public function __construct(
         private AccessDecisionManagerInterface $manager,
+        private ?\Closure $disabled = null,
     ) {
     }
 
     public function decide(TokenInterface $token, array $attributes, mixed $object = null, bool|AccessDecision|null $accessDecision = null, bool $allowMultipleAttributes = false): bool
     {
+        if ($this->disabled?->__invoke()) {
+            return $this->manager->decide(...\func_get_args());
+        }
+
         if (\is_bool($accessDecision)) {
             $allowMultipleAttributes = $accessDecision;
             $accessDecision = null;
@@ -69,6 +74,10 @@ class TraceableAccessDecisionManager implements AccessDecisionManagerInterface, 
 
     public function addVoterVote(VoterInterface $voter, array $attributes, int $vote, array $reasons = []): void
     {
+        if (!$this->currentLog) {
+            return;
+        }
+
         $currentLogIndex = \count($this->currentLog) - 1;
         $this->currentLog[$currentLogIndex]['voterDetails'][] = [
             'voter' => $voter,

@@ -668,7 +668,7 @@ b'])]
             ['problem', ['application/problem+json']],
             ['hal', ['application/hal+json', 'application/hal+xml']],
             ['jsonapi', ['application/vnd.api+json']],
-            ['yaml', ['text/yaml', 'application/x-yaml']],
+            ['yaml', ['text/yaml', 'application/x-yaml', 'application/yaml', 'text/x-yaml']],
             ['wbxml', ['application/vnd.wap.wbxml']],
         ];
     }
@@ -1973,6 +1973,9 @@ b'])]
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
         yield '"es_419" is selected as an exact match is found' => ['es_419', 'es-419,es;q=0.9,en;q=0.8', ['en', 'es', 'es-419']];
         yield '"es" is selected as "es_419" is a similar dialect' => ['es', 'es-419,en;q=0.8', ['en', 'es']];
+        yield '"de" is selected as an exact match is preferred over a longer locale' => ['de', 'de,en;q=0.5', ['en', 'de-at', 'de']];
+        yield '"pt" is selected over "pt_BR" as "pt_PT" is a similar dialect' => ['pt', 'pt-pt,pt;q=0.9', ['en', 'pt-br', 'pt']];
+        yield '"zh_Hant" is selected as it is closer to "zh_Hant_HK" than "zh_Hant_TW"' => ['zh_Hant', 'zh-hant-hk', ['zh-hant-tw', 'zh-hant']];
         yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
         yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
         yield '"en" selected as first choice when no header is present and locales are not a list' => ['en', null, [1 => 'en', 2 => 'fr']];

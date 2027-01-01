@@ -362,6 +362,24 @@ class VideoValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    public function testH265AndMkvAreTheNamesOfHevcAndMatroska()
+    {
+        $this->validator->validate(__DIR__.'/Fixtures/test_hevc.mkv', new Video(allowedCodecs: ['h265'], allowedContainers: ['mkv']));
+
+        $this->assertNoViolation();
+    }
+
+    public function testMkvIsNotAllowed()
+    {
+        $constraint = new Video(allowedContainers: ['mp4'], unsupportedContainerMessage: 'myMessage');
+        $this->validator->validate(__DIR__.'/Fixtures/test_hevc.mkv', $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ container }}', 'matroska, webm')
+            ->setCode(Video::UNSUPPORTED_VIDEO_CONTAINER_ERROR)
+            ->assertRaised();
+    }
+
     public function testThumbnailNotAllowed()
     {
         $constraint = new Video(thumbnailNotAllowedMessage: 'myMessage');

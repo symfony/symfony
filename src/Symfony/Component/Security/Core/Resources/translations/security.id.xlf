@@ -80,23 +80,23 @@
             </trans-unit>
             <trans-unit id="21">
                 <source>Sign in</source>
-                <target state="needs-review-translation">Masuk</target>
+                <target>Masuk</target>
             </trans-unit>
             <trans-unit id="22">
                 <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
-                <target state="needs-review-translation">Klik tombol di bawah ini untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% jam.</target>
+                <target>Klik tombol di bawah ini untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% jam.</target>
             </trans-unit>
             <trans-unit id="23">
                 <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
-                <target state="needs-review-translation">Klik tautan untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% jam.</target>
+                <target>Klik tautan untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% jam.</target>
             </trans-unit>
             <trans-unit id="24">
                 <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
-                <target state="needs-review-translation">Klik tombol di bawah ini untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% menit.</target>
+                <target>Klik tombol di bawah ini untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% menit.</target>
             </trans-unit>
             <trans-unit id="25">
                 <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
-                <target state="needs-review-translation">Klik tautan untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% menit.</target>
+                <target>Klik tautan untuk mengonfirmasi bahwa Anda ingin masuk. Tautan ini akan kedaluwarsa dalam %count% menit.</target>
             </trans-unit>
         </body>
     </file>

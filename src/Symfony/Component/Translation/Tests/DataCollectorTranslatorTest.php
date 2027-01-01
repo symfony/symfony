@@ -85,6 +85,23 @@ class DataCollectorTranslatorTest extends TestCase
         $this->assertEquals($expectedMessages, $collector->getCollectedMessages());
     }
 
+    public function testMessagesAreNotCollectedWhileDisabled()
+    {
+        $disabled = true;
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['foo' => 'foo (en)', 'bar' => 'bar (en)'], 'en');
+        $collector = new DataCollectorTranslator($translator, static function () use (&$disabled) { return $disabled; });
+
+        $this->assertSame('foo (en)', $collector->trans('foo'));
+        $this->assertSame([], $collector->getCollectedMessages());
+
+        $disabled = false;
+
+        $this->assertSame('bar (en)', $collector->trans('bar'));
+        $this->assertSame(['bar'], array_column($collector->getCollectedMessages(), 'id'));
+    }
+
     public function testGetGlobalParameters()
     {
         $translatable = new TranslatableMessage('url.front');

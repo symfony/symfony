@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -53,11 +54,14 @@ final class ZendeskTransport extends AbstractTransport
 
         $endpoint = \sprintf('https://%s/api/v2/tickets.json', $this->getEndpoint());
 
+        $content = $message->getNotification()?->getContent() ?? '';
+
         $body = [
             'ticket' => [
                 'subject' => $message->getSubject(),
                 'comment' => [
-                    'body' => $message->getNotification()?->getContent() ?? '',
+                    // Zendesk refuses tickets with an empty comment
+                    'body' => '' === $content ? $message->getSubject() : $content,
                 ],
             ],
         ];
@@ -79,9 +83,12 @@ final class ZendeskTransport extends AbstractTransport
         }
 
         if (201 !== $statusCode) {
-            $result = $response->toArray(false);
+            try {
+                $errorMessage = $response->toArray(false)['error'] ?? $response->getContent(false);
+            } catch (DecodingExceptionInterface) {
+                $errorMessage = $response->getContent(false);
+            }
 
-            $errorMessage = $result['error'];
             if (\is_array($errorMessage)) {
                 $errorMessage = implode(' | ', array_values($errorMessage));
             }

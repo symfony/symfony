@@ -185,10 +185,12 @@ final class AssetMapperDevServerSubscriber implements EventSubscriberInterface
 
     private function findAssetFromCache(string $pathInfo): ?MappedAsset
     {
-        $cachedAsset = null;
+        $cachedPaths = null;
+        $logicalPaths = [];
         if (null !== $this->cacheMapCache) {
-            $cachedAsset = $this->cacheMapCache->getItem(hash('xxh128', $pathInfo));
-            $asset = $cachedAsset->isHit() ? $this->assetMapper->getAsset($cachedAsset->get()) : null;
+            $cachedPaths = $this->cacheMapCache->getItem('logical_paths');
+            $logicalPaths = $cachedPaths->isHit() ? $cachedPaths->get() : [];
+            $asset = isset($logicalPaths[$pathInfo]) ? $this->assetMapper->getAsset($logicalPaths[$pathInfo]) : null;
 
             if (null !== $asset && $asset->publicPath === $pathInfo) {
                 return $asset;
@@ -198,6 +200,9 @@ final class AssetMapperDevServerSubscriber implements EventSubscriberInterface
         // we did not find a match
         $asset = null;
         foreach ($this->assetMapper->allAssets() as $assetCandidate) {
+            // loading the assets is slow, so the next requests must not do it again to find the ones that come before the match
+            $logicalPaths[$assetCandidate->publicPath] = $assetCandidate->logicalPath;
+
             if ($pathInfo === $assetCandidate->publicPath) {
                 $asset = $assetCandidate;
                 break;
@@ -208,9 +213,9 @@ final class AssetMapperDevServerSubscriber implements EventSubscriberInterface
             return null;
         }
 
-        if (null !== $cachedAsset) {
-            $cachedAsset->set($asset->logicalPath);
-            $this->cacheMapCache->save($cachedAsset);
+        if (null !== $cachedPaths) {
+            $cachedPaths->set($logicalPaths);
+            $this->cacheMapCache->save($cachedPaths);
         }
 
         return $asset;

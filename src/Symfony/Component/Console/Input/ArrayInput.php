@@ -92,7 +92,11 @@ class ArrayInput extends Input
      */
     public function __toString(): string
     {
-        $params = [];
+        $params = $separatedArguments = [];
+        $separator = false;
+        // StringInput unescapes backslashes inside quotes, so they are written escaped between the quoted parts
+        $escape = fn (string $value): string => implode('\\\\', \array_map($this->escapeToken(...), explode('\\', $value)));
+
         foreach ($this->parameters as $param => $val) {
             if ($param && \is_string($param) && '-' === $param[0]) {
                 $glue = ('-' === $param[1]) ? '=' : ' ';
@@ -101,14 +105,28 @@ class ArrayInput extends Input
                 }
                 if (\is_array($val)) {
                     foreach ($val as $v) {
-                        $params[] = $param.(null !== $v ? $glue.$this->escapeToken($v) : '');
+                        $params[] = $param.(null !== $v ? $glue.$escape($v) : '');
                     }
                 } else {
-                    $params[] = $param.(true !== $val && null !== $val ? $glue.$this->escapeToken($val) : '');
+                    $params[] = $param.(true !== $val && null !== $val ? $glue.$escape($val) : '');
                 }
+            } elseif (!$separator && \is_int($param) && '--' === $val) {
+                $separator = true;
             } else {
-                $params[] = \is_array($val) ? implode(' ', \array_map($this->escapeToken(...), $val)) : $this->escapeToken($val);
+                $val = \is_array($val) ? $val : [$val];
+                $argument = implode(' ', \array_map($escape, $val));
+
+                // values without a name can be options, unless they come after "--"
+                if ($separator || (preg_grep('/^-./s', $val) ? \is_string($param) : $separatedArguments)) {
+                    $separatedArguments[] = $argument;
+                } else {
+                    $params[] = $argument;
+                }
             }
+        }
+
+        if ($separator || $separatedArguments) {
+            array_push($params, '--', ...$separatedArguments);
         }
 
         return implode(' ', $params);

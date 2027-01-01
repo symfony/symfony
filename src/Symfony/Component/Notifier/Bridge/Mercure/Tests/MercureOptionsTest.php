@@ -30,7 +30,7 @@ final class MercureOptionsTest extends TestCase
 
     public function testConstructWithParameters()
     {
-        $options = (new MercureOptions('/topic/1', true, 'id', 'type', 1, ['tag' => '1234', 'body' => 'TEST']));
+        $options = new MercureOptions('/topic/1', true, 'id', 'type', 1, ['tag' => '1234', 'body' => 'TEST']);
 
         $this->assertSame([
             'topics' => ['/topic/1'],

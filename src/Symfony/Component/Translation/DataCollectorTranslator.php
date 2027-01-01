@@ -29,6 +29,7 @@ final class DataCollectorTranslator implements TranslatorInterface, TranslatorBa
 
     public function __construct(
         private TranslatorInterface&TranslatorBagInterface&LocaleAwareInterface $translator,
+        private ?\Closure $disabled = null,
     ) {
     }
 
@@ -40,7 +41,10 @@ final class DataCollectorTranslator implements TranslatorInterface, TranslatorBa
     public function trans(?string $id, array $parameters = [], ?string $domain = null, ?string $locale = null): string
     {
         $trans = $this->translator->trans($id = (string) $id, $parameters, $domain, $locale);
-        $this->collectMessage($locale, $domain, $id, $trans, $parameters);
+
+        if (!$this->disabled?->__invoke()) {
+            $this->collectMessage($locale, $domain, $id, $trans, $parameters);
+        }
 
         return $trans;
     }

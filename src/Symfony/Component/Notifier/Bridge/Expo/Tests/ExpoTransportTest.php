@@ -11,10 +11,12 @@
 
 namespace Symfony\Component\Notifier\Bridge\Expo\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Expo\ExpoOptions;
 use Symfony\Component\Notifier\Bridge\Expo\ExpoTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -90,5 +92,23 @@ final class ExpoTransportTest extends TransportTestCase
 
         $this->assertSame('Title option', $requestBody['title']);
         $this->assertSame('Body option', $requestBody['body']);
+    }
+
+    #[DataProvider('errorTicketProvider')]
+    public function testSendWithErrorTicketThrows(array $ticket, string $expectedMessage)
+    {
+        $transport = self::createTransport(new MockHttpClient(new JsonMockResponse(['data' => $ticket])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessageMatches('/^'.preg_quote($expectedMessage, '/').'$/D');
+
+        $transport->send(new PushMessage('Hello!', 'Symfony Notifier', new ExpoOptions('ExponentPushToken[xxx]')));
+    }
+
+    public static function errorTicketProvider(): iterable
+    {
+        yield 'with an error code' => [['status' => 'error', 'message' => 'Not registered', 'details' => ['error' => 'DeviceNotRegistered']], 'Unable to post the Expo message: "Not registered" (DeviceNotRegistered)'];
+        yield 'without error code' => [['status' => 'error', 'message' => 'Not registered', 'details' => []], 'Unable to post the Expo message: "Not registered"'];
+        yield 'without details' => [['status' => 'error', 'message' => 'Not registered'], 'Unable to post the Expo message: "Not registered"'];
     }
 }

@@ -361,7 +361,9 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
             return $content;
         }
 
-        preg_match_all(CssAssetUrlCompiler::ASSET_URL_PATTERN, $content, $matches);
+        // the compiler ignores the urls in comments too
+        $contentWithoutComments = preg_replace('{/\*(?:[^*/]++|\*(?!/)|/(?!\*))*+\*/}', '', $content) ?? $content;
+        preg_match_all(CssAssetUrlCompiler::ASSET_URL_PATTERN, $contentWithoutComments, $matches);
         foreach ($matches[2] as $path) {
             if (str_starts_with($path, 'data:')) {
                 continue;

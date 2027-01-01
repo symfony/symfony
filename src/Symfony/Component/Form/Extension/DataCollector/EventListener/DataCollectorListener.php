@@ -26,6 +26,7 @@ class DataCollectorListener implements EventSubscriberInterface
 {
     public function __construct(
         private FormDataCollectorInterface $dataCollector,
+        private ?\Closure $disabled = null,
     ) {
     }
 
@@ -44,7 +45,7 @@ class DataCollectorListener implements EventSubscriberInterface
      */
     public function postSetData(FormEvent $event): void
     {
-        if ($event->getForm()->isRoot()) {
+        if ($event->getForm()->isRoot() && !$this->disabled?->__invoke()) {
             // Collect basic information about each form
             $this->dataCollector->collectConfiguration($event->getForm());
 
@@ -58,7 +59,7 @@ class DataCollectorListener implements EventSubscriberInterface
      */
     public function postSubmit(FormEvent $event): void
     {
-        if ($event->getForm()->isRoot()) {
+        if ($event->getForm()->isRoot() && !$this->disabled?->__invoke()) {
             // Collect the submitted data of each form
             $this->dataCollector->collectSubmittedData($event->getForm());
 

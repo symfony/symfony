@@ -57,17 +57,17 @@ final class ArrayShapeGenerator
             return $typeString.'|\\'.ParamConfigurator::class;
         }
 
-        $prefix = $node->getAttribute('can_be_unset') && !\in_array(ExprBuilder::TYPE_BOOL, $node->getNormalizedTypes(), true) ? 'false|' : '';
+        $prefix = implode('', \array_map(static fn (string $type) => $type.'|', self::getAlternativeTypes($node)));
 
         if ($node instanceof PrototypedArrayNode) {
             $isHashmap = (bool) $node->getKeyAttribute();
             $arrayShape = ($isHashmap ? 'array<' : 'list<').self::doGeneratePhpDoc($node->getPrototype(), $nestingLevel).'>';
 
-            return $prefix.implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
+            return $prefix.$arrayShape;
         }
 
         if (!($children = $node->getChildren()) && !$node->getParent() instanceof PrototypedArrayNode) {
-            return $prefix.($node->hasDefaultValue() && null === $node->getDefaultValue() ? 'array<mixed>|null' : 'array<mixed>');
+            return $prefix.'array<mixed>';
         }
 
         $arrayShape = \sprintf("array{%s\n", self::generateInlinePhpDocForNode($node));
@@ -86,7 +86,7 @@ final class ArrayShapeGenerator
 
         $arrayShape = $arrayShape.str_repeat('    ', $nestingLevel - 1).'}';
 
-        return $prefix.implode('|', [...self::getNormalizedTypes($node, ['array', 'any']), $arrayShape]);
+        return $prefix.$arrayShape;
     }
 
     private static function dumpNodeKey(NodeInterface $node, ?ArrayNode $parent = null): string
@@ -140,17 +140,39 @@ final class ArrayShapeGenerator
     }
 
     /**
+     * Returns the types that an array node accepts next to arrays.
+     *
      * @return list<string>
      */
-    private static function getNormalizedTypes(BaseNode $node, array $excluded = []): array
+    private static function getAlternativeTypes(ArrayNode $node): array
     {
-        $types = array_diff($node->getNormalizedTypes(), $excluded);
+        // The root of a configuration is always an array
+        $isRoot = null === $node->getParent();
+
+        if (!$isRoot && \in_array(ExprBuilder::TYPE_ANY, $node->getNormalizedTypes(), true)) {
+            // The closure can turn any value into a valid one
+            return ['null', 'scalar', '\\'.ParamConfigurator::class];
+        }
+
+        $types = array_diff($node->getNormalizedTypes(), [ExprBuilder::TYPE_ARRAY, ExprBuilder::TYPE_ANY]);
 
         if ($node->hasDefaultValue() && null === $node->getDefaultValue()) {
             $types[] = 'null';
         }
 
-        $types = array_unique($types);
+        if ($node->getAttribute('can_be_unset')) {
+            $types[] = 'false';
+        }
+
+        // An empty array does not satisfy a minimum number of elements
+        $acceptsEmptyArray = !$node instanceof PrototypedArrayNode || !$node->getMinNumberOfElements();
+
+        foreach ($isRoot ? [] : $node->getEquivalentValues() as [$value, $equivalent]) {
+            if (\is_array($equivalent) && ($equivalent || $acceptsEmptyArray)) {
+                $types[] = json_encode($value, \JSON_THROW_ON_ERROR);
+            }
+        }
+
         if (false !== $backedEnumIndex = array_search(ExprBuilder::TYPE_BACKED_ENUM, $types, true)) {
             $types[$backedEnumIndex] = '\BackedEnum';
         }
@@ -159,6 +181,15 @@ final class ArrayShapeGenerator
             $types[] = '\\'.ParamConfigurator::class;
         }
 
+        if (!array_diff(['false', 'true'], $types)) {
+            $types[] = ExprBuilder::TYPE_BOOL;
+        }
+
+        if (\in_array(ExprBuilder::TYPE_BOOL, $types, true)) {
+            $types = array_diff($types, ['false', 'true']);
+        }
+
+        $types = array_unique($types);
         sort($types);
 
         return $types;

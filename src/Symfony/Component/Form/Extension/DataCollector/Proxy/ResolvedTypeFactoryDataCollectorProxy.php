@@ -27,6 +27,7 @@ class ResolvedTypeFactoryDataCollectorProxy implements ResolvedFormTypeFactoryIn
     public function __construct(
         private ResolvedFormTypeFactoryInterface $proxiedFactory,
         private FormDataCollectorInterface $dataCollector,
+        private ?\Closure $disabled = null,
     ) {
     }
 
@@ -34,7 +35,8 @@ class ResolvedTypeFactoryDataCollectorProxy implements ResolvedFormTypeFactoryIn
     {
         return new ResolvedTypeDataCollectorProxy(
             $this->proxiedFactory->createResolvedType($type, $typeExtensions, $parent),
-            $this->dataCollector
+            $this->dataCollector,
+            $this->disabled,
         );
     }
 }

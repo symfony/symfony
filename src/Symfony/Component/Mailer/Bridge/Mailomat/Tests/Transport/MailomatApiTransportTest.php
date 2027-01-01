@@ -145,8 +145,8 @@ class MailomatApiTransportTest extends TestCase
         $client = new MockHttpClient(function (string $method, string $url, array $options) use ($image, $html): ResponseInterface {
             $body = json_decode($options['body'], true);
             $this->assertSame($html, $body['html']);
-            $this->assertSame('cid:'.$image->getContentId(), $body['attachments'][0]['ContentID']);
-            $this->assertSame('cid:photo.jpg', $body['attachments'][1]['ContentID']);
+            $this->assertSame($image->getContentId(), $body['attachments'][0]['contentId']);
+            $this->assertSame('photo.jpg', $body['attachments'][1]['contentId']);
 
             return new JsonMockResponse(['messageUuid' => 'foobar'], [
                 'http_code' => 202,
@@ -166,6 +166,35 @@ class MailomatApiTransportTest extends TestCase
         $message = $transport->send($mail);
 
         $this->assertSame('foobar', $message->getMessageId());
+    }
+
+    public function testSendWithCustomHeaders()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $headers = json_decode($options['body'], true)['headers'];
+            $this->assertSame(['In-Reply-To', 'X-Custom'], array_column($headers, 'name'));
+            $this->assertSame('<first@example.com>', $headers[0]['value']);
+            $this->assertStringNotContainsString("\r\n", $headers[1]['value']);
+            $this->assertStringStartsWith('=?utf-8?Q?', $headers[1]['value']);
+
+            return new JsonMockResponse(['messageUuid' => 'foobar'], ['http_code' => 202]);
+        });
+
+        $mail = (new Email())
+            ->from('from@mailomat.swiss')
+            ->to('to@mailomat.swiss')
+            ->replyTo('reply@mailomat.swiss')
+            ->returnPath('bounces@mailomat.swiss')
+            ->date(new \DateTimeImmutable('2027-01-01 UTC'))
+            ->text('Hello There!');
+        $mail->getHeaders()
+            ->addIdHeader('In-Reply-To', 'first@example.com')
+            ->addTextHeader('X-Custom', str_repeat('é', 50))
+            ->addTextHeader('X-Empty', '')
+            ->addTextHeader('X-CSA-Complaints', 'csa-complaints@eco.de')
+            ->addTextHeader('X-MOM-Tag', 'foo');
+
+        (new MailomatApiTransport(self::KEY, $client))->send($mail);
     }
 
     public function testSendThrowsForErrorResponse()

@@ -12,7 +12,7 @@ ONESIGNAL_DSN=onesignal://APP_ID:API_KEY@default?defaultRecipientId=DEFAULT_RECI
 
 where:
  - `APP_ID` is your OneSignal application id
- - `API_KEY` is your OneSignal application auth key
+ - `API_KEY` is your OneSignal App API key
  - `DEFAULT_RECIPIENT_ID` is an optional default recipient
 
 

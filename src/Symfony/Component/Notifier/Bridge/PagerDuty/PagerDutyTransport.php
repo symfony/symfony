@@ -53,7 +53,8 @@ final class PagerDutyTransport extends AbstractTransport
         }
 
         $options = $message->getOptions()?->toArray() ?? [];
-        $options['payload']['summary'] = $message->getContent();
+        // PagerDuty refuses events without a summary
+        $options['payload']['summary'] = '' === $message->getContent() ? $message->getSubject() : $message->getContent();
         $options['payload']['source'] = $message->getSubject();
 
         $response = $this->client->request('POST', 'https://'.$this->getEndpoint().'/v2/enqueue', [

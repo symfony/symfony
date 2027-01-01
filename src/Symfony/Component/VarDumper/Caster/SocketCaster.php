@@ -26,7 +26,7 @@ final class SocketCaster
         socket_getsockname($socket, $addr, $port);
         $info = stream_get_meta_data(socket_export_stream($socket));
 
-        $uri = ($info['uri'] ?? '//');
+        $uri = $info['uri'] ?? '//';
         if (str_starts_with($uri, 'unix://')) {
             $uri .= $addr;
         } else {

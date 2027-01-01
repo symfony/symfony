@@ -37,7 +37,7 @@ final class SendgridPayloadConverter implements PayloadConverterInterface
         } else {
             $name = match ($payload['event']) {
                 'click' => MailerEngagementEvent::CLICK,
-                'unsubscribe' => MailerEngagementEvent::UNSUBSCRIBE,
+                'unsubscribe', 'group_unsubscribe' => MailerEngagementEvent::UNSUBSCRIBE,
                 'open' => MailerEngagementEvent::OPEN,
                 'spamreport' => MailerEngagementEvent::SPAM,
                 default => throw new ParseException(\sprintf('Unsupported event "%s".', $payload['event'])),

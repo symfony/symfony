@@ -266,7 +266,9 @@
 
 {%- block form_label -%}
     {% if label is not same as(false) -%}
-        {% if not compound -%}
+        {% if compound -%}
+            {% set label_attr = label_attr|merge({id: label_attr.id|default(id ~ '-label')}) %}
+        {%- else -%}
             {% set label_attr = label_attr|merge({for: id}) %}
         {%- endif -%}
         {% if required -%}
@@ -344,7 +346,11 @@
 {%- endblock repeated_row -%}
 
 {%- block form_row -%}
-    {%- set attr = {} -%}
+    {%- set group_attr = {} -%}
+    {%- if compound and label is not same as(false) and attr['aria-label'] is not defined -%}
+        {%- set group_attr = {role: attr.role|default('group'), 'aria-labelledby': attr['aria-labelledby']|default(label_attr.id|default(id ~ '-label'))} -%}
+    {%- endif -%}
+    {%- set attr = group_attr -%}
     {%- set aria_describedby = [] -%}
     {%- if help -%}
         {%- set aria_describedby = aria_describedby|merge([id ~ '_help']) -%}

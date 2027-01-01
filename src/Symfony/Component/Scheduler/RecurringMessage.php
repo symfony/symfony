@@ -94,7 +94,7 @@ final class RecurringMessage implements MessageProviderInterface
 
     public function withJitter(int $maxSeconds = 60): self
     {
-        return new self(new JitterTrigger($this->trigger, $maxSeconds), $this->provider);
+        return new self(new JitterTrigger($this->trigger, $maxSeconds, $this->getId()), $this->provider);
     }
 
     /**

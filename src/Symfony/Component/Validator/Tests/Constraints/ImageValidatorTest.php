@@ -13,6 +13,7 @@ namespace Symfony\Component\Validator\Tests\Constraints;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\Validator\Constraints\Image;
 use Symfony\Component\Validator\Constraints\ImageValidator;
@@ -249,6 +250,72 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
             ->setParameter('{{ height }}', 2)
             ->setCode(Image::PORTRAIT_NOT_ALLOWED_ERROR)
             ->assertRaised();
+    }
+
+    #[RequiresPhpExtension('exif')]
+    #[DataProvider('provideExifOrientations')]
+    public function testDisplayedDimensionsDependOnTheExifOrientation(int $orientation, int $width, int $height)
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_exif_');
+        file_put_contents($path, str_replace("\x12\x01\x03\0\x01\0\0\0\x06", "\x12\x01\x03\0\x01\0\0\0".\chr($orientation), file_get_contents(__DIR__.'/Fixtures/test_rotated.jpg')));
+
+        try {
+            $this->validator->validate($path, new Image(minPixels: 3, minPixelsMessage: 'myMessage'));
+        } finally {
+            unlink($path);
+        }
+
+        $this->buildViolation('myMessage')
+            ->setParameters([
+                '{{ pixels }}' => '2',
+                '{{ min_pixels }}' => '3',
+                '{{ height }}' => (string) $height,
+                '{{ width }}' => (string) $width,
+            ])
+            ->setCode(Image::TOO_FEW_PIXEL_ERROR)
+            ->assertRaised();
+    }
+
+    public static function provideExifOrientations(): iterable
+    {
+        foreach ([0, 1, 2, 3, 4, 9] as $orientation) {
+            yield 'orientation '.$orientation => [$orientation, 2, 1];
+        }
+
+        foreach ([5, 6, 7, 8] as $orientation) {
+            yield 'orientation '.$orientation => [$orientation, 1, 2];
+        }
+    }
+
+    #[RequiresPhpExtension('exif')]
+    #[TestWith(['test_rotated.jpg'])]
+    #[TestWith(['test_rotated.tiff'])]
+    public function testRotatedImageIsPortrait(string $image)
+    {
+        $this->validator->validate(new File(__DIR__.'/Fixtures/'.$image), new Image(allowPortrait: false, allowPortraitMessage: 'myMessage'));
+
+        $this->buildViolation('myMessage')
+            ->setParameters([
+                '{{ width }}' => 1,
+                '{{ height }}' => 2,
+            ])
+            ->setCode(Image::PORTRAIT_NOT_ALLOWED_ERROR)
+            ->assertRaised();
+    }
+
+    #[RequiresPhpExtension('exif')]
+    public function testBrokenExifDataIsIgnored()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_exif_');
+        file_put_contents($path, str_replace("II*\0\x08\0\0\0", "II*\0\xFF\xFF\0\0", file_get_contents(__DIR__.'/Fixtures/test_rotated.jpg')));
+
+        try {
+            $this->validator->validate($path, new Image(allowPortrait: false));
+        } finally {
+            unlink($path);
+        }
+
+        $this->assertNoViolation();
     }
 
     public function testCorrupted()

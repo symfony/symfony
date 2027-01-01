@@ -51,14 +51,12 @@ class XmlResourceCaster
 
     public static function castXml($h, array $a, Stub $stub, bool $isNested): array
     {
-        $a['current_byte_index'] = xml_get_current_byte_index($h);
-        $a['current_column_number'] = xml_get_current_column_number($h);
-        $a['current_line_number'] = xml_get_current_line_number($h);
-        $a['error_code'] = xml_get_error_code($h);
+        $errorCode = xml_get_error_code($h);
 
-        if (isset(self::XML_ERRORS[$a['error_code']])) {
-            $a['error_code'] = new ConstStub(self::XML_ERRORS[$a['error_code']], $a['error_code']);
-        }
+        $a[Caster::PREFIX_VIRTUAL.'current_byte_index'] = xml_get_current_byte_index($h);
+        $a[Caster::PREFIX_VIRTUAL.'current_column_number'] = xml_get_current_column_number($h);
+        $a[Caster::PREFIX_VIRTUAL.'current_line_number'] = xml_get_current_line_number($h);
+        $a[Caster::PREFIX_VIRTUAL.'error_code'] = isset(self::XML_ERRORS[$errorCode]) ? new ConstStub(self::XML_ERRORS[$errorCode], $errorCode) : $errorCode;
 
         return $a;
     }

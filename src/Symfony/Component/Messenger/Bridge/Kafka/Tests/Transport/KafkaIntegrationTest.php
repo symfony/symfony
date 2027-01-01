@@ -26,12 +26,14 @@ use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaStamp;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransport;
 use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransportFactory;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageRetriedEvent;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageForRetryListener;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Retry\MultiplierRetryStrategy;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
@@ -106,6 +108,33 @@ class KafkaIntegrationTest extends TestCase
         $this->assertSame($first->last(TransportMessageIdStamp::class)->getId(), $next->last(TransportMessageIdStamp::class)->getId());
         $transport->ack($next);
         $transport->close();
+    }
+
+    public function testWorkerReceivesASkippedRecordAgain()
+    {
+        if (!$broker = getenv('KAFKA_BROKER')) {
+            $this->markTestSkipped('Missing KAFKA_BROKER environment variable.');
+        }
+
+        $transport = (new KafkaTransportFactory())->createTransport('kafka://'.$broker.'/test-topic', ['group_id' => 'messenger-'.bin2hex(random_bytes(8))], new PhpSerializer());
+        $transport->send(new Envelope(new \stdClass()));
+
+        $dispatcher = new EventDispatcher();
+        $worker = new Worker(['orders' => $transport], new MessageBus(), $dispatcher);
+        $ids = [];
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) use (&$ids, $worker) {
+            $ids[] = $event->getEnvelope()->last(TransportMessageIdStamp::class)->getId();
+            if (1 === \count($ids)) {
+                $event->shouldHandle(false);
+            } else {
+                $worker->stop();
+            }
+        });
+
+        $worker->run(['time_limit' => 15, 'sleep' => 10000]);
+
+        $this->assertCount(2, $ids);
+        $this->assertSame($ids[0], $ids[1]);
     }
 
     public function testOnlySettledOffsetsSurviveAChangeOfConsumer()

@@ -30,7 +30,8 @@ final class KafkaReceiver implements ReceiverInterface, CloseableTransportInterf
 {
     private ?KafkaConsumer $consumer = null;
     private ?Message $pending = null;
-    private ?KafkaReceivedStamp $receipt = null;
+    /** @var \WeakReference<KafkaReceivedStamp>|null */
+    private ?\WeakReference $receipt = null;
 
     /**
      * @param array<string, string> $options
@@ -54,7 +55,12 @@ final class KafkaReceiver implements ReceiverInterface, CloseableTransportInterf
 
         // Keep only one record in flight regardless of the fetch size, as committing an offset also acknowledges earlier records in the partition.
         if (null !== $this->pending) {
-            return [];
+            if (null !== $this->receipt?->get()) {
+                return [];
+            }
+
+            // The worker dropped the delivery without settling it. Rejoin at the committed offset.
+            $this->close();
         }
 
         try {
@@ -103,16 +109,17 @@ final class KafkaReceiver implements ReceiverInterface, CloseableTransportInterf
         }
 
         $this->pending = $message;
-        $this->receipt = new KafkaReceivedStamp($this->topic, $message->partition, $message->offset, $message->key, $encoded['headers']);
+        $receipt = new KafkaReceivedStamp($this->topic, $message->partition, $message->offset, $message->key, $encoded['headers']);
 
+        $this->receipt = \WeakReference::create($receipt);
         $id = new TransportMessageIdStamp($this->topic.':'.$message->partition.':'.$message->offset);
 
-        return [$envelope->withoutAll(TransportMessageIdStamp::class)->with($this->receipt, $id)];
+        return [$envelope->withoutAll(TransportMessageIdStamp::class)->with($receipt, $id)];
     }
 
     public function ack(Envelope $envelope): void
     {
-        if (null === $this->receipt || $this->receipt !== $envelope->last(KafkaReceivedStamp::class)) {
+        if (null === ($receipt = $this->receipt?->get()) || $receipt !== $envelope->last(KafkaReceivedStamp::class)) {
             throw new LogicException('The envelope does not belong to the current Kafka delivery.');
         }
 

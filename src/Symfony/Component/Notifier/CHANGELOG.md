@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Use the `Retry-After` header of rate limited responses as the delay before Messenger retries a message
+ * Add the `transliterate_sms` option and `TransliterateSmsListener` to replace the letters and the punctuation that make an SMS switch to Unicode
  * Add a `$dispatcher` argument to `EmailChannel` to dispatch a queued Mailer `MessageEvent` before sending an email to the message bus
 
 8.2

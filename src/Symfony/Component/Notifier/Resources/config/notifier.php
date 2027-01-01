@@ -24,6 +24,7 @@ use Symfony\Component\Notifier\Chatter;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\EventListener\NotificationLoggerListener;
 use Symfony\Component\Notifier\EventListener\SendFailedMessageToNotifierListener;
+use Symfony\Component\Notifier\EventListener\TransliterateSmsListener;
 use Symfony\Component\Notifier\FlashMessage\DefaultFlashMessageImportanceMapper;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\DesktopMessage;
@@ -98,6 +99,9 @@ return static function (ContainerConfigurator $container) {
 
         ->set('notifier.failed_message_listener', SendFailedMessageToNotifierListener::class)
             ->args([service('notifier')])
+
+        ->set('notifier.transliterate_sms_listener', TransliterateSmsListener::class)
+            ->tag('kernel.event_subscriber')
 
         ->set('chatter', Chatter::class)
             ->args([

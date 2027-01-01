@@ -27,8 +27,10 @@ use Symfony\Component\Notifier\Bridge as NotifierBridge;
 use Symfony\Component\Notifier\Bridge\FakeChat\FakeChatTransportFactory;
 use Symfony\Component\Notifier\Bridge\FakeSms\FakeSmsTransportFactory;
 use Symfony\Component\Notifier\DependencyInjection\RemoveMissingDependenciesPass;
+use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Component\Notifier\Transport\TransportFactoryInterface as NotifierTransportFactoryInterface;
+use Symfony\Component\String\UnicodeString;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
 use Symfony\Component\Webhook\Controller\WebhookController;
 
@@ -66,6 +68,7 @@ class NotifierBundle extends AbstractBundle
                     ->prototype('scalar')->end()
                 ->end()
                 ->booleanNode('notification_on_failed_messages')->resolvesAtCompileTime()->defaultFalse()->end()
+                ->booleanNode('transliterate_sms')->resolvesAtCompileTime()->defaultFalse()->info('Replaces letters and punctuation like "ê" or "’" in SMS, to keep 160 characters per SMS instead of 70.')->end()
                 ->arrayNode('channel_policy')
                     ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
@@ -119,6 +122,12 @@ class NotifierBundle extends AbstractBundle
             } else {
                 $container->getDefinition($serviceId)->replaceArgument(1, $messageBus ? new Reference($messageBus) : new Reference('messenger.default_bus', ContainerInterface::NULL_ON_INVALID_REFERENCE));
             }
+        }
+
+        if (!$config['transliterate_sms']) {
+            $container->removeDefinition('notifier.transliterate_sms_listener');
+        } elseif (!class_exists(UnicodeString::class)) {
+            throw new LogicException('Transliterating SMS cannot be enabled as the String component is not installed. Try running "composer require symfony/string".');
         }
 
         // read by DefaultMessageBusPass, which wires the channels when a default message bus is registered

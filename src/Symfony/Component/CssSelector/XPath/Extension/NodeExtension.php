@@ -328,7 +328,7 @@ class NodeExtension extends AbstractExtension
             $node instanceof Node\PseudoNode => new Node\PseudoNode($this->withElement($node->getSelector(), $element), $node->getIdentifier()),
             $node instanceof Node\ClassNode => new Node\ClassNode($this->withElement($node->getSelector(), $element), $node->getName()),
             $node instanceof Node\HashNode => new Node\HashNode($this->withElement($node->getSelector(), $element), $node->getId()),
-            $node instanceof Node\AttributeNode => new Node\AttributeNode($this->withElement($node->getSelector(), $element), $node->getNamespace(), $node->getAttribute(), $node->getOperator(), $node->getValue()),
+            $node instanceof Node\AttributeNode => new Node\AttributeNode($this->withElement($node->getSelector(), $element), $node->getNamespace(), $node->getAttribute(), $node->getOperator(), $node->getValue(), $node->isCaseInsensitive()),
             $node instanceof Node\NegationNode => new Node\NegationNode($this->withElement($node->getSelector(), $element), $node->getSubSelector()),
             $node instanceof Node\MatchingNode => new Node\MatchingNode($this->withElement($node->selector, $element), $node->arguments),
             $node instanceof Node\SpecificityAdjustmentNode => new Node\SpecificityAdjustmentNode($this->withElement($node->selector, $element), $node->arguments),

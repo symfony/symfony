@@ -71,6 +71,7 @@ class HandleMessageMiddleware implements MiddlewareInterface
 
             $this->dispatcher?->dispatch(new HandlerStartingEvent($envelope, $handlerDescriptor));
 
+            $start = null !== $this->dispatcher ? hrtime(true) : 0;
             $e = null;
             $ack = null;
             $ackPending = false;
@@ -91,16 +92,16 @@ class HandleMessageMiddleware implements MiddlewareInterface
                 if ($batchHandler && $ackStamp = $envelope->last(AckStamp::class)) {
                     $dispatcher = $this->dispatcher;
                     $handledBefore = \count($handledStamps);
-                    $ack = new Acknowledger(get_debug_type($batchHandler), static function (?\Throwable $e = null, $result = null) use ($envelope, $ackStamp, $handlerDescriptor, $dispatcher, &$handledStamps, $handledBefore) {
+                    $ack = new Acknowledger(get_debug_type($batchHandler), static function (?\Throwable $e = null, $result = null) use ($envelope, $ackStamp, $handlerDescriptor, $dispatcher, $start, &$handledStamps, $handledBefore) {
                         if (null !== $e) {
-                            $dispatcher?->dispatch(new HandlerFailureEvent($envelope, $handlerDescriptor, $e));
+                            $dispatcher?->dispatch(new HandlerFailureEvent($envelope, $handlerDescriptor, $e, (hrtime(true) - $start) / 1e9));
                             // a retry must skip the handlers that succeeded after this batch handler
                             // a nack sent during the dispatch must not wait for them, since outer middlewares may undo their work
                             $envelope = $envelope->with(...\array_slice($handledStamps, $handledBefore));
                             $e = new HandlerFailedException($envelope, [$handlerDescriptor->getName() => $e]);
                         } else {
                             $envelope = $envelope->with(HandledStamp::fromDescriptor($handlerDescriptor, $result));
-                            $dispatcher?->dispatch(new HandlerSuccessEvent($envelope, $handlerDescriptor));
+                            $dispatcher?->dispatch(new HandlerSuccessEvent($envelope, $handlerDescriptor, (hrtime(true) - $start) / 1e9));
                         }
 
                         $ackStamp->ack($envelope, $e);
@@ -138,9 +139,9 @@ class HandleMessageMiddleware implements MiddlewareInterface
             // at the earliest, and the event is then dispatched by the callback above
             if (null !== $this->dispatcher && !$ack?->isAcknowledged()) {
                 if (null !== $e) {
-                    $this->dispatcher->dispatch(new HandlerFailureEvent($envelope, $handlerDescriptor, $e));
+                    $this->dispatcher->dispatch(new HandlerFailureEvent($envelope, $handlerDescriptor, $e, (hrtime(true) - $start) / 1e9));
                 } elseif (!$ackPending) {
-                    $this->dispatcher->dispatch(new HandlerSuccessEvent($envelope, $handlerDescriptor));
+                    $this->dispatcher->dispatch(new HandlerSuccessEvent($envelope, $handlerDescriptor, (hrtime(true) - $start) / 1e9));
                 }
             }
         }

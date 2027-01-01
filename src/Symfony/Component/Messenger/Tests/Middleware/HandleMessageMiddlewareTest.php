@@ -870,6 +870,8 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $this->assertSame($successHandlerDescriptor, $events[0]->handlerDescriptor);
 
         $this->assertInstanceOf(HandlerSuccessEvent::class, $events[1]);
+        $this->assertIsFloat($events[1]->duration);
+        $this->assertGreaterThanOrEqual(0, $events[1]->duration);
         $this->assertSame($successHandlerDescriptor, $events[1]->handlerDescriptor);
         $this->assertSame($successHandlerDescriptor->getName(), $events[1]->envelope->last(HandledStamp::class)->getHandlerName());
 
@@ -877,6 +879,8 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $this->assertSame($failureHandlerDescriptor, $events[2]->handlerDescriptor);
 
         $this->assertInstanceOf(HandlerFailureEvent::class, $events[3]);
+        $this->assertIsFloat($events[3]->duration);
+        $this->assertGreaterThanOrEqual(0, $events[3]->duration);
         $this->assertSame($failureHandlerDescriptor, $events[3]->handlerDescriptor);
         $this->assertSame($exception, $events[3]->exception);
     }
@@ -919,10 +923,12 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
 
         $middleware->handle(new Envelope($first, [new AckStamp($ack)]), new StackMiddleware());
 
+        $queuedAt = hrtime(true);
         // the message is only queued at this point: no outcome yet
         $this->assertCount(1, $dispatcher->events);
         $this->assertInstanceOf(HandlerStartingEvent::class, $dispatcher->events[0]);
 
+        $waitingTime = (hrtime(true) - $queuedAt) / 1e9;
         // the second message fills the batch, which flushes both
         $middleware->handle(new Envelope($second, [new AckStamp($ack)]), new StackMiddleware());
 
@@ -930,9 +936,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $this->assertCount(4, $events);
         $this->assertInstanceOf(HandlerStartingEvent::class, $events[1]);
         $this->assertInstanceOf(HandlerSuccessEvent::class, $events[2]);
+        $this->assertGreaterThanOrEqual($waitingTime, $events[2]->duration);
         $this->assertSame($first, $events[2]->envelope->getMessage());
         $this->assertSame($first, $events[2]->envelope->last(HandledStamp::class)->getResult());
         $this->assertInstanceOf(HandlerSuccessEvent::class, $events[3]);
+        $this->assertIsFloat($events[3]->duration);
         $this->assertSame($second, $events[3]->envelope->getMessage());
     }
 
@@ -1036,6 +1044,8 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $this->assertCount(2, $events);
         $this->assertInstanceOf(HandlerStartingEvent::class, $events[0]);
         $this->assertInstanceOf(HandlerFailureEvent::class, $events[1]);
+        $this->assertIsFloat($events[1]->duration);
+        $this->assertGreaterThanOrEqual(0, $events[1]->duration);
         $this->assertSame('nacked', $events[1]->exception->getMessage());
     }
 

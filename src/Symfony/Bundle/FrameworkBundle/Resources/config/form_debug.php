@@ -23,10 +23,14 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 inline_service(ResolvedFormTypeFactory::class),
                 service('data_collector.form'),
+                service('profiler.is_disabled_state_checker')->nullOnInvalid(),
             ])
 
         ->set('form.type_extension.form.data_collector', DataCollectorTypeExtension::class)
-            ->args([service('data_collector.form')])
+            ->args([
+                service('data_collector.form'),
+                service('profiler.is_disabled_state_checker')->nullOnInvalid(),
+            ])
             ->tag('form.type_extension')
 
         ->set('data_collector.form.extractor', FormDataExtractor::class)

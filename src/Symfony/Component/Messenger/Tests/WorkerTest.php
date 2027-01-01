@@ -2960,6 +2960,52 @@ class WorkerTest extends TestCase
         $this->assertSame(['handler result'], \array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $failures['Hey']->getEnvelope()->all(HandledStamp::class)));
     }
 
+    public function testRetrySkipsTheHandlerThatSucceededWhenTheDispatchThatFlushedTheBatchFails()
+    {
+        $batchHandler = $this->createCoordinatedBatchHandler(2, false);
+        $failOnFlush = new class implements MiddlewareInterface {
+            public bool $fails = true;
+
+            public function handle(Envelope $envelope, StackInterface $stack): Envelope
+            {
+                $envelope = $stack->next()->handle($envelope, $stack);
+
+                if ($this->fails && $envelope->last(FlushBatchHandlersStamp::class)) {
+                    throw new \RuntimeException('Commit failed.');
+                }
+
+                return $envelope;
+            }
+        };
+        $ordinaryCalls = 0;
+        $bus = new MessageBus([$failOnFlush, new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [
+                new HandlerDescriptor($batchHandler),
+                static function () use (&$ordinaryCalls) {
+                    ++$ordinaryCalls;
+                },
+            ],
+        ]))]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+            $event->getWorker()->stop();
+        });
+
+        $receiver = new DummyReceiver([[new Envelope(new DummyMessage('Hey'))]]);
+        (new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock()))->run();
+
+        $this->assertSame(1, $receiver->getRejectCount());
+        $failOnFlush->fails = false;
+        $retry = $receiver->getRejectedEnvelopes()[0]->withoutAll(AckStamp::class)->withoutAll(NoAutoAckStamp::class);
+        $receiver = new DummyReceiver([[$retry]]);
+
+        (new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock()))->run();
+
+        $this->assertSame(1, $receiver->getAcknowledgeCount());
+        $this->assertSame(2, $batchHandler->calls);
+        $this->assertSame(1, $ordinaryCalls);
+    }
+
     public function testEveryPendingBatchHandlerIsFlushed()
     {
         $first = $this->createCoordinatedBatchHandler(2, false);
@@ -3280,7 +3326,7 @@ class WorkerTest extends TestCase
         $this->assertSame(3, $receiver->getRejectCount());
         $this->assertSame(['Hey', 'Joe', 'Bob'], array_keys($failures));
 
-        $this->assertSame([], $failures['Hey']->getEnvelope()->all(HandledStamp::class));
+        $this->assertSame(['Closure'], \array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $failures['Hey']->getEnvelope()->all(HandledStamp::class)));
         $this->assertStringContainsString('was flushed during the dispatch of another message, and that dispatch failed.', $failures['Hey']->getMessage());
         $this->assertSame(['Batch failed.'], \array_map(static fn (\Throwable $e) => $e->getMessage(), array_values($failures['Joe']->getWrappedExceptions())));
     }
@@ -3450,6 +3496,48 @@ class WorkerTest extends TestCase
         $this->assertSame(['Flush failed.'], \array_map(static fn (\Throwable $e) => $e->getMessage(), array_values($failures[0]->getWrappedExceptions())));
         $this->assertSame(['handler'], \array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $failures[0]->getEnvelope()->all(HandledStamp::class)));
         $this->assertSame(['handler'], \array_map(static fn (HandledStamp $stamp) => $stamp->getHandlerName(), $receiver->getRejectedEnvelopes()[0]->all(HandledStamp::class)));
+    }
+
+    public function testFailedFlushDropsTheHandledStampOfTheBatchHandlersThatAMiddlewarePreventedFromRunning()
+    {
+        $receiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('Hey'))],
+        ]);
+
+        $failToBegin = new class implements MiddlewareInterface {
+            public function handle(Envelope $envelope, StackInterface $stack): Envelope
+            {
+                if ($envelope->last(FlushBatchHandlersStamp::class)) {
+                    throw new \RuntimeException('Database is down.');
+                }
+
+                return $stack->next()->handle($envelope, $stack);
+            }
+        };
+
+        $batchHandler = new DummyBatchHandler();
+        $bus = new MessageBus([$failToBegin, new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [
+                new HandlerDescriptor($batchHandler),
+                new HandlerDescriptor(static fn () => 'handler result', ['alias' => 'handler']),
+            ],
+        ]))]);
+
+        $failures = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+            $failures[] = $event->getThrowable()->getMessage();
+        });
+
+        $worker = new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock());
+        $worker->run();
+        // the batch handler still has the message
+        $batchHandler->flush(true);
+
+        $this->assertSame(1, $receiver->getRejectCount());
+        $this->assertSame(['Database is down.'], $failures);
+        $this->assertSame(['handler result'], \array_map(static fn (HandledStamp $stamp) => $stamp->getResult(), $receiver->getRejectedEnvelopes()[0]->all(HandledStamp::class)));
     }
 
     public function testFailedFlushRejectsTheMessageWhenNoBatchHandlerReported()

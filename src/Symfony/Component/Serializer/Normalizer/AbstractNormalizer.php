@@ -442,14 +442,17 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                         }
 
                         $variadicParameters = [];
+                        $variadicContext = $attributeContext;
                         foreach ($data[$key] as $parameterKey => $parameterData) {
                             if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) + \count($context['extra_attributes_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
                                 // the errors collected so far are reported without denormalizing the remaining items
                                 break;
                             }
 
+                            $variadicContext['deserialization_path'] = \sprintf('%s[%s]', $attributeContext['deserialization_path'] ?? $paramName, $parameterKey);
+
                             try {
-                                $variadicParameters[$parameterKey] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $attributeContext, $format);
+                                $variadicParameters[$parameterKey] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $variadicContext, $format);
                             } catch (NotNormalizableValueException $exception) {
                                 if ($skipInvalidAttributes) {
                                     continue;

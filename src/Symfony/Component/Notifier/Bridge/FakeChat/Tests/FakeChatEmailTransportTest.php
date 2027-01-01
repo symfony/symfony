@@ -26,7 +26,7 @@ final class FakeChatEmailTransportTest extends TransportTestCase
 {
     public static function createTransport(?HttpClientInterface $client = null, ?string $transportName = null): FakeChatEmailTransport
     {
-        $transport = (new FakeChatEmailTransport(new DummyMailer(), 'recipient@email.net', 'sender@email.net', $client ?? new MockHttpClient()));
+        $transport = new FakeChatEmailTransport(new DummyMailer(), 'recipient@email.net', 'sender@email.net', $client ?? new MockHttpClient());
 
         if (null !== $transportName) {
             $transport->setHost($transportName);
@@ -60,7 +60,7 @@ final class FakeChatEmailTransportTest extends TransportTestCase
 
         $mailer = new DummyMailer();
 
-        $transport = (new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net'));
+        $transport = new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net');
         $transport->setHost($transportName);
 
         $transport->send($message);
@@ -83,7 +83,7 @@ final class FakeChatEmailTransportTest extends TransportTestCase
 
         $mailer = new DummyMailer();
 
-        $transport = (new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net'));
+        $transport = new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net');
         $transport->setHost($transportName);
 
         $transport->send($message);
@@ -106,7 +106,7 @@ final class FakeChatEmailTransportTest extends TransportTestCase
 
         $mailer = new DummyMailer();
 
-        $transport = (new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net'));
+        $transport = new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net');
         $transport->setHost($transportName);
 
         $transport->send($message);
@@ -130,7 +130,7 @@ final class FakeChatEmailTransportTest extends TransportTestCase
 
         $mailer = new DummyMailer();
 
-        $transport = (new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net'));
+        $transport = new FakeChatEmailTransport($mailer, $to = 'recipient@email.net', $from = 'sender@email.net');
         $transport->setHost($transportName);
 
         $transport->send($message);

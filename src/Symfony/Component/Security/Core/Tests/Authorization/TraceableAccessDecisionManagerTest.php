@@ -394,6 +394,31 @@ class TraceableAccessDecisionManagerTest extends TestCase
         ];
     }
 
+    public function testDecisionsAreNotLoggedWhileDisabled()
+    {
+        $disabled = true;
+        $voter = $this->createStub(VoterInterface::class);
+        $sut = new TraceableAccessDecisionManager(new AccessDecisionManager([$voter]), static function () use (&$disabled) { return $disabled; });
+        $voter->method('vote')->willReturnCallback(static function (TokenInterface $token, $subject, array $attributes) use ($sut, $voter) {
+            $sut->addVoterVote($voter, $attributes, VoterInterface::ACCESS_GRANTED);
+
+            return VoterInterface::ACCESS_GRANTED;
+        });
+
+        $token = new NullToken();
+
+        $this->assertTrue($sut->decide($token, ['attr1'], new \stdClass(), $accessDecision = new AccessDecision()));
+        $this->assertTrue($accessDecision->isGranted);
+        $this->assertSame([], $sut->getDecisionLog());
+        $this->assertSame([], $sut->getVoters());
+
+        $disabled = false;
+        $sut->decide($token, ['attr2']);
+
+        $this->assertSame([['attr2']], array_column($sut->getDecisionLog(), 'attributes'));
+        $this->assertCount(1, $sut->getDecisionLog()[0]['voterDetails']);
+    }
+
     public function testResetClearsTheDecisionLog()
     {
         $voter = $this->createStub(VoterInterface::class);

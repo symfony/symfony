@@ -1820,8 +1820,12 @@ class Request
 
         foreach ($preferredLanguages as $language) {
             foreach (self::getLanguageCombinations($language) as $combination) {
+                if (\in_array($combination, $locales, true)) {
+                    return $combination;
+                }
+
                 foreach ($locales as $locale) {
-                    if ($locale === $combination || str_starts_with($locale, $combination.'_')) {
+                    if (str_starts_with($locale, $combination.'_')) {
                         return $locale;
                     }
                 }
@@ -2212,7 +2216,7 @@ class Request
             'problem' => ['application/problem+json'],
             'hal' => ['application/hal+json', 'application/hal+xml'],
             'jsonapi' => ['application/vnd.api+json'],
-            'yaml' => ['text/yaml', 'application/x-yaml'],
+            'yaml' => ['text/yaml', 'application/x-yaml', 'application/yaml', 'text/x-yaml'],
             'wbxml' => ['application/vnd.wap.wbxml'],
             'pdf' => ['application/pdf'],
             'csv' => ['text/csv'],

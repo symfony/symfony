@@ -1,0 +1,17 @@
+{
+  "type": "message.unsubscribed",
+  "timestamp": "2024-10-28T18:30:01.797985335Z",
+  "data": {
+    "account_id": "4cdd7bdd-294e-4762-892f-83d40abf5a87",
+    "event": "on_unsubscribed",
+    "from": "info@example.com",
+    "recipient": "someone@example.com",
+    "subject": "Sample email for testing webhooks",
+    "message_id_header": "message-id-header",
+    "is_bot": false,
+    "unsubscribe": {
+      "method": "one_click"
+    },
+    "id": "ahasend-message-id"
+  }
+}

@@ -548,12 +548,11 @@ class Worker
                 $this->failHeldAcks($heldAcks);
 
                 if (!$deferredMessage->acked) {
-                    $envelope = $envelope->withoutAll(NoAutoAckStamp::class);
+                    // a retry must run the batch handlers whose flush failed, which are all of them when the failure doesn't come from a handler
+                    $failed = $e instanceof HandlerFailedException ? $e->getWrappedExceptions() : array_flip(\array_map(static fn (NoAutoAckStamp $stamp) => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class)));
+                    $envelope = $envelope->withoutAll(NoAutoAckStamp::class)->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !isset($failed[$stamp->getHandlerName()])));
 
                     if ($e instanceof HandlerFailedException) {
-                        // a retry must run the batch handlers whose flush failed
-                        $failed = $e->getWrappedExceptions();
-                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !isset($failed[$stamp->getHandlerName()])));
                         $e = new HandlerFailedException($envelope, $failed);
                     }
 

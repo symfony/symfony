@@ -32,6 +32,11 @@ use Symfony\Component\String\Exception\InvalidArgumentException;
  */
 class UnicodeString extends AbstractUnicodeString
 {
+    /**
+     * Matches the chars that grapheme_strpos() and the like can ignore, e.g. U+200B, and a few more.
+     */
+    private const IGNORABLE_CHARS = '/[^\p{L}\p{N}\p{P}\p{S}\p{Zs}\t-\r]|[\p{Lm}\x{180A}\x{1CD3}\x{FE73}]/u';
+
     private static array $trimChars = [];
 
     public function __construct(string $string = '')
@@ -191,7 +196,12 @@ class UnicodeString extends AbstractUnicodeString
             return null;
         }
 
-        return false === $i ? null : $i;
+        if ($this->ignoreCase || !preg_match(self::IGNORABLE_CHARS, $needle) && !preg_match(self::IGNORABLE_CHARS, $this->string)) {
+            return false === $i ? null : $i;
+        }
+
+        // grapheme_strpos() ignored some chars, so its result can be wrong
+        return $this->findGraphemes($this->string, $needle, \strlen(grapheme_substr($this->string, 0, $offset)));
     }
 
     public function indexOfLast(string|iterable|AbstractString $needle, int $offset = 0): ?int
@@ -227,7 +237,12 @@ class UnicodeString extends AbstractUnicodeString
             return null;
         }
 
-        return false === $i ? null : $i;
+        if ($this->ignoreCase || !preg_match(self::IGNORABLE_CHARS, $needle) && !preg_match(self::IGNORABLE_CHARS, $string)) {
+            return false === $i ? null : $i;
+        }
+
+        // grapheme_strrpos() ignored some chars, so its result can be wrong
+        return $this->findGraphemes($string, $needle, \strlen(grapheme_substr($string, 0, $offset)), true);
     }
 
     public function join(array $strings, ?string $lastGlue = null): static
@@ -675,6 +690,47 @@ class UnicodeString extends AbstractUnicodeString
         }
 
         return false === ($i = $this->search(substr($haystack, $offset), $needle, $length)) ? false : $offset + $i;
+    }
+
+    /**
+     * Returns the grapheme index of the first occurrence of $needle that starts and ends on grapheme boundaries,
+     * from byte $offset on, or of the last one when $reverse is true.
+     */
+    private function findGraphemes(string $string, string $needle, int $offset, bool $reverse = false): ?int
+    {
+        $length = \strlen($needle);
+        $boundaries = null;
+        $i = $reverse ? strrpos($string, $needle, $offset) : strpos($string, $needle, $offset);
+
+        while (false !== $i) {
+            if (null === $boundaries) {
+                // Check the first occurrence without listing the graphemes of $string
+                $j = grapheme_strlen(substr($string, 0, $i));
+                $k = grapheme_strlen(substr($string, 0, $i + $length));
+
+                if ($i === \strlen(grapheme_substr($string, 0, $j)) && $i + $length === \strlen(grapheme_substr($string, 0, $k))) {
+                    return $j;
+                }
+
+                $boundaries = [0 => 0];
+
+                for ($next = 0, $j = 0; isset($string[$next]) && false !== grapheme_extract($string, 1, \GRAPHEME_EXTR_COUNT, $next, $next);) {
+                    $boundaries[$next] = ++$j;
+                }
+            } elseif (isset($boundaries[$i], $boundaries[$i + $length])) {
+                return $boundaries[$i];
+            }
+
+            if (!$reverse) {
+                $i = strpos($string, $needle, $i + 1);
+            } elseif ($offset < $i && false !== $i = strrpos($string, $needle, $i - 1 - \strlen($string))) {
+                $i = $offset <= $i ? $i : false;
+            } else {
+                $i = false;
+            }
+        }
+
+        return null;
     }
 
     private function isGraphemeBoundary(int $i): bool

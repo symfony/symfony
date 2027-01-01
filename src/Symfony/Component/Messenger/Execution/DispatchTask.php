@@ -203,13 +203,10 @@ final class DispatchTask implements Task
             if ($e = self::dispatchFlush($bus, $channel, $envelope->withoutAll(AckStamp::class)->with(new FlushBatchHandlersStamp(false !== $force)), $heldAcks)) {
                 if (!$deferredMessage->acked) {
                     $ackStamp = $envelope->last(AckStamp::class);
+                    // a retry must run the batch handlers whose flush failed, which are all of them when the failure doesn't come from a handler
+                    $failed = $e instanceof HandlerFailedException ? $e->getWrappedExceptions() : array_flip(array_map(static fn (NoAutoAckStamp $stamp) => $stamp->getHandlerDescriptor()->getName(), $envelope->all(NoAutoAckStamp::class)));
                     $envelope = ParallelExecutionFailureSanitizer::decorateFailedEnvelope($envelope);
-
-                    if ($e instanceof HandlerFailedException) {
-                        // a retry must run the batch handlers whose flush failed
-                        $failed = $e->getWrappedExceptions();
-                        $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !isset($failed[$stamp->getHandlerName()])));
-                    }
+                    $envelope = $envelope->withoutAll(HandledStamp::class)->with(...array_filter($envelope->all(HandledStamp::class), static fn (HandledStamp $stamp) => !isset($failed[$stamp->getHandlerName()])));
 
                     if ($ackStamp) {
                         // the acks that the batch sent during the flush come first, and this failure is ignored when they already gave the message its outcome

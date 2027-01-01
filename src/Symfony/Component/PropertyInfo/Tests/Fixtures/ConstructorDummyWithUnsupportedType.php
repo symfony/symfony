@@ -14,7 +14,7 @@ namespace Symfony\Component\PropertyInfo\Tests\Fixtures;
 class ConstructorDummyWithUnsupportedType
 {
     /**
-     * @param int-mask-of<1|2|4> $flags
+     * @param key-of<int> $flags
      */
     public function __construct(int $flags)
     {

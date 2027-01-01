@@ -99,7 +99,8 @@ class HandleMessageMiddleware implements MiddlewareInterface
                             $envelope = $envelope->with(...\array_slice($handledStamps, $handledBefore));
                             $e = new HandlerFailedException($envelope, [$handlerDescriptor->getName() => $e]);
                         } else {
-                            $envelope = $envelope->with(HandledStamp::fromDescriptor($handlerDescriptor, $result));
+                            // the worker turns this ack into a failure when the dispatch that flushed the batch fails
+                            $envelope = $envelope->with(...\array_slice($handledStamps, $handledBefore))->with(HandledStamp::fromDescriptor($handlerDescriptor, $result));
                             $dispatcher?->dispatch(new HandlerSuccessEvent($envelope, $handlerDescriptor));
                         }
 

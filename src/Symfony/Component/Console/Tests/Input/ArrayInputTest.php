@@ -18,6 +18,7 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Input\StringInput;
 
 class ArrayInputTest extends TestCase
 {
@@ -628,5 +629,86 @@ class ArrayInputTest extends TestCase
     {
         $this->assertSame('--foo='.escapeshellarg('').' -b '.escapeshellarg(''), (string) new ArrayInput(['--foo' => '', '-b' => '']));
         $this->assertSame('--foo='.escapeshellarg('').' --foo=bar', (string) new ArrayInput(['--foo' => ['', 'bar']]));
+    }
+
+    #[DataProvider('provideArgumentsStartingWithADash')]
+    public function testToStringSeparatesArgumentsStartingWithADash(array $parameters, string $expected)
+    {
+        $input = new ArrayInput(['command' => 'foo'] + $parameters);
+        $this->assertSame($expected, (string) $input);
+
+        $definition = new InputDefinition([
+            new InputArgument('command'),
+            new InputArgument('since'),
+            new InputArgument('names', InputArgument::IS_ARRAY),
+            new InputOption('limit', 'l', InputOption::VALUE_REQUIRED),
+            new InputOption('force', null, InputOption::VALUE_NONE),
+        ]);
+        $parsedInput = new StringInput((string) $input);
+        $this->assertSame('foo', $parsedInput->getFirstArgument());
+
+        $input->bind($definition);
+        $parsedInput->bind($definition);
+        $this->assertSame($input->getArguments(), $parsedInput->getArguments());
+        $this->assertSame($input->getOptions(), $parsedInput->getOptions());
+    }
+
+    public static function provideArgumentsStartingWithADash(): iterable
+    {
+        yield 'short option lookalike' => [['since' => '-1 day'], 'foo -- '.escapeshellarg('-1 day')];
+        yield 'long option lookalike' => [['since' => '--force'], 'foo -- --force'];
+        yield 'separator' => [['since' => '--'], 'foo -- --'];
+        yield 'array argument' => [['since' => 'now', 'names' => ['a', '-b', 'c']], 'foo now -- a -b c'];
+        yield 'followed by options' => [['since' => '-1', '-l' => '3', 'names' => ['a'], '--force' => true], 'foo -l 3 --force -- -1 a'];
+        yield 'single dash' => [['since' => '-', '-l' => '3'], 'foo - -l 3'];
+    }
+
+    public function testToStringKeepsOptionsGivenWithoutAName()
+    {
+        $this->assertSame('foo bar --force', (string) new ArrayInput(['command' => 'foo', 'bar', '--force']));
+        $this->assertSame('foo --force -- -1 bar', (string) new ArrayInput(['command' => 'foo', 'since' => '-1', '--force', 'bar']));
+    }
+
+    public function testToStringDoesNotRepeatTheSeparator()
+    {
+        $this->assertSame('foo -- -1', (string) new ArrayInput(['command' => 'foo', '--', 'since' => '-1']));
+        $this->assertSame('foo -- -1 --force', (string) new ArrayInput(['command' => 'foo', '--', '-1', '--force']));
+        $this->assertSame('foo bar --', (string) new ArrayInput(['command' => 'foo', 'bar', '--']));
+    }
+
+    public function testToStringWithStringableArgument()
+    {
+        $argument = new class(new \stdClass()) implements \Stringable {
+            public function __construct(
+                private object $object,
+            ) {
+            }
+
+            public function __toString(): string
+            {
+                return '-1';
+            }
+        };
+
+        $this->assertSame('foo -- -1', (string) new ArrayInput(['command' => 'foo', 'since' => $argument]));
+    }
+
+    #[DataProvider('provideValuesWithBackslashes')]
+    public function testToStringKeepsBackslashes(string $value, string $expected)
+    {
+        $input = new ArrayInput(['class' => $value, 'names' => [$value], '--foo' => $value, '--bar' => [$value], '-b' => $value]);
+        $this->assertSame("$expected $expected --foo=$expected --bar=$expected -b $expected", (string) $input);
+
+        $parsedInput = new StringInput((string) $input);
+        $this->assertSame([$value, $value, '--foo='.$value, '--bar='.$value, '-b', $value], $parsedInput->getRawTokens());
+    }
+
+    public static function provideValuesWithBackslashes(): iterable
+    {
+        yield 'class name' => ['App\Entity\User', 'App\\\\Entity\\\\User'];
+        yield 'leading backslash' => ['\App', escapeshellarg('').'\\\\App'];
+        yield 'trailing backslash' => ['App\\', 'App\\\\'.escapeshellarg('')];
+        yield 'consecutive backslashes' => ['a\\\\b', 'a\\\\'.escapeshellarg('').'\\\\b'];
+        yield 'with spaces' => ['a b\n c', escapeshellarg('a b').'\\\\'.escapeshellarg('n c')];
     }
 }

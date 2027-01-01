@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\OneSignal\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\OneSignal\OneSignalOptions;
@@ -20,6 +21,7 @@ use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
+use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\Test\TransportTestCase;
 use Symfony\Component\Notifier\Tests\Transport\DummyMessage;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -56,8 +58,9 @@ final class OneSignalTransportTest extends TransportTestCase
 
     public static function toStringProvider(): iterable
     {
+        yield ['onesignal://9fb175f0-0b32-4e99-ae97-bd228b9eb246@api.onesignal.com', new OneSignalTransport('9fb175f0-0b32-4e99-ae97-bd228b9eb246', 'os_v2_app_z4akfa25', null, new MockHttpClient())];
         yield ['onesignal://9fb175f0-0b32-4e99-ae97-bd228b9eb246@onesignal.com', self::createTransport()];
-        yield ['onesignal://9fb175f0-0b32-4e99-ae97-bd228b9eb246@onesignal.com?recipientId=ea345989-d273-4f21-a33b-0c006efc5edb', self::createTransport(null, 'ea345989-d273-4f21-a33b-0c006efc5edb')];
+        yield ['onesignal://9fb175f0-0b32-4e99-ae97-bd228b9eb246@onesignal.com?defaultRecipientId=ea345989-d273-4f21-a33b-0c006efc5edb', self::createTransport(null, 'ea345989-d273-4f21-a33b-0c006efc5edb')];
     }
 
     public static function supportedMessagesProvider(): iterable
@@ -124,6 +127,27 @@ final class OneSignalTransportTest extends TransportTestCase
         $this->assertSame('b98881cc-1e94-4366-bbd9-db8f3429292b', $sentMessage->getMessageId());
     }
 
+    #[DataProvider('apiKeyProvider')]
+    public function testUrlAndAuthorizationDependOnTheApiKey(string $apiKey, string $expectedUrl, string $expectedAuthorization)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []) use ($expectedUrl, $expectedAuthorization): ResponseInterface {
+            $this->assertSame($expectedUrl, $url);
+            $this->assertContains($expectedAuthorization, $options['headers']);
+
+            return new JsonMockResponse(['id' => 'b98881cc-1e94-4366-bbd9-db8f3429292b']);
+        });
+
+        $transport = new OneSignalTransport('9fb175f0-0b32-4e99-ae97-bd228b9eb246', $apiKey, 'ea345989-d273-4f21-a33b-0c006efc5edb', $client);
+
+        $this->assertSame('b98881cc-1e94-4366-bbd9-db8f3429292b', $transport->send(new PushMessage('Hello', 'World'))->getMessageId());
+    }
+
+    public static function apiKeyProvider(): iterable
+    {
+        yield 'legacy key' => ['ZGYxNjQ4MTUtZjM5Zi00', 'https://onesignal.com/api/v1/notifications', 'Authorization: Basic ZGYxNjQ4MTUtZjM5Zi00'];
+        yield 'App API key' => ['os_v2_app_z4akfa25', 'https://api.onesignal.com/notifications', 'Authorization: Key os_v2_app_z4akfa25'];
+    }
+
     public function testSendExternalIds()
     {
         $expectedBody = json_encode(['app_id' => '9fb175f0-0b32-4e99-ae97-bd228b9eb246', 'headings' => ['en' => 'Hello'], 'contents' => ['en' => 'World'], 'include_aliases' => ['external_id' => ['ea345989-d273-4f21-a33b-0c006efc5edb']], 'target_channel' => 'push']);
@@ -142,5 +166,28 @@ final class OneSignalTransportTest extends TransportTestCase
         $sentMessage = $transport->send(new PushMessage('Hello', 'World', $options));
 
         $this->assertSame('b98881cc-1e94-4366-bbd9-db8f3429292b', $sentMessage->getMessageId());
+    }
+
+    #[DataProvider('messageWithoutContentProvider')]
+    public function testSendMessageWithoutContent(PushMessage $message, string $expectedContent)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []) use ($expectedContent): ResponseInterface {
+            $body = json_decode($options['body'], true);
+            $this->assertSame(['en' => 'Backup failed'], $body['headings']);
+            $this->assertSame(['en' => $expectedContent], $body['contents']);
+
+            return new JsonMockResponse(['id' => 'b98881cc-1e94-4366-bbd9-db8f3429292b']);
+        });
+
+        self::createTransport($client, 'ea345989-d273-4f21-a33b-0c006efc5edb')->send($message);
+    }
+
+    public static function messageWithoutContentProvider(): iterable
+    {
+        yield 'notification' => [PushMessage::fromNotification(new Notification('Backup failed')), 'Backup failed'];
+        yield 'message' => [new PushMessage('Backup failed', ''), 'Backup failed'];
+        yield 'message with options' => [new PushMessage('Backup failed', '', (new OneSignalOptions())->url('https://example.com')), 'Backup failed'];
+        yield 'template' => [new PushMessage('Backup failed', '', new OneSignalOptions(['template_id' => 'be4a8044-bbd6-11e4-a581-000c2940e62c'])), ''];
+        yield 'silent notification' => [new PushMessage('Backup failed', '', new OneSignalOptions(['content_available' => true])), ''];
     }
 }

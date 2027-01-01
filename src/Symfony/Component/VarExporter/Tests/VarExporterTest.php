@@ -12,6 +12,7 @@
 namespace Symfony\Component\VarExporter\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\VarDumper\Test\VarDumperTestTrait;
 use Symfony\Component\VarExporter\Exception\ClassNotFoundException;
@@ -27,6 +28,8 @@ use Symfony\Component\VarExporter\Tests\Fixtures\MySerializable;
 use Symfony\Component\VarExporter\Tests\Fixtures\MyWakeup;
 use Symfony\Component\VarExporter\Tests\Fixtures\Php74Serializable;
 use Symfony\Component\VarExporter\Tests\Fixtures\PrivateFCC;
+use Symfony\Component\VarExporter\Tests\Fixtures\SetHooks;
+use Symfony\Component\VarExporter\Tests\Fixtures\SetHooksChild;
 use Symfony\Component\VarExporter\Tests\Fixtures\SleepUninitialized;
 use Symfony\Component\VarExporter\VarExporter;
 
@@ -383,6 +386,17 @@ class VarExporterTest extends TestCase
         yield 'exception that was cast to string' => [$value];
 
         ini_set('zend.exception_ignore_args', $ignoreArgs);
+    }
+
+    #[RequiresPhp('>=8.4.0')]
+    public function testSetHooksAreNotCalled()
+    {
+        $value = [new SetHooks(9.99, 'foo', 'bar'), new SetHooksChild(1.5, 'foo', 'bar')];
+        $exported = eval('return '.VarExporter::export($value).';');
+
+        $this->assertSame(999, $exported[0]->price);
+        $this->assertSame('#foo', $exported[1]->label);
+        $this->assertEquals($value, $exported);
     }
 
     public function testUnicodeDirectionality()

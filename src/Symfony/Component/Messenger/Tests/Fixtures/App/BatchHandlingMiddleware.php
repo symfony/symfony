@@ -53,6 +53,10 @@ final class BatchHandlingMiddleware implements MiddlewareInterface
         $name = $envelope->last(FlushBatchHandlersStamp::class) ? 'flush' : ($message instanceof DummyMessage ? $message->getMessage() : get_debug_type($message));
         self::$log[] = 'begin '.$name;
 
+        if ('flush' === $name && $message instanceof DummyMessage && 'no flush' === $message->getMessage()) {
+            throw new \RuntimeException('Expected flush failure.');
+        }
+
         if ($message instanceof UnionTypeOneMessage) {
             $envelope = $envelope->with(new DummyStampHoldingAnObject(static fn () => null));
         }

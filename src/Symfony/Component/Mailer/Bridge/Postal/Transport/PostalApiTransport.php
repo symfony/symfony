@@ -95,7 +95,7 @@ final class PostalApiTransport extends AbstractApiTransport
             $payload['headers'] = $headers;
         }
         if ($emails = $email->getReplyTo()) {
-            $payload['reply_to'] = $emails[0]->toString();
+            $payload['reply_to'] = implode(', ', \array_map(static fn (Address $address) => $address->toString(), $emails));
         }
 
         return $payload;
@@ -124,10 +124,7 @@ final class PostalApiTransport extends AbstractApiTransport
                 continue;
             }
 
-            $headers[] = [
-                'key' => $header->getName(),
-                'value' => $header->getBodyAsString(),
-            ];
+            $headers[$header->getName()] = $header->getBodyAsString();
         }
 
         return $headers;

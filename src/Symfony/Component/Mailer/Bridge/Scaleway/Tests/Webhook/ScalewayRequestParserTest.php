@@ -102,7 +102,7 @@ class ScalewayRequestParserTest extends AbstractRequestParserTestCase
             'MessageId' => '9ae5c56c-6c9c-42e5-b0b1-0fe0f8bbdbf7',
             'TopicArn' => self::TOPIC_ARN,
             'Message' => $payload,
-            'Timestamp' => '2026-01-15T10:30:01.000Z',
+            'Timestamp' => '2026-01-15T10:30:01Z',
             'SignatureVersion' => '2',
             'SigningCertURL' => 'https://messaging.s3.fr-par.scw.cloud/certs/cert-11111111.pem',
         ];

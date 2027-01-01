@@ -72,6 +72,19 @@ class DoctrinePostgreSqlNotifyIntegrationTest extends TestCase
         $this->assertSame('{"message": "Hi"}', $connection->get()[0]['body'] ?? null);
     }
 
+    public function testGetPicksUpMessageSentBeforeListenAfterAReconnection()
+    {
+        $connection = $this->createPostgreSqlConnection(0);
+        $this->assertNull($connection->get());
+        $this->assertNull($connection->get());
+        $this->driverConnection->close();
+
+        $sender = new PostgreSqlConnection(['table_name' => 'queue_table'], $this->senderConnection);
+        $sender->send('{"message": "Hi"}', []);
+
+        $this->assertSame('{"message": "Hi"}', $connection->get()[0]['body'] ?? null);
+    }
+
     public function testWaitForNotifyWakesUpOnNotify()
     {
         $connection = $this->createPostgreSqlConnection(self::LONG_TIMEOUT_IN_MS);
@@ -106,6 +119,25 @@ class DoctrinePostgreSqlNotifyIntegrationTest extends TestCase
 
         $this->assertTrue($connection->waitForNotify(self::LONG_TIMEOUT_IN_MS));
         $this->assertLessThan(self::LONG_TIMEOUT_IN_MS / 2000, $this->getElapsedSeconds($startedAt));
+    }
+
+    public function testGetWakesUpWhenAnotherTransportReadTheNotification()
+    {
+        $high = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'high'], $this->driverConnection);
+        $high->setup();
+        $low = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'low'], $this->driverConnection);
+
+        foreach ([1, 2] as $i) {
+            $this->assertNull($high->get());
+            $this->assertNull($low->get());
+        }
+
+        $sender = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'low'], $this->senderConnection);
+        $sender->send('{"message": "Hi"}', []);
+        usleep(100000);
+
+        $this->assertNull($high->get());
+        $this->assertSame('{"message": "Hi"}', $low->get()[0]['body'] ?? null);
     }
 
     public function testWaitForNotifyReturnsFalseWhenTheConnectionIsLostBeforeTheWait()

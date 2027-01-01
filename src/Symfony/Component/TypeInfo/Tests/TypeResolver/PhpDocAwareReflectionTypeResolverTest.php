@@ -203,7 +203,7 @@ class PhpDocAwareReflectionTypeResolverTest extends TestCase
         $resolver = new PhpDocAwareReflectionTypeResolver(TypeResolver::create(), new StringTypeResolver(), new TypeContextFactory(new StringTypeResolver()));
 
         $this->expectException(UnsupportedException::class);
-        $this->expectExceptionMessage('Cannot resolve "int-mask<1, 2>".');
+        $this->expectExceptionMessage('Cannot resolve "key-of<int>".');
 
         $resolver->resolve(new \ReflectionProperty(DummyWithPrefixedPhpDoc::class, 'unsupportedUnprefixedVar'));
     }

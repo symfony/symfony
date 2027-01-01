@@ -827,7 +827,8 @@ final class JsonCrawler implements JsonCrawlerInterface
         $this->chargeNodeBudget(intdiv(\strlen($expr), self::QUERY_BYTES_PER_NODE));
 
         if (JsonPathUtils::isJsonNumber($expr)) {
-            return str_contains($expr, '.') || str_contains(strtolower($expr), 'e') ? (float) $expr : (int) $expr;
+            // decoded like the document, so that an integer beyond PHP_INT_MAX becomes a float instead of being capped
+            return json_decode($expr);
         }
 
         // only validate tokens that look like standalone numbers

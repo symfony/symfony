@@ -18,8 +18,11 @@ use Psr\Cache\CacheItemInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\Exception\LockAcquiringException;
+use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\Lock;
+use Symfony\Component\Lock\LockInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Component\Scheduler\Exception\RuntimeException;
@@ -29,6 +32,7 @@ use Symfony\Component\Scheduler\Generator\MessageGenerator;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
+use Symfony\Component\Scheduler\Trigger\CallbackMessageProvider;
 use Symfony\Component\Scheduler\Trigger\MessageProviderInterface;
 use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
 use Symfony\Component\Scheduler\Trigger\TriggerInterface;
@@ -254,6 +258,46 @@ class MessageGeneratorTest extends TestCase
         $this->assertFalse($messages->valid());
     }
 
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function testRunThatTakesLongerThanTheLockIsNotRepeatedInTurns(int $batchSize)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $batch = \array_slice([(object) ['id' => 'first'], (object) ['id' => 'second']], 0, $batchSize);
+        $next = (object) ['id' => 'next'];
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', new StaticMessageProvider($batch, 'batch')), RecurringMessage::every('1 minute', $next))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+
+        $worker = $createGenerator($key = new Key('scheduler'));
+        $other = $createGenerator($otherKey = new Key('scheduler'));
+        $this->assertSame([], iterator_to_array($worker->getMessages(), false));
+
+        $clock->sleep(60);
+        $messages = $worker->getMessages();
+        $this->assertSame($batch[0], $messages->current());
+
+        // the lock expires, and the other worker starts the same run
+        $store->delete($key);
+        $key->reduceLifetime(0);
+        $otherMessages = $other->getMessages();
+        $this->assertSame($batch[0], $otherMessages->current());
+        $messages->next();
+        $this->assertFalse($messages->valid());
+
+        // the lock expires again before the other worker is done
+        $store->delete($otherKey);
+        $otherKey->reduceLifetime(0);
+        $this->assertSame([...\array_slice($batch, 1), $next], iterator_to_array($worker->getMessages(), false));
+        $otherMessages->next();
+        $this->assertFalse($otherMessages->valid());
+
+        $worker = null;
+        $this->assertSame([], iterator_to_array($other->getMessages(), false));
+        $other = null;
+        $this->assertSame([], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
+    }
+
     #[TestWith([2])]
     #[TestWith([3])]
     public function testStoppingAfterLosingTheLockPreservesBatchProgress(int $sent)
@@ -282,6 +326,65 @@ class MessageGeneratorTest extends TestCase
         unset($messages, $worker);
 
         $this->assertSame([...\array_slice($batch, $sent), $next], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
+    }
+
+    public function testLockIsKeptWhenTheRunsDueAtTheSameTimeTakeLongerThanItsTtl()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $batch = new StaticMessageProvider([(object) ['id' => 'second'], (object) ['id' => 'third']], 'batch');
+        $lock = $this->createLockWithLifetime($lifetime, 30.0);
+        $generator = new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', (object) ['id' => 'first']), RecurringMessage::every('1 minute', $batch))->lock($lock), 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(60);
+        $lifetimes = [];
+        foreach ($generator->getMessages() as $message) {
+            // each message is handled in 20 seconds
+            $lifetimes[$message->id] = $lifetime -= 20;
+        }
+
+        $this->assertSame(['first' => 10.0, 'second' => 10.0, 'third' => 10.0], $lifetimes);
+    }
+
+    public function testRunsAreLeftToTheWorkerThatTookTheLockBeforeItWasRefreshed()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $first = (object) ['id' => 'first'];
+        $second = (object) ['id' => 'second'];
+        $lock = $this->createLockWithLifetime($lifetime, 30.0, $taken);
+        $generator = new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $first), RecurringMessage::every('1 minute', $second))->lock($lock), 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(60);
+        $messages = $generator->getMessages();
+        $this->assertSame($first, $messages->current());
+
+        $lifetime -= 20;
+        $taken = true;
+        $messages->next();
+        $this->assertFalse($messages->valid());
+    }
+
+    public function testRunsAreNotLostWhenTheLockCannotBeRefreshed()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $batch = [(object) ['id' => 'first'], (object) ['id' => 'second'], (object) ['id' => 'third']];
+        $lock = $this->createLockWithLifetime($lifetime, 30.0, $taken, $failure);
+        $generator = new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', new CallbackMessageProvider(static fn () => $batch)))->lock($lock), 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(60);
+        $failure = new LockAcquiringException();
+        $messages = [];
+        try {
+            foreach ($generator->getMessages() as $message) {
+                $messages[] = $message;
+                $lifetime -= 10;
+            }
+            $this->fail('The lock should not be extended until the next run.');
+        } catch (LockAcquiringException) {
+            $this->assertSame($batch, $messages);
+        }
     }
 
     public function testRunIsSavedWhenNoOtherWorkerTookTheExpiredLock()
@@ -675,6 +778,47 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([], iterator_to_array($generator->getMessages(), false));
         $clock->sleep(50);
         $this->assertSame([$first, $a, $b, $last], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testRestartDoesNotLoseARunWithJitter()
+    {
+        for ($i = 0; $i < 20; ++$i) {
+            $clock = new MockClock(self::makeDateTime('22:12:00'));
+            $cache = new ArrayAdapter();
+            $jittered = (object) ['id' => $i];
+            $createGenerator = static fn () => new MessageGenerator((new Schedule())
+                ->add(RecurringMessage::every('1 hour', $jittered, self::makeDateTime('22:13:00'))->withJitter(300), RecurringMessage::every(10, (object) ['id' => 'other']))
+                ->stateful($cache), 'dummy', $clock);
+
+            $runs = 0;
+            // the run is planned at 22:13:00 and must be done until 22:18:00
+            foreach ([0, 70, 30, 240, 60] as $seconds) {
+                $clock->sleep($seconds);
+                foreach ($createGenerator()->getMessages() as $message) {
+                    $runs += $message === $jittered;
+                }
+            }
+
+            $this->assertSame(1, $runs);
+        }
+    }
+
+    public function testRestartDoesNotRepeatARunWithJitter()
+    {
+        for ($i = 0; $i < 50; ++$i) {
+            $clock = new MockClock(self::makeDateTime('22:12:00'));
+            $cache = new ArrayAdapter();
+            $message = (object) ['id' => $i];
+            $createGenerator = static fn () => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 hour', $message, self::makeDateTime('22:13:00'))->withJitter(1))->stateful($cache), 'dummy', $clock);
+
+            $generator = $createGenerator();
+            $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+            $clock->sleep(61);
+            $this->assertSame([$message], iterator_to_array($generator->getMessages(), false));
+
+            $clock->sleep(60);
+            $this->assertSame([], iterator_to_array($createGenerator()->getMessages(), false));
+        }
     }
 
     public function testInterruptedRunResumesFromAnIndexOnlyCheckpoint()
@@ -1138,6 +1282,32 @@ class MessageGeneratorTest extends TestCase
             });
 
         return RecurringMessage::trigger($trigger, $message);
+    }
+
+    private function createLockWithLifetime(?float &$lifetime, float $ttl, ?bool &$taken = null, ?\Exception &$failure = null): LockInterface
+    {
+        $lock = $this->createStub(LockInterface::class);
+        $lock->method('acquire')->willReturnCallback(static function () use (&$lifetime, $ttl, &$taken) {
+            if ($taken) {
+                return false;
+            }
+            $lifetime = $ttl;
+
+            return true;
+        });
+        $lock->method('refresh')->willReturnCallback(static function (?float $newTtl = null) use (&$lifetime, $ttl, &$taken, &$failure) {
+            if ($taken) {
+                throw new LockConflictedException();
+            }
+            if ($failure) {
+                throw $failure;
+            }
+            $lifetime = $newTtl ?? $ttl;
+        });
+        $lock->method('isExpired')->willReturnCallback(static function () use (&$lifetime) { return $lifetime <= 0; });
+        $lock->method('getRemainingLifetime')->willReturnCallback(static function () use (&$lifetime) { return $lifetime; });
+
+        return $lock;
     }
 
     private static function makeDateTime(string $time): \DateTimeImmutable

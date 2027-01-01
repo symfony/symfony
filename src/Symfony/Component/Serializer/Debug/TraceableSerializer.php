@@ -33,11 +33,16 @@ class TraceableSerializer implements SerializerInterface, NormalizerInterface, D
         private SerializerInterface&NormalizerInterface&DenormalizerInterface&EncoderInterface&DecoderInterface $serializer,
         private SerializerDataCollector $dataCollector,
         private readonly string $serializerName = 'default',
+        private readonly ?\Closure $disabled = null,
     ) {
     }
 
     public function serialize(mixed $data, string $format, array $context = []): string
     {
+        if ($this->disabled?->__invoke()) {
+            return $this->serializer->serialize($data, $format, $context);
+        }
+
         $context[self::DEBUG_TRACE_ID] = $traceId = bin2hex(random_bytes(4));
 
         $startTime = microtime(true);
@@ -53,6 +58,10 @@ class TraceableSerializer implements SerializerInterface, NormalizerInterface, D
 
     public function deserialize(mixed $data, string $type, string $format, array $context = []): mixed
     {
+        if ($this->disabled?->__invoke()) {
+            return $this->serializer->deserialize($data, $type, $format, $context);
+        }
+
         $context[self::DEBUG_TRACE_ID] = $traceId = bin2hex(random_bytes(4));
 
         $startTime = microtime(true);
@@ -68,6 +77,10 @@ class TraceableSerializer implements SerializerInterface, NormalizerInterface, D
 
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
+        if ($this->disabled?->__invoke()) {
+            return $this->serializer->normalize($data, $format, $context);
+        }
+
         $context[self::DEBUG_TRACE_ID] = $traceId = bin2hex(random_bytes(4));
 
         $startTime = microtime(true);
@@ -83,6 +96,10 @@ class TraceableSerializer implements SerializerInterface, NormalizerInterface, D
 
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
+        if ($this->disabled?->__invoke()) {
+            return $this->serializer->denormalize($data, $type, $format, $context);
+        }
+
         $context[self::DEBUG_TRACE_ID] = $traceId = bin2hex(random_bytes(4));
 
         $startTime = microtime(true);
@@ -98,6 +115,10 @@ class TraceableSerializer implements SerializerInterface, NormalizerInterface, D
 
     public function encode(mixed $data, string $format, array $context = []): string
     {
+        if ($this->disabled?->__invoke()) {
+            return $this->serializer->encode($data, $format, $context);
+        }
+
         $context[self::DEBUG_TRACE_ID] = $traceId = bin2hex(random_bytes(4));
 
         $startTime = microtime(true);
@@ -113,6 +134,10 @@ class TraceableSerializer implements SerializerInterface, NormalizerInterface, D
 
     public function decode(string $data, string $format, array $context = []): mixed
     {
+        if ($this->disabled?->__invoke()) {
+            return $this->serializer->decode($data, $format, $context);
+        }
+
         $context[self::DEBUG_TRACE_ID] = $traceId = bin2hex(random_bytes(4));
 
         $startTime = microtime(true);

@@ -3,11 +3,19 @@ imports:
 
 framework:
     http_method_override: false
+    serializer: true
+    translator: true
     profiler:
         enabled: true
         collect: true
 
 services:
+    public_form_factory:
+        alias: form.factory
+        public: true
+    public_serializer:
+        alias: serializer
+        public: true
     public_profiler:
         alias: profiler
         public: true

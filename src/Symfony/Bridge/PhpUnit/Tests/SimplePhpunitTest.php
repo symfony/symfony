@@ -34,9 +34,9 @@ class SimplePhpunitTest extends TestCase
         $project = $this->tmpDir.'/project';
         $vendor = $this->tmpDir.'/vendor';
 
-        mkdir($project, 0777, true);
-        mkdir($vendor.'/bin', 0777, true);
-        mkdir($vendor.'/symfony/phpunit-bridge/bin', 0777, true);
+        mkdir($project, 0o777, true);
+        mkdir($vendor.'/bin', 0o777, true);
+        mkdir($vendor.'/symfony/phpunit-bridge/bin', 0o777, true);
         file_put_contents($project.'/composer.json', '{}');
 
         foreach (['composer.json', 'DeprecationErrorHandler.php', 'bin/simple-phpunit', 'bin/simple-phpunit.php'] as $file) {
@@ -61,16 +61,43 @@ class SimplePhpunitTest extends TestCase
         $this->assertStringContainsString('INSTALLING IN '.$vendor.'/bin/.phpunit', $output);
     }
 
+    public function testVersionWithoutMinor()
+    {
+        $this->tmpDir = realpath(sys_get_temp_dir()).'/sf_simple_phpunit_'.bin2hex(random_bytes(6));
+        mkdir($this->tmpDir);
+
+        // stops the run when PHPUnit should be installed and reports the version
+        file_put_contents($composer = $this->tmpDir.'/composer', "#!/usr/bin/env php\n<?php\nif (!in_array('create-project', \$argv, true)) {\n    exit;\n}\necho 'INSTALLING ', end(\$argv), \"\\n\";\nexit(1);\n");
+
+        $php = escapeshellarg(\PHP_BINARY).('phpdbg' === \PHP_SAPI ? ' -qrr' : '');
+        $expectedOutputs = [
+            '9' => 'INSTALLING 9.*',
+            '10' => 'This script does not work with PHPUnit 10.',
+            '11' => 'INSTALLING 11.*',
+            '12' => 'INSTALLING 12.*',
+        ];
+
+        foreach ($expectedOutputs as $version => $expectedOutput) {
+            $env = ['PATH' => getenv('PATH'), 'COMPOSER_BINARY' => $composer, 'SYMFONY_PHPUNIT_DIR' => $this->tmpDir.'/.phpunit', 'SYMFONY_PHPUNIT_VERSION' => (string) $version];
+            $process = proc_open($php.' '.escapeshellarg(\dirname(__DIR__).'/bin/simple-phpunit').' 2>&1', [1 => ['pipe', 'w']], $pipes, $this->tmpDir, $env);
+            $output = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            proc_close($process);
+
+            $this->assertStringContainsString($expectedOutput, $output);
+        }
+    }
+
     public function testMaxParallelLimitsHowManyComponentsRunAtOnce()
     {
         $this->tmpDir = realpath(sys_get_temp_dir()).'/sf_simple_phpunit_'.bin2hex(random_bytes(6));
         $phpunitDir = $this->tmpDir.'/.phpunit';
         $project = $this->tmpDir.'/project';
 
-        mkdir($phpunitDir.'/phpunit-9.6-0', 0777, true);
-        mkdir($project.'/running', 0777, true);
+        mkdir($phpunitDir.'/phpunit-9.6-0', 0o777, true);
+        mkdir($project.'/running', 0o777, true);
         foreach (['A', 'B', 'C', 'Fail'] as $component) {
-            mkdir($project.'/src/'.$component, 0777, true);
+            mkdir($project.'/src/'.$component, 0o777, true);
             touch($project.'/src/'.$component.'/phpunit.xml.dist');
         }
 

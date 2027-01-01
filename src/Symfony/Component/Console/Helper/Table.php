@@ -736,7 +736,10 @@ class Table
                         $widthApplied[] = ['type' => 'min', 'column' => $i];
                     }
                 }
-                if (1 === \count($widthApplied)) {
+                if (!\in_array('max', array_column($widthApplied, 'type'), true)) {
+                    // the columns can grow to fit the cell
+                    $minWrappedWidth = 0;
+                } elseif (1 === \count($widthApplied)) {
                     if ($colspan > 1) {
                         $minWrappedWidth *= $colspan;  // previous logic
                     }

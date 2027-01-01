@@ -506,6 +506,49 @@ class XliffFileLoaderTest extends TestCase
         $this->assertEquals('Fuzzy', $metadata['notes'][1]['content']);
     }
 
+    public function testLoadVersion2JoinsTheSegmentsOfANamedUnit()
+    {
+        $catalogue = (new XliffFileLoader())->load(<<<'XLIFF'
+            <?xml version="1.0" encoding="utf-8"?>
+            <xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" trgLang="fr">
+              <file id="messages.fr">
+                <unit id="1" name="order.sent">
+                  <notes><note>Shown after the checkout</note></notes>
+                  <segment id="s1" state="translated">
+                    <source>Your order is on its way.</source>
+                    <target>Votre commande est en route.</target>
+                  </segment>
+                  <ignorable><source> </source></ignorable>
+                  <segment id="s2" state="translated">
+                    <source>Thank you!</source>
+                    <target>Merci !</target>
+                  </segment>
+                </unit>
+                <unit id="2" name="order.swapped">
+                  <segment><source>One.</source><target order="3">Un.</target></segment>
+                  <ignorable><source> </source><target> – </target></ignorable>
+                  <segment><source>Two.</source><target order="1">Deux.</target></segment>
+                </unit>
+                <unit id="3" name="order.partial">
+                  <segment><source>One.</source><target>Un.</target></segment>
+                  <segment><source> Two.</source></segment>
+                </unit>
+              </file>
+            </xliff>
+            XLIFF, 'fr', 'domain1');
+
+        $this->assertSame([
+            'order.sent' => 'Votre commande est en route. Merci !',
+            'order.swapped' => 'Deux. – Un.',
+            'order.partial' => 'Un. Two.',
+        ], $catalogue->all('domain1'));
+        $this->assertSame([
+            'source' => 'Your order is on its way. Thank you!',
+            'segment-attributes' => ['id' => 's1', 'state' => 'translated'],
+            'notes' => [['content' => 'Shown after the checkout']],
+        ], $catalogue->getMetadata('order.sent', 'domain1'));
+    }
+
     public function testLoadVersion2WithMultiSegmentUnit()
     {
         $loader = new XliffFileLoader();

@@ -33,6 +33,11 @@ final class OneSignalTransportFactoryTest extends AbstractTransportFactoryTestCa
             'onesignal://app_id@host.test',
             'onesignal://app_id:api_key@host.test',
         ];
+
+        yield [
+            'onesignal://app_id@host.test?defaultRecipientId=recipient_id',
+            'onesignal://app_id:api_key@host.test?defaultRecipientId=recipient_id',
+        ];
     }
 
     public static function supportsProvider(): iterable

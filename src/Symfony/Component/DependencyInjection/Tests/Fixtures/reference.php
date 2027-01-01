@@ -127,7 +127,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  * @psalm-type ExtensionType = %s
  * @psalm-type TestConfig = array{
  *     enabled?: scalar|Param|null, // Default: false
- *     options?: array{
+ *     options?: %Sarray{
  *         name?: scalar|Param|null,
  *         count?: int|Param,
  *     },

@@ -12,15 +12,20 @@
 namespace Symfony\Bridge\Twig\Tests\Extension;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Bridge\Twig\Test\FormLayoutTestCase;
 use Symfony\Component\Form\EntryTypeProviderInterface;
 use Symfony\Component\Form\Extension\Core\Type\BoundsType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateIntervalType;
+use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
+use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\PercentType;
 use Symfony\Component\Form\Extension\Core\Type\PolymorphicCollectionType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormExtensionInterface;
@@ -146,6 +151,57 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
     [.="[trans]Name[/trans]"]
 '
         );
+    }
+
+    #[TestWith([ChoiceType::class, ['choices' => ['a', 'b'], 'expanded' => true]])]
+    #[TestWith([ChoiceType::class, ['choices' => ['a', 'b'], 'expanded' => true, 'multiple' => true]])]
+    #[TestWith([DateType::class, ['widget' => 'choice']])]
+    #[TestWith([DateTimeType::class, ['widget' => 'choice']])]
+    #[TestWith([ChoiceType::class, ['choices' => ['a', 'b'], 'expanded' => true, 'label_attr' => ['id' => 'my&label']]])]
+    public function testLabelNamesTheGroupOfFields(string $type, array $options)
+    {
+        $form = $this->factory->createNamed('name', $type, null, $options);
+
+        $this->assertMatchesXpath($this->renderRow($form->createView()),
+            '//*[self::fieldset[legend] or (self::fieldset or @role="group") and @aria-labelledby=//*[self::label or self::legend][.="[trans]Name[/trans]"]/@id]
+    [.//input or .//select]
+'
+        );
+    }
+
+    public function testLabelOfGroupDoesNotUseTheIdOfAFieldNamedLabel()
+    {
+        $form = $this->factory->createNamedBuilder('name')->add('label', TextType::class)->getForm();
+        $html = $this->renderRow($form->createView());
+
+        $this->assertMatchesXpath($html, '//*[@id="name_label"]');
+        $this->assertMatchesXpath($html, '//input[@id="name_label"]');
+    }
+
+    public function testGroupOfFieldsWithoutLabel()
+    {
+        $form = $this->factory->createNamed('name', DateType::class, null, ['widget' => 'choice', 'label' => false]);
+
+        $this->assertMatchesXpath($this->renderRow($form->createView()), '//*[@aria-labelledby]', 0);
+    }
+
+    public function testCustomNameOfGroupOfFields()
+    {
+        $form = $this->factory->createNamed('name', DateType::class, null, [
+            'widget' => 'choice',
+            'attr' => ['role' => 'none', 'aria-label' => 'foo'],
+        ]);
+        $html = $this->renderRow($form->createView());
+
+        $this->assertMatchesXpath($html, '//*[@id="name"][@role="none"][@aria-label="foo"]');
+        $this->assertMatchesXpath($html, '//*[@aria-labelledby]', 0);
+
+        $form = $this->factory->createNamed('name', DateType::class, null, [
+            'widget' => 'choice',
+            'attr' => ['role' => 'radiogroup', 'aria-labelledby' => 'foo'],
+        ]);
+
+        $this->assertMatchesXpath($this->renderRow($form->createView()), '//*[@id="name"][@role="radiogroup"][@aria-labelledby="foo"]');
     }
 
     public function testLabelWithCustomTextPassedAsOption()

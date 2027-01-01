@@ -67,6 +67,9 @@ class AsciiSluggerTest extends TestCase
 
         yield ['e-a', 'é$!à'];
         yield ['e_a', 'é$!à', '_'];
+        yield ['Oslo', 'Oslo', '-to-'];
+        yield ['Paris-to-Oslo', ' Paris Oslo! ', '-to-'];
+        yield ['0', '0', '0'];
 
         yield ['a', 'ä'];
         yield ['a', 'ä', '-', 'fr'];

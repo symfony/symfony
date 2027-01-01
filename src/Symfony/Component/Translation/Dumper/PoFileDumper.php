@@ -78,11 +78,9 @@ class PoFileDumper extends FileDumper
      */
     private function getPluralFormsHeader(string $locale): string
     {
-        $locale = 'pt_BR' !== $locale && 'en_US_POSIX' !== $locale && \strlen($locale) > 3
-            ? substr($locale, 0, strrpos($locale, '_'))
-            : $locale;
+        $locale = strtr($locale, '-', '_');
 
-        return match ($locale) {
+        return match ('pt_BR' === $locale ? $locale : substr($locale, 0, strcspn($locale, '_'))) {
             'af',
             'bn',
             'bg',
@@ -91,7 +89,6 @@ class PoFileDumper extends FileDumper
             'de',
             'el',
             'en',
-            'en_US_POSIX',
             'eo',
             'es',
             'et',

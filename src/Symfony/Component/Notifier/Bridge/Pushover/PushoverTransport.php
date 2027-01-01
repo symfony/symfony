@@ -54,8 +54,13 @@ final class PushoverTransport extends AbstractTransport
         }
 
         $options = $message->getOptions()?->toArray() ?? [];
-        $options['message'] = $message->getContent();
-        $options['title'] ??= $message->getSubject();
+        // Pushover refuses empty messages and uses the name of the application when the title is missing
+        if ('' === $message->getContent()) {
+            $options['message'] = $message->getSubject();
+        } else {
+            $options['message'] = $message->getContent();
+            $options['title'] ??= $message->getSubject();
+        }
         $options['token'] = $this->appToken;
         $options['user'] = $this->userKey;
 

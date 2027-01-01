@@ -1580,7 +1580,7 @@ class HtmlSanitizerCustomTest extends TestCase
 
     public function testMaxInputLengthIsAppliedToTextContext()
     {
-        $config = (new HtmlSanitizerConfig());
+        $config = new HtmlSanitizerConfig();
 
         $input = str_repeat('A', $config->getMaxInputLength() + 100);
         $expected = str_repeat('A', $config->getMaxInputLength());

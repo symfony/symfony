@@ -40,7 +40,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class ScalewayRequestParser extends AbstractRequestParser
 {
     private const SIGNING_CERT_URL = '{^https://messaging\.s3\.[a-z]{2}-[a-z]{3}\.scw\.cloud/}i';
-    private const TIMESTAMP_FORMAT = 'Y-m-d\TH:i:s.v\Z';
+    private const TIMESTAMP_FORMAT = 'Y-m-d\TH:i:s\Z';
+    private const TIMESTAMP_FORMAT_AWS = 'Y-m-d\TH:i:s.v\Z';
     // retried deliveries keep the timestamp of the original publication
     private const TIMESTAMP_TOLERANCE = 8 * 3600;
 
@@ -90,7 +91,11 @@ final class ScalewayRequestParser extends AbstractRequestParser
             throw new RejectWebhookException(406, 'Topic ARN does not match the expected value.');
         }
 
-        if (!$timestamp = \DateTimeImmutable::createFromFormat(self::TIMESTAMP_FORMAT, $payload['Timestamp'], new \DateTimeZone('UTC'))) {
+        $utc = new \DateTimeZone('UTC');
+        $timestamp = \DateTimeImmutable::createFromFormat(self::TIMESTAMP_FORMAT, $payload['Timestamp'], $utc)
+            ?: \DateTimeImmutable::createFromFormat(self::TIMESTAMP_FORMAT_AWS, $payload['Timestamp'], $utc);
+
+        if (!$timestamp) {
             throw new RejectWebhookException(406, 'Payload is malformed.');
         }
 

@@ -86,19 +86,19 @@ class DummyWithPrefixedPhpDoc extends ParentDummyWithPrefixedPhpDoc implements D
     public array $prefixedAndUnprefixedVar;
 
     /**
-     * @phpstan-var int-mask<1, 2>
+     * @phpstan-var key-of<int>
      *
      * @psalm-var positive-int
      */
     public int $unsupportedPhpstanVar;
 
-    /** @phpstan-var int-mask<1, 2>|null */
+    /** @phpstan-var key-of<int>|null */
     public ?int $unsupportedVar;
 
     /**
-     * @var int-mask<1, 2>
+     * @var key-of<int>
      *
-     * @phpstan-var int-mask<1, 2>
+     * @phpstan-var key-of<int>
      */
     public int $unsupportedUnprefixedVar;
 

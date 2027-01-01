@@ -381,6 +381,24 @@ class NativeHttpClientTest extends HttpClientTestCase
         $response->getStatusCode();
     }
 
+    public function testReadingALargeBodyDoesNotLoadItInMemory()
+    {
+        $response = $this->getHttpClient(__FUNCTION__)->request('POST', 'http://localhost:'.self::port().'/post', [
+            'body' => ['foo' => str_repeat('0123456789', 700000)],
+            'buffer' => false,
+        ]);
+        $stream = $response->toStream();
+        $memory = memory_get_usage();
+        memory_reset_peak_usage();
+
+        for ($size = 0; !feof($stream);) {
+            $size += \strlen(fread($stream, 8192));
+        }
+
+        $this->assertGreaterThan(7000000, $size);
+        $this->assertLessThan(1000000, memory_get_peak_usage() - $memory);
+    }
+
     public static function provideProxyAuthorizationIsNotSentThroughTheTunnel(): iterable
     {
         yield ['user:pass', []];

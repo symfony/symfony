@@ -57,4 +57,40 @@ class JitterTriggerTest extends TestCase
         $this->assertGreaterThanOrEqual($from->modify('+20 seconds')->getTimestamp(), $nextRun->getTimestamp());
         $this->assertLessThanOrEqual($from->modify('+35 seconds')->getTimestamp(), $nextRun->getTimestamp());
     }
+
+    public function testRunKeepsItsJitterAfterARestart()
+    {
+        $startedAt = new \DateTimeImmutable('2026-07-07 16:30:00');
+        $createTrigger = static function (string $messageId) use ($startedAt) {
+            $trigger = new JitterTrigger(new PeriodicalTrigger(3600, $startedAt), 300, $messageId);
+            $trigger->continue($startedAt);
+
+            return $trigger;
+        };
+
+        $dates = [];
+        for ($i = 0; $i < 20; ++$i) {
+            $dates[] = $date = $createTrigger('message-'.$i)->getNextRunDate($startedAt);
+            $this->assertGreaterThanOrEqual($startedAt->modify('+1 hour'), $date);
+            $this->assertLessThanOrEqual($startedAt->modify('+1 hour 5 minutes'), $date);
+
+            // other messages can run between the planned date and the one with jitter
+            $this->assertEquals($date, $createTrigger('message-'.$i)->getNextRunDate($date->modify('-1 second')));
+            $this->assertGreaterThanOrEqual($startedAt->modify('+2 hours'), $createTrigger('message-'.$i)->getNextRunDate($date));
+        }
+
+        $this->assertGreaterThan(1, \count(array_unique(\array_map(static fn ($date) => $date->getTimestamp(), $dates))));
+    }
+
+    public function testRunsPlannedBeforeTheStartAreNotDue()
+    {
+        $startedAt = new \DateTimeImmutable('2026-07-07 16:30:01');
+
+        for ($i = 0; $i < 20; ++$i) {
+            $trigger = new JitterTrigger(new PeriodicalTrigger(3600, new \DateTimeImmutable('2026-07-07 16:30:00')), 300, 'message-'.$i);
+            $trigger->continue($startedAt);
+
+            $this->assertGreaterThanOrEqual(new \DateTimeImmutable('2026-07-07 17:30:00'), $trigger->getNextRunDate($startedAt));
+        }
+    }
 }

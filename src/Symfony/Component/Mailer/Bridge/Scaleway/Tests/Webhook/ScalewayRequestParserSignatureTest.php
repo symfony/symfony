@@ -34,8 +34,8 @@ class ScalewayRequestParserSignatureTest extends TestCase
 
     public static function getMalformedTimestamps(): iterable
     {
-        yield 'no milliseconds' => ['2026-01-15T10:30:01Z'];
-        yield 'no timezone' => ['2026-01-15T10:30:01.000'];
+        yield 'no timezone' => ['2026-01-15T10:30:01'];
+        yield 'no timezone with milliseconds' => ['2026-01-15T10:30:01.000'];
         yield 'unix time' => ['1768473001'];
         yield 'relative' => ['now'];
     }
@@ -49,6 +49,14 @@ class ScalewayRequestParserSignatureTest extends TestCase
         $this->expectException(RejectWebhookException::class);
         $this->expectExceptionMessage('Payload is malformed.');
         $parser->parse($this->createRequest($envelope), self::TOPIC_ARN);
+    }
+
+    public function testAcceptsTimestampWithMilliseconds()
+    {
+        $envelope = $this->createSignedEnvelope(timestamp: '2026-01-15T10:30:01.000Z');
+        $parser = $this->createParser($this->createCertClient());
+
+        $this->assertInstanceOf(MailerDeliveryEvent::class, $parser->parse($this->createRequest($envelope), self::TOPIC_ARN));
     }
 
     public function testRejectsTamperedPayload()
@@ -247,7 +255,7 @@ class ScalewayRequestParserSignatureTest extends TestCase
         return new MockHttpClient(static fn () => new MockResponse(file_get_contents(__DIR__.'/Fixtures/signing.crt')));
     }
 
-    private function createSignedEnvelope(string $type = 'Notification', string $key = __DIR__.'/Fixtures/signing.key', string $certUrl = 'https://messaging.s3.fr-par.scw.cloud/certs/cert-11111111.pem', string $signatureVersion = '2', string $timestamp = '2026-01-15T10:30:01.000Z', string $topicArn = self::TOPIC_ARN): array
+    private function createSignedEnvelope(string $type = 'Notification', string $key = __DIR__.'/Fixtures/signing.key', string $certUrl = 'https://messaging.s3.fr-par.scw.cloud/certs/cert-11111111.pem', string $signatureVersion = '2', string $timestamp = '2026-01-15T10:30:01Z', string $topicArn = self::TOPIC_ARN): array
     {
         $envelope = [
             'Type' => $type,

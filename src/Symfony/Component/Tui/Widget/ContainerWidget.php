@@ -45,8 +45,8 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
     private bool $verticallyExpanded = false;
     private ?bool $isVerticallyExpandedCache = null;
     private int $isVerticallyExpandedRevision = -1;
-    /** @var array<int, int> Child object id to first index in the list of children */
-    private array $childIndexes = [];
+    /** @var array<int, int>|null Child object id to first index in the list of children */
+    private ?array $childIndexes = null;
     /** Highest prefix length a Renderer proved in the current generation */
     private int $watchedPrefixLength = 0;
     /** Bumped when a change touches a watched prefix or restructures the list */
@@ -57,7 +57,9 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
      */
     public function add(AbstractWidget $widget): static
     {
-        $this->childIndexes[spl_object_id($widget)] ??= \count($this->children);
+        if (null !== $this->childIndexes) {
+            $this->childIndexes[spl_object_id($widget)] ??= \count($this->children);
+        }
         $this->children[] = $widget;
         $this->attachChild($widget);
         $this->invalidate();
@@ -73,10 +75,7 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
         if (false !== $index = array_search($widget, $this->children, true)) {
             $this->detachChild($this->children[$index]);
             array_splice($this->children, $index, 1);
-            $this->childIndexes = [];
-            foreach ($this->children as $i => $child) {
-                $this->childIndexes[spl_object_id($child)] ??= $i;
-            }
+            $this->childIndexes = null;
             ++$this->watchedPrefixGeneration;
             $this->watchedPrefixLength = 0;
             $this->invalidate();
@@ -97,7 +96,7 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
         }
         if ($this->children) {
             $this->children = [];
-            $this->childIndexes = [];
+            $this->childIndexes = null;
             ++$this->watchedPrefixGeneration;
             $this->watchedPrefixLength = 0;
             $this->invalidate();
@@ -178,6 +177,12 @@ class ContainerWidget extends AbstractWidget implements WidgetContainerInterface
     {
         if ($generation === $this->watchedPrefixGeneration && $length > $this->watchedPrefixLength) {
             $this->watchedPrefixLength = $length;
+            if (null === $this->childIndexes) {
+                $this->childIndexes = [];
+                foreach ($this->children as $i => $child) {
+                    $this->childIndexes[spl_object_id($child)] ??= $i;
+                }
+            }
         }
     }
 

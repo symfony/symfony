@@ -45,4 +45,20 @@ class BirthdayType extends AbstractType
             $view->vars['attr']['max'] ??= \sprintf('%d-12-31', max($options['years']));
         }
     }
+
+    public function finishView(FormView $view, FormInterface $form, array $options): void
+    {
+        $autocomplete = $view->vars['attr']['autocomplete'] ?? '';
+
+        if ('single_text' === $options['widget'] || !str_ends_with($autocomplete, 'bday')) {
+            return;
+        }
+
+        // the attribute is only valid on the fields, each of them having its own value
+        unset($view->vars['attr']['autocomplete']);
+
+        foreach (['year', 'month', 'day'] as $part) {
+            $view[$part]->vars['attr']['autocomplete'] ??= $autocomplete.'-'.$part;
+        }
+    }
 }

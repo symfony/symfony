@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\CurlHttpClient;
+use Symfony\Component\HttpClient\DnsResolvingHttpClient;
 use Symfony\Component\HttpClient\Exception\ServerException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\HttpClient;
@@ -27,6 +28,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
 use Symfony\Component\HttpClient\Retry\RetryStrategyInterface;
 use Symfony\Component\HttpClient\RetryableHttpClient;
+use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ResettableClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ShutdownAwareClient;
 use Symfony\Component\RateLimiter\LimiterInterface;
@@ -68,12 +70,42 @@ class RetryableHttpClientTest extends TestCase
     public function testResolveOverridesAndDisabledRetries()
     {
         $client = new RetryableHttpClient(new MockHttpClient([$first = new MockResponse(), $second = new MockResponse()]));
-        $client = $client->withOptions(['resolve' => ['example.org' => ['192.0.2.1', '192.0.2.2']]]);
+        $client = $client->withOptions(['resolve' => ['Example.org' => ['192.0.2.1', '192.0.2.2']]]);
         $client->request('GET', 'https://example.org/', ['resolve' => ['example.org' => '192.0.2.3']])->getContent();
         $client->request('GET', 'https://example.org/', ['resolve' => ['example.org' => ['192.0.2.4']], 'max_retries' => 0])->getContent();
 
         $this->assertSame('192.0.2.3', $first->getRequestOptions()['resolve']['example.org']);
         $this->assertSame('192.0.2.4', $second->getRequestOptions()['resolve']['example.org']);
+    }
+
+    public function testScalarResolveReplacesListInClonedClient()
+    {
+        $client = new RetryableHttpClient(new MockHttpClient($response = new MockResponse()));
+        $client = $client->withOptions(['resolve' => ['example.org' => ['192.0.2.1']]]);
+        $client = $client->withOptions(['resolve' => ['EXAMPLE.ORG' => '192.0.2.2']]);
+        $client->request('GET', 'https://example.org/')->getContent();
+
+        $this->assertSame(['example.org' => '192.0.2.2'], $response->getRequestOptions()['resolve']);
+    }
+
+    public function testResolveListThroughDecorators()
+    {
+        $transport = new MockHttpClient([$first = new MockResponse('', ['http_code' => 503]), $second = new MockResponse('ok')]);
+        $client = new RetryableHttpClient($transport, new GenericRetryStrategy([503], 0));
+        $client = new DnsResolvingHttpClient($client, static fn () => self::fail('Unexpected DNS lookup.'));
+        $client = ScopingHttpClient::forBaseUri($client, 'https://example.org/', ['resolve' => ['Example.org' => ['192.0.2.1', '192.0.2.2']]]);
+
+        $this->assertSame('ok', $client->request('GET', '/items')->getContent());
+        $this->assertSame(['example.org' => '192.0.2.1'], $first->getRequestOptions()['resolve']);
+        $this->assertSame(['example.org' => '192.0.2.2'], $second->getRequestOptions()['resolve']);
+    }
+
+    public function testResolveListRequiresRetryableClient()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Lists of IP addresses in the "resolve" option require a RetryableHttpClient.');
+
+        (new NativeHttpClient())->request('GET', 'https://example.org/', ['resolve' => ['example.org' => ['192.0.2.1']]]);
     }
 
     public function testInvalidResolveList()

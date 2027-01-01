@@ -35,6 +35,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class RetryableHttpClient implements HttpClientInterface, ResetInterface
 {
     use AsyncDecoratorTrait;
+    use HttpClientTrait;
     use HttpDateTrait;
 
     private RetryStrategyInterface $strategy;
@@ -74,6 +75,10 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
             $clone->defaultBody = ['body' => $options['body']];
         }
 
+        if (isset($options['resolve'])) {
+            $options['resolve'] = $this->normalizeResolveHosts($options['resolve']);
+        }
+
         foreach ($options['resolve'] ?? [] as $host => $addresses) {
             if (\is_array($addresses)) {
                 $clone->resolveLists[$host] = $addresses;
@@ -100,6 +105,10 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
         $baseUris = \array_key_exists('base_uri', $options) ? $options['base_uri'] : $this->baseUris;
         $baseUris = \is_array($baseUris) ? $baseUris : [];
         $options = self::shiftBaseUri($options, $baseUris);
+
+        if (isset($options['resolve'])) {
+            $options['resolve'] = $this->normalizeResolveHosts($options['resolve']);
+        }
 
         $resolveLists = [];
         foreach (($options['resolve'] ?? []) + $this->resolveLists as $host => $addresses) {
@@ -236,6 +245,20 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
                 $context->passthru();
             }
         });
+    }
+
+    private function normalizeResolveHosts(array $resolve): array
+    {
+        if (!$this->resolveLists && !array_any($resolve, static fn ($ip) => \is_array($ip))) {
+            return $resolve;
+        }
+
+        $normalized = [];
+        foreach ($resolve as $host => $addresses) {
+            $normalized[substr(self::parseUrl('http://'.$host)['authority'], 2)] = $addresses;
+        }
+
+        return $normalized;
     }
 
     private function getDelayFromHeader(array $headers): ?int

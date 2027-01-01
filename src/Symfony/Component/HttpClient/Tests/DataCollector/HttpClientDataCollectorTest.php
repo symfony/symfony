@@ -635,6 +635,13 @@ class HttpClientDataCollectorTest extends TestCase
         self::assertStringContainsString("--resolve 'example.com:$expectedPort:127.0.0.1'", $curlCommand);
     }
 
+    public function testCurlCommandUsesFirstAddressFromResolveList()
+    {
+        $command = $this->generateCurlCommandFromDebugInfo("> GET / HTTP/1.1\r\nHost: example.com\r\n\r\n< HTTP/1.1 200 OK\r\n< \r\n", 'http://example.com/', ['resolve' => ['example.com' => ['192.0.2.1', '192.0.2.2']]]);
+
+        self::assertStringContainsString("--resolve 'example.com:80:192.0.2.1'", $command);
+    }
+
     public static function provideDefaultPorts(): iterable
     {
         yield 'http' => ['http://example.com/', 80];

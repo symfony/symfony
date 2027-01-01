@@ -565,6 +565,33 @@ class CookieTest extends TestCase
         $this->assertSame(1234567890, Cookie::fromString('foo=bar; Expires="1234567890"')->getExpiresTime());
     }
 
+    #[DataProvider('provideExpiresInUtc')]
+    public function testFromStringReadsExpiresInUtcByDefault(string $expires, int $expected)
+    {
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Asia/Tokyo');
+
+        try {
+            $this->assertSame($expected, Cookie::fromString('foo=bar; expires='.$expires)->getExpiresTime());
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
+    public static function provideExpiresInUtc(): iterable
+    {
+        yield ['Fri, 20 May 2011 15:25:52', 1305905152];
+        yield ['Fri May 20 15:25:52 2011', 1305905152];
+        yield ['Friday, 20-May-11 15:25:52', 1305905152];
+        yield ['2011-05-20 15:25:52', 1305905152];
+        yield ['Fri, 20 May 2011 15:25:52 GMT', 1305905152];
+        yield ['Fri, 20 May 2011 15:25:52 UTC', 1305905152];
+        yield ['Fri, 20 May 2011 17:25:52 +0200', 1305905152];
+        yield ['Fri, 20 May 2011 11:25:52 EDT', 1305905152];
+        yield ['', 0];
+        yield ['" "', 0];
+    }
+
     public function testFromStringUsesTheDefaultPathForAPathWithoutValue()
     {
         $this->assertSame('/', Cookie::fromString('foo=bar; Path; Secure')->getPath());

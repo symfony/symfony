@@ -76,10 +76,10 @@ class Cookie
 
                 if (is_numeric($attributeValue)) {
                     $attributeValue = self::expiresTimestamp($attributeValue);
-                } elseif (false === $attributeValue = strtotime($attributeValue)) {
+                } elseif ('' === trim($attributeValue) || !$date = date_create_immutable($attributeValue, new \DateTimeZone('UTC'))) {
                     continue;
                 } else {
-                    $attributeValue = max(1, $attributeValue);
+                    $attributeValue = max(1, self::expiresTimestamp($date));
                 }
             } elseif ('max-age' === $attributeName) {
                 if (!preg_match('/^-?\d+$/D', $attributeValue)) {

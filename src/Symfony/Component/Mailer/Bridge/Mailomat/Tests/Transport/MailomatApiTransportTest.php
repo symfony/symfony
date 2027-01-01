@@ -145,8 +145,8 @@ class MailomatApiTransportTest extends TestCase
         $client = new MockHttpClient(function (string $method, string $url, array $options) use ($image, $html): ResponseInterface {
             $body = json_decode($options['body'], true);
             $this->assertSame($html, $body['html']);
-            $this->assertSame('cid:'.$image->getContentId(), $body['attachments'][0]['ContentID']);
-            $this->assertSame('cid:photo.jpg', $body['attachments'][1]['ContentID']);
+            $this->assertSame($image->getContentId(), $body['attachments'][0]['contentId']);
+            $this->assertSame('photo.jpg', $body['attachments'][1]['contentId']);
 
             return new JsonMockResponse(['messageUuid' => 'foobar'], [
                 'http_code' => 202,

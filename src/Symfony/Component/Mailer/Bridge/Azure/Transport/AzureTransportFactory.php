@@ -29,7 +29,7 @@ final class AzureTransportFactory extends AbstractTransportFactory
         $user = $this->getUser($dsn); // resourceName
         $password = $this->getPassword($dsn); // apiKey
         $host = 'default' === $dsn->getHost() ? null : $dsn->getHost();
-        $apiVersion = $dsn->getOption('api_version', '2023-03-31');
+        $apiVersion = $dsn->getOption('api_version', '2025-09-01');
         $disableTracking = (bool) $dsn->getOption('disable_tracking', false);
 
         return (new AzureApiTransport($password, $user, $disableTracking, $apiVersion, $this->client, $this->dispatcher, $this->logger))->setHost($host)->setPort($dsn->getPort());

@@ -512,22 +512,11 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             }
         }
 
-        $normalizedData = $nestedData + $normalizedData;
-
         // Nested discriminator maps pick the class one level at a time
         $visitedClasses = [$mappedClass => true];
-        while (!isset($visitedClasses[$nextClass = $this->getMappedClass($normalizedData, $mappedClass, $format, $context)])) {
+        while (!isset($visitedClasses[$nextClass = $this->getMappedClass($nestedData ? $nestedData + $normalizedData : $normalizedData, $mappedClass, $format, $context)])) {
             $visitedClasses[$nextClass] = true;
             $mappedClass = $nextClass;
-        }
-
-        if (($external['present'] ?? false)
-            && (\is_string($external['value']) || $external['value'] instanceof \Stringable)
-            && null !== ($typeProperty = $this->classDiscriminatorResolver?->getMappingForClass($type)?->getTypeProperty())
-            && null !== $this->getDeclaredAttribute($mappedClass, $typeProperty)
-        ) {
-            $typeKey = $this->nameConverter?->normalize($typeProperty, $mappedClass, $format, $context) ?? $typeProperty;
-            $normalizedData[$typeKey] = (string) $external['value'];
         }
 
         /** @var string[]|false $allowedAttributes */
@@ -575,6 +564,19 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         if ($unwrappedProperties = $this->wrapPrefixedFields($normalizedData, $extraAttributes, $mappedClass, $allowedAttributesMap, $format, $context)) {
             $context['_unwrapped_properties'] = $unwrappedProperties;
         }
+
+        // A property populated from a path can have the same name as a flat input field.
+        $normalizedData = $nestedData + $normalizedData;
+
+        if (($external['present'] ?? false)
+            && (\is_string($external['value']) || $external['value'] instanceof \Stringable)
+            && null !== ($typeProperty = $this->classDiscriminatorResolver?->getMappingForClass($type)?->getTypeProperty())
+            && null !== $this->getDeclaredAttribute($mappedClass, $typeProperty)
+        ) {
+            $typeKey = $this->nameConverter?->normalize($typeProperty, $mappedClass, $format, $context) ?? $typeProperty;
+            $normalizedData[$typeKey] = (string) $external['value'];
+        }
+
         $originalNormalizedData = $normalizedData;
         unset($context['_denormalized_constructor_arguments']);
         $object = $this->instantiateObject($normalizedData, $mappedClass, $context, new \ReflectionClass($mappedClass), $allowedAttributes, $format);
@@ -2060,12 +2062,13 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $nestedKeys[$key] = $nestedKeys[$name] = true;
             if (null === $ownKeys) {
                 $ownKeys = [];
+                $groups = $this->getGroups($context);
                 foreach ($attributesMetadata as $attribute => $attributeMetadata) {
                     if ((null !== $allowedAttributesMap && !isset($allowedAttributesMap[$attribute])) || !$this->isAllowedAttribute($class, $attribute, $format, $context)) {
                         continue;
                     }
 
-                    if (!$attributeMetadata instanceof AttributeMetadata || null === $attributeMetadata->getUnwrappedPrefix()) {
+                    if (null === $attributeMetadata->getSerializedPath($groups) && (!$attributeMetadata instanceof AttributeMetadata || null === $attributeMetadata->getUnwrappedPrefix())) {
                         $ownKeys[$this->nameConverter?->normalize($attribute, $class, $format, $context) ?? $attribute] = true;
                     }
                 }

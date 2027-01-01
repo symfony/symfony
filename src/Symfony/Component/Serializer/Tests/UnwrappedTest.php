@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\SerializedName;
+use Symfony\Component\Serializer\Attribute\SerializedPath;
 use Symfony\Component\Serializer\Attribute\Unwrapped;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
 use Symfony\Component\Serializer\Exception\MappingException;
@@ -188,6 +189,16 @@ class UnwrappedTest extends TestCase
         } catch (ExtraAttributesException $e) {
             $this->assertSame(['billing_country'], $e->getExtraAttributes());
         }
+    }
+
+    public function testFlatFieldNamedAfterAParentPropertyWithASerializedPath()
+    {
+        $serializer = $this->createSerializer();
+        $order = new OrderWithNestedCity('Paris', new FlatAddress('Nice', '06000'));
+        $data = $serializer->normalize($order);
+
+        $this->assertSame(['other' => ['city' => 'Paris'], 'billing_city' => 'Nice', 'billing_postcode' => '06000'], $data);
+        $this->assertEquals($order, $serializer->denormalize($data, OrderWithNestedCity::class, null, [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false]));
     }
 
     public function testKeepsThePrefixedFieldsOfTheParent()
@@ -371,6 +382,17 @@ class Coordinates
     public function __construct(
         public float $lat,
         public float $lng,
+    ) {
+    }
+}
+
+class OrderWithNestedCity
+{
+    public function __construct(
+        #[SerializedPath('[other][city]')]
+        public string $billing_city,
+        #[Unwrapped('billing_')]
+        public FlatAddress $billing,
     ) {
     }
 }

@@ -266,6 +266,10 @@ Lock
 Messenger
 ---------
 
+ * The Doctrine transport table now includes a nullable `acknowledged_at` column in its queue index.
+   Update the schema with `messenger:setup-transports` or a Doctrine migration before starting the new workers, even when `auto_setup` is enabled.
+   Wait until all workers have been upgraded before setting `delete_after_ack` to `false`. Older workers can deliver retained messages again after the redelivery timeout.
+   Remove retained rows manually when you no longer need them.
  * Deprecate setting the `serializer` option of the Redis transport to another value than `0` (`\Redis::SERIALIZER_NONE`).
    The transport now ignores the value `1` (`\Redis::SERIALIZER_PHP`) and still consumes the messages queued with it.
    With another value, consume the queued messages before removing the option, or they will fail to decode.

@@ -64,6 +64,7 @@ class Connection implements ResetInterface
         'queue_name' => 'default',
         'redeliver_timeout' => 3600,
         'auto_setup' => true,
+        'delete_after_ack' => true,
     ];
 
     protected ?float $queueEmptiedAt = null;
@@ -88,6 +89,7 @@ class Connection implements ResetInterface
      * * connection: name of the Doctrine's entity manager
      * * queue_name: name of the queue
      * * redeliver_timeout: Timeout before redeliver messages still in handling state (i.e: delivered_at is not null and message is still in table). Default: 3600
+     * * delete_after_ack: Whether acknowledged messages should be deleted. Default: true
      * * auto_setup: Whether the table should be created automatically during send / get. Default: true
      */
     public function __construct(
@@ -340,6 +342,12 @@ class Connection implements ResetInterface
         unset($this->deliveredAt[$id]);
 
         try {
+            if (!$this->configuration['delete_after_ack']) {
+                return $this->driverConnection->update($this->configuration['table_name'], [
+                    'acknowledged_at' => \DateTimeImmutable::createFromTimestamp(microtime(true)),
+                ], ['id' => $id], ['acknowledged_at' => Types::DATETIME_IMMUTABLE]) > 0;
+            }
+
             return $this->driverConnection->delete($this->configuration['table_name'], ['id' => $id]) > 0;
         } catch (DBALException $exception) {
             throw new TransportException($exception->getMessage(), 0, $exception);
@@ -352,12 +360,19 @@ class Connection implements ResetInterface
     public function ackBatch(array $ids): void
     {
         foreach (array_chunk($ids, self::MAX_BATCH_ROWS) as $chunk) {
-            $queryBuilder = $this->driverConnection->createQueryBuilder()
-                ->delete($this->configuration['table_name'])
-                ->where('id IN (?)');
+            $queryBuilder = $this->driverConnection->createQueryBuilder();
+            if ($this->configuration['delete_after_ack']) {
+                $queryBuilder->delete($this->configuration['table_name']);
+                $parameters = [$chunk];
+                $types = [ArrayParameterType::STRING];
+            } else {
+                $queryBuilder->update($this->configuration['table_name'])->set('acknowledged_at', '?');
+                $parameters = [\DateTimeImmutable::createFromTimestamp(microtime(true)), $chunk];
+                $types = [Types::DATETIME_IMMUTABLE, ArrayParameterType::STRING];
+            }
 
             try {
-                $this->driverConnection->executeStatement($queryBuilder->getSQL(), [$chunk], [ArrayParameterType::STRING]);
+                $this->driverConnection->executeStatement($queryBuilder->where('id IN (?)')->getSQL(), $parameters, $types);
             } catch (DBALException $exception) {
                 throw new TransportException($exception->getMessage(), 0, $exception);
             }
@@ -490,6 +505,7 @@ class Connection implements ResetInterface
             ->addSelect('COUNT(CASE WHEN (m.delivered_at IS NULL OR m.delivered_at < ?) AND m.available_at <= ? THEN 1 END)')
             ->addSelect('MIN(CASE WHEN m.delivered_at IS NULL OR m.delivered_at < ? THEN m.available_at END)')
             ->where('m.queue_name = ?')
+            ->andWhere('m.acknowledged_at is null')
         ;
 
         [$total, $inFlight, $ready, $oldest] = $this->executeQuery($query->getSQL(), [
@@ -549,6 +565,7 @@ class Connection implements ResetInterface
         foreach ([false, true] as $deliveryTimedOut) {
             $queryBuilder = $this->createQueryBuilder()
                 ->where('m.queue_name = ?')
+                ->andWhere('m.acknowledged_at is null')
                 ->andWhere('m.available_at <= ?')
                 ->andWhere('m.id <= ?');
             $parameters = [$this->configuration['queue_name'], $now, $maxId];
@@ -614,7 +631,8 @@ class Connection implements ResetInterface
         }
 
         $queryBuilder = $this->createQueryBuilder()
-            ->where('m.id = ? and m.queue_name = ?');
+            ->where('m.id = ? and m.queue_name = ?')
+            ->andWhere('m.acknowledged_at is null');
 
         $data = $this->executeQuery($queryBuilder->getSQL(), [$id, $this->configuration['queue_name']])->fetchAssociative();
 
@@ -646,6 +664,7 @@ class Connection implements ResetInterface
 
         return $this->createQueryBuilder()
             ->where('m.queue_name = ?')
+            ->andWhere('m.acknowledged_at is null')
             ->andWhere('m.delivered_at is null OR m.delivered_at < ?')
             ->andWhere('m.available_at <= ?')
             ->setParameters([
@@ -678,7 +697,7 @@ class Connection implements ResetInterface
         return $queryBuilder->select(str_replace(', ', ', '.$alias,
             $alias.'id AS "id", body AS "body", headers AS "headers", queue_name AS "queue_name", '.
             'created_at AS "created_at", available_at AS "available_at", '.
-            'delivered_at AS "delivered_at"'
+            'delivered_at AS "delivered_at", acknowledged_at AS "acknowledged_at"'
         ));
     }
 
@@ -887,8 +906,9 @@ class Connection implements ResetInterface
             ->addColumn(Column::editor()->setUnquotedName('created_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(true)->create())
             ->addColumn(Column::editor()->setUnquotedName('available_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(true)->create())
             ->addColumn(Column::editor()->setUnquotedName('delivered_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(false)->create())
+            ->addColumn(Column::editor()->setUnquotedName('acknowledged_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(false)->create())
             ->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted('id'))], true))
-            ->addIndex(Index::editor()->setUnquotedColumnNames('queue_name', 'available_at', 'delivered_at', 'id'))
+            ->addIndex(Index::editor()->setUnquotedColumnNames('queue_name', 'acknowledged_at', 'available_at', 'delivered_at', 'id'))
             ->create();
     }
 
@@ -908,9 +928,11 @@ class Connection implements ResetInterface
         $table->addColumn('queue_name', Types::STRING, ['length' => 190, 'notnull' => true]);
         $table->addColumn('created_at', Types::DATETIME_IMMUTABLE, ['notnull' => true]);
         $table->addColumn('available_at', Types::DATETIME_IMMUTABLE, ['notnull' => true]);
-        $table->addColumn('delivered_at', Types::DATETIME_IMMUTABLE, ['notnull' => false]);
+        foreach (['delivered_at', 'acknowledged_at'] as $column) {
+            $table->addColumn($column, Types::DATETIME_IMMUTABLE, ['notnull' => false]);
+        }
         $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted('id'))], true));
-        $table->addIndex(['queue_name', 'available_at', 'delivered_at', 'id']);
+        $table->addIndex(['queue_name', 'acknowledged_at', 'available_at', 'delivered_at', 'id']);
     }
 
     private function decodeEnvelopeHeaders(array $doctrineEnvelope): array

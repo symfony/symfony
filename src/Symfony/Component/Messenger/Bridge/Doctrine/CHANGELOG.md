@@ -8,6 +8,7 @@ CHANGELOG
  * Implement `QueueStatsAwareInterface` to report queue statistics for the Doctrine transport
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `BatchAcknowledgingReceiverInterface` to acknowledge several messages per statement
+ * Add the `delete_after_ack` option to keep acknowledged messages in the transport table
 
 8.2
 ---

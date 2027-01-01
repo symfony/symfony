@@ -55,6 +55,10 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
                     throw new InvalidArgumentException('Only one fencing store can issue a token for the same key.');
                 }
 
+                if ($strategy->isMet(\count($stores) - 1, \count($stores))) {
+                    throw new InvalidArgumentException('All stores must succeed when using a fencing store.');
+                }
+
                 $this->hasFencingStore = true;
             }
         }

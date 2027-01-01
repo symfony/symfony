@@ -82,6 +82,21 @@ class CombinedStoreTest extends AbstractStoreTestCase
         new CombinedStore([$first, $second], new UnanimousStrategy());
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testFencingStoreCannotBeOutvoted(bool $nested)
+    {
+        $store = new PostgreSqlFencingStore('pgsql:dbname=test');
+        if ($nested) {
+            $store = new CombinedStore([$store], new UnanimousStrategy());
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('All stores must succeed when using a fencing store.');
+
+        new CombinedStore([$store, $this->createStub(PersistingStoreInterface::class), $this->createStub(PersistingStoreInterface::class)], new ConsensusStrategy());
+    }
+
     #[TestWith(['save'])]
     #[TestWith(['saveRead'])]
     public function testStoreOutageIsNotReportedAsContention(string $method)

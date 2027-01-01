@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\Brevo\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Brevo\BrevoOptions;
@@ -70,7 +71,7 @@ final class BrevoTransportTest extends TransportTestCase
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
             $this->assertSame('POST', $method);
             $this->assertSame('https://host.test/v3/transactionalSMS/send', $url);
-            $this->assertSame(['sender' => '0611223344', 'recipient' => '0699887766', 'content' => 'Hello!'], json_decode($options['body'], true));
+            $this->assertSame(['sender' => '0611223344', 'recipient' => '0699887766', 'content' => 'Hello!', 'unicodeEnabled' => false], json_decode($options['body'], true));
 
             return new MockResponse(json_encode(['messageId' => 1511882900176220]), ['http_code' => 201]);
         });
@@ -78,5 +79,26 @@ final class BrevoTransportTest extends TransportTestCase
         $sentMessage = self::createTransport($client)->send(new SmsMessage('0699887766', 'Hello!'));
 
         $this->assertSame('1511882900176220', $sentMessage->getMessageId());
+    }
+
+    #[TestWith(['Señor [Müller], it costs 5 €', [], false])]
+    #[TestWith(['Votre commande est prête', [], false])]
+    #[TestWith(['Zażółć gęślą jaźń', [], true])]
+    #[TestWith(['Привет', [], true])]
+    #[TestWith(['Hello 👋', [], true])]
+    #[TestWith(['Hello 👋', ['unicodeEnabled' => false], false])]
+    public function testUnicodeIsEnabledDependingOnTheCharacters(string $text, array $messageOptions, bool $expectedUnicodeEnabled)
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): ResponseInterface {
+            $body = json_decode($options['body'], true);
+
+            return new MockResponse(json_encode(['messageId' => 1511882900176220]), ['http_code' => 201]);
+        });
+
+        self::createTransport($client)->send(new SmsMessage('+33612345678', $text, '', new BrevoOptions($messageOptions)));
+
+        $this->assertSame($text, $body['content']);
+        $this->assertSame($expectedUnicodeEnabled, $body['unicodeEnabled']);
     }
 }

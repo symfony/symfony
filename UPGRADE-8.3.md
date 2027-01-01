@@ -331,6 +331,10 @@ Serializer
  * The values of mapped property paths, for example `company.foundedAt`, are now denormalized to the declared type of the last property
    instead of being written as they are. Values that don't match this type throw a `NotNormalizableValueException`, unless the
    `disable_type_enforcement` context option is `true`. Callbacks that are registered for such a path now get the denormalized value
+ * When `deep_object_to_populate` is enabled, the current value of a property is now replaced by a new object if the data name another type
+   of its discriminator map. Before, the current object was kept and the data that it doesn't have were ignored. The new object doesn't
+   get any value of the old one. To keep the current object, remove the type from the data, or pass the object as `object_to_populate`
+   in a denormalizer for its class
 
 Validator
 ---------

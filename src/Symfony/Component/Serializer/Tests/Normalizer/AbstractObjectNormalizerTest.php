@@ -1160,6 +1160,116 @@ class AbstractObjectNormalizerTest extends TestCase
     }
 
     #[DataProvider('provideDiscriminatorAwareNormalizers')]
+    public function testDenormalizeDeepObjectToPopulateReplacesTheCurrentValueWhenTheDataNameAnotherType(AbstractObjectNormalizer $normalizer)
+    {
+        $normalizer->setSerializer(new Serializer([$normalizer]));
+        $holder = new RestrictedDiscriminatorHolder();
+        $holder->setNotification($restricted = new RestrictedDiscriminatorChild());
+        $context = [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $holder,
+            AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true,
+        ];
+
+        $normalizer->denormalize(['notification' => ['type' => 'open', 'name' => 'foo', 'role' => 'admin']], RestrictedDiscriminatorHolder::class, null, $context);
+
+        $this->assertInstanceOf(OpenDiscriminatorChild::class, $open = $holder->getNotification());
+        $this->assertSame('foo', $open->getName());
+        $this->assertSame('admin', $open->getRole());
+        $this->assertSame('', $restricted->getName());
+
+        $normalizer->denormalize(['notification' => ['type' => 'open', 'name' => 'bar']], RestrictedDiscriminatorHolder::class, null, $context);
+        $normalizer->denormalize(['notification' => ['type' => 'unknown']], RestrictedDiscriminatorHolder::class, null, $context);
+
+        $this->assertSame($open, $holder->getNotification());
+        $this->assertSame('bar', $open->getName());
+        $this->assertSame('admin', $open->getRole());
+    }
+
+    #[DataProvider('provideDiscriminatorAwareNormalizers')]
+    public function testDenormalizeDeepObjectToPopulateReplacesTheItemsOfAnotherType(AbstractObjectNormalizer $normalizer)
+    {
+        $serializer = new Serializer([$normalizer, new ArrayDenormalizer()]);
+        $holder = new KeyedDiscriminatorHolder();
+        $holder->setNotifications(['a' => new RestrictedDiscriminatorChild(), 'b' => $b = new OpenDiscriminatorChild(), 'c' => $c = new RestrictedDiscriminatorChild()]);
+
+        $serializer->denormalize(['notifications' => [
+            'a' => ['type' => 'open', 'name' => 'foo'],
+            'b' => ['type' => 'open', 'name' => 'bar'],
+            'c' => ['name' => 'baz'],
+        ]], KeyedDiscriminatorHolder::class, null, [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $holder,
+            AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true,
+        ]);
+
+        $notifications = $holder->getNotifications();
+        $this->assertInstanceOf(OpenDiscriminatorChild::class, $notifications['a']);
+        $this->assertSame('foo', $notifications['a']->getName());
+        $this->assertSame(['b' => $b, 'c' => $c], ['b' => $notifications['b'], 'c' => $notifications['c']]);
+        $this->assertSame(['bar', 'baz'], [$b->getName(), $c->getName()]);
+    }
+
+    public function testDenormalizeDeepObjectToPopulateReplacesTheCurrentValueOfAnotherExternalType()
+    {
+        [$normalizer] = iterator_to_array(self::provideDiscriminatorAwareNormalizers())['ObjectNormalizer'];
+        $normalizer->setSerializer(new Serializer([$normalizer]));
+        $record = new ExternalDiscriminatorRecord();
+        $record->payload = new ExternalTextPayload();
+        $context = [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $record,
+            AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true,
+        ];
+
+        $normalizer->denormalize(['payloadKind' => 'image', 'payload' => ['url' => '/a.png']], ExternalDiscriminatorRecord::class, null, $context);
+
+        $this->assertInstanceOf(ExternalImagePayload::class, $image = $record->payload);
+        $this->assertSame('/a.png', $image->url);
+
+        $normalizer->denormalize(['payloadKind' => 'image', 'payload' => ['url' => '/b.png']], ExternalDiscriminatorRecord::class, null, $context);
+
+        $this->assertSame($image, $record->payload);
+        $this->assertSame('/b.png', $image->url);
+    }
+
+    #[DataProvider('provideDiscriminatorAwareNormalizers')]
+    public function testDenormalizeKeepsTheObjectToPopulateOfTheCallerWhenTheDataNameAnotherType(AbstractObjectNormalizer $normalizer)
+    {
+        $chosen = new RestrictedDiscriminatorChild();
+        $finder = new class($chosen) implements DenormalizerInterface, DenormalizerAwareInterface {
+            use DenormalizerAwareTrait;
+
+            public function __construct(private object $chosen)
+            {
+            }
+
+            public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
+            {
+                return $this->denormalizer->denormalize($data, $type, $format, ['found' => true, AbstractNormalizer::OBJECT_TO_POPULATE => $this->chosen] + $context);
+            }
+
+            public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
+            {
+                return RestrictedDiscriminatorBase::class === $type && !isset($context['found']);
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return [RestrictedDiscriminatorBase::class => false];
+            }
+        };
+        $serializer = new Serializer([$finder, $normalizer]);
+        $holder = new RestrictedDiscriminatorHolder();
+        $holder->setNotification(new RestrictedDiscriminatorChild());
+
+        $serializer->denormalize(['notification' => ['type' => 'open', 'name' => 'foo']], RestrictedDiscriminatorHolder::class, null, [
+            AbstractNormalizer::OBJECT_TO_POPULATE => $holder,
+            AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true,
+        ]);
+
+        $this->assertSame($chosen, $holder->getNotification());
+        $this->assertSame('foo', $chosen->getName());
+    }
+
+    #[DataProvider('provideDiscriminatorAwareNormalizers')]
     public function testDenormalizeObjectToPopulateIgnoresThePropertiesOfDoctrineProxies(AbstractObjectNormalizer $normalizer)
     {
         if (!interface_exists(Proxy::class)) {
@@ -5341,6 +5451,24 @@ class RestrictedDiscriminatorHolder
     public function setNotification(?RestrictedDiscriminatorBase $notification): void
     {
         $this->notification = $notification;
+    }
+}
+
+class KeyedDiscriminatorHolder
+{
+    /** @var array<string, RestrictedDiscriminatorBase> */
+    private array $notifications = [];
+
+    /** @return array<string, RestrictedDiscriminatorBase> */
+    public function getNotifications(): array
+    {
+        return $this->notifications;
+    }
+
+    /** @param array<string, RestrictedDiscriminatorBase> $notifications */
+    public function setNotifications(array $notifications): void
+    {
+        $this->notifications = $notifications;
     }
 }
 

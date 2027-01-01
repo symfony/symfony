@@ -446,6 +446,9 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
         $context['_read_attributes'] = false;
 
+        $currentValue = $context['_current_value'] ?? null;
+        unset($context['_current_value']);
+
         if (!isset($context['cache_key'])) {
             $context['cache_key'] = $this->getCacheKey($format, $context);
         }
@@ -480,6 +483,12 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
         if (isset($context['_external_discriminator']) && $type !== ($context['_external_discriminator']['class'] ?? null)) {
             unset($context['_external_discriminator']);
+        }
+
+        // only the current value of a property is replaced, an object that was passed by the caller is always populated
+        $object = $context[self::OBJECT_TO_POPULATE] ?? null;
+        if (\is_object($object) && ($object === $currentValue || (\is_array($currentValue) && \in_array($object, $currentValue, true))) && $this->hasOtherType($normalizedData, $type, $format, $context)) {
+            unset($context[self::OBJECT_TO_POPULATE]);
         }
 
         $mappedClass = $this->getMappedClass($normalizedData, $type, $format, $context);
@@ -677,6 +686,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                     $attributeContext[self::OBJECT_TO_POPULATE] = $attribute === $discriminatorMapping?->getTypeProperty()
                         ? $discriminatorMapping
                         : $this->getAttributeValue($object, $attribute, $format, $attributeContext);
+                    $attributeContext['_current_value'] = $attributeContext[self::OBJECT_TO_POPULATE];
                 } catch (NoSuchPropertyException|NoSuchIndexException) {
                 } catch (UninitializedPropertyException $e) {
                     if (!($context[self::SKIP_UNINITIALIZED_VALUES] ?? $this->defaultContext[self::SKIP_UNINITIALIZED_VALUES] ?? true)) {
@@ -1973,7 +1983,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             unset($context[$key]);
         }
         unset($context[self::EXCLUDE_FROM_CACHE_KEY]);
-        unset($context[self::OBJECT_TO_POPULATE]);
+        unset($context[self::OBJECT_TO_POPULATE], $context['_current_value']);
         unset($context['cache_key']); // avoid artificially different keys
         unset($context['_union_work']); // changes while the types of a union are tried
         unset($context['not_normalizable_value_exceptions']); // grows with every collected error
@@ -2113,11 +2123,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         $typeProperty = $mapping->getTypeProperty();
-        $typeKey = $this->nameConverter?->normalize($typeProperty, $class, $format, $context) ?? $typeProperty;
         $external = $context['_external_discriminator'] ?? null;
-
-        // In 9.0, remove the fallback to the raw type property: denormalize() deprecates that key when the name converter renames it
-        $type = ($external['present'] ?? false) ? $external['value'] : ($data[$typeKey] ?? $data[$typeProperty] ?? $mapping->getDefaultType());
+        $type = ($external['present'] ?? false) ? $external['value'] : ($this->getTypeFromData($data, $mapping, $class, $format, $context) ?? $mapping->getDefaultType());
         $useExternalPath = null !== $external && ($external['present'] || null === $type);
         if ($useExternalPath) {
             $typeKey = $external['key'];
@@ -2143,6 +2150,49 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return $mappedClass;
+    }
+
+    private function getTypeFromData(array $data, ClassDiscriminatorMapping $mapping, string $class, ?string $format, array $context): mixed
+    {
+        $typeProperty = $mapping->getTypeProperty();
+        $typeKey = $this->nameConverter?->normalize($typeProperty, $class, $format, $context) ?? $typeProperty;
+
+        // In 9.0, remove the fallback to the raw type property: denormalize() deprecates that key when the name converter renames it
+        return $data[$typeKey] ?? $data[$typeProperty] ?? null;
+    }
+
+    /**
+     * Tells whether the data name another type than the one that the discriminator maps give to the object to populate.
+     */
+    private function hasOtherType(array $data, string $class, ?string $format, array $context): bool
+    {
+        if (null === $object = $this->extractObjectToPopulate($class, $context, self::OBJECT_TO_POPULATE)) {
+            return false;
+        }
+
+        $external = $context['_external_discriminator'] ?? null;
+
+        while ($mapping = $this->classDiscriminatorResolver?->getMappingForClass($class)) {
+            $type = ($external['present'] ?? false) ? $external['value'] : $this->getTypeFromData($data, $mapping, $class, $format, $context);
+            $external = null;
+
+            if ((!\is_string($type) && !$type instanceof \Stringable) || null === $mappedClass = $mapping->getClassForType($type)) {
+                return false;
+            }
+
+            if (null === ($currentType = $mapping->getMappedObjectType($object)) || $mappedClass !== $mapping->getClassForType($currentType)) {
+                return true;
+            }
+
+            // Nested discriminator maps pick the class one level at a time
+            if (!is_subclass_of($mappedClass, $class)) {
+                return false;
+            }
+
+            $class = $mappedClass;
+        }
+
+        return false;
     }
 
     /**

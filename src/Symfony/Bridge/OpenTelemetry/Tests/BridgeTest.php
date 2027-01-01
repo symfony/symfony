@@ -13,6 +13,8 @@ namespace Symfony\Bridge\OpenTelemetry\Tests;
 
 use Monolog\Level;
 use Monolog\LogRecord;
+use OpenTelemetry\API\Common\Time\Clock;
+use OpenTelemetry\API\Common\Time\ClockInterface;
 use OpenTelemetry\API\Metrics\MeterInterface;
 use OpenTelemetry\API\Trace\Span;
 use OpenTelemetry\API\Trace\StatusCode;
@@ -60,6 +62,11 @@ class BridgeTest extends TestCase
 
     protected function setUp(): void
     {
+        // OpenTelemetry's system clock requires 64-bit nanosecond timestamps.
+        $clock = $this->createStub(ClockInterface::class);
+        $clock->method('now')->willReturn(1);
+        Clock::setDefault($clock);
+
         $this->tracers = TracerProvider::builder()->addSpanProcessor(new SimpleSpanProcessor($this->exporter = new InMemoryExporter()))->build();
         $this->tracer = $this->tracers->getTracer('bridge');
         $this->reader = new ExportingReader($this->metrics = new MetricExporter());
@@ -71,6 +78,7 @@ class BridgeTest extends TestCase
     {
         $this->tracers->shutdown();
         $this->meters->shutdown();
+        Clock::reset();
         $this->assertFalse(Span::getCurrent()->getContext()->isValid());
     }
 
@@ -277,8 +285,11 @@ class BridgeTest extends TestCase
 
         $client = new TracingHttpClient(new MockHttpClient(new MockResponse('unread')), $this->tracer);
         $client->request('GET', '/');
-        $this->assertCount(2, $this->exporter->getSpans());
-        $this->assertSame(['error', 'canceled'], \array_map(static fn ($span) => $span->getAttributes()->get('symfony.outcome'), $this->exporter->getSpans()));
+
+        $spans = $this->exporter->getSpans();
+        $this->assertCount(2, $spans);
+        $this->assertSame('error', $spans[0]->getAttributes()->get('symfony.outcome'));
+        $this->assertSame('canceled', $spans[1]->getAttributes()->get('symfony.outcome'));
     }
 
     public function testOneSpanAcrossRetriesAndSeparateTransportFailure()

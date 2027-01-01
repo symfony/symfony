@@ -31,6 +31,11 @@
         "symfony/http-kernel": "^8.2",
         "symfony/messenger": "^8.2"
     },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": false
+        }
+    },
     "autoload": {
         "psr-4": {
             "Symfony\\Bridge\\OpenTelemetry\\": ""

@@ -46,24 +46,24 @@ class AzureTransportFactoryTest extends AbstractTransportFactoryTestCase
     {
         yield [
             new Dsn('azure', 'default', self::USER, self::PASSWORD),
-            new AzureApiTransport(self::PASSWORD, self::USER, false, '2023-03-31', new MockHttpClient(), null, new NullLogger()),
+            new AzureApiTransport(self::PASSWORD, self::USER, false, '2025-09-01', new MockHttpClient(), null, new NullLogger()),
         ];
         yield [
             new Dsn('azure', 'ACS_RESOURCE_NAME', self::USER, self::PASSWORD),
-            (new AzureApiTransport(self::PASSWORD, self::USER, false, '2023-03-31', new MockHttpClient(), null, new NullLogger()))->setHost('ACS_RESOURCE_NAME'),
+            (new AzureApiTransport(self::PASSWORD, self::USER, false, '2025-09-01', new MockHttpClient(), null, new NullLogger()))->setHost('ACS_RESOURCE_NAME'),
         ];
         yield [
             new Dsn('azure+api', 'default', self::USER, self::PASSWORD),
-            new AzureApiTransport(self::PASSWORD, self::USER, false, '2023-03-31', new MockHttpClient(), null, new NullLogger()),
+            new AzureApiTransport(self::PASSWORD, self::USER, false, '2025-09-01', new MockHttpClient(), null, new NullLogger()),
         ];
         yield [
             new Dsn('azure+api', 'ACS_RESOURCE_NAME', self::USER, self::PASSWORD),
-            (new AzureApiTransport(self::PASSWORD, self::USER, false, '2023-03-31', new MockHttpClient(), null, new NullLogger()))->setHost('ACS_RESOURCE_NAME'),
+            (new AzureApiTransport(self::PASSWORD, self::USER, false, '2025-09-01', new MockHttpClient(), null, new NullLogger()))->setHost('ACS_RESOURCE_NAME'),
         ];
 
         yield [
             new Dsn('azure+api', 'example.com', self::USER, self::PASSWORD, 8080),
-            (new AzureApiTransport(self::PASSWORD, self::USER, false, '2023-03-31', new MockHttpClient(), null, new NullLogger()))->setHost('example.com')->setPort(8080),
+            (new AzureApiTransport(self::PASSWORD, self::USER, false, '2025-09-01', new MockHttpClient(), null, new NullLogger()))->setHost('example.com')->setPort(8080),
         ];
     }
 

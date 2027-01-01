@@ -54,6 +54,8 @@ class Connection implements ResetInterface
     private const INSERT_TYPES = [Types::STRING, Types::STRING, Types::STRING, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE];
     // 500 parameters per statement, below the limit of every platform (2100 on SQL Server, 999 on SQLite before 3.32)
     private const MAX_BATCH_ROWS = 100;
+    // PostgreSQL accepts 65535 parameters per statement
+    private const POSTGRESQL_MAX_BATCH_ROWS = 1000;
     // keeps the statements of a batch below the packet size limit of the server
     private const MAX_BATCH_SIZE = 1048576;
     private const LISTING_BATCH_SIZE = 100;
@@ -200,6 +202,7 @@ class Connection implements ResetInterface
             return $this->executeInsert(fn () => \array_map(fn (array $message) => $this->insert($sql, $this->getInsertParameters($now, ...$message), self::INSERT_TYPES), $messages));
         }
 
+        $maxRows = $platform instanceof PostgreSQLPlatform ? self::POSTGRESQL_MAX_BATCH_ROWS : self::MAX_BATCH_ROWS;
         $batches = [];
         $batch = [];
         $batchSize = 0;
@@ -208,7 +211,7 @@ class Connection implements ResetInterface
             $parameters = $this->getInsertParameters($now, ...$message);
             $size = \strlen($parameters[0]) + \strlen($parameters[1]);
 
-            if ($batch && (self::MAX_BATCH_ROWS === \count($batch) || self::MAX_BATCH_SIZE < $batchSize + $size)) {
+            if ($batch && ($maxRows === \count($batch) || self::MAX_BATCH_SIZE < $batchSize + $size)) {
                 $batches[] = $batch;
                 $batch = [];
                 $batchSize = 0;

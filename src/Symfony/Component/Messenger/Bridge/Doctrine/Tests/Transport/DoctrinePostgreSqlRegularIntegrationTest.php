@@ -32,6 +32,29 @@ class DoctrinePostgreSqlRegularIntegrationTest extends TestCase
     private \Doctrine\DBAL\Connection $driverConnection;
     private Connection $connection;
 
+    public function testSendBatchPreservesKeysAndSpecialCharactersAcrossStatements()
+    {
+        $messages = [
+            'empty' => ['', []],
+            42 => ['NULL', ['value' => 'NULL']],
+            'special' => [" {a,b} \"c\" \\ \n é ", ['value' => 'a,"b"\\c'], 600000],
+        ];
+        for ($i = 0; $i < 1000; ++$i) {
+            $messages['key'.$i] = ['message '.$i, []];
+        }
+
+        $ids = $this->connection->sendBatch($messages);
+
+        $this->assertSame(array_keys($messages), array_keys($ids));
+        $rows = $this->driverConnection->fetchAllAssociative('SELECT id, body, headers, created_at, available_at FROM queue_table ORDER BY id');
+        $this->assertSame(array_values($ids), \array_map(\strval(...), array_column($rows, 'id')));
+        $this->assertSame(array_column($messages, 0), array_column($rows, 'body'));
+        $this->assertSame($messages['special'][1], json_decode($rows[2]['headers'], true));
+        $this->assertSame($rows[0]['created_at'], $rows[0]['available_at']);
+        $this->assertGreaterThan($rows[2]['created_at'], $rows[2]['available_at']);
+        $this->assertSame(1002, $this->connection->getMessageCount());
+    }
+
     public function testSendAndGetWithAutoSetupEnabledAndNotSetupAlready()
     {
         $this->connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);

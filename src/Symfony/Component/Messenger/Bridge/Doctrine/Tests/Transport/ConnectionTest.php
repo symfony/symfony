@@ -40,6 +40,21 @@ use Symfony\Component\Messenger\Exception\TransportException;
 
 class ConnectionTest extends TestCase
 {
+    public function testPostgreSqlSendsUpTo1000MessagesPerStatement()
+    {
+        $driver = $this->createMock(DBALConnection::class);
+        $driver->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $driver->method('createQueryBuilder')->willReturnCallback(static fn () => new QueryBuilder($driver));
+        $driver->expects($this->exactly(2))->method('fetchFirstColumn')
+            ->with($this->stringContains('RETURNING id'))
+            ->willReturn(range(1, 1000), [1001]);
+        $driver->expects($this->once())->method('executeStatement')->with('SELECT pg_notify(?, ?)', ['messenger_messages', 'default']);
+
+        $ids = (new Connection([], $driver))->sendBatch(array_fill(1, 1001, ['body', []]));
+
+        $this->assertSame('1001', $ids[1001]);
+    }
+
     public function testGetAMessageWillChangeItsStatus()
     {
         $queryBuilder = $this->getQueryBuilderStub();

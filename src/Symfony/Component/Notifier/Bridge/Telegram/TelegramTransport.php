@@ -85,7 +85,8 @@ final class TelegramTransport extends AbstractTransport
         $options['chat_id'] ??= $message->getRecipientId() ?: $this->chatChannel;
         $text = $message->getSubject();
 
-        if (!isset($options['parse_mode']) || TelegramOptions::PARSE_MODE_MARKDOWN_V2 === $options['parse_mode']) {
+        // The answers to callback queries are plain text
+        if (!isset($options['callback_query_id']) && (!isset($options['parse_mode']) || TelegramOptions::PARSE_MODE_MARKDOWN_V2 === $options['parse_mode'])) {
             $options['parse_mode'] = TelegramOptions::PARSE_MODE_MARKDOWN_V2;
             /*
              * Escape the reserved characters that Telegram would reject and leave the markup alone:

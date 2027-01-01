@@ -13,6 +13,9 @@ namespace Symfony\Component\Scheduler\Generator;
 
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\Clock;
+use Symfony\Component\Lock\Exception\LockAcquiringException;
+use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\LockInterface;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -78,6 +81,7 @@ final class MessageGenerator implements MessageGeneratorInterface
         }
         $heap = $this->heap($lastTime, $startTime, $lastIndex, $now, $previousHeap, $done);
         $lock = $this->getSchedule()->getLock();
+        $lockTtl = $lock?->getRemainingLifetime();
         $failure = null;
 
         while (!$heap->isEmpty() && $heap->top()[0] <= $now) {
@@ -131,7 +135,7 @@ final class MessageGenerator implements MessageGeneratorInterface
 
                     foreach ($messages as $message) {
                         $started = true;
-                        if ($lock?->isExpired() && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] >= [$time, $index])) {
+                        if ($lock && !$this->keepLock($lock, $lockTtl) && (!$checkpoint->acquire($now) || [$checkpoint->time(), $checkpoint->index()] >= [$time, $index])) {
                             $lockLost = true;
                             break;
                         }
@@ -252,6 +256,25 @@ final class MessageGenerator implements MessageGeneratorInterface
         $this->addedAt = $addedAt;
 
         return $this->triggerHeap = $heap;
+    }
+
+    /**
+     * Extends the lock between two messages, so that its TTL only has to outlast the longest one instead of all those that are due.
+     */
+    private function keepLock(LockInterface $lock, ?float $ttl): bool
+    {
+        // don't call the store for each message when they are fast
+        if ($ttl && !$lock->isExpired() && $lock->getRemainingLifetime() < $ttl - 1) {
+            try {
+                $lock->refresh($ttl);
+            } catch (LockConflictedException) {
+                return false;
+            } catch (LockAcquiringException) {
+                // the store failed, the lock is kept until it expires
+            }
+        }
+
+        return !$lock->isExpired();
     }
 
     private function justBefore(\DateTimeImmutable $time): \DateTimeImmutable
